@@ -1,0 +1,91 @@
+/**
+ * app/api/ghuba/orders/messages/route.ts
+ *
+ * Direct Order-Specific Communication API between Ghuba Administrators & Product Stores.
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+import { getAuthSession } from "@/lib/auth";
+import { sendGhubaOrderMessage, getGhubaOrderMessages } from "@/lib/orders/ghubaCoordinationService";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  try {
+    const session = await getAuthSession();
+    if (!session?.user?.id) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const orderId = searchParams.get("orderId");
+    const companyId = searchParams.get("companyId") || undefined;
+
+    if (!orderId) {
+      return NextResponse.json({ success: false, error: "orderId is required" }, { status: 400 });
+    }
+
+    const messages = await getGhubaOrderMessages(orderId, companyId);
+
+    return NextResponse.json({ success: true, data: messages });
+  } catch (error: any) {
+    console.error("[GHUBA_ORDER_MESSAGES_GET_ERROR]", error);
+    return NextResponse.json(
+      { success: false, error: error?.message || "Failed to load messages" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = await getAuthSession();
+    if (!session?.user?.id) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await req.json();
+    const { orderId, companyId, message, messageType, metadata } = body;
+
+    if (!orderId || !message || !message.trim()) {
+      return NextResponse.json(
+        { success: false, error: "orderId and message are required" },
+        { status: 400 }
+      );
+    }
+
+    const user = session.user as any;
+    const userRole = String(user?.role || "").toUpperCase();
+    const isPlatformAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
+
+    const senderRole = isPlatformAdmin ? ("GHUBA_ADMIN" as const) : ("STORE_OWNER" as const);
+    const effectiveCompanyId = companyId || user.companyId;
+
+    if (!effectiveCompanyId) {
+      return NextResponse.json(
+        { success: false, error: "companyId is required" },
+        { status: 400 }
+      );
+    }
+
+    const createdMsg = await sendGhubaOrderMessage({
+      orderId,
+      companyId: effectiveCompanyId,
+      senderId: user.id,
+      senderRole,
+      senderName: user.name || (isPlatformAdmin ? "Ghuba Admin" : "Store Manager"),
+      message,
+      messageType,
+      metadata,
+    });
+
+    return NextResponse.json({ success: true, data: createdMsg });
+  } catch (error: any) {
+    console.error("[GHUBA_ORDER_MESSAGES_POST_ERROR]", error);
+    return NextResponse.json(
+      { success: false, error: error?.message || "Failed to send message" },
+      { status: 500 }
+    );
+  }
+}
+

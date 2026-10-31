@@ -217,6 +217,22 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       console.warn("[syncPayment] Notification dispatch error:", notifErr?.message || notifErr);
     });
 
+    // Authoritative Ghuba Marketplace Store Owner Order Notifications
+    const isGhubaOrder =
+      String(order.channel || "").toUpperCase() === "GHUBA" ||
+      String(order.orderSource || "").toUpperCase() === "GHUBA" ||
+      (order.items || []).some((i: any) => !!i.marketplaceListingId);
+
+    if (isGhubaOrder) {
+      import("@/lib/orders/ghubaOrderNotificationService")
+        .then(({ GhubaOrderNotificationService }) => {
+          GhubaOrderNotificationService.notifyStoresOnVerifiedPayment(order.id);
+        })
+        .catch((err) => {
+          console.warn("[syncPayment] Ghuba store notification error:", err?.message || err);
+        });
+    }
+
     // Authoritative Server-Side Product Purchase Telemetry Attribution
     try {
       const orderItems = order.items || [];

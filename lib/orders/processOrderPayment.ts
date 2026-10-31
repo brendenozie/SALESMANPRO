@@ -112,6 +112,16 @@ export async function processOrderPayment(input: ProcessOrderPaymentInput) {
       companyId: effectiveCompanyId,
     });
 
+    if (isMarketplace) {
+      import("@/lib/orders/ghubaOrderNotificationService")
+        .then(({ GhubaOrderNotificationService }) => {
+          GhubaOrderNotificationService.notifyStoresOnDeferredOrder(order.id);
+        })
+        .catch((err) => {
+          console.warn("[processOrderPayment] Ghuba store COD notification error:", err?.message || err);
+        });
+    }
+
     return {
       success: true,
       status: "PENDING",

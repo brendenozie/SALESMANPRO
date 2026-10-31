@@ -16,11 +16,15 @@ import {
   XMarkIcon
 } from "@heroicons/react/24/outline";
 import toast from "react-hot-toast";
+import StoreGhubaOrdersView from "@/components/ghuba/orders/StoreGhubaOrdersView";
+import { BuildingStorefrontIcon } from "@heroicons/react/24/outline";
 
 export default function ProductsClient({ initialOrders, initialRiders, pagination, revenue, companyId }:any) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const urlTab = searchParams.get("tab");
+  const [viewMode, setViewMode] = useState<"STOREFRONT" | "GHUBA">(urlTab === "ghuba" ? "GHUBA" : "STOREFRONT");
   const [bulkRiderId, setBulkRiderId] = useState("");
   const [searchTerm, setSearchTerm] = useState(searchParams.get("search") || "");
   const [orders, setOrders] = useState(initialOrders);
@@ -125,6 +129,43 @@ export default function ProductsClient({ initialOrders, initialRiders, paginatio
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] p-4 md:p-8 font-sans">
+      {/* CHANNEL NAVIGATION: STOREFRONT ORDERS VS. GHUBA MARKETPLACE ORDERS */}
+      <div className="max-w-7xl mx-auto mb-8 bg-white dark:bg-zinc-900 p-2 rounded-2xl border border-gray-100 dark:border-zinc-800 shadow-sm flex items-center justify-between">
+        <div className="flex items-center space-x-2">
+          <button
+            onClick={() => setViewMode("STOREFRONT")}
+            className={`px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${
+              viewMode === "STOREFRONT"
+                ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-sm"
+                : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            }`}
+          >
+            <ShoppingBagIcon className="w-4 h-4" />
+            <span>Storefront Direct Orders</span>
+          </button>
+          <button
+            onClick={() => setViewMode("GHUBA")}
+            className={`px-5 py-2.5 rounded-xl text-xs font-bold transition flex items-center space-x-2 ${
+              viewMode === "GHUBA"
+                ? "bg-emerald-600 text-white shadow-sm"
+                : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+            }`}
+          >
+            <BuildingStorefrontIcon className="w-4 h-4" />
+            <span>Ghuba Marketplace Fulfilment</span>
+            <span className="px-2 py-0.5 rounded-full text-[10px] bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-bold ml-1">
+              Active
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {viewMode === "GHUBA" ? (
+        <div className="max-w-7xl mx-auto">
+          <StoreGhubaOrdersView companyId={companyId} initialOrderId={searchParams.get("orderId") || undefined} />
+        </div>
+      ) : (
+        <>
       {/* 1. TOP STATS SECTION */}
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
         <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
@@ -297,6 +338,7 @@ export default function ProductsClient({ initialOrders, initialRiders, paginatio
             </div>
           ))
         )}
+
       </div>
 
       {/* 4. PAGINATION CONTROLS */}
@@ -323,6 +365,7 @@ export default function ProductsClient({ initialOrders, initialRiders, paginatio
           </button>
         </div>
       )}
+
 
 
       {/* 4. MANAGEMENT MODAL */}
@@ -447,7 +490,8 @@ export default function ProductsClient({ initialOrders, initialRiders, paginatio
           </div>
         </div>
       )}
-
+        </>
+      )}
     </div>
   );
 }

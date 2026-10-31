@@ -499,6 +499,7 @@ model Company {
   Location                        Location[]
   Booking                         Booking[]
   Communication                   Communication[]
+  ghubaOrderMessages              GhubaOrderMessage[]
   Case                            Case[]
   FinanceAppointment              FinanceAppointment[]
   Invoice                         Invoice[]
@@ -4541,6 +4542,19 @@ model CustomerOrder {
   customerType      String?        @default("WALK_IN") // WALK_IN, REGISTERED, VIP
   orderAudits       Json?
 
+  // Ghuba Marketplace Fulfilment & Coordination
+  fulfillmentResponsibility   String?   @default("STORE_MANAGED") // STORE_MANAGED, GHUBA_MANAGED
+  storeConfirmationStatus     String?   @default("PENDING") // PENDING, CONFIRMED_AVAILABLE, ACCEPTED, DECLINED, UNAVAILABLE
+  storeDeclineReason          String?
+  estimatedPrepTime           String?
+  readyForPickupAt            DateTime?
+  handoverType                String?   // GHUBA_RIDER, STORE_COURIER, CUSTOMER_PICKUP
+  handoverConfirmedAt         DateTime?
+  settlementEligibilityStatus String?   @default("PENDING_FULFILLMENT") // PENDING_FULFILLMENT, ELIGIBLE, REQUESTED, PROCESSING, SETTLED, DISPUTED, REFUNDED, NOT_APPLICABLE
+  settlementRequestedAt       DateTime?
+  settledAt                   DateTime?
+  ghubaMessages               GhubaOrderMessage[]
+
   // ============================================================
   // INDEXES
   // ============================================================
@@ -4589,6 +4603,12 @@ model OrderItem {
   voidedByStaff        String?
   selectedOptions      Json? // e.g., [{category: "color", name: "Red", extraPrice: 20}, {category: "size", name: "7", extraPrice: 50}]
 
+  // Ghuba Marketplace Fulfilment & Attribution
+  storeConfirmationStatus String?   @default("PENDING") // PENDING, CONFIRMED_AVAILABLE, ACCEPTED, DECLINED, UNAVAILABLE
+  storeDeclineReason      String?
+  fulfillmentStatus       String?   @default("PENDING") // PENDING, ACCEPTED, PREPARING, READY_FOR_PICKUP, DISPATCHED, DELIVERED, COMPLETED, DECLINED, UNAVAILABLE
+  settlementStatus        String?   @default("UNSETTLED") // UNSETTLED, ELIGIBLE, REQUESTED, SETTLED
+
   riderId String?
   status  OrderStatus? @default(PENDING)
 
@@ -4613,6 +4633,27 @@ model OrderItem {
   @@index([status])
   @@index([marketplaceListingId, createdAt])
   @@index([orderId, marketplaceListingId])
+}
+
+model GhubaOrderMessage {
+  id             String        @id @default(auto()) @map("_id") @db.ObjectId
+  orderId        String        @db.ObjectId
+  companyId      String        @db.ObjectId
+  senderId       String        @db.ObjectId
+  senderRole     String        // "GHUBA_ADMIN", "STORE_OWNER", "SYSTEM", "RIDER"
+  senderName     String
+  message        String
+  messageType    String        @default("TEXT") // TEXT, AVAILABILITY_REQUEST, AVAILABILITY_CONFIRM, FULFILMENT_INSTRUCTION, DELIVERY_COORDINATION, SETTLEMENT_UPDATE, STATUS_CHANGE
+  metadata       Json?
+  readByAdmin    Boolean       @default(false)
+  readByStore    Boolean       @default(false)
+  createdAt      DateTime      @default(now())
+
+  order          CustomerOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  company        Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
+  @@index([companyId, createdAt])
 }
 
 
