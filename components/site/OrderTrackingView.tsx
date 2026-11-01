@@ -21,7 +21,16 @@ import {
   XMarkIcon,
   ExclamationCircleIcon,
   SparklesIcon,
+  DocumentTextIcon,
+  ArrowDownTrayIcon,
+  ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
+import OrderReceiptModal from "./OrderReceiptModal";
+import {
+  WhatsAppReceiptInput,
+  formatWhatsAppReceiptText,
+  buildWhatsAppShareUrl,
+} from "@/lib/receipts/whatsappReceiptFormatter";
 
 export interface TrackingEnrichedItem {
   id: string;
@@ -148,6 +157,7 @@ export default function OrderTrackingView({
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [isReceiptOpen, setIsReceiptOpen] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const abortControllerRef = useRef<AbortController | null>(null);
 
@@ -315,12 +325,65 @@ export default function OrderTrackingView({
     }
   };
 
-  const isPaid =
+  const isPaid = Boolean(
     trackingData?.paymentStatus === "COMPLETED" ||
     trackingData?.status === "PAID" ||
     trackingData?.paymentOption === "cash" ||
     trackingData?.paymentOption === "cod" ||
-    trackingData?.escrow?.isEscrowSecured;
+    trackingData?.escrow?.isEscrowSecured
+  );
+
+  const paymentStatusUpper = (trackingData?.paymentStatus || "").toUpperCase();
+  const isFailedPayment = paymentStatusUpper === "FAILED" || paymentStatusUpper === "CANCELLED";
+  const isCODPayment =
+    (trackingData?.paymentOption || "").toLowerCase() === "cod" ||
+    (trackingData?.paymentMethod || "").toLowerCase().includes("cash") ||
+    paymentStatusUpper.includes("CASH");
+
+  const receiptPayload: WhatsAppReceiptInput | null = trackingData
+    ? {
+        storeName: trackingData.store?.name || storeName || "Store",
+        storePhone: trackingData.store?.phone || null,
+        storeAddress: trackingData.store?.address || null,
+        trackingNumber: trackingData.trackingNumber,
+        orderNumber: trackingData.orderNumber || null,
+        createdAt: trackingData.createdAt,
+        isPaid,
+        paymentStatus: trackingData.paymentStatus,
+        paymentMethod: trackingData.paymentMethod || trackingData.paymentOption || null,
+        paymentOption: trackingData.paymentOption || null,
+        escrowStatus: trackingData.escrow?.escrowStatus || null,
+        isEscrowSecured: trackingData.escrow?.isEscrowSecured || false,
+        pricing: {
+          subtotal: trackingData.pricing.subtotal,
+          discount: trackingData.pricing.discount,
+          shipping: trackingData.pricing.shipping,
+          tax: trackingData.pricing.tax,
+          total: trackingData.pricing.total,
+        },
+        items: trackingData.items.map((it) => ({
+          name: it.name,
+          quantity: it.quantity,
+          price: it.price,
+          totalPrice: it.totalPrice,
+          selectedOptions: it.selectedOptions,
+        })),
+        destinationAddress: trackingData.shippingAddress?.display_name || null,
+        trackingUrl:
+          typeof window !== "undefined"
+            ? `${window.location.origin}${window.location.pathname}?trackingNumber=${encodeURIComponent(
+                trackingData.trackingNumber
+              )}`
+            : null,
+      }
+    : null;
+
+  const handleWhatsAppReceiptShare = () => {
+    if (!receiptPayload) return;
+    const text = formatWhatsAppReceiptText(receiptPayload);
+    const url = buildWhatsAppShareUrl(receiptPayload.storePhone, text);
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
 
   return (
     <div className="w-full max-w-4xl mx-auto space-y-8">
@@ -560,7 +623,23 @@ export default function OrderTrackingView({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      onClick={() => setIsReceiptOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 text-indigo-600 dark:text-indigo-400 font-bold text-xs transition"
+                      title="View & Download Commercial Receipt"
+                    >
+                      <DocumentTextIcon className="w-4 h-4" />
+                      <span>Receipt</span>
+                    </button>
+                    <button
+                      onClick={handleWhatsAppReceiptShare}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:hover:bg-emerald-900/60 text-emerald-600 dark:text-emerald-400 font-bold text-xs transition"
+                      title="Send Receipt & Order Summary via WhatsApp"
+                    >
+                      <ChatBubbleLeftRightIcon className="w-4 h-4" />
+                      <span className="hidden sm:inline">WhatsApp</span>
+                    </button>
                     <button
                       onClick={handleShare}
                       className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
@@ -579,6 +658,89 @@ export default function OrderTrackingView({
                 </div>
               </div>
             </div>
+
+            {/* Prominent Payment Completion or Incomplete Notice Banner */}
+            {isPaid ? (
+              <div className="p-3.5 sm:p-4 rounded-2xl border bg-emerald-500/10 border-emerald-500/25 text-emerald-950 dark:text-emerald-300 flex items-center justify-between gap-3 backdrop-blur-xs">
+                <div className="flex items-center gap-2.5">
+                  <CheckCircleIcon className="w-5 h-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                  <div className="text-xs">
+                    <p className="font-bold">Payment Verified & Settled</p>
+                    <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                      Settled via {trackingData.paymentMethod || trackingData.paymentOption || "Gateway"}. Commercial receipt ready.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsReceiptOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider shrink-0 transition shadow-xs"
+                >
+                  Get Receipt
+                </button>
+              </div>
+            ) : isFailedPayment ? (
+              <div className="p-3.5 sm:p-4 rounded-2xl border bg-rose-500/10 border-rose-500/30 text-rose-950 dark:text-rose-300 flex items-center justify-between gap-3 backdrop-blur-xs">
+                <div className="flex items-center gap-2.5">
+                  <ExclamationCircleIcon className="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-400" />
+                  <div className="text-xs">
+                    <p className="font-black uppercase tracking-wide">Payment Incomplete / Failed</p>
+                    <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                      Payment was not completed. Outstanding amount: KES {trackingData.pricing.total.toLocaleString()}. Please complete payment or contact store.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsReceiptOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs uppercase tracking-wider shrink-0 transition shadow-xs"
+                >
+                  Unpaid Receipt
+                </button>
+              </div>
+            ) : isCODPayment ? (
+              <div className="p-3.5 sm:p-4 rounded-2xl border bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-300 flex items-center justify-between gap-3 backdrop-blur-xs">
+                <div className="flex items-center gap-2.5">
+                  <ClockIcon className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <div className="text-xs">
+                    <p className="font-black uppercase tracking-wide">Cash on Delivery (Payment Pending)</p>
+                    <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                      Amount to be collected upon arrival: <strong className="text-slate-900 dark:text-white">KES {trackingData.pricing.total.toLocaleString()}</strong>. Please prepare exact payment for your courier rider.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    onClick={() => setIsReceiptOpen(true)}
+                    className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs uppercase tracking-wider transition shadow-xs"
+                  >
+                    Receipt
+                  </button>
+                  <button
+                    onClick={handleWhatsAppReceiptShare}
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider transition shadow-xs hidden sm:inline-flex"
+                  >
+                    Send to WA
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="p-3.5 sm:p-4 rounded-2xl border bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-300 flex items-center justify-between gap-3 backdrop-blur-xs">
+                <div className="flex items-center gap-2.5">
+                  <ArrowPathIcon className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400 animate-spin" />
+                  <div className="text-xs">
+                    <p className="font-black uppercase tracking-wide">Awaiting Payment Confirmation</p>
+                    <p className="text-slate-600 dark:text-slate-400 text-[11px]">
+                      Waiting for M-Pesa PIN prompt or gateway verification for KES {trackingData.pricing.total.toLocaleString()}. Receipt reflects pending status.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsReceiptOpen(true)}
+                  className="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs uppercase tracking-wider shrink-0 transition shadow-xs"
+                >
+                  Receipt
+                </button>
+              </div>
+            )}
 
             {/* Escrow Banner Notification */}
             {trackingData.escrow && (
@@ -810,11 +972,51 @@ export default function OrderTrackingView({
                     </div>
                   </div>
                 </div>
+
+                {/* Receipt & WhatsApp Dispatch Card */}
+                <div className="p-5 rounded-3xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-sm backdrop-blur-md space-y-3">
+                  <div className="flex items-center gap-2 text-slate-800 dark:text-slate-200">
+                    <DocumentTextIcon className="w-4 h-4 text-indigo-500" />
+                    <h3 className="text-xs font-bold uppercase tracking-wider">
+                      Commercial Receipt
+                    </h3>
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Download or print an official itemized sales receipt, or send directly to WhatsApp.
+                  </p>
+                  <div className="flex flex-col gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setIsReceiptOpen(true)}
+                      className="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-xs"
+                    >
+                      <DocumentTextIcon className="w-4 h-4" />
+                      <span>View & Download Receipt</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleWhatsAppReceiptShare}
+                      className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-xs"
+                    >
+                      <ChatBubbleLeftRightIcon className="w-4 h-4" />
+                      <span>Send Receipt via WhatsApp</span>
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Commercial Receipt Modal */}
+      {receiptPayload && (
+        <OrderReceiptModal
+          isOpen={isReceiptOpen}
+          onClose={() => setIsReceiptOpen(false)}
+          receiptData={receiptPayload}
+        />
+      )}
     </div>
   );
 }

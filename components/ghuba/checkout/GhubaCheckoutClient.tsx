@@ -23,10 +23,20 @@ import {
   ChevronRightIcon,
   SparklesIcon,
   TagIcon,
+  DocumentTextIcon,
+  ArrowDownTrayIcon,
+  PrinterIcon,
+  ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
 import {
   CheckIcon,
 } from "@heroicons/react/24/solid";
+import OrderReceiptModal from "@/components/site/OrderReceiptModal";
+import {
+  WhatsAppReceiptInput,
+  formatWhatsAppReceiptText,
+  buildWhatsAppShareUrl,
+} from "@/lib/receipts/whatsappReceiptFormatter";
 import {
   formatCreditCardNumber,
   formatExpirationDate,
@@ -65,6 +75,7 @@ export default function GhubaCheckoutClient() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOrderPlaced, setIsOrderPlaced] = useState(false);
+  const [placedOrderSummary, setPlacedOrderSummary] = useState<WhatsAppReceiptInput | null>(null);
   const [error, setError] = useState<Record<string, string>>({});
   const [discount, setDiscount] = useState(0);
   const [estimatedDelivery, setEstimatedDelivery] = useState("");
@@ -306,6 +317,54 @@ export default function GhubaCheckoutClient() {
           orderResponse?.id ||
           "TRK-" + Math.floor(100000 + Math.random() * 900000);
 
+        const resolvedOrderNumber =
+          orderResponse?.orderNumber ||
+          orderResponse?.order?.orderNumber ||
+          resolvedTracking;
+
+        const isPaid = Boolean(
+          orderResponse?.isPaid ||
+          orderResponse?.order?.isPaid ||
+          orderResponse?.status === "PAID" ||
+          orderResponse?.order?.status === "PAID" ||
+          orderResponse?.payment?.status === "SUCCESS"
+        );
+
+        const receiptSnapshot: WhatsAppReceiptInput = {
+          orderNumber: resolvedOrderNumber,
+          trackingNumber: resolvedTracking,
+          orderDate: new Date().toISOString(),
+          storeName: storeFormData?.businessName || storeFormData?.name || "Ghuba Marketplace",
+          storePhone: storeFormData?.phone || storeFormData?.businessPhone || "",
+          storeEmail: storeFormData?.email || "",
+          storeAddress: storeFormData?.address || storeFormData?.city || "Nairobi, Kenya",
+          customerName: formData.name || session?.user?.name || "Customer",
+          customerPhone: formData.phone || (session?.user as any)?.phone || "",
+          shippingAddress: formData.shippingAddress?.display_name || formData.shippingAddress?.name || formData.shippingMethod,
+          items: (cart || []).map((i: any) => {
+            const unitPrice = Number(i.finalPrice ?? i.sellingPrice ?? i.price ?? 0);
+            const qty = Number(i.quantity ?? i.qty ?? 1);
+            return {
+              id: i.id,
+              name: i.title || i.name || "Item",
+              quantity: qty,
+              price: unitPrice,
+              totalPrice: unitPrice * qty,
+            };
+          }),
+          subtotal: subtotal,
+          shippingFee: shippingCost,
+          discount: discount > 0 ? subtotal * discount : 0,
+          total: total,
+          currency: currency || "KES",
+          paymentMethod: formData.paymentMethod,
+          paymentStatus: isPaid ? "PAID" : formData.paymentMethod === "cod" ? "PENDING_CASH" : "PENDING",
+          paymentOption: formData.paymentMethod,
+          isPaid: isPaid,
+          trackingUrl: typeof window !== "undefined" ? `${window.location.origin}/ghuba/orderTracking?orderId=${resolvedTracking}` : undefined,
+        };
+
+        setPlacedOrderSummary(receiptSnapshot);
         setTrackingNumber(resolvedTracking);
         clearCart();
         setIsOrderPlaced(true);
@@ -315,11 +374,19 @@ export default function GhubaCheckoutClient() {
         setIsSubmitting(false);
       }
     },
-    [cart, clearCart, formData, session?.user?.id, storeFormData?.id, total, validateStep]
+    [cart, clearCart, currency, discount, formData, session?.user, shippingCost, storeFormData, subtotal, total, validateStep]
   );
 
   if (isOrderPlaced) {
-    return <OrderStatus success trackingNumber={trackingNumber} router={router} paymentMethod={formData.paymentMethod} />;
+    return (
+      <OrderStatus
+        success
+        trackingNumber={trackingNumber}
+        router={router}
+        paymentMethod={formData.paymentMethod}
+        placedOrderSummary={placedOrderSummary}
+      />
+    );
   }
 
   return (
@@ -859,8 +926,9 @@ const OrderSummary = ({
   </div>
 );
 
-const OrderStatus = ({ success, trackingNumber, router, paymentMethod }: any) => {
+const OrderStatus = ({ success, trackingNumber, router, paymentMethod, placedOrderSummary }: any) => {
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
+  const [isReceiptOpen, setIsReceiptOpen] = useState(false);
 
   useEffect(() => {
     const update = () => setWindowSize({ width: window.innerWidth, height: window.innerHeight });
@@ -869,72 +937,137 @@ const OrderStatus = ({ success, trackingNumber, router, paymentMethod }: any) =>
     return () => window.removeEventListener("resize", update);
   }, []);
 
+  const isPaid = Boolean(placedOrderSummary?.isPaid);
+  const isCOD = paymentMethod === "cod" || (placedOrderSummary?.paymentOption || "").toLowerCase() === "cod";
+
+  const handleSendToWhatsApp = () => {
+    if (!placedOrderSummary) return;
+    const text = formatWhatsAppReceiptText(placedOrderSummary);
+    const targetPhone = placedOrderSummary.customerPhone || placedOrderSummary.storePhone || "";
+    const url = buildWhatsAppShareUrl(targetPhone, text);
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
   return (
-    <div className="flex items-center justify-center min-h-[80vh] px-4">
+    <div className="flex items-center justify-center min-h-[85vh] px-4 py-8">
       {success && <Confetti width={windowSize.width} height={windowSize.height} recycle={false} numberOfPieces={300} />}
       <motion.div
         initial={{ opacity: 0, scale: 0.9 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-8 sm:p-10 rounded-3xl shadow-2xl text-center max-w-md w-full relative z-10"
+        className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 p-6 sm:p-10 rounded-3xl shadow-2xl text-center max-w-lg w-full relative z-10"
       >
         {success ? (
           <>
-            <div className="w-20 h-20 bg-emerald-500/10 text-emerald-500 rounded-3xl flex items-center justify-center mx-auto mb-4 border border-emerald-500/20">
-              <CheckCircleIcon className="w-12 h-12" />
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-emerald-500/10 text-emerald-500 rounded-3xl flex items-center justify-center mx-auto mb-4 border border-emerald-500/20">
+              <CheckCircleIcon className="w-10 h-10 sm:w-12 sm:h-12" />
             </div>
-            <h2 className="text-2xl font-black uppercase text-zinc-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-black uppercase text-zinc-900 dark:text-white tracking-tight">
               Order Confirmed!
             </h2>
             <p className="mt-2 text-xs text-zinc-500 font-medium">
-              Your order has been placed. Tracking Number:
+              Your order has been recorded. Tracking Reference:
             </p>
             <p className="text-sm font-black text-amber-500 my-2 tracking-wider bg-amber-500/10 py-1.5 px-3 rounded-xl inline-block border border-amber-500/20">
               {trackingNumber}
             </p>
 
-            {paymentMethod === "mpesa" && (
-              <div className="mt-4 p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-xs text-emerald-700 dark:text-emerald-400 font-medium text-center">
-                📱 <span className="font-bold">M-Pesa Prompt Sent:</span> Please check your phone screen and enter your M-Pesa PIN to complete payment.
+            {/* Explicit Payment Verification Callouts */}
+            {isPaid ? (
+              <div className="mt-4 p-3.5 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl text-xs text-emerald-700 dark:text-emerald-400 font-semibold text-center flex items-center justify-center gap-2">
+                <CheckCircleIcon className="w-4 h-4 shrink-0" />
+                <span>Payment Status: <strong className="font-black">PAID & VERIFIED</strong></span>
               </div>
-            )}
-            {paymentMethod === "cod" && (
-              <div className="mt-4 p-3.5 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-xs text-zinc-700 dark:text-zinc-300 text-center">
-                💵 <span className="font-bold">Cash on Delivery:</span> Please have the exact payment ready when your delivery rider arrives.
+            ) : isCOD ? (
+              <div className="mt-4 p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-xs text-amber-800 dark:text-amber-400 font-medium text-left">
+                <div className="flex items-center gap-2 font-bold mb-1">
+                  <span>💵</span>
+                  <span className="uppercase tracking-wider">Payment Status: CASH ON DELIVERY (PENDING)</span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+                  Total of <strong className="font-bold">{placedOrderSummary?.currency || "KES"} {placedOrderSummary?.total?.toLocaleString()}</strong> is due upon rider arrival. Order document issued as a delivery manifest/proforma until settled.
+                </p>
+              </div>
+            ) : paymentMethod === "mpesa" ? (
+              <div className="mt-4 p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-xs text-amber-800 dark:text-amber-400 font-medium text-left">
+                <div className="flex items-center gap-2 font-bold mb-1">
+                  <span>📱</span>
+                  <span className="uppercase tracking-wider">Payment Status: M-PESA PIN PENDING</span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
+                  An STK push was sent to your phone. Please confirm with your PIN. If prompt timed out, payment can be retried in order tracking.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 p-3.5 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-xs text-zinc-700 dark:text-zinc-300 text-center font-medium">
+                Payment Method: {paymentMethod?.toUpperCase()} (Processing verification)
               </div>
             )}
           </>
         ) : (
           <>
-            <div className="w-20 h-20 bg-rose-500/10 text-rose-500 rounded-3xl flex items-center justify-center mx-auto mb-4 border border-rose-500/20">
-              <XCircleIcon className="w-12 h-12" />
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-rose-500/10 text-rose-500 rounded-3xl flex items-center justify-center mx-auto mb-4 border border-rose-500/20">
+              <XCircleIcon className="w-10 h-10 sm:w-12 sm:h-12" />
             </div>
-            <h2 className="text-2xl font-black uppercase text-zinc-900 dark:text-white tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-black uppercase text-zinc-900 dark:text-white tracking-tight">
               Order Failed
             </h2>
-            <p className="mt-2 text-xs text-zinc-500 font-medium">
-              We couldn't process your transaction. Please try again.
-            </p>
+            <div className="mt-3 p-3 bg-rose-500/10 border border-rose-500/30 rounded-2xl text-xs text-rose-700 dark:text-rose-400 font-medium">
+              We couldn't process your transaction. Payment completion was not successful.
+            </div>
           </>
         )}
 
-        <div className="mt-8 space-y-3">
+        {/* Action Buttons */}
+        <div className="mt-6 space-y-2.5">
+          {success && placedOrderSummary && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setIsReceiptOpen(true)}
+                className="w-full bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 dark:hover:bg-zinc-700 text-white font-extrabold py-3 px-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all active:scale-95"
+              >
+                <DocumentTextIcon className="w-4 h-4 text-amber-400" />
+                <span>View Receipt</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSendToWhatsApp}
+                className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3 px-3 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md shadow-emerald-600/20 transition-all active:scale-95"
+              >
+                <ChatBubbleLeftRightIcon className="w-4 h-4" />
+                <span>WhatsApp Receipt</span>
+              </button>
+            </div>
+          )}
+
           {success && (
             <button
               onClick={() => router.push(`/ghuba/orderTracking?orderId=${trackingNumber}`)}
-              className="w-full bg-amber-500 hover:bg-amber-600 text-white font-extrabold py-3.5 rounded-xl text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 transition-all"
+              className="w-full bg-amber-500 hover:bg-amber-600 text-white font-black py-3.5 rounded-xl text-xs uppercase tracking-wider shadow-lg shadow-amber-500/20 transition-all"
             >
               Track Order Status
             </button>
           )}
+
           <button
             onClick={() => router.push("/ghuba/feed")}
-            className="w-full bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 text-zinc-800 dark:text-zinc-200 font-extrabold py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
+            className="w-full bg-zinc-100 dark:bg-zinc-800/80 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200 font-bold py-3.5 rounded-xl text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all"
           >
             <ArrowLeftIcon className="w-4 h-4" />
             <span>Return to Feed</span>
           </button>
         </div>
       </motion.div>
+
+      {/* Printable / Downloadable Receipt Modal */}
+      {placedOrderSummary && (
+        <OrderReceiptModal
+          isOpen={isReceiptOpen}
+          onClose={() => setIsReceiptOpen(false)}
+          receiptData={placedOrderSummary}
+        />
+      )}
     </div>
   );
 };

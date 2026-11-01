@@ -19,7 +19,18 @@ import {
   HiStar,
   HiCheckCircle,
   HiClock,
+  HiDocumentText,
+  HiArrowDownTray,
+  HiPrinter,
+  HiExclamationTriangle,
+  HiXCircle,
 } from "react-icons/hi2";
+import OrderReceiptModal from "@/components/site/OrderReceiptModal";
+import {
+  WhatsAppReceiptInput,
+  formatWhatsAppReceiptText,
+  buildWhatsAppShareUrl,
+} from "@/lib/receipts/whatsappReceiptFormatter";
 import { tracker } from "@/lib/analytics/tracker";
 import { InteractionEventType, InteractionChannel } from "@/lib/analytics/types";
 
@@ -94,6 +105,61 @@ export default function GhubaOrderTrackingClient() {
   const [inspectionChecked, setInspectionChecked] = useState<boolean>(false);
   const [ratingSubmitted, setRatingSubmitted] = useState<boolean>(false);
   const [selectedStars, setSelectedStars] = useState<number>(5);
+  const [isReceiptOpen, setIsReceiptOpen] = useState<boolean>(false);
+
+  const isPaid = order
+    ? Boolean(
+        order.paymentStatus?.toUpperCase() === "PAID" ||
+        order.status?.toUpperCase() === "PAID" ||
+        order.escrowStatus === "HELD" ||
+        order.escrowStatus === "RELEASED"
+      )
+    : false;
+
+  const isFailed = order
+    ? order.paymentStatus?.toUpperCase() === "FAILED" ||
+      order.status?.toUpperCase() === "CANCELLED" ||
+      order.status?.toUpperCase() === "FAILED"
+    : false;
+
+  const receiptData: WhatsAppReceiptInput | null = React.useMemo(() => {
+    if (!order) return null;
+    return {
+      orderNumber: order.id,
+      trackingNumber: order.trackingNumber || order.id,
+      orderDate: order.createdAt,
+      storeName: order.merchant?.name || "Ghuba Merchant Store",
+      storePhone: order.merchant?.phone || "",
+      storeAddress: order.merchant?.address || "Nairobi, Kenya",
+      customerName: order.customer?.name || "Valued Customer",
+      customerPhone: order.customer?.phone || "",
+      shippingAddress: order.customer?.shippingAddress || order.customer?.shippingMethod || "Customer Delivery Address",
+      items: (order.items || []).map((it) => ({
+        id: it.id,
+        name: it.title,
+        quantity: it.quantity,
+        price: it.price,
+        totalPrice: it.totalPrice,
+      })),
+      subtotal: order.totals?.subtotal || 0,
+      shippingFee: order.totals?.deliveryFee || 0,
+      total: order.totals?.grandTotal || 0,
+      currency: order.totals?.currency || "KES",
+      paymentMethod: "M-Pesa Escrow",
+      paymentStatus: isPaid ? "PAID" : isFailed ? "FAILED" : order.paymentStatus || "PENDING",
+      isPaid: isPaid,
+      escrowStatus: order.escrowStatus,
+      trackingUrl: typeof window !== "undefined" ? `${window.location.origin}/ghuba/orderTracking?orderId=${order.trackingNumber || order.id}` : undefined,
+    };
+  }, [order, isPaid, isFailed]);
+
+  const handleSendToWhatsApp = () => {
+    if (!receiptData) return;
+    const text = formatWhatsAppReceiptText(receiptData);
+    const targetPhone = receiptData.customerPhone || receiptData.storePhone || "";
+    const url = buildWhatsAppShareUrl(targetPhone, text);
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
 
   const fetchOrder = useCallback(async (query: string) => {
     setIsLoading(true);
@@ -285,34 +351,83 @@ export default function GhubaOrderTrackingClient() {
                   </p>
                 </div>
 
-                {/* Status Badges */}
+                {/* Status Badges & Quick Receipt Actions */}
                 <div className="flex flex-wrap items-center gap-2">
-                  {isEscrowReleased ? (
+                  {isPaid ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">
                       <HiCheckCircle className="h-4 w-4" />
-                      <span>Order Delivered • Escrow Released</span>
+                      <span>{isEscrowReleased ? "Delivered • Escrow Released" : "Paid • Escrow Held"}</span>
+                    </span>
+                  ) : isFailed ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-rose-500/20 text-rose-400 border border-rose-500/30">
+                      <HiXCircle className="h-4 w-4" />
+                      <span>Payment Incomplete / Failed</span>
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                      <HiShieldCheck className="h-4 w-4" />
-                      <span>M-Pesa Escrow Held (Safely Protected)</span>
+                      <HiExclamationTriangle className="h-4 w-4" />
+                      <span>Payment Pending / Cash on Delivery</span>
                     </span>
                   )}
+
+                  <button
+                    type="button"
+                    onClick={() => setIsReceiptOpen(true)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 transition-colors"
+                  >
+                    <HiDocumentText className="h-3.5 w-3.5 text-amber-400" />
+                    <span>Receipt</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleSendToWhatsApp}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-black uppercase tracking-wider bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 border border-emerald-500/40 transition-colors"
+                  >
+                    <HiChatBubbleLeftRight className="h-3.5 w-3.5 text-emerald-400" />
+                    <span>WhatsApp</span>
+                  </button>
                 </div>
               </div>
 
-              {/* Escrow Guarantee Statement */}
-              <div className="mt-4 flex items-center gap-3 bg-emerald-950/30 border border-emerald-500/30 p-3.5 rounded-2xl">
-                <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
-                  <HiShieldCheck className="h-5 w-5 text-emerald-400" />
+              {/* Dynamic Payment & Escrow Guarantee Statement */}
+              {isPaid ? (
+                <div className="mt-4 flex items-center gap-3 bg-emerald-950/30 border border-emerald-500/30 p-3.5 rounded-2xl">
+                  <div className="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
+                    <HiShieldCheck className="h-5 w-5 text-emerald-400" />
+                  </div>
+                  <div className="text-xs">
+                    <strong className="text-emerald-300 block font-bold">100% Escrow Buyer Protection • Payment Verified</strong>
+                    <span className="text-emerald-400/80">
+                      Your payment of <strong className="text-white">KES {order.totals.grandTotal.toLocaleString()}</strong> is securely held in Ghuba’s verified vault. Funds are only paid to the merchant after you confirm receipt.
+                    </span>
+                  </div>
                 </div>
-                <div className="text-xs">
-                  <strong className="text-emerald-300 block font-bold">100% Escrow Buyer Protection</strong>
-                  <span className="text-emerald-400/80">
-                    Your payment of <strong className="text-white">KES {order.totals.grandTotal.toLocaleString()}</strong> is held in Ghuba’s secure vault. Funds are only paid to the merchant after you confirm delivery below.
-                  </span>
+              ) : isFailed ? (
+                <div className="mt-4 flex items-center gap-3 bg-rose-950/30 border border-rose-500/30 p-3.5 rounded-2xl">
+                  <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center shrink-0">
+                    <HiXCircle className="h-5 w-5 text-rose-400" />
+                  </div>
+                  <div className="text-xs">
+                    <strong className="text-rose-300 block font-bold">Payment Completion Incomplete / Failed</strong>
+                    <span className="text-rose-400/80">
+                      Payment of <strong className="text-white">KES {order.totals.grandTotal.toLocaleString()}</strong> has not settled. Receipts generated are marked <strong className="text-rose-300">UNPAID</strong> and cannot serve as proof of payment.
+                    </span>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="mt-4 flex items-center gap-3 bg-amber-950/30 border border-amber-500/30 p-3.5 rounded-2xl">
+                  <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center shrink-0">
+                    <HiExclamationTriangle className="h-5 w-5 text-amber-400" />
+                  </div>
+                  <div className="text-xs">
+                    <strong className="text-amber-300 block font-bold">Payment Pending • Cash on Delivery / Proforma</strong>
+                    <span className="text-amber-400/80">
+                      Amount due upon arrival: <strong className="text-white">KES {order.totals.grandTotal.toLocaleString()}</strong>. Your order receipt reflects a pending balance until settled with the courier.
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* 3. Visual 4-Step Milestone Stepper */}
@@ -518,9 +633,34 @@ export default function GhubaOrderTrackingClient() {
                   <span>KES {order.totals.deliveryFee.toLocaleString()}</span>
                 </div>
                 <div className="flex justify-between text-sm font-black text-white pt-2 border-t border-zinc-800">
-                  <span>Total Paid via M-Pesa</span>
-                  <span className="text-amber-400">KES {order.totals.grandTotal.toLocaleString()}</span>
+                  <span>
+                    {isPaid ? "Total Paid & Verified" : isFailed ? "Total Unpaid (Failed)" : "Total Due (Pending)"}
+                  </span>
+                  <span className={isPaid ? "text-emerald-400" : isFailed ? "text-rose-400" : "text-amber-400"}>
+                    KES {order.totals.grandTotal.toLocaleString()}
+                  </span>
                 </div>
+              </div>
+
+              {/* Receipt Actions Footer */}
+              <div className="pt-3 border-t border-zinc-800 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsReceiptOpen(true)}
+                  className="w-full py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  <HiDocumentText className="h-4 w-4 text-amber-400" />
+                  <span>View / Print Receipt</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleSendToWhatsApp}
+                  className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-colors"
+                >
+                  <HiChatBubbleLeftRight className="h-4 w-4" />
+                  <span>WhatsApp Receipt</span>
+                </button>
               </div>
             </div>
 
@@ -616,6 +756,15 @@ export default function GhubaOrderTrackingClient() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Printable / Downloadable Receipt Modal */}
+      {receiptData && (
+        <OrderReceiptModal
+          isOpen={isReceiptOpen}
+          onClose={() => setIsReceiptOpen(false)}
+          receiptData={receiptData}
+        />
       )}
     </div>
   );
