@@ -210,78 +210,77 @@ async function fetchFullOrderTracking(
     isObjectId ? { id: cleanQuery } : undefined,
   ].filter(Boolean) as any;
 
-  const orderInclude = {
-    items: true,
-    Company: {
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        contactEmail: true,
-        contactPhone: true,
-        logoUrl: true,
-        bannerUrl: true,
-        address: true,
-      },
-    },
-    deliveryRequests: {
-      orderBy: { createdAt: "desc" },
-      take: 1,
+  const queryCustomerOrder = async (whereClause: any) => {
+    return prisma.customerOrder.findFirst({
+      where: whereClause,
       include: {
-        assignment: {
+        items: true,
+        Company: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            contactEmail: true,
+            contactPhone: true,
+            logoUrl: true,
+            bannerUrl: true,
+            address: true,
+          },
+        },
+        deliveryRequests: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
           include: {
-            riderProfile: {
-              select: {
-                id: true,
-                fullName: true,
-                phone: true,
-                currentLat: true,
-                currentLng: true,
-                rating: true,
-                vehicles: {
-                  take: 1,
+            assignment: {
+              include: {
+                riderProfile: {
                   select: {
-                    make: true,
-                    model: true,
-                    plateNumber: true,
-                    vehicleType: true,
-                    color: true,
+                    id: true,
+                    fullName: true,
+                    phone: true,
+                    currentLat: true,
+                    currentLng: true,
+                    rating: true,
+                    vehicles: {
+                      take: 1,
+                      select: {
+                        make: true,
+                        model: true,
+                        plateNumber: true,
+                        vehicleType: true,
+                        color: true,
+                      },
+                    },
                   },
                 },
               },
             },
           },
         },
+        Delivery: {
+          include: {
+            rider: { select: { id: true, name: true, phone: true, image: true } },
+            vehicle: { select: { registration: true, model: true, type: true } },
+            tracking: { orderBy: { recordedAt: "desc" }, take: 10 },
+            proofs: { orderBy: { createdAt: "desc" }, take: 1 },
+          },
+        },
       },
-    },
-    Delivery: {
-      include: {
-        rider: { select: { id: true, name: true, phone: true, image: true } },
-        vehicle: { select: { registration: true, model: true, type: true } },
-        tracking: { orderBy: { recordedAt: "desc" }, take: 10 },
-        proofs: { orderBy: { createdAt: "desc" }, take: 1 },
-      },
-    },
+    });
   };
 
   // 1. Try finding in CustomerOrder (scoped to storeCompanyId if provided)
-  let order = await prisma.customerOrder.findFirst({
-    where: {
-      OR: orderIdentifierFilter,
-      ...(storeCompanyId ? { companyId: storeCompanyId } : {}),
-    },
-    include: orderInclude as any,
+  let order = await queryCustomerOrder({
+    OR: orderIdentifierFilter,
+    ...(storeCompanyId ? { companyId: storeCompanyId } : {}),
   });
 
   // 1b. Fallback: If not found and storeCompanyId was provided, search globally across all stores.
   // This allows customers tracking marketplace orders (e.g. Ghuba Marketplace items fulfilled by
   // partner vendors) to track their packages regardless of which store domain or slug is active.
   if (!order && storeCompanyId) {
-    order = await prisma.customerOrder.findFirst({
-      where: {
-        OR: orderIdentifierFilter,
-      },
-      include: orderInclude as any,
+    order = await queryCustomerOrder({
+      OR: orderIdentifierFilter,
     });
   }
 
@@ -293,62 +292,61 @@ async function fetchFullOrderTracking(
       isObjectId ? { id: cleanQuery } : undefined,
     ].filter(Boolean) as any;
 
-    const delReqInclude = {
-      company: {
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          contactEmail: true,
-          contactPhone: true,
-          logoUrl: true,
-          bannerUrl: true,
-          address: true,
-        },
-      },
-      order: {
-        include: { items: true },
-      },
-      assignment: {
+    const queryDeliveryRequest = async (whereClause: any) => {
+      return prisma.deliveryRequest.findFirst({
+        where: whereClause,
         include: {
-          riderProfile: {
+          company: {
             select: {
               id: true,
-              fullName: true,
-              phone: true,
-              currentLat: true,
-              currentLng: true,
-              rating: true,
-              vehicles: {
-                take: 1,
+              name: true,
+              slug: true,
+              contactEmail: true,
+              contactPhone: true,
+              logoUrl: true,
+              bannerUrl: true,
+              address: true,
+            },
+          },
+          order: {
+            include: { items: true },
+          },
+          assignment: {
+            include: {
+              riderProfile: {
                 select: {
-                  make: true,
-                  model: true,
-                  plateNumber: true,
-                  vehicleType: true,
-                  color: true,
+                  id: true,
+                  fullName: true,
+                  phone: true,
+                  currentLat: true,
+                  currentLng: true,
+                  rating: true,
+                  vehicles: {
+                    take: 1,
+                    select: {
+                      make: true,
+                      model: true,
+                      plateNumber: true,
+                      vehicleType: true,
+                      color: true,
+                    },
+                  },
                 },
               },
             },
           },
         },
-      },
+      });
     };
 
-    let delReq = await prisma.deliveryRequest.findFirst({
-      where: {
-        OR: delReqFilter,
-        ...(storeCompanyId ? { companyId: storeCompanyId } : {}),
-      },
-      include: delReqInclude as any,
+    let delReq = await queryDeliveryRequest({
+      OR: delReqFilter,
+      ...(storeCompanyId ? { companyId: storeCompanyId } : {}),
     });
 
     if (!delReq && storeCompanyId) {
-      delReq = await prisma.deliveryRequest.findFirst({
-        where: {
-          OR: delReqFilter,
-        },
-        include: delReqInclude as any,
+      delReq = await queryDeliveryRequest({
+        OR: delReqFilter,
       });
     }
 
@@ -378,7 +376,9 @@ async function fetchFullOrderTracking(
       })
     : [];
 
-  const listingMap = new Map(listings.map((l) => [l.id, l]));
+  const listingMap = new Map<string, { id: string; name: string; images?: string[]; sellingPrice?: number }>(
+    listings.map((l: any) => [l.id, l]),
+  );
 
   const enrichedItems: TrackingEnrichedItem[] = order.items.map((item) => {
     const listing = item.marketplaceListingId ? listingMap.get(item.marketplaceListingId) : null;
@@ -388,7 +388,7 @@ async function fetchFullOrderTracking(
       name: listing?.name || "Store Item",
       quantity: item.quantity,
       price: item.price,
-      totalPrice: item.totalPrice,
+      totalPrice: item.totalPrice ?? (item.price * (item.quantity || 1)),
       image: typeof firstImage === "string" ? firstImage : null,
       selectedOptions: item.selectedOptions,
     };
@@ -465,17 +465,32 @@ async function fetchFullOrderTracking(
   }
 
   // 5. Construct lifecycle milestone steps
-  const isPaid =
+  const isPaid = Boolean(
     order.paymentStatus === "COMPLETED" ||
     order.status === "PAID" ||
     order.paymentOption === "cash" ||
     order.paymentOption === "cod" ||
-    escrowInfo?.isEscrowSecured;
+    escrowInfo?.isEscrowSecured
+  );
 
   const reqStatus = activeDeliveryReq?.status;
-  const isRiderAssigned = !!reqStatus && reqStatus !== "SEARCHING_FOR_RIDER" && reqStatus !== "OFFERED" && reqStatus !== "CANCELLED";
-  const isInTransit = reqStatus === "ORDER_COLLECTED" || reqStatus === "IN_TRANSIT" || reqStatus === "ARRIVED_AT_DROPOFF" || order.deliveryStatus?.toLowerCase().includes("transit");
-  const isDelivered = reqStatus === "DELIVERED" || order.status === "COMPLETED" || order.deliveryStatus?.toLowerCase().includes("delivered");
+  const isRiderAssigned = Boolean(
+    reqStatus &&
+    reqStatus !== "SEARCHING_FOR_RIDER" &&
+    reqStatus !== "OFFERED" &&
+    reqStatus !== "CANCELLED"
+  );
+  const isInTransit = Boolean(
+    reqStatus === "ORDER_COLLECTED" ||
+    reqStatus === "IN_TRANSIT" ||
+    reqStatus === "ARRIVED_AT_DROPOFF" ||
+    order.deliveryStatus?.toLowerCase().includes("transit")
+  );
+  const isDelivered = Boolean(
+    reqStatus === "DELIVERED" ||
+    order.status === "COMPLETED" ||
+    order.deliveryStatus?.toLowerCase().includes("delivered")
+  );
 
   const steps: TrackingTimelineStep[] = [
     {
