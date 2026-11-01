@@ -92,6 +92,7 @@ export interface GetFeedOptions {
   preferredCategory?: string | null;
   type?: FeedListingType | null;
   userId?: string | null;
+  targetItemId?: string | null;
 }
 
 export interface GhubaFeedResponse {
@@ -434,8 +435,18 @@ const CURATED_PROPERTY_SAMPLE_ITEMS: GhubaFeedItem[] = [
  * Core query engine for Ghuba marketplace feed items.
  */
 async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<GhubaFeedResponse> {
-  const { cursor, limit = 10, category, preferredCategory, type, userId } = options;
+  const { cursor, limit = 10, category, preferredCategory, type, userId, targetItemId } = options;
   const take = Math.min(Math.max(1, limit), 25);
+
+  let targetListing: GhubaFeedListingRaw | null = null;
+  if (targetItemId && /^[0-9a-fA-F]{24}$/.test(targetItemId)) {
+    try {
+      targetListing = (await prisma.marketplaceListings.findUnique({
+        where: { id: targetItemId },
+        select: listingSelectFields,
+      })) as unknown as GhubaFeedListingRaw;
+    } catch {}
+  }
 
   const baseWhere: any = {
     status: "ACTIVE" as ListingStatus,
@@ -564,7 +575,41 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
 
   let rawListings: GhubaFeedListingRaw[] = [];
   try {
-    rawListings = (await prisma.marketplaceListings.findMany(queryArgs)) as unknown as GhubaFeedListingRaw[];
+    if (!cursor) {
+      // Prioritize video-rich reels for commerce discovery
+      const videoItems = (await prisma.marketplaceListings.findMany({
+        where: {
+          ...baseWhere,
+          videos: { isEmpty: false },
+        },
+        take,
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        select: listingSelectFields,
+      })) as unknown as GhubaFeedListingRaw[];
+
+      if (videoItems.length >= take + 1) {
+        rawListings = videoItems;
+      } else {
+        const existingIds = videoItems.map((v) => v.id);
+        if (targetListing) existingIds.push(targetListing.id);
+        const fallbackItems = (await prisma.marketplaceListings.findMany({
+          where: {
+            ...baseWhere,
+            id: { notIn: existingIds },
+          },
+          take: take + 1 - videoItems.length,
+          orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+          select: listingSelectFields,
+        })) as unknown as GhubaFeedListingRaw[];
+        rawListings = [...videoItems, ...fallbackItems];
+      }
+
+      if (targetListing) {
+        rawListings = [targetListing, ...rawListings.filter((l) => l.id !== targetListing.id)];
+      }
+    } else {
+      rawListings = (await prisma.marketplaceListings.findMany(queryArgs)) as unknown as GhubaFeedListingRaw[];
+    }
   } catch (queryErr) {
     console.warn("[GHUBA_FEED_MARKETPLACE_QUERY_ERROR]", queryErr);
     rawListings = [];
@@ -838,6 +883,18 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
     items.push(...CURATED_PROPERTY_SAMPLE_ITEMS);
   }
 
+  // Sort items by feed score, preserving requested target item at top
+  if (targetListing) {
+    const targetItem = items.find((i) => i.id === targetListing.id);
+    const otherItems = items.filter((i) => i.id !== targetListing.id);
+    otherItems.sort((a, b) => (b.score || 0) - (a.score || 0));
+    items.length = 0;
+    if (targetItem) items.push(targetItem);
+    items.push(...otherItems);
+  } else {
+    items.sort((a, b) => (b.score || 0) - (a.score || 0));
+  }
+
   // Next cursor from last item
   const lastItem = pageListings.length > 0 ? pageListings[pageListings.length - 1] : null;
   const nextCursor =
@@ -874,10 +931,10 @@ export async function getCachedPublicFeed(
  * Seamlessly serves cached data for public first-paint, and fast-paths viewer state for authenticated users.
  */
 export async function getGhubaFeed(options: GetFeedOptions = {}): Promise<GhubaFeedResponse> {
-  const { cursor, limit = 10, category, type, userId } = options;
+  const { cursor, limit = 10, category, type, userId, targetItemId } = options;
 
-  // Use cached public batch for initial visits without pagination cursor
-  if (!cursor) {
+  // Use cached public batch for initial visits without pagination cursor or specific item target
+  if (!cursor && !targetItemId) {
     const publicBatch = await getCachedPublicFeed(category, type, limit);
     if (!userId || publicBatch.items.length === 0) {
       return publicBatch;

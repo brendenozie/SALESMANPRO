@@ -32,13 +32,23 @@ export const metadata: Metadata = {
   },
 };
 
-export default async function GhubaDirectFeedPage() {
+export default async function GhubaDirectFeedPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ item?: string; category?: string }>;
+}) {
+  const resolvedParams = searchParams ? await searchParams : {};
+  const requestedItemId = resolvedParams?.item || null;
+  const requestedCategory = resolvedParams?.category || null;
+
   const session = await getAuthSession();
   const userId = (session?.user as any)?.id || null;
 
   const initialFeed = await getGhubaFeed({
     limit: 10,
     userId,
+    category: requestedCategory,
+    targetItemId: requestedItemId,
   });
 
   return (

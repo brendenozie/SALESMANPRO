@@ -68,7 +68,7 @@ export async function publishProductToMarketplace(
   const isAvailable = Boolean((product.isAvailable ?? true) && authoritativeQty > 0);
 
   if (existingListing) {
-    // Reactivate existing listing and update availability
+    // Reactivate existing listing and update availability, media and content
     const updated = await prisma.marketplaceListings.update({
       where: { id: existingListing.id },
       data: {
@@ -78,6 +78,9 @@ export async function publishProductToMarketplace(
         showOnGhuba: options.showOnGhuba ?? (product.showOnGhuba ?? true),
         isAvailable,
         quantity: authoritativeQty,
+        images: Array.isArray(product.images) ? product.images : [],
+        videos: Array.isArray(product.videos) ? product.videos : [],
+        ebooks: Array.isArray(product.ebooks) ? product.ebooks : [],
         ...(options.marketplacePrice != null ? { sellingPrice: options.marketplacePrice } : {}),
         ...(options.customTitle ? { name: options.customTitle } : {}),
         ...(options.customDescription ? { description: options.customDescription } : {}),
@@ -85,7 +88,7 @@ export async function publishProductToMarketplace(
       },
     });
 
-    await invalidatePublicCaches(product.companyId, product.company?.slug);
+    await invalidatePublicCaches(product.companyId, product.company?.slug, updated.id);
 
     return {
       success: true,
@@ -239,7 +242,7 @@ export async function publishProductToMarketplace(
     },
   });
 
-  await invalidatePublicCaches(product.companyId, product.company?.slug);
+  await invalidatePublicCaches(product.companyId, product.company?.slug, createdListing.id);
 
   return {
     success: true,
@@ -373,7 +376,7 @@ export async function syncApprovedSharedFields(
   }
 
   if (product.companyId) {
-    await invalidatePublicCaches(product.companyId, product.company?.slug);
+    await invalidatePublicCaches(product.companyId, product.company?.slug, createdListing.id);
   }
 
   return {
@@ -506,14 +509,27 @@ export async function reconcileProductListing(companyId: string) {
 /**
  * Invalidates tenant and public storefront caches safely.
  */
-async function invalidatePublicCaches(companyId: string, slug?: string | null) {
+export async function invalidatePublicCaches(companyId: string, slug?: string | null, listingId?: string) {
   try {
     await cacheDel(`tenant:${companyId}:products:*`);
     await cacheDel(`tenant:${companyId}:admin_products:*`);
     await cacheDel(`tenant:${companyId}:listings:*`);
     await cacheDel(`tenant:${companyId}:bulk-create:*`);
+    await cacheDel(`ghuba:feed:*`);
+    await cacheDel(`ghuba:homepage:*`);
+    if (listingId) {
+      await cacheDel(`ghuba:listing:v2:${listingId}`);
+      await cacheDel(`ghuba:similar:v2:*:${listingId}`);
+    }
   } catch (err) {
     console.warn("[CACHE_DEL_ERROR]", err);
+  }
+
+  try {
+    const { revalidateTag } = await import("next/cache");
+    revalidateTag("ghuba-homepage");
+  } catch {
+    // Safe fallback outside Next.js request context
   }
 
   if (slug) {

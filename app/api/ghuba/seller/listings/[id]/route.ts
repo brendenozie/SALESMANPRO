@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import prisma from "@/server/db/prismadb";
-import { unpublishProductFromMarketplace } from "@/lib/marketplace/publicationService";
+import { unpublishProductFromMarketplace, invalidatePublicCaches } from "@/lib/marketplace/publicationService";
 
 export const dynamic = "force-dynamic";
 
@@ -133,6 +133,9 @@ export async function PATCH(
       }
     }
 
+    // Invalidate public and tenant caches so changes appear immediately
+    await invalidatePublicCaches(listing.companyId, listing.company?.slug, id);
+
     return NextResponse.json({
       success: true,
       message: "Listing updated successfully",
@@ -181,6 +184,8 @@ export async function DELETE(
         where: { id },
       });
     }
+
+    await invalidatePublicCaches(listing.companyId, listing.company?.slug, id);
 
     return NextResponse.json({
       success: true,

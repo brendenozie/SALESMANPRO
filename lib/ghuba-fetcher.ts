@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import prisma from "@/server/db/prismadb";
 import { ListingStatus } from "@prisma/client";
+import { resolveProductMedia } from "./product-media-resolver";
 export { isGhubaMarketplace } from "./ghuba-helpers";
 
 const listingSelect = {
@@ -180,35 +181,97 @@ export const getGhubaHomepageCached = unstable_cache(
         },
         take: 8,
       }),
-      prisma.marketplaceListings.findMany({
-        where: {
-          ...listingWhere,
-        },
-        take: 8,
-        orderBy: [
-          { isFeatured: "desc" },
-          { createdAt: "desc" },
-        ],
-        select: {
-          id: true,
-          name: true,
-          finalPrice: true,
-          sellingPrice: true,
-          images: true,
-          videos: true,
-          category: true,
-          subCategoryName: true,
-          company: {
+      (async () => {
+        try {
+          const videoItems = await prisma.marketplaceListings.findMany({
+            where: {
+              ...listingWhere,
+              videos: { isEmpty: false },
+            },
+            take: 8,
+            orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
             select: {
               id: true,
               name: true,
-              slug: true,
-              logoUrl: true,
-              address: true,
+              finalPrice: true,
+              sellingPrice: true,
+              images: true,
+              videos: true,
+              category: true,
+              subCategoryName: true,
+              company: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                  logoUrl: true,
+                  address: true,
+                },
+              },
             },
-          },
-        },
-      }),
+          });
+
+          if (videoItems.length >= 8) {
+            return videoItems;
+          }
+
+          const existingIds = videoItems.map((v) => v.id);
+          const fallbackItems = await prisma.marketplaceListings.findMany({
+            where: {
+              ...listingWhere,
+              id: { notIn: existingIds },
+            },
+            take: 8 - videoItems.length,
+            orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+            select: {
+              id: true,
+              name: true,
+              finalPrice: true,
+              sellingPrice: true,
+              images: true,
+              videos: true,
+              category: true,
+              subCategoryName: true,
+              company: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                  logoUrl: true,
+                  address: true,
+                },
+              },
+            },
+          });
+
+          return [...videoItems, ...fallbackItems];
+        } catch {
+          return prisma.marketplaceListings.findMany({
+            where: { ...listingWhere },
+            take: 8,
+            orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+            select: {
+              id: true,
+              name: true,
+              finalPrice: true,
+              sellingPrice: true,
+              images: true,
+              videos: true,
+              category: true,
+              subCategoryName: true,
+              company: {
+                select: {
+                  id: true,
+                  name: true,
+                  slug: true,
+                  logoUrl: true,
+                  address: true,
+                },
+              },
+            },
+          });
+        }
+      })(),
     ]);
 
     // Query active sponsored listing campaigns for Ghuba homepage top placements
@@ -265,9 +328,14 @@ export const getGhubaHomepageCached = unstable_cache(
     const reels = (reelListings || []).map((listing: any, idx: number) => {
       const priceVal = listing.finalPrice || listing.sellingPrice;
       const formattedPrice = priceVal ? `KES ${Number(priceVal).toLocaleString()}` : "Price on Request";
+      const resolved = resolveProductMedia(listing);
       const imagesList = Array.isArray(listing.images) ? listing.images : [];
-      const videosList = Array.isArray(listing.videos) ? listing.videos : [];
-      const thumbnail = imagesList[0] || (typeof listing.images === "string" ? listing.images : "") || "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=600&auto=format&fit=crop&q=80";
+      const thumbnail =
+        resolved.posterUrl ||
+        resolved.primaryImageUrl ||
+        imagesList[0] ||
+        (typeof listing.images === "string" ? listing.images : "") ||
+        "https://images.unsplash.com/photo-1552346154-21d32810aba3?w=600&auto=format&fit=crop&q=80";
 
       return {
         id: listing.id,
@@ -278,7 +346,7 @@ export const getGhubaHomepageCached = unstable_cache(
         views: `${(2.4 + idx * 1.3).toFixed(1)}K`,
         thumbnail,
         slug: listing.category?.toLowerCase() || "feed",
-        hasVideo: videosList.length > 0,
+        hasVideo: resolved.hasVideo,
         listingId: listing.id,
       };
     });

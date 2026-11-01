@@ -141,7 +141,13 @@ export default function GhubaQuickListingModal({
         .filter(Boolean);
       setImages(normalizedImgs);
 
-      const normalizedVids = (Array.isArray(editingListing.videos) ? editingListing.videos : [])
+      const rawListingVids =
+        Array.isArray(editingListing.videos) && editingListing.videos.length > 0
+          ? editingListing.videos
+          : Array.isArray(editingListing.product?.videos)
+          ? editingListing.product.videos
+          : [];
+      const normalizedVids = rawListingVids
         .map((v: any) => (typeof v === "string" ? v : v?.url || ""))
         .filter(Boolean);
       setVideos(normalizedVids);

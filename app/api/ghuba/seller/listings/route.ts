@@ -44,6 +44,8 @@ export async function GET(req: NextRequest) {
         sellingPrice: true,
         finalPrice: true,
         images: true,
+        videos: true,
+        ebooks: true,
         quantity: true,
         status: true,
         listingSystemStatus: true,

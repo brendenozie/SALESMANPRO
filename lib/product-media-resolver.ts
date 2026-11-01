@@ -72,8 +72,19 @@ export function resolveProductMedia(product: any): ResolvedProductMedia {
     };
   }
 
-  const rawVideos = product.videos;
-  const rawImages = product.images;
+  // Fall back to linked warehouse Product media if listing media was not directly synchronized
+  const rawVideos =
+    product.videos && (Array.isArray(product.videos) ? product.videos.length > 0 : Boolean(product.videos))
+      ? product.videos
+      : product.product?.videos && (Array.isArray(product.product.videos) ? product.product.videos.length > 0 : Boolean(product.product.videos))
+      ? product.product.videos
+      : [];
+  const rawImages =
+    product.images && (Array.isArray(product.images) ? product.images.length > 0 : Boolean(product.images))
+      ? product.images
+      : product.product?.images && (Array.isArray(product.product.images) ? product.product.images.length > 0 : Boolean(product.product.images))
+      ? product.product.images
+      : [];
 
   const { videos: structuredVideos, images: structuredImages } = parseDetailedMediaList(
     rawVideos,

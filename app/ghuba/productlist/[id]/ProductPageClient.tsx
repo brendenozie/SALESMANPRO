@@ -850,6 +850,19 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
             <ArrowLeftIcon className="w-4 h-4 stroke-[2.5]" /> Back
           </button>
           <div className="flex items-center gap-3">
+            {resolvedMedia.hasVideo && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentImageIndex(0);
+                  setIsGalleryOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-black uppercase tracking-wider transition-all shadow-md shadow-rose-500/20 active:scale-95"
+              >
+                <VideoCameraIcon className="w-4 h-4 text-white" />
+                <span>Watch Reel</span>
+              </button>
+            )}
             <button
               aria-label="Share listing"
               onClick={() => {
@@ -934,7 +947,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
             {gallery[0]?.type === "VIDEO" ? (
               <div className="relative w-full h-full">
                 <Image
-                  src={gallery[0].posterUrl || resolvedMedia.posterUrl}
+                  src={gallery[0].posterUrl || resolvedMedia.posterUrl || resolvedMedia.primaryImageUrl}
                   loader={customLoader}
                   alt="Video Showcase"
                   fill
