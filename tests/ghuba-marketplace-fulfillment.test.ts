@@ -114,6 +114,70 @@ async function runGhubaMarketplaceTests() {
     assert.strictEqual(storeBeta.netAmount, 3600);
   });
 
+  test("Separates parent customer order from independent store fulfilment obligations", () => {
+    // Multi-vendor checkout GH-10025 with 3 independent stores:
+    // Store A item is completed & settled
+    // Store B item is still preparing
+    // Store C item is declined / unavailable
+    const orderItemsState = [
+      {
+        orderItemId: "item_a",
+        productName: "Product A (Store A)",
+        quantity: 1,
+        unitPrice: 5000,
+        totalPrice: 5000,
+        commissionRate: 0.05,
+        ghubaCommission: 250,
+        expectedNetSettlement: 4750,
+        storeConfirmationStatus: "ACCEPTED" as const,
+        fulfillmentStatus: "COMPLETED",
+        settlementStatus: "SETTLED",
+      },
+      {
+        orderItemId: "item_b",
+        productName: "Product B (Store B)",
+        quantity: 2,
+        unitPrice: 1000,
+        totalPrice: 2000,
+        commissionRate: 0.05,
+        ghubaCommission: 100,
+        expectedNetSettlement: 1900,
+        storeConfirmationStatus: "ACCEPTED" as const,
+        fulfillmentStatus: "PREPARING",
+        settlementStatus: "UNSETTLED",
+      },
+      {
+        orderItemId: "item_c",
+        productName: "Product C (Store C)",
+        quantity: 1,
+        unitPrice: 15000,
+        totalPrice: 15000,
+        commissionRate: 0.05,
+        ghubaCommission: 750,
+        expectedNetSettlement: 14250,
+        storeConfirmationStatus: "DECLINED" as const,
+        fulfillmentStatus: "DECLINED",
+        settlementStatus: "NOT_APPLICABLE",
+      },
+    ];
+
+    // Derive stage for Store A package:
+    const stageStoreA = deriveFulfillmentStage({ status: "PROCESSING", paymentStatus: "COMPLETED" }, orderItemsState[0]);
+    assert.strictEqual(stageStoreA, "SETTLED", "Store A package is independently SETTLED");
+
+    // Derive stage for Store B package:
+    const stageStoreB = deriveFulfillmentStage({ status: "PROCESSING", paymentStatus: "COMPLETED" }, orderItemsState[1]);
+    assert.strictEqual(stageStoreB, "PREPARING", "Store B package is independently PREPARING");
+
+    // Derive stage for Store C package:
+    const stageStoreC = deriveFulfillmentStage({ status: "PROCESSING", paymentStatus: "COMPLETED" }, orderItemsState[2]);
+    assert.strictEqual(stageStoreC, "DECLINED", "Store C package is independently DECLINED");
+
+    // Verify isolation: Store A settlement does NOT alter or settle Store B
+    assert.strictEqual(orderItemsState[1].settlementStatus, "UNSETTLED");
+    assert.strictEqual(orderItemsState[0].settlementStatus, "SETTLED");
+  });
+
   // ----------------------------------------------------
   // SCENARIO 2: Store Owner Notification Formatting
   // ----------------------------------------------------

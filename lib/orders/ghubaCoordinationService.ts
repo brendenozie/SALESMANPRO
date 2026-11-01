@@ -70,7 +70,7 @@ export function deriveFulfillmentStage(order: any, itemSummary?: GhubaStoreItemS
   const storeStatus = (itemSummary?.storeConfirmationStatus || (order as any).storeConfirmationStatus || "PENDING").toUpperCase();
   const fulfillmentStatus = (itemSummary?.fulfillmentStatus || (order as any).deliveryStatus || "").toUpperCase();
   const orderStatus = String(order.status || "").toUpperCase();
-  const settlementStatus = String((order as any).settlementEligibilityStatus || "PENDING_FULFILLMENT").toUpperCase();
+  const settlementStatus = String((itemSummary as any)?.settlementStatus || (order as any).settlementEligibilityStatus || "PENDING_FULFILLMENT").toUpperCase();
 
   if (storeStatus === "DECLINED") return "DECLINED";
   if (storeStatus === "UNAVAILABLE") return "UNAVAILABLE";
@@ -82,7 +82,7 @@ export function deriveFulfillmentStage(order: any, itemSummary?: GhubaStoreItemS
   if (settlementStatus === "PROCESSING") return "SETTLEMENT_PROCESSING";
   if (settlementStatus === "REQUESTED") return "SETTLEMENT_REQUESTED";
 
-  if (orderStatus === "COMPLETED" || fulfillmentStatus.includes("DELIVERED") || fulfillmentStatus.includes("COMPLETED")) {
+  if (fulfillmentStatus.includes("DELIVERED") || fulfillmentStatus.includes("COMPLETED") || orderStatus === "COMPLETED") {
     return "COMPLETED";
   }
 
@@ -251,6 +251,7 @@ export async function getGhubaOrderPackages(options: {
           expectedNetSettlement: roundCurrency(itemGross - itemComm),
           storeConfirmationStatus: ((item as any).storeConfirmationStatus || (order as any).storeConfirmationStatus || "PENDING") as StoreConfirmationStatus,
           fulfillmentStatus: (item as any).fulfillmentStatus || (order as any).deliveryStatus || "PENDING",
+          settlementStatus: (item as any).settlementStatus || (order as any).settlementEligibilityStatus || "UNSETTLED",
           declineReason: (item as any).storeDeclineReason || (order as any).storeDeclineReason || null,
         };
       });
@@ -265,6 +266,9 @@ export async function getGhubaOrderPackages(options: {
       const deliveryLocation = typeof shippingAddr === "string" 
         ? shippingAddr 
         : (shippingAddr?.address || shippingAddr?.city || shippingAddr?.location || order.notes || "Store Pickup / Direct Address");
+
+      const storeConfirmation = itemsSummaries[0]?.storeConfirmationStatus || ((order as any).storeConfirmationStatus || "PENDING");
+      const storeSettlement = (itemsSummaries[0] as any)?.settlementStatus || ((order as any).settlementEligibilityStatus || "PENDING_FULFILLMENT");
 
       packages.push({
         orderId: order.id,
@@ -283,9 +287,9 @@ export async function getGhubaOrderPackages(options: {
         paymentOption: order.paymentOption || "mpesa",
         isPaid: order.paymentStatus === "COMPLETED",
         fulfillmentResponsibility: ((order as any).fulfillmentResponsibility || "STORE_MANAGED") as FulfillmentResponsibility,
-        storeConfirmationStatus: ((order as any).storeConfirmationStatus || "PENDING") as StoreConfirmationStatus,
+        storeConfirmationStatus: storeConfirmation as StoreConfirmationStatus,
         overallStage,
-        settlementEligibilityStatus: ((order as any).settlementEligibilityStatus || "PENDING_FULFILLMENT") as SettlementEligibilityStatus,
+        settlementEligibilityStatus: storeSettlement as SettlementEligibilityStatus,
         estimatedPrepTime: (order as any).estimatedPrepTime || null,
         readyForPickupAt: (order as any).readyForPickupAt ? new Date((order as any).readyForPickupAt).toISOString() : null,
         items: itemsSummaries,
@@ -296,6 +300,92 @@ export async function getGhubaOrderPackages(options: {
   }
 
   return { packages, total };
+}
+
+/* -------------------------------------------------------------------------- */
+/* PARENT ORDER AGGREGATE HARMONIZATION (MULTI-VENDOR ISOLATION)              */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Recomputes and harmonizes the parent CustomerOrder's aggregate statuses based on the
+ * individual store fulfilment obligations / items under this order.
+ * This guarantees strict multi-vendor isolation: each store controls only its own
+ * items, while the parent order presents a consistent composite state to the customer and admin.
+ */
+export async function recomputeParentOrderState(tx: any, orderId: string) {
+  const items = await tx.orderItem.findMany({
+    where: { orderId },
+    select: {
+      id: true,
+      storeConfirmationStatus: true,
+      fulfillmentStatus: true,
+      settlementStatus: true,
+    },
+  });
+
+  if (!items || items.length === 0) return;
+
+  // 1. Store Confirmation Aggregate
+  const confStatuses: string[] = items.map((i: any) => String(i.storeConfirmationStatus || "PENDING").toUpperCase());
+  let parentConfStatus: StoreConfirmationStatus = "PENDING";
+  if (confStatuses.every((s) => s === "ACCEPTED")) {
+    parentConfStatus = "ACCEPTED";
+  } else if (confStatuses.every((s) => s === "DECLINED" || s === "UNAVAILABLE")) {
+    parentConfStatus = "DECLINED";
+  } else if (confStatuses.some((s) => s === "DECLINED" || s === "UNAVAILABLE")) {
+    parentConfStatus = "DECLINED";
+  } else if (confStatuses.some((s) => s === "ACCEPTED" || s === "CONFIRMED_AVAILABLE")) {
+    parentConfStatus = "CONFIRMED_AVAILABLE";
+  }
+
+  // 2. Fulfillment Status & Order Status Aggregate
+  const fStatuses: string[] = items.map((i: any) => String(i.fulfillmentStatus || "PENDING").toUpperCase());
+  let parentOrderStatus: OrderStatus = OrderStatus.PROCESSING;
+  let parentDeliveryStatus = "Processing";
+
+  if (fStatuses.every((s) => s === "COMPLETED" || s === "DELIVERED")) {
+    parentOrderStatus = OrderStatus.COMPLETED;
+    parentDeliveryStatus = "Delivered";
+  } else if (fStatuses.some((s) => s === "COMPLETED" || s === "DELIVERED")) {
+    parentOrderStatus = OrderStatus.PROCESSING;
+    parentDeliveryStatus = "Partially Delivered";
+  } else if (fStatuses.some((s) => s === "DISPATCHED" || s === "OUT_FOR_DELIVERY" || s === "SHIPPED")) {
+    parentOrderStatus = OrderStatus.OUT_FOR_DELIVERY;
+    parentDeliveryStatus = "In Transit";
+  } else if (fStatuses.some((s) => s === "READY_FOR_PICKUP")) {
+    parentOrderStatus = OrderStatus.READY_FOR_PICKUP;
+    parentDeliveryStatus = "Ready for Collection";
+  } else if (fStatuses.some((s) => s === "PREPARING")) {
+    parentOrderStatus = OrderStatus.PROCESSING;
+    parentDeliveryStatus = "Preparing";
+  } else if (confStatuses.every((s) => s === "DECLINED")) {
+    parentOrderStatus = OrderStatus.CANCELLED;
+    parentDeliveryStatus = "Declined by Merchants";
+  }
+
+  // 3. Settlement Status Aggregate
+  const sStatuses: string[] = items.map((i: any) => String(i.settlementStatus || "UNSETTLED").toUpperCase());
+  let parentSettlementStatus: SettlementEligibilityStatus = "PENDING_FULFILLMENT";
+
+  if (sStatuses.every((s) => s === "SETTLED")) {
+    parentSettlementStatus = "SETTLED";
+  } else if (sStatuses.some((s) => s === "SETTLED")) {
+    parentSettlementStatus = "PROCESSING"; // Partially settled
+  } else if (sStatuses.some((s) => s === "REQUESTED")) {
+    parentSettlementStatus = "REQUESTED";
+  } else if (sStatuses.every((s) => s === "ELIGIBLE")) {
+    parentSettlementStatus = "ELIGIBLE";
+  }
+
+  await tx.customerOrder.update({
+    where: { id: orderId },
+    data: {
+      storeConfirmationStatus: parentConfStatus as any,
+      status: parentOrderStatus,
+      deliveryStatus: parentDeliveryStatus,
+      settlementEligibilityStatus: parentSettlementStatus as any,
+    } as any,
+  });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -313,7 +403,7 @@ export async function confirmProductAvailability(params: {
 
   const order = await prisma.customerOrder.findUnique({
     where: { id: orderId },
-    include: { items: { include: { marketplaceListing: true } } },
+    include: { items: { include: { marketplaceListing: true, product: true } } },
   });
 
   if (!order) throw new Error("Order not found");
@@ -322,24 +412,27 @@ export async function confirmProductAvailability(params: {
   const newDeliveryStatus = isAvailable ? "Availability Confirmed" : "Product Unavailable";
 
   await prisma.$transaction(async (tx) => {
-    await tx.customerOrder.update({
-      where: { id: orderId },
-      data: {
-        storeConfirmationStatus: newStatus as any,
-        estimatedPrepTime: estimatedPrepTime || undefined,
-        deliveryStatus: newDeliveryStatus,
-      } as any,
-    });
-
     await tx.orderItem.updateMany({
       where: {
         orderId,
-        marketplaceListing: { companyId },
+        OR: [
+          { marketplaceListing: { companyId } },
+          { product: { companyId } },
+        ],
       },
       data: {
         storeConfirmationStatus: newStatus as any,
       } as any,
     });
+
+    if (estimatedPrepTime) {
+      await tx.customerOrder.update({
+        where: { id: orderId },
+        data: { estimatedPrepTime } as any,
+      });
+    }
+
+    await recomputeParentOrderState(tx, orderId);
   });
 
   await appendOrderAudit(orderId, {
@@ -363,7 +456,7 @@ export async function confirmProductAvailability(params: {
     actionUrl: `/admin/marketplace-gh/orders?orderId=${order.id}`,
     resourceType: "order",
     resourceId: order.id,
-    recipientPolicy: { type: "PLATFORM_SUPER_ADMINS" },
+    recipientPolicy: { type: "SUPER_ADMINS" },
     channels: ["IN_APP", "PUSH_DESKTOP"],
     idempotencyKey: `avail_${order.id}_${Date.now()}`,
   }).catch(() => null);
@@ -380,20 +473,13 @@ export async function acceptStoreOrder(params: {
   const { orderId, companyId, estimatedPrepTime, actor } = params;
 
   await prisma.$transaction(async (tx) => {
-    await tx.customerOrder.update({
-      where: { id: orderId },
-      data: {
-        storeConfirmationStatus: "ACCEPTED" as any,
-        status: OrderStatus.PROCESSING,
-        deliveryStatus: "Accepted - Preparing",
-        estimatedPrepTime: estimatedPrepTime || undefined,
-      } as any,
-    });
-
     await tx.orderItem.updateMany({
       where: {
         orderId,
-        marketplaceListing: { companyId },
+        OR: [
+          { marketplaceListing: { companyId } },
+          { product: { companyId } },
+        ],
       },
       data: {
         storeConfirmationStatus: "ACCEPTED" as any,
@@ -401,6 +487,15 @@ export async function acceptStoreOrder(params: {
         status: OrderStatus.PROCESSING,
       } as any,
     });
+
+    if (estimatedPrepTime) {
+      await tx.customerOrder.update({
+        where: { id: orderId },
+        data: { estimatedPrepTime } as any,
+      });
+    }
+
+    await recomputeParentOrderState(tx, orderId);
   });
 
   await appendOrderAudit(orderId, {
@@ -427,19 +522,13 @@ export async function declineStoreOrder(params: {
   }
 
   await prisma.$transaction(async (tx) => {
-    await tx.customerOrder.update({
-      where: { id: orderId },
-      data: {
-        storeConfirmationStatus: "DECLINED" as any,
-        storeDeclineReason: reason.trim(),
-        deliveryStatus: "Declined by Merchant",
-      } as any,
-    });
-
     await tx.orderItem.updateMany({
       where: {
         orderId,
-        marketplaceListing: { companyId },
+        OR: [
+          { marketplaceListing: { companyId } },
+          { product: { companyId } },
+        ],
       },
       data: {
         storeConfirmationStatus: "DECLINED" as any,
@@ -447,6 +536,8 @@ export async function declineStoreOrder(params: {
         fulfillmentStatus: "DECLINED" as any,
       } as any,
     });
+
+    await recomputeParentOrderState(tx, orderId);
   });
 
   await appendOrderAudit(orderId, {
@@ -466,7 +557,7 @@ export async function declineStoreOrder(params: {
     actionUrl: `/admin/marketplace-gh/orders?orderId=${orderId}`,
     resourceType: "order",
     resourceId: orderId,
-    recipientPolicy: { type: "PLATFORM_SUPER_ADMINS" },
+    recipientPolicy: { type: "SUPER_ADMINS" },
     channels: ["IN_APP", "EMAIL", "PUSH_DESKTOP"],
     idempotencyKey: `decline_${orderId}_${Date.now()}`,
   }).catch(() => null);
@@ -514,25 +605,26 @@ export async function markReadyForCollection(params: {
 
   const now = new Date();
   await prisma.$transaction(async (tx) => {
-    await tx.customerOrder.update({
-      where: { id: orderId },
-      data: {
-        status: OrderStatus.READY_FOR_PICKUP,
-        deliveryStatus: "Ready for Collection",
-        readyForPickupAt: now,
-      } as any,
-    });
-
     await tx.orderItem.updateMany({
       where: {
         orderId,
-        marketplaceListing: { companyId },
+        OR: [
+          { marketplaceListing: { companyId } },
+          { product: { companyId } },
+        ],
       },
       data: {
         fulfillmentStatus: "READY_FOR_PICKUP" as any,
         status: OrderStatus.READY_FOR_PICKUP,
       } as any,
     });
+
+    await tx.customerOrder.update({
+      where: { id: orderId },
+      data: { readyForPickupAt: now } as any,
+    });
+
+    await recomputeParentOrderState(tx, orderId);
   });
 
   await appendOrderAudit(orderId, {
@@ -557,28 +649,31 @@ export async function recordHandoverToGhubaRider(params: {
 
   const now = new Date();
   await prisma.$transaction(async (tx) => {
-    await tx.customerOrder.update({
-      where: { id: orderId },
-      data: {
-        handoverType: "GHUBA_RIDER",
-        handoverConfirmedAt: now,
-        status: OrderStatus.OUT_FOR_DELIVERY,
-        deliveryStatus: `Handed over to Rider ${riderName || ""}`.trim(),
-        deliveryPersonName: riderName || undefined,
-        deliveryPersonContact: riderPhone || undefined,
-      } as any,
-    });
-
     await tx.orderItem.updateMany({
       where: {
         orderId,
-        marketplaceListing: { companyId },
+        OR: [
+          { marketplaceListing: { companyId } },
+          { product: { companyId } },
+        ],
       },
       data: {
         fulfillmentStatus: "DISPATCHED" as any,
         status: OrderStatus.OUT_FOR_DELIVERY,
       } as any,
     });
+
+    await tx.customerOrder.update({
+      where: { id: orderId },
+      data: {
+        handoverType: "GHUBA_RIDER",
+        handoverConfirmedAt: now,
+        deliveryPersonName: riderName || undefined,
+        deliveryPersonContact: riderPhone || undefined,
+      } as any,
+    });
+
+    await recomputeParentOrderState(tx, orderId);
   });
 
   await appendOrderAudit(orderId, {
@@ -602,26 +697,29 @@ export async function dispatchStoreManagedDelivery(params: {
   const { orderId, companyId, carrierName, trackingRef, actor } = params;
 
   await prisma.$transaction(async (tx) => {
-    await tx.customerOrder.update({
-      where: { id: orderId },
-      data: {
-        handoverType: "STORE_COURIER",
-        status: OrderStatus.SHIPPED,
-        deliveryStatus: `Dispatched via ${carrierName || "Store Courier"}`,
-        trackingNumber: trackingRef || undefined,
-      } as any,
-    });
-
     await tx.orderItem.updateMany({
       where: {
         orderId,
-        marketplaceListing: { companyId },
+        OR: [
+          { marketplaceListing: { companyId } },
+          { product: { companyId } },
+        ],
       },
       data: {
         fulfillmentStatus: "DISPATCHED" as any,
         status: OrderStatus.SHIPPED,
       } as any,
     });
+
+    await tx.customerOrder.update({
+      where: { id: orderId },
+      data: {
+        handoverType: "STORE_COURIER",
+        trackingNumber: trackingRef || undefined,
+      } as any,
+    });
+
+    await recomputeParentOrderState(tx, orderId);
   });
 
   await appendOrderAudit(orderId, {
@@ -637,6 +735,7 @@ export async function dispatchStoreManagedDelivery(params: {
 
 export async function confirmOrderDelivery(params: {
   orderId: string;
+  companyId?: string;
   proofDetails?: {
     signatureUrl?: string;
     imageUrl?: string;
@@ -645,26 +744,27 @@ export async function confirmOrderDelivery(params: {
   };
   actor: { id: string; name: string; role: any };
 }) {
-  const { orderId, proofDetails, actor } = params;
+  const { orderId, companyId, proofDetails, actor } = params;
 
   await prisma.$transaction(async (tx) => {
-    await tx.customerOrder.update({
-      where: { id: orderId },
-      data: {
-        status: OrderStatus.COMPLETED,
-        deliveryStatus: "Delivered",
-        settlementEligibilityStatus: "ELIGIBLE" as any,
-      } as any,
-    });
+    const itemFilter: any = { orderId };
+    if (companyId) {
+      itemFilter.OR = [
+        { marketplaceListing: { companyId } },
+        { product: { companyId } },
+      ];
+    }
 
     await tx.orderItem.updateMany({
-      where: { orderId },
+      where: itemFilter,
       data: {
         fulfillmentStatus: "COMPLETED" as any,
         settlementStatus: "ELIGIBLE" as any,
         status: OrderStatus.COMPLETED,
       } as any,
     });
+
+    await recomputeParentOrderState(tx, orderId);
   });
 
   await appendOrderAudit(orderId, {
@@ -672,7 +772,7 @@ export async function confirmOrderDelivery(params: {
     action: "DELIVERY_CONFIRMED",
     previousState: "DISPATCHED",
     newState: "COMPLETED",
-    description: `Delivery successfully confirmed. Recipient: ${proofDetails?.recipientName || "Customer"}. Order is now ELIGIBLE for store settlement.`,
+    description: `Delivery successfully confirmed${companyId ? ` for store ${companyId}` : ""}. Recipient: ${proofDetails?.recipientName || "Customer"}. Store items are now ELIGIBLE for settlement.`,
     metadata: proofDetails,
   });
 
@@ -706,13 +806,28 @@ export async function requestOrderSettlement(params: {
 
   if (!order) throw new Error("Order not found");
 
-  const currentEligibility = (order as any).settlementEligibilityStatus || "PENDING_FULFILLMENT";
-  if (currentEligibility !== "ELIGIBLE" && (order as any).deliveryStatus !== "Delivered" && order.status !== "COMPLETED") {
-    throw new Error(`Order #${order.trackingNumber || order.id} is not eligible for settlement yet. Fulfillment must be completed first.`);
+  const storeItems = order.items.filter(
+    (item) => item.marketplaceListing?.companyId === companyId || item.product?.companyId === companyId
+  );
+  if (!storeItems.length) {
+    throw new Error("No items found for this store in this order.");
   }
 
-  if (currentEligibility === "REQUESTED" || currentEligibility === "PROCESSING" || currentEligibility === "SETTLED") {
-    throw new Error(`Settlement has already been ${currentEligibility.toLowerCase()} for this order.`);
+  const isStoreEligible = storeItems.every((item: any) => 
+    item.settlementStatus === "ELIGIBLE" || 
+    item.fulfillmentStatus === "COMPLETED" || 
+    (order as any).settlementEligibilityStatus === "ELIGIBLE" ||
+    order.status === "COMPLETED"
+  );
+  if (!isStoreEligible) {
+    throw new Error(`Order items for store are not eligible for settlement yet. Fulfilment must be completed first.`);
+  }
+
+  const alreadyRequested = storeItems.every((item: any) =>
+    item.settlementStatus === "REQUESTED" || item.settlementStatus === "SETTLED"
+  );
+  if (alreadyRequested) {
+    throw new Error(`Settlement has already been requested or settled for this store's items.`);
   }
 
   // Calculate authoritative net payable for this store
@@ -726,23 +841,27 @@ export async function requestOrderSettlement(params: {
 
   const now = new Date();
   await prisma.$transaction(async (tx) => {
-    await tx.customerOrder.update({
-      where: { id: orderId },
-      data: {
-        settlementEligibilityStatus: "REQUESTED" as any,
-        settlementRequestedAt: now,
-      } as any,
-    });
-
     await tx.orderItem.updateMany({
       where: {
         orderId,
-        marketplaceListing: { companyId },
+        OR: [
+          { marketplaceListing: { companyId } },
+          { product: { companyId } },
+        ],
       },
       data: {
         settlementStatus: "REQUESTED" as any,
       } as any,
     });
+
+    await tx.customerOrder.update({
+      where: { id: orderId },
+      data: {
+        settlementRequestedAt: now,
+      } as any,
+    });
+
+    await recomputeParentOrderState(tx, orderId);
   });
 
   await appendOrderAudit(orderId, {
@@ -766,9 +885,9 @@ export async function requestOrderSettlement(params: {
     eventType: "STORE_SETTLEMENT_REQUESTED",
     severity: "INFO",
     actionUrl: `/admin/marketplace-gh/payments`,
-    resourceType: "settlement",
+    resourceType: "payment",
     resourceId: order.id,
-    recipientPolicy: { type: "PLATFORM_SUPER_ADMINS" },
+    recipientPolicy: { type: "SUPER_ADMINS" },
     channels: ["IN_APP", "PUSH_DESKTOP"],
     idempotencyKey: `settle_req_${order.id}`,
   }).catch(() => null);
@@ -805,9 +924,12 @@ export async function approveAndSettleOrder(params: {
 
   if (!order) throw new Error("Order not found");
 
-  const currentEligibility = (order as any).settlementEligibilityStatus;
-  if (currentEligibility === "SETTLED") {
-    throw new Error("This order has already been settled.");
+  const storeItems = order.items.filter(
+    (item) => item.marketplaceListing?.companyId === companyId || item.product?.companyId === companyId
+  );
+  const isStoreAlreadySettled = storeItems.length > 0 && storeItems.every((i: any) => i.settlementStatus === "SETTLED");
+  if (isStoreAlreadySettled) {
+    throw new Error("This store's items have already been settled for this order.");
   }
 
   const financials = attributeOrderFinancials(order as any);
@@ -816,33 +938,28 @@ export async function approveAndSettleOrder(params: {
 
   const now = new Date();
   await prisma.$transaction(async (tx) => {
-    // 1. Update CustomerOrder & OrderItem status
-    await tx.customerOrder.update({
-      where: { id: orderId },
-      data: {
-        settlementEligibilityStatus: "SETTLED" as any,
-        settledAt: now,
-      } as any,
-    });
-
+    // 1. Update this store's OrderItems
     await tx.orderItem.updateMany({
       where: {
         orderId,
-        marketplaceListing: { companyId },
+        OR: [
+          { marketplaceListing: { companyId } },
+          { product: { companyId } },
+        ],
       },
       data: {
         settlementStatus: "SETTLED" as any,
       } as any,
     });
 
-    // 2. Update Payment records to SETTLED
-    await tx.payment.updateMany({
-      where: { orderId },
+    await tx.customerOrder.update({
+      where: { id: orderId },
       data: {
-        settlementStatus: "SETTLED",
         settledAt: now,
-      },
+      } as any,
     });
+
+    await recomputeParentOrderState(tx, orderId);
   });
 
   // 3. Credit store settlement balance and record double-entry release in ledger
@@ -893,7 +1010,7 @@ export async function approveAndSettleOrder(params: {
     severity: "INFO",
     companyId,
     actionUrl: `/admin/customerorders?orderId=${order.id}&tab=ghuba`,
-    resourceType: "settlement",
+    resourceType: "payment",
     resourceId: order.id,
     recipientPolicy: { type: "STORE_ADMINS" },
     channels: ["IN_APP", "EMAIL", "PUSH_ANDROID", "PUSH_DESKTOP"],
@@ -961,7 +1078,7 @@ export async function sendGhubaOrderMessage(params: {
       severity: "INFO",
       companyId,
       actionUrl: `/admin/customerorders?orderId=${orderId}&tab=ghuba`,
-      resourceType: "order_message",
+      resourceType: "message",
       resourceId: msgRecord.id,
       recipientPolicy: { type: "STORE_ADMINS" },
       channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
@@ -975,9 +1092,9 @@ export async function sendGhubaOrderMessage(params: {
       eventType: "ORDER_STORE_REPLY",
       severity: "INFO",
       actionUrl: `/admin/marketplace-gh/orders?orderId=${orderId}`,
-      resourceType: "order_message",
+      resourceType: "message",
       resourceId: msgRecord.id,
-      recipientPolicy: { type: "PLATFORM_SUPER_ADMINS" },
+      recipientPolicy: { type: "SUPER_ADMINS" },
       channels: ["IN_APP", "PUSH_DESKTOP"],
       idempotencyKey: `msg_${msgRecord.id}`,
     }).catch(() => null);

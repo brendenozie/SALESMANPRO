@@ -55,7 +55,15 @@ export type NotificationEventType =
   | "DELIVERY_COMPLETED"
   | "EARNING_CREDITED"
   // Customer Inquiries & Chat
-  | "CUSTOMER_MESSAGE";
+  | "CUSTOMER_MESSAGE"
+  // Ghuba Marketplace Fulfilment & Coordination
+  | "STORE_AVAILABILITY_CONFIRMED"
+  | "PRODUCT_UNAVAILABLE_ALERT"
+  | "STORE_ORDER_DECLINED"
+  | "STORE_SETTLEMENT_REQUESTED"
+  | "STORE_SETTLEMENT_PAID"
+  | "ORDER_ADMIN_MESSAGE"
+  | "ORDER_STORE_REPLY";
 
 export type NotificationSeverity = "INFO" | "WARNING" | "CRITICAL";
 

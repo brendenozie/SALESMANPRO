@@ -88,6 +88,7 @@ export interface GhubaStoreItemSummary {
   expectedNetSettlement: number;
   storeConfirmationStatus: StoreConfirmationStatus;
   fulfillmentStatus: string;
+  settlementStatus?: string;
   declineReason?: string | null;
 }
 
