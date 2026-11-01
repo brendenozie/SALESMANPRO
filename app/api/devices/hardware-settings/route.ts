@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
         id: true,
         name: true,
         slug: true,
-        // Any custom hardware payload stored in company or return defaults
+        themeSettings: true,
       },
     });
 
@@ -85,9 +85,18 @@ export async function GET(req: NextRequest) {
       },
     };
 
+    const savedHardwareSettings = (company.themeSettings as any)?.hardwareSettings;
+    const effectiveSettings = savedHardwareSettings
+      ? {
+          scale: { ...defaultSettings.scale, ...(savedHardwareSettings.scale || {}) },
+          cashDrawer: { ...defaultSettings.cashDrawer, ...(savedHardwareSettings.cashDrawer || {}) },
+          cfd: { ...defaultSettings.cfd, ...(savedHardwareSettings.cfd || {}) },
+        }
+      : defaultSettings;
+
     return NextResponse.json({
       success: true,
-      settings: defaultSettings,
+      settings: effectiveSettings,
     });
   } catch (error: any) {
     console.error('[API hardware-settings GET] Error:', error);
@@ -98,16 +107,46 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { companyId, settings } = body;
+    const { companyId, slug, settings } = body;
 
-    if (!companyId || !settings) {
-      return NextResponse.json({ success: false, error: 'companyId and settings are required' }, { status: 400 });
+    let targetCompanyId = companyId;
+    if (!targetCompanyId && slug) {
+      const comp = await prisma.company.findUnique({
+        where: { slug },
+        select: { id: true },
+      });
+      if (comp) targetCompanyId = comp.id;
     }
 
-    // Settings are also synchronized with client local device storage
+    if (!targetCompanyId || !settings) {
+      return NextResponse.json({ success: false, error: 'companyId (or slug) and settings are required' }, { status: 400 });
+    }
+
+    // Persist hardware settings into company configuration
+    const currentComp = await prisma.company.findUnique({
+      where: { id: targetCompanyId },
+      select: { id: true, themeSettings: true },
+    });
+
+    if (!currentComp) {
+      return NextResponse.json({ success: false, error: 'Company not found' }, { status: 404 });
+    }
+
+    const currentTheme = (currentComp.themeSettings as any) || {};
+    const updatedTheme = {
+      ...currentTheme,
+      hardwareSettings: settings,
+      hardwareSettingsUpdatedAt: new Date().toISOString(),
+    };
+
+    await prisma.company.update({
+      where: { id: targetCompanyId },
+      data: { themeSettings: updatedTheme },
+    });
+
     return NextResponse.json({
       success: true,
-      message: 'Hardware peripheral settings saved successfully.',
+      message: 'Hardware peripheral settings saved and persisted successfully.',
       settings,
     });
   } catch (error: any) {

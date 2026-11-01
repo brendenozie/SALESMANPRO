@@ -37,6 +37,12 @@ import {
 } from "@heroicons/react/24/outline";
 import { DocumentType } from "@/lib/documents/types";
 import DocumentPdfPreviewModal from "@/components/documents/DocumentPdfPreviewModal";
+import {
+  executeUnifiedPrint,
+  NormalizedPrintPayload,
+  renderA4CommercialDocumentHtml,
+  resolvePrinterAssignment,
+} from "@/lib/printing/unifiedPrintClient";
 
 interface InvoicingClientProps {
   companyId: string;
@@ -144,6 +150,67 @@ export default function InvoicingClient({
     ],
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isHardwarePrinting, setIsHardwarePrinting] = useState(false);
+  const [hardwarePrintSuccess, setHardwarePrintSuccess] = useState(false);
+
+  // Direct Hardware Print for Invoices via Unified Print Client
+  const handleDirectHardwarePrint = async (inv: any) => {
+    if (!inv) return;
+    setIsHardwarePrinting(true);
+    setHardwarePrintSuccess(false);
+    try {
+      const assignment = await resolvePrinterAssignment(companyId, "CUSTOMER_INVOICE");
+      const payload: NormalizedPrintPayload = {
+        jobId: `inv_${inv.id}_${Date.now()}`,
+        actionKey: "CUSTOMER_INVOICE",
+        documentType: "CUSTOMER_INVOICE",
+        documentId: inv.invoiceNumber || inv.id,
+        companyId,
+        createdAt: new Date().toISOString(),
+        isReprint: false,
+        reprintCount: 0,
+        targetPrinterId: assignment?.printerId || undefined,
+        document: {
+          number: inv.invoiceNumber || `INV-${inv.id}`,
+          date: new Date(inv.issueDate || Date.now()).toLocaleDateString(),
+          customer: {
+            name: inv.customerName,
+            email: inv.customerEmail,
+            phone: inv.customerPhone,
+          },
+          items: (inv.items || []).map((it: any) => ({
+            name: it.description,
+            quantity: Number(it.quantity) || 1,
+            price: Number(it.unitPrice) || 0,
+            total: Number(it.totalPrice) || (Number(it.quantity) || 1) * (Number(it.unitPrice) || 0),
+          })),
+          totals: {
+            subtotal: Number(inv.subtotal || inv.amount) || 0,
+            tax: Number(inv.taxAmount) || 0,
+            total: Number(inv.amount) || 0,
+            paid: Number(inv.amountPaid) || 0,
+            balance: Number(inv.balanceDue) || 0,
+            currency: currency || "KES",
+          },
+          footer: "Thank you for your business!",
+        },
+      };
+
+      const htmlContent = renderA4CommercialDocumentHtml(payload, {
+        companyName,
+      });
+
+      const res = await executeUnifiedPrint(payload, htmlContent);
+      if (res.success) {
+        setHardwarePrintSuccess(true);
+        setTimeout(() => setHardwarePrintSuccess(false), 3000);
+      }
+    } catch (err) {
+      console.error("[InvoicingClient] Hardware print failed:", err);
+    } finally {
+      setIsHardwarePrinting(false);
+    }
+  };
 
   // Payment form
   const [paymentForm, setPaymentForm] = useState({
@@ -1860,10 +1927,27 @@ export default function InvoicingClient({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  onClick={() => handleDirectHardwarePrint(selectedInvoice)}
+                  disabled={isHardwarePrinting}
+                  className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition-all"
+                  title="Route directly to assigned customer invoice printer (WPF Spooler, Android PrintManager, or Network)"
+                >
+                  {isHardwarePrinting ? (
+                    <ArrowPathIcon className="h-4 w-4 animate-spin" />
+                  ) : hardwarePrintSuccess ? (
+                    <CheckCircleIcon className="h-4 w-4 text-emerald-300" />
+                  ) : (
+                    <PrinterIcon className="h-4 w-4" />
+                  )}
+                  {hardwarePrintSuccess ? "Sent to Printer!" : "Hardware Print (A4)"}
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => setPreviewInvoice(selectedInvoice)}
                   className="flex items-center gap-1.5 px-4 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-xl text-xs font-bold shadow-md transition-all"
                 >
-                  <PrinterIcon className="h-4 w-4" /> Live PDF Preview & Print
+                  <PrinterIcon className="h-4 w-4" /> Live PDF Preview
                 </button>
 
                 <a

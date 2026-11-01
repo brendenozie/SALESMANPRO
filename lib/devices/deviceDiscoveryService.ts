@@ -1135,3 +1135,6 @@ export class DeviceDiscoveryService {
 }
 
 export const deviceDiscoveryService = new DeviceDiscoveryService();
+
+export * from "@/lib/devices/hardwareCapabilityRegistry";
+

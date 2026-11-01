@@ -24,6 +24,7 @@
     "test:pos-ecosystem": "ts-node --project tsconfig.worker.json tests/pos-ecosystem-suite.test.ts",
     "test:offline-first": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/offline-first-acceptance.test.ts",
     "test:device-discovery": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/intelligent-device-discovery.test.ts",
+    "test:hardware-registry": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/hardware-capability-registry.test.ts",
     "test:portal-lifecycle": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/portal-workflow-lifecycle.test.ts",
     "test:ghuba-fulfillment": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ghuba-marketplace-fulfillment.test.ts",
     "analyze": "cross-env ANALYZE=true next build",

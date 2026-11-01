@@ -20,6 +20,8 @@ import {
   ExclamationCircleIcon,
 } from "@heroicons/react/24/outline";
 import { executeUnifiedPrint, NormalizedPrintPayload } from "@/lib/printing/unifiedPrintClient";
+import { useBarcodeScannerWedge, scanAudio } from "@/lib/pos/useBarcodeScannerWedge";
+import POSCameraBarcodeScannerModal from "@/components/pos/POSCameraBarcodeScannerModal";
 
 interface SisterStore {
   id: string;
@@ -135,6 +137,7 @@ export default function StockTransferClient({
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState<{ msg: string; ok: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [showCameraScanner, setShowCameraScanner] = useState(false);
 
   // New transfer form state
   const [destinationMode, setDestinationMode] = useState<"STORE" | "AGENT" | "LOCATION">("STORE");
@@ -231,6 +234,30 @@ export default function StockTransferClient({
   const handleRemoveProductLine = (idx: number) => {
     setFormItems((prev) => prev.filter((_, i) => i !== idx));
   };
+
+  // Handle hardware barcode scanner gun wedge or camera scanner
+  const handleBarcodeScan = useCallback((barcode: string) => {
+    const clean = barcode.trim().toLowerCase();
+    const matched = catalogProducts.find(
+      (p) =>
+        p.barcode?.toLowerCase() === clean ||
+        p.sku?.toLowerCase() === clean ||
+        p.id?.toLowerCase() === clean
+    );
+    if (matched) {
+      handleAddProductLine(matched);
+      scanAudio.playSuccess();
+      showToast(`Scanned: ${matched.name} (+1)`, true);
+    } else {
+      scanAudio.playError();
+      showToast(`Unrecognized barcode: "${barcode}"`, false);
+    }
+  }, [catalogProducts, handleAddProductLine]);
+
+  useBarcodeScannerWedge({
+    enabled: showNew && !showCameraScanner,
+    onScan: handleBarcodeScan,
+  });
 
   const handleUpdateItemQuantity = (idx: number, qty: number) => {
     setFormItems((prev) =>
@@ -972,9 +999,18 @@ export default function StockTransferClient({
                   <label className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     3. Add Inventory Products
                   </label>
-                  <span className="text-[11px] text-teal-400 font-semibold">
-                    {catalogProducts.length} items in catalog
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowCameraScanner(true)}
+                      className="px-2.5 py-1 bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 border border-teal-500/40 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition"
+                    >
+                      📷 Camera Scan
+                    </button>
+                    <span className="text-[11px] text-teal-400 font-semibold">
+                      {catalogProducts.length} items in catalog
+                    </span>
+                  </div>
                 </div>
 
                 {/* Autocomplete Product Dropdown */}
@@ -1096,6 +1132,16 @@ export default function StockTransferClient({
           </div>
         </div>
       )}
+
+      {/* Camera Barcode Scanner Modal */}
+      <POSCameraBarcodeScannerModal
+        isOpen={showCameraScanner}
+        onClose={() => setShowCameraScanner(false)}
+        onScan={(code) => {
+          setShowCameraScanner(false);
+          handleBarcodeScan(code);
+        }}
+      />
     </div>
   );
 }
