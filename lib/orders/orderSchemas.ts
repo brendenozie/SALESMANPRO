@@ -71,7 +71,7 @@ export const unifiedOrderSchema = z.object({
   heldNote: z.string().optional(),
   isWalkIn: z.boolean().optional(),
   customerType: z.string().optional(),
-  channel: z.enum(["WEBSITE", "MOBILE", "WHATSAPP", "FACEBOOK", "INSTAGRAM", "POS", "API", "AI"]).optional(),
+  channel: z.enum(["WEBSITE", "MOBILE", "WHATSAPP", "FACEBOOK", "INSTAGRAM", "POS", "API", "AI", "GHUBA", "REELS_QUICK_BUY"]).optional(),
   actorType: z.enum(["CUSTOMER", "USER", "STAFF", "AI", "SYSTEM"]).optional(),
   paymentData: z.record(z.string(), z.any()).optional(),
   metadata: z.record(z.string(), z.any()).optional(),

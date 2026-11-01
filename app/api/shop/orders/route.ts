@@ -44,10 +44,27 @@ export const POST = withApiHandler(
        * NORMAL SHOP ORDER NORMALIZATION
        * --------------------------------------------------
        */
+      const rawChannel = incoming.channel;
+      const isMarketplace =
+        rawChannel === "GHUBA" ||
+        rawChannel === "REELS_QUICK_BUY" ||
+        incoming.isMarketplace === true ||
+        incoming.paymentData?.isMarketplace === true;
+
       const normalized = {
         ...incoming,
         orderType: incoming.orderType ?? "PRODUCT",
         source: incoming.source ?? "WEBSITE",
+        channel: rawChannel ?? (isMarketplace ? "GHUBA" : "WEBSITE"),
+        metadata: {
+          ...(incoming.metadata || {}),
+          channel: rawChannel || (isMarketplace ? "GHUBA" : "SHOP"),
+          ...(isMarketplace ? { isMarketplace: true, marketplace: "GHUBA" } : {}),
+        },
+        paymentData: {
+          ...(incoming.paymentData || {}),
+          ...(isMarketplace ? { isMarketplace: true } : {}),
+        },
         items: Array.isArray(incoming.items)
           ? incoming.items.map((item: any) => ({
               marketplaceListingId: item.marketplaceListingId ?? item.listingId,
@@ -117,7 +134,7 @@ export const POST = withApiHandler(
         heldNote: data.heldNote,
         isWalkIn: data.isWalkIn,
         customerType: data.customerType,
-        channel: data.channel || (data.posSessionId || data.source === "POS" ? "POS" : "WEBSITE"),
+        channel: (data.channel === "GHUBA" || data.channel === "REELS_QUICK_BUY" ? "WEBSITE" : data.channel) || (data.posSessionId || data.source === "POS" ? "POS" : "WEBSITE"),
         actorType: data.actorType || (data.posSessionId ? "STAFF" : "CUSTOMER"),
         metadata: {
           ...(data.metadata ?? {}),

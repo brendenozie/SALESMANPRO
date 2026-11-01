@@ -217,11 +217,22 @@ export default function GhubaCheckoutClient() {
       if (!validateStep()) return;
       setIsSubmitting(true);
       try {
+        const validCartItems = (cart || []).filter((i: any) => {
+          const id = i.marketplaceListingId || i.id;
+          return id && /^[0-9a-fA-F]{24}$/.test(id);
+        });
+
+        if (validCartItems.length === 0) {
+          toast.error("Your cart contains sample/preview items that cannot be ordered online. Please remove them to proceed.");
+          setIsSubmitting(false);
+          return;
+        }
+
         const orderPayload = {
           consumerId: session?.user?.id,
-          companyId: storeFormData?.id || (cart && cart[0]?.companyId) || undefined,
+          companyId: storeFormData?.id || (validCartItems && validCartItems[0]?.companyId) || undefined,
           channel: "GHUBA",
-          items: (cart || []).map((i: any) => ({
+          items: validCartItems.map((i: any) => ({
             marketplaceListingId: i.marketplaceListingId || i.id,
             productId: i.productId || (i.isProduct ? i.id : undefined),
             quantity: i.quantity || 1,

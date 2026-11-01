@@ -41,7 +41,10 @@ export async function processOrderPayment(input: ProcessOrderPaymentInput) {
   const isMarketplace = Boolean(
     order.orderSource === "REELS_FEED" ||
     order.channel === "GHUBA" ||
+    order.channelMetadata?.channel === "GHUBA" ||
+    order.channelMetadata?.isMarketplace === true ||
     order.metadata?.channel === "REELS_QUICK_BUY" ||
+    order.metadata?.channel === "GHUBA" ||
     order.metadata?.isMarketplace === true ||
     paymentData?.isMarketplace === true
   );

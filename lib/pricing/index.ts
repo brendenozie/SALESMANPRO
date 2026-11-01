@@ -346,13 +346,15 @@ function calculateTierPrice(
 async function getListings(
   companyId: string,
   items: PricingItemInput[],
+  isMarketplace?: boolean,
 ): Promise<ListingRecord[]> {
   const ids = [...new Set(items.map((item) => item.marketplaceListingId))];
+  const validObjectIds = ids.filter((id) => /^[0-9a-fA-F]{24}$/.test(id));
 
   const listings = await prisma.marketplaceListings.findMany({
     where: {
       OR: [
-        { id: { in: ids } },
+        ...(validObjectIds.length > 0 ? [{ id: { in: validObjectIds } }] : []),
         { productId: { in: ids } },
       ],
     },
@@ -418,7 +420,7 @@ async function getListings(
       throw new ListingNotFoundError(item.marketplaceListingId);
     }
 
-    if (listing.companyId && listing.companyId !== companyId) {
+    if (!isMarketplace && listing.companyId && listing.companyId !== companyId) {
       throw new InvalidCompanyError();
     }
   }
@@ -570,7 +572,7 @@ export async function calculateOrderPricing(
     selectedOptions: normalizeOptions(item.selectedOptions),
   }));
 
-  const listings = await getListings(request.companyId, normalizedItems);
+  const listings = await getListings(request.companyId, normalizedItems, request.isMarketplace);
 
   const listingMap = new Map<string, ListingRecord>();
   for (const listing of listings) {

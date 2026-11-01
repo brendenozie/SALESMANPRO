@@ -131,6 +131,8 @@ export async function getGhubaOrderPackages(options: {
     OR: [
       { channel: "GHUBA" },
       { orderSource: "GHUBA" },
+      { channelMetadata: { is: { channel: "GHUBA" } } },
+      { channelMetadata: { is: { isMarketplace: true } } },
       { items: { some: { marketplaceListingId: { not: null } } } },
       { items: { some: { marketplaceListing: { showOnGhuba: true } } } },
     ],

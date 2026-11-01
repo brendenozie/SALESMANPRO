@@ -257,11 +257,14 @@ export async function createOrder(
     for (const item of input.items) {
       const candidateId = item.marketplaceListingId || (item as any).productId;
       if (!candidateId) continue;
+      const isValidOid = /^[0-9a-fA-F]{24}$/.test(candidateId);
 
-      let sampleListing = await prisma.marketplaceListings.findUnique({
-        where: { id: candidateId },
-        select: { companyId: true },
-      });
+      let sampleListing = isValidOid
+        ? await prisma.marketplaceListings.findUnique({
+            where: { id: candidateId },
+            select: { companyId: true },
+          })
+        : null;
       if (!sampleListing) {
         sampleListing = await prisma.marketplaceListings.findFirst({
           where: { productId: candidateId },
@@ -273,10 +276,12 @@ export async function createOrder(
         break;
       }
 
-      const sampleProduct = await prisma.product.findUnique({
-        where: { id: candidateId },
-        select: { companyId: true },
-      });
+      const sampleProduct = isValidOid
+        ? await prisma.product.findUnique({
+            where: { id: candidateId },
+            select: { companyId: true },
+          })
+        : null;
       if (sampleProduct?.companyId) {
         resolvedCompanyId = sampleProduct.companyId;
         break;
@@ -287,6 +292,13 @@ export async function createOrder(
   if (!resolvedCompanyId) {
     throw new Error("Unable to resolve store company ID for this order.");
   }
+
+  const isMarketplaceOrder = Boolean(
+    input.channel === "GHUBA" ||
+    input.channel === "REELS_QUICK_BUY" ||
+    input.metadata?.isMarketplace === true ||
+    input.metadata?.channel === "GHUBA"
+  );
 
   // 4. Calculate Pricing Authoritatively via calculateOrderPricing Engine
   const pricing = await calculateOrderPricing({
@@ -300,6 +312,7 @@ export async function createOrder(
     })),
     promoCode: input.promoCode ?? undefined,
     shippingMethod: input.shippingMethod ?? undefined,
+    isMarketplace: isMarketplaceOrder,
   });
 
   // 5. Compute Order Defaults & Statuses
@@ -368,7 +381,13 @@ export async function createOrder(
           paymentStatus: computedPaymentStatus,
           status: computedOrderStatus,
           orderSource: resolvedSource,
-          channel: (input.channel || (input.posSessionId ? "POS" : "WEBSITE")) as any,
+          channel: (input.channel === "GHUBA" || input.channel === "REELS_QUICK_BUY" ? "WEBSITE" : (input.channel || (input.posSessionId ? "POS" : "WEBSITE"))) as any,
+          channelMetadata: {
+            ...(input.metadata || {}),
+            channel: input.channel || (input.posSessionId ? "POS" : "WEBSITE"),
+            isMarketplace: isMarketplaceOrder,
+            marketplace: isMarketplaceOrder ? "GHUBA" : undefined,
+          } as Prisma.InputJsonValue,
           actorType: (input.actorType || (input.posSessionId ? "STAFF" : "CUSTOMER")) as any,
           trackingNumber,
           shippingAddress:
@@ -464,14 +483,17 @@ export async function createOrder(
       // Stock Decrement Loop with Atomic Concurrency Check (POS -> MARKETPLACELISTINGS -> PRODUCTS -> STOCK)
       for (const pItem of pricing.items) {
         if (pItem.pricingMode === "PRODUCT") {
-          const currentListing = await tx.marketplaceListings.findUnique({
-            where: { id: pItem.marketplaceListingId },
-            select: { id: true, name: true, quantity: true, isAvailable: true, productId: true },
-          });
+          const isValidOid = /^[0-9a-fA-F]{24}$/.test(pItem.marketplaceListingId);
+          const currentListing = isValidOid
+            ? await tx.marketplaceListings.findUnique({
+                where: { id: pItem.marketplaceListingId },
+                select: { id: true, name: true, quantity: true, isAvailable: true, productId: true },
+              })
+            : null;
 
           if (!currentListing) {
             throw new Error(
-              `Item "${pItem.name || pItem.marketplaceListingId}" is no longer available.`,
+              `Item "${pItem.name || pItem.marketplaceListingId}" is not a valid marketplace listing or is no longer available. Please remove it from your cart to proceed.`,
             );
           }
 

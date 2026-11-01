@@ -62,6 +62,7 @@ export type PricingRequest = {
    * Server still derives actual behavior from listing data.
    */
   mode?: PricingMode;
+  isMarketplace?: boolean;
 };
 
 export type PricingItemResult = {

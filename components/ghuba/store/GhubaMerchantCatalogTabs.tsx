@@ -238,6 +238,18 @@ export default function GhubaMerchantCatalogTabs({ pageData }: GhubaMerchantCata
 
   // Cart Add Handler
   const handleAddToCart = (item: any) => {
+    if (item.isSample || !/^[0-9a-fA-F]{24}$/.test(item.id)) {
+      toast.error(`"${item.title}" is a catalog preview sample. Please inquire directly with ${storeName} via WhatsApp.`, {
+        icon: "ℹ️",
+        duration: 4000,
+      });
+      const waMsg = encodeURIComponent(
+        `Hello ${storeName}, I saw "${item.title}" in your catalog preview on Ghuba. Is this available for order?`
+      );
+      window.open(`https://wa.me/${formattedPhone}?text=${waMsg}`, "_blank");
+      return;
+    }
+
     setAddingId(item.id);
     try {
       const cartItem = {
@@ -287,6 +299,10 @@ export default function GhubaMerchantCatalogTabs({ pageData }: GhubaMerchantCata
   };
 
   const handleInstantBuy = (item: any) => {
+    if (item.isSample || !/^[0-9a-fA-F]{24}$/.test(item.id)) {
+      handleAddToCart(item);
+      return;
+    }
     handleAddToCart(item);
     router.push("/ghuba/checkout");
   };
