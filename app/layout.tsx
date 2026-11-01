@@ -16,6 +16,9 @@ import TokenSignIn from "@/components/TokenSignIn";
 import ThemeProvider from "./theme-provider";
 import ClientSecurityGuard from "@/components/security/ClientSecurityGuard";
 import NavigationProgressBar from "@/components/site/NavigationProgressBar";
+import { headers } from "next/headers";
+import { classifyHost } from "@/lib/auth/domain";
+import GhubaMarketplaceInstallBanner from "@/components/ghuba/GhubaMarketplaceInstallBanner";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -52,8 +55,7 @@ export const metadata: Metadata = {
       },
     ],
   },
-  manifest: `${process.env.BASE_PATH || ""}/favicons/site.webmanifest`,
-  openGraph: {
+    openGraph: {
     title: siteMetadata.title,
     description: siteMetadata.description,
     url: siteMetadata.siteUrl,
@@ -134,6 +136,14 @@ export default async function RootLayout({
 
   const session = await getAuthSession();
 
+  const headersList = await headers();
+  const host = headersList.get("host") || "";
+  const classified = classifyHost(host);
+  const isGhubaDomain =
+    classified.kind === "ghuba" ||
+    host.toLowerCase().includes("ghuba.shop") ||
+    host.toLowerCase().includes("ghuba");
+
   return (
     <html
       lang={siteMetadata.language}
@@ -141,10 +151,20 @@ export default async function RootLayout({
     >
       <head>
         <meta name="msapplication-TileColor" content="#000000" /> 
-        <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-        <meta name="apple-mobile-web-app-title" content="Ghuba" /> 
+        {isGhubaDomain ? (
+          <>
+            <link rel="manifest" href={`${basePath}/favicons/site.webmanifest`} />
+            <meta name="mobile-web-app-capable" content="yes" />
+            <meta name="apple-mobile-web-app-capable" content="yes" />
+            <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+            <meta name="apple-mobile-web-app-title" content="Ghuba" />
+          </>
+        ) : (
+          <>
+            {/* Non-Ghuba domains (salesmanpro.store): Installs are strictly handled via APK / Desktop files */}
+            <meta name="apple-mobile-web-app-title" content="SalesmanPro" />
+          </>
+        )} 
 
         <meta
           name="theme-color"
@@ -177,6 +197,7 @@ export default async function RootLayout({
               <NavigationProgressBar />
             </Suspense>
             <TokenSignIn />
+            {isGhubaDomain && <GhubaMarketplaceInstallBanner />}
             <main>{children}</main>
           </Providers>
         </ThemeProvider>

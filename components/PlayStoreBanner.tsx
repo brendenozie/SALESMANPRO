@@ -188,6 +188,19 @@ export default function PlayStoreBanner({
                 </div>
               </Link>
 
+              {/* Direct Android APK CTA */}
+              <a
+                href="/download-mobile/app-release.apk"
+                download="SalesmanPro.apk"
+                className="flex items-center gap-3.5 px-6 py-3.5 rounded-2xl bg-slate-800/90 hover:bg-slate-800 border border-emerald-500/40 text-white font-bold hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 shadow-sm"
+              >
+                <DevicePhoneMobileIcon className="w-6 h-6 text-emerald-400 flex-shrink-0" />
+                <div className="text-left leading-none">
+                  <div className="text-[10px] uppercase tracking-wider font-bold text-emerald-400">Direct Download</div>
+                  <div className="text-base font-black font-sans mt-0.5">Android (.apk)</div>
+                </div>
+              </a>
+
               {/* Apple App Store CTA */}
               <Link
                 href={appStoreUrl}

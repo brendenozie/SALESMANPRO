@@ -109,6 +109,7 @@ export interface CreateOrderInput {
   deviceId?: string | null;
   operationId?: string | null;
   storeId?: string | null;
+  fulfillmentResponsibility?: "STORE_MANAGED" | "GHUBA_MANAGED" | string | null;
 }
 
 export interface CreateOrderResult {
