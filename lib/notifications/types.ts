@@ -63,7 +63,8 @@ export type NotificationEventType =
   | "STORE_SETTLEMENT_REQUESTED"
   | "STORE_SETTLEMENT_PAID"
   | "ORDER_ADMIN_MESSAGE"
-  | "ORDER_STORE_REPLY";
+  | "ORDER_STORE_REPLY"
+  | "MARKETPLACE_SOURCING_REQUIRED";
 
 export type NotificationSeverity = "INFO" | "WARNING" | "CRITICAL";
 

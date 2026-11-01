@@ -14,7 +14,8 @@ export type StoreConfirmationStatus =
   | "CONFIRMED_AVAILABLE"
   | "ACCEPTED"
   | "DECLINED"
-  | "UNAVAILABLE";
+  | "UNAVAILABLE"
+  | "AWAITING_SOURCING";
 
 export type GhubaFulfillmentStage =
   | "NEW_ORDER"

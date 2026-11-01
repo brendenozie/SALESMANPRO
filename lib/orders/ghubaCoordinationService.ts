@@ -99,7 +99,12 @@ export function deriveFulfillmentStage(order: any, itemSummary?: GhubaStoreItemS
     return "READY_FOR_DISPATCH";
   }
 
-  if (fulfillmentStatus.includes("PREPARING") || storeStatus === "ACCEPTED") {
+  if (
+    fulfillmentStatus.includes("PREPARING") ||
+    fulfillmentStatus.includes("SOURCING") ||
+    storeStatus === "ACCEPTED" ||
+    storeStatus === "AWAITING_SOURCING"
+  ) {
     return "PREPARING";
   }
 

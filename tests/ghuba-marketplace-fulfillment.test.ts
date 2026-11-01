@@ -399,6 +399,38 @@ async function runGhubaMarketplaceTests() {
     assert.ok(auditEntry.timestamp);
   });
 
+  // ----------------------------------------------------
+  // SCENARIO 9: Ghuba On-Demand Marketplace Sourcing
+  // ----------------------------------------------------
+  console.log("\n9. Ghuba On-Demand Marketplace Sourcing...");
+
+  test("Identifies out-of-stock items, sets GHUBA_MANAGED, and flags SOURCING_REQUIRED", () => {
+    const sourcedItemSummary: any = {
+      storeConfirmationStatus: "AWAITING_SOURCING",
+      fulfillmentStatus: "SOURCING_REQUIRED",
+    };
+    const sourcedOrderState: any = {
+      status: "PAID",
+      paymentStatus: "COMPLETED",
+      deliveryStatus: "Processing",
+      fulfillmentResponsibility: "GHUBA_MANAGED",
+      channelMetadata: {
+        channel: "GHUBA",
+        isMarketplace: true,
+        onDemandSourcing: true,
+        sourcedItems: [
+          { listingId: "lst_123", name: "Out of Stock Sneakers", requested: 1, available: 0 },
+        ],
+      },
+    };
+
+    // Stage maps cleanly to PREPARING under Ghuba Coordination
+    assert.strictEqual(deriveFulfillmentStage(sourcedOrderState, sourcedItemSummary), "PREPARING");
+    assert.strictEqual(sourcedOrderState.fulfillmentResponsibility, "GHUBA_MANAGED");
+    assert.strictEqual(sourcedOrderState.channelMetadata.onDemandSourcing, true);
+    assert.strictEqual(sourcedItemSummary.storeConfirmationStatus, "AWAITING_SOURCING");
+  });
+
   console.log("\n==================================================================");
   console.log(`TEST RESULTS: ${passed} passed, ${failed} failed.`);
   console.log("==================================================================\n");

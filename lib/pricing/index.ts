@@ -440,11 +440,8 @@ function validateListingAvailability(
   listing: ListingRecord,
   quantity: number,
   mode: PricingMode,
+  isMarketplace?: boolean,
 ): void {
-  if (!listing.isAvailable) {
-    throw new ListingUnavailableError(listing.id);
-  }
-
   if (
     listing.listingMarketStatus &&
     listing.listingMarketStatus !== "AVAILABLE" &&
@@ -453,16 +450,27 @@ function validateListingAvailability(
     throw new ListingUnavailableError(listing.id);
   }
 
+  // If listing availability is toggled off:
+  // For standard stores, this strictly blocks checkout.
+  // For Ghuba Marketplace (isMarketplace: true), allow on-demand sourcing as long as the listing exists.
+  if (!listing.isAvailable && !isMarketplace) {
+    throw new ListingUnavailableError(listing.id);
+  }
+
   if (
     mode === "PRODUCT" &&
     listing.quantity >= 0 &&
     quantity > listing.quantity
   ) {
-    throw new PricingError(
-      `"${listing.name}" only has ${listing.quantity} units available.`,
-      "INSUFFICIENT_STOCK",
-      409,
-    );
+    if (!isMarketplace) {
+      throw new PricingError(
+        `"${listing.name}" only has ${listing.quantity} units available.`,
+        "INSUFFICIENT_STOCK",
+        409,
+      );
+    }
+    // For Ghuba on-demand marketplace sourcing, insufficient store stock does NOT block pricing or checkout.
+    // Ghuba Admin cross-sources or procures the item for the customer.
   }
 }
 
@@ -602,7 +610,7 @@ export async function calculateOrderPricing(
 
     const mode = derivePricingMode(listing);
 
-    validateListingAvailability(listing, item.quantity, mode);
+    validateListingAvailability(listing, item.quantity, mode, request.isMarketplace);
 
     validateSelectedOptions(listing, item.selectedOptions ?? []);
 
