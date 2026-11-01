@@ -20,6 +20,7 @@ import POSShiftModal from '@/components/pos/POSShiftModal';
 import POSSessionHeader from '@/components/pos/POSSessionHeader';
 import POSCustomerSelector from '@/components/pos/POSCustomerSelector';
 import { executeUnifiedPrint } from '@/lib/printing/unifiedPrintClient';
+import { useBarcodeScannerWedge, scanAudio } from '@/lib/pos/useBarcodeScannerWedge';
 import { standardReceipt } from '@/lib/receipts/standardReceipt';
 import type { POSCustomerRecord, POSOperatorInfo, POSSessionInfo } from '@/types/pos';
 
@@ -236,6 +237,24 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
   const selectedEvent = events.find((e) => e.id === selectedEventId);
   const hasEventsToSelect = events.length > 0;
 
+  // Hardware barcode scanner gun wedge listener for ticketing & check-in
+  useBarcodeScannerWedge({
+    onBarcodeScanned: (barcode) => {
+      const clean = barcode.trim().toLowerCase();
+      const match = ticketProducts.find(
+        (t) =>
+          t.id.toLowerCase() === clean ||
+          t.name.toLowerCase().includes(clean)
+      );
+      if (match) {
+        handleAddTicket(match.id, match.price, match.availableQuantity);
+        scanAudio.playSuccess();
+      } else {
+        scanAudio.playError();
+      }
+    },
+  });
+
   const handleAddTicket = (ticketProductId: string, price: number, available: number) => {
     setCart((prevCart) => {
       const existingItem = prevCart.find((item) => item.ticketProductId === ticketProductId);
@@ -394,6 +413,13 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
         },
         receiptHtml
       );
+
+      // Auto cash drawer kick on cash payment
+      if (pMethod.toLowerCase() === 'cash') {
+        const drawerPayload = { type: 'CASH_DRAWER_KICK', timestamp: Date.now() };
+        try { (window as any).AndroidBridge?.postMessage(JSON.stringify(drawerPayload)); } catch {}
+        try { (window as any).chrome?.webview?.postMessage(drawerPayload); } catch {}
+      }
 
       setTransactionStatus('success');
       setMessage(result.message || `Sale of $${Number(totalAmt).toFixed(2)} processed successfully! Tickets issued.`);

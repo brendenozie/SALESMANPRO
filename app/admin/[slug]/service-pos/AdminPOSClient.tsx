@@ -771,6 +771,13 @@ const AdminServicePOSClient: React.FC<{
             const receiptHtml = generateReceiptHtml(receiptDetails);
             printReceipt(receiptHtml, receiptDetails);
 
+            // Auto cash drawer kick on cash payment
+            if (selectedPaymentMethod === 'cash') {
+                const drawerPayload = { type: 'CASH_DRAWER_KICK', timestamp: Date.now() };
+                try { (window as any).AndroidBridge?.postMessage(JSON.stringify(drawerPayload)); } catch {}
+                try { (window as any).chrome?.webview?.postMessage(drawerPayload); } catch {}
+            }
+
             // Record Loyalty and Credit ledger
             if (currentCustomer?.id) {
                 if (selectedPaymentMethod === 'credit') {
