@@ -201,100 +201,33 @@ async function fetchFullOrderTracking(
   data?: TrackingResultData;
   error?: string;
 }> {
-  // 1. Try finding in CustomerOrder
-  const order = await prisma.customerOrder.findFirst({
-    where: {
-      OR: [
-        { trackingNumber: { equals: cleanQuery, mode: "insensitive" } },
-        { transactionReference: { equals: cleanQuery, mode: "insensitive" } },
-        { externalReference: { equals: cleanQuery, mode: "insensitive" } },
-        { transactionId: { equals: cleanQuery, mode: "insensitive" } },
-        isValidObjectId(cleanQuery) ? { id: cleanQuery } : undefined,
-      ].filter(Boolean) as any,
-      ...(storeCompanyId ? { companyId: storeCompanyId } : {}),
-    },
-    include: {
-      items: true,
-      Company: {
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          contactEmail: true,
-          contactPhone: true,
-          logoUrl: true,
-          bannerUrl: true,
-          address: true,
-        },
-      },
-      deliveryRequests: {
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        include: {
-          assignment: {
-            include: {
-              riderProfile: {
-                select: {
-                  id: true,
-                  fullName: true,
-                  phone: true,
-                  currentLat: true,
-                  currentLng: true,
-                  rating: true,
-                  vehicles: {
-                    take: 1,
-                    select: {
-                      make: true,
-                      model: true,
-                      plateNumber: true,
-                      vehicleType: true,
-                      color: true,
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-      Delivery: {
-        include: {
-          rider: { select: { id: true, name: true, phone: true, image: true } },
-          vehicle: { select: { registration: true, model: true, type: true } },
-          tracking: { orderBy: { recordedAt: "desc" }, take: 10 },
-          proofs: { orderBy: { createdAt: "desc" }, take: 1 },
-        },
-      },
-    },
-  });
+  const isObjectId = isValidObjectId(cleanQuery);
+  const orderIdentifierFilter = [
+    { trackingNumber: { equals: cleanQuery, mode: "insensitive" } },
+    { transactionReference: { equals: cleanQuery, mode: "insensitive" } },
+    { externalReference: { equals: cleanQuery, mode: "insensitive" } },
+    { transactionId: { equals: cleanQuery, mode: "insensitive" } },
+    isObjectId ? { id: cleanQuery } : undefined,
+  ].filter(Boolean) as any;
 
-  // 2. If not found in CustomerOrder, try finding in DeliveryRequest directly
-  if (!order) {
-    const delReq = await prisma.deliveryRequest.findFirst({
-      where: {
-        OR: [
-          { trackingNumber: { equals: cleanQuery, mode: "insensitive" } },
-          { orderReference: { equals: cleanQuery, mode: "insensitive" } },
-          isValidObjectId(cleanQuery) ? { id: cleanQuery } : undefined,
-        ].filter(Boolean) as any,
-        ...(storeCompanyId ? { companyId: storeCompanyId } : {}),
+  const orderInclude = {
+    items: true,
+    Company: {
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        contactEmail: true,
+        contactPhone: true,
+        logoUrl: true,
+        bannerUrl: true,
+        address: true,
       },
+    },
+    deliveryRequests: {
+      orderBy: { createdAt: "desc" },
+      take: 1,
       include: {
-        company: {
-          select: {
-            id: true,
-            name: true,
-            slug: true,
-            contactEmail: true,
-            contactPhone: true,
-            logoUrl: true,
-            bannerUrl: true,
-            address: true,
-          },
-        },
-        order: {
-          include: { items: true },
-        },
         assignment: {
           include: {
             riderProfile: {
@@ -320,7 +253,104 @@ async function fetchFullOrderTracking(
           },
         },
       },
+    },
+    Delivery: {
+      include: {
+        rider: { select: { id: true, name: true, phone: true, image: true } },
+        vehicle: { select: { registration: true, model: true, type: true } },
+        tracking: { orderBy: { recordedAt: "desc" }, take: 10 },
+        proofs: { orderBy: { createdAt: "desc" }, take: 1 },
+      },
+    },
+  };
+
+  // 1. Try finding in CustomerOrder (scoped to storeCompanyId if provided)
+  let order = await prisma.customerOrder.findFirst({
+    where: {
+      OR: orderIdentifierFilter,
+      ...(storeCompanyId ? { companyId: storeCompanyId } : {}),
+    },
+    include: orderInclude as any,
+  });
+
+  // 1b. Fallback: If not found and storeCompanyId was provided, search globally across all stores.
+  // This allows customers tracking marketplace orders (e.g. Ghuba Marketplace items fulfilled by
+  // partner vendors) to track their packages regardless of which store domain or slug is active.
+  if (!order && storeCompanyId) {
+    order = await prisma.customerOrder.findFirst({
+      where: {
+        OR: orderIdentifierFilter,
+      },
+      include: orderInclude as any,
     });
+  }
+
+  // 2. If not found in CustomerOrder, try finding in DeliveryRequest directly
+  if (!order) {
+    const delReqFilter = [
+      { trackingNumber: { equals: cleanQuery, mode: "insensitive" } },
+      { orderReference: { equals: cleanQuery, mode: "insensitive" } },
+      isObjectId ? { id: cleanQuery } : undefined,
+    ].filter(Boolean) as any;
+
+    const delReqInclude = {
+      company: {
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          contactEmail: true,
+          contactPhone: true,
+          logoUrl: true,
+          bannerUrl: true,
+          address: true,
+        },
+      },
+      order: {
+        include: { items: true },
+      },
+      assignment: {
+        include: {
+          riderProfile: {
+            select: {
+              id: true,
+              fullName: true,
+              phone: true,
+              currentLat: true,
+              currentLng: true,
+              rating: true,
+              vehicles: {
+                take: 1,
+                select: {
+                  make: true,
+                  model: true,
+                  plateNumber: true,
+                  vehicleType: true,
+                  color: true,
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    let delReq = await prisma.deliveryRequest.findFirst({
+      where: {
+        OR: delReqFilter,
+        ...(storeCompanyId ? { companyId: storeCompanyId } : {}),
+      },
+      include: delReqInclude as any,
+    });
+
+    if (!delReq && storeCompanyId) {
+      delReq = await prisma.deliveryRequest.findFirst({
+        where: {
+          OR: delReqFilter,
+        },
+        include: delReqInclude as any,
+      });
+    }
 
     if (!delReq) {
       return {

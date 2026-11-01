@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 
+const isValidObjectId = (id: string) => /^[0-9a-fA-F]{24}$/.test(id);
+
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
@@ -14,16 +16,21 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const clean = query.replace(/^#+/, "").trim();
+    const isOid = isValidObjectId(clean);
+
     // Attempt to locate order by ID, trackingNumber, or transactionReference
     let order = await prisma.customerOrder.findFirst({
       where: {
         OR: [
-          { id: query },
-          { trackingNumber: query },
-          { transactionReference: query },
-          { phone: query },
-          { mpesaPhone: query },
-        ],
+          isOid ? { id: clean } : undefined,
+          { trackingNumber: { equals: clean, mode: "insensitive" } },
+          { transactionReference: { equals: clean, mode: "insensitive" } },
+          { externalReference: { equals: clean, mode: "insensitive" } },
+          { transactionId: { equals: clean, mode: "insensitive" } },
+          { phone: clean },
+          { mpesaPhone: clean },
+        ].filter(Boolean) as any,
       },
       include: {
         Company: {

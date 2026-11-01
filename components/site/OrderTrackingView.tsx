@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   TruckIcon,
@@ -19,9 +19,8 @@ import {
   PrinterIcon,
   MagnifyingGlassIcon,
   XMarkIcon,
-  UserCircleIcon,
   ExclamationCircleIcon,
-  ChevronRightIcon,
+  SparklesIcon,
 } from "@heroicons/react/24/outline";
 
 export interface TrackingEnrichedItem {
@@ -123,7 +122,7 @@ interface OrderTrackingViewProps {
   initialTrackingNumber?: string;
 }
 
-const RECENT_SEARCHES_KEY = "salesmanpro_recent_tracking_numbers";
+const RECENT_SEARCHES_KEY = "ghuba_recent_tracking_numbers";
 
 export default function OrderTrackingView({
   storeSlug,
@@ -131,7 +130,6 @@ export default function OrderTrackingView({
   initialTrackingNumber = "",
 }: OrderTrackingViewProps) {
   const searchParams = useSearchParams();
-  const router = useRouter();
 
   const queryParam =
     searchParams.get("trackingNumber") ||
@@ -153,7 +151,7 @@ export default function OrderTrackingView({
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  // Load recent searches from localStorage
+  // Load recent searches
   useEffect(() => {
     try {
       const stored = localStorage.getItem(RECENT_SEARCHES_KEY);
@@ -161,7 +159,7 @@ export default function OrderTrackingView({
         setRecentSearches(JSON.parse(stored).slice(0, 5));
       }
     } catch {
-      // Non-blocking
+      // Ignored
     }
   }, []);
 
@@ -169,11 +167,14 @@ export default function OrderTrackingView({
     try {
       const trimmed = val.trim();
       if (!trimmed || trimmed.length < 3) return;
-      const updated = [trimmed, ...recentSearches.filter((s) => s.toLowerCase() !== trimmed.toLowerCase())].slice(0, 5);
+      const updated = [
+        trimmed,
+        ...recentSearches.filter((s) => s.toLowerCase() !== trimmed.toLowerCase()),
+      ].slice(0, 5);
       setRecentSearches(updated);
       localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updated));
     } catch {
-      // Non-blocking
+      // Ignored
     }
   };
 
@@ -182,17 +183,15 @@ export default function OrderTrackingView({
     try {
       localStorage.removeItem(RECENT_SEARCHES_KEY);
     } catch {
-      // Non-blocking
+      // Ignored
     }
   };
 
-  // Perform tracking search
   const performSearch = useCallback(
     async (searchTerm: string, isSilentRefresh = false) => {
       const clean = searchTerm.trim();
       if (!clean) return;
 
-      // Cancel any ongoing search request
       if (abortControllerRef.current) {
         abortControllerRef.current.abort();
       }
@@ -219,7 +218,7 @@ export default function OrderTrackingView({
         const json = await res.json();
 
         if (!res.ok || !json.success) {
-          throw new Error(json.error || "Order not found. Please verify your tracking number and try again.");
+          throw new Error(json.error || "Order not found. Please verify your tracking number.");
         }
 
         if (json.multipleOrders && json.multipleOrders.length > 0) {
@@ -234,7 +233,7 @@ export default function OrderTrackingView({
       } catch (err: any) {
         if (err.name === "AbortError") return;
         if (!isSilentRefresh) {
-          setError(err.message || "Failed to load order tracking details.");
+          setError(err.message || "Failed to load order details.");
           setTrackingData(null);
           setMultipleOrders(null);
         }
@@ -243,10 +242,9 @@ export default function OrderTrackingView({
         setIsRefreshing(false);
       }
     },
-    [storeSlug],
+    [storeSlug]
   );
 
-  // Auto-fetch on mount if queryParam present
   useEffect(() => {
     if (queryParam) {
       setInputQuery(queryParam);
@@ -254,14 +252,20 @@ export default function OrderTrackingView({
     }
   }, [queryParam, performSearch]);
 
-  // Live polling for in-transit or pending payment orders
+  // Real-time refresh interval for live active deliveries
   useEffect(() => {
     if (!trackingData) return;
 
     const isLiveActive =
-      ["SEARCHING_FOR_RIDER", "OFFERED", "RIDER_ASSIGNED", "RIDER_EN_ROUTE_TO_PICKUP", "ORDER_COLLECTED", "IN_TRANSIT", "ARRIVED_AT_DROPOFF"].includes(
-        trackingData.status,
-      ) ||
+      [
+        "SEARCHING_FOR_RIDER",
+        "OFFERED",
+        "RIDER_ASSIGNED",
+        "RIDER_EN_ROUTE_TO_PICKUP",
+        "ORDER_COLLECTED",
+        "IN_TRANSIT",
+        "ARRIVED_AT_DROPOFF",
+      ].includes(trackingData.status) ||
       trackingData.paymentStatus === "PENDING" ||
       trackingData.paymentStatus === "INITIATED";
 
@@ -277,7 +281,7 @@ export default function OrderTrackingView({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputQuery.trim()) {
-      setError("Please enter a tracking number, order ID, or contact number.");
+      setError("Please enter a valid tracking number or reference.");
       return;
     }
     performSearch(inputQuery);
@@ -293,7 +297,7 @@ export default function OrderTrackingView({
   const handleShare = () => {
     if (typeof window === "undefined" || !trackingData) return;
     const shareUrl = `${window.location.origin}${window.location.pathname}?trackingNumber=${encodeURIComponent(
-      trackingData.trackingNumber,
+      trackingData.trackingNumber
     )}`;
 
     if (navigator.share) {
@@ -319,40 +323,45 @@ export default function OrderTrackingView({
     trackingData?.escrow?.isEscrowSecured;
 
   return (
-    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 font-sans transition-colors">
-      {/* Search Header Hero */}
-      <section className="text-center mb-8">
-        <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wider uppercase bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 shadow-xs">
+    <div className="w-full max-w-4xl mx-auto space-y-8">
+      {/* Hero Header & Search Section */}
+      <section className="text-center space-y-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.3 }}
+          className="space-y-2"
+        >
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-500/10 dark:bg-indigo-400/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 shadow-xs backdrop-blur-xs">
             <TruckIcon className="w-4 h-4" />
-            {storeName ? `${storeName} Order Tracking` : "Live Order & Delivery Tracking"}
+            <span>{storeName ? `${storeName} Tracking` : "Live Shipment Radar"}</span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-            Track Your Package
+          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
+            Track Your Order
           </h1>
 
-          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-xl mx-auto leading-relaxed">
-            Enter your tracking code, order reference, or M-Pesa receipt to check live fulfillment status, assigned rider, and delivery ETA.
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
+            Instant live telemetry, rider assignments, escrow status, and estimated arrival time.
           </p>
         </motion.div>
 
-        {/* Search Bar Input */}
-        <form onSubmit={handleSubmit} className="mt-6 max-w-xl mx-auto">
-          <div className="relative flex items-center shadow-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:border-transparent transition">
+        {/* Input Bar */}
+        <form onSubmit={handleSubmit} className="mt-6 max-w-lg mx-auto">
+          <div className="relative flex items-center rounded-2xl bg-white/90 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800/80 shadow-lg shadow-indigo-500/5 focus-within:ring-2 focus-within:ring-indigo-500 focus-within:border-transparent transition-all backdrop-blur-md">
             <div className="pl-4 text-slate-400">
               <MagnifyingGlassIcon className="w-5 h-5" />
             </div>
 
             <input
               type="text"
-              placeholder="Enter Tracking #, Order #, Phone or Email..."
+              placeholder="Enter Tracking #, Order #, Phone..."
               value={inputQuery}
               onChange={(e) => {
                 setInputQuery(e.target.value);
                 if (error) setError(null);
               }}
-              className="w-full px-3 py-3.5 text-sm bg-transparent text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none"
+              className="w-full py-3.5 px-3 text-xs sm:text-sm bg-transparent text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none"
             />
 
             {inputQuery && (
@@ -368,22 +377,23 @@ export default function OrderTrackingView({
             <button
               type="submit"
               disabled={isLoading}
-              className="mr-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition shadow-md shadow-indigo-600/20 disabled:opacity-50 flex items-center gap-1.5 shrink-0"
+              className="mr-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-md shadow-indigo-600/30 disabled:opacity-50 flex items-center gap-1.5 shrink-0"
             >
               {isLoading ? (
                 <>
-                  <ArrowPathIcon className="w-4 h-4 animate-spin" /> Searching...
+                  <ArrowPathIcon className="w-4 h-4 animate-spin" />
+                  <span>Tracking...</span>
                 </>
               ) : (
-                "Track"
+                "Search"
               )}
             </button>
           </div>
 
-          {/* Quick Search Tags / Recent Searches */}
+          {/* Recent Searches Pills */}
           {recentSearches.length > 0 && !trackingData && !multipleOrders && (
-            <div className="flex flex-wrap items-center justify-center gap-2 mt-3 text-xs text-slate-500 dark:text-slate-400">
-              <span className="font-semibold text-[11px] uppercase tracking-wider">Recent:</span>
+            <div className="flex flex-wrap items-center justify-center gap-1.5 mt-3 text-xs">
+              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Recent:</span>
               {recentSearches.map((rec) => (
                 <button
                   key={rec}
@@ -392,7 +402,7 @@ export default function OrderTrackingView({
                     setInputQuery(rec);
                     performSearch(rec);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-mono text-[11px] transition flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg bg-white/60 dark:bg-slate-900/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800/80 font-mono text-[11px] transition backdrop-blur-xs"
                 >
                   {rec}
                 </button>
@@ -408,14 +418,14 @@ export default function OrderTrackingView({
           )}
         </form>
 
-        {/* Error notification */}
+        {/* Error Callout */}
         <AnimatePresence>
           {error && (
             <motion.div
               initial={{ opacity: 0, y: -5 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              className="max-w-xl mx-auto mt-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2 justify-center"
+              className="max-w-lg mx-auto mt-4 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs flex items-center gap-2 justify-center font-medium"
             >
               <ExclamationCircleIcon className="w-4 h-4 shrink-0" />
               <span>{error}</span>
@@ -424,28 +434,28 @@ export default function OrderTrackingView({
         </AnimatePresence>
       </section>
 
-      {/* Multiple Orders Found Selector (From Phone/Email Search) */}
+      {/* Multiple Search Options Found */}
       <AnimatePresence>
         {multipleOrders && multipleOrders.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="space-y-4 mb-10"
+            className="space-y-3"
           >
             <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                 Orders Found ({multipleOrders.length})
               </h3>
-              <span className="text-xs text-slate-500">Select an order to view full tracking</span>
+              <span className="text-[11px] text-slate-500">Tap to inspect tracking details</span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {multipleOrders.map((ord) => (
                 <div
                   key={ord.id}
                   onClick={() => performSearch(ord.trackingNumber || ord.id)}
-                  className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 shadow-sm hover:shadow-md cursor-pointer transition flex items-center justify-between gap-4"
+                  className="p-4 rounded-2xl bg-white/80 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-xs hover:shadow-md cursor-pointer transition-all flex items-center justify-between gap-4 backdrop-blur-md"
                 >
                   <div className="space-y-1">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
@@ -457,7 +467,7 @@ export default function OrderTrackingView({
                     </p>
                   </div>
 
-                  <div className="text-right">
+                  <div className="text-right space-y-1">
                     <p className="font-mono font-bold text-sm text-slate-900 dark:text-white">
                       KES {ord.total.toLocaleString()}
                     </p>
@@ -478,7 +488,7 @@ export default function OrderTrackingView({
         )}
       </AnimatePresence>
 
-      {/* Primary Tracking Details View */}
+      {/* Main Order Details View */}
       <AnimatePresence mode="wait">
         {trackingData && (
           <motion.div
@@ -486,135 +496,140 @@ export default function OrderTrackingView({
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.3 }}
             className="space-y-6"
           >
-            {/* 1. Header Banner & Quick Actions */}
-            <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                    Live Status
-                  </span>
-                  {isRefreshing && (
-                    <span className="text-[11px] text-indigo-500 flex items-center gap-1 animate-pulse font-medium">
-                      <ArrowPathIcon className="w-3 h-3 animate-spin" /> Updating live...
+            {/* Top Status Header */}
+            <div className="p-5 sm:p-6 rounded-3xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-xl shadow-slate-950/5 backdrop-blur-md space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-2 mb-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                      Live Telemetry
                     </span>
-                  )}
+                    {isRefreshing && (
+                      <span className="text-[11px] text-indigo-500 flex items-center gap-1 animate-pulse font-medium">
+                        <ArrowPathIcon className="w-3 h-3 animate-spin" /> Syncing...
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
+                      #{trackingData.trackingNumber}
+                    </h2>
+                    <button
+                      onClick={handleCopy}
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                      title="Copy Tracking Number"
+                    >
+                      <DocumentDuplicateIcon className="w-4 h-4" />
+                    </button>
+                    {copied && <span className="text-[10px] font-bold text-emerald-500">Copied!</span>}
+                  </div>
+
+                  <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2 mt-1">
+                    <span className="inline-flex items-center gap-1">
+                      <BuildingStorefrontIcon className="w-3.5 h-3.5 text-slate-400" />
+                      <strong className="text-slate-800 dark:text-slate-200">{trackingData.store.name}</strong>
+                    </span>
+                    {trackingData.estimatedDelivery && (
+                      <>
+                        <span>•</span>
+                        <span>ETA: {trackingData.estimatedDelivery}</span>
+                      </>
+                    )}
+                  </p>
                 </div>
 
-                <div className="flex items-center gap-3">
-                  <h2 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                    Order #{trackingData.trackingNumber}
-                  </h2>
-                  <button
-                    onClick={handleCopy}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                    title="Copy Tracking Number"
-                  >
-                    <DocumentDuplicateIcon className="w-4 h-4" />
-                  </button>
-                  {copied && <span className="text-[10px] font-bold text-emerald-500">Copied!</span>}
-                </div>
+                {/* Status Badges & Quick Action Controls */}
+                <div className="flex items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 border-slate-100 dark:border-slate-800/80 pt-3 sm:pt-0">
+                  <div className="flex items-center gap-1.5">
+                    <span
+                      className={`px-3 py-1 rounded-full text-[11px] font-black uppercase tracking-wider ${
+                        isPaid
+                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                          : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                      }`}
+                    >
+                      {isPaid ? "Payment Secured" : "Payment Awaiting"}
+                    </span>
 
-                <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <BuildingStorefrontIcon className="w-4 h-4 text-slate-400" />
-                  Store: <strong className="text-slate-800 dark:text-slate-200">{trackingData.store.name}</strong>
-                  {trackingData.estimatedDelivery && (
-                    <>
-                      <span>•</span>
-                      <span>ETA: {trackingData.estimatedDelivery}</span>
-                    </>
-                  )}
-                </p>
-              </div>
+                    <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/50">
+                      {trackingData.deliveryStatus}
+                    </span>
+                  </div>
 
-              {/* Status Pills & Action Buttons */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${
-                    isPaid
-                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                      : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
-                  }`}
-                >
-                  {isPaid ? "Payment Secured" : "Payment Awaiting"}
-                </span>
-
-                <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                  {trackingData.deliveryStatus}
-                </span>
-
-                <div className="flex items-center gap-1 border-l border-slate-200 dark:border-slate-800 pl-2">
-                  <button
-                    onClick={handleShare}
-                    className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition"
-                    title="Share Tracking Link"
-                  >
-                    <ShareIcon className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => window.print()}
-                    className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition"
-                    title="Print Receipt"
-                  >
-                    <PrinterIcon className="w-4 h-4" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <button
+                      onClick={handleShare}
+                      className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                      title="Share Tracking"
+                    >
+                      <ShareIcon className="w-4 h-4" />
+                    </button>
+                    <button
+                      onClick={() => window.print()}
+                      className="p-2 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                      title="Print Tracking"
+                    >
+                      <PrinterIcon className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* 2. Ghuba Escrow / Payment Notice (if applicable) */}
+            {/* Escrow Banner Notification */}
             {trackingData.escrow && (
               <div
                 className={`p-4 rounded-2xl border ${
                   trackingData.escrow.paymentType === "GHUBA_ESCROW"
-                    ? "bg-emerald-500/5 border-emerald-500/30 text-emerald-900 dark:text-emerald-300"
+                    ? "bg-emerald-500/5 border-emerald-500/25 text-emerald-900 dark:text-emerald-300"
                     : trackingData.escrow.paymentType === "CASH_ON_PICKUP"
-                    ? "bg-amber-500/5 border-amber-500/30 text-amber-900 dark:text-amber-300"
-                    : "bg-blue-500/5 border-blue-500/30 text-blue-900 dark:text-blue-300"
-                } flex items-start gap-3`}
+                    ? "bg-amber-500/5 border-amber-500/25 text-amber-900 dark:text-amber-300"
+                    : "bg-indigo-500/5 border-indigo-500/25 text-indigo-900 dark:text-indigo-300"
+                } flex items-start gap-3 backdrop-blur-xs`}
               >
-                <ShieldCheckIcon className="w-5 h-5 shrink-0 mt-0.5" />
-                <div className="text-xs leading-relaxed space-y-0.5">
+                <ShieldCheckIcon className="w-5 h-5 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
+                <div className="text-xs space-y-1">
                   <div className="flex items-center gap-2">
-                    <strong className="text-sm font-bold uppercase">
+                    <strong className="text-xs font-bold uppercase tracking-wider">
                       {trackingData.escrow.paymentType === "GHUBA_ESCROW"
-                        ? "Ghuba Escrow Secured"
+                        ? "Ghuba Escrow Protection Active"
                         : trackingData.escrow.paymentType === "CASH_ON_PICKUP"
-                        ? "Cash On Pickup (COP)"
-                        : "Cash On Delivery (COD)"}
+                        ? "Cash On Pickup"
+                        : "Cash On Delivery"}
                     </strong>
-                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-full bg-white/50 dark:bg-black/30">
+                    <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-white/60 dark:bg-slate-900/60 border border-slate-200/50 dark:border-slate-800/50">
                       {trackingData.escrow.escrowStatus}
                     </span>
                   </div>
-                  <p className="text-slate-600 dark:text-slate-400">
+                  <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
                     {trackingData.escrow.paymentType === "GHUBA_ESCROW"
-                      ? `Prepaid deposit of KES ${trackingData.escrow.escrowAmount.toLocaleString()} is locked safely in Ghuba Escrow. Funds are released to the rider upon recipient delivery confirmation.`
-                      : trackingData.escrow.paymentType === "CASH_ON_PICKUP"
-                      ? `Delivery fee is settled in cash directly at store pickup. The ${trackingData.escrow.platformFeePercent || 4}% platform transaction fee is handled automatically via platform ledger.`
-                      : `Delivery fee is collected in cash from the recipient customer upon dropoff.`}
+                      ? `Prepaid payment of KES ${trackingData.escrow.escrowAmount.toLocaleString()} is held in Ghuba Escrow. Funds release to merchant upon confirmed dropoff.`
+                      : `Payment collection is configured for local handoff.`}
                   </p>
                 </div>
               </div>
             )}
 
-            {/* 3. Real-Time Delivery Journey Stepper */}
-            <div className="p-6 sm:p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Delivery Milestones</h3>
+            {/* Delivery Stepper Roadmap */}
+            <div className="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-sm backdrop-blur-md space-y-6">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Order Milestones</h3>
 
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-4 relative">
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-6 md:gap-4 relative">
                 {trackingData.steps.map((step, idx) => (
                   <div
                     key={idx}
-                    className="flex md:flex-col items-start md:items-center text-left md:text-center gap-3 md:gap-2 relative"
+                    className="flex md:flex-col items-start md:items-center text-left md:text-center gap-3.5 md:gap-2 relative"
                   >
                     <div
                       className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 transition-all ${
                         step.completed
-                          ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
+                          ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
                           : step.current
-                          ? "bg-amber-500 text-white ring-4 ring-amber-100 dark:ring-amber-900/40 animate-pulse"
+                          ? "bg-amber-500 text-white ring-4 ring-amber-500/20 animate-pulse"
                           : "bg-slate-100 dark:bg-slate-800 text-slate-400"
                       }`}
                     >
@@ -639,7 +654,7 @@ export default function OrderTrackingView({
                         {step.description}
                       </p>
                       {step.date && (
-                        <p className="text-[10px] text-indigo-500 font-mono">
+                        <p className="text-[10px] text-indigo-500 font-mono font-medium">
                           {new Date(step.date).toLocaleDateString([], { month: "short", day: "numeric" })}
                         </p>
                       )}
@@ -649,12 +664,12 @@ export default function OrderTrackingView({
               </div>
             </div>
 
-            {/* 4. Assigned Rider Card & Route Info (if rider assigned) */}
+            {/* Courier Rider Card */}
             {trackingData.rider && (
-              <div className="p-6 rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-xl space-y-4">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="p-6 rounded-3xl bg-slate-900 text-white border border-slate-800 shadow-xl space-y-4 relative overflow-hidden">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10">
                   <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center">
+                    <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center shrink-0">
                       <TruckIcon className="w-6 h-6" />
                     </div>
                     <div>
@@ -673,38 +688,36 @@ export default function OrderTrackingView({
                   </div>
 
                   {trackingData.rider.phone && (
-                    <div className="flex items-center gap-2">
-                      <a
-                        href={`tel:${trackingData.rider.phone}`}
-                        className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider transition flex items-center gap-1.5 shadow-md shadow-emerald-600/30"
-                      >
-                        <PhoneIcon className="w-4 h-4" /> Call Rider
-                      </a>
-                    </div>
+                    <a
+                      href={`tel:${trackingData.rider.phone}`}
+                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold text-xs uppercase tracking-wider transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/30"
+                    >
+                      <PhoneIcon className="w-4 h-4" /> Call Rider
+                    </a>
                   )}
                 </div>
 
                 {trackingData.coordinates?.dropoff && (
-                  <div className="p-3 rounded-xl bg-slate-950/70 border border-slate-800 text-xs flex items-center justify-between text-slate-300">
-                    <div className="flex items-center gap-2">
+                  <div className="p-3 rounded-xl bg-slate-950/80 border border-slate-800 text-xs flex items-center justify-between text-slate-300">
+                    <div className="flex items-center gap-2 truncate pr-2">
                       <MapPinIcon className="w-4 h-4 text-rose-500 shrink-0" />
-                      <span className="truncate max-w-sm">
-                        Destination: {trackingData.coordinates.dropoff.address || trackingData.shippingAddress?.display_name || "Customer Dropoff"}
+                      <span className="truncate">
+                        {trackingData.coordinates.dropoff.address || trackingData.shippingAddress?.display_name || "Customer Destination"}
                       </span>
                     </div>
-                    <span className="text-[10px] font-mono text-indigo-400">GPS Live Broadcast</span>
+                    <span className="text-[10px] font-mono text-indigo-400 shrink-0">GPS Connected</span>
                   </div>
                 )}
               </div>
             )}
 
-            {/* 5. Order Items & Financial Summary Grid */}
+            {/* Items & Financial Details Grid */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {/* Ordered Items */}
-              <div className="md:col-span-2 p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+              {/* Items Card */}
+              <div className="md:col-span-2 p-6 rounded-3xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-sm backdrop-blur-md space-y-4">
                 <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-                    <ShoppingBagIcon className="w-4 h-4" /> Package Contents ({trackingData.items.length})
+                    <ShoppingBagIcon className="w-4 h-4" /> Order Summary ({trackingData.items.length})
                   </h3>
                 </div>
 
@@ -716,21 +729,23 @@ export default function OrderTrackingView({
                           <img
                             src={item.image}
                             alt={item.name}
-                            className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-800"
+                            className="w-12 h-12 rounded-xl object-cover border border-slate-200 dark:border-slate-800 shrink-0"
                           />
                         ) : (
-                          <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400">
+                          <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-400 shrink-0">
                             <ShoppingBagIcon className="w-6 h-6" />
                           </div>
                         )}
                         <div>
-                          <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.name}</p>
-                          <p className="text-xs text-slate-500">
+                          <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">
+                            {item.name}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
                             Qty: {item.quantity} × KES {item.price.toLocaleString()}
                           </p>
                         </div>
                       </div>
-                      <p className="text-sm font-bold font-mono text-slate-900 dark:text-white">
+                      <p className="text-xs sm:text-sm font-bold font-mono text-slate-900 dark:text-white shrink-0">
                         KES {item.totalPrice.toLocaleString()}
                       </p>
                     </div>
@@ -738,12 +753,11 @@ export default function OrderTrackingView({
                 </div>
               </div>
 
-              {/* Delivery Address & Pricing Breakdown */}
+              {/* Destination & Pricing Breakdown */}
               <div className="space-y-6">
-                {/* Delivery Info */}
-                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div className="p-6 rounded-3xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-sm backdrop-blur-md space-y-3">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-                    <MapPinIcon className="w-4 h-4" /> Delivery Destination
+                    <MapPinIcon className="w-4 h-4" /> Destination
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed font-medium">
                     {trackingData.shippingAddress?.display_name || "Store Direct Delivery"}
@@ -754,14 +768,13 @@ export default function OrderTrackingView({
                     </div>
                   )}
                   <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400">
-                    Carrier: {trackingData.shippingMethod}
+                    Method: {trackingData.shippingMethod}
                   </p>
                 </div>
 
-                {/* Financial Summary */}
-                <div className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                <div className="p-6 rounded-3xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-sm backdrop-blur-md space-y-3">
                   <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-                    <CreditCardIcon className="w-4 h-4" /> Financial Summary
+                    <CreditCardIcon className="w-4 h-4" /> Pricing Breakdown
                   </h3>
 
                   <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
@@ -790,7 +803,7 @@ export default function OrderTrackingView({
                     )}
 
                     <div className="border-t border-slate-200 dark:border-slate-800 pt-2 mt-2 flex justify-between text-sm font-bold text-slate-900 dark:text-white">
-                      <span>Total Price</span>
+                      <span>Total Amount</span>
                       <span className="font-mono text-emerald-600 dark:text-emerald-400">
                         KES {trackingData.pricing.total.toLocaleString()}
                       </span>

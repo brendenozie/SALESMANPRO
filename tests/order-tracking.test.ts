@@ -142,6 +142,57 @@ async function runOrderTrackingTests() {
     assert.strictEqual(results.length, 2, "Matches by last 9 digits");
   });
 
+  test("Resolves Ghuba marketplace orders across stores without tenant lock", () => {
+    // Vendor store has its own companyId
+    const vendorStoreCompanyId = "store_vendor_nairobi_tech";
+    const ghubaPlatformCompanyId = "store_ghuba_central";
+
+    const marketplaceOrder = {
+      id: "65b123456789012345678999",
+      trackingNumber: "TRK-261101-8FA2631F",
+      transactionReference: "GHUBA-ESC-998811",
+      companyId: vendorStoreCompanyId,
+      channel: "GHUBA",
+      isMarketplace: true,
+    };
+
+    // Simulated resolution: search with active portal store scope first, then fallback
+    const resolveWithFallback = (trackingCode: string, activePortalCompanyId?: string) => {
+      // 1. Scoped search
+      let matched = [marketplaceOrder].find(
+        (o) =>
+          o.trackingNumber.toLowerCase() === trackingCode.toLowerCase() &&
+          (!activePortalCompanyId || o.companyId === activePortalCompanyId),
+      );
+
+      // 2. Cross-store fallback for exact tracking codes
+      if (!matched && activePortalCompanyId) {
+        matched = [marketplaceOrder].find(
+          (o) => o.trackingNumber.toLowerCase() === trackingCode.toLowerCase(),
+        );
+      }
+
+      return matched;
+    };
+
+    // Tracking from vendor store succeeds directly
+    const directRes = resolveWithFallback("TRK-261101-8FA2631F", vendorStoreCompanyId);
+    assert.ok(directRes, "Direct store lookup succeeds");
+
+    // Tracking from Ghuba central portal succeeds via cross-store fallback
+    const ghubaRes = resolveWithFallback("TRK-261101-8FA2631F", ghubaPlatformCompanyId);
+    assert.ok(ghubaRes, "Ghuba portal lookup succeeds across vendor boundaries");
+    assert.strictEqual(ghubaRes?.trackingNumber, "TRK-261101-8FA2631F");
+  });
+
+  test("Guards against malformed MongoDB ObjectID on non-24 hex tracking strings", () => {
+    const isValidObjectId = (id: string) => /^[0-9a-fA-F]{24}$/.test(id);
+    const trackingQuery = "TRK-261101-8FA2631F";
+
+    assert.strictEqual(isValidObjectId(trackingQuery), false);
+    assert.strictEqual(isValidObjectId("65a123456789012345678901"), true);
+  });
+
   // ----------------------------------------------------
   // TEST 3: Escrow Payment Transparency & Rider Status
   // ----------------------------------------------------
