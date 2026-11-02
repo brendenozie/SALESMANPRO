@@ -122,6 +122,36 @@ const nextConfig = {
           },
         ],
       },
+            // ─── Public Marketing Pages — Edge / CDN Cacheable ────────────────
+      {
+        source: "/:path(about|pricing|careers|contact|blog|help-center|terms-of-service|privacy-policy)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=300, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      // ─── Public Ghuba Marketplace Discovery Pages ─────────────────────
+      {
+        source: "/ghuba/:path(categories|productlist|our-stores|about|how-to-buy)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=120, stale-while-revalidate=600",
+          },
+        ],
+      },
+      // ─── Public Tenant Storefront Products & Pages ────────────────────
+      {
+        source: "/products/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=180, stale-while-revalidate=600",
+          },
+        ],
+      },
       // ─── Public tenant storefront pages — CDN-cacheable ────────────────
       // Matches revalidate: 60 on layout/page. CDN serves stale for 5 min
       // while Next.js ISR background-revalidates. Safe because no user-specific

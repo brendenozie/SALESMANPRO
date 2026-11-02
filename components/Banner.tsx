@@ -191,7 +191,11 @@ export default function HeroSection() {
             transition={{ duration: 0.6, delay: 0.1 }}
           >
             <h1 className="text-4xl sm:text-6xl lg:text-[4rem] font-black tracking-tight leading-[1.08]">
-              Manage your{" "}
+              <span className="sr-only">
+                All-In-One Commerce, POS &amp; Business Management Software for Retail, Schools &amp; Services in Kenya
+              </span>
+              <span aria-hidden="true">
+                Manage your{" "}
               <span className="inline-grid relative text-orange-600 dark:text-orange-500">
                 {/* Phantom element forces the grid cell width to accommodate the maximum word width */}
                 {INDUSTRIES.map((ind) => (
@@ -218,6 +222,7 @@ export default function HeroSection() {
               </span>
               <br />
               business operations.
+              </span>
             </h1>
           </motion.div>
 

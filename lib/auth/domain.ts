@@ -1,15 +1,17 @@
 export const HUB_HOSTS = new Set([
   "salesmanpro.store",
   "www.salesmanpro.store",
-  "salesmanpro.store",
-  "www.salesmanpro.store",
+  "salesmanpro.site",
+  "www.salesmanpro.site",
+  "tulivuapps.com",
+  "www.tulivuapps.com",
   "localhost",
   "127.0.0.1",
 ]);
 
 export const AUTH_HOSTS = new Set([
   "auth.salesmanpro.store",
-  "auth.salesmanpro.store",
+  "auth.salesmanpro.site",
 ]);
 
 export const GHUBA_HOSTS = new Set(["ghuba.shop", "www.ghuba.shop"]);
@@ -81,8 +83,7 @@ export function classifyHost(
   }
 
   if (
-    host.endsWith(".salesmanpro.store") ||
-    host.endsWith(".salesmanpro.store")
+    host.endsWith(".salesmanpro.store") || host.endsWith(".salesmanpro.site")
   ) {
     const slug = host.replace(/\.salesmanpro\.(store|site)$/, "");
     if (!slug || slug === "www" || slug === "auth") {

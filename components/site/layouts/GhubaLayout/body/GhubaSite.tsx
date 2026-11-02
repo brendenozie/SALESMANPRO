@@ -191,6 +191,7 @@ const HomePage: React.FC<HomePageProps> = ({ pageData, ghubaData }) => {
 
   return (
     <main className="min-h-screen bg-white dark:bg-[#080808] text-zinc-900 dark:text-zinc-100 selection:bg-amber-500 selection:text-white">
+      <h1 className="sr-only">Ghuba Online Marketplace — Buy &amp; Sell Quality Products, Electronics &amp; Fashion in Kenya</h1>
       <ThemeSectionContainer sections={pageData?.sections} sectionMap={sectionMap} staticFallback={staticFallback} />
     </main>
   );

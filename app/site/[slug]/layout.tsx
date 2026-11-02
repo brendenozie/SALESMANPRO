@@ -1,4 +1,6 @@
 import { notFound } from 'next/navigation';
+import { headers } from 'next/headers';
+import { resolveCanonicalHost } from '@/lib/seo/canonical-builder';
 import { ReactNode, Suspense } from 'react';
 import type { Metadata, ResolvingMetadata } from 'next';
 
@@ -65,13 +67,30 @@ export async function generateMetadata(
   const isSubscriptionActive = company.subscription?.isActive || subStatus === 'active' || subStatus === 'past_due';
 
   // 🛑 2. If subscription is fully expired, return temporary offline metadata + noindex
+  let requestHost: string | null = null;
+  try {
+    const h = await headers();
+    requestHost = h.get("host");
+  } catch {}
+
   if (!isSubscriptionActive) {
+    const offlineHost = resolveCanonicalHost("TENANT_STORE", { slug: company.slug || slug, domain: company.domain }, requestHost);
+    const offlineCanonical = `https://${offlineHost}`;
     return {
       title: `${company.name} | Temporarily Offline`,
       description: 'This store is currently undergoing brief maintenance. Please check back soon.',
+      alternates: {
+        canonical: offlineCanonical,
+      },
       robots: {
-        index: false, // Prevents search engines from de-indexing existing store links
+        index: false,
         follow: false,
+      },
+      openGraph: {
+        title: `${company.name} | Temporarily Offline`,
+        description: 'This store is currently undergoing brief maintenance. Please check back soon.',
+        url: offlineCanonical,
+        siteName: company.name,
       },
     };
   }

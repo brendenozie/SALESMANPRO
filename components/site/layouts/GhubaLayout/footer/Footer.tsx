@@ -95,9 +95,9 @@ const Footer = () => {
             
             {/* Brand and Description Segment */}
             <div className="space-y-6">
-              <h1 className="text-4xl font-extrabold italic text-yellow-500 uppercase tracking-tight">
+              <div className="text-4xl font-extrabold italic text-yellow-500 uppercase tracking-tight">
                 {name}
-              </h1>
+              </div>
               <p className="text-sm font-light opacity-90 leading-relaxed text-gray-800 dark:text-gray-300">
                 {description || tagline}
               </p>

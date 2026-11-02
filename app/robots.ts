@@ -19,7 +19,6 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
   }
 
   const isGhuba = host === "ghuba.shop" || host.startsWith("ghuba.");
-  const isPrimary = host === "salesmanpro.store" || host === "www.salesmanpro.store";
 
   // Common private paths blocked across all hosts
   const commonDisallows = [
@@ -61,6 +60,31 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
           "/static/",
           "/favicons/",
           "/_next/static/",
+          "/ghuba/",
+          "/products/",
+        ],
+        disallow: disallows,
+      },
+      // Search-oriented AI discovery crawlers (ChatGPT Search, Perplexity, Claude, Gemini)
+      {
+        userAgent: [
+          "OAI-SearchBot",
+          "GPTBot",
+          "PerplexityBot",
+          "ClaudeBot",
+          "Google-Extended",
+          "Applebot-Extended",
+        ],
+        allow: [
+          "/",
+          "/static/",
+          "/ghuba/",
+          "/products/",
+          "/about",
+          "/pricing",
+          "/contact",
+          "/blog/",
+          "/help-center/",
         ],
         disallow: disallows,
       },

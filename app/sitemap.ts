@@ -7,6 +7,19 @@ import { getListingPublicUrl } from "@/lib/ghuba-slug";
 
 export const revalidate = 3600; // Cache for 1 hour
 
+const EXCLUDED_CATEGORIES = new Set([
+  "lecturer",
+  "teacher",
+  "pupils",
+  "principal",
+  "school head",
+  "doctor",
+  "patient",
+  "nurse",
+  "staff",
+  "admin",
+]);
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let host = siteMetadata.siteUrl.replace(/^https?:\/\//, "");
 
@@ -21,7 +34,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }
 
   const isGhuba = host === "ghuba.shop" || host.startsWith("ghuba.");
-  const isPrimary = host === "salesmanpro.store" || host === "www.salesmanpro.store" || host === "localhost";
+  const isPrimary =
+    host === "salesmanpro.store" ||
+    host === "www.salesmanpro.store" ||
+    host === "salesmanpro.site" ||
+    host === "www.salesmanpro.site" ||
+    host === "tulivuapps.com" ||
+    host === "www.tulivuapps.com" ||
+    host === "localhost" ||
+    host === "127.0.0.1";
 
   // --------------------------------------------------------------------------
   // SURFACE 1: GHUBA MARKETPLACE SITEMAP
@@ -70,18 +91,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         };
       });
 
-      // 3. Active Categories
+      // 3. Active Categories (Filtering out ERP/School internal roles)
       const categories = await prisma.productCategory.findMany({
         select: { id: true, name: true, updatedAt: true },
         take: 200,
       });
 
-      const categoryRoutes: MetadataRoute.Sitemap = categories.map((c) => ({
-        url: `${baseUrl}/ghuba/productlist?category=${encodeURIComponent(c.name)}`,
-        lastModified: c.updatedAt ? new Date(c.updatedAt) : new Date(),
-        changeFrequency: "weekly",
-        priority: 0.7,
-      }));
+      const categoryRoutes: MetadataRoute.Sitemap = categories
+        .filter((c) => !EXCLUDED_CATEGORIES.has(c.name.trim().toLowerCase()))
+        .map((c) => ({
+          url: `${baseUrl}/ghuba/productlist?category=${encodeURIComponent(c.name)}`,
+          lastModified: c.updatedAt ? new Date(c.updatedAt) : new Date(),
+          changeFrequency: "weekly",
+          priority: 0.7,
+        }));
 
       return [...coreRoutes, ...categoryRoutes, ...listingRoutes];
     } catch {
@@ -98,8 +121,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     // Extract tenant slug from subdomain or query domain directly
     let tenantSlugOrDomain = tenantHost;
-    if (tenantHost.endsWith(".salesmanpro.store")) {
-      tenantSlugOrDomain = tenantHost.replace(".salesmanpro.store", "");
+    if (tenantHost.endsWith(".salesmanpro.store") || tenantHost.endsWith(".salesmanpro.site")) {
+      tenantSlugOrDomain = tenantHost.replace(/\.salesmanpro\.(store|site)$/, "");
     }
 
     try {
@@ -114,13 +137,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         select: {
           id: true,
           slug: true,
+          domain: true,
           updatedAt: true,
-          Subscription: true,
-          subscriptionCompanies: {
-            where: { status: "ACTIVE" },
-            take: 1,
-            select: { id: true },
-          },
         },
       });
 
@@ -128,16 +146,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         return [];
       }
 
-      // Home route
+      // Authoritative Base URL for this tenant (respect verified custom domain if set)
+      const canonicalBase = company.domain && !company.domain.includes("salesmanpro.")
+        ? `https://${company.domain.replace(/^https?:\/\//, "")}`
+        : baseUrl;
+
+      // Core Store Routes
       const storeRoutes: MetadataRoute.Sitemap = [
         {
-          url: baseUrl,
+          url: canonicalBase,
           lastModified: company.updatedAt ? new Date(company.updatedAt) : new Date(),
           changeFrequency: "daily",
           priority: 1.0,
         },
-        { url: `${baseUrl}/about`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
-        { url: `${baseUrl}/contact`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
+        { url: `${canonicalBase}/products`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
+        { url: `${canonicalBase}/about`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
+        { url: `${canonicalBase}/contact`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
       ];
 
       // Products belonging to this tenant
@@ -155,7 +179,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       });
 
       const productRoutes: MetadataRoute.Sitemap = products.map((p) => ({
-        url: `${baseUrl}/products/${p.id}`,
+        url: `${canonicalBase}/products/${p.id}`,
         lastModified: p.updatedAt ? new Date(p.updatedAt) : new Date(),
         changeFrequency: "weekly",
         priority: 0.8,
@@ -184,7 +208,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${platformBaseUrl}/privacy-policy`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.3 },
   ];
 
-  // Active verified stores indexable on the primary platform directory
+  // Active verified stores indexable on their authoritative subdomains or custom domains
   try {
     const activeStores = await prisma.company.findMany({
       where: {
@@ -192,6 +216,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       },
       select: {
         slug: true,
+        domain: true,
         updatedAt: true,
       },
       orderBy: { updatedAt: "desc" },
@@ -199,13 +224,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
 
     const storeProfiles: MetadataRoute.Sitemap = activeStores
-      .filter((s) => Boolean(s.slug && s.slug !== "ghuba"))
-      .map((s) => ({
-        url: `${platformBaseUrl}/site/${s.slug}`,
-        lastModified: s.updatedAt ? new Date(s.updatedAt) : new Date(),
-        changeFrequency: "weekly",
-        priority: 0.7,
-      }));
+      .filter((s) => Boolean(s.slug && s.slug !== "ghuba" && s.slug !== "auth" && s.slug !== "admin"))
+      .map((s) => {
+        const storeUrl = s.domain && !s.domain.includes("salesmanpro.")
+          ? `https://${s.domain.replace(/^https?:\/\//, "")}`
+          : `https://${s.slug}.salesmanpro.store`;
+
+        return {
+          url: storeUrl,
+          lastModified: s.updatedAt ? new Date(s.updatedAt) : new Date(),
+          changeFrequency: "weekly",
+          priority: 0.7,
+        };
+      });
 
     return [...staticPlatformRoutes, ...storeProfiles];
   } catch {

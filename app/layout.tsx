@@ -72,7 +72,6 @@ export const metadata: Metadata = {
     type: "website",
   },
   alternates: {
-    canonical: siteMetadata.siteUrl,
     types: {
       "application/rss+xml": `${siteMetadata.siteUrl}/feed.xml`,
     },
@@ -139,6 +138,15 @@ export default async function RootLayout({
   const headersList = await headers();
   const host = headersList.get("host") || "";
   const classified = classifyHost(host);
+  const isHubDomain =
+    classified.kind === "hub" ||
+    host === "salesmanpro.store" ||
+    host === "www.salesmanpro.store" ||
+    host === "salesmanpro.site" ||
+    host === "www.salesmanpro.site" ||
+    host.includes("localhost") ||
+    host.includes("127.0.0.1");
+
   const isGhubaDomain =
     classified.kind === "ghuba" ||
     host.toLowerCase().includes("ghuba.shop") ||
@@ -183,10 +191,12 @@ export default async function RootLayout({
           type="application/rss+xml"
           href={`${basePath}/feed.xml`}
         />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(rootPlatformJsonLd) }}
-        />
+        {isHubDomain && (
+          <script
+            type="application/ld+json"
+            dangerouslySetInnerHTML={{ __html: JSON.stringify(rootPlatformJsonLd) }}
+          />
+        )}
       </head>
 
       <body>

@@ -195,8 +195,7 @@ export default async function middleware(
 
   if (
     host === PRIMARY_HOST_NAME ||
-    host === "salesmanpro.store" ||
-    host === "salesmanpro.store" ||
+    host === "salesmanpro.store" || host === "salesmanpro.site" ||
     isLocalHost ||
     AUTH_HOSTS.has(host) ||
     host === AUTH_HOST
@@ -249,7 +248,7 @@ export default async function middleware(
     return NextResponse.redirect(new URL("/", request.url));
   }
 
-  if (host.endsWith(".salesmanpro.store") || host.endsWith(".salesmanpro.store")) {
+  if (host.endsWith(".salesmanpro.store") || host.endsWith(".salesmanpro.site")) {
     const subdomain = host.replace(/\.salesmanpro\.(store|site)$/, "");
     if (subdomain && subdomain !== "www" && subdomain !== "auth") {
       if (!pathname.startsWith("/site/")) {
@@ -277,10 +276,8 @@ export default async function middleware(
   if (
     host &&
     host !== PRIMARY_HOST_NAME &&
-    host !== "salesmanpro.store" &&
-    host !== "salesmanpro.store" &&
-    !host.endsWith(".salesmanpro.store") &&
-    !host.endsWith(".salesmanpro.store") &&
+    host !== "salesmanpro.store" && host !== "salesmanpro.site" &&
+    !host.endsWith(".salesmanpro.store") && !host.endsWith(".salesmanpro.site") &&
     !isLocalHost &&
     !AUTH_HOSTS.has(host) &&
     host !== AUTH_HOST
