@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import prisma from "@/server/db/prismadb";
-import { enforceMarketplaceItemLimit } from "@/lib/subscriptions/enforce-limits";
+import { resolveListingEntitlements } from "@/lib/marketplace/listingCapacityService";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     const userId = auth.user.id;
 
     // Find company owned by this user or linked via companyId
-    let company = await prisma.company.findFirst({
+    const company = await prisma.company.findFirst({
       where: {
         OR: [
           { userId },
@@ -54,30 +54,9 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // Count active marketplace listings
-    const activeListingCount = await prisma.marketplaceListings.count({
-      where: {
-        companyId: company.id,
-        status: "ACTIVE",
-      },
-    });
-
-    // Run authoritative limits check
-    const enforcement = await enforceMarketplaceItemLimit(company.id, 0);
-
+    // Run authoritative limits check & capacity resolution
+    const entitlements = await resolveListingEntitlements(company.id, 0);
     const isGhubaOrigin = company.storeOrigin === "GHUBA" || company.showOnGhuba === true;
-    const limit = enforcement.limit ?? 10;
-    const isGrandfathered = activeListingCount > limit;
-    const remainingSlots = Math.max(0, limit - activeListingCount);
-
-    let thresholdState: "normal" | "warning_8" | "warning_9" | "limit_reached" = "normal";
-    if (activeListingCount >= limit) {
-      thresholdState = "limit_reached";
-    } else if (activeListingCount === 9) {
-      thresholdState = "warning_9";
-    } else if (activeListingCount === 8) {
-      thresholdState = "warning_8";
-    }
 
     return NextResponse.json({
       authenticated: true,
@@ -88,13 +67,20 @@ export async function GET(req: NextRequest) {
         name: auth.user.name,
         email: auth.user.email,
       },
-      activeListingCount,
-      limit,
-      remainingSlots,
-      isGrandfathered,
-      thresholdState,
+      activeListingCount: entitlements.activeListings,
+      limit: entitlements.totalCapacity,
+      remainingSlots: entitlements.remainingSlots,
+      baseSlots: entitlements.baseSlots,
+      purchasedSlots: entitlements.purchasedSlots,
+      subscriptionSlots: entitlements.subscriptionSlots,
+      usagePercent: entitlements.usagePercent,
+      thresholdState: entitlements.thresholdState,
+      isGrandfathered: entitlements.isGrandfathered,
+      isUnlimited: entitlements.isUnlimited,
       isGhubaOrigin,
-      enforcement,
+      planName: entitlements.planName,
+      purchases: entitlements.purchases,
+      canPublish: entitlements.canPublish,
     });
   } catch (error) {
     console.error("Error in GET /api/ghuba/seller/status:", error);

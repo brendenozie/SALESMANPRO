@@ -116,6 +116,24 @@ async function handleBulkCreate(req: Request) {
     return formatResponse(false, null, "listings[] is required.", 400);
   }
 
+  // --- Authoritative Quota Enforcement: Check New Creations Batch Size ---
+  const newCreationsCount = listings.filter((item: any) => !item.id).length;
+  if (newCreationsCount > 0) {
+    const itemLimitCheck = await enforceMarketplaceItemLimit(companyId, newCreationsCount);
+    if (!itemLimitCheck.allowed) {
+      return formatResponse(
+        false,
+        {
+          upgradeRequired: itemLimitCheck.upgradeRequired,
+          currentCount: itemLimitCheck.currentCount,
+          limit: itemLimitCheck.limit,
+        },
+        itemLimitCheck.message,
+        403
+      );
+    }
+  }
+
   try {
     const operations = listings.map((item: any) => {
       const { id, productCategory, ...data } = item;

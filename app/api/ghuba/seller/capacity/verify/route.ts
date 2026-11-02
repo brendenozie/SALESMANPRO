@@ -1,0 +1,109 @@
+import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/server/db/prismadb";
+import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
+import { completeCapacityPurchase, resolveListingEntitlements } from "@/lib/marketplace/listingCapacityService";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  const url = new URL(req.url);
+  const reference = url.searchParams.get("reference") || url.searchParams.get("trxref");
+  const isJson = req.headers.get("accept")?.includes("application/json");
+
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://salesmanpro.store";
+
+  if (!reference) {
+    if (isJson) {
+      return NextResponse.json({ error: "Missing transaction reference" }, { status: 400 });
+    }
+    return NextResponse.redirect(`${baseUrl}/ghuba/seller?capacity_error=missing_reference`);
+  }
+
+  try {
+    const paystackCreds = getPlatformPaystackCredentials();
+    const paystackSecret = paystackCreds.secretKey || process.env.PAYSTACK_SECRET_KEY || "";
+
+    // 1. Server-side verification directly with Paystack API
+    const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${reference}`, {
+      headers: {
+        Authorization: `Bearer ${paystackSecret}`,
+      },
+    });
+
+    const verifyData = await verifyRes.json();
+
+    if (!verifyData.status || verifyData.data.status !== "success") {
+      console.warn("[Capacity Verify Failed]:", verifyData);
+      if (isJson) {
+        return NextResponse.json(
+          { error: verifyData.message || "Payment verification failed" },
+          { status: 400 }
+        );
+      }
+      return NextResponse.redirect(
+        `${baseUrl}/ghuba/seller?capacity_error=${encodeURIComponent(verifyData.message || "verification_failed")}`
+      );
+    }
+
+    const data = verifyData.data;
+    const metadata = data.metadata || {};
+    const companyId = metadata.companyId;
+    const slotsGranted = Number(metadata.slotsGranted || 50);
+    const amountPaid = Number(data.amount) / 100;
+    const currency = data.currency || "KES";
+    const packageId = metadata.packageId;
+    const userId = metadata.userId;
+
+    if (!companyId) {
+      if (isJson) {
+        return NextResponse.json({ error: "Missing companyId in transaction metadata" }, { status: 400 });
+      }
+      return NextResponse.redirect(`${baseUrl}/ghuba/seller?capacity_error=invalid_metadata`);
+    }
+
+    // 2. Authoritative idempotent completion & audit logging
+    const completionResult = await completeCapacityPurchase({
+      companyId,
+      reference,
+      amountPaid,
+      currency,
+      packageId,
+      slotsGranted,
+      gateway: "PAYSTACK",
+      userId,
+      receiptNumber: `PAYSTACK-${data.id}`,
+      metadata: {
+        paystackId: data.id,
+        paidAt: data.paid_at,
+        customerEmail: data.customer?.email,
+      },
+    });
+
+    const updatedEntitlements = await resolveListingEntitlements(companyId);
+
+    if (isJson) {
+      return NextResponse.json({
+        success: true,
+        message: `Successfully added ${slotsGranted} marketplace listing slots!`,
+        slotsGranted,
+        totalCapacity: updatedEntitlements.totalCapacity,
+        remainingSlots: updatedEntitlements.remainingSlots,
+        receiptNumber: completionResult.purchase.receiptNumber,
+      });
+    }
+
+    return NextResponse.redirect(
+      `${baseUrl}/ghuba/seller?capacity_success=true&slots=${slotsGranted}&total=${updatedEntitlements.totalCapacity}`
+    );
+  } catch (error: any) {
+    console.error("Error in capacity verify GET:", error);
+    if (isJson) {
+      return NextResponse.json(
+        { error: error?.message || "Internal server error verifying transaction" },
+        { status: 500 }
+      );
+    }
+    return NextResponse.redirect(`${baseUrl}/ghuba/seller?capacity_error=server_error`);
+  }
+}
+

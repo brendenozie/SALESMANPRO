@@ -16,11 +16,16 @@ import {
   CubeIcon,
   ChevronRightIcon,
   PencilSquareIcon,
+  ReceiptPercentIcon,
+  ShoppingBagIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import Link from "next/link";
+import { useSearchParams, useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import GhubaQuickListingModal from "@/components/ghuba/seller/GhubaQuickListingModal";
 import GhubaSellerOnboardingView from "@/components/ghuba/seller/GhubaSellerOnboardingView";
+import GhubaCapacityUpgradeModal from "@/components/ghuba/seller/GhubaCapacityUpgradeModal";
 
 interface SellerStatus {
   authenticated: boolean;
@@ -43,8 +48,25 @@ interface SellerStatus {
   activeListingCount: number;
   limit: number;
   remainingSlots: number;
+  baseSlots?: number;
+  purchasedSlots?: number;
+  subscriptionSlots?: number;
+  usagePercent?: number;
+  thresholdState: "normal" | "warning_8" | "warning_9" | "warning_80" | "limit_reached";
   isGrandfathered: boolean;
-  thresholdState: "normal" | "warning_8" | "warning_9" | "limit_reached";
+  isUnlimited?: boolean;
+  canPublish?: boolean;
+  planName?: string;
+  purchases?: Array<{
+    id: string;
+    packageName?: string;
+    slotsGranted: number;
+    amountPaid: number;
+    currency: string;
+    reference: string;
+    createdAt: string;
+    receiptNumber?: string | null;
+  }>;
 }
 
 interface ListingItem {
@@ -66,8 +88,22 @@ export default function GhubaSellerHubPage() {
   const [listings, setListings] = useState<ListingItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isCapacityModalOpen, setIsCapacityModalOpen] = useState(false);
   const [editingListing, setEditingListing] = useState<ListingItem | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [successBanner, setSuccessBanner] = useState<string | null>(null);
+
+  const searchParams = useSearchParams();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (searchParams.get("capacity_success") === "true") {
+      const slots = searchParams.get("slots") || "50";
+      setSuccessBanner(`Payment Verified! +${slots} listing slots have been permanently added to your store.`);
+      // Clear query params without full reload
+      router.replace("/ghuba/seller");
+    }
+  }, [searchParams, router]);
 
   const fetchStatusAndListings = useCallback(async () => {
     try {
@@ -211,12 +247,45 @@ export default function GhubaSellerHubPage() {
     );
   }
 
-  const { store, activeListingCount, limit, remainingSlots, thresholdState, isGrandfathered } = status;
-  const progressPercent = Math.min(100, Math.round((activeListingCount / limit) * 100));
+  const {
+    store,
+    activeListingCount,
+    limit,
+    remainingSlots,
+    thresholdState,
+    isGrandfathered,
+    purchasedSlots = 0,
+    baseSlots = 10,
+    isUnlimited = false,
+    usagePercent = 0,
+    purchases = [],
+  } = status;
+
+  const progressPercent = isUnlimited ? 0 : usagePercent || Math.min(100, Math.round((activeListingCount / limit) * 100));
 
   return (
     <div className="min-h-screen bg-zinc-50/60 dark:bg-zinc-950/40 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-8">
+        {/* Payment Success Toast */}
+        {successBanner && (
+          <motion.div
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="p-4 rounded-2xl bg-emerald-500 text-white shadow-lg flex items-center justify-between gap-3 text-sm font-bold"
+          >
+            <div className="flex items-center gap-2.5">
+              <ShieldCheckIcon className="w-6 h-6 shrink-0" />
+              <span>{successBanner}</span>
+            </div>
+            <button
+              onClick={() => setSuccessBanner(null)}
+              className="p-1 rounded-lg hover:bg-emerald-600 transition-colors"
+            >
+              <XMarkIcon className="w-5 h-5" />
+            </button>
+          </motion.div>
+        )}
+
         {/* Top Header Banner */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm">
           <div className="flex items-center gap-4">
@@ -235,9 +304,14 @@ export default function GhubaSellerHubPage() {
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold uppercase tracking-wider">
                   Verified Merchant
                 </span>
+                {purchasedSlots > 0 && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-black uppercase tracking-wider border border-amber-500/30">
+                    +{purchasedSlots} Slots Active
+                  </span>
+                )}
               </div>
               <p className="text-xs text-zinc-500 mt-0.5">
-                {store.category || "General Retail"} • {store.address || "Nairobi, KE"}
+                {store.category || "General Retail"} • {store.address || "Nairobi, KE"} • Plan: {status.planName || "Ghuba Marketplace Free Tier"}
               </p>
             </div>
           </div>
@@ -254,6 +328,14 @@ export default function GhubaSellerHubPage() {
             </Link>
 
             <button
+              onClick={() => setIsCapacityModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold transition-all"
+            >
+              <CubeIcon className="w-4 h-4 text-amber-500" />
+              Buy Capacity
+            </button>
+
+            <button
               onClick={() => {
                 setEditingListing(null);
                 setIsModalOpen(true);
@@ -266,7 +348,7 @@ export default function GhubaSellerHubPage() {
           </div>
         </div>
 
-        {/* 10-Item Limit Capacity Meter & Contextual Warnings */}
+        {/* Listing Capacity Meter & Upgrades */}
         <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
@@ -275,81 +357,87 @@ export default function GhubaSellerHubPage() {
                 Ghuba Marketplace Listing Capacity
               </h2>
               <p className="text-xs text-zinc-500">
-                Free marketplace tier includes 10 active product listings visible to all Ghuba shoppers.
+                {isUnlimited ? (
+                  "Unlimited listings active on your subscribed business plan."
+                ) : (
+                  <>
+                    Capacity allowance: <strong>{limit} slots</strong> ({baseSlots} base free
+                    {purchasedSlots > 0 ? ` + ${purchasedSlots} purchased capacity` : ""})
+                  </>
+                )}
               </p>
             </div>
             <div className="text-right">
               <span className="text-2xl font-black text-zinc-900 dark:text-white">
                 {activeListingCount}
               </span>
-              <span className="text-sm text-zinc-500"> / {limit} slots used</span>
+              <span className="text-sm text-zinc-500">
+                {" "}
+                / {isUnlimited ? "Unlimited" : `${limit} slots used`}
+              </span>
             </div>
           </div>
 
           {/* Progress Bar */}
-          <div className="w-full bg-zinc-100 dark:bg-zinc-800 h-3 rounded-full overflow-hidden p-0.5">
-            <div
-              className={`h-full rounded-full transition-all duration-500 ${
-                activeListingCount >= limit
-                  ? "bg-red-500"
-                  : activeListingCount >= 8
-                  ? "bg-amber-500"
-                  : "bg-emerald-500"
-              }`}
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
+          {!isUnlimited && (
+            <div className="w-full bg-zinc-100 dark:bg-zinc-800 h-3 rounded-full overflow-hidden p-0.5">
+              <div
+                className={`h-full rounded-full transition-all duration-500 ${
+                  activeListingCount >= limit
+                    ? "bg-red-500"
+                    : progressPercent >= 80
+                    ? "bg-amber-500"
+                    : "bg-emerald-500"
+                }`}
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          )}
 
-          {/* Contextual Warning Banners for 8, 9, 10 items */}
-          {thresholdState === "warning_8" && (
+          {/* 80% Capacity Notification */}
+          {(thresholdState === "warning_8" || thresholdState === "warning_9" || thresholdState === "warning_80") && (
             <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2.5 text-amber-800 dark:text-amber-300 font-medium">
                 <SparklesIcon className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
                 <span>
-                  <strong>Your business is growing!</strong> You have 2 listing slots left (8/10). Expand your catalog with SalesmanPro Starter (25 listings + POS).
+                  <strong>Your shop is expanding fast!</strong> You are at {progressPercent}% capacity ({activeListingCount}/{limit} listings). Add 50 permanent slots to keep publishing smoothly.
                 </span>
               </div>
-              <a
-                href={`/api/auth/handover?target=https://salesmanpro.store/stores`}
-                className="shrink-0 px-4 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold shadow-sm transition-all text-center"
-              >
-                Explore Plans
-              </a>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => setIsCapacityModalOpen(true)}
+                  className="px-4 py-1.5 rounded-full bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold shadow-sm transition-all text-center"
+                >
+                  Buy 50 Slots (KES 1,500)
+                </button>
+              </div>
             </div>
           )}
 
-          {thresholdState === "warning_9" && (
-            <div className="p-4 rounded-2xl bg-orange-50 dark:bg-orange-950/20 border border-orange-200 dark:border-orange-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2.5 text-orange-800 dark:text-orange-300 font-medium">
-                <ExclamationTriangleIcon className="w-5 h-5 shrink-0 text-orange-600 dark:text-orange-400" />
-                <span>
-                  <strong>Almost at capacity!</strong> Only 1 listing slot remaining (9/10). Upgrade to SalesmanPro to keep adding inventory without limits.
-                </span>
-              </div>
-              <a
-                href={`/api/auth/handover?target=https://salesmanpro.store/stores`}
-                className="shrink-0 px-4 py-1.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white font-bold shadow-sm transition-all text-center"
-              >
-                Upgrade Now
-              </a>
-            </div>
-          )}
-
+          {/* 100% Capacity Reached Notification */}
           {thresholdState === "limit_reached" && (
             <div className="p-4 rounded-2xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2.5 text-red-800 dark:text-red-300 font-medium">
                 <ExclamationTriangleIcon className="w-5 h-5 shrink-0 text-red-600 dark:text-red-400" />
                 <span>
-                  <strong>Marketplace Listing Limit Reached ({activeListingCount}/{limit} items).</strong> To add more items, launch a dedicated website, or unlock POS inventory sync, upgrade to SalesmanPro Starter (KES 2,999/mo).
+                  <strong>Listing Capacity Reached ({activeListingCount}/{limit} items).</strong> Purchase an additional 50 or 100 slots directly in Ghuba, or upgrade to SalesmanPro Starter for POS and a dedicated website.
                 </span>
               </div>
-              <a
-                href={`/api/auth/handover?target=https://salesmanpro.store/stores`}
-                className="shrink-0 px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold shadow-md transition-all text-center flex items-center justify-center gap-1.5"
-              >
-                Unlock SalesmanPro
-                <ArrowRightIcon className="w-3.5 h-3.5" />
-              </a>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={() => setIsCapacityModalOpen(true)}
+                  className="px-4 py-2 rounded-full bg-amber-500 hover:bg-amber-600 text-zinc-950 font-bold shadow-md transition-all flex items-center gap-1.5"
+                >
+                  <CubeIcon className="w-4 h-4" />
+                  <span>Buy More Slots</span>
+                </button>
+                <a
+                  href={`/api/auth/handover?target=https://salesmanpro.store/stores`}
+                  className="px-4 py-2 rounded-full bg-zinc-900 dark:bg-zinc-800 text-white font-bold hover:bg-zinc-800 transition-colors"
+                >
+                  SalesmanPro Platform
+                </a>
+              </div>
             </div>
           )}
 
@@ -363,6 +451,56 @@ export default function GhubaSellerHubPage() {
           )}
         </div>
 
+        {/* Purchase History & Receipts (If any exist) */}
+        {purchases && purchases.length > 0 && (
+          <div className="p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm space-y-4">
+            <h3 className="text-sm font-bold text-zinc-900 dark:text-white flex items-center gap-2">
+              <ReceiptPercentIcon className="w-5 h-5 text-amber-500" />
+              Capacity Purchase History ({purchases.length})
+            </h3>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-zinc-50 dark:bg-zinc-800/50 text-zinc-500 font-semibold border-b border-zinc-100 dark:border-zinc-800">
+                  <tr>
+                    <th className="p-3">Date</th>
+                    <th className="p-3">Package</th>
+                    <th className="p-3">Slots Granted</th>
+                    <th className="p-3">Amount</th>
+                    <th className="p-3">Receipt / Ref</th>
+                    <th className="p-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                  {purchases.map((p) => (
+                    <tr key={p.id}>
+                      <td className="p-3 text-zinc-500">
+                        {new Date(p.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="p-3 font-bold text-zinc-900 dark:text-white">
+                        {p.packageName || "Listing Capacity"}
+                      </td>
+                      <td className="p-3 text-emerald-600 font-bold">
+                        +{p.slotsGranted} slots
+                      </td>
+                      <td className="p-3 font-semibold">
+                        {p.currency} {p.amountPaid.toLocaleString()}
+                      </td>
+                      <td className="p-3 text-zinc-400 font-mono text-[11px]">
+                        {p.receiptNumber || p.reference}
+                      </td>
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-bold text-[10px]">
+                          ACTIVE
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* Listings Section */}
         <div className="space-y-4">
           <div className="flex items-center justify-between">
@@ -370,7 +508,7 @@ export default function GhubaSellerHubPage() {
               My Active Listings ({listings.length})
             </h2>
             <span className="text-xs text-zinc-500">
-              {remainingSlots} slots remaining
+              {isUnlimited ? "Unlimited capacity" : `${remainingSlots} slots remaining`}
             </span>
           </div>
 
@@ -486,7 +624,7 @@ export default function GhubaSellerHubPage() {
           )}
         </div>
 
-        {/* Level Up to SalesmanPro Card (Milestone 5 & 6) */}
+        {/* Milestone 5: Level Up to SalesmanPro Card */}
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-zinc-900 via-zinc-950 to-zinc-900 text-white p-8 sm:p-10 border border-zinc-800 shadow-2xl">
           <div className="relative z-10 max-w-2xl space-y-4">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-400 text-xs font-bold uppercase tracking-wider">
@@ -494,10 +632,10 @@ export default function GhubaSellerHubPage() {
               Power Your Business with SalesmanPro
             </div>
             <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Ready to Graduate Beyond 10 Items?
+              Ready to Graduate Beyond Marketplace Selling?
             </h2>
             <p className="text-sm text-zinc-300 leading-relaxed">
-              SalesmanPro turns your Ghuba store into a full-scale commerce engine. Launch your own branded website (e.g. <code>{store.slug}.co.ke</code>), run a barcode POS at your physical shop, issue automated M-Pesa receipts, and manage multi-location staff.
+              SalesmanPro turns your Ghuba store into a full-scale commerce engine. Launch your own branded website (e.g. <code>{store.slug}.co.ke</code>), run a barcode POS at your physical shop, issue automated M-Pesa receipts, and manage multi-location staff without losing your existing marketplace products or customer reviews.
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs text-zinc-300">
@@ -554,6 +692,18 @@ export default function GhubaSellerHubPage() {
         storeCategory={store.category}
         currentActiveCount={activeListingCount}
         listingLimit={limit}
+        onOpenCapacityUpgrade={() => setIsCapacityModalOpen(true)}
+      />
+
+      {/* Capacity Upgrade Modal */}
+      <GhubaCapacityUpgradeModal
+        isOpen={isCapacityModalOpen}
+        onClose={() => setIsCapacityModalOpen(false)}
+        onSuccess={() => fetchStatusAndListings()}
+        storeSlug={store.slug}
+        currentSlots={limit}
+        activeCount={activeListingCount}
+        purchasedSlots={purchasedSlots}
       />
     </div>
   );

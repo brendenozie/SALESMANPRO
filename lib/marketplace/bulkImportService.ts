@@ -10,6 +10,7 @@ import prisma from "@/server/db/prismadb";
 import { cacheDel } from "@/lib/cache";
 import { publishProductToMarketplace } from "./publicationService";
 import { linkListingToProduct } from "./linkingService";
+import { enforceMarketplaceItemLimit } from "@/lib/subscriptions/enforce-limits";
 
 export type BulkImportMode =
   | "PRODUCTS_ONLY"
@@ -63,6 +64,7 @@ export interface RowValidationError {
 }
 
 export interface ImportPreviewResult {
+  success?: boolean;
   totalRows: number;
   validRowsCount: number;
   errorRowsCount: number;
@@ -219,6 +221,27 @@ export async function previewBulkImport(
   const normalized = rawRows.map((r, i) => normalizeImportRow(r, i));
   const { validRows, errors } = validateImportRows(normalized, mode);
 
+  // Check listing limits for modes that create public marketplace items
+  if ((mode === "MARKETPLACE_ONLY" || mode === "PRODUCTS_AND_PUBLISH") && validRows.length > 0) {
+    const limitCheck = await enforceMarketplaceItemLimit(companyId, validRows.length);
+    if (!limitCheck.allowed) {
+      return {
+        success: false,
+        createdCount: 0,
+        updatedCount: 0,
+        linkedCount: 0,
+        failedCount: rawRows.length,
+        failedRows: [
+          {
+            row: 1,
+            name: "Catalog Limit Exceeded",
+            reason: limitCheck.message,
+          },
+        ],
+      };
+    }
+  }
+
   // Check matching against existing products
   const skus = validRows.map((r) => r.sku).filter(Boolean);
   const ids = validRows.map((r) => r.id).filter(Boolean) as string[];
@@ -276,6 +299,7 @@ export async function previewBulkImport(
   });
 
   return {
+    success: errors.length === 0,
     totalRows: rawRows.length,
     validRowsCount: validRows.length,
     errorRowsCount: errors.length,

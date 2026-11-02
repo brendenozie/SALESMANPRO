@@ -163,6 +163,39 @@ export async function POST(req: Request) {
       }
 
       // =========================================================================
+      // 1B. GHUBA MARKETPLACE LISTING CAPACITY UPGRADES
+      // =========================================================================
+      if (purpose === "LISTING_CAPACITY" || reference.startsWith("GHUBA-CAP-") || data.metadata?.type === "LISTING_CAPACITY") {
+        const companyId = data.metadata?.companyId;
+        const slotsGranted = Number(data.metadata?.slotsGranted || 0);
+        const packageId = data.metadata?.packageId;
+        const userId = data.metadata?.userId;
+
+        if (companyId && slotsGranted > 0) {
+          const { completeCapacityPurchase } = await import("@/lib/marketplace/listingCapacityService");
+          await completeCapacityPurchase({
+            companyId,
+            reference,
+            amountPaid: amountInUnits,
+            currency: data.currency || "KES",
+            packageId,
+            slotsGranted,
+            gateway: "PAYSTACK",
+            userId,
+            receiptNumber: `PAYSTACK-${data.id}`,
+            metadata: {
+              paystackId: data.id,
+              paidAt: data.paid_at,
+              customerEmail: data.customer?.email,
+            },
+          });
+
+          console.log(`✅ [PAYSTACK_WEBHOOK] Allocated ${slotsGranted} marketplace listing slots to company ${companyId}`);
+          return NextResponse.json({ ok: true, type: "LISTING_CAPACITY" });
+        }
+      }
+
+      // =========================================================================
       // 2. SUBSCRIPTION RECONCILIATION
       // =========================================================================
       if (purpose === "SUBSCRIPTION" || data.metadata?.planId) {

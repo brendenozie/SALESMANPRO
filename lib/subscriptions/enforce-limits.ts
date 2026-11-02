@@ -20,6 +20,7 @@ import {
   type PlanLimits,
   type AuthoritativePlan,
 } from "./subscription-plans";
+import { resolveListingEntitlements } from "@/lib/marketplace/listingCapacityService";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -429,94 +430,57 @@ export async function enforceMarketplaceItemLimit(
   companyId: string,
   batchSize: number = 1
 ): Promise<EnforcementResult> {
-  const company = await prisma.company.findUnique({
-    where: { id: companyId },
-    select: { storeOrigin: true, showOnGhuba: true },
-  });
+  const summary = await resolveListingEntitlements(companyId, batchSize);
 
-  const sub = await resolveCompanySubscription(companyId);
-
-  const isGhubaEligible =
-    (company as any)?.storeOrigin === "GHUBA" || company?.showOnGhuba === true;
-
-  // 1. If store has an active paid subscription with explicit marketplace listings capacity:
-  if (sub.isActive && sub.limits.marketplaceListings !== 0) {
-    const limit = sub.limits.marketplaceListings;
-
-    // -1 = unlimited
-    if (limit === -1) {
-      return { allowed: true, message: "Unlimited marketplace listings permitted.", planName: sub.planName };
-    }
-
-    const currentCount = await prisma.marketplaceListings.count({
-      where: {
-        companyId,
-        status: "ACTIVE",
-        showOnGhuba: true,
-        ghubaStatus: { not: "REJECTED" },
-        isAvailable: true,
-      },
-    });
-
-    if (currentCount + batchSize > limit) {
-      const upgradeRequired = findMinimumTierForLimit(
-        (l) => l.marketplaceListings === -1 || l.marketplaceListings > limit
-      );
-      return {
-        allowed: false,
-        message: `Marketplace listing limit reached (${currentCount}/${limit}). Your ${sub.planName} plan allows ${limit} listing${limit !== 1 ? "s" : ""}${batchSize > 1 ? ` and you are trying to add ${batchSize} more` : ""}. Upgrade to ${upgradeRequired} for more capacity.`,
-        currentCount,
-        limit,
-        planName: sub.planName,
-        upgradeRequired,
-      };
-    }
-
-    return { allowed: true, message: "Within marketplace listing limit.", currentCount, limit, planName: sub.planName };
-  }
-
-  // 2. Ghuba-initiated store or free marketplace merchant: exactly 10 listings limit
-  if (isGhubaEligible) {
-    const GHUBA_FREE_LIMIT = 10;
-    const currentCount = await prisma.marketplaceListings.count({
-      where: {
-        companyId,
-        status: "ACTIVE",
-        showOnGhuba: true,
-        ghubaStatus: { not: "REJECTED" },
-        isAvailable: true,
-      },
-    });
-
-    if (currentCount + batchSize > GHUBA_FREE_LIMIT) {
-      return {
-        allowed: false,
-        message: `Marketplace listing limit reached (${currentCount}/${GHUBA_FREE_LIMIT}). You have reached your 10 marketplace listings limit. Upgrade to SalesmanPro Starter to add more items, launch your personal business website, and operate full POS.`,
-        currentCount,
-        limit: GHUBA_FREE_LIMIT,
-        planName: "Ghuba Marketplace Free Tier",
-        upgradeRequired: "Ghuba Starter",
-      };
-    }
-
+  // 1. Unlimited plans
+  if (summary.isUnlimited) {
     return {
       allowed: true,
-      message: "Within marketplace listing limit.",
-      currentCount,
-      limit: GHUBA_FREE_LIMIT,
-      planName: "Ghuba Marketplace Free Tier",
+      message: "Unlimited marketplace listings permitted.",
+      planName: summary.planName,
+      limit: -1,
+      currentCount: summary.activeListings,
     };
   }
 
-  // 3. Unsubscribed regular SalesmanPro tenant: feature not available
-  const upgradeRequired = findMinimumTierForLimit((l) => l.marketplaceListings > 0);
+  // 2. Unsubscribed regular non-Ghuba store (0 capacity)
+  if (!summary.isGhubaEligible && summary.totalCapacity === 0) {
+    const upgradeRequired = findMinimumTierForLimit((l) => l.marketplaceListings > 0);
+    return {
+      allowed: false,
+      message: `Marketplace listings are not available on your ${summary.planName} plan. Upgrade to ${upgradeRequired} to publish listings.`,
+      currentCount: 0,
+      limit: 0,
+      planName: summary.planName,
+      upgradeRequired,
+    };
+  }
+
+  // 3. Check capacity against active count + batch
+  if (!summary.canPublish) {
+    const capacityBreakdown =
+      summary.purchasedSlots > 0
+        ? ` (${Math.max(summary.baseSlots, summary.subscriptionSlots)} base/plan + ${summary.purchasedSlots} purchased slots)`
+        : "";
+
+    return {
+      allowed: false,
+      message: `Marketplace listing limit reached (${summary.activeListings}/${summary.totalCapacity}${capacityBreakdown}).${
+        batchSize > 1 ? ` Attempting to add ${batchSize} items.` : ""
+      } Purchase additional capacity directly on Ghuba or upgrade to SalesmanPro Starter for unlimited POS & web storefront.`,
+      currentCount: summary.activeListings,
+      limit: summary.totalCapacity,
+      planName: summary.planName,
+      upgradeRequired: "Growth 50 or SalesmanPro Starter",
+    };
+  }
+
   return {
-    allowed: false,
-    message: `Marketplace listings are not available on your ${sub.planName} plan. Upgrade to ${upgradeRequired} to publish listings.`,
-    currentCount: 0,
-    limit: 0,
-    planName: sub.planName,
-    upgradeRequired,
+    allowed: true,
+    message: "Within marketplace listing limit.",
+    currentCount: summary.activeListings,
+    limit: summary.totalCapacity,
+    planName: summary.planName,
   };
 }
 

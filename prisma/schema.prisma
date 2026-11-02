@@ -673,6 +673,10 @@ model Company {
   creditTransactions     CreditTransaction[]
   stockTransfers         StockTransfer[]
 
+  // Marketplace Listing Capacity & Entitlements
+  listingCapacityPurchases ListingCapacityPurchase[]
+  listingEntitlementAudits ListingEntitlementAudit[]
+
   @@index([userId])
   @@index([name])
   @@index([companyCategoryId])
@@ -3313,6 +3317,7 @@ model User {
   whatsAppAgents          WhatsAppAgent[]
   mediaAssets             MediaAsset[]
   aiCreditTransactions    AICreditTransaction[]
+  listingCapacityPurchases ListingCapacityPurchase[]
   aiUsages                AIUsage[]
   aiGenerationJobs        AIGenerationJob[]
   aiAgentTasks            AIAgentTask[]
@@ -13709,6 +13714,73 @@ model StockAllocation {
   @@unique([companyId, deviceId, marketplaceListingId])
   @@index([companyId, productId])
   @@index([deviceId, status])
+}
+
+// ============================================================
+// GHUBA MARKETPLACE LISTING CAPACITY & MONETIZATION
+// ============================================================
+
+model ListingCapacityPackage {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  name          String   // e.g. "Growth 50", "Growth 100", "Growth 250"
+  slug          String   @unique
+  listingSlots  Int      // 50, 100, 250
+  price         Float    // e.g. 1500, 2500
+  currency      String   @default("KES")
+  isActive      Boolean  @default(true)
+  isPromotional Boolean  @default(false)
+  promoPrice    Float?
+  description   String?
+  features      String[]
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  purchases     ListingCapacityPurchase[]
+
+  @@index([isActive, sortOrder])
+}
+
+model ListingCapacityPurchase {
+  id             String                  @id @default(auto()) @map("_id") @db.ObjectId
+  companyId      String                  @db.ObjectId
+  company        Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId         String?                 @db.ObjectId
+  user           User?                   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  packageId      String?                 @db.ObjectId
+  package        ListingCapacityPackage? @relation(fields: [packageId], references: [id])
+  slotsGranted   Int                     // 50, 100, etc.
+  amountPaid     Float
+  currency       String                  @default("KES")
+  gateway        String                  @default("PAYSTACK") // PAYSTACK | MPESA | MANUAL_ADMIN
+  reference      String                  @unique // Unique payment gateway reference
+  status         String                  @default("PENDING")  // PENDING | COMPLETED | FAILED
+  idempotencyKey String?                 @unique
+  receiptNumber  String?
+  metadata       Json?
+  verifiedAt     DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+
+  @@index([companyId, status])
+  @@index([companyId, createdAt])
+}
+
+model ListingEntitlementAudit {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String   @db.ObjectId
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  actorId       String?  @db.ObjectId
+  action        String   // PURCHASE | ADMIN_GRANT | ADMIN_REVOKE | SUBSCRIPTION_UPGRADE | MANUAL_ADJUSTMENT
+  slotsDelta    Int      // +50, +100, -10
+  balanceBefore Int
+  balanceAfter  Int
+  reason        String?
+  referenceId   String?  // Purchase ID, Payment Ref, or Admin Reference
+  metadata      Json?
+  createdAt     DateTime @default(now())
+
+  @@index([companyId, createdAt])
 }
 
 

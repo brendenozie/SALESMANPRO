@@ -1123,6 +1123,12 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Listing Capacity & Upgrades",
+        href: `/admin/${adminSlug}/marketplace-gh/capacity`,
+        icon: CubeIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Marketplace Fulfilment",
         href: `/admin/${adminSlug}/marketplace-gh/orders`,
         icon: ShoppingBagIcon,

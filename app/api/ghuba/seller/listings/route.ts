@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import prisma from "@/server/db/prismadb";
 import { enforceMarketplaceItemLimit } from "@/lib/subscriptions/enforce-limits";
+import { resolveListingEntitlements } from "@/lib/marketplace/listingCapacityService";
 import { publishProductToMarketplace } from "@/lib/marketplace/publicationService";
 import { TaxonomyService } from "@/lib/taxonomy/taxonomyService";
 
@@ -57,16 +58,18 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const activeCount = listings.filter((l) => l.status === "ACTIVE").length;
-    const limit = 10;
+    const entitlements = await resolveListingEntitlements(company.id, 0);
 
     return NextResponse.json({
       success: true,
       listings,
-      activeCount,
+      activeCount: entitlements.activeListings,
       totalCount: listings.length,
-      limit,
-      remainingSlots: Math.max(0, limit - activeCount),
+      limit: entitlements.totalCapacity,
+      remainingSlots: entitlements.remainingSlots,
+      purchasedSlots: entitlements.purchasedSlots,
+      isUnlimited: entitlements.isUnlimited,
+      usagePercent: entitlements.usagePercent,
     });
   } catch (error: any) {
     console.error("Error in GET /api/ghuba/seller/listings:", error);

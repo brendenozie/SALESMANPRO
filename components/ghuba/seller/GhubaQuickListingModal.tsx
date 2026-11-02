@@ -49,6 +49,7 @@ interface GhubaQuickListingModalProps {
   storeCategory?: string;
   currentActiveCount: number;
   listingLimit: number;
+  onOpenCapacityUpgrade?: () => void;
 }
 
 export default function GhubaQuickListingModal({
@@ -60,6 +61,7 @@ export default function GhubaQuickListingModal({
   storeCategory,
   currentActiveCount,
   listingLimit,
+  onOpenCapacityUpgrade,
 }: GhubaQuickListingModalProps) {
   const isEditing = Boolean(editingListing);
 
@@ -518,20 +520,33 @@ export default function GhubaQuickListingModal({
                   You have reached the maximum free limit for Ghuba. Upgrade to SalesmanPro to unlock unlimited listings, customized store web portals, wholesale pricing tiers, and real-time counter POS.
                 </p>
               </div>
-              <div className="pt-2 flex flex-col sm:flex-row gap-3 w-full max-w-xs justify-center">
+              <div className="pt-2 flex flex-col sm:flex-row gap-3 w-full max-w-md justify-center">
+                {onOpenCapacityUpgrade ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      onOpenCapacityUpgrade();
+                    }}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-zinc-950 font-black text-sm shadow-lg shadow-amber-500/25 transition-all active:scale-95"
+                  >
+                    <CubeIcon className="w-4 h-4" />
+                    <span>Buy More Slots</span>
+                  </button>
+                ) : null}
                 <a
                   href="/api/auth/handover?target=https://salesmanpro.store/stores"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-zinc-950 font-black text-sm shadow-lg shadow-amber-500/25 transition-all active:scale-95"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-zinc-900 dark:bg-zinc-800 hover:bg-zinc-800 text-white font-bold text-sm transition-all"
                 >
-                  <span>Upgrade Store</span>
+                  <span>SalesmanPro Business</span>
                   <ArrowRightIcon className="w-4 h-4" />
                 </a>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="px-6 py-3.5 rounded-2xl bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 font-bold text-sm transition-colors"
+                  className="px-5 py-3.5 rounded-2xl bg-zinc-100 dark:bg-zinc-800/60 hover:bg-zinc-200 dark:hover:bg-zinc-700 text-zinc-700 dark:text-zinc-300 font-semibold text-sm transition-colors"
                 >
-                  Manage Listings
+                  Close
                 </button>
               </div>
             </div>
