@@ -7,7 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.webkit.WebView
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -28,14 +28,17 @@ import site.salesmanpro.android.data.models.AppSession
 import site.salesmanpro.android.data.preferences.SessionManager
 import site.salesmanpro.android.hardware.UnifiedPrinterManager
 import site.salesmanpro.android.hardware.bluetooth.BluetoothPrinterService
+import site.salesmanpro.android.hardware.biometrics.BiometricAuthManager
+import site.salesmanpro.android.hardware.nfc.NfcReaderManager
 import site.salesmanpro.android.ui.screens.LoginScreen
 import site.salesmanpro.android.ui.screens.MainWebViewScreen
 import site.salesmanpro.android.ui.viewmodels.BluetoothViewModel
 import site.salesmanpro.android.webbridge.WebAppInterface
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private var deepLinkUri by mutableStateOf<Uri?>(null)
     private var filePickerCallback: ((Array<Uri>) -> Unit)? = null
+    private var nfcManager: NfcReaderManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,6 +50,45 @@ class MainActivity : ComponentActivity() {
         val bluetoothPrinterService = BluetoothPrinterService(this)
         val unifiedPrinterManager = UnifiedPrinterManager(this, sessionManager, bluetoothPrinterService, offlineDb)
         val webAppInterface = WebAppInterface(unifiedPrinterManager, offlineDb)
+
+        val biometricManager = BiometricAuthManager(this)
+        val nfc = NfcReaderManager(this)
+        nfcManager = nfc
+
+        nfc.onTagScannedListener = { cardUid ->
+            webAppInterface.dispatchNfcScanned(cardUid)
+        }
+
+        webAppInterface.onStartNfc = {
+            nfc.startListening()
+        }
+
+        webAppInterface.onStopNfc = {
+            nfc.stopListening()
+        }
+
+        webAppInterface.onTriggerBiometric = { title, subtitle ->
+            if (biometricManager.canAuthenticate()) {
+                biometricManager.promptBiometricAuth(
+                    title = title,
+                    subtitle = subtitle,
+                    onSuccess = {
+                        webAppInterface.dispatchBiometricResult(true)
+                    },
+                    onError = { _, err ->
+                        webAppInterface.dispatchBiometricResult(false, err.toString())
+                    },
+                    onFailed = {
+                        webAppInterface.dispatchBiometricResult(false, "Biometric verification failed")
+                    }
+                )
+            } else {
+                webAppInterface.dispatchBiometricResult(
+                    false,
+                    "Biometric authentication not enrolled or unavailable"
+                )
+            }
+        }
 
         val bluetoothViewModel = BluetoothViewModel()
 
@@ -235,6 +277,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleIntent(intent)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        nfcManager?.stopListening()
     }
 
     private fun handleIntent(intent: Intent?) {

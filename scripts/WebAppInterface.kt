@@ -20,7 +20,10 @@ class WebAppInterface(
     private val printerManager: UnifiedPrinterManager,
     private val offlineDb: OfflineDatabaseHelper? = null,
     var webViewGetter: (() -> android.webkit.WebView?)? = null,
-    var onLogout: (() -> Unit)? = null
+    var onLogout: (() -> Unit)? = null,
+    var onTriggerBiometric: ((title: String, subtitle: String) -> Unit)? = null,
+    var onStartNfc: (() -> Unit)? = null,
+    var onStopNfc: (() -> Unit)? = null
 ) {
     private val gson = Gson()
     private val scope = CoroutineScope(Dispatchers.Main)
@@ -58,6 +61,20 @@ class WebAppInterface(
                 }
             } else if (msgType == "STOP_DISCOVERY") {
                 Log.d("WebAppInterface", "Bluetooth discovery stop requested.")
+            } else if (msgType == "AUTHENTICATE_BIOMETRIC" || msgType == "STEP_UP_AUTH") {
+                val title = root["title"] as? String ?: "Biometric Authorization"
+                val subtitle = root["subtitle"] as? String ?: "Verify your identity"
+                scope.launch {
+                    onTriggerBiometric?.invoke(title, subtitle)
+                }
+            } else if (msgType == "START_NFC_SCAN" || msgType == "READ_NFC_CARD") {
+                scope.launch {
+                    onStartNfc?.invoke()
+                }
+            } else if (msgType == "STOP_NFC_SCAN") {
+                scope.launch {
+                    onStopNfc?.invoke()
+                }
             } else if (msgType == "TEST_PRINT") {
                 val address = root["address"] as? String ?: ""
                 val connectionType = root["connectionType"] as? String ?: "BLUETOOTH"
@@ -196,6 +213,21 @@ class WebAppInterface(
             documentId = legacy.InvoiceId,
             document = doc
         )
+    }
+
+    fun dispatchNfcScanned(cardUid: String) {
+        scope.launch {
+            val js = "window.dispatchEvent(new CustomEvent('SalesmanProNfcCardScanned', { detail: { cardUid: '$cardUid' } }));"
+            webViewGetter?.invoke()?.evaluateJavascript(js, null)
+        }
+    }
+
+    fun dispatchBiometricResult(success: Boolean, error: String? = null) {
+        scope.launch {
+            val errVal = if (error != null) "'$error'" else "null"
+            val js = "window.dispatchEvent(new CustomEvent('SalesmanProBiometricResult', { detail: { success: $success, error: $errVal } }));"
+            webViewGetter?.invoke()?.evaluateJavascript(js, null)
+        }
     }
 }
 
