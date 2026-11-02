@@ -322,4 +322,5 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: CartDrawerProp
         </>
       )}
     </AnimatePresence>
- 
+  );
+}
