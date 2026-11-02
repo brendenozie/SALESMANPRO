@@ -237,6 +237,14 @@ export interface CbcReportCardData {
     balance: number;
     statusText: string;
   };
+  summary: {
+    overallRating: CbcRating;
+    overallScore: number;
+    exceedingCount: number;
+    meetingCount: number;
+    approachingCount: number;
+    belowCount: number;
+  };
   generatedAt: Date;
 }
 
@@ -377,6 +385,20 @@ export async function generateCbcReportCard(
       : 70;
   const overallRating = scoreToCbcRating(averageScore);
 
+  const exceedingCount = learningAreaResults.filter((r) => r.rating.code === "EE").length;
+  const meetingCount = learningAreaResults.filter((r) => r.rating.code === "ME").length;
+  const approachingCount = learningAreaResults.filter((r) => r.rating.code === "AE").length;
+  const belowCount = learningAreaResults.filter((r) => r.rating.code === "BE").length;
+
+  const summary = {
+    overallRating,
+    overallScore: averageScore,
+    exceedingCount,
+    meetingCount,
+    approachingCount,
+    belowCount,
+  };
+
   // 6. Core Values Assessment
   const coreValuesAssessment = CBC_CORE_VALUES.map((val) => ({
     value: val,
@@ -433,6 +455,7 @@ export async function generateCbcReportCard(
     },
     learningAreaResults,
     overallRating,
+    summary,
     coreValuesAssessment,
     generalRemarks: {
       classTeacher: teacherRemark,

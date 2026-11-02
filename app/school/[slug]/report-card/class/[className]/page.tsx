@@ -251,36 +251,55 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
             </div>
 
             {/* Overall Rating & Summary */}
-            <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs">
-              <div>
-                <span className="text-slate-500 block uppercase text-[10px] font-bold">Overall Term Rating</span>
-                <span className="font-extrabold text-slate-900 text-base">
-                  {report.summary.overallRating.descriptor} ({report.summary.overallRating.code})
-                </span>
-                <p className="text-[11px] text-slate-600 mt-0.5">
-                  Mean Assessment Score: <strong className="font-mono">{report.summary.overallScore}%</strong>
-                </p>
-              </div>
+            {(() => {
+              const summary = report.summary || {
+                overallRating: report.overallRating,
+                overallScore:
+                  report.learningAreaResults.length > 0
+                    ? Math.round(
+                        report.learningAreaResults.reduce((a, c) => a + c.score, 0) /
+                          report.learningAreaResults.length,
+                      )
+                    : 70,
+                exceedingCount: report.learningAreaResults.filter((r) => r.rating?.code === "EE").length,
+                meetingCount: report.learningAreaResults.filter((r) => r.rating?.code === "ME").length,
+                approachingCount: report.learningAreaResults.filter((r) => r.rating?.code === "AE").length,
+                belowCount: report.learningAreaResults.filter((r) => r.rating?.code === "BE").length,
+              };
 
-              <div className="flex gap-6 text-center text-xs">
-                <div>
-                  <div className="font-bold text-emerald-700 text-sm">{report.summary.exceedingCount}</div>
-                  <div className="text-[10px] text-slate-500 uppercase font-semibold">EE Areas</div>
+              return (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs">
+                  <div>
+                    <span className="text-slate-500 block uppercase text-[10px] font-bold">Overall Term Rating</span>
+                    <span className="font-extrabold text-slate-900 text-base">
+                      {summary.overallRating.descriptor} ({summary.overallRating.code})
+                    </span>
+                    <p className="text-[11px] text-slate-600 mt-0.5">
+                      Mean Assessment Score: <strong className="font-mono">{summary.overallScore}%</strong>
+                    </p>
+                  </div>
+
+                  <div className="flex gap-6 text-center text-xs">
+                    <div>
+                      <div className="font-bold text-emerald-700 text-sm">{summary.exceedingCount}</div>
+                      <div className="text-[10px] text-slate-500 uppercase font-semibold">EE Areas</div>
+                    </div>
+                    <div>
+                      <div className="font-bold text-blue-700 text-sm">{summary.meetingCount}</div>
+                      <div className="text-[10px] text-slate-500 uppercase font-semibold">ME Areas</div>
+                    </div>
+                    <div>
+                      <div className="font-bold text-amber-700 text-sm">{summary.approachingCount}</div>
+                      <div className="text-[10px] text-slate-500 uppercase font-semibold">AE Areas</div>
+                    </div>
+                    <div>
+                      <div className="font-bold text-rose-700 text-sm">{summary.belowCount}</div>
+                      <div className="text-[10px] text-slate-500 uppercase font-semibold">BE Areas</div>
+                    </div>
+                  </div>
                 </div>
-                <div>
-                  <div className="font-bold text-blue-700 text-sm">{report.summary.meetingCount}</div>
-                  <div className="text-[10px] text-slate-500 uppercase font-semibold">ME Areas</div>
-                </div>
-                <div>
-                  <div className="font-bold text-amber-700 text-sm">{report.summary.approachingCount}</div>
-                  <div className="text-[10px] text-slate-500 uppercase font-semibold">AE Areas</div>
-                </div>
-                <div>
-                  <div className="font-bold text-rose-700 text-sm">{report.summary.belowCount}</div>
-                  <div className="text-[10px] text-slate-500 uppercase font-semibold">BE Areas</div>
-                </div>
-              </div>
-            </div>
+              );
+            })()}
 
             {/* Official Sign-off and Stamp Area */}
             <div className="mt-8 pt-6 border-t-2 border-slate-900 grid grid-cols-3 gap-6 text-center text-xs">

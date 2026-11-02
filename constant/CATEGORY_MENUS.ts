@@ -2909,6 +2909,11 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/grading-report-card`,
             minTier: "Ghuba Starter",
           },
+          {
+            label: "Batch CBC Report Cards",
+            href: `/school/${adminSlug}/report-card/class/All`,
+            minTier: "Ghuba Starter",
+          },
         ],
       },
       {
@@ -7802,6 +7807,10 @@ export const getCategoryMenus = (
             label: "Attendance Register",
             href: `/admin/${adminSlug}/teacherattendance`,
           },
+          {
+            label: "Batch Class Report Cards",
+            href: `/school/${adminSlug}/report-card/class/All`,
+          },
         ],
       },
       {
@@ -7866,6 +7875,10 @@ export const getCategoryMenus = (
           {
             label: "Attendance Register",
             href: `/admin/${adminSlug}/teacherattendance`,
+          },
+          {
+            label: "Batch Class Report Cards",
+            href: `/school/${adminSlug}/report-card/class/All`,
           },
         ],
       },
@@ -8047,6 +8060,8 @@ export const getCategoryMenus = (
           { label: "Students", href: `/admin/${adminSlug}/students` },
           { label: "Parents", href: `/admin/${adminSlug}/parents` },
           { label: "Staff Members", href: `/admin/${adminSlug}/staff-members` },
+          { label: "Parent Portal (Live View)", href: `/school/${adminSlug}/parent` },
+          { label: "Student Portal (Live View)", href: `/school/${adminSlug}/student` },
         ],
       },
       {
@@ -8057,6 +8072,10 @@ export const getCategoryMenus = (
           {
             label: "Report Cards & Transcripts",
             href: `/admin/${adminSlug}/grading-report-card`,
+          },
+          {
+            label: "Batch CBC Report Cards",
+            href: `/school/${adminSlug}/report-card/class/All`,
           },
           { label: "Assignments", href: `/admin/${adminSlug}/assignments` },
         ],
@@ -8313,6 +8332,10 @@ export const getCategoryMenus = (
           {
             label: "Report Cards & Transcripts",
             href: `/admin/${adminSlug}/grading-report-card`,
+          },
+          {
+            label: "Batch CBC Report Cards",
+            href: `/school/${adminSlug}/report-card/class/All`,
           },
           { label: "Assignments", href: `/admin/${adminSlug}/assignments` },
         ],
