@@ -1,5 +1,7 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -15,7 +17,6 @@ import {
   ChatBubbleLeftRightIcon
 } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -425,7 +426,7 @@ Please confirm availability and dispatch details. Thank you!`;
 
                 <div className="space-y-2">
                   <button
-                    onClick={() => { user ? router.push(`/meatecommerce/checkout`) : handleGoogleSignIn(); }}
+                    onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'meatecommerce')); }}
                     className="block w-full py-5 bg-stone-950 dark:bg-red-600 hover:bg-red-600 dark:hover:bg-red-700 text-white text-center font-black uppercase tracking-[0.2em] text-xs rounded-2xl transition-all shadow-xl active:scale-[0.98] cursor-pointer"
                   >
                     Proceed to Secure Checkout

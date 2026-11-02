@@ -288,6 +288,47 @@ export async function POST(req: Request) {
       }
 
       console.warn(`⚠️ [PAYSTACK_WEBHOOK] No match found for Paystack reference: ${reference}`);
+    } else if (event.event === "charge.failed") {
+      const data = event.data;
+      const reference = String(data?.reference || "");
+      const order = await prisma.customerOrder.findFirst({
+        where: {
+          OR: [
+            { trackingNumber: reference },
+            { transactionReference: reference },
+            ...(data?.metadata?.orderId && isMongoId(data.metadata.orderId)
+              ? [{ id: data.metadata.orderId }]
+              : []),
+          ],
+        },
+      });
+
+      if (order && order.paymentStatus !== PaymentStatus.COMPLETED && order.status !== "PAID") {
+        await syncAuthoritativePayment({
+          orderId: order.id,
+          transactionId: String(data?.id || `PSTK-FAIL-${reference}`),
+          providerTransactionId: String(data?.id || reference),
+          internalReference: reference,
+          amount: Number(data?.amount || 0) / 100,
+          currency: data?.currency || "KES",
+          provider: PaymentMethodType.PAYSTACK,
+          channel: order.channel || OrderChannel.WEBSITE,
+          status: PaymentStatus.FAILED,
+          companyId: order.companyId,
+          metadata: data,
+        });
+
+        await prisma.customerOrder.update({
+          where: { id: order.id },
+          data: {
+            paymentStatus: PaymentStatus.FAILED,
+            deliveryStatus: "Payment Incomplete / Failed",
+            notes: `${order.notes || ""} [Paystack Charge Failed: ${data?.gateway_response || "Declined"}]`.trim(),
+          },
+        });
+        console.log(`⚠️ [PAYSTACK_WEBHOOK] Order ${order.trackingNumber || order.id} marked as FAILED (Paystack charge failed).`);
+      }
+      return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
     }
 
     return NextResponse.json({ ok: true });

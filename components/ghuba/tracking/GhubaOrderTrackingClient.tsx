@@ -26,6 +26,7 @@ import {
   HiXCircle,
 } from "react-icons/hi2";
 import OrderReceiptModal from "@/components/site/OrderReceiptModal";
+import PaymentRecoveryWidget from "@/components/pay/PaymentRecoveryWidget";
 import {
   WhatsAppReceiptInput,
   formatWhatsAppReceiptText,
@@ -52,9 +53,11 @@ interface OrderData {
   paymentStatus: string;
   escrowStatus: string;
   escrowGuaranteed: boolean;
+  currency?: string;
   customer: {
     name: string;
     phone: string;
+    email?: string;
     shippingAddress: string;
     shippingMethod: string;
   };
@@ -116,10 +119,14 @@ export default function GhubaOrderTrackingClient() {
       )
     : false;
 
+  const statusParam = searchParams.get("status");
   const isFailed = order
     ? order.paymentStatus?.toUpperCase() === "FAILED" ||
+      order.paymentStatus?.toUpperCase() === "CANCELLED" ||
+      order.paymentStatus?.toUpperCase() === "EXPIRED" ||
       order.status?.toUpperCase() === "CANCELLED" ||
-      order.status?.toUpperCase() === "FAILED"
+      order.status?.toUpperCase() === "FAILED" ||
+      statusParam === "cancel"
     : false;
 
   const receiptData: WhatsAppReceiptInput | null = React.useMemo(() => {
@@ -404,16 +411,24 @@ export default function GhubaOrderTrackingClient() {
                   </div>
                 </div>
               ) : isFailed ? (
-                <div className="mt-4 flex items-center gap-3 bg-rose-950/30 border border-rose-500/30 p-3.5 rounded-2xl">
-                  <div className="w-9 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center shrink-0">
-                    <HiXCircle className="h-5 w-5 text-rose-400" />
-                  </div>
-                  <div className="text-xs">
-                    <strong className="text-rose-300 block font-bold">Payment Completion Incomplete / Failed</strong>
-                    <span className="text-rose-400/80">
-                      Payment of <strong className="text-white">KES {order.totals.grandTotal.toLocaleString()}</strong> has not settled. Receipts generated are marked <strong className="text-rose-300">UNPAID</strong> and cannot serve as proof of payment.
-                    </span>
-                  </div>
+                <div className="mt-4 space-y-3">
+                  <PaymentRecoveryWidget
+                    orderId={order.id}
+                    trackingNumber={order.trackingNumber || order.id}
+                    initialPaymentStatus={
+                      statusParam === "cancel"
+                        ? "CANCELLED"
+                        : order.paymentStatus || "FAILED"
+                    }
+                    totalAmount={order.totals.grandTotal}
+                    currency={order.currency || "KES"}
+                    customerPhone={order.customer?.phone || ""}
+                    customerEmail={order.customer?.email || ""}
+                    storeName="Ghuba Marketplace"
+                    onPaymentSuccess={() => {
+                      fetchOrder(order.trackingNumber || order.id);
+                    }}
+                  />
                 </div>
               ) : (
                 <div className="mt-4 flex items-center gap-3 bg-amber-950/30 border border-amber-500/30 p-3.5 rounded-2xl">

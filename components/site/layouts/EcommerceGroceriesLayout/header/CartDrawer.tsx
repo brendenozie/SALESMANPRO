@@ -1,5 +1,7 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -15,7 +17,6 @@ import {
   ChatBubbleLeftRightIcon
 } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -424,7 +425,7 @@ Please confirm availability and dispatch details. Thank you!`;
                   <motion.button
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
-                    onClick={() => { user ? router.push(`/ecommerce/checkout`) : handleGoogleSignIn() }}
+                    onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'groceriesecommerce')); }}
                     className="w-full py-5 rounded-[2rem] text-white font-black uppercase tracking-[0.2em] text-xs transition-all shadow-xl flex items-center justify-center gap-3 cursor-pointer"
                     style={{ backgroundColor: primaryColor }}
                   >

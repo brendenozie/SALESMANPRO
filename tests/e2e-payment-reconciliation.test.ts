@@ -74,7 +74,7 @@ async function main() {
       headers: { "Content-Type": "application/json" },
     });
 
-    const res = await mpesaCallbackPost(req);
+    const res = await mpesaCallbackPost(req as any);
     assert.equal(res.status, 200);
     const json = await res.json();
     assert.equal(json.ResultCode, 0);
@@ -97,7 +97,7 @@ async function main() {
       },
     });
 
-    const res = await paystackWebhookPost(req);
+    const res = await paystackWebhookPost(req as any);
     assert.equal(res.status, 400);
   });
 
@@ -122,7 +122,7 @@ async function main() {
       },
     });
 
-    const res = await paystackWebhookPost(req);
+    const res = await paystackWebhookPost(req as any);
     assert.equal(res.status, 200);
     const json = await res.json();
     assert.equal(json.ok, true);
@@ -151,7 +151,7 @@ async function main() {
       headers: { "Content-Type": "application/json" },
     });
 
-    const res = await paypalWebhookPost(req);
+    const res = await paypalWebhookPost(req as any);
     assert.equal(res.status, 200);
     const json = await res.json();
     assert.equal(json.ok, true);
@@ -166,7 +166,7 @@ async function main() {
       headers: { "Content-Type": "application/json" },
     });
 
-    const res = await stripeWebhookPost(req);
+    const res = await stripeWebhookPost(req as any);
     assert.equal(res.status, 400);
   });
 

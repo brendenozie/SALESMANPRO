@@ -180,8 +180,19 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       orderUpdateData.status = "PAID";
       orderUpdateData.transactionDate = resolvedPaidAt || new Date();
       orderUpdateData.deliveryStatus = "Payment Confirmed";
+    } else if (normStatus === PaymentStatus.CANCELLED) {
+      // Do not mark PAID. Keep order open for retry/recovery.
+      if (order.status !== "PAID" && order.status !== "COMPLETED") {
+        orderUpdateData.deliveryStatus = "Payment Cancelled - Awaiting Retry";
+      }
     } else if (normStatus === PaymentStatus.FAILED) {
-      orderUpdateData.status = "FAILED";
+      if (order.status !== "PAID" && order.status !== "COMPLETED") {
+        orderUpdateData.deliveryStatus = "Payment Incomplete / Failed";
+      }
+    } else if (normStatus === PaymentStatus.PENDING || normStatus === PaymentStatus.PROCESSING || normStatus === PaymentStatus.INITIATED) {
+      if (order.status !== "PAID" && order.status !== "COMPLETED") {
+        orderUpdateData.deliveryStatus = "Awaiting Payment Confirmation";
+      }
     }
 
     await tx.customerOrder.update({

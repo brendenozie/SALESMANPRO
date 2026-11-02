@@ -1,10 +1,11 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { XMarkIcon, TrashIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -219,7 +220,7 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: CartDrawerProp
                         <div className="flex items-center gap-3 mt-3">
                           <div className="flex items-center bg-slate-100 rounded-full px-2 py-1">
                             <button 
-                              onClick={() => decreaseQuantity(item.id, item.selectedOptions)} 
+                              onClick={() => decreaseQuantity(item)} 
                               className="p-1 text-slate-500 hover:text-red-500 transition-colors"
                             >
                               <MinusIcon className="w-3 h-3" />
@@ -234,7 +235,7 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: CartDrawerProp
                           </div>
                           
                           <button 
-                            onClick={() => removeFromCart(item.id, item.selectedOptions)} 
+                            onClick={() => removeFromCart(item)} 
                             className="text-slate-300 hover:text-red-500 transition-colors"
                           >
                             <TrashIcon className="w-4 h-4" />
@@ -298,7 +299,7 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: CartDrawerProp
               <div className="flex flex-col gap-3 pt-2">
                 <button
                   disabled={cart.length === 0}
-                  onClick={() => { user ? router.push(`/babyecommerce/checkout`) : handleGoogleSignIn(); }}
+                  onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'babyecommerce')); }}
                   style={{ 
                     backgroundColor: cart.length === 0 ? undefined : primary,
                     boxShadow: cart.length === 0 ? undefined : `0 12px 24px -8px ${primary}66`
@@ -332,5 +333,4 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: CartDrawerProp
         </>
       )}
     </AnimatePresence>
-  );
-}
+ 

@@ -41,6 +41,12 @@ export function OPTIONS() {
  *  - /api/payments/verify?provider=mpesa&checkoutRequestId=xyz456
  */
 export async function GET(req: Request) {
+  const hostHeader = req.headers.get("x-forwarded-host") || req.headers.get("host");
+  const protoHeader = req.headers.get("x-forwarded-proto") || "https";
+  const resolvedBaseUrl = hostHeader && !hostHeader.includes("localhost") && !hostHeader.includes("127.0.0.1")
+    ? `${protoHeader}://${hostHeader}`
+    : (process.env.NEXT_PUBLIC_BASE_URL || (process.env.NODE_ENV === "production" ? "https://salesmanpro.store" : "http://localhost:3000"));
+
   try {
     const { searchParams } = new URL(req.url);
     const provider = searchParams.get("provider");
@@ -61,11 +67,6 @@ export async function GET(req: Request) {
       searchParams.get("json") === "true" ||
       req.headers.get("accept")?.includes("application/json");
 
-    const hostHeader = req.headers.get("x-forwarded-host") || req.headers.get("host");
-    const protoHeader = req.headers.get("x-forwarded-proto") || "https";
-    const resolvedBaseUrl = hostHeader && !hostHeader.includes("localhost") && !hostHeader.includes("127.0.0.1")
-      ? `${protoHeader}://${hostHeader}`
-      : (process.env.NEXT_PUBLIC_BASE_URL || (process.env.NODE_ENV === "production" ? "https://salesmanpro.store" : "http://localhost:3000"));
 
     /* -------------------------------------------------------------------------- */
     /*                              PAYSTACK VERIFICATION                         */
@@ -343,18 +344,26 @@ export async function GET(req: Request) {
       return withCors({ success: true, data: result });
     }
 
-    if (result.companySlug && result.orderTracking) {
-      const storeSuccessUrl = new URL(
-        `${resolvedBaseUrl}/site/${result.companySlug}/ecommerce/track`
-      );
-      storeSuccessUrl.searchParams.set("trackingNumber", result.orderTracking);
-      return NextResponse.redirect(storeSuccessUrl);
+    if (result.orderTracking) {
+      const isSuccess = result.status === "success" || result.status === "COMPLETED" || result.orderStatus === "PAID";
+      const statusParam = isSuccess ? "success" : "cancel";
+
+      if (result.companySlug) {
+        const storeUrl = new URL(
+          `${resolvedBaseUrl}/site/${result.companySlug}/ecommerce/track`
+        );
+        storeUrl.searchParams.set("trackingNumber", result.orderTracking);
+        storeUrl.searchParams.set("status", statusParam);
+        return NextResponse.redirect(storeUrl);
+      } else {
+        const ghubaUrl = new URL(`${resolvedBaseUrl}/ghuba/orderTracking`);
+        ghubaUrl.searchParams.set("orderId", result.orderTracking);
+        ghubaUrl.searchParams.set("status", statusParam);
+        return NextResponse.redirect(ghubaUrl);
+      }
     }
 
     const successUrl = new URL(`${resolvedBaseUrl}/subscription/success`);
-    if (result.orderTracking) {
-      successUrl.searchParams.set("trackingNumber", result.orderTracking);
-    }
     return NextResponse.redirect(successUrl);
   } catch (error: any) {
     console.error("Payment verification error:", error);

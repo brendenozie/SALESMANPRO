@@ -40,6 +40,7 @@ export const InteractionEventType = {
   CHECKOUT_STARTED: "CHECKOUT_STARTED" as const,
   ORDER_CREATED: "ORDER_CREATED" as const,
   ORDER_PAID: "ORDER_PAID" as const,
+  PURCHASE: "PURCHASE" as const,
   PRODUCT_INQUIRY: "PRODUCT_INQUIRY" as const,
   WHATSAPP_CLICK: "WHATSAPP_CLICK" as const,
   REEL_VIEW: "REEL_VIEW" as const,

@@ -8,7 +8,7 @@ import { NotificationService } from "@/lib/notifications/notificationService";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+export async function POST(req: Request) {
   const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
@@ -115,11 +115,26 @@ export async function POST(req: NextRequest) {
         });
 
         if (order && order.paymentStatus !== "COMPLETED") {
+          await syncAuthoritativePayment({
+            orderId: order.id,
+            transactionId: reference,
+            providerTransactionId: reference,
+            internalReference: reference,
+            amount: (paymentIntent.amount || 0) / 100,
+            currency: paymentIntent.currency?.toUpperCase() || "USD",
+            provider: PaymentMethodType.STRIPE,
+            channel: order.channel || OrderChannel.WEBSITE,
+            status: PaymentStatus.FAILED,
+            companyId: order.companyId,
+            metadata: paymentIntent as any,
+          });
+
           await prisma.customerOrder.update({
             where: { id: order.id },
             data: {
               paymentStatus: "FAILED",
               deliveryStatus: "Payment Failed",
+              notes: `${order.notes || ""} [Stripe Card Failed: ${paymentIntent.last_payment_error?.message || "Declined"}]`.trim(),
             },
           });
 
@@ -189,6 +204,84 @@ export async function POST(req: NextRequest) {
               paidAt: new Date(),
             });
           }
+        break;
+      }
+
+      case "payment_intent.canceled": {
+        const paymentIntent = event.data.object as Stripe.PaymentIntent;
+        const reference = paymentIntent.id;
+        const targetId = paymentIntent.metadata?.orderId || paymentIntent.metadata?.order_id;
+        const order = await prisma.customerOrder.findFirst({
+          where: {
+            OR: [
+              ...(targetId
+                ? [
+                    ...(isMongoId(targetId) ? [{ id: targetId }] : []),
+                    { trackingNumber: targetId },
+                  ]
+                : []),
+              { transactionReference: reference },
+              { trackingNumber: reference },
+            ],
+          },
+        });
+
+        if (order && order.paymentStatus !== "COMPLETED" && order.status !== "PAID") {
+          await syncAuthoritativePayment({
+            orderId: order.id,
+            transactionId: reference,
+            providerTransactionId: reference,
+            internalReference: reference,
+            amount: (paymentIntent.amount || 0) / 100,
+            currency: paymentIntent.currency?.toUpperCase() || "USD",
+            provider: PaymentMethodType.STRIPE,
+            channel: order.channel || OrderChannel.WEBSITE,
+            status: PaymentStatus.CANCELLED,
+            companyId: order.companyId,
+            metadata: paymentIntent as any,
+          });
+
+          await prisma.customerOrder.update({
+            where: { id: order.id },
+            data: {
+              paymentStatus: "CANCELLED",
+              deliveryStatus: "Payment Cancelled by Customer",
+              notes: `${order.notes || ""} [Stripe Payment Intent Cancelled]`.trim(),
+            },
+          });
+        }
+        break;
+      }
+
+      case "checkout.session.expired": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        const targetId = session.metadata?.orderId || session.metadata?.order_id;
+        const reference = session.id;
+        const order = await prisma.customerOrder.findFirst({
+          where: {
+            OR: [
+              ...(targetId
+                ? [
+                    ...(isMongoId(targetId) ? [{ id: targetId }] : []),
+                    { trackingNumber: targetId },
+                  ]
+                : []),
+              { transactionReference: session.id },
+              { trackingNumber: session.id },
+            ],
+          },
+        });
+
+        if (order && order.paymentStatus !== "COMPLETED" && order.status !== "PAID") {
+          await prisma.customerOrder.update({
+            where: { id: order.id },
+            data: {
+              paymentStatus: "FAILED",
+              deliveryStatus: "Payment Session Expired",
+              notes: `${order.notes || ""} [Stripe Checkout Session Expired]`.trim(),
+            },
+          });
+        }
         break;
       }
     }

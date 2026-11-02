@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import Confetti from "react-confetti";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { toast } from "react-hot-toast";
 import { useStateContext } from "@/contexts/ContextProvider";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { useProductTelemetry } from "@/hooks/useProductTelemetry";
@@ -32,6 +33,7 @@ import {
   CheckIcon,
 } from "@heroicons/react/24/solid";
 import OrderReceiptModal from "@/components/site/OrderReceiptModal";
+import PaymentRecoveryWidget from "@/components/pay/PaymentRecoveryWidget";
 import {
   WhatsAppReceiptInput,
   formatWhatsAppReceiptText,
@@ -53,7 +55,7 @@ const steps = [
 export default function GhubaCheckoutClient() {
   const router = useRouter();
   const { data: session } = useSession();
-  const { cart, clearCart } = useStateContext();
+  const { cart, clearCart, restoreCart } = useStateContext() as any;
   const { storeFormData } = useStoreContext();
   const { trackCheckoutStarted } = useProductTelemetry();
   const checkoutStartedTrackedRef = React.useRef(false);
@@ -129,11 +131,10 @@ export default function GhubaCheckoutClient() {
     if (cart && cart.length > 0 && !checkoutStartedTrackedRef.current) {
       checkoutStartedTrackedRef.current = true;
       const subtotalEst = cart.reduce((sum: number, i: any) => sum + (Number(i.finalPrice ?? i.sellingPrice ?? 0) * (i.quantity || 1)), 0);
-      trackCheckoutStarted({
-        companyId: storeFormData?.id,
-        itemsCount: cart.length,
-        totalValue: subtotalEst,
-      });
+      trackCheckoutStarted(
+        { companyId: storeFormData?.id },
+        { itemCount: cart.length, orderTotal: subtotalEst }
+      );
     }
   }, [cart, storeFormData?.id, trackCheckoutStarted]);
 
@@ -929,6 +930,7 @@ const OrderSummary = ({
 const OrderStatus = ({ success, trackingNumber, router, paymentMethod, placedOrderSummary }: any) => {
   const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
+  const [isPaidState, setIsPaidState] = useState<boolean>(Boolean(placedOrderSummary?.isPaid));
 
   useEffect(() => {
     const update = () => setWindowSize({ width: window.innerWidth, height: window.innerHeight });
@@ -937,7 +939,7 @@ const OrderStatus = ({ success, trackingNumber, router, paymentMethod, placedOrd
     return () => window.removeEventListener("resize", update);
   }, []);
 
-  const isPaid = Boolean(placedOrderSummary?.isPaid);
+  const isPaid = isPaidState || Boolean(placedOrderSummary?.isPaid);
   const isCOD = paymentMethod === "cod" || (placedOrderSummary?.paymentOption || "").toLowerCase() === "cod";
 
   const handleSendToWhatsApp = () => {
@@ -987,19 +989,28 @@ const OrderStatus = ({ success, trackingNumber, router, paymentMethod, placedOrd
                   Total of <strong className="font-bold">{placedOrderSummary?.currency || "KES"} {placedOrderSummary?.total?.toLocaleString()}</strong> is due upon rider arrival. Order document issued as a delivery manifest/proforma until settled.
                 </p>
               </div>
-            ) : paymentMethod === "mpesa" ? (
-              <div className="mt-4 p-3.5 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-xs text-amber-800 dark:text-amber-400 font-medium text-left">
-                <div className="flex items-center gap-2 font-bold mb-1">
-                  <span>📱</span>
-                  <span className="uppercase tracking-wider">Payment Status: M-PESA PIN PENDING</span>
-                </div>
-                <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300">
-                  An STK push was sent to your phone. Please confirm with your PIN. If prompt timed out, payment can be retried in order tracking.
-                </p>
-              </div>
             ) : (
-              <div className="mt-4 p-3.5 bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-2xl text-xs text-zinc-700 dark:text-zinc-300 text-center font-medium">
-                Payment Method: {paymentMethod?.toUpperCase()} (Processing verification)
+              <div className="mt-4 text-left">
+                <PaymentRecoveryWidget
+                  orderId={placedOrderSummary?.orderNumber || trackingNumber}
+                  trackingNumber={trackingNumber}
+                  initialPaymentStatus={placedOrderSummary?.paymentStatus || "INITIATED"}
+                  totalAmount={placedOrderSummary?.total || 0}
+                  currency={placedOrderSummary?.currency || "KES"}
+                  customerPhone={placedOrderSummary?.customerPhone || ""}
+                  customerEmail={placedOrderSummary?.customerEmail || ""}
+                  storeName={placedOrderSummary?.storeName || "Ghuba Marketplace"}
+                  onPaymentSuccess={() => {
+                    setIsPaidState(true);
+                  }}
+                  onRestoreCart={() => {
+                    if (typeof restoreCart === 'function') {
+                      restoreCart();
+                    }
+                    setIsOrderPlaced(false);
+                    setPlacedOrderSummary(null);
+                  }}
+                />
               </div>
             )}
           </>

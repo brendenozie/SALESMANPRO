@@ -824,6 +824,8 @@ export interface StoreForm {
   // All fields from Prisma's Company model
   id: string;
   name: string;
+  storeName?: string;
+  businessName?: string;
   slug: string;
   tagline: string | null;
   description: string | null;
@@ -842,7 +844,11 @@ export interface StoreForm {
   bannerUrl: string | null;
   videoUrl?: string | null;
   contactEmail: string;
+  email?: string;
   contactPhone: string | null;
+  storePhone?: string | null;
+  phone?: string | null;
+  businessPhone?: string | null;
   site: string | null;
   address: string | null;
   domain: string | null;

@@ -1,5 +1,7 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -16,7 +18,6 @@ import {
   ChatBubbleLeftRightIcon
 } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -391,7 +392,7 @@ Please confirm item availability and payment details. Thank you!`;
 
                 <div className="grid grid-cols-1 gap-2 pt-1">
                   <button
-                    onClick={() => { user ? router.push(`/ecommerce/checkout`) : handleGoogleSignIn(); }}
+                    onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'watchecommerce')); }}
                     className="w-full py-4 bg-gray-900 text-white text-center font-black uppercase tracking-[0.2em] text-xs hover:bg-black transition-all shadow-xl active:scale-[0.98] rounded-none flex items-center justify-center gap-2"
                   >
                     <span>Secure Checkout</span>

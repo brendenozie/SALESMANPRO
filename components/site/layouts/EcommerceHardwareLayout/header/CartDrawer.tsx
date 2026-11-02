@@ -1,5 +1,7 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -15,7 +17,6 @@ import {
   ChatBubbleLeftRightIcon
 } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -423,7 +424,7 @@ Please confirm availability and dispatch details. Thank you!`;
                 <button
                   type="button"
                   disabled={cart.length === 0}
-                  onClick={() => { user ? router.push(`/hardwareecommerce/checkout`) : handleGoogleSignIn() }}
+                  onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'hardwareecommerce')); }}
                   className="sm:col-span-3 py-4 bg-zinc-900 text-white dark:bg-white dark:text-black text-center font-black uppercase tracking-[0.2em] text-xs hover:bg-amber-500 dark:hover:bg-amber-500 dark:hover:text-black transition-all shadow-xl active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                 >
                   Checkout <ChevronRightIcon className="w-4 h-4" />

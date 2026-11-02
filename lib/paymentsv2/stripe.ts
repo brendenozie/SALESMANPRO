@@ -23,8 +23,17 @@ export async function initiateStripePaymentIntent(order: any, credentials: { sec
     sessionParams.append("line_items[0][price_data][unit_amount]", String(amount));
     sessionParams.append("line_items[0][price_data][product_data][name]", `Order #${order.trackingNumber || order.id}`);
     sessionParams.append("line_items[0][quantity]", "1");
-    sessionParams.append("success_url", `${baseUrl}/ecommerce/track?trackingNumber=${order.trackingNumber || order.id}&status=success`);
-    sessionParams.append("cancel_url", `${baseUrl}/ecommerce/track?trackingNumber=${order.trackingNumber || order.id}&status=cancel`);
+    const trackingRef = order.trackingNumber || order.id;
+    const isGhuba = order.channel === "GHUBA" || !order.Company?.slug;
+    const successTarget = isGhuba
+      ? `${baseUrl}/ghuba/orderTracking?orderId=${encodeURIComponent(trackingRef)}&status=success`
+      : `${baseUrl}/site/${order.Company.slug}/ecommerce/track?trackingNumber=${encodeURIComponent(trackingRef)}&status=success`;
+    const cancelTarget = isGhuba
+      ? `${baseUrl}/ghuba/orderTracking?orderId=${encodeURIComponent(trackingRef)}&status=cancel`
+      : `${baseUrl}/site/${order.Company.slug}/ecommerce/track?trackingNumber=${encodeURIComponent(trackingRef)}&status=cancel`;
+
+    sessionParams.append("success_url", successTarget);
+    sessionParams.append("cancel_url", cancelTarget);
     sessionParams.append("metadata[order_id]", String(order.id ?? order.trackingNumber));
 
     const sRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {

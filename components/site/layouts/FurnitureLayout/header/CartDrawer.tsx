@@ -1,10 +1,11 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { XMarkIcon, TrashIcon, MinusIcon, PlusIcon, CubeIcon } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -282,7 +283,7 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: CartDrawerProp
               <div className="flex flex-col gap-3 pt-2">
                 <button
                   disabled={cart.length === 0}
-                  onClick={() => { user ? router.push(`/furnitureecommerce/checkout`) : handleGoogleSignIn(); }}
+                  onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'furnitureecommerce')); }}
                   style={{ backgroundColor: cart.length > 0 ? primary : undefined }}
                   className={`w-full py-4 bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 text-center font-black uppercase tracking-[0.25em] text-[10px] rounded-2xl shadow-xl transition-all active:scale-[0.99] ${
                     cart.length === 0 ? 'opacity-20 cursor-not-allowed shadow-none' : 'hover:opacity-90'

@@ -27,6 +27,7 @@ import { useRouter } from 'next/navigation';
 import ShippingAddress from '@/components/shippingAddress';
 import { formatCreditCardNumber, formatExpirationDate, formatCVC } from '@/data/cardFormatter';
 import { useStoreContext } from '@/contexts/StoreContext';
+import PaymentRecoveryWidget from "@/components/pay/PaymentRecoveryWidget";
 
 // --- CONFIGURATION MAPPING ---
 const METHOD_CONFIG: Record<string, { label: string; Icon: any; colorClass: string }> = {
@@ -58,7 +59,7 @@ interface CheckoutClientProps {
 export default function CheckoutClient({ paymentMethods = [], shippingSettings = {} }: CheckoutClientProps) {
   const { data: session } = useSession();
   const router = useRouter();
-  const { cart = [], clearCart, updateCartQuantity, removeFromCart } = useStateContext() as any;
+  const { cart = [], clearCart, restoreCart, updateCartQuantity, removeFromCart } = useStateContext() as any;
   const { storeFormData } = useStoreContext();
 
   // --- State ---
@@ -351,26 +352,33 @@ export default function CheckoutClient({ paymentMethods = [], shippingSettings =
           <h2 className="text-3xl font-extrabold text-gray-800">Order Placed!</h2>
           <p className="mt-2 text-gray-600">Thanks — your order has been received.</p>
           <p className="mt-2 text-indigo-600 font-medium">Tracking Number: <span className="font-semibold">{trackingNumber}</span></p>
-          {payment.method === 'mpesa' && (
-            <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-xl text-xs text-green-700 font-medium text-center">
-              📱 An M-Pesa prompt has been sent to your phone ({payment.mpesaPhone || billing.phone}). Please enter your PIN to complete payment.
+          {payment.method === 'mpesa' ? (
+            <div className="my-4 text-left">
+              <PaymentRecoveryWidget
+                orderId={trackingNumber}
+                trackingNumber={trackingNumber}
+                initialPaymentStatus="INITIATED"
+                totalAmount={total}
+                currency={storeFormData?.currency || "KES"}
+                customerPhone={payment.mpesaPhone || billing.phone}
+                customerEmail={billing.email}
+                storeSlug={storeFormData?.slug}
+                storeName={storeFormData?.businessName || storeFormData?.name}
+                onRestoreCart={() => {
+                  if (typeof restoreCart === 'function') {
+                    restoreCart();
+                  }
+                  setIsOrderPlaced(false);
+                }}
+              />
             </div>
-          )}
-          {payment.method === 'cod' && (
+          ) : payment.method === 'cod' ? (
             <div className="mt-3 p-3 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-600 font-medium text-center">
               💵 Cash on Delivery: Please have the exact payment ready when your items are delivered.
             </div>
-          )}
-
-          {payment.method === 'mpesa' && (
-            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 my-4 text-left">
-              <p className="text-emerald-900 font-bold text-sm flex items-center gap-2">
-                <TagIcon className="w-5 h-5 text-emerald-600" />
-                M-Pesa STK Prompt Sent
-              </p>
-              <p className="text-emerald-800 text-xs mt-1">
-                Please check your phone ({payment.mpesaPhone || billing.phone}) and enter your M-Pesa PIN. You can track payment confirmation in real-time below.
-              </p>
+          ) : (
+            <div className="mt-3 p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-xs text-indigo-700 font-medium text-center">
+              💳 Payment method: {payment.method?.toUpperCase()} (Confirmation in progress)
             </div>
           )}
 

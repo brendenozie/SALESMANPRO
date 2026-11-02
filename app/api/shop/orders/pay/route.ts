@@ -1,5 +1,7 @@
-import { withIdempotency } from "@/lib/idempotency";
 import { NextResponse } from "next/server";
+import prisma from "@/server/db/prismadb";
+import { processOrderPayment } from "@/lib/orders/processOrderPayment";
+import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 
 // ---------------------------
 // GLOBAL CORS HEADERS
@@ -8,7 +10,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, cache-control, x-api-key, X-Requested-With",
+    "Content-Type, Authorization, cache-control, x-api-key, X-Requested-With, Idempotency-Key",
 };
 
 function withCors(json: any, status = 200, extraHeaders: Record<string, string> = {}) {
@@ -22,9 +24,6 @@ function withCors(json: any, status = 200, extraHeaders: Record<string, string> 
   });
 }
 
-// ---------------------------
-// OPTIONS (PRE-FLIGHT)
-// ---------------------------
 export function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
@@ -32,18 +31,156 @@ export function OPTIONS() {
   });
 }
 
-
+/**
+ * Authoritative Payment Retry & Recovery API
+ * 
+ * Allows retrying payment on an existing order that was cancelled, timed out, or failed,
+ * or switching to another payment method (e.g., M-Pesa -> Paystack or COD).
+ * Strictly prevents duplicate charges on already confirmed/paid orders.
+ */
 export async function POST(req: Request) {
-  const body = await req.json();
-  const idempotencyKey = req.headers.get("Idempotency-Key");
+  try {
+    const body = await req.json().catch(() => ({}));
+    const headerIdempotency = req.headers.get("Idempotency-Key");
+    const idempotencyKey = headerIdempotency || body.idempotencyKey;
 
-  if (!idempotencyKey)
-    return withCors({ error: "Idempotency-Key required" }, 400);
+    const orderQuery = body.orderId || body.trackingNumber || body.id;
+    const paymentOption = body.paymentOption || body.paymentMethod || "mpesa";
+    const rawPhone = body.mpesaPhone || body.phone;
+    const email = body.email;
+    const paymentData = body.paymentData || {};
 
-  const result = await withIdempotency(idempotencyKey, async () => {
-    // Process Stripe, PayPal, M-Pesa etc.
-    return { success: true, orderId: body.orderId };
-  });
+    if (!orderQuery) {
+      return withCors(
+        {
+          success: false,
+          error: "orderId or trackingNumber is required to retry payment.",
+        },
+        400
+      );
+    }
 
-  return withCors(result);
+    // 1. Locate the existing customer order
+    const isMongoId = /^[0-9a-fA-F]{24}$/.test(orderQuery);
+    const order = await prisma.customerOrder.findFirst({
+      where: {
+        OR: [
+          ...(isMongoId ? [{ id: orderQuery }] : []),
+          { trackingNumber: orderQuery },
+          { transactionReference: orderQuery },
+        ],
+      },
+      include: {
+        Company: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        },
+      },
+    });
+
+    if (!order) {
+      return withCors(
+        {
+          success: false,
+          error: "Order not found.",
+        },
+        404
+      );
+    }
+
+    // 2. Strict Double Charge Protection
+    const isAlreadyPaid =
+      order.paymentStatus === "COMPLETED" ||
+      order.status === "PAID" ||
+      order.deliveryStatus === "Payment Confirmed";
+
+    if (isAlreadyPaid) {
+      return withCors(
+        {
+          success: false,
+          isAlreadyPaid: true,
+          message: "This order is already fully paid and confirmed. No additional charge is permitted.",
+          order: {
+            id: order.id,
+            trackingNumber: order.trackingNumber,
+            paymentStatus: order.paymentStatus,
+            status: order.status,
+          },
+        },
+        400
+      );
+    }
+
+    // 3. Normalize phone number for mobile providers
+    const optLower = (paymentOption || "").toLowerCase();
+    let normalizedPhone: string | null = null;
+    if (optLower === "mpesa" || optLower === "till" || optLower === "mpesatill") {
+      const candidatePhone = rawPhone || order.mpesaPhone || order.phone;
+      normalizedPhone = normalizePhoneNumber(candidatePhone);
+      if (!normalizedPhone) {
+        return withCors(
+          {
+            success: false,
+            error: "A valid Safaricom phone number (2547XXXXXXXX or 07XXXXXXXX) is required for M-Pesa retry.",
+          },
+          400
+        );
+      }
+    }
+
+    // 4. Authoritatively process new payment attempt
+    const paymentResult = await processOrderPayment({
+      order,
+      companyId: order.companyId,
+      paymentOption: optLower,
+      email: email || order.email || "customer@store.local",
+      phone: normalizedPhone || order.phone || "",
+      mpesaPhone: normalizedPhone,
+      paymentData: {
+        ...paymentData,
+        isRetry: true,
+        idempotencyKey,
+      },
+    });
+
+    // 5. Update CustomerOrder audit state
+    await prisma.customerOrder.update({
+      where: { id: order.id },
+      data: {
+        paymentOption: optLower,
+        paymentStatus: "INITIATED",
+        deliveryStatus: optLower === "cod" || optLower === "pickupatshop"
+          ? "Payment Deferred (Cash/Pickup)"
+          : "Payment Prompt Sent - Awaiting Confirmation",
+        notes: `${order.notes || ""} [Payment Retried via ${optLower.toUpperCase()} at ${new Date().toISOString()}]`.trim(),
+      },
+    });
+
+    return withCors(
+      {
+        success: true,
+        message: "Payment attempt initialized successfully.",
+        orderId: order.id,
+        trackingNumber: order.trackingNumber,
+        payment: paymentResult,
+        authorizationUrl: paymentResult.authorizationUrl ?? null,
+        approveLink: (paymentResult as any).approveLink ?? paymentResult.authorizationUrl ?? null,
+        checkoutRequestId: (paymentResult as any).checkoutRequestId ?? null,
+        status: paymentResult.status,
+      },
+      200
+    );
+  } catch (error: any) {
+    console.error("[SHOP_ORDER_PAY_RETRY_ERROR]", error);
+    return withCors(
+      {
+        success: false,
+        error: error.message || "Failed to process payment retry.",
+      },
+      500
+    );
+  }
 }

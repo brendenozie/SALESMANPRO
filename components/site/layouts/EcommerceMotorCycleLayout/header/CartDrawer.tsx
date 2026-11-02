@@ -1,5 +1,7 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -15,7 +17,6 @@ import {
   ChatBubbleLeftRightIcon
 } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -423,7 +424,7 @@ Please confirm availability and dispatch details. Thank you!`;
 
                 <div className="space-y-2">
                   <button
-                    onClick={() => { user ? router.push(`/motorcycleecommerce/checkout`) : handleGoogleSignIn(); }}
+                    onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'motorcycleecommerce')); }}
                     className="block w-full py-4 bg-stone-950 dark:bg-stone-900 hover:bg-[#c5a059] dark:hover:bg-[#c5a059] text-white text-center font-black uppercase tracking-[0.25em] text-[10px] rounded-none transition-all shadow-xl active:scale-[0.98] cursor-pointer"
                   >
                     Proceed to Secure Checkout

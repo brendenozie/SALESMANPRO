@@ -1,5 +1,7 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -16,7 +18,6 @@ import {
   ChatBubbleLeftRightIcon
 } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -423,7 +424,7 @@ Please confirm item availability and payment details. Thank you!`;
 
                 <div className="grid grid-cols-1 gap-2">
                   <button
-                    onClick={() => { user ? router.push(`/ecommerce/checkout`) : handleGoogleSignIn() }}
+                    onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'gamingecommerce')); }}
                     disabled={cart.length === 0}
                     className="group relative w-full py-4 bg-red-600 text-white font-black uppercase tracking-[0.2em] text-[10px] overflow-hidden transition-all hover:bg-red-700 active:scale-[0.98] disabled:opacity-30 disabled:pointer-events-none cursor-pointer"
                     style={{ clipPath: 'polygon(0 0, 100% 0, 100% 75%, 92% 100%, 0 100%)' }}

@@ -1,5 +1,7 @@
-"use client";
+'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { XMarkIcon, ShoppingBagIcon, TrashIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/outline';
@@ -16,6 +18,7 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: { isCartOpen: 
   const user = session?.user as { role?: string; name?: string } | undefined;
 
   const router = useRouter();
+  const { storeFormData } = useStoreContext();
 
   // Premium Hospital Theme Primary Color (Teal matching the light mode hero)
   const primaryColor = '#0d9488'; 
@@ -149,7 +152,7 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: { isCartOpen: 
               </div>
 
               <button
-                onClick={() => { user ? router.push(`/ecommerce/checkout`) : handleGoogleSignIn(); }}
+                onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'ecommerce')); }}
                 className="block w-full py-4 rounded-xl text-white text-center font-bold text-sm transition-all shadow-md active:scale-[0.99] hover:brightness-105"
                 style={{ backgroundColor: primaryColor }}
               >

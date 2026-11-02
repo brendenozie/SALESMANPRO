@@ -36,6 +36,13 @@ export async function processOrderPayment(input: ProcessOrderPaymentInput) {
     paymentData,
   } = input;
 
+  // CRITICAL: Double Charge Protection
+  if (order.paymentStatus === "COMPLETED" || order.status === "PAID") {
+    throw new Error(
+      `Order #${order.trackingNumber || order.id} is already paid and confirmed. Duplicate payment is prohibited.`
+    );
+  }
+
   const optLower = (paymentOption || "").toLowerCase();
   const effectiveCompanyId = companyId || order.companyId;
   const isMarketplace = Boolean(

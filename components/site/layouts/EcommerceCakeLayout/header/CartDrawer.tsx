@@ -1,10 +1,11 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { XMarkIcon, TrashIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
@@ -218,7 +219,7 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: CartDrawerProp
                         <div className="flex items-center gap-3 mt-3">
                           <div className="flex items-center bg-gray-100 rounded-full px-2 py-1">
                             <button 
-                              onClick={() => decreaseQuantity(item.id, item.selectedOptions)} 
+                              onClick={() => decreaseQuantity(item)} 
                               style={{ '--hover-color': primary } as React.CSSProperties}
                               className="p-1 text-gray-500 hover:text-[var(--hover-color)] transition-colors"
                             >
@@ -234,7 +235,7 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: CartDrawerProp
                             </button>
                           </div>
                           <button 
-                            onClick={() => removeFromCart(item.id, item.selectedOptions)} 
+                            onClick={() => removeFromCart(item)} 
                             className="text-gray-300 hover:text-red-500 transition-colors"
                           >
                             <TrashIcon className="w-4 h-4" />
@@ -290,7 +291,7 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: CartDrawerProp
               <div className="flex flex-col gap-3 pt-2">
                 <button
                   disabled={cart.length === 0}
-                  onClick={() => { user ? router.push(`/ecommerce/checkout`) : handleGoogleSignIn(); }}
+                  onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'cakeecommerce')); }}
                   style={{ '--hover-bg': primary } as React.CSSProperties}
                   className="block w-full py-5 bg-gray-900 text-white text-center font-black uppercase tracking-[0.2em] text-xs transition-all shadow-xl active:scale-[0.98] disabled:opacity-40 disabled:pointer-events-none hover:bg-[var(--hover-bg)]"
                 >
@@ -321,5 +322,4 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen }: CartDrawerProp
         </>
       )}
     </AnimatePresence>
-  );
-}
+ 

@@ -1,5 +1,7 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { XMarkIcon, ShoppingBagIcon, TrashIcon, MinusIcon, PlusIcon } from '@heroicons/react/24/outline';
@@ -7,8 +9,6 @@ import { useStateContext } from '@/contexts/ContextProvider';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
-import { useStoreContext } from '@/contexts/StoreContext';
-
 export type ShippingSettings = {
   id: string;
   carrierName: string | null;
@@ -272,7 +272,7 @@ export default function CartDrawer({ isCartOpen, setIsCartOpen, primaryColor = '
                 {/* Primary Secure Checkout */}
                 <button
                   disabled={cart.length === 0}
-                  onClick={() => { user ? router.push(`/ecommerce/checkout`) : handleGoogleSignIn(); }}
+                  onClick={() => { setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'fashionecommerce')); }}
                   style={{ backgroundColor: cart.length > 0 ? themeColor : undefined }}
                   className={`block w-full py-3.5 text-white text-center font-black uppercase tracking-[0.2em] text-[10px] shadow-lg rounded-xl transition-all active:scale-[0.99] ${
                     cart.length === 0 ? 'bg-zinc-200 dark:bg-zinc-800 text-zinc-400 cursor-not-allowed shadow-none' : 'hover:brightness-95'

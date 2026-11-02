@@ -26,6 +26,7 @@ import {
   ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
 import OrderReceiptModal from "./OrderReceiptModal";
+import PaymentRecoveryWidget from "@/components/pay/PaymentRecoveryWidget";
 import {
   WhatsAppReceiptInput,
   formatWhatsAppReceiptText,
@@ -93,7 +94,13 @@ export interface TrackingResultData {
     shipping: number;
     tax: number;
     total: number;
+    currency?: string | null;
   };
+  customer?: {
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
+  } | null;
   items: TrackingEnrichedItem[];
   store: {
     name: string;
@@ -334,7 +341,12 @@ export default function OrderTrackingView({
   );
 
   const paymentStatusUpper = (trackingData?.paymentStatus || "").toUpperCase();
-  const isFailedPayment = paymentStatusUpper === "FAILED" || paymentStatusUpper === "CANCELLED";
+  const statusParam = searchParams?.get("status");
+  const isFailedPayment =
+    paymentStatusUpper === "FAILED" ||
+    paymentStatusUpper === "CANCELLED" ||
+    paymentStatusUpper === "EXPIRED" ||
+    statusParam === "cancel";
   const isCODPayment =
     (trackingData?.paymentOption || "").toLowerCase() === "cod" ||
     (trackingData?.paymentMethod || "").toLowerCase().includes("cash") ||
@@ -679,22 +691,33 @@ export default function OrderTrackingView({
                 </button>
               </div>
             ) : isFailedPayment ? (
-              <div className="p-3.5 sm:p-4 rounded-2xl border bg-rose-500/10 border-rose-500/30 text-rose-950 dark:text-rose-300 flex items-center justify-between gap-3 backdrop-blur-xs">
-                <div className="flex items-center gap-2.5">
-                  <ExclamationCircleIcon className="w-5 h-5 shrink-0 text-rose-600 dark:text-rose-400" />
-                  <div className="text-xs">
-                    <p className="font-black uppercase tracking-wide">Payment Incomplete / Failed</p>
-                    <p className="text-slate-600 dark:text-slate-400 text-[11px]">
-                      Payment was not completed. Outstanding amount: KES {trackingData.pricing.total.toLocaleString()}. Please complete payment or contact store.
-                    </p>
-                  </div>
+              <div className="space-y-4">
+                <PaymentRecoveryWidget
+                  orderId={trackingData.orderId}
+                  trackingNumber={trackingData.trackingNumber}
+                  initialPaymentStatus={
+                    statusParam === "cancel"
+                      ? "CANCELLED"
+                      : trackingData.paymentStatus || "FAILED"
+                  }
+                  totalAmount={trackingData.pricing.total}
+                  currency={trackingData.pricing.currency || "KES"}
+                  customerPhone={trackingData.customer?.phone || ""}
+                  customerEmail={trackingData.customer?.email || ""}
+                  storeSlug={storeSlug || trackingData.store?.slug}
+                  storeName={trackingData.store?.name || storeName}
+                  onPaymentSuccess={() => {
+                    performSearch(trackingData.trackingNumber, true);
+                  }}
+                />
+                <div className="flex justify-end">
+                  <button
+                    onClick={() => setIsReceiptOpen(true)}
+                    className="px-3 py-1.5 rounded-xl bg-zinc-200 hover:bg-zinc-300 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-800 dark:text-zinc-200 font-bold text-xs uppercase tracking-wider transition shadow-xs"
+                  >
+                    View Order Details / Proforma
+                  </button>
                 </div>
-                <button
-                  onClick={() => setIsReceiptOpen(true)}
-                  className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs uppercase tracking-wider shrink-0 transition shadow-xs"
-                >
-                  Unpaid Receipt
-                </button>
               </div>
             ) : isCODPayment ? (
               <div className="p-3.5 sm:p-4 rounded-2xl border bg-amber-500/10 border-amber-500/30 text-amber-950 dark:text-amber-300 flex items-center justify-between gap-3 backdrop-blur-xs">

@@ -31,6 +31,16 @@ export async function createPaypalOrder(order: any, credentials: { clientId?: st
   const baseUrl = credentials?.baseUrl ?? process.env.PAYPAL_BASE_URL;
   const token = await getPaypalAccessToken(credentials?.clientId, credentials?.clientSecret, baseUrl);
 
+  const platformBaseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://salesmanpro.store";
+  const trackingRef = order.trackingNumber || order.id;
+  const isGhuba = order.channel === "GHUBA" || !order.Company?.slug;
+  const defaultReturnUrl = isGhuba
+    ? `${platformBaseUrl}/ghuba/orderTracking?orderId=${encodeURIComponent(trackingRef)}&status=success`
+    : `${platformBaseUrl}/site/${order.Company?.slug}/ecommerce/track?trackingNumber=${encodeURIComponent(trackingRef)}&status=success`;
+  const defaultCancelUrl = isGhuba
+    ? `${platformBaseUrl}/ghuba/orderTracking?orderId=${encodeURIComponent(trackingRef)}&status=cancel`
+    : `${platformBaseUrl}/site/${order.Company?.slug}/ecommerce/track?trackingNumber=${encodeURIComponent(trackingRef)}&status=cancel`;
+
   const payload = {
     intent: "CAPTURE",
     purchase_units: [
@@ -43,8 +53,8 @@ export async function createPaypalOrder(order: any, credentials: { clientId?: st
       },
     ],
     application_context: {
-      return_url: credentials?.callbackUrl ?? process.env.PAYPAL_BASE_URL,
-      cancel_url: credentials?.callbackUrl ?? process.env.PAYPAL_BASE_URL,
+      return_url: credentials?.callbackUrl ?? defaultReturnUrl,
+      cancel_url: credentials?.callbackUrl ? `${credentials.callbackUrl}?status=cancel` : defaultCancelUrl,
     },
   };
 

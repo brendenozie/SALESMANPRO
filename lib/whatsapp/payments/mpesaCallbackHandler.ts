@@ -175,18 +175,80 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
 
       return { success: true, message: "Customer order payment confirmed", orderId: order.id };
     } else {
-      // Payment Failed or Cancelled by User
+      // Payment Cancelled by User, Timed Out, or Failed at Gateway
+      const isUserCancellation = ResultCode === 1032;
+      const isTimeout = ResultCode === 1037;
+      const resolvedPaymentStatus = isUserCancellation ? "CANCELLED" : "FAILED";
+      const deliveryStatus = isUserCancellation
+        ? "Payment Cancelled by Customer"
+        : isTimeout
+        ? "Payment Timed Out (STK Prompt Expired)"
+        : "Payment Failed";
+
+      const expectedAmount = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
+
+      // Record authoritative Payment record for this attempt
+      try {
+        await syncAuthoritativePayment({
+          orderId: order.id,
+          transactionId: CheckoutRequestID || `MPESA-ATTEMPT-${order.id}-${Date.now()}`,
+          providerTransactionId: CheckoutRequestID,
+          internalReference: CheckoutRequestID || order.trackingNumber,
+          amount: expectedAmount,
+          provider: "MPESA",
+          channel: order.channel || "WEBSITE",
+          status: resolvedPaymentStatus,
+          companyId: order.companyId,
+          metadata: {
+            checkoutRequestId: CheckoutRequestID,
+            merchantRequestId: MerchantRequestID,
+            resultCode: ResultCode,
+            resultDesc: ResultDesc,
+            reason: isUserCancellation ? "CANCELLED_BY_USER" : isTimeout ? "TIMEOUT" : "GATEWAY_REJECTED",
+            phone,
+          },
+        });
+      } catch (syncErr) {
+        console.warn("[mpesaCallbackHandler] Non-success payment sync warning:", syncErr);
+      }
+
       await prisma.customerOrder.update({
         where: { id: order.id },
         data: {
-          paymentStatus: "FAILED",
-          notes: `${order.notes || ""} [M-Pesa Failed: Code ${ResultCode} - ${ResultDesc}]`.trim(),
+          paymentStatus: resolvedPaymentStatus,
+          deliveryStatus,
+          notes: `${order.notes || ""} [M-Pesa ${isUserCancellation ? "Cancelled by User" : isTimeout ? "Timed Out" : "Failed"}: Code ${ResultCode} - ${ResultDesc}]`.trim(),
         },
       });
 
+      // Dispatch event to notification pipeline
+      if (order.companyId) {
+        NotificationService.publishEvent({
+          title: isUserCancellation ? "M-Pesa Payment Cancelled" : "M-Pesa Payment Failed",
+          message: isUserCancellation
+            ? `Customer cancelled M-Pesa payment prompt for Order #${order.trackingNumber || order.id.slice(-6)}.`
+            : `M-Pesa payment failed (${ResultDesc || "Rejected"}) for Order #${order.trackingNumber || order.id.slice(-6)}.`,
+          eventType: isUserCancellation ? "PAYMENT_CANCELLED" : "PAYMENT_FAILED",
+          severity: "WARNING",
+          companyId: order.companyId,
+          actionUrl: `/admin/orders?orderId=${order.id}`,
+          resourceType: "payment",
+          resourceId: CheckoutRequestID || order.id,
+          recipientPolicy: {
+            type: "STORE_STAFF",
+          },
+          channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
+          idempotencyKey: `pay_${CheckoutRequestID || order.id}_${resolvedPaymentStatus.toLowerCase()}`,
+        }).catch((notifErr) => {
+          console.warn("[mpesaCallbackHandler] Non-success notification error:", notifErr?.message || notifErr);
+        });
+      }
+
       return {
         success: false,
-        message: `M-Pesa payment failed: ${ResultDesc || "Cancelled by user"}`,
+        message: isUserCancellation
+          ? "Payment was cancelled by the customer on their phone."
+          : `M-Pesa payment failed: ${ResultDesc || "Cancelled or rejected"}`,
         orderId: order.id,
       };
     }

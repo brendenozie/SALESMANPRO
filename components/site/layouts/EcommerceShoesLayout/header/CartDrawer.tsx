@@ -1,5 +1,7 @@
 'use client';
 
+import { useStoreContext } from '@/contexts/StoreContext';
+import { resolveCheckoutHref } from '@/lib/shop/navigation';
 import React, { useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -14,7 +16,6 @@ import {
   MapPinIcon
 } from '@heroicons/react/24/outline';
 import { useStateContext } from '@/contexts/ContextProvider';
-import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -451,7 +452,7 @@ export default function CartDrawer({
                     whileTap={{ scale: 0.99 }}
                     onClick={() => { 
                       setIsCartOpen(false); 
-                      user ? router.push(`/ecommerce/checkout?shipping=${shippingMethod}`) : handleGoogleSignIn(); 
+                      setIsCartOpen(false); router.push(resolveCheckoutHref(storeFormData?.slug, 'ecommerceshoes', shippingMethod)); 
                     }}
                     className="w-full py-4 rounded-xl text-white font-black uppercase tracking-[0.2em] text-xs transition-all shadow-lg flex items-center justify-center gap-2 active:scale-95"
                     style={{ backgroundColor: primary }}

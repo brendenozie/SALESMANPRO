@@ -12,8 +12,10 @@ export type NotificationEventType =
   | "ORDER_CANCELLED"
   | "ORDER_FULFILLED"
   // Payments
+  | "PAYMENT_INITIATED"
   | "PAYMENT_COMPLETED"
   | "PAYMENT_FAILED"
+  | "PAYMENT_CANCELLED"
   | "PAYMENT_REFUNDED"
   // Withdrawals & Settlements
   | "WITHDRAWAL_REQUESTED"

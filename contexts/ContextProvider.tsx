@@ -38,9 +38,10 @@ interface AppContextType {
   user: any;
   cart: CartItem[];
   addToCart: (product: CartItem) => void;
-  removeFromCart: (target: string | CartItem) => void;
-  decreaseQuantity: (target: string | CartItem) => void;
-  clearCart: () => void;
+  removeFromCart: (target: string | CartItem, selectedOptions?: any) => void;
+  decreaseQuantity: (target: string | CartItem, selectedOptions?: any) => void;
+  clearCart: (saveBackup?: boolean) => void;
+  restoreCart: (items?: CartItem[]) => void;
 
   currentColor: string;
   isDarkMode: boolean;
@@ -234,7 +235,7 @@ export const ContextProvider = ({ children }: ProviderProps) => {
     });
   };
 
-  const removeFromCart = (target: string | CartItem) => {
+  const removeFromCart = (target: string | CartItem, selectedOptions?: any) => {
     try {
       const targetId = typeof target === "string" ? target : target.id;
       const targetCompId = typeof target !== "string" ? target.companyId : undefined;
@@ -249,7 +250,11 @@ export const ContextProvider = ({ children }: ProviderProps) => {
 
     setCart((prev) => {
       if (typeof target === "string") {
-        return prev.filter((item) => item.id !== target);
+        if (selectedOptions && Object.keys(selectedOptions).length > 0) {
+          const targetHash = getLineHash({ id: target, selectedOptions } as CartItem);
+          return prev.filter((item) => getLineHash(item) !== targetHash && item.id !== target);
+        }
+        return prev.filter((item) => item.id !== target && item.cartItemId !== target);
       }
       const targetHash = getLineHash(target);
       return prev.filter((item) => getLineHash(item) !== targetHash);
@@ -257,7 +262,7 @@ export const ContextProvider = ({ children }: ProviderProps) => {
     toast.error("Removed from cart!");
   };
 
-  const decreaseQuantity = (target: string | CartItem) => {
+  const decreaseQuantity = (target: string | CartItem, selectedOptions?: any) => {
     try {
       const targetId = typeof target === "string" ? target : target.id;
       const targetCompId = typeof target !== "string" ? target.companyId : undefined;
@@ -273,8 +278,16 @@ export const ContextProvider = ({ children }: ProviderProps) => {
 
     setCart((prev) => {
       if (typeof target === "string") {
+        if (selectedOptions && Object.keys(selectedOptions).length > 0) {
+          const targetHash = getLineHash({ id: target, selectedOptions } as CartItem);
+          return prev.map((item) =>
+            getLineHash(item) === targetHash
+              ? { ...item, quantity: Math.max(item.quantity - 1, 1) }
+              : item
+          );
+        }
         return prev.map((item) =>
-          item.id === target
+          item.id === target || item.cartItemId === target
             ? { ...item, quantity: Math.max(item.quantity - 1, 1) }
             : item
         );
@@ -290,9 +303,42 @@ export const ContextProvider = ({ children }: ProviderProps) => {
     toast("Decreased quantity.", { icon: "ℹ️" });
   };
 
-  const clearCart = () => {
+  const clearCart = (saveBackup = true) => {
+    if (saveBackup && cart.length > 0 && typeof window !== "undefined") {
+      try {
+        localStorage.setItem("salesman_last_checkout_cart", JSON.stringify(cart));
+      } catch {
+        // ignore storage errors
+      }
+    }
     setCart([]);
     toast("Cart cleared.", { icon: "ℹ️" });
+  };
+
+  const restoreCart = (items?: CartItem[]) => {
+    if (items && Array.isArray(items) && items.length > 0) {
+      setCart(items);
+      setIsCartOpen(true);
+      toast.success("Cart restored!");
+      return;
+    }
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem("salesman_last_checkout_cart");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            setCart(parsed);
+            setIsCartOpen(true);
+            toast.success("Cart restored!");
+            return;
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+    }
+    toast.error("No previous cart items found to restore.");
   };
 
   // THEME CONTROLS
@@ -321,6 +367,7 @@ export const ContextProvider = ({ children }: ProviderProps) => {
     removeFromCart,
     decreaseQuantity,
     clearCart,
+    restoreCart,
 
     currentColor,
     isDarkMode,
@@ -373,6 +420,7 @@ const defaultStateContext: AppContextType = {
   removeFromCart: () => {},
   decreaseQuantity: () => {},
   clearCart: () => {},
+  restoreCart: () => {},
   currentColor: "#F43F5E",
   isDarkMode: false,
   activeMenu: false,
