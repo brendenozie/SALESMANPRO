@@ -13536,6 +13536,44 @@ model DirectPayLink {
 }
 
 // ============================================================
+// SCHOOL FEE DIRECT PAYMENT LINKS & CHECKOUT LEDGER
+// ============================================================
+
+model SchoolFeePaymentLink {
+  id                      String    @id @default(auto()) @map("_id") @db.ObjectId
+  code                    String    @unique
+  companyId               String    @db.ObjectId
+  studentFeeRecordId      String    @db.ObjectId
+  studentId               String    @db.ObjectId
+  academicYear            String
+  term                    String
+  title                   String?
+  amountDue               Float
+  allowPartial            Boolean   @default(true)
+  minimumAmount           Float?    @default(100.0)
+  currency                String    @default("KES")
+  status                  String    @default("ACTIVE")
+  expiresAt               DateTime?
+  visitCount              Int       @default(0)
+  checkoutStartCount      Int       @default(0)
+  successfulPaymentsCount Int       @default(0)
+  notes                   String?
+  lastPaymentDate         DateTime?
+  lastPaymentReceipt      String?
+  lastMpesaCheckoutId     String?
+  creatorId               String?   @db.ObjectId
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  @@index([companyId])
+  @@index([studentId])
+  @@index([studentFeeRecordId])
+  @@index([status])
+  @@index([lastMpesaCheckoutId])
+  @@map("schoolFeePaymentLinks")
+}
+
+// ============================================================
 // OFFLINE-FIRST SYNCHRONIZATION, DEVICE REGISTRY & LEDGER
 // ============================================================
 

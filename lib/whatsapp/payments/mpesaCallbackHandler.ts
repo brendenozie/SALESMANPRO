@@ -40,6 +40,7 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
   orderId?: string;
   aiCreditTransactionId?: string;
   subscriptionId?: string;
+  studentFeeRecordId?: string;
 }> {
   const stk = payload?.Body?.stkCallback;
   if (!stk) {
@@ -408,6 +409,141 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
         message: `Subscription M-Pesa payment failed: ${ResultDesc}`,
         subscriptionId: subPayment.subscriptionId,
       };
+    }
+  }
+
+  // =========================================================================
+  // 4. MATCH SCHOOL FEE PAYMENT LINK / STUDENT FEE RECORD
+  // =========================================================================
+  const schoolFeeLink = await (prisma as any).schoolFeePaymentLink.findFirst({
+    where: {
+      lastMpesaCheckoutId: { in: [CheckoutRequestID, MerchantRequestID].filter(Boolean) as string[] },
+    },
+  });
+
+  if (schoolFeeLink) {
+    const feeRecord = await prisma.studentFeeRecord.findUnique({
+      where: { id: schoolFeeLink.studentFeeRecordId },
+      include: {
+        student: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            admissionNumber: true,
+            contactPhone: true,
+            phone: true,
+            parent: {
+              select: {
+                id: true,
+                phone: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (feeRecord) {
+      // Check idempotency - prevent recording the same M-Pesa receipt twice
+      const existingPayments = (feeRecord.payments as any[]) || [];
+      const alreadyProcessed = existingPayments.some(
+        (p) => p.receiptNumber === mpesaReceipt || p.checkoutRequestId === CheckoutRequestID,
+      );
+
+      if (alreadyProcessed) {
+        return {
+          success: true,
+          message: "School fee payment already reconciled",
+          studentFeeRecordId: feeRecord.id,
+        };
+      }
+
+      if (isSuccess) {
+        const appliedItems = (feeRecord.appliedFeeItems as any[]) || [];
+        const totalFeesDue = appliedItems.reduce(
+          (sum, item) => sum + (Number(item.amount) || 0),
+          0,
+        );
+        const newAmountPaid = (feeRecord.amountPaid || 0) + amountPaid;
+        const newBalance = Math.max(0, totalFeesDue - newAmountPaid);
+        const newPaymentStatus = newBalance <= 0 ? "Paid" : "Partially Paid";
+        const todayStr = new Date().toISOString().split("T")[0];
+
+        const newPaymentEntry = {
+          paymentId: `pay_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          receiptNumber: mpesaReceipt,
+          amount: amountPaid,
+          method: "MPESA",
+          reference: mpesaReceipt,
+          checkoutRequestId: CheckoutRequestID,
+          merchantRequestId: MerchantRequestID,
+          phone,
+          date: todayStr,
+          recordedAt: new Date().toISOString(),
+        };
+
+        await prisma.$transaction(async (tx) => {
+          // Update student fee record
+          await tx.studentFeeRecord.update({
+            where: { id: feeRecord.id },
+            data: {
+              amountPaid: newAmountPaid,
+              paymentStatus: newPaymentStatus,
+              lastPaymentDate: todayStr,
+              payments: {
+                push: newPaymentEntry,
+              },
+            },
+          });
+
+          // Update school fee payment link
+          await (tx as any).schoolFeePaymentLink.update({
+            where: { id: schoolFeeLink.id },
+            data: {
+              status: newBalance <= 0 ? "PAID" : "ACTIVE",
+              successfulPaymentsCount: { increment: 1 },
+              lastPaymentDate: new Date(),
+              lastPaymentReceipt: mpesaReceipt,
+              notes: `${schoolFeeLink.notes || ""} [Auto-Reconciled M-Pesa ${mpesaReceipt}: KES ${amountPaid} on ${todayStr}]`.trim(),
+            },
+          });
+        });
+
+        // Publish in-app / push notification
+        NotificationService.publishEvent({
+          title: "School Fee Payment Received",
+          message: `Confirmed! Received KES ${amountPaid.toLocaleString()} via M-Pesa (${mpesaReceipt}) for ${feeRecord.student.firstName} ${feeRecord.student.lastName}. Outstanding Balance: KES ${newBalance.toLocaleString()}.`,
+          eventType: "PAYMENT_COMPLETED",
+          severity: "INFO",
+          companyId: schoolFeeLink.companyId || undefined,
+          actionUrl: `/admin/school/fees`,
+          resourceType: "payment",
+          resourceId: mpesaReceipt,
+          channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
+          idempotencyKey: `school_fee_pay_${mpesaReceipt}`,
+        }).catch((err) => console.warn("[mpesaCallbackHandler] Fee notification error:", err));
+
+        return {
+          success: true,
+          message: `School fee payment of KES ${amountPaid} successfully reconciled under receipt ${mpesaReceipt}.`,
+          studentFeeRecordId: feeRecord.id,
+        };
+      } else {
+        // Payment failed or was cancelled by user
+        await (prisma as any).schoolFeePaymentLink.update({
+          where: { id: schoolFeeLink.id },
+          data: {
+            notes: `${schoolFeeLink.notes || ""} [M-Pesa STK ${CheckoutRequestID} FAILED: Code ${ResultCode} - ${ResultDesc}]`.trim(),
+          },
+        });
+
+        return {
+          success: false,
+          message: `School fee M-Pesa payment failed: ${ResultDesc || "Rejected or cancelled"}`,
+          studentFeeRecordId: feeRecord.id,
+        };
+      }
     }
   }
 

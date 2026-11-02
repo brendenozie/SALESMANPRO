@@ -18,6 +18,7 @@ import {
   PrinterIcon,
   ExclamationCircleIcon,
   DocumentArrowDownIcon,
+  ArrowsRightLeftIcon,
 } from "@heroicons/react/24/outline";
 
 import { Bar, Pie } from "react-chartjs-2";
@@ -276,6 +277,35 @@ const FeesClient = ({
   const downloadReceipt = (paymentId: string) => {
     if (previewDocument) return;
     window.open(`${apiBaseUrl}/admin/fees/receipt/${paymentId}`, "_blank");
+  };
+
+  const [isSyncingAncillary, setIsSyncingAncillary] = useState(false);
+
+  const handleSyncAncillary = async () => {
+    setIsSyncingAncillary(true);
+    const toastId = toast.loading("Scanning active transport, hostel and library dues...");
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/school-finance/sync-ancillary`, {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({}),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(
+          `Ancillary dues synchronized! ${data.stats?.syncedStudents || 0} students updated (+KES ${(data.stats?.totalAdditions || 0).toLocaleString()})`,
+          { id: toastId }
+        );
+        await refresh();
+      } else {
+        toast.error(data.message || "Failed to synchronize ancillary dues", { id: toastId });
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Error synchronizing ancillary dues", { id: toastId });
+    } finally {
+      setIsSyncingAncillary(false);
+    }
   };
 
   return (
@@ -545,7 +575,8 @@ const FeesClient = ({
                       filteredRecords.map((record: any) => (
                         <FeeRecordRow 
                           key={record.id} 
-                          record={record} 
+                          record={record}
+                          schoolSlug={schoolSlug} 
                           onLogPayment={() => setLoggingPaymentRecord(record)} 
                           onEditRecord={() => setEditingRecord(record)} 
                           onDeleteRecord={() => {}} 

@@ -1,168 +1,288 @@
-"use client";
+import React from "react";
+import { Metadata } from "next";
+import prisma from "@/server/db/prismadb";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/lib/auth";
+import { StudentPortalClient, StudentPortalData } from "./StudentPortalClient";
+import { HiAcademicCap, HiBuildingOffice2, HiIdentification } from "react-icons/hi2";
 
-import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import {
-  HomeIcon,
-  BookOpenIcon,
-  CogIcon,
-  BellIcon,
-  MoonIcon,
-  SunIcon,
-  UserCircleIcon,
-  ClipboardDocumentIcon,
-  XMarkIcon,
-  Bars3BottomLeftIcon,
-} from "@heroicons/react/24/outline";
-import dynamic from "next/dynamic";
+interface PageProps {
+  params: Promise<{ slug: string }> | { slug: string };
+  searchParams: Promise<{ admissionNumber?: string; loginCode?: string }> | { admissionNumber?: string; loginCode?: string };
+}
 
-// Import ApexCharts only on client-side (disable SSR)
-const ApexCharts = dynamic(() => import("react-apexcharts"), { ssr: false });
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const resolvedParams = await Promise.resolve(params);
+  const slug = resolvedParams.slug;
 
-export default function StudentDashboard() {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const company = await prisma.company.findUnique({
+    where: { slug },
+    select: { name: true, logoUrl: true },
+  });
 
-  const gpaChartOptions = {
-    chart: { type: "line" as "line" },
-    series: [{ name: "GPA", data: [3.2, 3.4, 3.5, 3.7, 3.9, 4.0] }],
-    xaxis: {
-      categories: ["Sem 1", "Sem 2", "Sem 3", "Sem 4", "Sem 5", "Sem 6"],
-    },
+  const schoolName = company?.name || "School";
+  return {
+    title: `Student Portal | ${schoolName}`,
+    description: `Official Student Learning Portal for ${schoolName}. Check assignments, attendance, and term results.`,
   };
+}
 
-  const [chartOptions, setChartOptions] = useState<ApexCharts.ApexOptions>();
+export default async function SchoolStudentPortalPage({ params, searchParams }: PageProps) {
+  const resolvedParams = await Promise.resolve(params);
+  const resolvedSearchParams = await Promise.resolve(searchParams);
+  const slug = resolvedParams.slug;
 
-  useEffect(() => {
-    setChartOptions({
-      chart: { type: "line" as "line" },
-      series: [{ name: "GPA", data: [3.2, 3.4, 3.5, 3.7, 3.9, 4.0] }],
-      xaxis: {
-        categories: ["Sem 1", "Sem 2", "Sem 3", "Sem 4", "Sem 5", "Sem 6"],
-      },
-    });
-  }, []);
+  if (!slug) {
+    return <div className="p-8 text-center text-white">School not specified.</div>;
+  }
 
-  return (
-    <div className={`${darkMode ? "dark" : ""}`}>
-      <div className="flex min-h-screen bg-gradient-to-br from-blue-50 to-blue-100 dark:from-gray-900 dark:to-black transition-all duration-500">
-        {isSidebarOpen && (
-          <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-md z-10 lg:hidden"
-            onClick={() => setIsSidebarOpen(false)}
-          />
-        )}
+  // 1. Resolve School
+  const company = await prisma.company.findUnique({
+    where: { slug },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+      logoUrl: true,
+      contactPhone: true,
+      contactEmail: true,
+      currency: true,
+      address: true,
+    },
+  });
 
-        <div className="hidden lg:flex w-64 bg-white dark:bg-gray-900 shadow-xl z-20 flex-col p-4">
-          <div className="flex justify-between items-center mb-8">
-            <h2 className="text-2xl font-extrabold text-gray-900 dark:text-white">
-              🎓 Student Portal
-            </h2>
-            <button
-              className="lg:hidden text-gray-600 dark:text-white"
-              onClick={() => setIsSidebarOpen(false)}
-            >
-              <XMarkIcon className="w-6 h-6" />
-            </button>
-          </div>
-          <nav className="space-y-4">
-            {[
-              { name: "Dashboard", icon: HomeIcon },
-              { name: "Units", icon: BookOpenIcon },
-              { name: "Attendance", icon: ClipboardDocumentIcon },
-              { name: "Settings", icon: CogIcon },
-            ].map(({ name, icon: Icon }) => (
-              <motion.a
-                key={name}
-                href={`/student/${name.toLowerCase()}`}
-                whileHover={{ scale: 1.05 }}
-                whileTap={{ scale: 0.95 }}
-                className="flex items-center gap-3 px-5 py-4 rounded-xl text-gray-700 dark:text-gray-300 bg-white/60 dark:bg-gray-800/60 hover:bg-indigo-500 hover:text-white transition-all shadow-md"
-              >
-                <Icon className="w-5 h-5" />
-                {name}
-              </motion.a>
-            ))}
-          </nav>
-        </div>
-
-        <div className="flex-1 flex flex-col">
-          <header className="flex justify-between items-center p-6 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md shadow-lg ">
-            <button
-              className="lg:hidden text-gray-600 dark:text-white"
-              onClick={() => setIsSidebarOpen(true)}
-            >
-              <Bars3BottomLeftIcon className="w-6 h-6" />
-            </button>
-            <h1 className="text-xl font-semibold text-gray-800 dark:text-white">
-              Welcome Back 👋
-            </h1>
-            <div className="flex items-center gap-4">
-              <button
-                className="text-gray-600 dark:text-white hover:text-indigo-500 transition"
-                onClick={() => setDarkMode(!darkMode)}
-              >
-                {darkMode ? (
-                  <SunIcon className="w-6 h-6" />
-                ) : (
-                  <MoonIcon className="w-6 h-6" />
-                )}
-              </button>
-              <motion.button
-                whileTap={{ scale: 0.8 }}
-                className="relative text-gray-600 dark:text-white hover:text-indigo-500 transition"
-              >
-                <BellIcon className="w-6 h-6" />
-                <span className="absolute top-0 right-0 w-3 h-3 bg-red-500 rounded-full animate-pulse" />
-              </motion.button>
-              <button className="text-gray-600 dark:text-white hover:text-indigo-500 transition">
-                <UserCircleIcon className="w-6 h-6" />
-              </button>
-            </div>
-          </header>
-
-          <main className="p-8">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              {[
-                { label: "Total Units", value: 5 },
-                { label: "Attendance", value: "92%" },
-                { label: "Pending Assignments", value: 3 },
-                { label: "GPA", value: "3.8" },
-                { label: "Tuition Balance", value: "1,200" },
-                { label: "Next Class", value: "DIT 504 - TUITION Blk 1 - RM1 - 10:00 AM" },
-              ].map(({ label, value }, i) => (
-                <motion.div
-                  key={i}
-                  whileHover={{ scale: 1.05, y: -5 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="bg-white/80 dark:bg-gray-900/80 backdrop-blur-md shadow-2xl rounded-2xl p-6 transition-all"
-                >
-                  <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-2">
-                    {label}
-                  </h3>
-                  <p className="text-3xl font-extrabold text-gray-900 dark:text-white">
-                    {value}
-                  </p>
-                </motion.div>
-              ))}
-            </div>
-            {/* GPA Chart */}
-            <div className="p-6 bg-white dark:bg-gray-900 shadow-md rounded-xl mt-8">
-              <h3 className="text-lg font-semibold mb-3">GPA Progress</h3>
-              {chartOptions && (
-                <ApexCharts
-                  options={chartOptions}
-                  series={chartOptions.series}
-                  type="line"
-                  height={250}
-                />
-              )}
-
-              {/* <ApexCharts options={gpaChartOptions} series={gpaChartOptions.series} type="line" height={250} /> */}
-            </div>
-          </main>
+  if (!company) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center space-y-4">
+          <HiBuildingOffice2 className="w-12 h-12 text-slate-500 mx-auto" />
+          <h1 className="text-xl font-bold text-white">School Not Found</h1>
+          <p className="text-xs text-slate-400">
+            The school specified at this address could not be located.
+          </p>
         </div>
       </div>
-    </div>
-  );
+    );
+  }
+
+  // 2. Resolve Student Identity
+  const session = await getServerSession(authOptions);
+  const queryAdmissionNo = resolvedSearchParams?.admissionNumber;
+  const queryLoginCode = resolvedSearchParams?.loginCode;
+
+  let student = null;
+
+  if (session?.user?.id) {
+    student = await prisma.student.findFirst({
+      where: {
+        userId: session.user.id,
+        companyId: company.id,
+      },
+    });
+  }
+
+  if (!student && queryAdmissionNo && queryLoginCode) {
+    student = await prisma.student.findFirst({
+      where: {
+        admissionNumber: queryAdmissionNo.trim(),
+        loginCode: queryLoginCode.trim(),
+        companyId: company.id,
+      },
+    });
+  }
+
+  // If not authenticated, render Student Login Card
+  if (!student) {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-100 flex items-center justify-center p-4">
+        <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 shadow-2xl space-y-6 text-center">
+          <div className="w-16 h-16 bg-indigo-500/10 text-indigo-400 rounded-2xl flex items-center justify-center mx-auto border border-indigo-500/20">
+            <HiAcademicCap className="w-8 h-8" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold text-white tracking-tight">{company.name}</h1>
+            <p className="text-xs text-slate-400 mt-1">Student Learning Portal Access</p>
+          </div>
+
+          <form method="GET" action={`/school/${slug}/student`} className="space-y-4 text-left">
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Admission Number
+              </label>
+              <input
+                type="text"
+                name="admissionNumber"
+                placeholder="e.g. ADM1042"
+                className="w-full bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition font-mono uppercase"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                Student Login PIN / Code
+              </label>
+              <input
+                type="password"
+                name="loginCode"
+                placeholder="6-digit student code"
+                className="w-full bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 transition font-mono"
+                required
+              />
+              <p className="text-[11px] text-slate-500 mt-1">
+                Your admission number and login code are provided on your school admission letter or ID card.
+              </p>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition shadow-lg shadow-indigo-900/30 flex items-center justify-center gap-2"
+            >
+              <HiIdentification className="w-4 h-4" />
+              Sign In to Student Portal
+            </button>
+          </form>
+
+          <div className="pt-4 border-t border-slate-800/80 text-[11px] text-slate-500">
+            Secured by SalesmanPro School Operating System
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. Fetch comprehensive student data
+  const [attendanceRecords, grades, enrolledCourses, feeRecords] = await Promise.all([
+    prisma.attendanceRecord.findMany({
+      where: { studentId: student.id },
+      orderBy: { date: "desc" },
+      take: 30,
+    }),
+    prisma.grade.findMany({
+      where: { studentId: student.id },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      include: {
+        course: { select: { title: true, code: true } },
+      },
+    }),
+    prisma.courseEnrollment.findMany({
+      where: { studentId: student.id },
+      include: {
+        course: {
+          select: {
+            id: true,
+            title: true,
+            code: true,
+            description: true,
+            assignments: {
+              take: 5,
+              orderBy: { id: "desc" },
+            },
+          },
+        },
+      },
+    }),
+    prisma.studentFeeRecord.findMany({
+      where: { studentId: student.id },
+      orderBy: { id: "desc" },
+      take: 1,
+    }),
+  ]);
+
+  // Attendance metrics
+  const totalDays = attendanceRecords.length;
+  const presentDays = attendanceRecords.filter((r) => r.status === "PRESENT").length;
+  const attendanceRate = totalDays > 0 ? Math.round((presentDays / totalDays) * 100) : 100;
+
+  // Fee clearance
+  const currentFee = feeRecords[0] || null;
+  let feeClearance = {
+    isCleared: true,
+    balance: 0,
+    status: "Cleared",
+  };
+
+  if (currentFee) {
+    const applied = (currentFee.appliedFeeItems as any[]) || [];
+    const totalDue = applied.reduce(
+      (sum, item) => sum + (Number(item.amount) || 0),
+      0,
+    );
+    const paid = currentFee.amountPaid || 0;
+    const balance = Math.max(0, totalDue - paid);
+
+    feeClearance = {
+      isCleared: balance <= 0,
+      balance,
+      status: balance <= 0 ? "Fully Cleared" : "Balance Outstanding",
+    };
+  }
+
+  // Format grades with CBC ratings
+  const formattedGrades = grades.map((g) => {
+    const numeric = typeof g.score === "number" ? g.score : null;
+    let cbcRating = g.gradeValue || "ME";
+    if (numeric !== null && !["EE", "ME", "AE", "BE"].includes(g.gradeValue || "")) {
+      if (numeric >= 80) cbcRating = "EE";
+      else if (numeric >= 65) cbcRating = "ME";
+      else if (numeric >= 50) cbcRating = "AE";
+      else cbcRating = "BE";
+    }
+
+    return {
+      id: g.id,
+      subject: g.course?.title || g.comments || "Learning Area",
+      score: numeric,
+      letterGrade: g.gradeValue || (numeric !== null ? `${numeric}%` : "Satisfactory"),
+      cbcRating,
+      date: g.createdAt,
+    };
+  });
+
+  const portalData: StudentPortalData = {
+    school: {
+      id: company.id,
+      name: company.name,
+      slug: company.slug,
+      logoUrl: company.logoUrl,
+      contactPhone: company.contactPhone,
+      contactEmail: company.contactEmail,
+      currency: company.currency,
+      address: company.address,
+      logo: company.logoUrl,
+      phone: company.contactPhone,
+      email: company.contactEmail,
+    },
+    student: {
+      id: student.id,
+      name: `${student.firstName} ${student.lastName}`.trim(),
+      firstName: student.firstName,
+      lastName: student.lastName,
+      admissionNumber: student.admissionNumber,
+      currentClass: student.currentClass || "Grade 4",
+      academicLevel: student.academicLevel,
+      loginCode: student.loginCode,
+    },
+    attendance: {
+      rate: attendanceRate,
+      totalDays,
+      presentDays,
+      recent: attendanceRecords.slice(0, 10).map((r) => ({
+        id: r.id,
+        date: r.date.toISOString().split("T")[0],
+        status: r.status,
+      })),
+    },
+    feeClearance,
+    grades: formattedGrades,
+    courses: enrolledCourses.map((ec) => ({
+      id: ec.course.id,
+      title: ec.course.title,
+      code: ec.course.code,
+      assignments: ec.course.assignments || [],
+    })),
+  };
+
+  return <StudentPortalClient initialData={portalData} />;
 }

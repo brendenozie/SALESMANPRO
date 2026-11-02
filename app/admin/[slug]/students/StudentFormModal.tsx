@@ -225,10 +225,10 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
                 <input name="lastName" value={formData.lastName} onChange={handleChange} required className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" />
               </div>
               <div className="md:col-span-2">
-                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Email Address *</label>
+                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Email Address <span className="text-gray-400 font-normal lowercase">(optional for primary/CBC learners)</span></label>
                 <div className="relative">
                   <EnvelopeIcon className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
-                  <input type="email" name="email" value={formData.email} onChange={handleChange} required className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" />
+                  <input type="email" name="email" value={formData.email} onChange={handleChange} className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="student@example.com (optional)" />
                 </div>
               </div>
               <div className="md:col-span-2">

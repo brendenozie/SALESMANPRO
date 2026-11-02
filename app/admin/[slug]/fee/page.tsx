@@ -1,17 +1,17 @@
 import React from "react";
 import FeesClient from "./FeesClient";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 
 export default async function FeesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const session = await getAuthSession();
 
-  // Safely resolve the exact same identifier used in AdminStoreLayout
-  const identifier = slug || session?.user?.id || '';
+  // Safely resolve identifier
+  const identifier = slug || session?.user?.id || "";
 
-  // Retrieve the memoized company data
+  // Retrieve company data
   const company = await findCompanyCached(identifier, "page");
 
   if (!company) {
@@ -26,36 +26,57 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
         where: { student: { companyId } },
         include: {
           student: {
-            include: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              admissionNumber: true,
+              currentClass: true,
               academicLevel: true,
-              classroom: true,
+              phone: true,
+              contactEmail: true,
+              contactPhone: true,
+              user: {
+                select: {
+                  name: true,
+                  email: true,
+                },
+              },
             },
           },
-          academicYear: true,
-          academicTerm: true,
         },
-        orderBy: { createdAt: "desc" },
-      }).catch(() => []),
+      }),
       prisma.student.findMany({
         where: { companyId },
-        include: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          admissionNumber: true,
+          currentClass: true,
           academicLevel: true,
-          classroom: true,
+          phone: true,
+          user: {
+            select: {
+              name: true,
+              email: true,
+            },
+          },
         },
         orderBy: { firstName: "asc" },
-      }).catch(() => []),
+      }),
       prisma.feeItem.findMany({
         where: { companyId },
         orderBy: { name: "asc" },
-      }).catch(() => []),
+      }),
       prisma.academicLevel.findMany({
         where: { companyId },
-        orderBy: { order: "asc" },
-      }).catch(() => []),
+        orderBy: { sortOrder: "asc" },
+      }),
       prisma.classroom.findMany({
         where: { companyId },
         orderBy: { name: "asc" },
-      }).catch(() => []),
+      }),
     ]);
 
   return (

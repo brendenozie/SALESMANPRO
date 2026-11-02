@@ -3,12 +3,46 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheGet, cacheSet } from "@/lib/cache";
 
-const getHandler = async (request: Request) => {
+const getHandler = async (request: Request, context: any) => {
+  const sessionUser = context?.user;
+  if (!sessionUser) {
+    return formatResponse(false, null, "Unauthorized: Valid session required", 401);
+  }
+
   const { searchParams } = new URL(request.url);
-  const studentId = searchParams.get("studentId"); // This is the Student.userId or Student.id
+  const studentId = searchParams.get("studentId");
 
   if (!studentId) {
     return formatResponse(false, null, "Missing studentId", 400);
+  }
+
+  // Security: If caller is a PARENT, verify this student belongs to the parent
+  if (sessionUser.role === "PARENT") {
+    const parentProfile = await prisma.parent.findUnique({
+      where: { userId: sessionUser.id },
+      select: { id: true },
+    });
+
+    if (!parentProfile) {
+      return formatResponse(false, null, "Parent profile not found", 404);
+    }
+
+    const isChild = await prisma.student.findFirst({
+      where: {
+        OR: [{ id: studentId }, { userId: studentId }],
+        parentId: parentProfile.id,
+      },
+      select: { id: true },
+    });
+
+    if (!isChild) {
+      return formatResponse(
+        false,
+        null,
+        "Forbidden: You are not authorized to view this student's records",
+        403,
+      );
+    }
   }
 
   const cacheKey = `parent:studentClasses:${studentId}`;
@@ -32,6 +66,7 @@ const getHandler = async (request: Request) => {
         companyId: true,
         firstName: true,
         lastName: true,
+        currentClass: true,
         StudentAcademicLevel: {
           orderBy: { assignedAt: "desc" },
           take: 1,
@@ -47,109 +82,51 @@ const getHandler = async (request: Request) => {
 
     const activeLevel = student?.StudentAcademicLevel[0];
 
-    if (!student || !activeLevel || !student.companyId) {
-      return formatResponse(false, null, "Student or active academic level not found", 404);
+    if (!student || !student.companyId) {
+      return formatResponse(false, null, "Student not found", 404);
     }
 
-    const { academicLevelId, classRoomId } = activeLevel;
+    const academicLevelId = activeLevel?.academicLevelId;
 
-    // 2. Fetch Courses mapped to this Academic Level
+    // 2. Fetch Courses mapped to this Academic Level or Student
     const courses = await prisma.course.findMany({
       where: {
         companyId: student.companyId,
-        academicLevels: {
-          some: { academicLevelId: academicLevelId }
-        }
+        ...(academicLevelId ? {
+          academicLevels: {
+            some: {
+              academicLevelId: academicLevelId
+            }
+          }
+        } : {}),
       },
       include: {
-        // Fetch the specific schedule for this child's classroom
-        classSchedules: {
-          where: { classroomId: classRoomId },
+        CourseEducatorAssignment: {
           include: {
-            educator: { include: { user: { select: { name: true } } } },
-          },
-          orderBy: [
-            { dayOfWeek: "asc" },
-            { startTime: "asc" }
-          ]
+            educator: {
+              select: {
+                id: true,
+                specialty: true,
+                user: { select: { name: true, email: true, image: true } }
+              }
+            }
+          }
         },
-        // Fetch upcoming tasks specific to this class or the whole grade
         assignments: {
-          where: {
-            status: "Published",
-            dueDate: { gte: new Date() },
-            OR: [
-              { classroomId: classRoomId },
-              { classroomId: null }
-            ]
-          },
+          where: { status: "Published" },
           orderBy: { dueDate: "asc" }
-        },
-        // Fetch the latest grade for this specific student in this course
-        grades: {
-          where: { studentId: student.id },
-          orderBy: { createdAt: "desc" },
-          take: 1
         }
       }
     });
 
-    // 3. Transform the data for the UI
-    const studentEnrolledClasses = courses.map((course) => {
-      const recentGrade = course.grades[0];
-      
-      // Format Schedule: "Mon 08:00 AM, Wed 10:00 AM"
-      const formattedSchedule = course.classSchedules.length > 0
-        ? course.classSchedules.map(s => {
-            const time = new Date(s.startTime).toLocaleTimeString('en-US', { 
-              hour: '2-digit', 
-              minute: '2-digit', 
-              hour12: true 
-            });
-            return `${s.dayOfWeek.slice(0, 3)} ${time}`;
-          }).join(", ")
-        : "TBA";
-
-      // Identify the primary teacher from the schedule
-      const teacherName = course.classSchedules[0]?.educator?.user?.name || "TBA";
-
-      return {
-        id: course.id,
-        name: course.title,
-        teacher: teacherName,
-        schedule: formattedSchedule, 
-        room: activeLevel.classRoom?.name || "General",
-        currentGrade: recentGrade ? `${recentGrade.gradeValue}%` : "N/A",
-        upcomingAssignmentsCount: course.assignments.length,
-        nextAssignmentDue: course.assignments[0] 
-          ? new Date(course.assignments[0].dueDate).toLocaleDateString('en-US', { 
-              month: 'short', 
-              day: 'numeric' 
-            }) 
-          : "None"
-      };
-    });
-
     try {
-      await cacheSet(cacheKey, {
-        studentName: `${student.firstName} ${student.lastName}`,
-        studentGradeLevel: `${activeLevel.academicLevel?.name} - ${activeLevel.classRoom?.name || ""}`.trim(),
-        enrolledClasses: studentEnrolledClasses,
-      }, 60);
-    } catch (e) {
-      console.error("Failed to cache student classes data:", e);
-    }
+      await cacheSet(cacheKey, courses, 60);
+    } catch (e) {}
 
-    return formatResponse(true, {
-      studentName: `${student.firstName} ${student.lastName}`,
-      studentGradeLevel: `${activeLevel.academicLevel?.name} - ${activeLevel.classRoom?.name || ""}`.trim(),
-      enrolledClasses: studentEnrolledClasses,
-    });
-
+    return formatResponse(true, courses);
   } catch (error) {
-    console.error("Fetch Student Classes API Error:", error);
     return formatResponse(false, null, "Internal Server Error", 500);
   }
 };
 
-export const GET = withApiHandler(getHandler);
+export const GET = withApiHandler(getHandler, { requireAuth: true });

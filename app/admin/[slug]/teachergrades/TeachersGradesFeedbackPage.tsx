@@ -1,334 +1,494 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from "react";
+import toast, { Toaster } from "react-hot-toast";
 import {
-  CalendarDaysIcon, // For date
-  ClipboardDocumentCheckIcon, // For grading page
-  ChartBarIcon, // For grades
-  PencilIcon, // For edit/input
-  CheckCircleIcon, // For graded status
-  ExclamationCircleIcon, // For pending
-  UsersIcon, // For student count
-  AcademicCapIcon, // For class/subject
-  PaperAirplaneIcon, // For publish
-   // For save draft (might need to define as it's not in outline by default)
-} from '@heroicons/react/24/outline'; // Check if SaveIcon exists or use something else
+  AcademicCapIcon,
+  BookOpenIcon,
+  ChartBarIcon,
+  CheckCircleIcon,
+  ClipboardDocumentCheckIcon,
+  PencilIcon,
+  UsersIcon,
+  PaperAirplaneIcon,
+  ArrowPathIcon,
+  SparklesIcon,
+} from "@heroicons/react/24/outline";
 
-// Custom icon for Save if needed, or use a combination like DiskIcon + ArrowDownOnSquareIcon
-// For now, let's assume it's available or we'll use a text label for 'Save Draft' button.
+interface CourseItem {
+  id: string;
+  title: string;
+  code?: string | null;
+}
 
-// Sample Data
-const sampleAssignments = [
-  {
-    id: 'A001',
-    name: 'Algebra Homework Set 2',
-    classId: 'CL103',
-    className: 'Grade 9 Algebra',
-    dueDate: '2025-07-01',
-    totalPoints: 20,
-  },
-  {
-    id: 'A002',
-    name: 'Literary Analysis Essay Draft',
-    classId: 'CL102',
-    className: 'Grade 8 English Language',
-    dueDate: '2025-07-05',
-    totalPoints: 50,
-  },
-  {
-    id: 'A003',
-    name: 'Geometry Midterm Review',
-    classId: 'CL104',
-    className: 'Grade 10 Geometry',
-    dueDate: '2025-06-25',
-    totalPoints: 0,
-  },
-];
-
-type Student = {
+interface ClassroomItem {
   id: string;
   name: string;
-  status: string;
-  grade: number | null;
+}
+
+interface AssessmentItem {
+  id: string;
+  name: string;
+  type: "ASSIGNMENT" | "EXAM";
+  maxScore: number;
+}
+
+interface StudentGradeRow {
+  id: string;
+  name: string;
+  admissionNumber: string;
+  currentClass: string;
+  score: number | null;
+  letterGrade: string | null;
   feedback: string;
-};
+  gradeId?: string | null;
+}
 
-type AssignmentId = 'A001' | 'A002' | 'A003';
+interface TeachersGradesFeedbackPageProps {
+  companyId: string;
+  schoolSlug: string;
+  companyName: string;
+  teacherName: string;
+}
 
-const sampleStudentsForAssignment: Record<AssignmentId, Student[]> = {
-  'A001': [ // Students for Algebra Homework Set 2 (CL103)
-    { id: 'S003', name: 'Sarah Kimani', status: 'Submitted', grade: null, feedback: '' },
-    { id: 'S016', name: 'Quentin Onyango', status: 'Submitted', grade: null, feedback: '' },
-    { id: 'S017', name: 'Rachael Moraa', status: 'Not Submitted', grade: null, feedback: '' },
-    { id: 'S018', name: 'Steve Mwangangi', status: 'Submitted', grade: 18, feedback: 'Well done! Clear steps.' },
-    { id: 'S019', name: 'Tina Nyokabi', status: 'Submitted', grade: null, feedback: '' },
-  ],
-  'A002': [ // Students for Literary Analysis Essay Draft (CL102)
-    { id: 'S002', name: 'Kevin Otieno', status: 'Submitted', grade: null, feedback: '' },
-    { id: 'S004', name: 'Michael Njoroge', status: 'Not Submitted', grade: null, feedback: '' },
-    { id: 'S014', name: 'Naomi Chebet', status: 'Submitted', grade: null, feedback: '' },
-    { id: 'S015', name: 'Paul Omondi', status: 'Submitted', grade: 45, feedback: 'Good ideas, but check grammar.' },
-  ],
-  'A003': [],
-};
+export default function TeachersGradesFeedbackPage({
+  companyId,
+  schoolSlug,
+  companyName,
+  teacherName,
+}: TeachersGradesFeedbackPageProps) {
+  const [courses, setCourses] = useState<CourseItem[]>([]);
+  const [classrooms, setClassrooms] = useState<ClassroomItem[]>([]);
+  const [assessments, setAssessments] = useState<AssessmentItem[]>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState<string>("");
+  const [selectedClassId, setSelectedClassId] = useState<string>("All");
+  const [selectedAssessmentId, setSelectedAssessmentId] = useState<string>("");
 
+  const [students, setStudents] = useState<StudentGradeRow[]>([]);
+  const [marksheetState, setMarksheetState] = useState<
+    Record<string, { score: string; feedback: string }>
+  >({});
 
-export default function TeachersGradesFeedbackPage() {
-  const [selectedAssignmentId, setSelectedAssignmentId] = useState(sampleAssignments[0].id); // Default to first assignment
-  const [studentsWithGrades, setStudentsWithGrades] = useState<Student[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [isPublishing, setIsPublishing] = useState(false);
 
-  const teacherName = "Mr. John Doe"; // Placeholder for logged-in teacher's name
-  const today = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  });
+  // Fetch live gradebook data
+  const fetchGradebook = useCallback(async () => {
+    if (!companyId) return;
+    setIsLoading(true);
 
-  const currentAssignment = sampleAssignments.find(a => a.id === selectedAssignmentId);
+    try {
+      const url = `/api/admin/grades?companyId=${encodeURIComponent(
+        companyId,
+      )}${
+        selectedCourseId ? `&courseId=${encodeURIComponent(selectedCourseId)}` : ""
+      }${
+        selectedClassId && selectedClassId !== "All"
+          ? `&classroomId=${encodeURIComponent(selectedClassId)}`
+          : ""
+      }${
+        selectedAssessmentId
+          ? `&assessmentId=${encodeURIComponent(selectedAssessmentId)}`
+          : ""
+      }`;
+
+      const res = await fetch(url);
+      const result = await res.json();
+
+      if (result.success && result.data) {
+        const data = result.data;
+        setCourses(data.courses || []);
+        setClassrooms(data.classrooms || []);
+        setAssessments(data.assessments || []);
+
+        // Set default course and assessment if not yet set
+        if (!selectedCourseId && data.courses?.length > 0) {
+          setSelectedCourseId(data.courses[0].id);
+        }
+        if (!selectedAssessmentId && data.assessments?.length > 0) {
+          setSelectedAssessmentId(data.assessments[0].id);
+        }
+
+        const roster: StudentGradeRow[] = data.students || [];
+        setStudents(roster);
+
+        // Prepopulate marksheet inputs
+        const initialInputs: Record<string, { score: string; feedback: string }> = {};
+        roster.forEach((s) => {
+          initialInputs[s.id] = {
+            score: s.score !== null && s.score !== undefined ? String(s.score) : "",
+            feedback: s.feedback || "",
+          };
+        });
+        setMarksheetState(initialInputs);
+      } else {
+        toast.error(result.message || "Failed to load gradebook data.");
+      }
+    } catch (err: any) {
+      console.error("[TEACHER_GRADES_FETCH_ERROR]", err);
+      toast.error("Failed to load grades.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [companyId, selectedCourseId, selectedClassId, selectedAssessmentId]);
 
   useEffect(() => {
-    if (selectedAssignmentId) {
-      // Deep copy students data to allow local edits
-      setStudentsWithGrades(JSON.parse(JSON.stringify(sampleStudentsForAssignment[selectedAssignmentId as AssignmentId] || [])));
-    }
-  }, [selectedAssignmentId]);
+    fetchGradebook();
+  }, [fetchGradebook]);
 
-  const handleGradeChange = (studentId: string, value: string) => {
-    setStudentsWithGrades(prevStudents =>
-      prevStudents.map(student =>
-        student.id === studentId ? { ...student, grade: value === '' ? null : Number(value) } : student
-      )
-    );
+  // Handle score input change
+  const handleScoreChange = (studentId: string, value: string) => {
+    setMarksheetState((prev) => ({
+      ...prev,
+      [studentId]: {
+        ...(prev[studentId] || { feedback: "" }),
+        score: value,
+      },
+    }));
   };
 
+  // Handle feedback text change
   const handleFeedbackChange = (studentId: string, value: string) => {
-    setStudentsWithGrades(prevStudents =>
-      prevStudents.map(student =>
-        student.id === studentId ? { ...student, feedback: value } : student
-      )
-    );
+    setMarksheetState((prev) => ({
+      ...prev,
+      [studentId]: {
+        ...(prev[studentId] || { score: "" }),
+        feedback: value,
+      },
+    }));
   };
 
-  const calculateGradingProgress = () => {
-    if (studentsWithGrades.length === 0) return 0;
-    const gradedCount = studentsWithGrades.filter(s => s.grade !== null).length;
-    return (gradedCount / studentsWithGrades.length) * 100;
+  // Auto-compute letter descriptor for UI badge
+  const getScoreBadge = (scoreStr: string) => {
+    if (!scoreStr || scoreStr.trim() === "") return { label: "Pending", color: "bg-slate-800 text-slate-400" };
+    const num = parseFloat(scoreStr);
+    if (isNaN(num)) return { label: "Invalid", color: "bg-rose-900/50 text-rose-300" };
+    if (num >= 90) return { label: "A (Exceeding)", color: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" };
+    if (num >= 80) return { label: "B (Meeting)", color: "bg-teal-500/20 text-teal-300 border border-teal-500/40" };
+    if (num >= 70) return { label: "C (Approaching)", color: "bg-blue-500/20 text-blue-300 border border-blue-500/40" };
+    if (num >= 50) return { label: "D (Pass)", color: "bg-amber-500/20 text-amber-300 border border-amber-500/40" };
+    return { label: "E (Below)", color: "bg-rose-500/20 text-rose-300 border border-rose-500/40" };
   };
 
-  const calculateAverageScore = () => {
-    const gradedScores = studentsWithGrades
-      .filter(s => s.grade !== null)
-      .map(s => s.grade);
-    if (gradedScores.length === 0) return 'N/A';
-    const sum = gradedScores.reduce((acc: number, score) => acc + (score ?? 0), 0);
-    return gradedScores.length > 0 ? (sum / gradedScores.length).toFixed(1) : 'N/A';
-  };
+  // Real-time Marks Analytics
+  const stats = useMemo(() => {
+    let totalGraded = 0;
+    let totalScoreSum = 0;
 
-  const handleSaveDraft = () => {
-    setIsSaving(true);
-    // Simulate API call to save drafts
-    setTimeout(() => {
-      // console.log('Drafts saved:', studentsWithGrades);
-      alert('Grades and feedback saved as draft!');
-      setIsSaving(false);
-      // In a real app, you'd update your backend here.
-    }, 1500);
-  };
+    students.forEach((s) => {
+      const scoreVal = marksheetState[s.id]?.score;
+      if (scoreVal && scoreVal.trim() !== "") {
+        const num = parseFloat(scoreVal);
+        if (!isNaN(num)) {
+          totalGraded++;
+          totalScoreSum += num;
+        }
+      }
+    });
 
-  const handlePublishGrades = () => {
-    if (!confirm("Are you sure you want to publish these grades? Students and parents will be able to view them.")) {
-        return; // Use custom modal in real app
+    const average = totalGraded > 0 ? (totalScoreSum / totalGraded).toFixed(1) : "—";
+    const pending = Math.max(0, students.length - totalGraded);
+    const completionRate = students.length > 0 ? Math.round((totalGraded / students.length) * 100) : 0;
+
+    return { total: students.length, totalGraded, average, pending, completionRate };
+  }, [students, marksheetState]);
+
+  // Save all entered marks to the live database via POST /api/admin/grades
+  const handleSaveMarks = async () => {
+    if (!selectedCourseId) {
+      toast.error("Please select a course first.");
+      return;
     }
-    setIsPublishing(true);
-    // Simulate API call to publish grades
-    setTimeout(() => {
-      // console.log('Grades published:', studentsWithGrades);
-      alert('Grades and feedback published successfully!');
-      setIsPublishing(false);
-      // In a real app, update backend and potentially set status to 'Graded' for the assignment
-    }, 2000);
+
+    setIsSaving(true);
+    const toastId = toast.loading("Saving grades to database...");
+
+    try {
+      const recordsToSave = students
+        .map((s) => {
+          const entry = marksheetState[s.id];
+          if (!entry || entry.score === "" || isNaN(parseFloat(entry.score))) {
+            return null;
+          }
+          return {
+            studentId: s.id,
+            score: parseFloat(entry.score),
+            comments: entry.feedback || undefined,
+          };
+        })
+        .filter(Boolean);
+
+      if (recordsToSave.length === 0) {
+        toast.error("No valid scores entered to save.", { id: toastId });
+        setIsSaving(false);
+        return;
+      }
+
+      const activeAssessment = assessments.find((a) => a.id === selectedAssessmentId);
+
+      const res = await fetch("/api/admin/grades", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          courseId: selectedCourseId,
+          assessmentId: selectedAssessmentId || undefined,
+          assessmentType: activeAssessment?.type || "ASSIGNMENT",
+          records: recordsToSave,
+        }),
+      });
+
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || "Failed to save grades.");
+      }
+
+      toast.success(
+        `Successfully saved marks for ${recordsToSave.length} students!`,
+        { id: toastId },
+      );
+      await fetchGradebook();
+    } catch (err: any) {
+      console.error("[SAVE_GRADES_ERROR]", err);
+      toast.error(err.message || "Failed to save grades.", { id: toastId });
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  const selectedAssessment = assessments.find((a) => a.id === selectedAssessmentId);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-100 min-h-screen font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-900 text-slate-100 min-h-screen font-sans">
+      <Toaster position="top-right" />
+
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-800/40 p-6 rounded-3xl border border-slate-700/60 backdrop-blur-xl">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
-            Grades & Feedback
-            <span className="ml-2 text-indigo-600 text-base sm:text-xl">📊</span>
+          <div className="flex items-center gap-2 mb-1">
+            <span className="h-2 w-8 bg-indigo-500 rounded-full" />
+            <span className="text-indigo-400 text-xs font-bold uppercase tracking-widest">
+              Live Classroom Marksheet & Grading
+            </span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+            Academic <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400">Grades & Assessment</span>
           </h1>
-          <p className="text-sm text-gray-600 mt-1">Input and manage grades and feedback for assignments.</p>
+          <p className="text-xs sm:text-sm text-slate-400 mt-1">
+            {companyName} • Educator: <span className="font-semibold text-slate-200">{teacherName}</span>
+          </p>
         </div>
-        <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
-          <span>{today}</span>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={fetchGradebook}
+            disabled={isLoading}
+            className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold rounded-xl border border-slate-600 transition"
+          >
+            <ArrowPathIcon className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+          <button
+            onClick={handleSaveMarks}
+            disabled={isSaving}
+            className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-indigo-500 to-purple-500 hover:from-indigo-600 hover:to-purple-600 text-white font-bold text-sm rounded-xl shadow-lg shadow-indigo-500/20 transition disabled:opacity-50"
+          >
+            <PaperAirplaneIcon className="h-4 w-4" />
+            {isSaving ? "Saving..." : "Save All Marks"}
+          </button>
         </div>
       </div>
 
-      {/* Assignment Selector & Overview */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-          <div className="flex-grow">
-            <label htmlFor="assignment-select" className="block text-sm font-medium text-gray-700 mb-2">Select Assignment:</label>
-            <select
-              id="assignment-select"
-              value={selectedAssignmentId}
-              onChange={(e) => setSelectedAssignmentId(e.target.value)}
-              className="block w-full md:w-fit py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-            >
-              {sampleAssignments.map(assignment => (
-                <option key={assignment.id} value={assignment.id}>
-                  {assignment.name} ({assignment.className}) - Due {new Date(assignment.dueDate).toLocaleDateString()}
+      {/* Control Selector Bar: Course, Classroom, Assessment */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-800/60 p-4 rounded-2xl border border-slate-700">
+        <div>
+          <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+            <BookOpenIcon className="h-4 w-4 text-indigo-400" /> Learning Area / Course
+          </label>
+          <select
+            value={selectedCourseId}
+            onChange={(e) => setSelectedCourseId(e.target.value)}
+            className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+          >
+            {courses.length === 0 ? (
+              <option value="">No courses created</option>
+            ) : (
+              courses.map((course) => (
+                <option key={course.id} value={course.id}>
+                  {course.title} {course.code ? `(${course.code})` : ""}
                 </option>
-              ))}
-            </select>
-          </div>
-          {currentAssignment && (
-            <div className="flex flex-col sm:flex-row gap-4 mt-4 md:mt-0">
-              <div className="p-3 bg-blue-50 rounded-lg text-blue-800 flex items-center gap-2 text-sm font-medium">
-                <AcademicCapIcon className="h-5 w-5" /> {currentAssignment.className}
-              </div>
-              <div className="p-3 bg-indigo-50 rounded-lg text-indigo-800 flex items-center gap-2 text-sm font-medium">
-                <ChartBarIcon className="h-5 w-5" /> Max Points: {currentAssignment.totalPoints}
-              </div>
-            </div>
-          )}
+              ))
+            )}
+          </select>
         </div>
 
-        {currentAssignment && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 pt-4 border-t border-gray-100">
-            <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
-              <div className="p-2 bg-purple-100 rounded-full">
-                <UsersIcon className="h-6 w-6 text-purple-600" />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Total Students</p>
-                <h2 className="text-2xl font-bold text-gray-800">{studentsWithGrades.length}</h2>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
-              <div className="p-2 bg-yellow-100 rounded-full">
-                <ClipboardDocumentCheckIcon className="h-6 w-6 text-yellow-600" />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Grading Progress</p>
-                <h2 className="text-2xl font-bold text-gray-800">{calculateGradingProgress().toFixed(0)}%</h2>
-                <div className="w-full bg-gray-200 rounded-full h-1.5 mt-1">
-                  <div className="bg-yellow-500 h-1.5 rounded-full" style={{ width: `${calculateGradingProgress()}%` }}></div>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
-              <div className="p-2 bg-green-100 rounded-full">
-                <ChartBarIcon className="h-6 w-6 text-green-600" />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-gray-600">Average Score</p>
-                <h2 className="text-2xl font-bold text-gray-800">{calculateAverageScore()}</h2>
-                <p className="text-xs text-gray-500">out of {currentAssignment.totalPoints}</p>
-              </div>
-            </div>
-          </div>
-        )}
+        <div>
+          <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+            <UsersIcon className="h-4 w-4 text-emerald-400" /> Class / Roster
+          </label>
+          <select
+            value={selectedClassId}
+            onChange={(e) => setSelectedClassId(e.target.value)}
+            className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+          >
+            <option value="All">All Students in School</option>
+            {classrooms.map((cls) => (
+              <option key={cls.id} value={cls.id}>
+                {cls.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+            <ClipboardDocumentCheckIcon className="h-4 w-4 text-purple-400" /> Assessment / Task
+          </label>
+          <select
+            value={selectedAssessmentId}
+            onChange={(e) => setSelectedAssessmentId(e.target.value)}
+            className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+          >
+            {assessments.length === 0 ? (
+              <option value="">Standard Term Assessment</option>
+            ) : (
+              assessments.map((ass) => (
+                <option key={ass.id} value={ass.id}>
+                  [{ass.type}] {ass.name} (Max: {ass.maxScore})
+                </option>
+              ))
+            )}
+          </select>
+        </div>
       </div>
 
-      {/* Student Grading Table */}
-      {currentAssignment && (
-        <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
-          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-            <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-              <PencilIcon className="h-5 w-5 text-blue-500" /> Enter Grades & Feedback
-            </h3>
-            <div className="flex gap-3">
-              <button
-                onClick={handleSaveDraft}
-                disabled={isSaving || isPublishing}
-                className="flex items-center gap-2 px-4 py-2 bg-gray-200 text-gray-800 rounded-md shadow-sm
-                           hover:bg-gray-300 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-400
-                           disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isSaving ? 'Saving...' : 'Save Draft'}
-              </button>
-              <button
-                onClick={handlePublishGrades}
-                disabled={isSaving || isPublishing || studentsWithGrades.filter(s => s.status === 'Submitted' && s.grade === null).length > 0} // Disable if submitted are not all graded
-                className="flex items-center gap-2 px-4 py-2 bg-indigo-600 text-white rounded-md shadow-sm
-                           hover:bg-indigo-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500
-                           disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {isPublishing ? 'Publishing...' : 'Publish Grades'} <PaperAirplaneIcon className="h-4 w-4" />
-              </button>
-            </div>
+      {/* KPI Stats Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div className="bg-slate-800/40 p-4 rounded-2xl border border-slate-700 flex items-center gap-3">
+          <div className="p-3 bg-indigo-500/10 text-indigo-400 rounded-xl">
+            <UsersIcon className="h-6 w-6" />
           </div>
+          <div>
+            <p className="text-xs text-slate-400 uppercase font-semibold">Total Students</p>
+            <p className="text-2xl font-black text-white">{stats.total}</p>
+          </div>
+        </div>
 
+        <div className="bg-slate-800/40 p-4 rounded-2xl border border-slate-700 flex items-center gap-3">
+          <div className="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl">
+            <CheckCircleIcon className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-400 uppercase font-semibold">Graded Marks</p>
+            <p className="text-2xl font-black text-emerald-400">{stats.totalGraded}</p>
+          </div>
+        </div>
+
+        <div className="bg-slate-800/40 p-4 rounded-2xl border border-slate-700 flex items-center gap-3">
+          <div className="p-3 bg-purple-500/10 text-purple-400 rounded-xl">
+            <ChartBarIcon className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-400 uppercase font-semibold">Class Average</p>
+            <p className="text-2xl font-black text-purple-400">{stats.average}%</p>
+          </div>
+        </div>
+
+        <div className="bg-slate-800/40 p-4 rounded-2xl border border-slate-700 flex items-center gap-3">
+          <div className="p-3 bg-amber-500/10 text-amber-400 rounded-xl">
+            <PencilIcon className="h-6 w-6" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-400 uppercase font-semibold">Completion</p>
+            <p className="text-2xl font-black text-amber-400">{stats.completionRate}%</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Marksheet Table */}
+      <div className="bg-slate-800/40 rounded-3xl border border-slate-700 overflow-hidden shadow-2xl">
+        {isLoading ? (
+          <div className="p-12 text-center text-slate-400">
+            <ArrowPathIcon className="h-8 w-8 animate-spin mx-auto text-indigo-400 mb-2" />
+            <p className="text-sm font-semibold">Loading student marksheet from database...</p>
+          </div>
+        ) : students.length === 0 ? (
+          <div className="p-12 text-center text-slate-400">
+            <AcademicCapIcon className="h-10 w-10 mx-auto text-slate-600 mb-2" />
+            <p className="text-lg font-bold text-slate-300">No students found</p>
+            <p className="text-xs text-slate-500 mt-1">
+              Select another class or ensure students are assigned to this school.
+            </p>
+          </div>
+        ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
-                <tr>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student Name</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Submission Status</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Grade ({currentAssignment.totalPoints} pts)</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Feedback</th>
-                  <th scope="col" className="relative px-6 py-3">
-                    <span className="sr-only">Actions</span>
-                  </th>
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-800/80 border-b border-slate-700 text-slate-400 text-xs font-bold uppercase tracking-wider">
+                  <th className="py-4 px-6">#</th>
+                  <th className="py-4 px-6">Student Name</th>
+                  <th className="py-4 px-6">Adm No.</th>
+                  <th className="py-4 px-6">Class</th>
+                  <th className="py-4 px-6 w-32">Score ({selectedAssessment?.maxScore || 100})</th>
+                  <th className="py-4 px-6 text-center">Grade / Level</th>
+                  <th className="py-4 px-6">Teacher Comments / Feedback</th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {studentsWithGrades.length > 0 ? (
-                  studentsWithGrades.map((student) => (
-                    <tr key={student.id}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{student.name}</td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full
-                          ${student.status === 'Submitted' ? 'bg-blue-100 text-blue-800' :
-                            student.status === 'Not Submitted' ? 'bg-red-100 text-red-800' :
-                            'bg-yellow-100 text-yellow-800'}
-                        `}>
-                          {student.status}
-                        </span>
+              <tbody className="divide-y divide-slate-700/60 text-sm">
+                {students.map((student, idx) => {
+                  const currentScore = marksheetState[student.id]?.score || "";
+                  const badge = getScoreBadge(currentScore);
+
+                  return (
+                    <tr
+                      key={student.id}
+                      className="hover:bg-slate-800/50 transition-colors"
+                    >
+                      <td className="py-4 px-6 text-slate-500 font-mono text-xs">
+                        {idx + 1}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                      <td className="py-4 px-6 font-semibold text-white">
+                        {student.name}
+                      </td>
+                      <td className="py-4 px-6 text-slate-400 font-mono text-xs">
+                        {student.admissionNumber}
+                      </td>
+                      <td className="py-4 px-6 text-slate-300 text-xs">
+                        {student.currentClass}
+                      </td>
+                      <td className="py-4 px-6">
                         <input
                           type="number"
-                          value={student.grade === null ? '' : student.grade}
-                          onChange={(e) => handleGradeChange(student.id, e.target.value)}
-                          max={currentAssignment.totalPoints}
                           min="0"
-                          disabled={student.status === 'Not Submitted'} // Cannot grade if not submitted
-                          className="w-20 border border-gray-300 rounded-md shadow-sm p-1.5 text-center
-                                     focus:border-indigo-500 focus:ring-indigo-500 text-sm disabled:bg-gray-100"
+                          max={selectedAssessment?.maxScore || 100}
+                          placeholder="—"
+                          value={currentScore}
+                          onChange={(e) => handleScoreChange(student.id, e.target.value)}
+                          className="w-24 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-center font-bold text-white outline-none focus:ring-2 focus:ring-indigo-500"
                         />
                       </td>
-                      <td className="px-6 py-4 text-sm text-gray-500">
-                        <textarea
-                          value={student.feedback}
+                      <td className="py-4 px-6 text-center">
+                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${badge.color}`}>
+                          {badge.label}
+                        </span>
+                      </td>
+                      <td className="py-4 px-6">
+                        <input
+                          type="text"
+                          placeholder="Feedback or competency notes..."
+                          value={marksheetState[student.id]?.feedback || ""}
                           onChange={(e) => handleFeedbackChange(student.id, e.target.value)}
-                          rows={2}
-                          className="w-full border border-gray-300 rounded-md shadow-sm p-1.5 text-sm
-                                     focus:border-indigo-500 focus:ring-indigo-500 disabled:bg-gray-100"
-                          placeholder="Provide feedback..."
-                          disabled={student.status === 'Not Submitted'} // Cannot give feedback if not submitted
+                          className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-200 outline-none focus:border-indigo-500"
                         />
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        {/* Actions for individual students if needed, e.g., 'View Submission' */}
                       </td>
                     </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-gray-500">No students found for this assignment.</td>
-                  </tr>
-                )}
+                  );
+                })}
               </tbody>
             </table>
           </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

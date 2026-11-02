@@ -47,19 +47,26 @@ async function generateUniqueAdmissionNumber(tx: any): Promise<string> {
 // --- Helper: Format Student Response Payload ---
 const formatStudentResponse = (student: any) => ({
   id: student.id,
-  userId: student.userId,
+  userId: student.userId || null,
   loginCode: student.loginCode,
   firstName: student.firstName,
   lastName: student.lastName,
-  name: `${student.firstName} ${student.lastName}`,
-  email: student.user?.email,
-  profilePicture: student.profilePicture || student.user?.image,
-  phone: student.phone,
-  address: student.address,
+  name: `${student.firstName} ${student.lastName}`.trim(),
+  email: student.contactEmail || student.user?.email || null,
+  profilePicture: student.profilePicture || student.user?.image || null,
+  phone: student.phone || student.contactPhone || student.parent?.phone || null,
+  address: student.address || null,
   companyId: student.companyId,
   admissionNumber: student.admissionNumber,
-  parentId: student.parentId,
-  parentName: student.parent?.user?.name,
+  currentClass:
+    student.currentClass ||
+    student.StudentAcademicLevel?.[0]?.classRoom?.name ||
+    student.StudentAcademicLevel?.[0]?.academicLevel?.name ||
+    null,
+  parentId: student.parentId || null,
+  parentName: student.parent?.user?.name || null,
+  parentEmail: student.parent?.user?.email || null,
+  parentPhone: student.parent?.phone || null,
   academicRecords: (student.StudentAcademicLevel || []).map((sal: any) => ({
     academicLevelId: sal.academicLevel?.id || "",
     academicLevelName: sal.academicLevel?.name || "Unassigned",
@@ -69,7 +76,7 @@ const formatStudentResponse = (student: any) => ({
     term: sal.term,
     levelStatus: sal.levelStatus,
   })),
-  userRole: student.user?.role,
+  userRole: student.user?.role || ROLES.STUDENT,
   levelStatus: student.levelStatus,
   totalCourses: student._count?.enrolledCourses ?? 0,
   completedCourses: 0,
@@ -91,7 +98,7 @@ const studentIncludeConfig = {
     select: {
       id: true,
       phone: true,
-      user: { select: { id: true, name: true } },
+      user: { select: { id: true, name: true, email: true } },
     },
   },
   StudentAcademicLevel: {
@@ -167,60 +174,116 @@ async function handlePOST(request: Request) {
     year,
     term,
     phone,
+    parentId,
+    admissionNumber: customAdmissionNumber,
+    address,
+    bio,
+    profilePicture,
+    gender,
+    dateOfBirth,
   } = body;
 
-  // Early Validation
-  if (!email || !firstName || !lastName) {
+  // Validation: First name and last name are required. Email is optional (supporting primary/CBC learners).
+  if (!firstName || !lastName) {
     return formatResponse(
       false,
       null,
-      "Email, FirstName, and LastName are required.",
+      "FirstName and LastName are required.",
       400,
     );
   }
 
   // Atomic pipeline transaction
   const finalizedStudentData = await prisma.$transaction(async (tx) => {
-    // 1. Upsert User base account
-    const user = await tx.user.upsert({
-      where: { email },
-      update: { role: ROLES.STUDENT },
-      create: { email, name: `${firstName} ${lastName}`, role: ROLES.STUDENT },
-    });
+    let resolvedUserId: string | null = null;
+
+    // 1. If email is provided, create/upsert User account for older students
+    const trimmedEmail = email?.trim();
+    if (trimmedEmail && trimmedEmail.length > 0) {
+      const user = await tx.user.upsert({
+        where: { email: trimmedEmail },
+        update: { role: ROLES.STUDENT },
+        create: {
+          email: trimmedEmail,
+          name: `${firstName} ${lastName}`.trim(),
+          role: ROLES.STUDENT,
+        },
+      });
+      resolvedUserId = user.id;
+    }
 
     // 2. Safely resolve system codes using transactional context
     const loginCode = await generateUniqueLoginCode(tx);
-    const admissionNumber = await generateUniqueAdmissionNumber(tx);
+    const admissionNumber =
+      customAdmissionNumber?.trim() ||
+      (await generateUniqueAdmissionNumber(tx));
 
-    // 3. Save Student profile
+    // 3. Resolve parent phone as emergency fallback if student phone is empty
+    let studentPhone = phone?.trim() || null;
+    if (!studentPhone && parentId) {
+      const parentRecord = await tx.parent.findUnique({
+        where: { id: parentId },
+        select: { phone: true },
+      });
+      if (parentRecord?.phone) {
+        studentPhone = parentRecord.phone;
+      }
+    }
+
+    // 4. Resolve classroom name for currentClass
+    let currentClassName: string | null = null;
+    if (classRoomId) {
+      const room = await tx.classroom.findUnique({
+        where: { id: classRoomId },
+        select: { name: true },
+      });
+      if (room?.name) currentClassName = room.name;
+    } else if (academicLevelId) {
+      const lvl = await tx.academicLevel.findUnique({
+        where: { id: academicLevelId },
+        select: { name: true },
+      });
+      if (lvl?.name) currentClassName = lvl.name;
+    }
+
+    // 5. Save Student profile
     const newStudent = await tx.student.create({
       data: {
-        userId: user.id,
+        userId: resolvedUserId,
         loginCode,
         admissionNumber,
         companyId,
-        firstName,
-        lastName,
-        phone,
-        levelStatus: levelStatus as StudentLevelStatus,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        phone: studentPhone,
+        contactEmail: trimmedEmail || null,
+        contactPhone: studentPhone,
+        parentId: parentId || null,
+        currentClass: currentClassName,
+        gender: gender || null,
+        dateOfBirth: dateOfBirth || null,
+        address: address?.trim() || null,
+        bio: bio?.trim() || null,
+        profilePicture: profilePicture || null,
+        levelStatus: (levelStatus as StudentLevelStatus) || StudentLevelStatus.FRESHMAN,
       },
     });
 
-    // 4. Save Academic track record if provided
+    // 6. Save Academic track record if provided
     if (academicLevelId) {
       await tx.studentAcademicLevel.create({
         data: {
           studentId: newStudent.id,
           academicLevelId,
-          classRoomId,
-          year,
-          term,
-          levelStatus: levelStatus as StudentLevelStatus,
+          classRoomId: classRoomId || null,
+          year: year || new Date().getFullYear().toString(),
+          term: term || "Term 1",
+          levelStatus: (levelStatus as StudentLevelStatus) || StudentLevelStatus.FRESHMAN,
         },
       });
     }
 
-    // 5. Query fully populated model matching the structure expected by GET
+    // 7. Query fully populated model matching the structure expected by GET
     return await tx.student.findUnique({
       where: { id: newStudent.id },
       include: studentIncludeConfig,

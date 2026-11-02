@@ -218,15 +218,21 @@ export async function POST(req: Request) {
     const endOfDay = new Date(recordedDate);
     endOfDay.setHours(23, 59, 59, 999);
 
-    // Resolve recorder user id
-    let recordedById = (session?.user as any)?.id;
-    if (!recordedById) {
-      const companyUser = await prisma.user.findFirst({
-        where: { companyId },
+    // Resolve recorder educator id
+    let educator = await prisma.educator.findFirst({
+      where: { companyId },
+      select: { id: true },
+    });
+    if (!educator) {
+      educator = await prisma.educator.create({
+        data: {
+          companyId,
+          loginCode: Math.floor(100000 + Math.random() * 900000).toString(),
+        },
         select: { id: true },
       });
-      recordedById = companyUser?.id || "000000000000000000000000";
     }
+    const recordedById = educator.id;
 
     // Process each attendance record
     const updates = records.map(
@@ -259,12 +265,12 @@ export async function POST(req: Request) {
           return prisma.attendanceRecord.create({
             data: {
               studentId: item.studentId,
+              recordedById,
               date: recordedDate,
               status: item.status,
               reason: item.reason || null,
-              classroomId: item.classroomId || null,
-              academicLevelId: item.academicLevelId || null,
-              recordedById,
+              ...(item.classroomId ? { classroomId: item.classroomId } : {}),
+              ...(item.academicLevelId ? { academicLevelId: item.academicLevelId } : {}),
             },
           });
         }

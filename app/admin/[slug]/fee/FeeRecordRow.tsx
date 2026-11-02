@@ -1,5 +1,5 @@
 "use client";
-import React from "react";
+import React, { useState } from "react";
 import {
   BanknotesIcon,
   PencilSquareIcon,
@@ -8,10 +8,14 @@ import {
   DocumentTextIcon,
   ReceiptPercentIcon,
   ExclamationCircleIcon,
+  LinkIcon,
+  AcademicCapIcon,
+  CheckIcon,
 } from "@heroicons/react/24/outline";
 
 interface FeeRecordRowProps {
   record: any;
+  schoolSlug?: string;
   onLogPayment: (record: any) => void;
   onEditRecord: (record: any) => void;
   onDeleteRecord: (id: string, name: string) => void;
@@ -22,6 +26,7 @@ interface FeeRecordRowProps {
 
 const FeeRecordRow: React.FC<FeeRecordRowProps> = ({
   record,
+  schoolSlug,
   onLogPayment,
   onEditRecord,
   onDeleteRecord,
@@ -29,6 +34,9 @@ const FeeRecordRow: React.FC<FeeRecordRowProps> = ({
   onPreviewInvoice,
   onPreviewReceipt,
 }) => {
+  const [isGeneratingLink, setIsGeneratingLink] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+
   const getStatusStyle = (status: string) => {
     switch ((status || "").toLowerCase()) {
       case "paid":
@@ -49,6 +57,28 @@ const FeeRecordRow: React.FC<FeeRecordRowProps> = ({
       onPreviewInvoice(record);
     } else if (onDownloadInvoice) {
       onDownloadInvoice(record);
+    }
+  };
+
+  const handleCopyPayLink = async () => {
+    try {
+      setIsGeneratingLink(true);
+      const res = await fetch("/api/admin/school-fee-pay-links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ feeRecordId: record.id }),
+      });
+      const data = await res.json();
+      if (data.success && data.paymentLink?.linkUrl) {
+        const fullUrl = `${window.location.origin}${data.paymentLink.linkUrl}`;
+        await navigator.clipboard.writeText(fullUrl);
+        setCopiedLink(true);
+        setTimeout(() => setCopiedLink(false), 2500);
+      }
+    } catch (err) {
+      console.error("Failed to generate pay link", err);
+    } finally {
+      setIsGeneratingLink(false);
     }
   };
 
@@ -100,6 +130,35 @@ const FeeRecordRow: React.FC<FeeRecordRowProps> = ({
       </td>
       <td className="py-4 px-6 md:px-8">
         <div className="flex items-center justify-end gap-1.5 opacity-90 sm:opacity-0 group-hover:opacity-100 transition-opacity">
+          {/* Copy Direct M-Pesa Payment Link */}
+          <button
+            onClick={handleCopyPayLink}
+            disabled={isGeneratingLink}
+            className={`p-2 rounded-xl transition-all flex items-center gap-1 text-xs font-bold ${
+              copiedLink
+                ? "bg-emerald-500 text-white"
+                : "bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 hover:bg-purple-100 border border-purple-200 dark:border-purple-900/50"
+            }`}
+            title={copiedLink ? "Direct payment link copied to clipboard!" : "Copy Direct M-Pesa Fee Payment Link"}
+          >
+            {copiedLink ? <CheckIcon className="h-4 w-4" /> : <LinkIcon className="h-4 w-4" />}
+            <span className="hidden xl:inline text-[10px] uppercase font-black">
+              {copiedLink ? "Copied" : isGeneratingLink ? "..." : "Pay Link"}
+            </span>
+          </button>
+
+          {/* View Official CBC Report Card */}
+          <a
+            href={`/school/${schoolSlug || "school"}/report-card/${record.studentId}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="p-2 bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 hover:bg-blue-100 rounded-xl transition-colors border border-blue-200 dark:border-blue-900/50 flex items-center gap-1"
+            title="View Official CBC Report Card"
+          >
+            <AcademicCapIcon className="h-4 w-4" />
+            <span className="hidden xl:inline text-[10px] uppercase font-black">CBC Card</span>
+          </a>
+
           {/* Print Invoice / Arrears Demand Notice Button */}
           <button
             onClick={handleInvoiceClick}

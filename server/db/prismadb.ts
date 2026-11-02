@@ -16,6 +16,7 @@ export type OfflinePrismaClient = PrismaClient & {
   syncOperationReceipt: any;
   syncConflictRecord: any;
   stockAllocation: any;
+  schoolFeePaymentLink: any;
 };
 
 export const client: OfflinePrismaClient = (globalThis.prisma ||
