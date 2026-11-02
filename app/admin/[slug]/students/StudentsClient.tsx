@@ -29,6 +29,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 import StudentFormModal from './StudentFormModal'; // Import the new modal component
+import StudentBulkImportModal from '@/components/admin/StudentBulkImportModal';
 import PromoteStudentModal from './PromoteStudentModal';
 import { clientFetchJson } from '@/lib/api/clientFetch';
 
@@ -122,6 +123,7 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
   const [filterClassRoom, setFilterClassRoom] = useState('All'); // NEW: Filter by classroom ID
   const [filterLevelStatus, setFilterLevelStatus] = useState('All'); // NEW: Filter by Junior/Senior status
   const [showFormModal, setShowFormModal] = useState(false);
+  const [showBulkImportModal, setShowBulkImportModal] = useState(false);
   // const [showPromoteStudentModal, setShowPromoteStudentModal] = useState(false);
   const [editingStudent, setEditingStudent] = useState<StudentType | null>(null);
   
@@ -533,6 +535,13 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
               <ClipboardDocumentCheckIcon className="h-5 w-5" /> Export NEMIS / KPSEA
             </a>
             <button
+              onClick={() => setShowBulkImportModal(true)}
+              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg shadow-md hover:bg-blue-700 transition text-sm font-medium"
+              title="Bulk import students via CSV/Excel with MoE & KNEC fields"
+            >
+              <UserGroupIcon className="h-5 w-5" /> Bulk Import CSV
+            </button>
+            <button
               onClick={() => { setEditingStudent(null); setShowFormModal(true); }}
               className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-lg shadow-md
                       hover:bg-indigo-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 text-base font-medium"
@@ -890,6 +899,13 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
           // error={error}
         />
       )}
+
+      <StudentBulkImportModal
+        isOpen={showBulkImportModal}
+        onClose={() => setShowBulkImportModal(false)}
+        companyId={companyId}
+        onSuccess={fetchStudentsAndParentsAndAcademicLevels}
+      />
 
       {isPromoteOpen &&(
         <PromoteStudentModal

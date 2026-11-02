@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import TimetableScheduleView from "@/components/school/TimetableScheduleView";
+import MpesaStkPushModal from "@/components/school/MpesaStkPushModal";
 import {
   HiAcademicCap,
   HiBanknotes,
@@ -95,6 +96,7 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
   const { school, children } = initialData;
 
   const [selectedChildIndex, setSelectedChildIndex] = useState(0);
+  const [isMpesaModalOpen, setIsMpesaModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"fees" | "attendance" | "grades" | "subjects" | "timetable">("fees");
 
   const currentChild = children[selectedChildIndex] || children[0];
@@ -353,13 +355,14 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
                       </button>
 
                       {fee.payLinkCode && fee.balance > 0 && (
-                        <Link
-                          href={`/pay/fee/${fee.payLinkCode}`}
-                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-900/30"
+                        <button
+                          type="button"
+                          onClick={() => setIsMpesaModalOpen(true)}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-lg shadow-emerald-900/30"
                         >
                           <HiBanknotes className="w-4 h-4" />
                           Pay with M-Pesa
-                        </Link>
+                        </button>
                       )}
                     </div>
                   </div>
@@ -648,7 +651,20 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
             />
           </div>
         )}
-      </main>
+      
+      {fee?.payLinkCode && (
+        <MpesaStkPushModal
+          isOpen={isMpesaModalOpen}
+          onClose={() => setIsMpesaModalOpen(false)}
+          payLinkCode={fee.payLinkCode}
+          studentName={currentChild.name}
+          defaultPhone={parent.phone || ""}
+          defaultAmount={fee.balance > 0 ? fee.balance : fee.totalDue}
+          currency={currency}
+          onPaymentSuccess={() => window.location.reload()}
+        />
+      )}
+    </main>
     </div>
   );
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import CbcRemarkAssistant from "@/components/school/CbcRemarkAssistant";
+
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import toast, { Toaster } from "react-hot-toast";
 import {
@@ -561,13 +563,20 @@ export default function TeachersGradesFeedbackPage({
                         </span>
                       </td>
                       <td className="py-4 px-6">
-                        <input
-                          type="text"
-                          placeholder="Feedback or competency notes..."
-                          value={marksheetState[student.id]?.feedback || ""}
-                          onChange={(e) => handleFeedbackChange(student.id, e.target.value)}
-                          className="w-full px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-200 outline-none focus:border-indigo-500"
-                        />
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            placeholder="Feedback or competency notes..."
+                            value={marksheetState[student.id]?.feedback || ""}
+                            onChange={(e) => handleFeedbackChange(student.id, e.target.value)}
+                            className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-200 outline-none focus:border-indigo-500"
+                          />
+                          <CbcRemarkAssistant
+                            scoreNum={numScore}
+                            currentFeedback={marksheetState[student.id]?.feedback || ""}
+                            onSelectRemark={(remark) => handleFeedbackChange(student.id, remark)}
+                          />
+                        </div>
                       </td>
                     </tr>
                   );

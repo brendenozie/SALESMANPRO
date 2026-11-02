@@ -13,6 +13,7 @@ import {
   PaperAirplaneIcon,
   ArrowPathIcon,
   SparklesIcon,
+  DocumentArrowDownIcon,
 } from "@heroicons/react/24/outline";
 
 interface StudentRosterItem {
@@ -398,6 +399,15 @@ export default function TeachersAttendancePage({
             <ArrowPathIcon className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
           </button>
+          <a
+            href={`/api/admin/attendance/monthly-register?companyId=${encodeURIComponent(companyId)}&year=${new Date(selectedDate).getFullYear()}&month=${new Date(selectedDate).getMonth() + 1}${selectedClassId && selectedClassId !== "All" ? `&class=${encodeURIComponent(selectedClassId)}` : ""}`}
+            download
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600/30 hover:bg-blue-600/50 text-blue-300 text-sm font-semibold rounded-xl border border-blue-500/40 transition"
+            title="Download official Kenya Ministry of Education 30-Day Monthly Attendance Register"
+          >
+            <DocumentArrowDownIcon className="h-4 w-4" />
+            Monthly Register
+          </a>
           <button
             onClick={handleMarkAllPresent}
             className="flex items-center gap-2 px-4 py-2 bg-indigo-600/30 hover:bg-indigo-600/50 text-indigo-300 text-sm font-semibold rounded-xl border border-indigo-500/40 transition"

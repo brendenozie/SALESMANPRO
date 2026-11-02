@@ -1,3 +1,4 @@
+import { sendSchoolSms } from "@/lib/school/schoolSmsService";
 /**
  * lib/school/whatsappSchoolService.ts
  *
@@ -17,7 +18,8 @@ export interface SchoolNotificationResult {
   recipient: string;
   phone: string;
   sent: boolean;
-  method: "API" | "DIRECT_LINK";
+  method: "API" | "DIRECT_LINK" | "SMS_FALLBACK";
+  smsProvider?: string;
   directUrl: string;
   payUrl?: string;
   message: string;
@@ -95,6 +97,25 @@ async function dispatchSchoolWhatsApp(
       message,
       error: err?.message,
     };
+  }
+
+  // 2. Automated SMS Fallback (Africa's Talking / TextSMS / Twilio)
+  try {
+    const smsRes = await sendSchoolSms({ phone: cleanPhone, message });
+    if (smsRes.success && smsRes.provider !== "MOCK") {
+      return {
+        recipient: "Parent/Guardian",
+        phone: cleanPhone,
+        sent: true,
+        method: "SMS_FALLBACK",
+        smsProvider: smsRes.provider,
+        directUrl,
+        payUrl,
+        message,
+      };
+    }
+  } catch (smsErr) {
+    console.warn("[WhatsAppSchoolService] SMS fallback attempt skipped:", smsErr);
   }
 
   return {
