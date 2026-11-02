@@ -559,3 +559,179 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
     message: "No matching CustomerOrder, AICreditTransaction, or SubscriptionPayment found for M-Pesa callback.",
   };
 }
+
+export interface MpesaC2bCallbackPayload {
+  TransactionType?: string;
+  TransID: string;
+  TransTime?: string;
+  TransAmount: string | number;
+  BusinessShortCode?: string;
+  BillRefNumber: string;
+  InvoiceNumber?: string;
+  MSISDN?: string;
+  FirstName?: string;
+  MiddleName?: string;
+  LastName?: string;
+}
+
+/**
+ * Reconciles manual Safaricom C2B (Paybill) callbacks
+ * where parents pay from M-Pesa menu and enter student's admission number as Account Number.
+ */
+export async function processMpesaC2bCallback(payload: MpesaC2bCallbackPayload): Promise<{
+  success: boolean;
+  message: string;
+  studentFeeRecordId?: string;
+  orderId?: string;
+}> {
+  const { TransID, BillRefNumber, TransAmount, MSISDN } = payload;
+  const amountPaid = Number(TransAmount) || 0;
+  const cleanRef = (BillRefNumber || "").trim();
+  const phone = MSISDN ? String(MSISDN) : "";
+
+  // 1. Try matching student by Admission Number
+  const student = await prisma.student.findFirst({
+    where: {
+      OR: [
+        { admissionNumber: { equals: cleanRef, mode: "insensitive" } },
+        { admissionNumber: { equals: cleanRef.replace(/^ADM-?/i, ""), mode: "insensitive" } },
+      ],
+    },
+    include: {
+      Company: { select: { id: true, name: true } },
+      feeRecords: {
+        orderBy: { id: "desc" },
+        take: 1,
+      },
+    },
+  });
+
+  if (student && student.feeRecords.length > 0) {
+    const feeRecord = student.feeRecords[0];
+    const existingPayments = (feeRecord.payments as any[]) || [];
+    const alreadyProcessed = existingPayments.some((p) => p.receiptNumber === TransID);
+
+    if (alreadyProcessed) {
+      return {
+        success: true,
+        message: "C2B Paybill payment already processed",
+        studentFeeRecordId: feeRecord.id,
+      };
+    }
+
+    const appliedItems = (feeRecord.appliedFeeItems as any[]) || [];
+    const totalDue = appliedItems.reduce(
+      (sum, item) => sum + (Number(item.amount) || 0),
+      0
+    );
+    const newAmountPaid = (feeRecord.amountPaid || 0) + amountPaid;
+    const newBalance = Math.max(0, totalDue - newAmountPaid);
+    const newPaymentStatus = newBalance <= 0 ? "Paid" : "Partially Paid";
+    const todayStr = new Date().toISOString().split("T")[0];
+
+    const newPaymentEntry = {
+      paymentId: `pay_c2b_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      receiptNumber: TransID,
+      amount: amountPaid,
+      method: "MPESA_C2B",
+      reference: TransID,
+      billRefNumber: cleanRef,
+      phone,
+      date: todayStr,
+      recordedAt: new Date().toISOString(),
+    };
+
+    await prisma.$transaction(async (tx) => {
+      await tx.studentFeeRecord.update({
+        where: { id: feeRecord.id },
+        data: {
+          amountPaid: newAmountPaid,
+          paymentStatus: newPaymentStatus,
+          lastPaymentDate: todayStr,
+          payments: {
+            push: newPaymentEntry,
+          },
+        },
+      });
+
+      // Update active payment link if exists
+      const activeLink = await (tx as any).schoolFeePaymentLink.findFirst({
+        where: { studentFeeRecordId: feeRecord.id },
+      });
+
+      if (activeLink) {
+        await (tx as any).schoolFeePaymentLink.update({
+          where: { id: activeLink.id },
+          data: {
+            status: newBalance <= 0 ? "PAID" : "ACTIVE",
+            successfulPaymentsCount: { increment: 1 },
+            lastPaymentDate: new Date(),
+            lastPaymentReceipt: TransID,
+            notes: `${activeLink.notes || ""} [Auto-Reconciled C2B Paybill ${TransID}: KES ${amountPaid} on ${todayStr}]`.trim(),
+          },
+        });
+      }
+    });
+
+    NotificationService.publishEvent({
+      title: "Manual Paybill Payment Reconciled",
+      message: `Received KES ${amountPaid.toLocaleString()} via M-Pesa Paybill (${TransID}) for ${student.firstName} ${student.lastName} (Adm: ${student.admissionNumber}).`,
+      eventType: "PAYMENT_COMPLETED",
+      severity: "INFO",
+      companyId: student.companyId || undefined,
+      actionUrl: `/admin/school/fees`,
+      resourceType: "payment",
+      resourceId: TransID,
+      channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
+      idempotencyKey: `c2b_fee_pay_${TransID}`,
+    }).catch(() => {});
+
+    return {
+      success: true,
+      message: `Reconciled C2B paybill payment of KES ${amountPaid} to ${student.firstName} ${student.lastName} (${student.admissionNumber})`,
+      studentFeeRecordId: feeRecord.id,
+    };
+  }
+
+  // 2. Fallback: Check if BillRefNumber matches a CustomerOrder tracking number
+  const order = await prisma.customerOrder.findFirst({
+    where: {
+      OR: [
+        { trackingNumber: cleanRef },
+        { id: cleanRef },
+      ],
+    },
+  });
+
+  if (order) {
+    await syncAuthoritativePayment({
+      orderId: order.id,
+      transactionId: TransID,
+      providerTransactionId: TransID,
+      internalReference: cleanRef || undefined,
+      amount: amountPaid,
+      provider: "MPESA",
+      channel: order.channel || "WEBSITE",
+      status: "COMPLETED",
+      companyId: order.companyId || undefined,
+      paidAt: new Date(),
+      metadata: {
+        billRefNumber: cleanRef,
+        transTime: payload.TransTime,
+        phone,
+        type: "C2B_PAYBILL",
+      },
+    });
+
+    return {
+      success: true,
+      message: `Reconciled C2B payment to Order #${order.trackingNumber || order.id}`,
+      orderId: order.id,
+    };
+  }
+
+  return {
+    success: false,
+    message: `C2B payment received (${TransID}) but no student admission number or order matched '${cleanRef}'.`,
+  };
+}

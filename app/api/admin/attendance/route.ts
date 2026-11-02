@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { getAuthSession } from "@/lib/auth";
+import { sendStudentAttendanceAlert } from "@/lib/school/whatsappSchoolService";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -278,6 +279,24 @@ export async function POST(req: Request) {
     );
 
     await Promise.all(updates);
+
+    // Asynchronously dispatch WhatsApp parent alerts for ABSENT / TARDY students
+    const absentees = records.filter(
+      (r: any) => r.status === "ABSENT" || r.status === "TARDY"
+    );
+    if (absentees.length > 0) {
+      Promise.allSettled(
+        absentees.map((item: any) =>
+          sendStudentAttendanceAlert(
+            item.studentId,
+            item.status === "ABSENT" ? "ABSENT" : "LATE",
+            recordedDate
+          )
+        )
+      ).catch((err) =>
+        console.warn("[ATTENDANCE_WHATSAPP_ALERTS_ERROR]", err)
+      );
+    }
 
     try {
       await cacheDel(buildTenantCacheKey(companyId, "attendance", {}));

@@ -17,6 +17,7 @@ import {
   HiBuildingOffice2,
   HiPhone,
   HiEnvelope,
+  HiPrinter,
 } from "react-icons/hi2";
 
 export interface ParentPortalData {
@@ -328,15 +329,27 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
                         {fee.academicYear} • {fee.term} • Invoice {fee.invoiceNumber || "N/A"}
                       </p>
                     </div>
-                    {fee.payLinkCode && fee.balance > 0 && (
-                      <Link
-                        href={`/pay/fee/${fee.payLinkCode}`}
-                        className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-900/30"
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => window.print()}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition border border-slate-700"
+                        title="Print Official Statement / Receipt"
                       >
-                        <HiBanknotes className="w-4 h-4" />
-                        Pay with M-Pesa
-                      </Link>
-                    )}
+                        <HiPrinter className="w-4 h-4" />
+                        <span className="hidden sm:inline">Print Statement</span>
+                      </button>
+
+                      {fee.payLinkCode && fee.balance > 0 && (
+                        <Link
+                          href={`/pay/fee/${fee.payLinkCode}`}
+                          className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition shadow-lg shadow-emerald-900/30"
+                        >
+                          <HiBanknotes className="w-4 h-4" />
+                          Pay with M-Pesa
+                        </Link>
+                      )}
+                    </div>
                   </div>
 
                   {/* Itemized Items */}

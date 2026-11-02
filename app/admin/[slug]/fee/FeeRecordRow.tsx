@@ -11,6 +11,7 @@ import {
   LinkIcon,
   AcademicCapIcon,
   CheckIcon,
+  ChatBubbleLeftEllipsisIcon,
 } from "@heroicons/react/24/outline";
 
 interface FeeRecordRowProps {
@@ -36,6 +37,34 @@ const FeeRecordRow: React.FC<FeeRecordRowProps> = ({
 }) => {
   const [isGeneratingLink, setIsGeneratingLink] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [isSendingWhatsApp, setIsSendingWhatsApp] = useState(false);
+  const [whatsAppSent, setWhatsAppSent] = useState(false);
+
+  const handleSendWhatsAppReminder = async () => {
+    try {
+      setIsSendingWhatsApp(true);
+      const res = await fetch("/api/admin/school-finance/send-reminder", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: record.studentId,
+          termName: `${record.academicYear || "2026"} ${record.term || "Term 1"}`,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.data?.directUrl) {
+        setWhatsAppSent(true);
+        setTimeout(() => setWhatsAppSent(false), 3000);
+        if (data.data.method === "DIRECT_LINK") {
+          window.open(data.data.directUrl, "_blank", "noopener,noreferrer");
+        }
+      }
+    } catch (err) {
+      console.error("Failed to send WhatsApp fee reminder", err);
+    } finally {
+      setIsSendingWhatsApp(false);
+    }
+  };
 
   const getStatusStyle = (status: string) => {
     switch ((status || "").toLowerCase()) {
@@ -146,6 +175,29 @@ const FeeRecordRow: React.FC<FeeRecordRowProps> = ({
               {copiedLink ? "Copied" : isGeneratingLink ? "..." : "Pay Link"}
             </span>
           </button>
+
+          {/* Send 1-Click WhatsApp Fee Reminder */}
+          {hasArrears && (
+            <button
+              onClick={handleSendWhatsAppReminder}
+              disabled={isSendingWhatsApp}
+              className={`p-2 rounded-xl transition-all flex items-center gap-1 text-xs font-bold ${
+                whatsAppSent
+                  ? "bg-emerald-500 text-white"
+                  : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 border border-emerald-200 dark:border-emerald-900/50"
+              }`}
+              title="Send 1-Click WhatsApp Fee Reminder with M-Pesa Direct Pay Link"
+            >
+              {whatsAppSent ? (
+                <CheckIcon className="h-4 w-4" />
+              ) : (
+                <ChatBubbleLeftEllipsisIcon className="h-4 w-4" />
+              )}
+              <span className="hidden xl:inline text-[10px] uppercase font-black">
+                {isSendingWhatsApp ? "Sending..." : whatsAppSent ? "Sent!" : "WhatsApp"}
+              </span>
+            </button>
+          )}
 
           {/* View Official CBC Report Card */}
           <a

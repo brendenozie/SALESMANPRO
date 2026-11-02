@@ -12,6 +12,9 @@ import {
   HiBookOpen,
   HiShieldCheck,
   HiBuildingOffice2,
+  HiArrowUpTray,
+  HiPaperAirplane,
+  HiXMark,
 } from "react-icons/hi2";
 
 export interface StudentPortalData {
@@ -76,6 +79,45 @@ export interface StudentPortalData {
 export function StudentPortalClient({ initialData }: { initialData: StudentPortalData }) {
   const { school, student, attendance, feeClearance, grades, courses } = initialData;
   const [activeTab, setActiveTab] = useState<"courses" | "assignments" | "grades" | "attendance">("courses");
+  const [activeSubmissionModal, setActiveSubmissionModal] = useState<{ assignmentId: string; assignmentTitle: string; courseId: string; courseTitle: string } | null>(null);
+  const [submissionContent, setSubmissionContent] = useState("");
+  const [submissionUrl, setSubmissionUrl] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittedMap, setSubmittedMap] = useState<Record<string, boolean>>({});
+
+  const handleHomeworkSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeSubmissionModal) return;
+
+    setIsSubmitting(true);
+    try {
+      const res = await fetch("/api/school/assignments/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentId: student.id,
+          assignmentId: activeSubmissionModal.assignmentId,
+          courseId: activeSubmissionModal.courseId,
+          submissionContent,
+          submissionUrl,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setSubmittedMap((prev) => ({ ...prev, [activeSubmissionModal.assignmentId]: true }));
+        setActiveSubmissionModal(null);
+        setSubmissionContent("");
+        setSubmissionUrl("");
+      } else {
+        alert(data.message || "Failed to submit assignment");
+      }
+    } catch (err) {
+      console.error("Assignment submission error:", err);
+      alert("An error occurred while submitting homework.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   const totalAssignments = courses.flatMap((c) => c.assignments).length;
 
@@ -268,24 +310,55 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
         {/* Tab 2: Assignments */}
         {activeTab === "assignments" && (
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
-            <h3 className="text-base font-bold text-white">Continuous Assessment Homework</h3>
+            <div className="flex justify-between items-center">
+              <div>
+                <h3 className="text-base font-bold text-white">Continuous Assessment Homework</h3>
+                <p className="text-xs text-slate-400">Submit homework photos, PDFs, or writeups for teacher grading.</p>
+              </div>
+            </div>
+
             {courses.some((c) => c.assignments && c.assignments.length > 0) ? (
               <div className="space-y-3">
                 {courses.flatMap((c) =>
-                  c.assignments.map((a) => (
-                    <div
-                      key={a.id}
-                      className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs flex justify-between items-center"
-                    >
-                      <div>
-                        <span className="font-semibold text-white block">{a.title}</span>
-                        <span className="text-[11px] text-indigo-400 mt-0.5 block">{c.title}</span>
+                  c.assignments.map((a) => {
+                    const isSubmitted = submittedMap[a.id];
+                    return (
+                      <div
+                        key={a.id}
+                        className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 hover:border-slate-700 transition"
+                      >
+                        <div>
+                          <span className="font-semibold text-white block text-sm">{a.title}</span>
+                          <span className="text-[11px] text-indigo-400 mt-0.5 block">{c.title} ({c.code})</span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {isSubmitted ? (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              <HiCheckCircle className="w-4 h-4" />
+                              Submitted
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setActiveSubmissionModal({
+                                  assignmentId: a.id,
+                                  assignmentTitle: a.title,
+                                  courseId: c.id,
+                                  courseTitle: c.title,
+                                })
+                              }
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition shadow-md shadow-indigo-900/30"
+                            >
+                              <HiArrowUpTray className="w-3.5 h-3.5" />
+                              Submit Work
+                            </button>
+                          )}
+                        </div>
                       </div>
-                      <span className="px-3 py-1 rounded-full text-[11px] font-semibold bg-slate-800 text-slate-300">
-                        Pending Submission
-                      </span>
-                    </div>
-                  )),
+                    );
+                  }),
                 )}
               </div>
             ) : (
@@ -293,6 +366,79 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                 No pending homework or assignments at this time.
               </div>
             )}
+          </div>
+        )}
+
+        {/* Homework Submission Modal */}
+        {activeSubmissionModal && (
+          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
+              <div className="flex justify-between items-start">
+                <div>
+                  <h3 className="text-base font-bold text-white">
+                    Submit Homework
+                  </h3>
+                  <p className="text-xs text-indigo-400 mt-0.5">
+                    {activeSubmissionModal.courseTitle} • {activeSubmissionModal.assignmentTitle}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveSubmissionModal(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-white"
+                >
+                  <HiXMark className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleHomeworkSubmit} className="space-y-4 text-xs">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">
+                    Student Notes / Answer Text
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={submissionContent}
+                    onChange={(e) => setSubmissionContent(e.target.value)}
+                    placeholder="Type your homework response or exercise notes here..."
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">
+                    Document / Image URL (Google Drive, Cloud File, or Photo)
+                  </label>
+                  <input
+                    type="url"
+                    value={submissionUrl}
+                    onChange={(e) => setSubmissionUrl(e.target.value)}
+                    placeholder="https://drive.google.com/... or https://..."
+                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-1">Optional: paste a link to your scanned notebook or PDF.</p>
+                </div>
+
+                <div className="pt-2 flex justify-end gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setActiveSubmissionModal(null)}
+                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold transition shadow-lg shadow-indigo-900/30 disabled:opacity-50"
+                  >
+                    <HiPaperAirplane className="w-4 h-4" />
+                    {isSubmitting ? "Submitting..." : "Confirm & Send"}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
 

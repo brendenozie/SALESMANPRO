@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { processMpesaCallback } from "@/lib/whatsapp/payments/mpesaCallbackHandler";
+import {
+  processMpesaCallback,
+  processMpesaC2bCallback,
+} from "@/lib/whatsapp/payments/mpesaCallbackHandler";
 
 export const dynamic = "force-dynamic";
 
@@ -22,27 +25,43 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json().catch(() => null);
-    if (!body || !body.Body?.stkCallback) {
+    if (!body) {
       return NextResponse.json(
-        { success: false, error: "Invalid M-Pesa callback payload format" },
+        { success: false, error: "Empty M-Pesa webhook payload" },
         { status: 400 },
       );
     }
 
-    const stk = body.Body.stkCallback;
-    if (!stk.CheckoutRequestID && !stk.MerchantRequestID) {
+    // 2. Handle C2B Paybill Confirmation (TransID + BillRefNumber)
+    if (body.TransID && (body.BillRefNumber || body.BillRefNumber === "")) {
+      const c2bResult = await processMpesaC2bCallback(body);
       return NextResponse.json(
-        { success: false, error: "Missing CheckoutRequestID/MerchantRequestID" },
-        { status: 400 },
+        { ResultCode: 0, ResultDesc: "Accepted", ...c2bResult },
+        { status: 200 },
       );
     }
 
-    // 2. Delegate to authoritative callback processor with state reconciliation
-    const result = await processMpesaCallback(body);
+    // 3. Handle STK Push (LNM Online) Callback
+    if (body.Body?.stkCallback) {
+      const stk = body.Body.stkCallback;
+      if (!stk.CheckoutRequestID && !stk.MerchantRequestID) {
+        return NextResponse.json(
+          { success: false, error: "Missing CheckoutRequestID/MerchantRequestID" },
+          { status: 400 },
+        );
+      }
 
-    return NextResponse.json({ ...result, ResultCode: 0, ResultDesc: "Accepted" }, {
-      status: 200,
-    });
+      const result = await processMpesaCallback(body);
+      return NextResponse.json(
+        { ...result, ResultCode: 0, ResultDesc: "Accepted" },
+        { status: 200 },
+      );
+    }
+
+    return NextResponse.json(
+      { success: false, error: "Unrecognized M-Pesa payload format" },
+      { status: 400 },
+    );
   } catch (error: any) {
     console.error("[MPESA_WEBHOOK_ERROR]:", error);
     return NextResponse.json(

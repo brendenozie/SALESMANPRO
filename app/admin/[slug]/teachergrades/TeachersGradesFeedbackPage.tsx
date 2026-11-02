@@ -13,6 +13,8 @@ import {
   PaperAirplaneIcon,
   ArrowPathIcon,
   SparklesIcon,
+  ArrowDownTrayIcon,
+  PrinterIcon,
 } from "@heroicons/react/24/outline";
 
 interface CourseItem {
@@ -280,6 +282,35 @@ export default function TeachersGradesFeedbackPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {/* Export Broadsheet CSV */}
+          <button
+            onClick={() => {
+              const url = `/api/admin/cbc/broadsheet?companyId=${encodeURIComponent(
+                companyId
+              )}&class=${encodeURIComponent(selectedClassId)}&format=csv`;
+              window.open(url, "_blank");
+            }}
+            className="flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-600 transition"
+            title="Download Official Classroom CBC Broadsheet (CSV)"
+          >
+            <ArrowDownTrayIcon className="h-4 w-4 text-emerald-400" />
+            Broadsheet CSV
+          </button>
+
+          {/* Batch Print All Report Cards */}
+          <a
+            href={`/school/${schoolSlug}/report-card/class/${encodeURIComponent(
+              selectedClassId !== "All" ? selectedClassId : "All"
+            )}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-600 transition"
+            title="Print All Report Cards for this class stream"
+          >
+            <PrinterIcon className="h-4 w-4 text-purple-400" />
+            Batch Print Cards
+          </a>
+
           <button
             onClick={fetchGradebook}
             disabled={isLoading}

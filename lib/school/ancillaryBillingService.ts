@@ -298,3 +298,142 @@ export async function bulkSyncCompanyAncillaryBilling(options: {
     results,
   };
 }
+
+/**
+ * Automatically carries forward unpaid fee balances from a prior term into the next term.
+ */
+export async function carryForwardTermlyArrears(options: {
+  companyId: string;
+  fromTerm: string;
+  toTerm: string;
+  academicYear?: string;
+}) {
+  const { companyId, fromTerm, toTerm, academicYear = "2026" } = options;
+
+  const students = await prisma.student.findMany({
+    where: { companyId },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      admissionNumber: true,
+      feeRecords: {
+        where: { term: fromTerm, academicYear },
+      },
+    },
+  });
+
+  const carriedForward: Array<{
+    studentId: string;
+    studentName: string;
+    admissionNumber: string;
+    arrearsAmount: number;
+    targetFeeRecordId: string;
+  }> = [];
+
+  for (const student of students) {
+    const priorRecord = student.feeRecords[0];
+    if (!priorRecord) continue;
+
+    const priorItems = (priorRecord.appliedFeeItems as any[]) || [];
+    const priorTotalDue = priorItems.reduce(
+      (sum, item) => sum + (Number(item.amount) || 0),
+      0
+    );
+    const priorAmountPaid = priorRecord.amountPaid || 0;
+    const priorBalance = Math.max(0, priorTotalDue - priorAmountPaid);
+
+    if (priorBalance <= 0) continue;
+
+    let targetRecord = await prisma.studentFeeRecord.findFirst({
+      where: {
+        studentId: student.id,
+        term: toTerm,
+        academicYear,
+      },
+    });
+
+    const arrearsFeeKey = `arrears_${fromTerm.toLowerCase().replace(/\s+/g, "_")}`;
+    const arrearsItem = {
+      feeKey: arrearsFeeKey,
+      name: `Prior Term Arrears (${fromTerm})`,
+      amount: priorBalance,
+      category: "ARREARS",
+      description: `Unpaid outstanding balance carried over from ${fromTerm} ${academicYear}`,
+      isMandatory: true,
+    };
+
+    if (targetRecord) {
+      const existingItems = (targetRecord.appliedFeeItems as any[]) || [];
+      const alreadyHasArrears = existingItems.some(
+        (it) => it.feeKey === arrearsFeeKey
+      );
+
+      let updatedItems = existingItems;
+      if (alreadyHasArrears) {
+        updatedItems = existingItems.map((it) =>
+          it.feeKey === arrearsFeeKey ? arrearsItem : it
+        );
+      } else {
+        updatedItems = [...existingItems, arrearsItem];
+      }
+
+      const newTotal = updatedItems.reduce(
+        (sum, item) => sum + (Number(item.amount) || 0),
+        0
+      );
+      const newBalance = Math.max(0, newTotal - (targetRecord.amountPaid || 0));
+
+      await prisma.studentFeeRecord.update({
+        where: { id: targetRecord.id },
+        data: {
+          appliedFeeItems: updatedItems,
+          paymentStatus:
+            newBalance <= 0
+              ? "Paid"
+              : (targetRecord.amountPaid || 0) > 0
+              ? "Partially Paid"
+              : "Unpaid",
+        },
+      });
+
+      carriedForward.push({
+        studentId: student.id,
+        studentName: `${student.firstName} ${student.lastName}`.trim(),
+        admissionNumber: student.admissionNumber,
+        arrearsAmount: priorBalance,
+        targetFeeRecordId: targetRecord.id,
+      });
+    } else {
+      const newRecord = await prisma.studentFeeRecord.create({
+        data: {
+          studentId: student.id,
+          academicYear,
+          term: toTerm,
+          amountPaid: 0,
+          paymentStatus: "Unpaid",
+          appliedFeeItems: [arrearsItem],
+          payments: [],
+        },
+      });
+
+      carriedForward.push({
+        studentId: student.id,
+        studentName: `${student.firstName} ${student.lastName}`.trim(),
+        admissionNumber: student.admissionNumber,
+        arrearsAmount: priorBalance,
+        targetFeeRecordId: newRecord.id,
+      });
+    }
+  }
+
+  return {
+    success: true,
+    fromTerm,
+    toTerm,
+    academicYear,
+    carriedCount: carriedForward.length,
+    totalArrearsCarried: carriedForward.reduce((sum, c) => sum + c.arrearsAmount, 0),
+    records: carriedForward,
+  };
+}
