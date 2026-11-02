@@ -66,6 +66,9 @@ export async function GET() {
       { type: "NETWORK_RAW", defaultPort: 9100, description: "Raw ESC/POS TCP Socket (Epson, Star, Xprinter, Bixolon)" },
       { type: "IPP", defaultPort: 631, description: "Internet Printing Protocol (HP, Canon, Brother, CUPS)" },
       { type: "LPR", defaultPort: 515, description: "Line Printer Remote Protocol" },
+      { type: "ZKTECO_TCP", defaultPort: 4370, description: "ZKTeco Standalone Biometric Terminal (Port 4370)" },
+      { type: "HIKVISION_ISAPI", defaultPort: 8000, description: "Hikvision MinMoe Access Control Terminal (Port 8000/80)" },
+      { type: "DAHUA_NET", defaultPort: 37777, description: "Dahua FACT Access Controller (Port 37777)" },
     ],
     defaultTimeoutMs: 2500,
     maxSubnetScanHosts: 16,
@@ -141,6 +144,58 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({
         success: true,
         devices: activeDevices,
+        scannedCount: candidates.length,
+      });
+    }
+
+    // 2B. Active Probe for Biometric & Access Terminals (ZKTeco 4370, Hikvision 8000, Dahua 37777)
+    if (action === "PROBE_BIOMETRIC_TERMINALS") {
+      const candidates: Array<{ ip: string; port: number; name: string; manufacturer: string; protocol: string }> = [];
+      const base = subnet ? subnet.replace(/\.\d*$/, "") : "192.168.1";
+      const commonEndings = [201, 202, 203, 204, 210, 220, 250, 251, 100, 101, 102];
+
+      for (const end of commonEndings) {
+        // ZKTeco Port 4370
+        candidates.push({
+          ip: `${base}.${end}`,
+          port: 4370,
+          name: `ZKTeco Biometric Terminal (${base}.${end}:4370)`,
+          manufacturer: "ZKTeco",
+          protocol: "ZKTECO_ADMS_HTTP",
+        });
+        // Hikvision Port 8000
+        candidates.push({
+          ip: `${base}.${end}`,
+          port: 8000,
+          name: `Hikvision MinMoe Terminal (${base}.${end}:8000)`,
+          manufacturer: "Hikvision",
+          protocol: "HIKVISION_ISAPI",
+        });
+      }
+
+      const probePromises = candidates.map(async (c) => {
+        const probe = await probeSocket(c.ip, c.port, 1000);
+        if (probe.reachable) {
+          return {
+            address: c.ip,
+            port: c.port,
+            isReachable: true,
+            name: c.name,
+            manufacturer: c.manufacturer,
+            model: `Port ${c.port} (${c.protocol})`,
+            latencyMs: probe.latencyMs,
+            category: "BIOMETRIC_TERMINAL",
+          };
+        }
+        return null;
+      });
+
+      const results = await Promise.all(probePromises);
+      const activeTerminals = results.filter((r) => r !== null);
+
+      return NextResponse.json({
+        success: true,
+        terminals: activeTerminals,
         scannedCount: candidates.length,
       });
     }

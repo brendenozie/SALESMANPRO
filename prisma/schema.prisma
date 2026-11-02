@@ -677,6 +677,14 @@ model Company {
   listingCapacityPurchases ListingCapacityPurchase[]
   listingEntitlementAudits ListingEntitlementAudit[]
 
+  // Unified Access Control & Physical Identity
+  accessSubjects           AccessSubject[]
+  accessPoints             AccessPoint[]
+  accessDevices            AccessDevice[]
+  accessPolicies           AccessPolicy[]
+  accessEvents             AccessEvent[]
+  visitorPasses            VisitorPass[]
+
   @@index([userId])
   @@index([name])
   @@index([companyCategoryId])
@@ -3322,6 +3330,9 @@ model User {
   aiGenerationJobs        AIGenerationJob[]
   aiAgentTasks            AIAgentTask[]
   aiAgentEscalations      AIAgentEscalation[]
+
+  // Unified Access Control
+  accessSubjects          AccessSubject[]
 
   // Early Learning
   createdActivities       Activity[]              @relation("ActivityCreators")
@@ -13782,6 +13793,312 @@ model ListingEntitlementAudit {
 
   @@index([companyId, createdAt])
 }
+
+// ============================================================
+// UNIFIED ACCESS CONTROL & PHYSICAL IDENTITY ENGINE
+// ============================================================
+
+enum SubjectType {
+  EMPLOYEE
+  STUDENT
+  GUARDIAN
+  RESIDENT
+  TENANT
+  VISITOR
+  CONTRACTOR
+  GUARD
+}
+
+enum CredentialType {
+  FINGERPRINT_TEMPLATE_REF
+  FACE_TEMPLATE_REF
+  RFID_MIFARE_UID
+  NFC_CARD
+  DYNAMIC_QR_TOTP
+  STATIC_QR_TOKEN
+  PIN_CODE
+  BLE_BEACON_ID
+}
+
+enum DeviceProtocol {
+  ZKTECO_ADMS_HTTP
+  ZKTECO_STANDALONE_TCP
+  HIKVISION_ISAPI
+  HIKVISION_ISUP
+  DAHUA_CGI
+  ANDROID_NATIVE_BRIDGE
+  WIEGAND_GATEWAY
+  GENERIC_WEBHOOK
+}
+
+enum AccessPointType {
+  DOOR_OFFICE
+  DOOR_WAREHOUSE
+  GATE_PEDESTRIAN
+  GATE_VEHICLE_BARRIER
+  TURNSTILE
+  CLASSROOM_DOOR
+  HOSTEL_PORTAL
+  RESTRICTED_SAFE
+}
+
+enum AccessDecision {
+  GRANTED
+  DENIED_UNREGISTERED
+  DENIED_OUTSIDE_SCHEDULE
+  DENIED_POINT_UNAUTHORIZED
+  DENIED_EXPIRED
+  DENIED_SUSPENDED
+  DENIED_DUPLICATE_ANTI_PASSBACK
+  DENIED_EMERGENCY_LOCKDOWN
+}
+
+model AccessSubject {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String        @db.ObjectId
+  company         Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  subjectType     SubjectType
+  externalId      String?
+  displayName     String
+  email           String?
+  phone           String?
+  photoUrl        String?
+
+  userId          String?       @db.ObjectId
+  user            User?         @relation(fields: [userId], references: [id])
+  staffProfileId  String?       @db.ObjectId
+  studentId       String?       @db.ObjectId
+  parentId        String?       @db.ObjectId
+
+  isActive        Boolean       @default(true)
+  suspendedUntil  DateTime?
+  validFrom       DateTime      @default(now())
+  validTo         DateTime?
+
+  credentials     AccessCredential[]
+  grants          AccessPolicyGrant[]
+  events          AccessEvent[]
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([companyId, externalId])
+  @@index([companyId, subjectType])
+  @@index([userId])
+}
+
+model AccessCredential {
+  id              String          @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String          @db.ObjectId
+  subjectId       String          @db.ObjectId
+  subject         AccessSubject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  type            CredentialType
+
+  cardUid         String?
+  pinSha256       String?
+  hardwareTokenId String?
+  qrTokenHash     String?
+
+  fingerIndex     Int?
+  templateVersion String?
+  isEnrolled      Boolean         @default(true)
+  revokedAt       DateTime?
+  revocationReason String?
+
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@unique([companyId, type, cardUid])
+  @@index([companyId, subjectId])
+  @@index([hardwareTokenId])
+}
+
+model AccessPoint {
+  id              String                  @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String                  @db.ObjectId
+  company         Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  name            String
+  code            String
+  pointType       AccessPointType
+  locationName    String?
+
+  isLockedDown    Boolean                 @default(false)
+  antiPassback    Boolean                 @default(false)
+
+  devices         AccessDeviceAssignment[]
+  grants          AccessPolicyGrant[]
+  events          AccessEvent[]
+
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  @@unique([companyId, code])
+  @@index([companyId, pointType])
+}
+
+model AccessDevice {
+  id              String                  @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String                  @db.ObjectId
+  company         Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  name            String
+  serialNumber    String                  @unique
+  deviceKeyHash   String
+  protocol        DeviceProtocol
+
+  ipAddress       String?
+  port            Int?                    @default(80)
+  macAddress      String?
+  firmwareVersion String?
+
+  isOnline        Boolean                 @default(false)
+  lastHeartbeatAt DateTime?
+  capabilities    String[]
+
+  gatewayId       String?                 @db.ObjectId
+
+  assignments     AccessDeviceAssignment[]
+  syncJobs        DeviceSyncJob[]
+  events          AccessEvent[]
+
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  @@index([companyId, protocol])
+}
+
+model AccessDeviceAssignment {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  accessPointId   String        @db.ObjectId
+  accessPoint     AccessPoint   @relation(fields: [accessPointId], references: [id], onDelete: Cascade)
+  accessDeviceId  String        @db.ObjectId
+  accessDevice    AccessDevice  @relation(fields: [accessDeviceId], references: [id], onDelete: Cascade)
+
+  direction       String        @default("ENTRY") // ENTRY | EXIT | BIDIRECTIONAL
+  relayChannel    Int           @default(1)
+
+  @@unique([accessPointId, accessDeviceId])
+}
+
+model AccessPolicy {
+  id              String              @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String              @db.ObjectId
+  company         Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  name            String
+  description     String?
+
+  scheduleJson    Json
+  allowHolidays   Boolean             @default(false)
+
+  grants          AccessPolicyGrant[]
+
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@index([companyId])
+}
+
+model AccessPolicyGrant {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String        @db.ObjectId
+  subjectId       String        @db.ObjectId
+  subject         AccessSubject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  accessPointId   String        @db.ObjectId
+  accessPoint     AccessPoint   @relation(fields: [accessPointId], references: [id], onDelete: Cascade)
+  policyId        String        @db.ObjectId
+  policy          AccessPolicy  @relation(fields: [policyId], references: [id], onDelete: Cascade)
+
+  validFrom       DateTime      @default(now())
+  validTo         DateTime?
+  isActive        Boolean       @default(true)
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@unique([subjectId, accessPointId, policyId])
+  @@index([companyId, accessPointId])
+}
+
+model AccessEvent {
+  id              String          @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String          @db.ObjectId
+  company         Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  accessPointId   String?         @db.ObjectId
+  accessPoint     AccessPoint?    @relation(fields: [accessPointId], references: [id])
+  accessDeviceId  String?         @db.ObjectId
+  accessDevice    AccessDevice?   @relation(fields: [accessDeviceId], references: [id])
+  subjectId       String?         @db.ObjectId
+  subject         AccessSubject?  @relation(fields: [subjectId], references: [id])
+
+  timestamp       DateTime
+  direction       String
+  authMethod      CredentialType
+  rawIdentifier   String?
+  decision        AccessDecision
+  rejectionReason String?
+
+  isOfflineEvent  Boolean         @default(false)
+  localSequence   Int?
+  eventHash       String?
+  syncedAt        DateTime        @default(now())
+
+  @@index([companyId, timestamp])
+  @@index([subjectId, timestamp])
+  @@index([accessPointId, timestamp])
+}
+
+model VisitorPass {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String        @db.ObjectId
+  company         Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  hostSubjectId   String        @db.ObjectId
+  visitorName     String
+  visitorPhone    String
+  visitorIdNumber String?
+  purpose         String?
+
+  entryOtp        String?
+  dynamicQrSecret String
+
+  validFrom       DateTime
+  validTo         DateTime
+  maxUses         Int           @default(1)
+  usedCount       Int           @default(0)
+  status          String        @default("PENDING")
+
+  vehiclePlate    String?
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([companyId, status])
+  @@index([visitorPhone])
+}
+
+model DeviceSyncJob {
+  id              String        @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String        @db.ObjectId
+  deviceId        String        @db.ObjectId
+  device          AccessDevice  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  action          String
+  payload         Json
+  status          String        @default("QUEUED")
+  attempts        Int           @default(0)
+  lastError       String?
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([deviceId, status])
+}
+
 
 
 

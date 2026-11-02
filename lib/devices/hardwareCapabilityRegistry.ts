@@ -20,7 +20,13 @@ export type HardwareCapability =
   | "SCALE_WEIGH"            // Digital weighing scale continuous weight reading
   | "SCALE_TARE"             // Digital weighing scale tare / zero calibration
   | "CUSTOMER_DISPLAY"       // Customer-Facing Display (CFD) secondary monitor
-  | "PAYMENT_TERMINAL";      // Card terminal, PDQ, or M-Pesa STK peripheral
+  | "PAYMENT_TERMINAL"       // Card terminal, PDQ, or M-Pesa STK peripheral
+  | "BIOMETRIC_ATTENDANCE"   // Clock-in/out verification via biometric modality
+  | "PHYSICAL_ACCESS_CONTROL"// Relay trip for doors, turnstiles, and boom barriers
+  | "FACIAL_RECOGNITION"     // Optical dual-lens facial recognition
+  | "FINGERPRINT_VERIFY"     // Capacitive or optical fingerprint matching
+  | "CARD_RFID_TAP"          // 13.56 MHz / 125 kHz contactless card reader
+  | "RELAY_DOOR_TRIGGER";    // Electronic lock release output pulse
 
 export type DeviceOperationalState =
   | "NOT_DISCOVERED"
@@ -45,7 +51,12 @@ export type BusinessModule =
   | "INVENTORY_LABEL_STUDIO"
   | "BILLING_INVOICES"
   | "CUSTOMER_FACING_DISPLAY"
-  | "PAYMENTS_GATEWAY";
+  | "PAYMENTS_GATEWAY"
+  | "ACCESS_CONTROL"
+  | "EMPLOYEE_ATTENDANCE"
+  | "STUDENT_ATTENDANCE"
+  | "VISITOR_MANAGEMENT"
+  | "COMPOUND_GATE";
 
 export interface RegisteredHardwareDevice {
   id: string; // Unique stable device ID (e.g., "PRINTER_STORE1_COUNTER", "SCALE_COM3")
@@ -131,6 +142,25 @@ export function inferCapabilitiesForDevice(
     case "DISPLAY":
       caps.push("CUSTOMER_DISPLAY");
       break;
+
+    case "BIOMETRIC_TERMINAL":
+      caps.push("BIOMETRIC_ATTENDANCE");
+      caps.push("PHYSICAL_ACCESS_CONTROL");
+      caps.push("FACIAL_RECOGNITION");
+      caps.push("FINGERPRINT_VERIFY");
+      caps.push("CARD_RFID_TAP");
+      caps.push("RELAY_DOOR_TRIGGER");
+      break;
+
+    case "ACCESS_CONTROLLER":
+      caps.push("PHYSICAL_ACCESS_CONTROL");
+      caps.push("RELAY_DOOR_TRIGGER");
+      caps.push("CARD_RFID_TAP");
+      break;
+
+    case "RFID_READER":
+      caps.push("CARD_RFID_TAP");
+      break;
   }
 
   return caps;
@@ -184,6 +214,25 @@ export function inferAuthorizedModules(capabilities: HardwareCapability[]): Busi
       case "PAYMENT_TERMINAL":
         modules.add("POS_CHECKOUT");
         modules.add("PAYMENTS_GATEWAY");
+        break;
+      case "BIOMETRIC_ATTENDANCE":
+        modules.add("EMPLOYEE_ATTENDANCE");
+        modules.add("STUDENT_ATTENDANCE");
+        modules.add("ACCESS_CONTROL");
+        break;
+      case "PHYSICAL_ACCESS_CONTROL":
+      case "RELAY_DOOR_TRIGGER":
+        modules.add("ACCESS_CONTROL");
+        modules.add("COMPOUND_GATE");
+        modules.add("VISITOR_MANAGEMENT");
+        break;
+      case "FACIAL_RECOGNITION":
+      case "FINGERPRINT_VERIFY":
+      case "CARD_RFID_TAP":
+        modules.add("ACCESS_CONTROL");
+        modules.add("EMPLOYEE_ATTENDANCE");
+        modules.add("STUDENT_ATTENDANCE");
+        modules.add("VISITOR_MANAGEMENT");
         break;
     }
   }

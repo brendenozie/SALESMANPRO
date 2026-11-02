@@ -3232,6 +3232,10 @@ export const getCategoryMenus = (
           {
             label: "Attendance",
             href: `/admin/${adminSlug}/staff-attendance`,
+          },
+          {
+            label: "Access and Biometrics",
+            href: `/admin/${adminSlug}/access`,
             minTier: "Ghuba Starter",
           },
           {

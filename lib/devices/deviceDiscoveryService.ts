@@ -13,7 +13,15 @@
 
 import { detectPlatform, PlatformType } from "@/lib/printing/unifiedPrintClient";
 
-export type DeviceCategory = "PRINTER" | "SCALE" | "SCANNER" | "CASH_DRAWER" | "DISPLAY";
+export type DeviceCategory =
+  | "PRINTER"
+  | "SCALE"
+  | "SCANNER"
+  | "CASH_DRAWER"
+  | "DISPLAY"
+  | "BIOMETRIC_TERMINAL"
+  | "ACCESS_CONTROLLER"
+  | "RFID_READER";
 
 export type ConnectionType = "BLUETOOTH" | "USB" | "NETWORK" | "WINDOWS_DRIVER" | "SERIAL" | "MANUAL";
 
