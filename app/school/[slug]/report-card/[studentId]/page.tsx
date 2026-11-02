@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import prisma from "@/server/db/prismadb";
 import { generateCbcReportCard } from "@/lib/school/cbcEngine";
+import ReportCardActionButtons from "@/components/school/ReportCardActionButtons";
 import {
   HiPrinter,
   HiAcademicCap,
@@ -66,20 +67,19 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
   return (
     <div className="min-h-screen bg-slate-900 text-slate-900 py-8 px-4 sm:px-6 lg:px-8 flex flex-col items-center print:bg-white print:p-0">
       {/* Action Bar (Hidden on print) */}
-      <div className="w-full max-w-4xl mb-6 flex justify-between items-center print:hidden">
+      <div className="w-full max-w-4xl mb-6 flex flex-col sm:flex-row justify-between items-center gap-3 print:hidden">
         <Link
           href={`/school/${slug}/parent`}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold transition border border-slate-700"
         >
           &larr; Back to Parent Portal
         </Link>
-        <button
-          onClick={() => {}}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-lg"
-        >
-          <HiPrinter className="w-4 h-4" />
-          Print Official Report Card
-        </button>
+        <ReportCardActionButtons
+          studentId={studentId}
+          studentName={report.student.name}
+          admissionNumber={report.student.admissionNumber}
+          companyId={company.id}
+        />
       </div>
 
       {/* Official CBC Report Document */}

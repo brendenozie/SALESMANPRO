@@ -523,13 +523,23 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
           <h3 className="text-xl font-semibold text-gray-800 flex items-center gap-2">
             <UsersIcon className="h-6 w-6 text-indigo-500" /> All Students
           </h3>
-          <button
-            onClick={() => { setEditingStudent(null); setShowFormModal(true); }}
-            className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-lg shadow-md
-                    hover:bg-indigo-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 text-base font-medium"
-          >
-            <UserPlusIcon className="h-5 w-5" /> Add New Student
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/api/admin/students/nemis-export?companyId=${encodeURIComponent(companyId)}${filterClassRoom && filterClassRoom !== 'All' ? `&class=${encodeURIComponent(filterClassRoom)}` : ''}`}
+              download
+              className="flex items-center gap-2 px-4 py-2.5 bg-emerald-600 text-white rounded-lg shadow-md hover:bg-emerald-700 transition text-sm font-medium"
+              title="Download official Kenya Ministry of Education & KNEC NEMIS/KPSEA Candidate Registration Broadsheet"
+            >
+              <ClipboardDocumentCheckIcon className="h-5 w-5" /> Export NEMIS / KPSEA
+            </a>
+            <button
+              onClick={() => { setEditingStudent(null); setShowFormModal(true); }}
+              className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-lg shadow-md
+                      hover:bg-indigo-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 text-base font-medium"
+            >
+              <UserPlusIcon className="h-5 w-5" /> Add New Student
+            </button>
+          </div>
         </div>
 
         {/* Search and Filter */}
@@ -798,6 +808,15 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end space-x-2">
+                        <a
+                          href={`/school/${slug}/student-id/${student.id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-purple-600 hover:text-purple-900 bg-purple-50 p-2 rounded-full hover:bg-purple-100 transition-colors duration-200"
+                          title="Print Official Student ID Card & Gate Pass"
+                        >
+                          <IdentificationIcon className="h-5 w-5" />
+                        </a>
                         <button
                           onClick={() => handleShareLoginCode(student)}
                           disabled={sharingId === student.id}

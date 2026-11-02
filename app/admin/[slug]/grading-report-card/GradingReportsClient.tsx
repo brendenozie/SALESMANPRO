@@ -257,6 +257,15 @@ export default function GradingReportsClient({
             >
               <PrinterIcon className="h-5 w-5 lg:h-4 lg:w-4 text-purple-600 dark:text-purple-400" /> <span className="hidden sm:inline">Print Stream Broadsheet</span>
             </button>
+            <a
+              href={`/school/${slug}/report-card/class/${encodeURIComponent(selectedClassroom?.name || 'All')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 lg:flex-none flex items-center justify-center gap-2 px-4 py-3 lg:py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm lg:text-xs transition-all shadow-md shadow-indigo-600/20"
+              title="Open print-ready continuous batch CBC Report Cards with QR codes and official seals"
+            >
+              <PrinterIcon className="h-4 w-4" /> <span>Batch CBC Cards</span>
+            </a>
             <button
               onClick={() => {
                 setShareTargetMode("ALL");

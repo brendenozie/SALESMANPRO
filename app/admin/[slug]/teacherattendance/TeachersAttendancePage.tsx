@@ -58,6 +58,18 @@ export default function TeachersAttendancePage({
   >({});
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [pendingOfflineCount, setPendingOfflineCount] = useState<number>(0);
+
+  const checkOfflineQueue = useCallback(() => {
+    try {
+      const raw = localStorage.getItem("SALESMANPRO_OFFLINE_ATTENDANCE_QUEUE");
+      const list = raw ? JSON.parse(raw) : [];
+      setPendingOfflineCount(Array.isArray(list) ? list.length : 0);
+    } catch {
+      // ignore
+    }
+  }, []);
 
   // Fetch live attendance data from /api/admin/attendance
   const fetchAttendance = useCallback(async () => {
@@ -103,9 +115,74 @@ export default function TeachersAttendancePage({
     }
   }, [companyId, selectedDate, selectedClassId]);
 
+  const syncOfflineQueue = useCallback(async () => {
+    try {
+      const raw = localStorage.getItem("SALESMANPRO_OFFLINE_ATTENDANCE_QUEUE");
+      const list = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(list) || list.length === 0) return;
+
+      let synced = 0;
+      const remaining = [];
+
+      for (const item of list) {
+        try {
+          const res = await fetch("/api/admin/attendance", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              companyId: item.companyId,
+              date: item.date,
+              records: item.records,
+            }),
+          });
+          const result = await res.json();
+          if (res.ok && result.success) {
+            synced++;
+          } else {
+            remaining.push(item);
+          }
+        } catch {
+          remaining.push(item);
+        }
+      }
+
+      localStorage.setItem("SALESMANPRO_OFFLINE_ATTENDANCE_QUEUE", JSON.stringify(remaining));
+      setPendingOfflineCount(remaining.length);
+
+      if (synced > 0) {
+        toast.success(`Synced ${synced} offline roll call batch(es) to server!`);
+        fetchAttendance();
+      }
+    } catch (e) {
+      console.error("Error syncing offline attendance queue:", e);
+    }
+  }, [fetchAttendance]);
+
   useEffect(() => {
     fetchAttendance();
   }, [fetchAttendance]);
+
+  useEffect(() => {
+    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+    const handleOnline = () => {
+      setIsOnline(true);
+      toast.success("Online connection restored! Syncing offline queue...");
+      syncOfflineQueue();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      toast("You are offline. Roll calls will be saved locally on your device.", { icon: "📶" });
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    checkOfflineQueue();
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [checkOfflineQueue, syncOfflineQueue]);
 
   // Filter students based on selected classroom
   const filteredStudents = useMemo(() => {
@@ -189,6 +266,26 @@ export default function TeachersAttendancePage({
         };
       });
 
+      // OFFLINE MODE: Save to device localStorage if offline
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        const raw = localStorage.getItem("SALESMANPRO_OFFLINE_ATTENDANCE_QUEUE");
+        const queue = raw ? JSON.parse(raw) : [];
+        queue.push({
+          companyId,
+          date: selectedDate,
+          records: payloadRecords,
+          savedAt: new Date().toISOString(),
+        });
+        localStorage.setItem("SALESMANPRO_OFFLINE_ATTENDANCE_QUEUE", JSON.stringify(queue));
+        setPendingOfflineCount(queue.length);
+        setIsSaving(false);
+        toast.success(
+          `Offline Mode: Cached roll call for ${payloadRecords.length} students on device. Will auto-sync when online.`,
+          { id: toastId, icon: "💾" }
+        );
+        return;
+      }
+
       const res = await fetch("/api/admin/attendance", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -211,7 +308,34 @@ export default function TeachersAttendancePage({
       await fetchAttendance();
     } catch (err: any) {
       console.error("[SAVE_ATTENDANCE_ERROR]", err);
-      toast.error(err.message || "Error saving attendance.", { id: toastId });
+      // Fallback save to offline queue on network exception
+      try {
+        const raw = localStorage.getItem("SALESMANPRO_OFFLINE_ATTENDANCE_QUEUE");
+        const queue = raw ? JSON.parse(raw) : [];
+        const payloadRecords = filteredStudents.map((s) => {
+          const state = attendanceState[s.id] || { status: "PRESENT", reason: "" };
+          return {
+            studentId: s.id,
+            status: state.status,
+            reason: state.reason || undefined,
+            classroomId: s.classroomId || undefined,
+          };
+        });
+        queue.push({
+          companyId,
+          date: selectedDate,
+          records: payloadRecords,
+          savedAt: new Date().toISOString(),
+        });
+        localStorage.setItem("SALESMANPRO_OFFLINE_ATTENDANCE_QUEUE", JSON.stringify(queue));
+        setPendingOfflineCount(queue.length);
+        toast.success(
+          `Network interruption: Cached roll call locally on device (${queue.length} pending).`,
+          { id: toastId, icon: "💾" }
+        );
+      } catch {
+        toast.error(err.message || "Error saving attendance.", { id: toastId });
+      }
     } finally {
       setIsSaving(false);
     }
@@ -246,6 +370,26 @@ export default function TeachersAttendancePage({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {/* Offline Mode Indicator */}
+          {!isOnline && (
+            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs font-bold animate-pulse">
+              <span className="w-2 h-2 rounded-full bg-amber-400" />
+              Offline Mode
+            </span>
+          )}
+
+          {/* Pending Offline Sync Button */}
+          {pendingOfflineCount > 0 && (
+            <button
+              onClick={syncOfflineQueue}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 text-xs font-bold rounded-xl border border-emerald-500/50 transition"
+              title="Sync cached offline roll call entries to server"
+            >
+              <ArrowPathIcon className="h-3.5 w-3.5" />
+              Sync {pendingOfflineCount} Pending
+            </button>
+          )}
+
           <button
             onClick={fetchAttendance}
             disabled={isLoading}

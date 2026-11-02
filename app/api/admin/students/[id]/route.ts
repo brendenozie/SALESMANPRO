@@ -29,6 +29,10 @@ const formatStudentResponse = (student: any) => ({
   address: student.address,
   companyId: student.companyId,
   admissionNumber: student.admissionNumber,
+  nemisNumber: student.nemisNumber || null,
+  assessmentNumber: student.assessmentNumber || null,
+  birthCertificateNumber: student.birthCertificateNumber || null,
+  specialNeeds: student.specialNeeds || null,
   parentId: student.parentId,
   parentName: student.parent?.user?.name || null,
   parentEmail: student.parent?.user?.email || null,
@@ -149,6 +153,10 @@ async function updateStudent(req: Request, context: RouteContext) {
     term,
     session,
     levelStatus,
+    nemisNumber,
+    assessmentNumber,
+    birthCertificateNumber,
+    specialNeeds,
   } = body;
 
   // Validate Enum if present
@@ -202,6 +210,10 @@ async function updateStudent(req: Request, context: RouteContext) {
         ...(profilePicture !== undefined && { profilePicture }),
         ...(levelStatus !== undefined && { levelStatus }),
         ...(parentId !== undefined && { parentId: parentId || null }),
+        ...(nemisNumber !== undefined && { nemisNumber: nemisNumber?.trim() || null }),
+        ...(assessmentNumber !== undefined && { assessmentNumber: assessmentNumber?.trim() || null }),
+        ...(birthCertificateNumber !== undefined && { birthCertificateNumber: birthCertificateNumber?.trim() || null }),
+        ...(specialNeeds !== undefined && { specialNeeds: specialNeeds?.trim() || null }),
       },
     });
 

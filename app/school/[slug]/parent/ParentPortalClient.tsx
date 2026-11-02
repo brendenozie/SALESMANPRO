@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import TimetableScheduleView from "@/components/school/TimetableScheduleView";
 import {
   HiAcademicCap,
   HiBanknotes,
@@ -94,7 +95,7 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
   const { school, children } = initialData;
 
   const [selectedChildIndex, setSelectedChildIndex] = useState(0);
-  const [activeTab, setActiveTab] = useState<"fees" | "attendance" | "grades" | "subjects">("fees");
+  const [activeTab, setActiveTab] = useState<"fees" | "attendance" | "grades" | "subjects" | "timetable">("fees");
 
   const currentChild = children[selectedChildIndex] || children[0];
   const currency = school.currency || "KES";
@@ -312,6 +313,17 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
           >
             <HiAcademicCap className="w-4 h-4" />
             Subjects
+          </button>
+          <button
+            onClick={() => setActiveTab("timetable")}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
+              activeTab === "timetable"
+                ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/30"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <HiClock className="w-4 h-4" />
+            Timetable
           </button>
         </div>
 
@@ -623,6 +635,17 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
                 Standard CBC curriculum allocation.
               </div>
             )}
+          </div>
+        )}
+
+        {/* Tab 5: Weekly Timetable & Schedule */}
+        {activeTab === "timetable" && (
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+            <TimetableScheduleView
+              companyId={school.id}
+              currentClass={currentChild.currentClass}
+              schoolName={school.name}
+            />
           </div>
         )}
       </main>

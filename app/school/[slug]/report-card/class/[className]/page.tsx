@@ -4,6 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import prisma from "@/server/db/prismadb";
 import { generateCbcReportCard } from "@/lib/school/cbcEngine";
+import ReportCardActionButtons from "@/components/school/ReportCardActionButtons";
 import { HiPrinter, HiArrowLeft, HiAcademicCap } from "react-icons/hi2";
 
 interface PageProps {
@@ -108,14 +109,13 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
           </div>
         </div>
 
-        <button
-          // @ts-ignore
-          onClick={"window.print()"}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-lg shadow-emerald-900/30"
-        >
-          <HiPrinter className="w-4 h-4" />
-          Print All Cards ({students.length})
-        </button>
+        <ReportCardActionButtons
+          isBatch={true}
+          studentIds={students.map((s) => s.id)}
+          className={decodedClass}
+          totalStudents={students.length}
+          companyId={company.id}
+        />
       </div>
 
       {/* Reports Collection with Page Breaks */}

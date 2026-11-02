@@ -164,6 +164,13 @@ async function runExtensionTests() {
     console.log("  ✅ PASS: Termly Arrears Carry-Forward successfully carried 8,000 balance from Term 1 to Term 2");
 
     // TEST 5: Student Homework Submission Pipeline
+    const educator = await prisma.educator.create({
+      data: {
+        phone: "+254700000000",
+        loginCode: `${Math.floor(100000 + Math.random() * 900000)}`,
+      },
+    });
+
     const course = await prisma.course.create({
       data: {
         title: "Science & Technology",
@@ -176,7 +183,8 @@ async function runExtensionTests() {
       data: {
         title: "Plant Reproduction Model",
         courseId: course.id,
-        maxScore: 100,
+        createdById: educator.id,
+        dueDate: new Date(Date.now() + 86400000 * 7),
       },
     });
 
@@ -203,6 +211,7 @@ async function runExtensionTests() {
     if (school) {
       await prisma.assignmentSubmission.deleteMany({ where: { studentId: student?.id } }).catch(() => {});
       await prisma.courseAssignment.deleteMany({ where: { course: { companyId: school.id } } }).catch(() => {});
+      await prisma.educator.deleteMany({ where: { phone: "+254700000000" } }).catch(() => {});
       await prisma.course.deleteMany({ where: { companyId: school.id } }).catch(() => {});
       await prisma.schoolFeePaymentLink.deleteMany({ where: { companyId: school.id } }).catch(() => {});
       await prisma.studentFeeRecord.deleteMany({ where: { studentId: student?.id } }).catch(() => {});

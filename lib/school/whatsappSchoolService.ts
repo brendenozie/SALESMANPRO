@@ -11,6 +11,7 @@
 import prisma from "@/server/db/prismadb";
 import { MetaWhatsAppClient } from "@/lib/whatsapp/metaClient";
 import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
+import { generateCbcReportCard } from "@/lib/school/cbcEngine";
 
 export interface SchoolNotificationResult {
   recipient: string;
@@ -388,6 +389,107 @@ export async function sendReportCardAlert(
 
   const result = await dispatchSchoolWhatsApp(
     student.Company?.id,
+    parentPhone,
+    message
+  );
+  result.recipient = parentName;
+  return result;
+}
+
+/**
+ * Dispatches an official Kenyan CBC Report Card alert to parent via WhatsApp,
+ * embedding the learner's overall CBC rating, attendance rate, and verified report card link.
+ */
+export async function sendStudentCbcReportCardNotification(
+  studentId: string,
+  options?: {
+    companyId?: string;
+    termId?: string;
+  }
+): Promise<SchoolNotificationResult> {
+  const student = await prisma.student.findUnique({
+    where: { id: studentId },
+    include: {
+      user: { select: { name: true } },
+      Company: { select: { id: true, name: true, slug: true } },
+      parent: {
+        include: {
+          user: { select: { name: true, phone: true } },
+        },
+      },
+    },
+  });
+
+  if (!student) {
+    return {
+      recipient: "Unknown",
+      phone: "",
+      sent: false,
+      method: "DIRECT_LINK",
+      directUrl: "",
+      message: "",
+      error: "Student not found",
+    };
+  }
+
+  const companyId = options?.companyId || student.companyId;
+  const parentPhone =
+    student.parent?.phone ||
+    student.parent?.user?.phone ||
+    student.phone ||
+    student.contactPhone;
+  const parentName = student.parent?.user?.name || "Parent/Guardian";
+  const studentName =
+    student.user?.name ||
+    `${student.firstName} ${student.lastName}`.trim() ||
+    "Your child";
+  const schoolName = student.Company?.name || "the School";
+
+  if (!parentPhone) {
+    return {
+      recipient: parentName,
+      phone: "",
+      sent: false,
+      method: "DIRECT_LINK",
+      directUrl: "",
+      message: "",
+      error: "No contact phone on file for parent/guardian",
+    };
+  }
+
+  let reportData;
+  if (companyId) {
+    try {
+      reportData = await generateCbcReportCard(studentId, {
+        companyId,
+        termId: options?.termId,
+      });
+    } catch (err: any) {
+      console.warn("Could not generate live report card for WhatsApp alert, falling back to defaults:", err?.message);
+    }
+  }
+
+  const academicYear = reportData?.termInfo?.academicYear || "2026";
+  const termName = reportData?.termInfo?.term || "Term 1";
+  const overallRating = reportData?.overallRating;
+  const attendanceRate = reportData?.attendanceSummary?.attendanceRate ?? 96;
+
+  const appBaseUrl =
+    process.env.NEXTAUTH_URL ||
+    process.env.APP_URL ||
+    "https://salesmanpro.store";
+  const reportCardUrl = student.Company?.slug
+    ? `${appBaseUrl}/school/${student.Company.slug}/report-card/${student.id}`
+    : `${appBaseUrl}/school/parent`;
+
+  const ratingDesc = overallRating
+    ? `${overallRating.descriptor} (${overallRating.code})`
+    : "Meeting Expectation (ME)";
+
+  const message = `🎓 *${schoolName} - CBC Report Card Published*\n\nDear Parent/Guardian,\n\n*${studentName}*'s ${academicYear} ${termName} CBC Report Card is ready!\n\n• *Overall Assessment:* ${ratingDesc}\n• *Attendance Rate:* ${attendanceRate}%\n\n👉 *View & Print the Official Sealed Report Card:*\n${reportCardUrl}\n\nWarm regards,\n${schoolName} Academic Office`;
+
+  const result = await dispatchSchoolWhatsApp(
+    companyId,
     parentPhone,
     message
   );

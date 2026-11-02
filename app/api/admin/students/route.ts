@@ -58,6 +58,10 @@ const formatStudentResponse = (student: any) => ({
   address: student.address || null,
   companyId: student.companyId,
   admissionNumber: student.admissionNumber,
+  nemisNumber: student.nemisNumber || null,
+  assessmentNumber: student.assessmentNumber || null,
+  birthCertificateNumber: student.birthCertificateNumber || null,
+  specialNeeds: student.specialNeeds || null,
   currentClass:
     student.currentClass ||
     student.StudentAcademicLevel?.[0]?.classRoom?.name ||
@@ -181,6 +185,10 @@ async function handlePOST(request: Request) {
     profilePicture,
     gender,
     dateOfBirth,
+    nemisNumber,
+    assessmentNumber,
+    birthCertificateNumber,
+    specialNeeds,
   } = body;
 
   // Validation: First name and last name are required. Email is optional (supporting primary/CBC learners).
@@ -265,6 +273,10 @@ async function handlePOST(request: Request) {
         address: address?.trim() || null,
         bio: bio?.trim() || null,
         profilePicture: profilePicture || null,
+        nemisNumber: nemisNumber?.trim() || null,
+        assessmentNumber: assessmentNumber?.trim() || null,
+        birthCertificateNumber: birthCertificateNumber?.trim() || null,
+        specialNeeds: specialNeeds?.trim() || null,
         levelStatus: (levelStatus as StudentLevelStatus) || StudentLevelStatus.FRESHMAN,
       },
     });

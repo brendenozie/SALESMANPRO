@@ -5076,6 +5076,12 @@ model Student {
   contactEmail    String?
   contactPhone    String?
 
+  // Kenyan Ministry of Education & KNEC Identification
+  nemisNumber            String? // Official UPI / NEMIS number issued by Ministry of Education (e.g., "H78K92L")
+  assessmentNumber       String? // Official KNEC Assessment / Index Number (e.g., "KPSEA-2026-001")
+  birthCertificateNumber String? // Entry / Birth Certificate Number
+  specialNeeds           String? // SNE category e.g. "NONE", "VI", "HI", "PH", "GIFTED"
+
   // Relation to StudentFeeRecord: A student can have multiple fee records (e.g., per term/year)
   feeRecords StudentFeeRecord[]
 

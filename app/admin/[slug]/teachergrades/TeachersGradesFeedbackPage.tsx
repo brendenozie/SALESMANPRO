@@ -460,7 +460,7 @@ export default function TeachersGradesFeedbackPage({
                   <th className="py-4 px-6">Student Name</th>
                   <th className="py-4 px-6">Adm No.</th>
                   <th className="py-4 px-6">Class</th>
-                  <th className="py-4 px-6 w-32">Score ({selectedAssessment?.maxScore || 100})</th>
+                  <th className="py-4 px-6 w-48">Score ({selectedAssessment?.maxScore || 100}) & Rubric</th>
                   <th className="py-4 px-6 text-center">Grade / Level</th>
                   <th className="py-4 px-6">Teacher Comments / Feedback</th>
                 </tr>
@@ -488,15 +488,72 @@ export default function TeachersGradesFeedbackPage({
                         {student.currentClass}
                       </td>
                       <td className="py-4 px-6">
-                        <input
-                          type="number"
-                          min="0"
-                          max={selectedAssessment?.maxScore || 100}
-                          placeholder="—"
-                          value={currentScore}
-                          onChange={(e) => handleScoreChange(student.id, e.target.value)}
-                          className="w-24 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-center font-bold text-white outline-none focus:ring-2 focus:ring-indigo-500"
-                        />
+                        <div className="flex flex-col gap-1.5">
+                          <input
+                            type="number"
+                            min="0"
+                            max={selectedAssessment?.maxScore || 100}
+                            placeholder="—"
+                            value={currentScore}
+                            onChange={(e) => handleScoreChange(student.id, e.target.value)}
+                            className="w-24 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-center font-bold text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                          />
+                          {/* 1-Touch CBC Rubric Fast-Grading Chips */}
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              title="Level 4: Exceeding Expectation (90%)"
+                              onClick={() => {
+                                handleScoreChange(student.id, "90");
+                                if (!marksheetState[student.id]?.feedback) {
+                                  handleFeedbackChange(student.id, "Consistently exceeds curriculum learning expectations.");
+                                }
+                              }}
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-950/80 hover:bg-emerald-700 text-emerald-300 border border-emerald-600/50 transition cursor-pointer"
+                            >
+                              EE 90%
+                            </button>
+                            <button
+                              type="button"
+                              title="Level 3: Meeting Expectation (75%)"
+                              onClick={() => {
+                                handleScoreChange(student.id, "75");
+                                if (!marksheetState[student.id]?.feedback) {
+                                  handleFeedbackChange(student.id, "Meets expected competency benchmarks.");
+                                }
+                              }}
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-950/80 hover:bg-blue-700 text-blue-300 border border-blue-600/50 transition cursor-pointer"
+                            >
+                              ME 75%
+                            </button>
+                            <button
+                              type="button"
+                              title="Level 2: Approaching Expectation (55%)"
+                              onClick={() => {
+                                handleScoreChange(student.id, "55");
+                                if (!marksheetState[student.id]?.feedback) {
+                                  handleFeedbackChange(student.id, "Approaching standard; needs guided practice.");
+                                }
+                              }}
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-950/80 hover:bg-amber-700 text-amber-300 border border-amber-600/50 transition cursor-pointer"
+                            >
+                              AE 55%
+                            </button>
+                            <button
+                              type="button"
+                              title="Level 1: Below Expectation (40%)"
+                              onClick={() => {
+                                handleScoreChange(student.id, "40");
+                                if (!marksheetState[student.id]?.feedback) {
+                                  handleFeedbackChange(student.id, "Needs targeted remedial revision.");
+                                }
+                              }}
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-950/80 hover:bg-rose-700 text-rose-300 border border-rose-600/50 transition cursor-pointer"
+                            >
+                              BE 40%
+                            </button>
+                          </div>
+                        </div>
                       </td>
                       <td className="py-4 px-6 text-center">
                         <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold ${badge.color}`}>

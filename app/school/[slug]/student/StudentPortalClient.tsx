@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
+import TimetableScheduleView from "@/components/school/TimetableScheduleView";
 import {
   HiAcademicCap,
   HiClipboardDocumentList,
@@ -78,7 +79,7 @@ export interface StudentPortalData {
 
 export function StudentPortalClient({ initialData }: { initialData: StudentPortalData }) {
   const { school, student, attendance, feeClearance, grades, courses } = initialData;
-  const [activeTab, setActiveTab] = useState<"courses" | "assignments" | "grades" | "attendance">("courses");
+  const [activeTab, setActiveTab] = useState<"courses" | "assignments" | "grades" | "attendance" | "timetable">("courses");
   const [activeSubmissionModal, setActiveSubmissionModal] = useState<{ assignmentId: string; assignmentTitle: string; courseId: string; courseTitle: string } | null>(null);
   const [submissionContent, setSubmissionContent] = useState("");
   const [submissionUrl, setSubmissionUrl] = useState("");
@@ -273,6 +274,17 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
           >
             <HiCalendarDays className="w-4 h-4" />
             Attendance
+          </button>
+          <button
+            onClick={() => setActiveTab("timetable")}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
+              activeTab === "timetable"
+                ? "bg-indigo-600 text-white shadow-md shadow-indigo-900/30"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <HiClock className="w-4 h-4" />
+            Timetable
           </button>
         </div>
 
@@ -536,6 +548,17 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                 No attendance roll call entries recorded.
               </div>
             )}
+          </div>
+        )}
+
+        {/* Tab 5: Weekly Timetable & Bell Schedule */}
+        {activeTab === "timetable" && (
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+            <TimetableScheduleView
+              companyId={school.id}
+              currentClass={student.currentClass}
+              schoolName={school.name}
+            />
           </div>
         )}
       </main>

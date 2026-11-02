@@ -56,6 +56,10 @@ export type StudentType = {
   bio?: string;
   address?: string;
   parentId?: string;
+  nemisNumber?: string;
+  assessmentNumber?: string;
+  birthCertificateNumber?: string;
+  specialNeeds?: string;
   academicRecords: {
     academicLevelId: string;
     academicLevelName: string;
@@ -106,7 +110,11 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
     classRoomId: '',
     levelStatus: '',
     year: new Date().getFullYear().toString(),
-    term: ''
+    term: '',
+    nemisNumber: '',
+    assessmentNumber: '',
+    birthCertificateNumber: '',
+    specialNeeds: 'NONE'
   });
 
   useEffect(() => {
@@ -125,14 +133,19 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
         classRoomId: current.classRoomId ? String(current.classRoomId) : '',
         levelStatus: current.levelStatus || '',
         year: current.year || new Date().getFullYear().toString(),
-        term: current.term || ''
+        term: current.term || '',
+        nemisNumber: (initialData as any).nemisNumber || '',
+        assessmentNumber: (initialData as any).assessmentNumber || '',
+        birthCertificateNumber: (initialData as any).birthCertificateNumber || '',
+        specialNeeds: (initialData as any).specialNeeds || 'NONE'
       });
     } else {
       setFormData({
         firstName: '', lastName: '', email: '', profilePicture: '',
         phone: '', bio: '', address: '', parentId: '',
         academicLevelId: '', classRoomId: '', levelStatus: '',
-        year: new Date().getFullYear().toString(), term: ''
+        year: new Date().getFullYear().toString(), term: '',
+        nemisNumber: '', assessmentNumber: '', birthCertificateNumber: '', specialNeeds: 'NONE'
       });
     }
   }, [initialData, isOpen]);
@@ -337,6 +350,72 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
               <div className="md:col-span-2">
                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Home Address</label>
                 <textarea name="address" value={formData.address} onChange={handleChange} rows={2} className="w-full px-4 py-2.5 border border-gray-300 rounded-lg outline-none" />
+              </div>
+            </div>
+          </section>
+
+          {/* Section 4: Ministry of Education & KNEC Compliance */}
+          <section className="space-y-4">
+            <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+              <TagIcon className="h-5 w-5 text-indigo-600" /> Kenyan MoE & KNEC Identification
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+                  UPI / NEMIS Number
+                </label>
+                <input
+                  name="nemisNumber"
+                  value={formData.nemisNumber}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg uppercase font-mono"
+                  placeholder="e.g. H78K92L"
+                />
+                <span className="text-[10px] text-gray-500">Official Unique Personal Identifier from NEMIS</span>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+                  KNEC Assessment / Index No
+                </label>
+                <input
+                  name="assessmentNumber"
+                  value={formData.assessmentNumber}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg uppercase font-mono"
+                  placeholder="e.g. KPSEA-2026-001"
+                />
+                <span className="text-[10px] text-gray-500">KPSEA / KJSEA / KCPE Candidate Index</span>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+                  Birth Certificate Entry No
+                </label>
+                <input
+                  name="birthCertificateNumber"
+                  value={formData.birthCertificateNumber}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg font-mono"
+                  placeholder="e.g. 12345678"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">
+                  Special Needs Education (SNE)
+                </label>
+                <select
+                  name="specialNeeds"
+                  value={formData.specialNeeds}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg bg-white"
+                >
+                  <option value="NONE">None (Regular Learner)</option>
+                  <option value="VISUAL_IMPAIRMENT">Visual Impairment (Low Vision / Blind)</option>
+                  <option value="HEARING_IMPAIRMENT">Hearing Impairment (Deaf / Hard of Hearing)</option>
+                  <option value="PHYSICAL_DISABILITY">Physical Disability</option>
+                  <option value="INTELLECTUAL_CHALLENGE">Intellectual Challenge</option>
+                  <option value="GIFTED_TALENTED">Gifted & Talented</option>
+                  <option value="OTHER">Other SNE Category</option>
+                </select>
               </div>
             </div>
           </section>
