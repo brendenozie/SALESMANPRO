@@ -39,7 +39,8 @@ const samplePuzzlesData = {
 export default function PuzzleGamePage() {
   const params = useParams();
   const router = useRouter();
-  const puzzleSlug = Array.isArray(params.puzzleId) ? params.puzzleId[0] : params.puzzleId;
+  const slug = Array.isArray(params.slug) ? params.slug[0] : (params.slug as string) || '';
+  const puzzleSlug = Array.isArray(params.puzzleId) ? params.puzzleId[0] : (params.puzzleId as string) || '';
 
   const [currentPuzzleData, setCurrentPuzzleData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -48,84 +49,56 @@ export default function PuzzleGamePage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [isPlayingSound, setIsPlayingSound] = useState(false); // State to control game-specific sound
 
-
-    // const { slug } = await params;
-  
-    // const session = await getAuthSession();
-  
-    // // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    // const identifier = slug || session?.user?.id || '';
-  
-    // // 2. Retrieve the memoized company data (no extra DB cost)
-    // const company = await findCompanyCached(identifier, "page");
-  
-    // if (!company) {
-    //   return <div>Company not found</div>;
-    // }
-  
-    // // Use the actual database ID for your API calls, ensuring consistency
-    // const companyId = company.id;
-
-  // Fetch puzzle data based on puzzleSlug (which maps to Course.code)
+  // Fetch puzzle data based on puzzleSlug
   useEffect(() => {
     const fetchPuzzle = async () => {
       setIsLoading(true);
       setError(null);
-      setCurrentPuzzleData(null); // Clear previous data
+      setCurrentPuzzleData(null);
 
-      try {
-          // Fetch all courses and find by 'code' (slug)
-          const response = await fetch(`${apiBaseUrl}/student/courses`);
-
-          if (response.ok) {
-                // throw new Error(`HTTP error! status: ${response.status}`);
-
-              const allCourses = await response.json();
-              const courseData = allCourses.find((course: any) => course.code === puzzleSlug);
-
-              if (courseData) {
-                setCurrentPuzzleData({
-                  title: courseData.title,
-                  icon: courseData.imageUrl || '🧩', // Use imageUrl for icon, fallback to puzzle piece
-                  description: courseData.description,
-                  gameContent: courseData.description, // Mapping description to gameContent for now
-                  audio: courseData.audioUrl,
-                });
-              } else {
-                // No data from API, try to use specific sample data or generic fallback
-                // console.warn(`No course found for slug: ${puzzleSlug}. Displaying sample data.`);
-                setCurrentPuzzleData(samplePuzzlesData[puzzleSlug as keyof typeof samplePuzzlesData] || null);
-                if (!samplePuzzlesData[puzzleSlug as keyof typeof samplePuzzlesData]) {
-                  setError("Puzzle not found. Redirecting...");
-                  router.replace('/play');
-                  return;
-                }
-              }
-            } else {
-              // No data from API, try to use specific sample data or generic fallback
-              // console.warn(`No course found for slug: ${puzzleSlug}. Displaying sample data.`);
-              setCurrentPuzzleData(samplePuzzlesData[puzzleSlug as keyof typeof samplePuzzlesData] || null);
-              if (!samplePuzzlesData[puzzleSlug as keyof typeof samplePuzzlesData]) {
-                setError("Puzzle not found. Redirecting...");
-                router.replace('/play');
-                return;
-              }
-            }
-      } catch (e: any) {
-        // console.error("Failed to fetch puzzle:", e);
-        setError("Failed to load puzzle. Displaying sample data.");
-        setCurrentPuzzleData(samplePuzzlesData[puzzleSlug as keyof typeof samplePuzzlesData] || null);
-        if (!samplePuzzlesData[puzzleSlug as keyof typeof samplePuzzlesData]) {
-          router.replace('/play');
-          return;
-        }
-      } finally {
+      // 1. Check sample puzzles data first
+      if (samplePuzzlesData[puzzleSlug as keyof typeof samplePuzzlesData]) {
+        setCurrentPuzzleData(samplePuzzlesData[puzzleSlug as keyof typeof samplePuzzlesData]);
         setIsLoading(false);
+        return;
       }
+
+      // 2. Fetch from activities API
+      try {
+        const response = await fetch(`/api/admin/activities?companySlug=${encodeURIComponent(slug)}&type=puzzle-play`);
+        if (response.ok) {
+          const resData = await response.json();
+          const liveActivities = resData?.data?.activities || [];
+          const matched = liveActivities.find(
+            (c: any) =>
+              c.id === puzzleSlug ||
+              c.content?.slug === puzzleSlug ||
+              (c.title && c.title.toLowerCase().includes(String(puzzleSlug).toLowerCase()))
+          );
+
+          if (matched) {
+            setCurrentPuzzleData({
+              title: matched.title,
+              icon: matched.activityType?.icon || '🧩',
+              description: matched.description || matched.instructions || 'Drag and match the shapes to their outlines!',
+              gameContent: matched.instructions || 'Drag and match the shapes to their outlines!',
+              audio: matched.mediaAsset?.url || null,
+            });
+            setIsLoading(false);
+            return;
+          }
+        }
+      } catch (e: any) {
+        console.error("Failed to fetch puzzle from API:", e);
+      }
+
+      // 3. Fallback to default sample puzzle
+      setCurrentPuzzleData(samplePuzzlesData['shape-match']);
+      setIsLoading(false);
     };
 
     fetchPuzzle();
-  }, [puzzleSlug, router]); // Re-fetch if puzzleSlug changes
+  }, [puzzleSlug, slug]);
 
   // Play puzzle-specific introductory sound when page loads or puzzleData changes
   useEffect(() => {
@@ -157,7 +130,7 @@ export default function PuzzleGamePage() {
       <div className="absolute bottom-1/4 right-1/4 w-60 h-60 bg-blue-300 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob-slow animation-delay-1500"></div>
 
       {/* Back to Play Home Button */}
-      <Link href="/play" className="absolute top-6 left-6 text-6xl animate-bounce z-20" aria-label="Go back to play home">
+      <Link href={slug ? `/admin/${slug}/play/puzzle-play` : '/play'} className="absolute top-6 left-6 text-6xl animate-bounce z-20" aria-label="Go back to play home">
         🏡
       </Link>
 

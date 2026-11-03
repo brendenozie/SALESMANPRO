@@ -41,7 +41,8 @@ const sampleFriendActivitiesData = {
 export default function FriendActivityViewPage() {
   const params = useParams();
   const router = useRouter();
-  const activitySlug = Array.isArray(params.activityId) ? params.activityId[0] : params.activityId;
+  const slug = Array.isArray(params.slug) ? params.slug[0] : (params.slug as string) || "";
+  const activitySlug = Array.isArray(params.activityId) ? params.activityId[0] : (params.activityId as string) || "";
 
   const [currentActivityData, setCurrentActivityData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -49,86 +50,56 @@ export default function FriendActivityViewPage() {
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-
-    // const { slug } = await params;
-  
-    // const session = await getAuthSession();
-  
-    // // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    // const identifier = slug || session?.user?.id || '';
-  
-    // // 2. Retrieve the memoized company data (no extra DB cost)
-    // const company = await findCompanyCached(identifier, "page");
-  
-    // if (!company) {
-    //   return <div>Company not found</div>;
-    // }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    // const companyId = company.id;
-
-  // Fetch activity data based on activitySlug (which maps to Course.code)
+  // Fetch activity data based on activitySlug
   useEffect(() => {
     const fetchActivity = async () => {
       setIsLoading(true);
       setError(null);
-      setCurrentActivityData(null); // Clear previous data
+      setCurrentActivityData(null);
 
-      try {
-        // Fetch all courses and find by 'code' (slug)
-        const response = await fetch(`${apiBaseUrl}/student/courses`);
-
-        if (response.ok) {
-          // throw new Error(`HTTP error! status: ${response.status}`);
-
-            const allCourses = await response.json();
-            const courseData = allCourses.find((course: any) => course.code === activitySlug);
-
-            if (courseData) {
-              setCurrentActivityData({
-                title: courseData.title,
-                icon: courseData.imageUrl || '🤝', // Use imageUrl for icon, fallback to handshake
-                description: courseData.description,
-                audio: courseData.audioUrl,
-                // backgroundGradient is UI-specific. Use hardcoded from sample or add to Course model.
-                backgroundGradient: sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData]?.backgroundGradient || 'from-pink-200 to-red-300',
-              });
-            } else {
-              // No data from API, try to use specific sample data or generic fallback
-              // console.warn(`No course found for slug: ${activitySlug}. Displaying sample data.`);
-              setCurrentActivityData(sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData] || null);
-              if (!sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData]) {
-                setError("Activity not found. Redirecting...");
-                router.replace('/play/make-friends');
-                return;
-              }
-            }
-          } else {
-            // No data from API, try to use specific sample data or generic fallback
-            // console.warn(`No course found for slug: ${activitySlug}. Displaying sample data.`);
-            setCurrentActivityData(sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData] || null);
-            if (!sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData]) {
-              setError("Activity not found. Redirecting...");
-              router.replace('/play/make-friends');
-              return;
-            }
-          }
-          
-      } catch (e: any) {
-        // console.error("Failed to fetch activity:", e);
-        setError("Failed to load activity. Displaying sample data.");
-        setCurrentActivityData(sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData] || null);
-        if (!sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData]) {
-          router.replace('/play/make-friends');
-          return;
-        }
-      } finally {
+      // 1. Check sample friend activities data first
+      if (sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData]) {
+        setCurrentActivityData(sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData]);
         setIsLoading(false);
+        return;
       }
+
+      // 2. Fetch from activities API
+      try {
+        const response = await fetch(`/api/admin/activities?companySlug=${encodeURIComponent(slug)}&type=make-friends`);
+        if (response.ok) {
+          const resData = await response.json();
+          const liveActivities = resData?.data?.activities || [];
+          const matched = liveActivities.find(
+            (c: any) =>
+              c.id === activitySlug ||
+              c.content?.slug === activitySlug ||
+              (c.title && c.title.toLowerCase().includes(String(activitySlug).toLowerCase()))
+          );
+
+          if (matched) {
+            setCurrentActivityData({
+              title: matched.title,
+              icon: matched.activityType?.icon || "🤝",
+              description: matched.description || matched.instructions || "Making friends and learning kindness!",
+              audio: matched.mediaAsset?.url || null,
+              backgroundGradient: "from-pink-200 to-red-300",
+            });
+            setIsLoading(false);
+            return;
+          }
+        }
+      } catch (e: any) {
+        console.error("Failed to fetch activity from API:", e);
+      }
+
+      // 3. Fallback to default sample activity
+      setCurrentActivityData(sampleFriendActivitiesData["learn-sharing"]);
+      setIsLoading(false);
     };
 
     fetchActivity();
-  }, [activitySlug, router]); // Re-fetch if activitySlug changes
+  }, [activitySlug, slug]); // Re-fetch if activitySlug changes
 
   // Play activity-specific intro audio when page loads
   useEffect(() => {
@@ -226,7 +197,7 @@ export default function FriendActivityViewPage() {
       <div className="absolute bottom-1/4 left-1/4 w-52 h-52 bg-white rounded-full mix-blend-overlay opacity-30 animate-blob-slow animation-delay-1500"></div>
 
       {/* Back to Make Friends Selection Button */}
-      <Link href="/play/make-friends" className="absolute top-6 left-6 text-6xl animate-bounce z-20" aria-label="Go back to friend activities">
+      <Link href={slug ? `/admin/${slug}/play/make-friends` : "/play/make-friends"} className="absolute top-6 left-6 text-6xl animate-bounce z-20" aria-label="Go back to friend activities">
         💖
       </Link>
 

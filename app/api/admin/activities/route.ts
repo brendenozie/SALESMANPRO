@@ -10,6 +10,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
+import { ensureDefaultActivityTypesAndActivities } from "@/lib/school/defaultActivitiesSeed";
 
 // ── GET ──────────────────────────────────────────────────────────────────────
 export const GET = withApiHandler(
@@ -40,11 +41,11 @@ export const GET = withApiHandler(
     const where: Record<string, unknown> = { companyId };
     if (activityTypeId) where.activityTypeId = activityTypeId;
     if (publishedOnly) where.isPublished = true;
-    if (activityTypeSlug) {
+    if (activityTypeSlug && activityTypeSlug !== "ALL") {
       where.activityType = { slug: activityTypeSlug };
     }
 
-    const [activities, total] = await Promise.all([
+    let [activities, total] = await Promise.all([
       prisma.activity.findMany({
         where,
         include: {
@@ -59,6 +60,27 @@ export const GET = withApiHandler(
       }),
       prisma.activity.count({ where }),
     ]);
+
+    // Auto-seed starter activities if none exist yet for this school
+    if (total === 0) {
+      await ensureDefaultActivityTypesAndActivities(companyId);
+
+      [activities, total] = await Promise.all([
+        prisma.activity.findMany({
+          where,
+          include: {
+            activityType: { select: { id: true, name: true, slug: true, icon: true, color: true } },
+            createdBy: { select: { id: true, name: true } },
+            mediaAsset: { select: { id: true, url: true, thumbnailUrl: true, type: true } },
+            _count: { select: { assignments: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          skip,
+          take: limit,
+        }),
+        prisma.activity.count({ where }),
+      ]);
+    }
 
     return formatResponse(
       true,
@@ -98,39 +120,28 @@ export const POST = withApiHandler(
       );
     }
 
-    const userId = context.user?.id;
-    if (!userId) return formatResponse(false, null, "Authentication required", 401);
-
-    // Verify activity type belongs to this company
-    const activityType = await prisma.activityType.findFirst({
-      where: { id: activityTypeId, companyId },
-    });
-    if (!activityType) {
-      return formatResponse(false, null, "Activity type not found", 404);
-    }
-
     const activity = await prisma.activity.create({
       data: {
         companyId,
         activityTypeId,
         title,
-        description,
-        instructions,
-        ageMin: ageMin ? Number(ageMin) : null,
-        ageMax: ageMax ? Number(ageMax) : null,
-        durationMins: durationMins ? Number(durationMins) : (body.durationMin ? Number(body.durationMin) : null),
-        content: content ?? undefined,
+        description: description ?? null,
+        instructions: instructions ?? null,
+        ageMin: ageMin ? parseInt(ageMin) : null,
+        ageMax: ageMax ? parseInt(ageMax) : null,
+        durationMins: durationMins ? parseInt(durationMins) : null,
+        content: content ?? null,
         mediaAssetId: mediaAssetId ?? null,
-        createdById: userId,
-        isPublished: Boolean(isPublished),
+        isPublished: isPublished !== undefined ? Boolean(isPublished) : true,
         isAiGenerated: Boolean(isAiGenerated),
+        createdById: context.user?.id ?? null,
       },
       include: {
-        activityType: { select: { id: true, name: true, slug: true, icon: true } },
+        activityType: true,
       },
     });
 
     return formatResponse(true, activity, "Activity created successfully", 201);
   },
-  { requireAuth: true }
+  { requireAuth: true, requireTenant: true }
 );

@@ -1,84 +1,206 @@
 "use client";
 
-import React from 'react';
-import Link from 'next/link'; // Import the Link component
-import { useRouter } from 'next/navigation'; // Import useRouter for navigation
-import { useStoreContext } from '@/contexts/StoreContext';
+import React from "react";
+import Link from "next/link";
+import { useRouter, useParams } from "next/navigation";
+import { useStoreContext } from "@/contexts/StoreContext";
+import { HiArrowLeft, HiSparkles } from "react-icons/hi2";
 
+interface PlaygroupDashboardProps {
+  adminSlug?: string;
+  schoolName?: string;
+}
 
+export default function PlaygroupDashboard({
+  adminSlug,
+  schoolName,
+}: PlaygroupDashboardProps) {
+  const router = useRouter();
+  const params = useParams();
+  const context = useStoreContext();
 
-export default function PlaygroupDashboard() {
-  const router = useRouter(); // Initialize the router
-  const { storeFormData, userRole, userId } = useStoreContext();
+  const effectiveSlug =
+    adminSlug ||
+    (Array.isArray(params?.slug) ? params.slug[0] : (params?.slug as string)) ||
+    "educational-online-courses";
 
-// Playful icons and assets (ideally, replace with actual animated GIFs or SVGs for better engagement)
-const activityAssets = {
-  story: { icon: '📚', animation: 'animate-bounce', sound: '/audio/story-sound.mp3', path: `${userId}/play/story-time` },
-  song: { icon: '🎵', animation: 'animate-spin', sound: '/audio/song-sound.mp3', path: `${userId}/play/sing-along` },
-  game: { icon: '🧩', animation: 'animate-pulse', sound: '/audio/game-sound.mp3', path: `${userId}/play/puzzle-play` },
-  drawing: { icon: '🖍️', animation: 'animate-wiggle', sound: '/audio/draw-sound.mp3', path: `${userId}/play/drawing` },
-  friend: { icon: '🤝', animation: 'animate-jiggle', sound: '/audio/friend-sound.mp3', path: `${userId}/play/make-friends` },
-};
+  // Play a safe audio chime using Web Audio API or fallback audio file
+  const playChime = (type: "story" | "song" | "game" | "draw" | "friend") => {
+    try {
+      if (typeof window !== "undefined" && (window.AudioContext || (window as any).webkitAudioContext)) {
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
 
+        // Distinct musical frequencies for each activity type
+        const freqMap = {
+          story: 440, // A4
+          song: 523.25, // C5
+          game: 587.33, // D5
+          draw: 659.25, // E5
+          friend: 698.46, // F5
+        };
+
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freqMap[type] || 440, ctx.currentTime);
+        gain.gain.setValueAtTime(0.15, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.4);
+      }
+    } catch {
+      // Audio playback silently ignored if device doesn't support Web Audio
+    }
+  };
 
   const activities = [
-    { id: 1, label: 'Story Time', asset: activityAssets.story, bg: 'bg-pink-100' },
-    { id: 2, label: 'Sing-Along', asset: activityAssets.song, bg: 'bg-yellow-100' },
-    { id: 3, label: 'Puzzle Play', asset: activityAssets.game, bg: 'bg-green-100' },
-    { id: 4, label: 'Drawing Fun', asset: activityAssets.drawing, bg: 'bg-blue-100' },
-    { id: 5, label: 'Meet Friends', asset: activityAssets.friend, bg: 'bg-purple-100' },
+    {
+      id: "story-time",
+      label: "Story Time Adventures",
+      tagline: "Explore magical tales and listen to audiobooks!",
+      icon: "📚",
+      type: "story" as const,
+      bg: "from-pink-400 to-rose-500",
+      border: "border-pink-300",
+      path: `/admin/${effectiveSlug}/play/story-time`,
+      stars: "⭐⭐⭐⭐⭐",
+    },
+    {
+      id: "sing-along",
+      label: "Sing-Along Rhymes",
+      tagline: "Fun educational songs, rhythm, and phonics!",
+      icon: "🎵",
+      type: "song" as const,
+      bg: "from-amber-400 to-yellow-500",
+      border: "border-amber-300",
+      path: `/admin/${effectiveSlug}/play/sing-along`,
+      stars: "⭐⭐⭐⭐",
+    },
+    {
+      id: "puzzle-play",
+      label: "Puzzle & Shapes Quest",
+      tagline: "Exciting logic puzzles, shadows, and number games!",
+      icon: "🧩",
+      type: "game" as const,
+      bg: "from-emerald-400 to-teal-500",
+      border: "border-emerald-300",
+      path: `/admin/${effectiveSlug}/play/puzzle-play`,
+      stars: "⭐⭐⭐⭐⭐",
+    },
+    {
+      id: "drawing",
+      label: "Creative Drawing Fun",
+      tagline: "Paint, color, and draw your favorite imagination!",
+      icon: "🖍️",
+      type: "draw" as const,
+      bg: "from-blue-400 to-indigo-500",
+      border: "border-blue-300",
+      path: `/admin/${effectiveSlug}/play/drawing`,
+      stars: "⭐⭐⭐⭐⭐",
+    },
+    {
+      id: "make-friends",
+      label: "Meet & Make Friends",
+      tagline: "Learn sharing, empathy, and saying hello to peers!",
+      icon: "🤝",
+      type: "friend" as const,
+      bg: "from-purple-400 to-violet-600",
+      border: "border-purple-300",
+      path: `/admin/${effectiveSlug}/play/make-friends`,
+      stars: "⭐⭐⭐⭐",
+    },
   ];
 
-  const handleActivityClick = (activityLabel: string, soundFile: string, path: string) => {
-    console.log(`Clicked: ${activityLabel}`);
-    // Play a sound effect
-    if (soundFile) {
-      const audio = new Audio(soundFile);
-      audio.play().catch(e => console.error("Error playing sound:", e));
-    }
-
-    // Navigate to the specific activity page
+  const handleActivityClick = (path: string, type: "story" | "song" | "game" | "draw" | "friend") => {
+    playChime(type);
     router.push(path);
   };
 
   return (
-    <div className="min-h-screen p-6 bg-gradient-to-br from-blue-300 to-pink-300 font-sans relative overflow-hidden">
-      {/* Background shapes/elements for playfulness */}
-      <div className="absolute top-0 left-0 w-32 h-32 bg-yellow-400 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob"></div>
-      <div className="absolute bottom-0 right-0 w-48 h-48 bg-purple-400 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob animation-delay-2000"></div>
+    <div className="min-h-screen p-4 sm:p-6 lg:p-10 bg-gradient-to-br from-indigo-900 via-purple-900 to-slate-950 text-white font-sans relative overflow-hidden flex flex-col justify-between">
+      {/* Playful Ambient Background Blurs */}
+      <div className="absolute top-10 left-10 w-72 h-72 bg-pink-500/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
+      <div className="absolute bottom-10 right-10 w-96 h-96 bg-yellow-400/20 rounded-full blur-3xl pointer-events-none animate-pulse delay-1000" />
+      <div className="absolute top-1/2 left-1/3 w-80 h-80 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
 
-      {/* Header */}
-      <header className="text-center mb-10 relative z-10">
-        <h1 className="text-5xl font-extrabold text-white mb-3 text-shadow-lg drop-shadow-lg animate-fadeInDown">
-          👋 Hi, Little Star!
+      {/* Top Header Bar */}
+      <div className="relative z-10 flex flex-col sm:flex-row justify-between items-center gap-4 max-w-6xl mx-auto w-full mb-8">
+        <div className="flex items-center gap-3">
+          <Link
+            href={`/admin/${effectiveSlug}/activities`}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition backdrop-blur-md border border-white/20"
+            title="Exit Pupil Play Mode & Return to Activities Hub"
+          >
+            <HiArrowLeft className="w-4 h-4" />
+            Teacher / Admin Hub
+          </Link>
+          {schoolName && (
+            <span className="text-xs text-purple-200/80 font-medium">
+              {schoolName} • Early Learning
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-yellow-400/20 border border-yellow-400/40 text-yellow-300 text-xs font-extrabold backdrop-blur-md shadow-lg">
+          <HiSparkles className="w-4 h-4 text-yellow-400" />
+          <span>Explorer Level: Star Cadet ✨</span>
+        </div>
+      </div>
+
+      {/* Hero Welcome Banner */}
+      <header className="text-center mb-8 relative z-10 max-w-3xl mx-auto">
+        <div className="inline-block px-4 py-1.5 rounded-full bg-white/10 border border-white/20 text-xs font-bold text-pink-300 uppercase tracking-widest mb-3 backdrop-blur-md">
+          🎒 Pupil Lowerstage & Early Years
+        </div>
+        <h1 className="text-4xl sm:text-6xl font-black text-white tracking-tight drop-shadow-md">
+          👋 Hi, Little Explorer!
         </h1>
-        <p className="text-xl text-white opacity-90 animate-fadeInUp">
-          What adventure will you choose today? ✨
+        <p className="text-base sm:text-xl text-purple-200/90 mt-2 font-medium">
+          What exciting adventure will you choose to explore today? 🌟
         </p>
       </header>
 
-      {/* Activity Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-4xl mx-auto relative z-10">
+      {/* Activity Card Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto w-full relative z-10 flex-1">
         {activities.map((act) => (
           <button
             key={act.id}
-            onClick={() => handleActivityClick(act.label, act.asset.sound, act.asset.path)} // Pass the path
-            className={`${act.bg} rounded-3xl p-8 flex flex-col items-center justify-center shadow-xl transform hover:scale-105 active:scale-95 transition-all duration-300 ease-out cursor-pointer border-4 border-white border-opacity-50 group`}
+            type="button"
+            onClick={() => handleActivityClick(act.path, act.type)}
+            className={`group rounded-3xl p-6 sm:p-8 flex flex-col justify-between text-left shadow-2xl bg-gradient-to-br ${act.bg} border-4 ${act.border} transform hover:-translate-y-2 hover:scale-[1.02] active:scale-95 transition-all duration-300 cursor-pointer text-white relative overflow-hidden`}
           >
-            <div className={`text-6xl mb-4 ${act.asset.animation} group-hover:scale-110 transition-transform`}>
-              {act.asset.icon}
+            <div className="flex justify-between items-start">
+              <div className="text-6xl sm:text-7xl group-hover:scale-110 transition-transform duration-300 drop-shadow-md">
+                {act.icon}
+              </div>
+              <span className="text-sm opacity-90 drop-shadow">{act.stars}</span>
             </div>
-            <div className="text-2xl font-bold text-purple-900 group-hover:text-purple-700 transition-colors">
-              {act.label}
+
+            <div className="mt-8 space-y-2">
+              <h3 className="text-2xl font-black text-white tracking-tight leading-snug drop-shadow-sm group-hover:underline">
+                {act.label}
+              </h3>
+              <p className="text-xs sm:text-sm text-white/90 font-medium leading-relaxed">
+                {act.tagline}
+              </p>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-white/30 flex items-center justify-between text-xs font-extrabold uppercase tracking-wider">
+              <span>Let&apos;s Play!</span>
+              <span className="text-lg group-hover:translate-x-1 transition-transform">➔</span>
             </div>
           </button>
         ))}
       </div>
 
-      {/* Footer with playful message */}
-      <footer className="mt-16 text-center relative z-10">
-        <p className="text-lg text-white opacity-80 animate-fadeInUp delay-1000">
-          Have a super fun day! 🎉
+      {/* Playful Footer */}
+      <footer className="mt-12 text-center text-xs text-purple-300/80 relative z-10 py-4">
+        <p className="font-medium">
+          Have fun, learn with kindness, and enjoy your wonderful day! 🎉🎈
         </p>
       </footer>
     </div>

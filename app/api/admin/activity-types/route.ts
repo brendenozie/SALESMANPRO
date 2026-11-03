@@ -2,14 +2,7 @@ import { NextRequest } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
-
-const DEFAULT_ACTIVITY_TYPES = [
-  { name: "Drawing & Art", slug: "drawing", description: "Creative drawing, painting, and visual arts", icon: "🎨", color: "#3B82F6", ageMin: 3, ageMax: 8, sortOrder: 1 },
-  { name: "Story Time", slug: "story-time", description: "Interactive stories, comprehension, and vocabulary", icon: "📖", color: "#10B981", ageMin: 3, ageMax: 8, sortOrder: 2 },
-  { name: "Puzzle Play", slug: "puzzle-play", description: "Logic puzzles, shapes, and spatial reasoning", icon: "🧩", color: "#F59E0B", ageMin: 4, ageMax: 9, sortOrder: 3 },
-  { name: "Sing-Along", slug: "sing-along", description: "Educational songs, rhythm, and phonics", icon: "🎵", color: "#EC4899", ageMin: 3, ageMax: 7, sortOrder: 4 },
-  { name: "Make Friends", slug: "make-friends", description: "Social-emotional learning, sharing, and empathy", icon: "🤝", color: "#8B5CF6", ageMin: 4, ageMax: 9, sortOrder: 5 },
-];
+import { ensureDefaultActivityTypesAndActivities, DEFAULT_ACTIVITY_TYPES } from "@/lib/school/defaultActivitiesSeed";
 
 export const GET = withApiHandler(
   async (request: NextRequest, context) => {
@@ -28,19 +21,9 @@ export const GET = withApiHandler(
       },
     });
 
-    // Auto-seed default activity types if none exist yet for this company
+    // Auto-seed default activity types and starter activities if none exist
     if (types.length === 0) {
-      for (const item of DEFAULT_ACTIVITY_TYPES) {
-        try {
-          await prisma.activityType.create({
-            data: {
-              ...item,
-              companyId,
-              isActive: true,
-            },
-          });
-        } catch {}
-      }
+      await ensureDefaultActivityTypesAndActivities(companyId);
 
       types = await prisma.activityType.findMany({
         where: { companyId },
@@ -53,7 +36,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, types, "Activity types retrieved", 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: false }
 );
 
 export const POST = withApiHandler(
@@ -63,35 +46,38 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Invalid JSON payload", 400);
     }
 
-    const companyId = context.companyId;
+    const companyId = context.companyId || body.companyId;
     if (!companyId) {
       return formatResponse(false, null, "Authorized company context required", 403);
     }
 
     const { name, slug, description, icon, color, ageMin, ageMax, sortOrder } = body;
-
-    if (!name) {
-      return formatResponse(false, null, "Name is required", 400);
+    if (!name || !slug) {
+      return formatResponse(false, null, "Name and slug are required", 400);
     }
 
-    const finalSlug = (slug || name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const existing = await prisma.activityType.findFirst({
+      where: { companyId, slug },
+    });
+    if (existing) {
+      return formatResponse(false, null, "Activity type slug already exists for this school", 409);
+    }
 
     const newType = await prisma.activityType.create({
       data: {
-        companyId,
         name,
-        slug: finalSlug,
+        slug,
         description: description || null,
-        icon: icon || "🎯",
-        color: color || "#3B82F6",
-        ageMin: ageMin ? Number(ageMin) : null,
-        ageMax: ageMax ? Number(ageMax) : null,
-        sortOrder: sortOrder ? Number(sortOrder) : 0,
-        isActive: true,
+        icon: icon || null,
+        color: color || null,
+        ageMin: ageMin ? parseInt(ageMin) : null,
+        ageMax: ageMax ? parseInt(ageMax) : null,
+        sortOrder: sortOrder ? parseInt(sortOrder) : 0,
+        companyId,
       },
     });
 
-    return formatResponse(true, newType, "Activity type created successfully", 201);
+    return formatResponse(true, newType, "Activity type created", 201);
   },
   { requireAuth: true, requireTenant: true }
 );

@@ -465,7 +465,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
 
     // --- Loading State for Playgroup ---
     if (userRole === 'JUNIOR') {
-      return <PlaygroupDashboard />;
+      return <PlaygroupDashboard adminSlug={slug} schoolName={company?.name} />;
     }
 
     // --- Student Dashboard ---

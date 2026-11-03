@@ -55,7 +55,8 @@ interface PageProps {
 export default function DrawingCanvasPage() {
   const params = useParams();
   const router = useRouter();
-  const promptSlug = Array.isArray(params.promptId) ? params.promptId[0] : params.promptId;
+  const slug = Array.isArray(params.slug) ? params.slug[0] : (params.slug as string) || '';
+  const promptSlug = Array.isArray(params.promptId) ? params.promptId[0] : (params.promptId as string) || '';
 
   const [currentPromptData, setCurrentPromptData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -68,85 +69,51 @@ export default function DrawingCanvasPage() {
   const [brushColor, setBrushColor] = useState('#000000'); // Default to black
   const [brushSize, setBrushSize] = useState(5); // Default brush size
 
-    // const { slug } = await params;
-  
-    // const session = await getAuthSession();
-  
-    // // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    // const identifier = params.slug || session?.user?.id || '';
-  
-    // // 2. Retrieve the memoized company data (no extra DB cost)
-    // const company = await findCompanyCached(identifier, "page");
-  
-    // if (!company) {
-    //   return <div>Company not found</div>;
-    // }
-  
-    // // Use the actual database ID for your API calls, ensuring consistency
-    // const companyId = company.id;
-
-  // Fetch prompt data based on promptSlug (which maps to Course.code)
+  // Fetch prompt data based on promptSlug
   useEffect(() => {
     const fetchPrompt = async () => {
       setIsLoading(true);
       setError(null);
-      setCurrentPromptData(null); // Clear previous data
+      setCurrentPromptData(null);
 
-      try {
-        // Fetch all courses and find by 'code' (slug)
-        const response = await fetch(`${apiBaseUrl}/student/courses`);
-
-        if (response.ok) {
-              const allCourses = await response.json();
-              const courseData = allCourses.find((course: any) => course.code === promptSlug);
-
-              if (courseData) {
-                setCurrentPromptData({
-                  title: courseData.title,
-                  icon: courseData.imageUrl || '🎨', // Use imageUrl for icon, fallback to palette
-                  guidance: courseData.description, // Map Course.description to guidance
-                  audio: courseData.audioUrl,
-                  // backgroundGradient and promptImage are UI-specific.
-                  // If you want these dynamic, you'd need to add fields to your Course model (e.g., `themeGradient: String?`, `outlineImageUrl: String?`)
-                  // For now, we'll use hardcoded values from sample data if not provided by API.
-                  backgroundGradient: sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData]?.backgroundGradient || 'from-blue-200 to-cyan-300',
-                  promptImage: sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData]?.promptImage || null,
-                });
-              } else {
-                // No data from API, try to use specific sample data or generic fallback
-                // console.warn(`No course found for slug: ${promptSlug}. Displaying sample data.`);
-                setCurrentPromptData(sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData] || null);
-                if (!sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData]) {
-                  setError("Drawing prompt not found. Redirecting...");
-                  router.replace('/play/drawing');
-                  return;
-                }
-              }
-          } else {
-              // No data from API, try to use specific sample data or generic fallback
-              // console.warn(`No course found for slug: ${promptSlug}. Displaying sample data.`);
-              setCurrentPromptData(sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData] || null);
-              if (!sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData]) {
-                setError("Drawing prompt not found. Redirecting...");
-                router.replace('/play/drawing');
-                return;
-              }
-            }
-      } catch (e: any) {
-        // console.error("Failed to fetch drawing prompt:", e);
-        setError("Failed to load drawing prompt. Displaying sample data.");
-        setCurrentPromptData(sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData] || null);
-        if (!sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData]) {
-          router.replace('/play/drawing');
-          return;
-        }
-      } finally {
+      // 1. Check sample data first
+      if (sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData]) {
+        setCurrentPromptData(sampleDrawingPromptsData[promptSlug as keyof typeof sampleDrawingPromptsData]);
         setIsLoading(false);
+        return;
       }
+
+      // 2. Fetch from activities API
+      try {
+        const response = await fetch(`/api/admin/activities?companySlug=${encodeURIComponent(slug)}&type=drawing`);
+        if (response.ok) {
+          const resData = await response.json();
+          const liveActivities = resData?.data?.activities || [];
+          const found = liveActivities.find((a: any) => a.id === promptSlug || a.content?.slug === promptSlug);
+          if (found) {
+            setCurrentPromptData({
+              title: found.title,
+              icon: found.activityType?.icon || '🎨',
+              guidance: found.instructions || found.description || "Let's draw and create!",
+              audio: found.mediaAsset?.url || null,
+              backgroundGradient: 'from-blue-200 to-cyan-300',
+              promptImage: null,
+            });
+            setIsLoading(false);
+            return;
+          }
+        }
+      } catch (e: any) {
+        console.error("Failed to fetch drawing prompt from API:", e);
+      }
+
+      // 3. Fallback to default sample prompt
+      setCurrentPromptData(sampleDrawingPromptsData['happy-sun']);
+      setIsLoading(false);
     };
 
     fetchPrompt();
-  }, [promptSlug, router]); // Re-fetch if promptSlug changes
+  }, [promptSlug, slug]);
 
   // Play prompt-specific guidance audio when page loads or promptData changes
   useEffect(() => {
@@ -332,7 +299,7 @@ export default function DrawingCanvasPage() {
       <div className="absolute bottom-1/4 right-1/4 w-52 h-52 bg-white rounded-full mix-blend-overlay opacity-30 animate-blob-slow animation-delay-1500"></div>
 
       {/* Back to Drawing Selection Button */}
-      <Link href="/play/drawing" className="absolute top-6 left-6 text-6xl animate-bounce z-20" aria-label="Go back to drawing ideas">
+      <Link href={slug ? `/admin/${slug}/play/drawing` : '/play/drawing'} className="absolute top-6 left-6 text-6xl animate-bounce z-20" aria-label="Go back to drawing ideas">
         🎨
       </Link>
 

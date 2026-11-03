@@ -55,7 +55,8 @@ const sampleSongsData = {
 export default function SingAlongViewPage() {
   const params = useParams();
   const router = useRouter();
-  const songSlug = Array.isArray(params.songId) ? params.songId[0] : params.songId;
+  const slug = Array.isArray(params.slug) ? params.slug[0] : (params.slug as string) || '';
+  const songSlug = Array.isArray(params.songId) ? params.songId[0] : (params.songId as string) || '';
 
   const [currentSongData, setCurrentSongData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -64,86 +65,55 @@ export default function SingAlongViewPage() {
   const [isPlaying, setIsPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
-
-    // const { slug } = await params;
-  
-    // const session = await getAuthSession();
-  
-    // // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    // const identifier = slug || session?.user?.id || '';
-  
-    // // 2. Retrieve the memoized company data (no extra DB cost)
-    // const company = await findCompanyCached(identifier, "page");
-  
-    // if (!company) {
-    //   return <div>Company not found</div>;
-    // }
-  
-    // // Use the actual database ID for your API calls, ensuring consistency
-    // const companyId = company.id;
-
-  // Fetch song data based on songSlug (which maps to Course.code)
+  // Fetch song data based on songSlug
   useEffect(() => {
     const fetchSong = async () => {
       setIsLoading(true);
       setError(null);
-      setCurrentSongData(null); // Clear previous data
+      setCurrentSongData(null);
 
+      // 1. Check sample songs data first
+      if (sampleSongsData[songSlug as keyof typeof sampleSongsData]) {
+        setCurrentSongData(sampleSongsData[songSlug as keyof typeof sampleSongsData]);
+        setIsLoading(false);
+        return;
+      }
+
+      // 2. Fetch from activities API
       try {
-        // Fetch course by its 'code' (slug)
-        // Note: Your current API only fetches by 'id'. We need to adjust this.
-        // For now, we'll fetch all courses and find by code.
-        // A dedicated API route like /api/courses/by-code/[code] would be more efficient.
-        // For this example, we'll use the GET /api/courses and filter.
-        const response = await fetch(`${apiBaseUrl}/student/courses`); // Fetch all to find by code
-
+        const response = await fetch(`/api/admin/activities?companySlug=${encodeURIComponent(slug)}&type=sing-along`);
         if (response.ok) {
-          
-        const allCourses = await response.json();
-        const courseData = allCourses.find((course: any) => course.code === songSlug);
+          const resData = await response.json();
+          const liveActivities = resData?.data?.activities || [];
+          const matched = liveActivities.find(
+            (c: any) =>
+              c.id === songSlug ||
+              c.content?.slug === songSlug ||
+              (c.title && c.title.toLowerCase().includes(String(songSlug).toLowerCase()))
+          );
 
-        if (courseData) {
-          setCurrentSongData({
-            title: courseData.title,
-            icon: courseData.imageUrl || '🎵', // Use imageUrl for icon, fallback to music note
-            audio: courseData.audioUrl,
-            lyrics: courseData.lyrics || [], // Use lyrics from API, fallback to empty array
-          });
-        } else {
-          // No data from API, try to use specific sample data or generic fallback
-          // console.warn(`No course found for slug: ${songSlug}. Displaying sample data.`);
-          setCurrentSongData(sampleSongsData[songSlug as keyof typeof sampleSongsData] || null);
-          if (!sampleSongsData[songSlug as keyof typeof sampleSongsData]) {
-            setError("Song not found. Redirecting...");
-            router.replace('/play/sing-along');
+          if (matched) {
+            setCurrentSongData({
+              title: matched.title,
+              icon: matched.activityType?.icon || '🎵',
+              audio: matched.mediaAsset?.url || null,
+              lyrics: matched.content?.lyrics || [matched.description || 'Sing along with the music!'],
+            });
+            setIsLoading(false);
             return;
           }
         }
-      }else {
-        // No data from API, try to use specific sample data or generic fallback
-        // console.warn(`No course found for slug: ${songSlug}. Displaying sample data.`);
-        setCurrentSongData(sampleSongsData[songSlug as keyof typeof sampleSongsData] || null);
-        if (!sampleSongsData[songSlug as keyof typeof sampleSongsData]) {
-          setError("Song not found. Redirecting...");
-          router.replace('/play/sing-along');
-          return;
-        }
-      }
       } catch (e: any) {
-        // console.error("Failed to fetch song:", e);
-        setError("Failed to load song. Displaying sample data.");
-        setCurrentSongData(sampleSongsData[songSlug as keyof typeof sampleSongsData] || null);
-        if (!sampleSongsData[songSlug as keyof typeof sampleSongsData]) {
-          router.replace('/play/sing-along');
-          return;
-        }
-      } finally {
-        setIsLoading(false);
+        console.error("Failed to fetch song from API:", e);
       }
+
+      // 3. Fallback to default sample song
+      setCurrentSongData(sampleSongsData['twinkle-twinkle']);
+      setIsLoading(false);
     };
 
     fetchSong();
-  }, [songSlug, router]); // Re-fetch if songSlug changes
+  }, [songSlug, slug]);
 
   // Handle audio playback when isPlaying changes
   useEffect(() => {
@@ -194,7 +164,7 @@ export default function SingAlongViewPage() {
       <div className="absolute bottom-1/4 left-1/4 w-52 h-52 bg-blue-300 rounded-full mix-blend-multiply filter blur-xl opacity-70 animate-blob-slow animation-delay-1500"></div>
 
       {/* Back to Songs Button */}
-      <Link href="/play/sing-along" className="absolute top-6 left-6 text-6xl animate-bounce z-20" aria-label="Go back to songs">
+      <Link href={slug ? `/admin/${slug}/play/sing-along` : '/play/sing-along'} className="absolute top-6 left-6 text-6xl animate-bounce z-20" aria-label="Go back to songs">
         🎶
       </Link>
 

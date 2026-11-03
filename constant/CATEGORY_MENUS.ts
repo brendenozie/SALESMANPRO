@@ -2953,8 +2953,8 @@ export const getCategoryMenus = (
             minTier: "Ghuba Starter",
           },
           {
-            label: "Pupil Play Mode",
-            href: `/admin/${adminSlug}/play/drawing`,
+            label: "Pupil Play Hub",
+            href: `/admin/${adminSlug}/play`,
             minTier: "Ghuba Starter",
           },
         ],
@@ -7949,6 +7949,7 @@ export const getCategoryMenus = (
         label: "Play & Activities",
         icon: PuzzlePieceIcon,
         subItems: [
+          { label: "Play Hub", href: `/admin/${adminSlug}/play` },
           { label: "Drawing & Art", href: `/admin/${adminSlug}/play/drawing` },
           { label: "Story Time", href: `/admin/${adminSlug}/play/story-time` },
           { label: "Puzzles", href: `/admin/${adminSlug}/play/puzzle-play` },

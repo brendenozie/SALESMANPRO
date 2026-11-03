@@ -65,7 +65,7 @@ export default function DrawingPage() {
       audioRef.current.src = prompt.introAudio || '/audio/drawing-click.mp3';
       audioRef.current.play().catch((e) => console.error("Error playing drawing sound:", e));
     }
-    router.push(`drawing/${prompt.slug}`);
+    router.push(`/admin/${slug}/play/drawing/${prompt.slug || prompt.id}`);
   };
 
   return (
