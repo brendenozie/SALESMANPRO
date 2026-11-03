@@ -194,6 +194,23 @@ export function getListingPublicUrl(listing: {
 }
 
 /**
+ * Constructs the canonical, obfuscated public URL for a Ghuba reel feed view.
+ * e.g. /ghuba/feed?item=nike-shoes--4uo-aGf8Rq-ibbWdgFo
+ */
+export function getReelPublicUrl(listing: {
+  id: string;
+  name?: string | null;
+  title?: string | null;
+}): string {
+  if (!listing || !listing.id) return "/ghuba/feed";
+  const title = listing.name || listing.title || "reel";
+  const slug = slugifyTitle(title);
+  const token = encodeListingId(listing.id);
+
+  return `/ghuba/feed?item=${slug}--${token}`;
+}
+
+/**
  * Extracts and resolves the 24-hex MongoDB ObjectId from any incoming route parameter.
  * Handles:
  * 1. Semantic slug + secure token: "toyota-prado--mQ7v1_xK9pL2a1" -> decoded ID

@@ -10,7 +10,7 @@ import prisma from "@/server/db/prismadb";
 import { ListingStatus, Prisma } from "@prisma/client";
 import { fetchWithCache } from "@/lib/cache";
 import { resolveProductType, withCapabilities } from "./ghuba-product-type";
-import { getListingPublicUrl, extractListingId } from "./ghuba-slug";
+import { getListingPublicUrl, extractListingId, encodeListingId, slugifyTitle } from "./ghuba-slug";
 
 export type FeedListingType = "ECOMMERCE" | "SERVICE" | "PROPERTY" | "AUTO";
 
@@ -763,9 +763,13 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
 
     const score = calculateFeedScore(raw, likesCount, commentsCount, savesCount, preferredCategory);
 
+    const publicToken = encodeListingId(raw.id);
+    const slug = slugifyTitle(raw.name);
+    const secureSlug = `${slug}--${publicToken}`;
+
     items.push({
-      id: raw.id,
-      listingId: raw.id,
+      id: secureSlug,
+      listingId: publicToken,
       publicUrl,
       type: resolvedType,
       title: raw.name || "Featured Listing",
@@ -834,10 +838,14 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
           const locationName = p.location?.name || p.address || "Nairobi, Kenya";
           const sellerName = p.agent?.name || "Verified Property Agent";
 
+          const pToken = encodeListingId(p.id);
+          const pSlug = slugifyTitle(p.title);
+          const securePSlug = `${pSlug}--${pToken}`;
+
           items.push({
-            id: p.id,
-            listingId: p.id,
-            publicUrl: `/site/ghuba`,
+            id: securePSlug,
+            listingId: pToken,
+            publicUrl: `/ghuba/productlist/${securePSlug}`,
             type: "PROPERTY",
             title: p.title,
             description: p.description ? `${specSummary}\n\n${p.description}` : specSummary,
@@ -886,8 +894,13 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
 
   // Sort items by feed score, preserving requested target item at top
   if (targetListing) {
-    const targetItem = items.find((i) => i.id === targetListing.id);
-    const otherItems = items.filter((i) => i.id !== targetListing.id);
+    const targetToken = encodeListingId(targetListing.id);
+    const targetItem = items.find(
+      (i) => i.listingId === targetToken || i.id === targetListing.id || i.id.includes(targetToken)
+    );
+    const otherItems = items.filter(
+      (i) => !(i.listingId === targetToken || i.id === targetListing.id || i.id.includes(targetToken))
+    );
     otherItems.sort((a, b) => (b.score || 0) - (a.score || 0));
     items.length = 0;
     if (targetItem) items.push(targetItem);

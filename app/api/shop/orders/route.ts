@@ -4,6 +4,7 @@ import { unifiedOrderSchema } from "@/lib/orders/orderSchemas";
 import { createOrder } from "@/lib/orders/centralizedCreateOrder";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { extractListingId } from "@/lib/ghuba-slug";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -80,7 +81,7 @@ export const POST = withApiHandler(
         },
         items: Array.isArray(incoming.items)
           ? incoming.items.map((item: any) => ({
-              marketplaceListingId: item.marketplaceListingId ?? item.listingId,
+              marketplaceListingId: extractListingId(item.marketplaceListingId ?? item.listingId),
               quantity: item.quantity ?? 1,
               /**
                * Informational only. Server pricing overrides this.
