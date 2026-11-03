@@ -178,17 +178,22 @@ export async function ensureDefaultActivityTypesAndActivities(companyId: string)
       {
         companyId,
         activityTypeId: typeMap.get("puzzle-play") || existingTypes[2]?.id,
-        title: "Shape Match Fun",
-        description: "Identify triangles, squares, circles, and stars in playful challenges!",
-        instructions: "Tap the shape that matches the outline on screen.",
+        title: "Animal Word & Picture Match",
+        description: "Match the animal words and letters to the right safari pictures!",
+        instructions: "Tap the word and then tap the matching animal picture!",
         ageMin: 4,
         ageMax: 8,
         durationMins: 15,
         isPublished: true,
         content: {
           slug: "shape-match",
-          type: "matching",
-          items: ["Triangle", "Circle", "Square", "Star"],
+          type: "word-image-match",
+          pairs: [
+            { id: "1", word: "Lion", image: "🦁" },
+            { id: "2", word: "Elephant", image: "🐘" },
+            { id: "3", word: "Monkey", image: "🐒" },
+            { id: "4", word: "Zebra", image: "🦓" },
+          ],
         },
       },
       // Sing-Along

@@ -4,6 +4,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import { addEarnedStars } from '@/lib/school/rewardStore';
 // import { getAuthSession } from '@/lib/auth';
 // import { findCompanyCached } from '@/lib/company-fetcher';
 
@@ -68,6 +69,25 @@ export default function DrawingCanvasPage() {
   const [isDrawing, setIsDrawing] = useState(false);
   const [brushColor, setBrushColor] = useState('#000000'); // Default to black
   const [brushSize, setBrushSize] = useState(5); // Default brush size
+  const [isTracingMode, setIsTracingMode] = useState(false);
+  const [activeTemplate, setActiveTemplate] = useState('A');
+
+  const drawTracingTemplate = (char: string) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.font = 'bold 220px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = '#94A3B8';
+    ctx.lineWidth = 5;
+    ctx.setLineDash([14, 12]);
+    ctx.strokeText(char, canvas.width / 2, canvas.height / 2 + 10);
+    ctx.restore();
+  };
 
   // Fetch prompt data based on promptSlug
   useEffect(() => {
@@ -242,8 +262,33 @@ export default function DrawingCanvasPage() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Re-draw prompt image after clearing if applicable
-    if (currentPromptData?.promptImage) {
+    if (isTracingMode) {
+      drawTracingTemplate(activeTemplate);
+    } else if (currentPromptData?.promptImage) {
+      const img = new Image();
+      img.src = currentPromptData.promptImage;
+      img.onload = () => {
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      };
+    }
+  };
+
+  const handleSelectTracingTemplate = (tpl: string) => {
+    setActiveTemplate(tpl);
+    setIsTracingMode(true);
+    drawTracingTemplate(tpl);
+  };
+
+  const toggleTracingMode = (enable: boolean) => {
+    setIsTracingMode(enable);
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (enable) {
+      drawTracingTemplate(activeTemplate);
+    } else if (currentPromptData?.promptImage) {
       const img = new Image();
       img.src = currentPromptData.promptImage;
       img.onload = () => {
@@ -263,6 +308,9 @@ export default function DrawingCanvasPage() {
     link.click();
     document.body.removeChild(link);
 
+    // Award 2 Stars for completing or saving artwork
+    addEarnedStars(slug, 2);
+
     setSaveStatus('saving');
     try {
       await fetch('/api/admin/activity-attempts', {
@@ -270,7 +318,7 @@ export default function DrawingCanvasPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           activityAssignmentId: currentPromptData.id || promptSlug,
-          data: { drawingSaved: true, promptTitle: currentPromptData.title },
+          data: { drawingSaved: true, promptTitle: currentPromptData.title, tracingMode: isTracingMode, template: activeTemplate },
           isCompleted: true,
         }),
       });
@@ -311,6 +359,51 @@ export default function DrawingCanvasPage() {
         <p className="text-3xl md:text-4xl font-semibold text-gray-700 text-center mb-6 animate-fadeInUp leading-relaxed">
           {currentPromptData.guidance}
         </p>
+
+        {/* Mode Switcher: Free Draw vs Tracing Mode */}
+        <div className="w-full flex flex-wrap items-center justify-between gap-3 mb-4 bg-purple-50 p-3 rounded-2xl border-2 border-purple-200">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => toggleTracingMode(false)}
+              className={`px-4 py-2 rounded-xl font-bold text-lg transition-all ${
+                !isTracingMode
+                  ? 'bg-purple-600 text-white shadow-md'
+                  : 'bg-white text-purple-700 hover:bg-purple-100'
+              }`}
+            >
+              🎨 Free Drawing
+            </button>
+            <button
+              onClick={() => toggleTracingMode(true)}
+              className={`px-4 py-2 rounded-xl font-bold text-lg transition-all ${
+                isTracingMode
+                  ? 'bg-purple-600 text-white shadow-md'
+                  : 'bg-white text-purple-700 hover:bg-purple-100'
+              }`}
+            >
+              ✏️ Letter & Shape Tracing
+            </button>
+          </div>
+
+          {isTracingMode && (
+            <div className="flex flex-wrap items-center gap-1.5 animate-fadeIn">
+              <span className="text-sm font-bold text-purple-800 mr-1">Choose Trace:</span>
+              {['A', 'B', 'C', 'L', 'M', 'S', '1', '2', '3', '⭐', '❤️', '🔺'].map((tpl) => (
+                <button
+                  key={tpl}
+                  onClick={() => handleSelectTracingTemplate(tpl)}
+                  className={`w-9 h-9 rounded-lg font-black text-base flex items-center justify-center transition-all ${
+                    activeTemplate === tpl
+                      ? 'bg-amber-400 text-amber-950 scale-110 shadow ring-2 ring-amber-500'
+                      : 'bg-white text-purple-900 hover:bg-amber-100 border border-purple-200'
+                  }`}
+                >
+                  {tpl}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* Drawing Canvas */}
         <div className="relative w-full aspect-video bg-gray-100 rounded-lg overflow-hidden border-4 border-dashed border-gray-300 shadow-inner flex items-center justify-center">

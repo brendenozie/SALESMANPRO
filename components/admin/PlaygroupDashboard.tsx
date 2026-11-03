@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { HiArrowLeft, HiSparkles } from "react-icons/hi2";
+import StickerAlbumModal from "@/components/school/StickerAlbumModal";
 
 interface PlaygroupDashboardProps {
   adminSlug?: string;
@@ -126,6 +127,9 @@ export default function PlaygroupDashboard({
       <div className="absolute top-10 left-10 w-72 h-72 bg-pink-500/20 rounded-full blur-3xl pointer-events-none animate-pulse" />
       <div className="absolute bottom-10 right-10 w-96 h-96 bg-yellow-400/20 rounded-full blur-3xl pointer-events-none animate-pulse delay-1000" />
       <div className="absolute top-1/2 left-1/3 w-80 h-80 bg-blue-500/20 rounded-full blur-3xl pointer-events-none" />
+
+      {/* Persistent Gamification Star Jar & Sticker Album */}
+      <StickerAlbumModal schoolSlug={effectiveSlug} />
 
       {/* Top Header Bar */}
       <div className="relative z-10 flex flex-col sm:flex-row justify-between items-center gap-4 max-w-6xl mx-auto w-full mb-8">

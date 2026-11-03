@@ -4,6 +4,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import StudentVoiceRecorder from '@/components/school/StudentVoiceRecorder';
+import { addEarnedStars } from '@/lib/school/rewardStore';
 // import { getAuthSession } from '@/lib/auth';
 // import { findCompanyCached } from '@/lib/company-fetcher';
 
@@ -266,15 +268,28 @@ export default function StoryViewPage() {
           </button>
         </div>
 
+        {/* Student Voice Recorder */}
+        <div className="w-full max-w-xl my-4">
+          <StudentVoiceRecorder
+            activityId={storyId}
+            activityTitle={`Story Reading: ${currentStoryData.title} (Page ${currentPageIndex + 1})`}
+            onRecordingComplete={() => addEarnedStars(slug, 1)}
+          />
+        </div>
+
         {/* "Story Finished" Message/Button */}
         {isLastPage && !isReadingAloud && (
-          <div className="mt-8 animate-pop">
-            <p className="text-4xl font-bold text-green-700 mb-4 animate-pulse">
-              🎉 The End! Great Job! 🎉
+          <div className="mt-6 animate-pop text-center">
+            <p className="text-4xl font-bold text-green-700 mb-2 animate-pulse">
+              🎉 The End! Great Reading! +2 ⭐
+            </p>
+            <p className="text-sm font-bold text-green-800 mb-4">
+              Golden Stars have been added to your Star Jar!
             </p>
             <Link
               href={`/admin/${slug}/play/story-time`}
-              className="px-8 py-4 bg-green-500 text-white rounded-full shadow-lg hover:bg-green-600 transition-colors text-3xl font-bold transform hover:scale-105 active:scale-95"
+              onClick={() => addEarnedStars(slug, 2)}
+              className="px-8 py-4 bg-green-500 text-white rounded-full shadow-lg hover:bg-green-600 transition-colors text-2xl font-bold inline-block transform hover:scale-105 active:scale-95"
             >
               Read Another Story!
             </Link>

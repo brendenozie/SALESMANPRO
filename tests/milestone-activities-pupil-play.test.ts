@@ -1,6 +1,12 @@
 import assert from "node:assert";
 import prisma from "../server/db/prismadb";
 import { ensureDefaultActivityTypesAndActivities, DEFAULT_ACTIVITY_TYPES } from "../lib/school/defaultActivitiesSeed";
+import {
+  parseLyricsInput,
+  formatTimeSec,
+  getYouTubeEmbedUrl,
+  isVideoSource,
+} from "../lib/school/lyricsUtils";
 
 async function runActivitiesMilestoneTests() {
   console.log("==================================================================");
@@ -108,6 +114,53 @@ async function runActivitiesMilestoneTests() {
   assert.strictEqual(sharingUrl, `/admin/${sampleSlug}/play/make-friends/learn-sharing`);
 
   console.log(`[PASS] All 5 sub-activity play URLs resolve correctly with school slug namespace`);
+
+  // 6. Verify Lyrics & Video Utilities
+  // Test LRC parsing
+  const lrcInput = `[00:04.50] Twinkle, twinkle, little star,
+[00:09.20] How I wonder what you are.
+[14.0s] Up above the world so high,
+Like a diamond in the sky.`;
+
+  const parsed = parseLyricsInput(lrcInput);
+  assert.strictEqual(parsed.lines.length, 4, "Expected 4 lyrics lines parsed");
+  assert.strictEqual(parsed.timed.length, 3, "Expected 3 timed lyrics parsed from LRC/seconds tags");
+  assert.strictEqual(parsed.timed[0].time, 4.5);
+  assert.strictEqual(parsed.timed[0].text, "Twinkle, twinkle, little star,");
+  assert.strictEqual(parsed.timed[1].time, 9.2);
+  assert.strictEqual(parsed.timed[2].time, 14.0);
+  console.log(`[PASS] Lyrics Parser: successfully parsed LRC & timed tags`);
+
+  // Test Time formatting
+  assert.strictEqual(formatTimeSec(64.2), "01:04.2");
+  assert.strictEqual(formatTimeSec(5), "00:05.0");
+  console.log(`[PASS] Time Formatter: formatted seconds into mm:ss.d`);
+
+  // Test YouTube Embed Resolver
+  const ytWatch = "https://www.youtube.com/watch?v=yCjJyiqpAuU";
+  const ytShort = "https://youtu.be/yCjJyiqpAuU";
+  const embedUrl1 = getYouTubeEmbedUrl(ytWatch);
+  const embedUrl2 = getYouTubeEmbedUrl(ytShort);
+  assert.ok(embedUrl1 && embedUrl1.includes("embed/yCjJyiqpAuU"));
+  assert.ok(embedUrl2 && embedUrl2.includes("embed/yCjJyiqpAuU"));
+  assert.strictEqual(isVideoSource(ytWatch), true);
+  assert.strictEqual(isVideoSource("https://cdn.example.com/song.mp4"), true);
+  assert.strictEqual(isVideoSource("/audio/song.mp3"), false);
+  console.log(`[PASS] Video & YouTube Resolvers: verified embed building and video detection`);
+
+  // 7. Verify Gamification Reward Store & Phonics
+  const { REWARD_STICKERS, getEarnedStars, addEarnedStars } = await import("../lib/school/rewardStore");
+  assert.ok(Array.isArray(REWARD_STICKERS) && REWARD_STICKERS.length >= 10, "Expected at least 10 collectible stickers");
+  const initialStars = getEarnedStars(sampleSlug);
+  const updatedStars = addEarnedStars(sampleSlug, 5);
+  assert.strictEqual(updatedStars, initialStars + 5, "Star jar should increase by added amount");
+  console.log(`[PASS] Gamification Reward Store: ${REWARD_STICKERS.length} stickers available, Star Jar updated from ${initialStars} to ${updatedStars}`);
+
+  const { speakWord, playNumberCount } = await import("../lib/school/phonicsUtils");
+  assert.strictEqual(typeof speakWord, "function");
+  assert.strictEqual(typeof playNumberCount, "function");
+  console.log(`[PASS] Phonics & Speech Engine: speakWord and playNumberCount functions verified`);
+
   console.log("==================================================================");
   console.log("ALL ACTIVITIES & LOWERSTAGE VERIFICATION TESTS PASSED!");
   console.log("==================================================================");

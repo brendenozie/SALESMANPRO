@@ -34,10 +34,12 @@ export default function SingAlongPage() {
           if (live.length > 0) {
             const mapped = live.map((course: any) => ({
               id: course.id,
-              slug: course.id,
+              slug: course.content?.slug || course.id,
               title: course.title,
               icon: course.activityType?.icon || '🎵',
-              audio: course.mediaAsset?.url || null,
+              audio: course.content?.audioUrl || course.mediaAsset?.url || null,
+              videoUrl: course.content?.videoUrl || null,
+              hasTimedLyrics: Array.isArray(course.content?.timedLyrics) && course.content.timedLyrics.length > 0,
             }));
             setSongs(mapped);
           } else {
@@ -97,6 +99,18 @@ export default function SingAlongPage() {
               <p className="text-3xl font-bold text-orange-800 text-center leading-tight group-hover:text-orange-600 transition-colors px-2">
                 {song.title}
               </p>
+              <div className="flex items-center gap-2 mt-3">
+                {song.videoUrl && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-purple-100 text-purple-700">
+                    🎬 Video
+                  </span>
+                )}
+                {song.hasTimedLyrics && (
+                  <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-700">
+                    ✨ Karaoke
+                  </span>
+                )}
+              </div>
             </button>
           ))}
         </div>
