@@ -545,8 +545,17 @@ export interface MarketListingForm {
   duration: string | null | undefined;
 
   id: string;
+  _id?: string;
   companyId?: string | null;
+  company?: any | null;
   sellerId?: string | null;
+  userId?: string | null;
+  agentId?: string | null;
+  contactName?: string | null;
+  contact?: string | null;
+  email?: string | null;
+  title?: string | null;
+  providerRating?: string | number | null;
   sellerType?:
   | "CLIENT"
   | "CONSUMER"

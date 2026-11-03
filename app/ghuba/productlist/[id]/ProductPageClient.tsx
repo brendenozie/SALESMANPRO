@@ -40,13 +40,12 @@ import {
   BriefcaseIcon,
   LockClosedIcon,
   TagIcon,
+  SparklesIcon,
 } from "@heroicons/react/24/solid";
 import { UserIcon } from "@heroicons/react/24/outline";
 
 import { useStateContext } from "@/contexts/ContextProvider";
-import { SkeletonGrid } from "@/components/site/layouts/GhubaLayout/body/components/SkeletonGrid/SkeletonGrid";
 import { MarketListingForm } from "@/types/typings";
-
 import GhubaProductCard from "@/components/site/layouts/GhubaLayout/body/components/GhubaProductCard";
 
 const ProductCommentsSection = dynamic(
@@ -117,22 +116,22 @@ const getAmenityIcon = (value: string) => {
 
 // --- SUB-COMPONENTS ---
 const StatItem = ({ icon, label, value }: { icon: React.ReactNode; label: string; value: string | number }) => (
-  <div className="flex flex-col gap-1 p-3 rounded-2xl bg-slate-50 dark:bg-zinc-950/50 border border-slate-100 dark:border-zinc-800/80">
+  <div className="flex flex-col gap-1 p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-sm hover:border-amber-500/50 transition-all">
     <div className="flex items-center gap-2 text-slate-400 dark:text-zinc-500 mb-0.5">
       {icon}
-      <span className="text-[10px] font-bold uppercase tracking-widest">{label}</span>
+      <span className="text-[10px] font-extrabold uppercase tracking-widest">{label}</span>
     </div>
     <span className="font-black text-slate-900 dark:text-white truncate">{value || "N/A"}</span>
   </div>
 );
 
 const UnitCard = ({ unit, type }: { unit: BedroomUnit; type: string }) => (
-  <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 shadow-sm flex items-center justify-between">
+  <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-sm flex items-center justify-between hover:border-amber-500/40 transition-all">
     <div>
-      <span className="text-xs font-bold text-emerald-500 uppercase tracking-widest">{type}</span>
+      <span className="text-[10px] font-black text-amber-600 dark:text-amber-400 uppercase tracking-widest">{type}</span>
       <h4 className="font-black text-slate-900 dark:text-white mt-1">{unit.type || unit.name || "Standard Unit"}</h4>
     </div>
-    <div className="w-10 h-10 rounded-full bg-slate-50 dark:bg-zinc-950 flex items-center justify-center text-emerald-500">
+    <div className="w-10 h-10 rounded-xl bg-amber-500/10 dark:bg-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400">
       <CheckCircleIcon className="w-5 h-5" />
     </div>
   </div>
@@ -149,12 +148,12 @@ const FormField = ({
 }) => (
   <div className="space-y-1.5">
     {label && (
-      <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-zinc-500 ml-1">
+      <label className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 ml-1">
         {label}
       </label>
     )}
     <div className="relative group">
-      <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-emerald-600 dark:group-focus-within:text-emerald-400 z-10 pointer-events-none">
+      <div className="absolute left-4 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-amber-500 dark:group-focus-within:text-amber-400 z-10 pointer-events-none">
         {React.isValidElement(Icon) ? (
           Icon
         ) : (
@@ -179,9 +178,17 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
   const itemType = useMemo(() => resolveProductType(listing), [listing]);
   const product = useMemo(() => withCapabilities(listing, itemType), [listing, itemType]);
 
-  // Universal Media Resolution (combines videos, WebP variants, guaranteed poster frames)
+  // Universal Media Resolution
   const resolvedMedia = useMemo(() => resolveProductMedia(listing), [listing]);
   const gallery = resolvedMedia.gallery;
+
+  // Location Safe Extraction
+  const locationData = useMemo(() => {
+    if (listing.location && typeof listing.location === "object" && !Array.isArray(listing.location)) {
+      return listing.location as LocationInfo & { address?: string };
+    }
+    return {} as LocationInfo & { address?: string };
+  }, [listing.location]);
 
   // Title and Host representation
   const displayTitle = useMemo(() => {
@@ -244,8 +251,8 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     trackProductView(
       {
         marketplaceListingId: listing.id,
-        productId: product.id,
-        companyId: listing.companyId,
+        productId: product.id || undefined,
+        companyId: listing.companyId || undefined,
       },
       {
         title: displayTitle,
@@ -253,7 +260,6 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
       }
     );
 
-    // Save to Recently Viewed history for returning visitor experience
     try {
       const stored = localStorage.getItem("ghuba:recently_viewed");
       const list = stored ? JSON.parse(stored) : [];
@@ -275,7 +281,6 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     }
   }, [listing.id, product.id, listing.companyId, displayTitle, listing.category, listing.finalPrice, listing.sellingPrice, resolvedMedia.gallery, trackProductView]);
 
-  // Auto-fill user information when session changes[cite: 1]
   useEffect(() => {
     if (session?.user) {
       setFormData((prev) => ({
@@ -292,7 +297,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     setLikedItems((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
-  // --- E-COMMERCE VARIANTS LOGIC ---[cite: 1]
+  // Variant resolution logic
   const normalizedOptions = useMemo<OptionItem[]>(() => {
     if (!product.capabilities.canAddToCart || !listing.option) return [];
     try {
@@ -354,13 +359,14 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     addToCart({
       ...listing,
       id: listing.id,
+      title: displayTitle || listing.name,
+      name: listing.name || displayTitle,
       finalPrice: liveFinalPrice,
       sellingPrice: liveSellingPrice,
       cartItemId: currentCartItemId,
       selectedOptions: { ...selectedOptions },
     });
     
-    // Interactive feedback
     setJustAddedToCart(true);
     setTimeout(() => setJustAddedToCart(false), 1500);
   };
@@ -369,7 +375,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     decreaseQuantity(currentCartItemId, selectedOptions);
   };
 
-  // --- LIGHTBOX HOTKEYS ---
+  // Lightbox Hotkeys
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!isGalleryOpen) return;
@@ -381,7 +387,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [isGalleryOpen, handlePrevImage, handleNextImage]);
 
-  // --- SCHEDULING / INQUIRY HANDLERS ---
+  // Form Handlers
   const handleFormChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
@@ -446,9 +452,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     }
   };
 
-
-
-  // --- RENDER SPECS GRID ---
+  // Specs grid rendering with Ghuba Brand Amber
   const renderSpecsGrid = () => {
     if (itemType === "PROPERTY") {
       let bedroomDisplay = "N/A";
@@ -460,33 +464,33 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
 
       const displayArea = listing.area ? `${listing.area.toLocaleString()} sqft` : "N/A";
       return (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-6 bg-white dark:bg-zinc-900 rounded-3xl border border-slate-100 dark:border-zinc-800 shadow-sm">
-          <StatItem icon={<HomeIcon className="w-5 h-5 text-emerald-500" />} label="Category" value={listing.category || "Property"} />
-          <StatItem icon={<CheckCircleIcon className="w-5 h-5 text-emerald-500" />} label="Bedrooms" value={bedroomDisplay} />
-          <StatItem icon={<BeakerIcon className="w-5 h-5 text-emerald-500" />} label="Bathrooms" value={listing.bathrooms ? `${listing.bathrooms} Baths` : "N/A"} />
-          <StatItem icon={<Square2StackIcon className="w-5 h-5 text-emerald-500" />} label="Total Area" value={displayArea} />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-6 bg-slate-100/70 dark:bg-zinc-900/60 rounded-3xl border border-slate-200/80 dark:border-zinc-800 shadow-sm backdrop-blur-md">
+          <StatItem icon={<HomeIcon className="w-5 h-5 text-amber-500" />} label="Category" value={listing.category || "Property"} />
+          <StatItem icon={<CheckCircleIcon className="w-5 h-5 text-amber-500" />} label="Bedrooms" value={bedroomDisplay} />
+          <StatItem icon={<BeakerIcon className="w-5 h-5 text-amber-500" />} label="Bathrooms" value={listing.bathrooms ? `${listing.bathrooms} Baths` : "N/A"} />
+          <StatItem icon={<Square2StackIcon className="w-5 h-5 text-amber-500" />} label="Total Area" value={displayArea} />
         </div>
       );
     }
 
     if (itemType === "AUTO") {
       return (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-6 bg-white dark:bg-zinc-900 rounded-3xl border border-slate-100 dark:border-zinc-800 shadow-sm">
-          <StatItem icon={<BoltIcon className="w-5 h-5 text-emerald-500" />} label="Engine" value={`${listing.engineSize || ""} ${listing.engineType || ""}`.trim() || "N/A"} />
-          <StatItem icon={<KeyIcon className="w-5 h-5 text-emerald-500" />} label="Transmission" value={listing.transmission || "N/A"} />
-          <StatItem icon={<FireIcon className="w-5 h-5 text-emerald-500" />} label="Fuel Type" value={listing.fuelType || "N/A"} />
-          <StatItem icon={<Square2StackIcon className="w-5 h-5 text-emerald-500" />} label="Mileage" value={listing.mileage ? `${Number(listing.mileage).toLocaleString()} km` : "N/A"} />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-6 bg-slate-100/70 dark:bg-zinc-900/60 rounded-3xl border border-slate-200/80 dark:border-zinc-800 shadow-sm backdrop-blur-md">
+          <StatItem icon={<BoltIcon className="w-5 h-5 text-amber-500" />} label="Engine" value={`${listing.engineSize || ""} ${listing.engineType || ""}`.trim() || "N/A"} />
+          <StatItem icon={<KeyIcon className="w-5 h-5 text-amber-500" />} label="Transmission" value={listing.transmission || "N/A"} />
+          <StatItem icon={<FireIcon className="w-5 h-5 text-amber-500" />} label="Fuel Type" value={listing.fuelType || "N/A"} />
+          <StatItem icon={<Square2StackIcon className="w-5 h-5 text-amber-500" />} label="Mileage" value={listing.mileage ? `${Number(listing.mileage).toLocaleString()} km` : "N/A"} />
         </div>
       );
     }
 
     if (itemType === "SERVICE") {
       return (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-6 bg-white dark:bg-zinc-900 rounded-3xl border border-slate-100 dark:border-zinc-800 shadow-sm">
-          <StatItem icon={<BriefcaseIcon className="w-5 h-5 text-emerald-500" />} label="Service Type" value={listing.category || "General"} />
-          <StatItem icon={<ClockIcon className="w-5 h-5 text-emerald-500" />} label="Duration" value={listing.duration || "Flexible"} />
-          <StatItem icon={<MapPinIcon className="w-5 h-5 text-emerald-500" />} label="Location" value={listing.location?.name || listing.locationName || "On-Demand / Remote"} />
-          <StatItem icon={<CheckCircleIcon className="w-5 h-5 text-emerald-500" />} label="Availability" value={listing.status === "ACTIVE" ? "Open Now" : "Closed"} />
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-6 bg-slate-100/70 dark:bg-zinc-900/60 rounded-3xl border border-slate-200/80 dark:border-zinc-800 shadow-sm backdrop-blur-md">
+          <StatItem icon={<BriefcaseIcon className="w-5 h-5 text-amber-500" />} label="Service Type" value={listing.category || "General"} />
+          <StatItem icon={<ClockIcon className="w-5 h-5 text-amber-500" />} label="Duration" value={listing.duration || "Flexible"} />
+          <StatItem icon={<MapPinIcon className="w-5 h-5 text-amber-500" />} label="Location" value={locationData.name || listing.locationName || "On-Demand / Remote"} />
+          <StatItem icon={<CheckCircleIcon className="w-5 h-5 text-amber-500" />} label="Availability" value={listing.status === "ACTIVE" ? "Open Now" : "Closed"} />
         </div>
       );
     }
@@ -494,15 +498,15 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     return null;
   };
 
-  // --- RENDER ACTION SIDEBAR ---
+  // Ghuba Brand Action Sidebar
   const renderActionSidebar = () => {
     // E-Commerce Flow
     if (product.capabilities.canAddToCart) {
       return (
-        <div className="sticky top-24 bg-white/90 dark:bg-zinc-900/80 backdrop-blur-xl p-8 rounded-[2.5rem] border border-slate-100 dark:border-zinc-800 shadow-xl space-y-8">
+        <div className="sticky top-24 bg-white/95 dark:bg-zinc-900/90 backdrop-blur-xl p-8 rounded-[2.5rem] border border-slate-200/80 dark:border-zinc-800 shadow-2xl shadow-slate-200/50 dark:shadow-none space-y-8">
           <div>
             <div className="flex items-baseline gap-3 mb-2">
-              <span className="text-4xl font-black text-slate-900 dark:text-white tabular-nums">
+              <span className="text-4xl font-black text-slate-900 dark:text-white tabular-nums tracking-tight">
                 KES {liveFinalPrice.toLocaleString()}
               </span>
               {hasDiscount && (
@@ -511,8 +515,8 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                 </span>
               )}
             </div>
-            <p className="text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-widest">
-              In Stock & Ready to Dispatch
+            <p className="text-amber-600 dark:text-amber-400 text-xs font-black uppercase tracking-widest flex items-center gap-1.5">
+              <SparklesIcon className="w-4 h-4 text-amber-500" /> In Stock & Ready for Dispatch
             </p>
           </div>
 
@@ -532,10 +536,10 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                           key={opt.name}
                           type="button"
                           onClick={() => setSelectedOptions((prev) => ({ ...prev, [category]: opt.name }))}
-                          className={`px-4 py-2.5 rounded-xl text-xs font-bold border transition-all duration-200 ${
+                          className={`px-4 py-2.5 rounded-xl text-xs font-black border transition-all duration-200 ${
                             isSelected
-                              ? "bg-emerald-500 text-white border-transparent shadow-md shadow-emerald-500/20 scale-[1.02]"
-                              : "bg-slate-50 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:border-emerald-500"
+                              ? "bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-500/20 scale-[1.02]"
+                              : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:border-amber-500"
                           }`}
                         >
                           {opt.name} {opt.extraPrice ? `(+KES ${opt.extraPrice.toLocaleString()})` : ""}
@@ -548,14 +552,14 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
             </div>
           )}
 
-          {/* Cart Buttons */}
-          <div className="pt-4 border-t border-slate-100 dark:border-zinc-800">
+          {/* Cart Buttons with Ghuba Gold Branding */}
+          <div className="pt-4 border-t border-slate-200/80 dark:border-zinc-800">
             {activeVariantQuantity > 0 ? (
-              <div className="flex items-center justify-between p-2 bg-slate-50 dark:bg-zinc-800/50 rounded-2xl border border-slate-200 dark:border-zinc-700">
+              <div className="flex items-center justify-between p-2 bg-slate-100 dark:bg-zinc-800/60 rounded-2xl border border-slate-200 dark:border-zinc-700">
                 <motion.button
                   whileTap={{ scale: 0.95 }}
                   onClick={handleDecreaseQuantity}
-                  className="w-12 h-12 rounded-xl bg-white dark:bg-zinc-700 flex items-center justify-center shadow-sm text-slate-900 dark:text-white hover:bg-slate-100 dark:hover:bg-zinc-600 transition-colors"
+                  className="w-12 h-12 rounded-xl bg-white dark:bg-zinc-700 flex items-center justify-center shadow-sm text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-zinc-600 transition-colors"
                 >
                   <MinusIcon className="w-5 h-5" />
                 </motion.button>
@@ -566,9 +570,9 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                 <motion.button
                   whileTap={{ scale: 0.95 }}
                   onClick={handleAddToCart}
-                  className="w-12 h-12 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-md hover:bg-emerald-600 transition-colors"
+                  className="w-12 h-12 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-md hover:bg-amber-400 transition-colors"
                 >
-                  <PlusIcon className="w-5 h-5" />
+                  <PlusIcon className="w-5 h-5 stroke-[2.5]" />
                 </motion.button>
               </div>
             ) : (
@@ -578,8 +582,8 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                 onClick={handleAddToCart}
                 className={`w-full py-5 rounded-2xl font-black uppercase text-sm tracking-widest shadow-xl flex items-center justify-center gap-3 transition-all ${
                   justAddedToCart 
-                    ? "bg-green-600 shadow-green-600/20 text-white scale-[0.98]" 
-                    : "bg-emerald-500 hover:bg-emerald-600 text-white shadow-emerald-500/20"
+                    ? "bg-amber-600 text-slate-950 shadow-amber-600/20 scale-[0.98]" 
+                    : "bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/25"
                 }`}
               >
                 {justAddedToCart ? (
@@ -596,48 +600,48 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
           </div>
 
           {/* M-Pesa Escrow Buyer Protection Guarantee */}
-          <div className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500/10 via-teal-500/5 to-transparent border border-emerald-500/20 space-y-2.5">
+          <div className="p-4 rounded-2xl bg-gradient-to-br from-amber-500/15 via-amber-500/5 to-transparent border border-amber-500/30 space-y-2.5">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-full bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 font-bold">
                 <ShieldCheckIcon className="w-5 h-5" />
               </div>
               <div>
                 <h5 className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-wider">
-                  Buyer Escrow Protection
+                  Ghuba Protection Guarantee
                 </h5>
-                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
-                  Funds released only after delivery confirmation
+                <span className="text-[10px] font-extrabold text-amber-600 dark:text-amber-400">
+                  Funds protected via M-Pesa Escrow system
                 </span>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-emerald-500/15 text-[10px] font-bold text-slate-600 dark:text-zinc-400">
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-amber-500/20 text-[10px] font-bold text-slate-600 dark:text-zinc-400">
               <div className="flex items-center gap-1.5">
-                <TruckIcon className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                <TruckIcon className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                 <span>Nairobi & Countrywide</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <CheckCircleIcon className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                <span>48hr Return Window</span>
+                <CheckCircleIcon className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                <span>Verified Deliveries</span>
               </div>
             </div>
           </div>
 
           {/* Verified Merchant Physical Store & Contact */}
-          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700/60 space-y-3">
+          <div className="p-4 rounded-2xl bg-slate-100/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700/60 space-y-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center font-black text-xs shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-black text-xs shrink-0 shadow-md">
                 {(listing.company?.name || listing.contactName || "G").charAt(0).toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-black text-slate-900 dark:text-white truncate">
-                    {listing.company?.name || listing.contactName || "Verified Kenyan Merchant"}
+                    {listing.company?.name || listing.contactName || "Verified Merchant"}
                   </span>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 shrink-0">
+                  <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[9px] font-black uppercase bg-amber-500/20 text-amber-700 dark:text-amber-400 shrink-0">
                     Verified
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5 truncate">
+                <p className="text-[11px] text-slate-500 dark:text-zinc-400 flex items-center gap-1 mt-0.5 truncate font-medium">
                   <MapPinIcon className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                   <span className="truncate">{listing.company?.address || "Nairobi, Kenya"}</span>
                 </p>
@@ -651,13 +655,13 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => trackWhatsAppClick?.({ listingId: listing.id })}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                onClick={() => trackWhatsAppClick?.({ marketplaceListingId: listing.id, listingId: listing.id })}
+                className="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95"
               >
                 <svg className="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24">
                   <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.699c.983.537 1.834.825 2.8.825 3.181 0 5.768-2.586 5.768-5.766 0-3.18-2.587-5.766-5.772-5.766zm3.393 8.167c-.145.405-.838.775-1.171.823-.332.049-.766.075-2.227-.525-1.874-.77-3.076-2.678-3.17-2.802-.093-.125-.764-1.017-.764-1.939 0-.922.484-1.376.656-1.564.172-.188.375-.235.5-.235.125 0 .25.002.359.007.116.005.27-.044.422.322.156.375.531 1.297.578 1.391.047.094.078.203.016.328-.062.125-.094.203-.187.312-.094.109-.198.244-.282.328-.094.094-.192.196-.083.383.109.188.486.802 1.042 1.297.717.639 1.321.837 1.509.93.188.094.297.078.406-.047.109-.125.469-.547.594-.734.125-.188.25-.156.422-.094.172.062 1.094.516 1.281.609.188.094.312.141.359.219.047.078.047.453-.098.858z" />
                 </svg>
-                <span>WhatsApp Inquiry</span>
+                <span>WhatsApp Merchant</span>
               </a>
               {(listing.company?.contactPhone || listing.contact) && (
                 <a
@@ -681,7 +685,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     if (itemType === "SERVICE") primaryActionText = "Book Service";
 
     return (
-      <div className="sticky top-24 bg-white/90 dark:bg-zinc-900/80 backdrop-blur-xl p-8 rounded-[2.5rem] border border-slate-100 dark:border-zinc-800 shadow-xl space-y-6">
+      <div className="sticky top-24 bg-white/95 dark:bg-zinc-900/90 backdrop-blur-xl p-8 rounded-[2.5rem] border border-slate-200/80 dark:border-zinc-800 shadow-2xl shadow-slate-200/50 dark:shadow-none space-y-6">
         <div>
           <p className="text-slate-400 dark:text-zinc-500 text-xs font-black uppercase tracking-widest mb-2">
             Estimated Pricing
@@ -695,7 +699,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
           </div>
         </div>
 
-        <div className="p-4 rounded-2xl border border-slate-100 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 flex justify-between items-center">
+        <div className="p-4 rounded-2xl border border-slate-200 dark:border-zinc-800 bg-slate-100/70 dark:bg-zinc-950 flex justify-between items-center">
           <div>
             <span className="text-[10px] font-black text-slate-400 dark:text-zinc-500 uppercase tracking-widest block mb-1">
               Status
@@ -707,7 +711,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
           {product.capabilities.isPhysicalAsset ? (
             <ShieldCheckIcon className="w-6 h-6 text-amber-500" />
           ) : (
-            <CalendarDaysIcon className="w-6 h-6 text-blue-500" />
+            <CalendarDaysIcon className="w-6 h-6 text-indigo-500" />
           )}
         </div>
 
@@ -720,7 +724,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                 setModalType("showing");
                 setIsScheduleOpen(true);
               }}
-              className="w-full py-5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl font-black text-sm uppercase tracking-widest shadow-xl shadow-emerald-600/20 transition-all flex items-center justify-center gap-2"
+              className="w-full py-5 bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-2xl font-black text-sm uppercase tracking-widest shadow-xl shadow-amber-500/20 transition-all flex items-center justify-center gap-2"
             >
               <CalendarDaysIcon className="w-5 h-5" />
               {primaryActionText}
@@ -735,16 +739,16 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                 setModalType("inquiry");
                 setIsScheduleOpen(true);
               }}
-              className="w-full py-5 border-2 border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-900 dark:text-white rounded-2xl font-black text-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2"
+              className="w-full py-5 border-2 border-slate-300 dark:border-zinc-700 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-900 dark:text-white rounded-2xl font-black text-sm uppercase tracking-widest transition-all flex items-center justify-center gap-2"
             >
-              <InformationCircleIcon className="w-5 h-5" />
+              <InformationCircleIcon className="w-5 h-5 text-amber-500" />
               {itemType === "SERVICE" ? "Inquire Further" : "Request Details & Offer"}
             </motion.button>
           )}
         </div>
 
-        {/* Verified Merchant Physical Store & Contact for non-ecommerce */}
-        <div className="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700/60 space-y-2.5">
+        {/* Verified Merchant Store Info */}
+        <div className="p-4 rounded-2xl bg-slate-100/70 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700/60 space-y-2.5">
           <div className="flex items-center gap-2">
             <MapPinIcon className="w-4 h-4 text-amber-500 shrink-0" />
             <span className="text-xs font-black text-slate-900 dark:text-white truncate">
@@ -757,8 +761,8 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => trackWhatsAppClick?.({ listingId: listing.id })}
-            className="w-full py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+            onClick={() => trackWhatsAppClick?.({ marketplaceListingId: listing.id, listingId: listing.id })}
+            className="w-full py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black transition-all flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
           >
             <span>Direct WhatsApp Inquiry</span>
           </a>
@@ -841,11 +845,11 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
       </AnimatePresence>
 
       {/* Header Navigation */}
-      <nav className="sticky top-0 z-40 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-slate-200/50 dark:border-zinc-800/50 transition-colors">
+      <nav className="sticky top-0 z-40 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-xl border-b border-slate-200/80 dark:border-zinc-800/80 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between">
           <button
             onClick={() => router.back()}
-            className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors"
+            className="flex items-center gap-2 text-xs font-black uppercase tracking-widest text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white transition-colors"
           >
             <ArrowLeftIcon className="w-4 h-4 stroke-[2.5]" /> Back
           </button>
@@ -857,10 +861,10 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                   setCurrentImageIndex(0);
                   setIsGalleryOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-xs font-black uppercase tracking-wider transition-all shadow-md shadow-rose-500/20 active:scale-95"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase tracking-wider transition-all shadow-md shadow-amber-500/20 active:scale-95"
               >
-                <VideoCameraIcon className="w-4 h-4 text-white" />
-                <span>Watch Reel</span>
+                <VideoCameraIcon className="w-4 h-4 text-slate-950" />
+                <span>Watch Video</span>
               </button>
             )}
             <button
@@ -878,7 +882,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
               aria-label="Like listing"
               onClick={() => toggleLike(listing.id)}
               className={`p-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 rounded-full transition-colors ${
-                likedItems[listing.id] ? "text-rose-500" : "text-slate-400"
+                likedItems[listing.id] ? "text-amber-500" : "text-slate-400"
               }`}
             >
               <HeartIcon className="w-4 h-4" />
@@ -888,20 +892,20 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
       </nav>
 
       <main className="max-w-7xl mx-auto px-4 md:px-6 pt-8 md:pt-12">
-        {/* Header Header Info */}
+        {/* Title & Metadata Info */}
         <div className="mb-10">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-4 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-100 dark:border-emerald-900 text-emerald-600 dark:text-emerald-400 text-[10px] font-black uppercase tracking-widest">
-            {listing.category || "Premium Listing"}
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 mb-4 rounded-full bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-[10px] font-black uppercase tracking-widest">
+            {listing.category || "Ghuba Marketplace"}
           </div>
           <h1 className="text-4xl md:text-5xl lg:text-6xl font-black tracking-tight text-slate-900 dark:text-white uppercase italic leading-none mb-4">
             {displayTitle}
           </h1>
 
           <div className="flex flex-wrap items-center gap-4 text-slate-500 dark:text-zinc-400 font-medium text-sm mt-4">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-200/50 dark:bg-zinc-800 text-[11px] font-bold uppercase tracking-widest text-slate-700 dark:text-zinc-300">
+            <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-200/60 dark:bg-zinc-800/80 text-[11px] font-extrabold uppercase tracking-widest text-slate-800 dark:text-zinc-200">
               {product.capabilities.canAddToCart && (
                 <>
-                  <TagIcon className="w-4 h-4 text-emerald-500" /> Buy Online
+                  <TagIcon className="w-4 h-4 text-amber-500" /> Buy Online
                 </>
               )}
               {!product.capabilities.canAddToCart && product.capabilities.isPhysicalAsset && (
@@ -911,17 +915,17 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
               )}
               {!product.capabilities.canAddToCart && itemType === "SERVICE" && (
                 <>
-                  <CalendarDaysIcon className="w-4 h-4 text-blue-500" /> Bookable Service
+                  <CalendarDaysIcon className="w-4 h-4 text-indigo-500" /> Bookable Service
                 </>
               )}
             </div>
 
-            {(listing.location?.name || listing.locationName || listing.location?.address) && (
+            {(locationData.name || listing.locationName || locationData.address) && (
               <div className="flex items-center gap-1.5">
-                <MapPinIcon className="w-5 h-5 text-emerald-500" />
-                <span>
-                  {listing.location?.name || listing.locationName}
-                  {listing.location?.state ? `, ${listing.location.state}` : ""}
+                <MapPinIcon className="w-5 h-5 text-amber-500" />
+                <span className="font-semibold text-slate-700 dark:text-zinc-300">
+                  {locationData.name || listing.locationName}
+                  {locationData.state ? `, ${locationData.state}` : ""}
                 </span>
               </div>
             )}
@@ -936,7 +940,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
         </div>
 
         {/* Bento Gallery Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-4 md:grid-rows-2 gap-2 md:gap-4 h-[400px] md:h-[550px] rounded-[2rem] overflow-hidden mb-12 shadow-2xl shadow-slate-200/50 dark:shadow-none bg-slate-100 dark:bg-zinc-900">
+        <div className="grid grid-cols-1 md:grid-cols-4 md:grid-rows-2 gap-2 md:gap-4 h-[400px] md:h-[550px] rounded-[2.5rem] overflow-hidden mb-12 shadow-2xl shadow-slate-200/60 dark:shadow-none bg-slate-200 dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800">
           <div
             className="col-span-1 md:col-span-2 md:row-span-2 relative group cursor-pointer overflow-hidden"
             onClick={() => {
@@ -955,12 +959,12 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                   priority
                 />
                 <div className="absolute inset-0 bg-black/30 flex items-center justify-center transition-colors group-hover:bg-black/40">
-                  <div className="w-16 h-16 rounded-full bg-white/95 dark:bg-zinc-900/95 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform">
+                  <div className="w-16 h-16 rounded-full bg-amber-500 text-slate-950 flex items-center justify-center shadow-2xl group-hover:scale-110 transition-transform">
                     <VideoCameraIcon className="w-8 h-8 ml-0.5" />
                   </div>
                 </div>
                 <div className="absolute bottom-4 left-4 z-10 flex items-center gap-1.5 bg-black/70 backdrop-blur-md text-white text-xs font-black px-3 py-1.5 rounded-full shadow-lg border border-white/10 uppercase tracking-wider">
-                  <VideoCameraIcon className="w-4 h-4 text-emerald-400" />
+                  <VideoCameraIcon className="w-4 h-4 text-amber-400" />
                   <span>Watch Video Showcase</span>
                 </div>
               </div>
@@ -997,13 +1001,13 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
               />
               {item.type === "VIDEO" && (
                 <div className="absolute inset-0 bg-black/40 flex items-center justify-center pointer-events-none">
-                  <VideoCameraIcon className="w-6 h-6 text-white drop-shadow-md" />
+                  <VideoCameraIcon className="w-6 h-6 text-amber-400 drop-shadow-md" />
                 </div>
               )}
               {idx === 3 && gallery.length > 5 && (
-                <div className="absolute inset-0 bg-zinc-950/70 flex flex-col items-center justify-center backdrop-blur-sm group-hover:bg-zinc-950/60 transition-all">
-                  <Square2StackIcon className="w-8 h-8 text-white mb-2" />
-                  <span className="text-white font-bold text-xs uppercase tracking-widest">
+                <div className="absolute inset-0 bg-zinc-950/75 flex flex-col items-center justify-center backdrop-blur-sm group-hover:bg-zinc-950/60 transition-all">
+                  <Square2StackIcon className="w-8 h-8 text-amber-400 mb-2" />
+                  <span className="text-white font-black text-xs uppercase tracking-widest">
                     +{gallery.length - 5} More Media
                   </span>
                 </div>
@@ -1012,18 +1016,18 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
           ))}
         </div>
 
-        {/* Body Content & Sidebar */}
+        {/* Content & Action Section */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-10 lg:gap-16">
           <div className="lg:col-span-2 space-y-12">
             {renderSpecsGrid()}
 
             <section>
               <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-6 flex items-center gap-3">
-                <InformationCircleIcon className="w-8 h-8 text-emerald-500" /> Overview
+                <InformationCircleIcon className="w-8 h-8 text-amber-500" /> Overview
               </h2>
-              <p className="text-slate-600 dark:text-zinc-300 text-lg leading-relaxed font-medium whitespace-pre-line">
+              <p className="text-slate-700 dark:text-zinc-300 text-lg leading-relaxed font-medium whitespace-pre-line">
                 {listing.description ||
-                  "Premium quality guaranteed. Intuitively designed and engineered to meet your standard of expectations."}
+                  "Intuitively designed and engineered to meet your expectations."}
               </p>
             </section>
 
@@ -1050,12 +1054,12 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                       <motion.div
                         whileHover={{ x: 5 }}
                         key={idx}
-                        className="flex items-center gap-4 p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800 shadow-sm transition-all group"
+                        className="flex items-center gap-4 p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/80 dark:border-zinc-800 shadow-sm transition-all group hover:border-amber-500/50"
                       >
-                        <div className="p-3 bg-slate-50 dark:bg-zinc-950 rounded-xl group-hover:bg-emerald-50 dark:group-hover:bg-emerald-500/10 text-slate-400 group-hover:text-emerald-500 transition-colors">
+                        <div className="p-3 bg-slate-100 dark:bg-zinc-950 rounded-xl group-hover:bg-amber-500/10 text-slate-400 group-hover:text-amber-500 transition-colors">
                           <Icon className="w-6 h-6" />
                         </div>
-                        <span className="font-bold text-slate-700 dark:text-zinc-200 capitalize">
+                        <span className="font-bold text-slate-800 dark:text-zinc-200 capitalize">
                           {item.replace(/_/g, " ")}
                         </span>
                       </motion.div>
@@ -1065,17 +1069,17 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
               </section>
             )}
 
-            {/* Provider Card for Non-Ecommerce Listings */}
+            {/* Provider Card */}
             {!product.capabilities.canAddToCart && (
-              <div className="bg-slate-900 dark:bg-zinc-900 rounded-[2.5rem] p-8 md:p-12 text-white relative overflow-hidden border border-slate-800">
-                <div className="absolute right-0 top-0 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
+              <div className="bg-slate-900 dark:bg-zinc-900 rounded-[2.5rem] p-8 md:p-12 text-white relative overflow-hidden border border-slate-800 shadow-2xl">
+                <div className="absolute right-0 top-0 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
                 <div className="relative z-10 flex flex-col sm:flex-row items-center gap-8">
-                  <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center text-4xl font-black shadow-2xl shrink-0">
+                  <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 flex items-center justify-center text-4xl font-black shadow-2xl shrink-0">
                     {host.name.charAt(0)}
                   </div>
                   <div className="flex-1 text-center sm:text-left">
-                    <h3 className="text-3xl font-black mb-1">{host.name}</h3>
-                    <p className="text-emerald-400 text-xs font-black uppercase tracking-widest mb-6">{host.role}</p>
+                    <h3 className="text-3xl font-black mb-1 text-white">{host.name}</h3>
+                    <p className="text-amber-400 text-xs font-black uppercase tracking-widest mb-6">{host.role}</p>
                     <div className="flex flex-wrap justify-center sm:justify-start gap-4">
                       <button
                         type="button"
@@ -1085,14 +1089,14 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                         }}
                         className="px-6 py-3 bg-white/10 hover:bg-white/20 rounded-xl text-white font-bold text-sm transition-colors flex items-center gap-2"
                       >
-                        <EnvelopeIcon className="w-5 h-5" /> Message
+                        <EnvelopeIcon className="w-5 h-5 text-amber-400" /> Message
                       </button>
                       {host.phone && (
                         <a
                           href={`tel:${host.phone}`}
-                          className="px-6 py-3 bg-emerald-500 hover:bg-emerald-400 rounded-xl text-white font-bold text-sm shadow-lg shadow-emerald-500/20 transition-all flex items-center gap-2"
+                          className="px-6 py-3 bg-amber-500 hover:bg-amber-400 rounded-xl text-slate-950 font-black text-sm shadow-lg shadow-amber-500/20 transition-all flex items-center gap-2"
                         >
-                          <PhoneIcon className="w-5 h-5" /> Call Now
+                          <PhoneIcon className="w-5 h-5" /> Call Representative
                         </a>
                       )}
                     </div>
@@ -1130,8 +1134,8 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
         )}
       </main>
 
-      {/* Sticky Mobile Conversion Bar */}
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-zinc-800/80 px-4 py-2.5 shadow-2xl flex items-center justify-between gap-3">
+      {/* Sticky Mobile Bar */}
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-xl border-t border-slate-200/80 dark:border-zinc-800/80 px-4 py-3 shadow-2xl flex items-center justify-between gap-3">
         <div className="min-w-0">
           <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 dark:text-zinc-500 block leading-tight">
             Price
@@ -1148,8 +1152,8 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => trackWhatsAppClick?.({ listingId: listing.id })}
-            className="p-3 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 active:scale-95 transition-all"
+            onClick={() => trackWhatsAppClick?.({ marketplaceListingId: listing.id, listingId: listing.id })}
+            className="p-3 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 active:scale-95 transition-all"
             aria-label="WhatsApp Inquiry"
           >
             <svg className="w-5 h-5 fill-current" viewBox="0 0 24 24">
@@ -1161,10 +1165,10 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
             <button
               type="button"
               onClick={handleAddToCart}
-              className={`px-5 py-3 rounded-xl font-black text-xs uppercase tracking-wider text-white shadow-lg flex items-center gap-2 active:scale-95 transition-all ${
+              className={`px-5 py-3 rounded-xl font-black text-xs uppercase tracking-wider text-slate-950 shadow-lg flex items-center gap-2 active:scale-95 transition-all ${
                 justAddedToCart
-                  ? "bg-green-600 shadow-green-600/25"
-                  : "bg-emerald-500 hover:bg-emerald-600 shadow-emerald-500/25"
+                  ? "bg-amber-600 shadow-amber-600/25"
+                  : "bg-amber-500 hover:bg-amber-400 shadow-amber-500/25"
               }`}
             >
               <ShoppingBagIcon className="w-4 h-4" />
@@ -1177,7 +1181,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                 setModalType(product.capabilities.canBookSession ? "showing" : "inquiry");
                 setIsScheduleOpen(true);
               }}
-              className="px-5 py-3 rounded-xl font-black text-xs uppercase tracking-wider text-white bg-emerald-600 hover:bg-emerald-500 shadow-lg shadow-emerald-600/25 active:scale-95 transition-all flex items-center gap-2"
+              className="px-5 py-3 rounded-xl font-black text-xs uppercase tracking-wider text-slate-950 bg-amber-500 hover:bg-amber-400 shadow-lg shadow-amber-500/25 active:scale-95 transition-all flex items-center gap-2"
             >
               <CalendarDaysIcon className="w-4 h-4" />
               <span>{primaryBookingActionText}</span>
@@ -1193,13 +1197,13 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[120] bg-slate-900/60 dark:bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 z-[120] bg-slate-900/70 dark:bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div
               initial={{ scale: 0.95, y: 20 }}
               animate={{ scale: 1, y: 0 }}
               exit={{ scale: 0.95, y: 20 }}
-              className="bg-white dark:bg-zinc-900 rounded-[2.5rem] w-full max-w-lg p-8 relative shadow-2xl overflow-hidden my-8"
+              className="bg-white dark:bg-zinc-900 rounded-[2.5rem] w-full max-w-lg p-8 relative shadow-2xl border border-slate-200 dark:border-zinc-800 overflow-hidden my-8"
             >
               <button
                 type="button"
@@ -1212,7 +1216,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
               <h2 className="text-2xl font-black text-slate-900 dark:text-white mb-2">
                 {modalType === "showing" ? "Schedule a Tour / Service" : "Send Inquiry"}
               </h2>
-              <p className="text-slate-500 dark:text-zinc-400 text-sm mb-8">
+              <p className="text-slate-500 dark:text-zinc-400 text-sm mb-8 font-medium">
                 {modalType === "showing"
                   ? "Pick a date and time that works best for you."
                   : "We'll get back to you with details as soon as possible."}
@@ -1220,18 +1224,18 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
 
               {isSuccess ? (
                 <div className="flex flex-col items-center justify-center py-10 text-center">
-                  <div className="w-20 h-20 bg-emerald-100 dark:bg-emerald-500/20 text-emerald-500 rounded-full flex items-center justify-center mb-6">
+                  <div className="w-20 h-20 bg-amber-500/10 text-amber-500 rounded-full flex items-center justify-center mb-6">
                     <CheckCircleIcon className="w-10 h-10" />
                   </div>
                   <h3 className="text-xl font-black text-slate-900 dark:text-white mb-2">Request Submitted!</h3>
-                  <p className="text-slate-500 dark:text-zinc-400 text-sm">
+                  <p className="text-slate-500 dark:text-zinc-400 text-sm font-medium">
                     Our representative will contact you shortly to confirm details.
                   </p>
                 </div>
               ) : (
                 <form onSubmit={handleScheduleSubmit} className="space-y-5">
                   {scheduleError && (
-                    <div className="p-3 bg-red-50 text-red-500 text-sm font-bold rounded-xl border border-red-100">
+                    <div className="p-3 bg-rose-500/10 text-rose-600 dark:text-rose-400 text-sm font-bold rounded-xl border border-rose-500/20">
                       {scheduleError}
                     </div>
                   )}
@@ -1243,7 +1247,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                       name="clientName"
                       value={formData.clientName}
                       onChange={handleFormChange}
-                      className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 dark:text-white transition-all"
+                      className="w-full bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 dark:text-white transition-all font-medium"
                       placeholder="Jane Doe"
                     />
                   </FormField>
@@ -1256,7 +1260,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                         name="clientEmail"
                         value={formData.clientEmail}
                         onChange={handleFormChange}
-                        className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 dark:text-white transition-all"
+                        className="w-full bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 dark:text-white transition-all font-medium"
                         placeholder="jane@example.com"
                       />
                     </FormField>
@@ -1267,7 +1271,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                         name="clientPhone"
                         value={formData.clientPhone}
                         onChange={handleFormChange}
-                        className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 dark:text-white transition-all"
+                        className="w-full bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 dark:text-white transition-all font-medium"
                         placeholder="+254..."
                       />
                     </FormField>
@@ -1282,7 +1286,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                           name="preferredDate"
                           value={formData.preferredDate}
                           onChange={handleFormChange}
-                          className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 dark:text-white transition-all"
+                          className="w-full bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 dark:text-white transition-all font-medium"
                         />
                       </FormField>
                       <FormField label="Preferred Time" icon={ClockIcon}>
@@ -1292,7 +1296,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                           name="preferredTime"
                           value={formData.preferredTime}
                           onChange={handleFormChange}
-                          className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 dark:text-white transition-all"
+                          className="w-full bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl py-3 pl-12 pr-4 text-sm focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 dark:text-white transition-all font-medium"
                         />
                       </FormField>
                     </div>
@@ -1307,7 +1311,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                       rows={3}
                       value={formData.message}
                       onChange={handleFormChange}
-                      className="w-full bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-4 text-sm focus:ring-2 focus:ring-emerald-500 outline-none text-slate-900 dark:text-white transition-all resize-none"
+                      className="w-full bg-slate-100 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 rounded-xl p-4 text-sm focus:ring-2 focus:ring-amber-500 outline-none text-slate-900 dark:text-white transition-all resize-none font-medium"
                       placeholder={
                         modalType === "showing"
                           ? "Any specific requirements for your appointment?"
@@ -1319,10 +1323,10 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                   <button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full py-4 mt-4 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 text-white rounded-xl font-black text-sm uppercase tracking-widest shadow-xl shadow-emerald-500/20 transition-all flex items-center justify-center gap-2"
+                    className="w-full py-4 mt-4 bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 rounded-xl font-black text-sm uppercase tracking-widest shadow-xl shadow-amber-500/20 transition-all flex items-center justify-center gap-2"
                   >
                     {isSubmitting ? (
-                      <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <span className="w-5 h-5 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
                     ) : (
                       <>
                         <CheckCircleIcon className="w-5 h-5" />

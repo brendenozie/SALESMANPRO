@@ -183,6 +183,14 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
   const resolvedMedia = useMemo(() => resolveProductMedia(listing), [listing]);
   const gallery = resolvedMedia.gallery;
 
+  // Location Safe Extraction
+  const locationData = useMemo(() => {
+    if (listing.location && typeof listing.location === "object" && !Array.isArray(listing.location)) {
+      return listing.location as LocationInfo & { address?: string };
+    }
+    return {} as LocationInfo & { address?: string };
+  }, [listing.location]);
+
   // Title and Host representation
   const displayTitle = useMemo(() => {
     return itemType === "AUTO" && listing.make
@@ -457,7 +465,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-6 bg-white dark:bg-zinc-900 rounded-3xl border border-slate-100 dark:border-zinc-800 shadow-sm">
           <StatItem icon={<BriefcaseIcon className="w-5 h-5 text-emerald-500" />} label="Service Type" value={listing.category || "General"} />
           <StatItem icon={<ClockIcon className="w-5 h-5 text-emerald-500" />} label="Duration" value={listing.duration || "Flexible"} />
-          <StatItem icon={<MapPinIcon className="w-5 h-5 text-emerald-500" />} label="Location" value={listing.location?.name || listing.locationName || "On-Demand / Remote"} />
+          <StatItem icon={<MapPinIcon className="w-5 h-5 text-emerald-500" />} label="Location" value={locationData.name || listing.locationName || "On-Demand / Remote"} />
           <StatItem icon={<CheckCircleIcon className="w-5 h-5 text-emerald-500" />} label="Availability" value={listing.status === "ACTIVE" ? "Open Now" : "Closed"} />
         </div>
       );
@@ -778,12 +786,12 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
               )}
             </div>
 
-            {(listing.location?.name || listing.locationName || listing.location?.address) && (
+            {(locationData.name || listing.locationName || locationData.address) && (
               <div className="flex items-center gap-1.5">
                 <MapPinIcon className="w-5 h-5 text-emerald-500" />
                 <span>
-                  {listing.location?.name || listing.locationName}
-                  {listing.location?.state ? `, ${listing.location.state}` : ""}
+                  {locationData.name || listing.locationName}
+                  {locationData.state ? `, ${locationData.state}` : ""}
                 </span>
               </div>
             )}

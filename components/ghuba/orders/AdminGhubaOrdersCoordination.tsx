@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ShoppingBagIcon,
   CheckCircleIcon,
@@ -18,6 +19,7 @@ import {
   BuildingStorefrontIcon,
   UserGroupIcon,
   FunnelIcon,
+  InformationCircleIcon,
 } from "@heroicons/react/24/outline";
 import toast from "react-hot-toast";
 import {
@@ -28,14 +30,25 @@ import {
 
 interface AdminGhubaOrdersCoordinationProps {
   slug: string;
+  initialOrderId?: string;
+  initialSearch?: string;
 }
 
-export default function AdminGhubaOrdersCoordination({ slug }: AdminGhubaOrdersCoordinationProps) {
+export default function AdminGhubaOrdersCoordination({
+  slug,
+  initialOrderId,
+  initialSearch,
+}: AdminGhubaOrdersCoordinationProps) {
+  const searchParams = useSearchParams();
+  const queryOrderId = initialOrderId || searchParams?.get("orderId") || "";
+  const querySearch = initialSearch || searchParams?.get("search") || "";
+
   const [packages, setPackages] = useState<GhubaStoreOrderPackage[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<string>("ALL");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(querySearch || queryOrderId);
   const [selectedOrder, setSelectedOrder] = useState<GhubaStoreOrderPackage | null>(null);
+  const [orderNotFoundMessage, setOrderNotFoundMessage] = useState<string | null>(null);
 
   // Filters
   const [responsibilityFilter, setResponsibilityFilter] = useState<string>("ALL");
@@ -65,11 +78,47 @@ export default function AdminGhubaOrdersCoordination({ slug }: AdminGhubaOrdersC
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
+    setOrderNotFoundMessage(null);
     try {
       const res = await fetch(`/api/ghuba/orders/coordination`);
       if (res.ok) {
         const json = await res.json();
-        setPackages(json.data || []);
+        const loadedPackages: GhubaStoreOrderPackage[] = json.data || [];
+        setPackages(loadedPackages);
+
+        // If an orderId was specifically targeted, check if it's in the loaded list
+        if (queryOrderId) {
+          const match = loadedPackages.find(
+            (p) =>
+              p.orderId === queryOrderId ||
+              p.orderNumber?.toLowerCase() === queryOrderId.toLowerCase()
+          );
+          if (match) {
+            setSelectedOrder(match);
+          } else {
+            // Also try fetching specific order directly via ?orderId=
+            const specificRes = await fetch(
+              `/api/ghuba/orders/coordination?orderId=${encodeURIComponent(queryOrderId)}`
+            );
+            if (specificRes.ok) {
+              const specificJson = await specificRes.json();
+              if (specificJson.data && specificJson.data.length > 0) {
+                const specificPackage = specificJson.data[0];
+                setSelectedOrder(specificPackage);
+                setPackages((prev) => [
+                  specificPackage,
+                  ...prev.filter((p) => p.orderId !== specificPackage.orderId),
+                ]);
+                return;
+              }
+            }
+            setOrderNotFoundMessage(
+              `Order #${queryOrderId} could not be located in active database records. Displaying all available marketplace coordination orders.`
+            );
+          }
+        }
+      } else {
+        toast.error("Failed to load Ghuba marketplace orders");
       }
     } catch (err) {
       console.error(err);
@@ -77,7 +126,7 @@ export default function AdminGhubaOrdersCoordination({ slug }: AdminGhubaOrdersC
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [queryOrderId]);
 
   useEffect(() => {
     fetchOrders();
@@ -228,6 +277,25 @@ export default function AdminGhubaOrdersCoordination({ slug }: AdminGhubaOrdersC
           <span>Refresh Queue</span>
         </button>
       </div>
+
+      {orderNotFoundMessage && (
+        <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2">
+            <InformationCircleIcon className="w-5 h-5 text-amber-500 shrink-0" />
+            <span>{orderNotFoundMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOrderNotFoundMessage(null);
+              setSearch("");
+            }}
+            className="px-3 py-1 bg-amber-500 text-slate-950 font-bold rounded-lg shrink-0 hover:bg-amber-400 transition"
+          >
+            Show All Orders
+          </button>
+        </div>
+      )}
 
       {/* Operational Indicators / KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

@@ -19,8 +19,8 @@ const StateContext = createContext<AppContextType | undefined>(undefined);
 
 interface CartItem {
   id: string;
-  title?: string;
-  name?: string;
+  title?: string | null;
+  name?: string | null;
   finalPrice: number;
   quantity: number;
   selectedOptions?: Record<string, string> | null;

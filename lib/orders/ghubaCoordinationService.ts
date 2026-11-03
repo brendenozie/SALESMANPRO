@@ -132,19 +132,29 @@ export async function getGhubaOrderPackages(options: {
 }> {
   const { companyId, stage, orderId, search, limit = 50, skip = 0 } = options;
 
-  const whereClause: any = {
-    OR: [
-      { channel: "GHUBA" },
-      { orderSource: "GHUBA" },
-      { channelMetadata: { is: { channel: "GHUBA" } } },
-      { channelMetadata: { is: { isMarketplace: true } } },
-      { items: { some: { marketplaceListingId: { not: null } } } },
-      { items: { some: { marketplaceListing: { showOnGhuba: true } } } },
-    ],
-  };
+  const isValidObjectId = (id: string) => /^[0-9a-fA-F]{24}$/.test(id);
+
+  let whereClause: any = {};
 
   if (orderId) {
-    whereClause.id = orderId;
+    const isOid = isValidObjectId(orderId);
+    whereClause = {
+      OR: [
+        isOid ? { id: orderId } : undefined,
+        { trackingNumber: { equals: orderId, mode: "insensitive" } },
+        { transactionReference: { equals: orderId, mode: "insensitive" } },
+        { transactionId: { equals: orderId, mode: "insensitive" } },
+        { externalReference: { equals: orderId, mode: "insensitive" } },
+      ].filter(Boolean),
+    };
+  } else {
+    whereClause = {
+      OR: [
+        { items: { some: { marketplaceListingId: { not: null } } } },
+        { items: { some: { marketplaceListing: { isNot: null } } } },
+        { companyId: { not: null } },
+      ],
+    };
   }
 
   if (companyId) {
@@ -249,7 +259,7 @@ export async function getGhubaOrderPackages(options: {
           marketplaceListingId: item.marketplaceListingId,
           productId: item.productId,
           productName: listing?.name || (item as any).name || "Product",
-          productImage: Array.isArray(listing?.images) && listing.images.length > 0 ? String(listing.images[0]) : null,
+          productImage: Array.isArray(listing?.images) && (listing?.images as any[]).length > 0 ? String((listing?.images as any[])[0]) : null,
           quantity: item.quantity,
           unitPrice: item.price,
           totalPrice: itemGross,
