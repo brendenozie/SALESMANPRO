@@ -7,6 +7,8 @@ import { useParams } from 'next/navigation';
 import { speakWord, playNumberCount } from '@/lib/school/phonicsUtils';
 import { addEarnedStars } from '@/lib/school/rewardStore';
 import StickerAlbumModal from '@/components/school/StickerAlbumModal';
+import ReadAloudButton from '@/components/school/ReadAloudButton';
+import PupilCertificateModal, { CertificateData } from '@/components/school/PupilCertificateModal';
 
 export interface MatchingPair {
   id: string;

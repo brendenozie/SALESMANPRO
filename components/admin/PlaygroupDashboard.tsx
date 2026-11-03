@@ -1,11 +1,12 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { HiArrowLeft, HiSparkles } from "react-icons/hi2";
 import StickerAlbumModal from "@/components/school/StickerAlbumModal";
+import EarlyLearningPassportModal from "@/components/school/EarlyLearningPassportModal";
 
 interface PlaygroupDashboardProps {
   adminSlug?: string;
@@ -23,6 +24,7 @@ export default function PlaygroupDashboard({
   const router = useRouter();
   const params = useParams();
   const context = useStoreContext();
+  const [showPassport, setShowPassport] = useState(false);
 
   const effectiveSlug =
     adminSlug ||
@@ -137,6 +139,14 @@ export default function PlaygroupDashboard({
       {/* Persistent Gamification Star Jar & Sticker Album */}
       <StickerAlbumModal schoolSlug={effectiveSlug} />
 
+      {/* Parent Early Learning Passport Modal */}
+      <EarlyLearningPassportModal
+        isOpen={showPassport}
+        onClose={() => setShowPassport(false)}
+        companySlug={effectiveSlug}
+        schoolName={schoolName}
+      />
+
       {/* Top Header Bar */}
       <div className="relative z-10 flex flex-col sm:flex-row justify-between items-center gap-4 max-w-6xl mx-auto w-full mb-8">
         <div className="flex items-center gap-3">
@@ -159,11 +169,7 @@ export default function PlaygroupDashboard({
               Teacher / Admin Hub
             </Link>
           )}
-            title="Exit Pupil Play Mode & Return to Activities Hub"
-          >
-            <HiArrowLeft className="w-4 h-4" />
-            Teacher / Admin Hub
-          </Link>
+
           {schoolName && (
             <span className="text-xs text-purple-200/80 font-medium">
               {schoolName} • Early Learning
@@ -171,9 +177,21 @@ export default function PlaygroupDashboard({
           )}
         </div>
 
-        <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-yellow-400/20 border border-yellow-400/40 text-yellow-300 text-xs font-extrabold backdrop-blur-md shadow-lg">
-          <HiSparkles className="w-4 h-4 text-yellow-400" />
-          <span>Explorer Level: Star Cadet ✨</span>
+        <div className="flex items-center gap-2">
+          {/* Parent Learning Passport Button */}
+          <button
+            type="button"
+            onClick={() => setShowPassport(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-black backdrop-blur-md shadow-md active:scale-95 transition"
+          >
+            <span>🧭</span>
+            <span>Parent Learning Passport</span>
+          </button>
+
+          <div className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-yellow-400/20 border border-yellow-400/40 text-yellow-300 text-xs font-extrabold backdrop-blur-md shadow-lg">
+            <HiSparkles className="w-4 h-4 text-yellow-400" />
+            <span>Explorer Level: Star Cadet ✨</span>
+          </div>
         </div>
       </div>
 

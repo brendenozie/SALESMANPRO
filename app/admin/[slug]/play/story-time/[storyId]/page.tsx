@@ -6,6 +6,8 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import StudentVoiceRecorder from '@/components/school/StudentVoiceRecorder';
 import { addEarnedStars } from '@/lib/school/rewardStore';
+import ReadAloudButton from '@/components/school/ReadAloudButton';
+import PupilCertificateModal, { CertificateData } from '@/components/school/PupilCertificateModal';
 // import { getAuthSession } from '@/lib/auth';
 // import { findCompanyCached } from '@/lib/company-fetcher';
 
@@ -302,6 +304,13 @@ export default function StoryViewPage() {
       {/* Hidden Audio Player */}
       <audio ref={audioRef} onEnded={() => setIsReadingAloud(false)}></audio>
 
+      {certificateData && (
+        <PupilCertificateModal
+          isOpen={isCertificateOpen}
+          onClose={() => setIsCertificateOpen(false)}
+          data={certificateData}
+        />
+      )}
       {/* Custom Tailwind CSS animations */}
       <style jsx>{`
         @keyframes blob-slow { /* Same as previous, but included for completeness */

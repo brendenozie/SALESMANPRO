@@ -5,6 +5,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { addEarnedStars } from '@/lib/school/rewardStore';
+import ReadAloudButton from '@/components/school/ReadAloudButton';
+import PupilCertificateModal, { CertificateData } from '@/components/school/PupilCertificateModal';
 // import { getAuthSession } from '@/lib/auth';
 // import { findCompanyCached } from '@/lib/company-fetcher';
 
@@ -63,6 +65,8 @@ export default function DrawingCanvasPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [isCertificateOpen, setIsCertificateOpen] = useState(false);
+  const [certificateData, setCertificateData] = useState<CertificateData | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -297,6 +301,19 @@ export default function DrawingCanvasPage() {
     }
   };
 
+    const handleOpenCertificate = () => {
+    const canvas = canvasRef.current;
+    const image = canvas ? canvas.toDataURL('image/png') : undefined;
+    setCertificateData({
+      studentName: 'Young Star Artist',
+      activityTitle: currentPromptData?.title || 'Drawing & Art Quest',
+      category: 'Drawing & Art',
+      starsEarned: 5,
+      artworkDataUrl: image,
+    });
+    setIsCertificateOpen(true);
+  };
+
   const downloadDrawing = async () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -365,9 +382,12 @@ export default function DrawingCanvasPage() {
       </h1>
 
       <div className="relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 max-w-6xl w-full flex flex-col items-center justify-center min-h-[70vh] z-10">
-        <p className="text-3xl md:text-4xl font-semibold text-gray-700 text-center mb-6 animate-fadeInUp leading-relaxed">
-          {currentPromptData.guidance}
-        </p>
+        <div className="flex flex-col items-center justify-center gap-3 mb-6 animate-fadeInUp">
+          <p className="text-3xl md:text-4xl font-semibold text-gray-700 text-center leading-relaxed">
+            {currentPromptData.guidance}
+          </p>
+          <ReadAloudButton text={`${currentPromptData.title}. ${currentPromptData.guidance}`} label="Listen to Instructions" />
+        </div>
 
         {/* Mode Switcher: Free Draw vs Tracing Mode */}
         <div className="w-full flex flex-wrap items-center justify-between gap-3 mb-4 bg-purple-50 p-3 rounded-2xl border-2 border-purple-200">
@@ -475,6 +495,13 @@ export default function DrawingCanvasPage() {
             <span className="text-4xl">{saveStatus === 'saved' ? '⭐' : '💾'}</span>
             <span>{saveStatus === 'saving' ? 'Saving...' : saveStatus === 'saved' ? 'Saved!' : 'Save Art'}</span>
           </button>
+          <button
+            onClick={handleOpenCertificate}
+            className="px-6 py-3 bg-amber-500 text-white rounded-full shadow-lg hover:bg-amber-600 transition-colors text-2xl md:text-3xl font-bold transform active:scale-95 flex items-center gap-2"
+          >
+            <span className="text-4xl">📜</span>
+            <span>Print Diploma & Art</span>
+          </button>
         </div>
 
         {/* Encouraging Message */}
@@ -483,6 +510,13 @@ export default function DrawingCanvasPage() {
         </p>
       </div>
 
+      {certificateData && (
+        <PupilCertificateModal
+          isOpen={isCertificateOpen}
+          onClose={() => setIsCertificateOpen(false)}
+          data={certificateData}
+        />
+      )}
       {/* Hidden Audio Player */}
       <audio ref={audioRef} className="hidden"></audio>
 

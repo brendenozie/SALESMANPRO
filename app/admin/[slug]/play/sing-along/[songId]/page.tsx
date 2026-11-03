@@ -12,6 +12,8 @@ import {
 } from '@/lib/school/lyricsUtils';
 import StudentVoiceRecorder from '@/components/school/StudentVoiceRecorder';
 import { addEarnedStars } from '@/lib/school/rewardStore';
+import ReadAloudButton from '@/components/school/ReadAloudButton';
+import PupilCertificateModal, { CertificateData } from '@/components/school/PupilCertificateModal';
 
 // --- Sample Data (Used if API returns no data) ---
 const sampleSongsData: Record<
@@ -193,7 +195,8 @@ export default function SingAlongViewPage() {
 
   // Clean-up media on unmount
   useEffect(() => {
-    return () => {
+    // Certificate opener
+  return () => {
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.currentTime = 0;

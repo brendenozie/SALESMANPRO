@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { addEarnedStars } from "@/lib/school/rewardStore";
 import StickerAlbumModal from "@/components/school/StickerAlbumModal";
+import ReadAloudButton from "@/components/school/ReadAloudButton";
+import PupilCertificateModal, { CertificateData } from "@/components/school/PupilCertificateModal";
 
 interface ChoiceOption {
   text: string;
