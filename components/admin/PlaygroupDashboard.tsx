@@ -10,11 +10,15 @@ import StickerAlbumModal from "@/components/school/StickerAlbumModal";
 interface PlaygroupDashboardProps {
   adminSlug?: string;
   schoolName?: string;
+  basePath?: string;
+  isStudentPortal?: boolean;
 }
 
 export default function PlaygroupDashboard({
   adminSlug,
   schoolName,
+  basePath,
+  isStudentPortal = false,
 }: PlaygroupDashboardProps) {
   const router = useRouter();
   const params = useParams();
@@ -24,6 +28,8 @@ export default function PlaygroupDashboard({
     adminSlug ||
     (Array.isArray(params?.slug) ? params.slug[0] : (params?.slug as string)) ||
     "educational-online-courses";
+
+  const rootPlayPath = basePath || (isStudentPortal ? `/school/${effectiveSlug}/student/play` : `/admin/${effectiveSlug}/play`);
 
   // Play a safe audio chime using Web Audio API or fallback audio file
   const playChime = (type: "story" | "song" | "game" | "draw" | "friend") => {
@@ -67,7 +73,7 @@ export default function PlaygroupDashboard({
       type: "story" as const,
       bg: "from-pink-400 to-rose-500",
       border: "border-pink-300",
-      path: `/admin/${effectiveSlug}/play/story-time`,
+      path: `${rootPlayPath}/story-time`,
       stars: "⭐⭐⭐⭐⭐",
     },
     {
@@ -78,7 +84,7 @@ export default function PlaygroupDashboard({
       type: "song" as const,
       bg: "from-amber-400 to-yellow-500",
       border: "border-amber-300",
-      path: `/admin/${effectiveSlug}/play/sing-along`,
+      path: `${rootPlayPath}/sing-along`,
       stars: "⭐⭐⭐⭐",
     },
     {
@@ -89,7 +95,7 @@ export default function PlaygroupDashboard({
       type: "game" as const,
       bg: "from-emerald-400 to-teal-500",
       border: "border-emerald-300",
-      path: `/admin/${effectiveSlug}/play/puzzle-play`,
+      path: `${rootPlayPath}/puzzle-play`,
       stars: "⭐⭐⭐⭐⭐",
     },
     {
@@ -100,7 +106,7 @@ export default function PlaygroupDashboard({
       type: "draw" as const,
       bg: "from-blue-400 to-indigo-500",
       border: "border-blue-300",
-      path: `/admin/${effectiveSlug}/play/drawing`,
+      path: `${rootPlayPath}/drawing`,
       stars: "⭐⭐⭐⭐⭐",
     },
     {
@@ -111,7 +117,7 @@ export default function PlaygroupDashboard({
       type: "friend" as const,
       bg: "from-purple-400 to-violet-600",
       border: "border-purple-300",
-      path: `/admin/${effectiveSlug}/play/make-friends`,
+      path: `${rootPlayPath}/make-friends`,
       stars: "⭐⭐⭐⭐",
     },
   ];
@@ -134,9 +140,25 @@ export default function PlaygroupDashboard({
       {/* Top Header Bar */}
       <div className="relative z-10 flex flex-col sm:flex-row justify-between items-center gap-4 max-w-6xl mx-auto w-full mb-8">
         <div className="flex items-center gap-3">
-          <Link
-            href={`/admin/${effectiveSlug}/activities`}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition backdrop-blur-md border border-white/20"
+          {isStudentPortal ? (
+            <Link
+              href={`/school/${effectiveSlug}/student`}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition backdrop-blur-md border border-white/20"
+              title="Return to Student Portal"
+            >
+              <HiArrowLeft className="w-4 h-4" />
+              My Student Portal
+            </Link>
+          ) : (
+            <Link
+              href={`/admin/${effectiveSlug}/activities`}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition backdrop-blur-md border border-white/20"
+              title="Exit Pupil Play Mode & Return to Activities Hub"
+            >
+              <HiArrowLeft className="w-4 h-4" />
+              Teacher / Admin Hub
+            </Link>
+          )}
             title="Exit Pupil Play Mode & Return to Activities Hub"
           >
             <HiArrowLeft className="w-4 h-4" />

@@ -101,10 +101,27 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
     if (dbActivities.length > 0) initialActivities = dbActivities as any;
   }
 
+  // Fetch school classrooms and students for the assignment orchestrator
+  const [classrooms, students] = await Promise.all([
+    prisma.classroom.findMany({
+      where: { companyId },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.student.findMany({
+      where: { companyId },
+      select: { id: true, firstName: true, lastName: true, admissionNumber: true },
+      orderBy: { firstName: "asc" },
+      take: 100,
+    }),
+  ]);
+
   return (
     <AdminActivitiesClient
       initialActivities={initialActivities}
       activityTypes={initialTypes}
+      classrooms={classrooms}
+      students={students}
       companyId={companyId}
       schoolSlug={slug}
       initialTypeFilter={initialType || "ALL"}

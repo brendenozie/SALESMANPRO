@@ -213,6 +213,26 @@ export default function SingAlongViewPage() {
     setDuration(dur);
   };
 
+  const handleSongCompleted = () => {
+    setIsPlaying(false);
+    setCurrentTime(0);
+    addEarnedStars(slug, 2);
+    fetch('/api/admin/activity-attempts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        companySlug: slug,
+        activityId: songSlug,
+        isCompleted: true,
+        data: {
+          songTitle: currentSongData?.title,
+          starsEarned: 2,
+          completedAt: new Date().toISOString(),
+        },
+      }),
+    }).catch(() => {});
+  };
+
   const togglePlayPause = () => {
     const nextPlay = !isPlaying;
     setIsPlaying(nextPlay);
@@ -329,10 +349,7 @@ export default function SingAlongViewPage() {
               controls
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
-              onEnded={() => {
-                setIsPlaying(false);
-                setCurrentTime(0);
-              }}
+              onEnded={handleSongCompleted}
               onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget.currentTime)}
               onLoadedMetadata={(e) => handleLoadedMetadata(e.currentTarget.duration)}
               className="w-full h-full object-contain"
@@ -449,10 +466,7 @@ export default function SingAlongViewPage() {
           src={currentSongData.audio}
           onTimeUpdate={(e) => handleTimeUpdate(e.currentTarget.currentTime)}
           onLoadedMetadata={(e) => handleLoadedMetadata(e.currentTarget.duration)}
-          onEnded={() => {
-            setIsPlaying(false);
-            setCurrentTime(0);
-          }}
+          onEnded={handleSongCompleted}
           className="hidden"
         />
       )}

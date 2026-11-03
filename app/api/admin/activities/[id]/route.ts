@@ -123,17 +123,39 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Activity not found in this company", 404);
     }
 
-    // Delete assignments & attempts associated with this activity
+    // Delete assignments & preserve historical student attempts associated with this activity
     const assignments = await prisma.activityAssignment.findMany({
       where: { activityId },
       select: { id: true },
     });
     const assignmentIds = assignments.map((a) => a.id);
 
-    if (assignmentIds.length > 0) {
-      await prisma.activityAttempt.deleteMany({
-        where: { activityAssignmentId: { in: assignmentIds } },
+    const attemptsCount = assignmentIds.length > 0
+      ? await prisma.activityAttempt.count({
+          where: { activityAssignmentId: { in: assignmentIds } },
+        })
+      : 0;
+
+    // If students have already submitted work or recorded attempts, DO NOT destroy historical records.
+    // Soft-archive by deactivating assignments and unpublishing the activity.
+    if (attemptsCount > 0) {
+      await prisma.activityAssignment.updateMany({
+        where: { id: { in: assignmentIds } },
+        data: { isActive: false },
       });
+      const archived = await prisma.activity.update({
+        where: { id: activityId },
+        data: { isPublished: false },
+      });
+      return formatResponse(
+        true,
+        archived,
+        "Activity archived and unpublished. Historical student learning records preserved.",
+        200
+      );
+    }
+
+    if (assignmentIds.length > 0) {
       await prisma.activityAssignment.deleteMany({
         where: { id: { in: assignmentIds } },
       });

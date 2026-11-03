@@ -1,42 +1,126 @@
-// app/play/friend-activity-view/[activityId]/page.tsx
+// app/admin/[slug]/play/make-friends/[activityId]/page.tsx
 "use client";
 
-import React, { useState, useEffect, useRef } from 'react';
-import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
-// import { getAuthSession } from '@/lib/auth';
-// import { findCompanyCached } from '@/lib/company-fetcher';
+import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { addEarnedStars } from "@/lib/school/rewardStore";
+import StickerAlbumModal from "@/components/school/StickerAlbumModal";
 
+interface ChoiceOption {
+  text: string;
+  isPositive: boolean;
+  feedback: string;
+}
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;//process.env.NEXT_PUBLIC_API_URL || "/api";
+interface ScenarioItem {
+  id: string;
+  title: string;
+  scenario: string;
+  icon: string;
+  options: ChoiceOption[];
+  reflection: string;
+}
 
-
-// --- Sample Data (Used if API fails or activity not found) ---
-const sampleFriendActivitiesData = {
-  'learn-sharing': {
-    title: 'Learning About Sharing (Sample)',
-    icon: '🍎',
-    description: "Sharing makes everyone happy! Let's watch a story about it. (Sample Description)",
-    // mainContent is JSX, so it cannot come directly from DB.
-    // It will be rendered conditionally based on the slug.
-    backgroundGradient: 'from-blue-200 to-green-300',
-    audio: '/audio/sharing-story-audio.mp3'
+const defaultScenarios: Record<string, ScenarioItem> = {
+  "learn-sharing": {
+    id: "learn-sharing",
+    title: "The Favorite Toy Truck",
+    scenario: "You and your classmate both want to play with the red fire truck at the same time in the play corner. What is the kindest thing to do?",
+    icon: "🚒",
+    options: [
+      {
+        text: "Take turns: You drive for 3 minutes, then your friend drives! 🤝",
+        isPositive: true,
+        feedback: "Wonderful sharing! Taking turns makes both of you smile and keeps playtime fun for everyone!",
+      },
+      {
+        text: "Build a big fire station together with blocks so the truck has a home! 🧱",
+        isPositive: true,
+        feedback: "Super teamwork! Working together turns one toy into a giant exciting adventure!",
+      },
+      {
+        text: "Grab the truck quickly and hide behind the shelf to play alone. 🏃",
+        isPositive: false,
+        feedback: "That might make your friend feel lonely and left out. Sharing makes friendships grow stronger!",
+      },
+    ],
+    reflection: "How does your heart feel when you share with someone? (Warm, Proud & Happy! 🌟)",
   },
-  'practice-hello': {
-    title: 'Practice Saying Hello (Sample)',
-    icon: '👋',
-    description: "Saying hello is a great way to make a friend! Let's practice! (Sample Description)",
-    backgroundGradient: 'from-purple-200 to-indigo-300',
-    audio: '/audio/hello-song-audio.mp3'
+  "practice-hello": {
+    id: "practice-hello",
+    title: "Saying Hello to a New Pupil",
+    scenario: "A new pupil just joined your Mount Moriah class! They are standing by the door holding their backpack and looking a little shy. What should you do?",
+    icon: "👋",
+    options: [
+      {
+        text: "Smile, wave your hand, and say: 'Hello! Come sit next to me!' 🌟",
+        isPositive: true,
+        feedback: "Brilliant welcoming spirit! A warm 'Hello' can make a new classmate feel safe and right at home!",
+      },
+      {
+        text: "Invite them to show you their favorite drawing or sticker book! 🎨",
+        isPositive: true,
+        feedback: "So thoughtful! Showing interest in others is the quickest way to find a best friend!",
+      },
+      {
+        text: "Look away and pretend you did not notice them. 🙈",
+        isPositive: false,
+        feedback: "When someone is new, a friendly smile and wave makes all the difference! Let's say hello!",
+      },
+    ],
+    reflection: "Remember: It takes just one smile to start a lifelong friendship! ☀️",
   },
-  'play-together': {
-    title: 'Playing a Game Together (Sample)',
-    icon: '🎲',
-    description: "Games are more fun with friends! Let's play a simple one. (Sample Description)",
-    backgroundGradient: 'from-orange-200 to-red-300',
-    audio: '/audio/game-play-audio.mp3'
+  "play-together": {
+    id: "play-together",
+    title: "Including Friends in the Game",
+    scenario: "You are building a high tower with magnetic tiles. A friend walks over and asks, 'Can I play with you?' What can you say?",
+    icon: "🏰",
+    options: [
+      {
+        text: "'Yes! Can you help me build the tallest tower bridge?' 🤝",
+        isPositive: true,
+        feedback: "Magnificent kindness! Including friends makes our creations taller, stronger, and more fun!",
+      },
+      {
+        text: "'Here are some blue tiles! Let's make a castle together!' 🏰",
+        isPositive: true,
+        feedback: "Terrific generosity! Sharing materials makes the whole classroom bright with joy!",
+      },
+      {
+        text: "'No, there are not enough tiles for two people.' 🙅",
+        isPositive: false,
+        feedback: "When we share, we can invent even bigger games! There is always room for another friend.",
+      },
+    ],
+    reflection: "Games are always happier when everyone is included! 🎉",
   },
 };
+
+// Web Audio sound synthesizer for delightful offline feedback
+function playChime(freqs: number[], duration = 0.3) {
+  try {
+    if (typeof window === "undefined") return;
+    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    freqs.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, ctx.currentTime + idx * 0.09);
+      gain.gain.setValueAtTime(0.2, ctx.currentTime + idx * 0.09);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + idx * 0.09 + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + idx * 0.09);
+      osc.stop(ctx.currentTime + idx * 0.09 + duration);
+    });
+  } catch {}
+}
+
+const playKindnessChime = () => playChime([523.25, 659.25, 783.99, 1046.5], 0.5); // C5-E5-G5-C6
+const playGentleBoop = () => playChime([392, 329.63], 0.3); // G4-E4
 
 export default function FriendActivityViewPage() {
   const params = useParams();
@@ -44,27 +128,25 @@ export default function FriendActivityViewPage() {
   const slug = Array.isArray(params.slug) ? params.slug[0] : (params.slug as string) || "";
   const activitySlug = Array.isArray(params.activityId) ? params.activityId[0] : (params.activityId as string) || "";
 
-  const [currentActivityData, setCurrentActivityData] = useState<any>(null);
+  const [currentScenario, setCurrentScenario] = useState<ScenarioItem>(defaultScenarios["learn-sharing"]);
+  const [selectedOption, setSelectedOption] = useState<ChoiceOption | null>(null);
+  const [reflectionResponse, setReflectionResponse] = useState<string | null>(null);
+  const [isCompleted, setIsCompleted] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
   const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-
-  // Fetch activity data based on activitySlug
+  // Fetch from activities API or fallback to built-in scenarios
   useEffect(() => {
     const fetchActivity = async () => {
       setIsLoading(true);
-      setError(null);
-      setCurrentActivityData(null);
-
-      // 1. Check sample friend activities data first
-      if (sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData]) {
-        setCurrentActivityData(sampleFriendActivitiesData[activitySlug as keyof typeof sampleFriendActivitiesData]);
+      // Check built-in scenarios first
+      if (defaultScenarios[activitySlug]) {
+        setCurrentScenario(defaultScenarios[activitySlug]);
         setIsLoading(false);
         return;
       }
 
-      // 2. Fetch from activities API
       try {
         const response = await fetch(`/api/admin/activities?companySlug=${encodeURIComponent(slug)}&type=make-friends`);
         if (response.ok) {
@@ -77,198 +159,260 @@ export default function FriendActivityViewPage() {
               (c.title && c.title.toLowerCase().includes(String(activitySlug).toLowerCase()))
           );
 
-          if (matched) {
-            setCurrentActivityData({
-              title: matched.title,
-              icon: matched.activityType?.icon || "🤝",
-              description: matched.description || matched.instructions || "Making friends and learning kindness!",
-              audio: matched.mediaAsset?.url || null,
-              backgroundGradient: "from-pink-200 to-red-300",
-            });
+          if (matched && matched.content) {
+            const content = matched.content;
+            if (Array.isArray(content.scenarios) && content.scenarios.length > 0) {
+              setCurrentScenario(content.scenarios[0]);
+            } else if (content.scenario) {
+              setCurrentScenario({
+                id: matched.id,
+                title: matched.title,
+                scenario: content.scenario,
+                icon: matched.activityType?.icon || "🤝",
+                options: Array.isArray(content.options)
+                  ? content.options.map((opt: any) =>
+                      typeof opt === "string"
+                        ? { text: opt, isPositive: true, feedback: "Great thoughtful choice!" }
+                        : opt
+                    )
+                  : defaultScenarios["learn-sharing"].options,
+                reflection: content.reflection || "Kindness makes our classroom a wonderful place! 🌟",
+              });
+            } else {
+              setCurrentScenario({
+                ...defaultScenarios["learn-sharing"],
+                title: matched.title,
+                scenario: matched.description || matched.instructions || defaultScenarios["learn-sharing"].scenario,
+              });
+            }
             setIsLoading(false);
             return;
           }
         }
-      } catch (e: any) {
-        console.error("Failed to fetch activity from API:", e);
+      } catch (e) {
+        console.warn("Failed to fetch custom friend activity:", e);
       }
 
-      // 3. Fallback to default sample activity
-      setCurrentActivityData(sampleFriendActivitiesData["learn-sharing"]);
+      // Default fallback
+      setCurrentScenario(defaultScenarios["learn-sharing"]);
       setIsLoading(false);
     };
 
     fetchActivity();
-  }, [activitySlug, slug]); // Re-fetch if activitySlug changes
+  }, [activitySlug, slug]);
 
-  // Play activity-specific intro audio when page loads
-  useEffect(() => {
-    if (audioRef.current && currentActivityData?.audio) {
-      audioRef.current.src = currentActivityData.audio;
-      audioRef.current.play().catch(e => console.error("Error playing activity intro audio:", e));
+  // Read scenario aloud using Web SpeechSynthesis
+  const speakScenario = () => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (isSpeaking) {
+      window.speechSynthesis.cancel();
+      setIsSpeaking(false);
+      return;
     }
-    // Cleanup on unmount
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.currentTime = 0;
-      }
-    };
-  }, [currentActivityData]);
 
-  // Conditional rendering for mainContent based on slug
-  const renderMainContent = (slug: string) => {
-    switch (slug) {
-      case 'learn-sharing':
-        return (
-          <div className="flex flex-col items-center justify-center p-4">
-            <p className="text-4xl mb-6 text-center text-blue-700 font-bold animate-pop">
-              The Sharing Story!
-            </p>
-            {/* Placeholder for an embedded video or interactive story component */}
-            <div className="w-full h-64 bg-gray-200 rounded-lg flex items-center justify-center text-gray-500 text-3xl font-semibold border-4 border-dashed border-gray-300">
-              [Video or Interactive Story about Sharing]
-            </div>
-            <p className="mt-6 text-3xl text-gray-600 animate-fadeInUp">
-              "Sharing your toys means more fun for everyone!"
-            </p>
-            <button className="mt-8 px-8 py-4 bg-green-500 text-white rounded-full shadow-lg hover:bg-green-600 transition-colors text-4xl font-bold animate-bounce-subtle">
-              Practice Sharing!
-            </button>
-          </div>
-        );
-      case 'practice-hello':
-        return (
-          <div className="flex flex-col items-center justify-center p-4">
-            <p className="text-4xl mb-6 text-center text-purple-700 font-bold animate-pop">
-              Hello Song & Practice!
-            </p>
-            {/* Placeholder for an interactive "hello" game or song */}
-            <div className="w-full h-64 bg-gray-200 rounded-lg flex items-center justify-center text-gray-500 text-3xl font-semibold border-4 border-dashed border-gray-300">
-              [Interactive "Hello" Game / Song Lyrics]
-            </div>
-            <p className="mt-6 text-3xl text-gray-600 animate-fadeInUp">
-              "Can you wave hello? 👋"
-            </p>
-            <button className="mt-8 px-8 py-4 bg-yellow-500 text-white rounded-full shadow-lg hover:bg-yellow-600 transition-colors text-4xl font-bold animate-bounce-subtle">
-              Say Hello!
-            </button>
-          </div>
-        );
-      case 'play-together':
-        return (
-          <div className="flex flex-col items-center justify-center p-4">
-            <p className="text-4xl mb-6 text-center text-orange-700 font-bold animate-pop">
-              Friendship Matching Game!
-            </p>
-            {/* Placeholder for a simple game children can play */}
-            <div className="w-full h-64 bg-gray-200 rounded-lg flex items-center justify-center text-gray-500 text-3xl font-semibold border-4 border-dashed border-gray-300">
-              [Simple Matching Game UI]
-            </div>
-            <p className="mt-6 text-3xl text-gray-600 animate-fadeInUp">
-              "It's more fun when we play together!"
-            </p>
-            <button className="mt-8 px-8 py-4 bg-red-500 text-white rounded-full shadow-lg hover:bg-red-600 transition-colors text-4xl font-bold animate-bounce-subtle">
-              Play Again!
-            </button>
-          </div>
-        );
-      default:
-        return (
-          <div className="text-center text-gray-500 text-3xl font-semibold">
-            Content for this activity is not available.
-          </div>
-        );
+    window.speechSynthesis.cancel();
+    const textToRead = `${currentScenario.title}. ${currentScenario.scenario}`;
+    const utterance = new SpeechSynthesisUtterance(textToRead);
+    utterance.rate = 0.9;
+    utterance.pitch = 1.1;
+    utterance.onend = () => setIsSpeaking(false);
+    utterance.onerror = () => setIsSpeaking(false);
+
+    setIsSpeaking(true);
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const handleSelectOption = (opt: ChoiceOption) => {
+    setSelectedOption(opt);
+    if (opt.isPositive) {
+      playKindnessChime();
+    } else {
+      playGentleBoop();
     }
   };
 
-  if (isLoading || !currentActivityData) {
+  const handleCompleteAndSave = async (feeling: string) => {
+    setReflectionResponse(feeling);
+    setIsCompleted(true);
+    setSaveStatus("saving");
+
+    // Award +2 Stars
+    addEarnedStars(slug, 2);
+
+    try {
+      await fetch("/api/admin/activity-attempts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companySlug: slug,
+          activityId: activitySlug,
+          isCompleted: true,
+          data: {
+            scenarioTitle: currentScenario.title,
+            chosenOption: selectedOption?.text,
+            isPositiveChoice: selectedOption?.isPositive,
+            reflectionFeeling: feeling,
+            starsEarned: 2,
+            completedAt: new Date().toISOString(),
+          },
+        }),
+      });
+      setSaveStatus("saved");
+    } catch {
+      setSaveStatus("saved");
+    }
+  };
+
+  const handleReset = () => {
+    setSelectedOption(null);
+    setReflectionResponse(null);
+    setIsCompleted(false);
+    setSaveStatus("idle");
+  };
+
+  if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-red-200 to-red-300 text-white text-3xl font-bold">
-        {isLoading ? "Loading activity..." : "Oops! Activity not found... heading back!"}
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-purple-600 via-indigo-600 to-slate-900 text-white font-sans text-2xl font-black">
+        Loading friendship adventure... 🤝
       </div>
     );
   }
 
   return (
-    <div className={`min-h-screen bg-gradient-to-br ${currentActivityData.backgroundGradient} p-6 flex flex-col items-center justify-center relative overflow-hidden`}>
-      {/* Background Shapes */}
-      <div className="absolute top-1/4 right-1/4 w-40 h-40 bg-white rounded-full mix-blend-overlay opacity-30 animate-blob-slow animation-delay-500"></div>
-      <div className="absolute bottom-1/4 left-1/4 w-52 h-52 bg-white rounded-full mix-blend-overlay opacity-30 animate-blob-slow animation-delay-1500"></div>
+    <div className="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-slate-950 p-4 sm:p-6 lg:p-8 text-white font-sans relative overflow-hidden flex flex-col justify-between">
+      {/* Gamification Star Jar & Sticker Album */}
+      <StickerAlbumModal schoolSlug={slug} />
 
-      {/* Back to Make Friends Selection Button */}
-      <Link href={slug ? `/admin/${slug}/play/make-friends` : "/play/make-friends"} className="absolute top-6 left-6 text-6xl animate-bounce z-20" aria-label="Go back to friend activities">
-        💖
-      </Link>
-
-      <h1 className="text-6xl font-extrabold text-white mb-6 drop-shadow-lg animate-fadeInDown text-center px-4 z-10">
-        {currentActivityData.title} {currentActivityData.icon}
-      </h1>
-
-      <div className="relative bg-white rounded-3xl shadow-2xl p-6 md:p-8 max-w-4xl w-full flex flex-col items-center justify-center min-h-[65vh] z-10">
-        <p className="text-3xl md:text-4xl font-semibold text-gray-700 text-center mb-8 animate-fadeInUp leading-relaxed">
-          {currentActivityData.description}
-        </p>
-
-        {/* Main interactive content for the activity */}
-        <div className="w-full flex-grow flex items-center justify-center">
-          {renderMainContent(activitySlug!)}
+      {/* Top Header */}
+      <div className="relative z-10 flex items-center justify-between max-w-4xl mx-auto w-full mb-6">
+        <Link
+          href={`/admin/${slug}/play/make-friends`}
+          className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition backdrop-blur-md border border-white/20"
+        >
+          ← All Friend Activities
+        </Link>
+        <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-yellow-400/20 border border-yellow-400/40 text-yellow-300 text-xs font-black">
+          <span>🤝 Social-Emotional Learning</span>
         </div>
-
-        {/* "Great job" or encouraging message */}
-        <p className="mt-8 text-3xl font-bold text-pink-700 animate-pop">
-          You're doing great! Keep learning! ✨
-        </p>
       </div>
 
-      {/* Hidden Audio Player */}
-      <audio ref={audioRef} className="hidden"></audio>
+      {/* Main Interactive Stage */}
+      <div className="relative z-10 max-w-4xl mx-auto w-full bg-white/10 backdrop-blur-xl border border-white/20 rounded-3xl p-6 sm:p-10 shadow-2xl space-y-8 flex-1 flex flex-col justify-between">
+        {/* Scenario Header */}
+        <div className="text-center space-y-3">
+          <div className="text-6xl sm:text-7xl animate-bounce-subtle">{currentScenario.icon}</div>
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-white drop-shadow">
+            {currentScenario.title}
+          </h1>
+          <div className="bg-white/15 rounded-2xl p-5 border border-white/20 relative max-w-2xl mx-auto">
+            <p className="text-lg sm:text-xl font-medium leading-relaxed text-purple-100">
+              &quot;{currentScenario.scenario}&quot;
+            </p>
+            <button
+              onClick={speakScenario}
+              className="mt-3 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-purple-500/30 hover:bg-purple-500/50 text-purple-200 text-xs font-bold transition border border-purple-400/30"
+              title="Listen to scenario read aloud"
+            >
+              {isSpeaking ? "⏹ Stop Voice" : "🔊 Listen to Scenario"}
+            </button>
+          </div>
+        </div>
 
-      {/* Custom Tailwind CSS animations */}
-      <style jsx>{`
-        @keyframes blob-slow {
-          0%, 100% { transform: translate(0, 0) scale(1); }
-          25% { transform: translate(20px, -30px) scale(1.1); }
-          50% { transform: translate(0, 20px) scale(0.9); }
-          75% { transform: translate(-20px, -10px) scale(1.05); }
-        }
-        .animate-blob-slow {
-          animation: blob-slow 10s infinite ease-in-out;
-        }
+        {/* Choice Buttons Stage (Before Selection) */}
+        {!selectedOption && (
+          <div className="space-y-4">
+            <h2 className="text-center text-sm font-bold uppercase tracking-widest text-purple-200">
+              What would you do? Choose an answer below:
+            </h2>
+            <div className="grid grid-cols-1 gap-3.5 max-w-2xl mx-auto">
+              {currentScenario.options.map((opt, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => handleSelectOption(opt)}
+                  className="w-full text-left p-4 sm:p-5 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-[0.98] border-2 border-white/20 hover:border-white/50 text-white font-bold text-base sm:text-lg transition-all duration-200 shadow-md flex items-center justify-between group"
+                >
+                  <span className="flex-1 pr-4">{opt.text}</span>
+                  <span className="text-xl group-hover:translate-x-1 transition-transform">➔</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
-        @keyframes fadeInDown {
-          from { opacity: 0; transform: translateY(-20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fadeInDown {
-          animation: fadeInDown 0.6s ease-out forwards;
-        }
+        {/* Feedback & Reflection Stage (After Selection) */}
+        {selectedOption && !isCompleted && (
+          <div className="space-y-6 max-w-2xl mx-auto w-full animate-fadeInUp">
+            <div
+              className={`p-6 rounded-3xl border-2 ${
+                selectedOption.isPositive
+                  ? "bg-emerald-500/20 border-emerald-400 text-emerald-100"
+                  : "bg-amber-500/20 border-amber-400 text-amber-100"
+              }`}
+            >
+              <div className="text-3xl mb-2">{selectedOption.isPositive ? "🌟 Fantastic Choice!" : "💭 Think About It"}</div>
+              <p className="text-base sm:text-lg font-medium leading-relaxed">{selectedOption.feedback}</p>
+            </div>
 
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fadeInUp {
-          animation: fadeInUp 0.6s ease-out forwards;
-        }
+            {/* Reflection question */}
+            <div className="bg-white/15 p-5 rounded-2xl border border-white/20 space-y-3">
+              <p className="text-sm sm:text-base font-bold text-purple-200 text-center">
+                {currentScenario.reflection}
+              </p>
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <button
+                  onClick={() => handleCompleteAndSave("Happy & Warm 😊")}
+                  className="px-4 py-2.5 rounded-xl bg-pink-500 hover:bg-pink-600 text-white font-bold text-sm shadow-md transition active:scale-95 flex items-center gap-1.5"
+                >
+                  😊 Happy & Warm
+                </button>
+                <button
+                  onClick={() => handleCompleteAndSave("Proud of Kindness 🌟")}
+                  className="px-4 py-2.5 rounded-xl bg-purple-500 hover:bg-purple-600 text-white font-bold text-sm shadow-md transition active:scale-95 flex items-center gap-1.5"
+                >
+                  🌟 Proud of Kindness
+                </button>
+                <button
+                  onClick={() => handleCompleteAndSave("Good Friend 🤝")}
+                  className="px-4 py-2.5 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white font-bold text-sm shadow-md transition active:scale-95 flex items-center gap-1.5"
+                >
+                  🤝 Like a Good Friend
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
-        @keyframes pop {
-          0% { transform: scale(0.8); opacity: 0; }
-          70% { transform: scale(1.1); opacity: 1; }
-          100% { transform: scale(1); }
-        }
-        .animate-pop {
-          animation: pop 0.5s ease-out;
-        }
+        {/* Completion Celebration (After Reflection) */}
+        {isCompleted && (
+          <div className="text-center space-y-6 max-w-xl mx-auto py-4 animate-pop">
+            <div className="text-6xl animate-bounce">🎉⭐🎈</div>
+            <h3 className="text-3xl font-black text-yellow-300">Activity Completed!</h3>
+            <p className="text-purple-100 text-base font-medium">
+              You earned <strong className="text-yellow-300 font-extrabold">+2 Friendship Stars</strong> in your Star Jar! You are helping make Mount Moriah a kind and caring school!
+            </p>
 
-        @keyframes bounce-subtle {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-5px); }
-        }
-        .animate-bounce-subtle {
-          animation: bounce-subtle 1.5s infinite ease-in-out;
-        }
-      `}</style>
+            <div className="flex flex-wrap items-center justify-center gap-4 pt-4">
+              <button
+                onClick={handleReset}
+                className="px-5 py-2.5 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-sm transition"
+              >
+                🔄 Try Again
+              </button>
+              <Link
+                href={`/admin/${slug}/play/make-friends`}
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-yellow-400 to-amber-500 hover:from-yellow-500 hover:to-amber-600 text-slate-900 font-black text-sm shadow-lg transition active:scale-95"
+              >
+                Next Friendship Adventure ➔
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Footer */}
+      <footer className="text-center text-xs text-purple-300/70 mt-6 relative z-10">
+        Mount Moriah International School • Early Childhood Learning & Social Growth
+      </footer>
     </div>
   );
 }

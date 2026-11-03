@@ -6,6 +6,7 @@ import {
   REWARD_STICKERS,
   getEarnedStars,
   addEarnedStars,
+  syncEarnedStarsFromBackend,
   StickerItem,
 } from "@/lib/school/rewardStore";
 
@@ -21,6 +22,7 @@ export default function StickerAlbumModal({ schoolSlug }: StickerAlbumModalProps
 
   useEffect(() => {
     setStars(getEarnedStars(schoolSlug));
+    syncEarnedStarsFromBackend(schoolSlug).catch(() => {});
 
     const handleUpdate = (e: any) => {
       if (e.detail?.stars !== undefined) {

@@ -106,16 +106,20 @@ export const POST = withApiHandler(
         return formatResponse(false, null, "No students found in this classroom", 404);
       }
 
-      // Create assignments for each student, skip if one already exists
+      // Create assignments for each student, update if one already exists
       const created = await Promise.all(
-        studentLinks.map(({ studentId: sid }) =>
-          prisma.activityAssignment.upsert({
-            where: {
-              // Use a composed index — if this fails, add a @@unique on the model
-              id: `fallback_${activityId}_${sid}`,
-            },
-            update: { isActive: true, dueDate: dueDate ? new Date(dueDate) : null, instructions },
-            create: {
+        studentLinks.map(async ({ studentId: sid }) => {
+          const existing = await prisma.activityAssignment.findFirst({
+            where: { activityId, studentId: sid, companyId },
+          });
+          if (existing) {
+            return prisma.activityAssignment.update({
+              where: { id: existing.id },
+              data: { isActive: true, dueDate: dueDate ? new Date(dueDate) : null, instructions },
+            });
+          }
+          return prisma.activityAssignment.create({
+            data: {
               companyId,
               activityId,
               assignedById: userId,
@@ -124,20 +128,8 @@ export const POST = withApiHandler(
               dueDate: dueDate ? new Date(dueDate) : null,
               instructions,
             },
-          }).catch(() =>
-            prisma.activityAssignment.create({
-              data: {
-                companyId,
-                activityId,
-                assignedById: userId,
-                studentId: sid,
-                classroomId,
-                dueDate: dueDate ? new Date(dueDate) : null,
-                instructions,
-              },
-            })
-          )
-        )
+          });
+        })
       );
 
       return formatResponse(
@@ -148,22 +140,43 @@ export const POST = withApiHandler(
       );
     }
 
-    // Individual student assignment
-    const assignment = await prisma.activityAssignment.create({
-      data: {
-        companyId,
-        activityId,
-        assignedById: userId,
-        studentId,
-        classroomId: classroomId ?? null,
-        dueDate: dueDate ? new Date(dueDate) : null,
-        instructions,
-      },
-      include: {
-        activity: { select: { id: true, title: true } },
-        student: { select: { id: true, firstName: true, lastName: true } },
-      },
+    // Individual student assignment (update if existing, create if new)
+    const existing = await prisma.activityAssignment.findFirst({
+      where: { activityId, studentId, companyId },
     });
+
+    let assignment;
+    if (existing) {
+      assignment = await prisma.activityAssignment.update({
+        where: { id: existing.id },
+        data: {
+          isActive: true,
+          classroomId: classroomId ?? existing.classroomId,
+          dueDate: dueDate ? new Date(dueDate) : existing.dueDate,
+          instructions: instructions ?? existing.instructions,
+        },
+        include: {
+          activity: { select: { id: true, title: true } },
+          student: { select: { id: true, firstName: true, lastName: true } },
+        },
+      });
+    } else {
+      assignment = await prisma.activityAssignment.create({
+        data: {
+          companyId,
+          activityId,
+          assignedById: userId,
+          studentId,
+          classroomId: classroomId ?? null,
+          dueDate: dueDate ? new Date(dueDate) : null,
+          instructions,
+        },
+        include: {
+          activity: { select: { id: true, title: true } },
+          student: { select: { id: true, firstName: true, lastName: true } },
+        },
+      });
+    }
 
     return formatResponse(true, assignment, "Activity assigned successfully", 201);
   },

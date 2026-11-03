@@ -150,6 +150,7 @@ export default function StoryViewPage() {
   useEffect(() => {
     if (currentStoryData?.pages?.length && currentPageIndex === currentStoryData.pages.length - 1 && !completedSaved) {
       setCompletedSaved(true);
+      addEarnedStars(slug, 2);
       fetch('/api/admin/activity-attempts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -160,6 +161,7 @@ export default function StoryViewPage() {
           data: {
             title: currentStoryData.title,
             pagesRead: currentStoryData.pages.length,
+            starsEarned: 2,
             completedAt: new Date().toISOString(),
           },
         }),

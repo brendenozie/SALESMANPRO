@@ -317,9 +317,18 @@ export default function DrawingCanvasPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          activityAssignmentId: currentPromptData.id || promptSlug,
-          data: { drawingSaved: true, promptTitle: currentPromptData.title, tracingMode: isTracingMode, template: activeTemplate },
+          companySlug: slug,
+          activityId: currentPromptData.id || promptSlug,
           isCompleted: true,
+          data: {
+            drawingSaved: true,
+            promptTitle: currentPromptData.title,
+            tracingMode: isTracingMode,
+            template: activeTemplate,
+            canvasSnapshot: image,
+            starsEarned: 2,
+            completedAt: new Date().toISOString(),
+          },
         }),
       });
       setSaveStatus('saved');

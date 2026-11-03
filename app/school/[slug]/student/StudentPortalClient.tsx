@@ -229,6 +229,33 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
           </div>
         </div>
 
+        {/* Early Learning & Pupil Play Hub Quick Launch Card */}
+        <div className="bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 rounded-3xl p-6 sm:p-7 shadow-xl text-white flex flex-col sm:flex-row items-center justify-between gap-5 border border-white/20">
+          <div className="flex items-center gap-4 text-center sm:text-left">
+            <div className="text-5xl select-none">
+              🎒⭐
+            </div>
+            <div>
+              <div className="inline-block px-3 py-0.5 rounded-full bg-white/20 text-[10px] font-black tracking-widest uppercase mb-1">
+                Pupil Play Hub • Early Learning
+              </div>
+              <h2 className="text-lg sm:text-xl font-black tracking-tight">
+                Interactive Stories, Puzzles, Drawing & Sing-Alongs!
+              </h2>
+              <p className="text-xs text-purple-100 font-medium">
+                Complete learning adventures, earn Stars for your Star Jar, and collect magical stickers!
+              </p>
+            </div>
+          </div>
+          <Link
+            href={`/school/${school.slug}/student/play`}
+            className="px-5 py-3 rounded-2xl bg-yellow-400 hover:bg-yellow-300 text-amber-950 font-black text-xs sm:text-sm shadow-lg hover:scale-105 active:scale-95 transition whitespace-nowrap flex items-center gap-2"
+          >
+            <span>Enter Pupil Play Hub 🌟</span>
+            <span>➔</span>
+          </Link>
+        </div>
+
         {/* Navigation Tabs */}
         <div className="flex rounded-2xl bg-slate-900 p-1 border border-slate-800">
           <button

@@ -67,3 +67,20 @@ export function addEarnedStars(schoolSlug: string, count = 1): number {
 export function getUnlockedStickers(stars: number): StickerItem[] {
   return REWARD_STICKERS.filter((s) => stars >= s.starsRequired);
 }
+
+export async function syncEarnedStarsFromBackend(schoolSlug: string): Promise<number> {
+  const slugKey = schoolSlug || "default";
+  if (typeof window === "undefined") return inMemoryStore[slugKey] ?? 6;
+  try {
+    const res = await fetch(`/api/admin/activity-attempts?companySlug=${encodeURIComponent(slugKey)}`);
+    if (res.ok) {
+      const json = await res.json();
+      const stars = json?.data?.summary?.totalStars ?? 6;
+      const key = `${STORAGE_KEY_PREFIX}${slugKey}`;
+      localStorage.setItem(key, String(stars));
+      window.dispatchEvent(new CustomEvent("stars-updated", { detail: { stars, added: 0 } }));
+      return stars;
+    }
+  } catch {}
+  return getEarnedStars(slugKey);
+}

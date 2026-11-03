@@ -538,12 +538,20 @@ export default function PuzzleGamePage() {
   /* -------------------------------------------------------------------------- */
   const recordAttempt = (mode: string, data: any) => {
     try {
+      addEarnedStars(slug, 3);
       fetch('/api/admin/activity-attempts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          activityAssignmentId: currentPuzzle?.id || puzzleSlug,
-          data: { mode, ...data },
+          companySlug: slug,
+          activityId: currentPuzzle?.id || puzzleSlug,
+          data: {
+            mode,
+            puzzleTitle: currentPuzzle?.title,
+            starsEarned: 3,
+            completedAt: new Date().toISOString(),
+            ...data,
+          },
           isCompleted: true,
         }),
       }).catch(() => {});
