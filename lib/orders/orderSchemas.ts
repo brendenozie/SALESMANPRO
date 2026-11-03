@@ -32,7 +32,7 @@ export const unifiedOrderSchema = z.object({
     .enum(["PRODUCT", "SERVICE", "RENTAL", "BOOKING", "OTHER"])
     .default("PRODUCT"),
   source: z
-    .enum(["WEBSITE", "IN_PERSON", "MOBILE", "WHATSAPP", "AI", "POS"])
+    .enum(["WEBSITE", "IN_PERSON", "MOBILE", "WHATSAPP", "AI", "POS", "REELS_FEED"])
     .default("WEBSITE"),
   paymentOption: z
     .enum([
@@ -50,7 +50,7 @@ export const unifiedOrderSchema = z.object({
     ])
     .default("cod"),
   items: z.array(unifiedOrderItemSchema).min(1),
-  shippingAddress: z.record(z.string(), z.any()).optional(),
+  shippingAddress: z.union([z.string(), z.record(z.string(), z.any())]).optional(),
   shippingMethod: z.string().optional(),
   promoCode: z.string().optional(),
   notes: z.string().optional(),

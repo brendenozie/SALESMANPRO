@@ -10,7 +10,7 @@ import { GhubaFeedItem } from "./GhubaFeedItem";
 import { GhubaFeedFilter } from "./GhubaFeedFilter";
 import { GhubaCommentDrawer } from "./GhubaCommentDrawer";
 import { GhubaEnquiryModal } from "./GhubaEnquiryModal";
-import { GhubaQuickBuyDrawer } from "./GhubaQuickBuyDrawer";
+import UniversalQuickBuyDrawer, { UniversalQuickBuyProduct } from "@/components/site/shared/UniversalQuickBuyDrawer";
 
 const SESSION_STORAGE_KEY = "ghuba_reels_saved_state";
 const DATA_SAVER_KEY = "ghuba_reels_data_saver";
@@ -680,9 +680,37 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
       />
 
       {/* In-Feed Instant Quick Buy & Escrow Drawer */}
-      <GhubaQuickBuyDrawer
+      <UniversalQuickBuyDrawer
         isOpen={Boolean(quickBuyItem)}
-        item={quickBuyItem}
+        product={
+          quickBuyItem
+            ? {
+                id: quickBuyItem.listingId || quickBuyItem.id,
+                name: quickBuyItem.title,
+                price: quickBuyItem.price,
+                finalPrice: quickBuyItem.price,
+                sellingPrice: quickBuyItem.originalPrice || quickBuyItem.price,
+                images:
+                  (quickBuyItem.media?.images && quickBuyItem.media.images.length > 0)
+                    ? quickBuyItem.media.images
+                    : [quickBuyItem.media?.thumbnail || quickBuyItem.media?.poster].filter(Boolean),
+                companyId: quickBuyItem.seller?.id,
+                company: {
+                  id: quickBuyItem.seller?.id || "",
+                  name: quickBuyItem.seller?.name || "Verified Merchant",
+                },
+                seller: {
+                  id: quickBuyItem.seller?.id || "",
+                  name: quickBuyItem.seller?.name || "Verified Merchant",
+                  isVerified: quickBuyItem.seller?.isVerified ?? true,
+                },
+                currency: quickBuyItem.currency || "KES",
+              }
+            : null
+        }
+        storeId={quickBuyItem?.seller?.id}
+        isMarketplace={true}
+        source="reels_feed_quick_buy"
         onClose={() => setQuickBuyItem(null)}
       />
     </main>

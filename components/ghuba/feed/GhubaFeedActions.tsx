@@ -134,16 +134,18 @@ export const GhubaFeedActions: React.FC<GhubaFeedActionsProps> = ({
 
   const handleShare = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const shareUrl = typeof window !== "undefined" ? `${window.location.origin}${item.publicUrl}` : item.publicUrl;
+    const reelId = item.id || item.listingId;
+    const reelPath = `/ghuba/feed?item=${encodeURIComponent(reelId)}`;
+    const shareUrl = typeof window !== "undefined" ? `${window.location.origin}${reelPath}` : reelPath;
 
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({
-          title: item.title,
-          text: `Check out ${item.title} on Ghuba Marketplace!`,
+          title: `${item.title} — Ghuba Reel`,
+          text: `Watch "${item.title}" reel on Ghuba Marketplace!`,
           url: shareUrl,
         });
-        toast.success("Shared successfully!");
+        toast.success("Reel shared successfully!");
         return;
       } catch (err: any) {
         if (err.name === "AbortError") return;
@@ -151,7 +153,7 @@ export const GhubaFeedActions: React.FC<GhubaFeedActionsProps> = ({
     }
     if (typeof navigator !== "undefined" && navigator.clipboard) {
       await navigator.clipboard.writeText(shareUrl);
-      toast.success("Link copied to clipboard!");
+      toast.success("Reel link copied to clipboard!");
     }
   };
 

@@ -41,10 +41,16 @@ export async function generateMetadata({
 
 export default async function GhubaFeedPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ item?: string; category?: string }>;
 }) {
   const { slug } = await params;
+  const resolvedParams = searchParams ? await searchParams : {};
+  const requestedItemId = resolvedParams?.item || null;
+  const requestedCategory = resolvedParams?.category || null;
+
   const session = await getAuthSession();
   const userId = (session?.user as any)?.id || null;
 
@@ -52,6 +58,8 @@ export default async function GhubaFeedPage({
   const initialFeed = await getGhubaFeed({
     limit: 10,
     userId,
+    category: requestedCategory,
+    targetItemId: requestedItemId,
   });
 
   return (

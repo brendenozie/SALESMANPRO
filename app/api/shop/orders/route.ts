@@ -51,10 +51,23 @@ export const POST = withApiHandler(
         incoming.isMarketplace === true ||
         incoming.paymentData?.isMarketplace === true;
 
+      const normalizedPaymentOption =
+        typeof incoming.paymentOption === "string"
+          ? incoming.paymentOption.toLowerCase()
+          : (incoming.paymentOption ?? "cod");
+
+      const normalizedShippingAddress =
+        typeof incoming.shippingAddress === "string"
+          ? { address: incoming.shippingAddress, formatted: incoming.shippingAddress }
+          : incoming.shippingAddress;
+
       const normalized = {
+
         ...incoming,
         orderType: incoming.orderType ?? "PRODUCT",
-        source: incoming.source ?? "WEBSITE",
+        source: incoming.source === "REELS_FEED" ? "WEBSITE" : (incoming.source ?? "WEBSITE"),
+        paymentOption: normalizedPaymentOption,
+        shippingAddress: normalizedShippingAddress,
         channel: rawChannel ?? (isMarketplace ? "GHUBA" : "WEBSITE"),
         metadata: {
           ...(incoming.metadata || {}),

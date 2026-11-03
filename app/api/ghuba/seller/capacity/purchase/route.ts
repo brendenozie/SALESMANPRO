@@ -2,8 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import prisma from "@/server/db/prismadb";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
+import { executeStkPush } from "@/lib/payments/mpesa";
 
 export const dynamic = "force-dynamic";
+
+function formatSafaricomPhone(val: string): string {
+  let cleaned = (val || "").replace(/\D/g, "");
+  if (cleaned.startsWith("0")) {
+    cleaned = "254" + cleaned.slice(1);
+  } else if (cleaned.startsWith("+254")) {
+    cleaned = cleaned.slice(1);
+  } else if ((cleaned.startsWith("7") || cleaned.startsWith("1")) && cleaned.length === 9) {
+    cleaned = "254" + cleaned;
+  }
+  return cleaned;
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -14,7 +27,13 @@ export async function POST(req: NextRequest) {
 
     const userId = auth.user.id;
     const body = await req.json().catch(() => ({}));
-    const { packageId, returnUrl } = body;
+    const {
+      packageId,
+      returnUrl,
+      paymentMethod = "MPESA",
+      phone,
+      mpesaPhone,
+    } = body;
 
     if (!packageId) {
       return NextResponse.json({ error: "packageId is required" }, { status: 400 });
@@ -45,9 +64,109 @@ export async function POST(req: NextRequest) {
     }
 
     const effectivePrice = pkg.isPromotional && pkg.promoPrice ? pkg.promoPrice : pkg.price;
+    const isMpesa = paymentMethod?.toUpperCase() === "MPESA";
     const reference = `GHUBA-CAP-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
 
-    // Create initial PENDING purchase record
+    // =========================================================================
+    // 1. M-PESA EXPRESS (DEFAULT & PRIMARY PAYMENT METHOD)
+    // =========================================================================
+    if (isMpesa) {
+      const rawTargetPhone = mpesaPhone || phone || (auth.user as any)?.phone;
+      const formattedPhone = formatSafaricomPhone(rawTargetPhone || "");
+
+      if (!formattedPhone || formattedPhone.length !== 12 || !formattedPhone.startsWith("254")) {
+        return NextResponse.json(
+          { error: "Please enter a valid Safaricom phone number (e.g. 0712345678 or 0112345678)" },
+          { status: 400 }
+        );
+      }
+
+      // Create initial PENDING purchase record with gateway: "MPESA"
+      await (prisma as any).listingCapacityPurchase.create({
+        data: {
+          companyId: company.id,
+          userId,
+          packageId: pkg.id,
+          slotsGranted: pkg.listingSlots,
+          amountPaid: effectivePrice,
+          currency: pkg.currency || "KES",
+          gateway: "MPESA",
+          reference,
+          status: "PENDING",
+          metadata: {
+            packageName: pkg.name,
+            phone: formattedPhone,
+            initiatedAt: new Date().toISOString(),
+          },
+        },
+      });
+
+      // Trigger Safaricom Daraja STK Push Prompt
+      try {
+        const stkPushResult = await executeStkPush({
+          phoneNumber: formattedPhone,
+          amount: Math.max(1, Math.round(effectivePrice)),
+          accountReference: `CAP-${pkg.listingSlots}`.substring(0, 12),
+          transactionDesc: `Ghuba ${pkg.name}`.substring(0, 32),
+        });
+
+        const checkoutRequestId = stkPushResult?.CheckoutRequestID;
+
+        // Persist Daraja checkoutRequestId in purchase metadata for callback matching
+        if (checkoutRequestId) {
+          await (prisma as any).listingCapacityPurchase.update({
+            where: { reference },
+            data: {
+              metadata: {
+                packageName: pkg.name,
+                phone: formattedPhone,
+                checkoutRequestId,
+                merchantRequestId: stkPushResult?.MerchantRequestID,
+                initiatedAt: new Date().toISOString(),
+              },
+            },
+          });
+        }
+
+        return NextResponse.json({
+          success: true,
+          method: "MPESA",
+          reference,
+          checkoutRequestId,
+          phone: formattedPhone,
+          message: "M-Pesa STK prompt sent! Enter your PIN on your phone.",
+          package: {
+            id: pkg.id,
+            name: pkg.name,
+            slots: pkg.listingSlots,
+            price: effectivePrice,
+            currency: pkg.currency || "KES",
+          },
+        });
+      } catch (stkErr: any) {
+        console.error("[Mpesa STK Push Error for Capacity]:", stkErr);
+        // Mark purchase as failed
+        await (prisma as any).listingCapacityPurchase.update({
+          where: { reference },
+          data: {
+            status: "FAILED",
+            metadata: {
+              error: stkErr?.message || "Failed to trigger STK push prompt",
+            },
+          },
+        });
+
+        return NextResponse.json(
+          { error: stkErr?.message || "Failed to trigger M-Pesa prompt. Please ensure phone is reachable." },
+          { status: 500 }
+        );
+      }
+    }
+
+    // =========================================================================
+    // 2. PAYSTACK CHECKOUT (ALTERNATIVE PAYMENT METHOD FOR CARDS / BANK)
+    // =========================================================================
+    // Create initial PENDING purchase record with gateway: "PAYSTACK"
     await (prisma as any).listingCapacityPurchase.create({
       data: {
         companyId: company.id,
@@ -66,7 +185,6 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Initialize Paystack checkout
     const paystackCreds = getPlatformPaystackCredentials();
     const paystackSecret = paystackCreds.secretKey || process.env.PAYSTACK_SECRET_KEY || "";
 
@@ -115,6 +233,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
+      method: "PAYSTACK",
       authorizationUrl: paystackData.data.authorization_url,
       accessCode: paystackData.data.access_code,
       reference,
@@ -123,7 +242,7 @@ export async function POST(req: NextRequest) {
         name: pkg.name,
         slots: pkg.listingSlots,
         price: effectivePrice,
-        currency: pkg.currency,
+        currency: pkg.currency || "KES",
       },
     });
   } catch (error: any) {
@@ -134,4 +253,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

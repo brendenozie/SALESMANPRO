@@ -13,6 +13,7 @@
 import prisma from "@/server/db/prismadb";
 import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
+import { completeCapacityPurchase } from "@/lib/marketplace/listingCapacityService";
 import { MetaWhatsAppClient } from "../metaClient";
 import { decrypt } from "@/lib/crypto";
 import { NotificationService } from "@/lib/notifications/notificationService";
@@ -413,6 +414,65 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
   }
 
   // =========================================================================
+  // =========================================================================
+  // 3b. MATCH GHUBA LISTING CAPACITY PURCHASE
+  // =========================================================================
+  const capacityPurchase = await (prisma as any).listingCapacityPurchase.findFirst({
+    where: {
+      OR: [
+        { reference: CheckoutRequestID },
+        { reference: MerchantRequestID },
+        { metadata: { path: ["checkoutRequestId"], equals: CheckoutRequestID } },
+      ],
+      status: "PENDING",
+    },
+  });
+
+  if (capacityPurchase) {
+    if (isSuccess) {
+      await completeCapacityPurchase({
+        companyId: capacityPurchase.companyId,
+        reference: capacityPurchase.reference,
+        amountPaid: amountPaid || capacityPurchase.amountPaid,
+        currency: capacityPurchase.currency,
+        packageId: capacityPurchase.packageId,
+        slotsGranted: capacityPurchase.slotsGranted,
+        gateway: "MPESA",
+        userId: capacityPurchase.userId,
+        receiptNumber: mpesaReceipt,
+        metadata: {
+          checkoutRequestId: CheckoutRequestID,
+          merchantRequestId: MerchantRequestID,
+          phone,
+          mpesaReceipt,
+          paidAt: new Date().toISOString(),
+        },
+      });
+
+      return {
+        success: true,
+        message: "Marketplace listing capacity purchase verified and granted via M-Pesa",
+      };
+    } else {
+      await (prisma as any).listingCapacityPurchase.update({
+        where: { id: capacityPurchase.id },
+        data: {
+          status: "FAILED",
+          metadata: {
+            resultCode: ResultCode,
+            resultDesc: ResultDesc,
+            failedAt: new Date().toISOString(),
+          },
+        },
+      });
+
+      return {
+        success: false,
+        message: `Marketplace listing capacity purchase failed: ${ResultDesc}`,
+      };
+    }
+  }
+
   // 4. MATCH SCHOOL FEE PAYMENT LINK / STUDENT FEE RECORD
   // =========================================================================
   const schoolFeeLink = await (prisma as any).schoolFeePaymentLink.findFirst({

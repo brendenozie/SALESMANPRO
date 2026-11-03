@@ -10,7 +10,7 @@ import prisma from "@/server/db/prismadb";
 import { ListingStatus, Prisma } from "@prisma/client";
 import { fetchWithCache } from "@/lib/cache";
 import { resolveProductType, withCapabilities } from "./ghuba-product-type";
-import { getListingPublicUrl } from "./ghuba-slug";
+import { getListingPublicUrl, extractListingId } from "./ghuba-slug";
 
 export type FeedListingType = "ECOMMERCE" | "SERVICE" | "PROPERTY" | "AUTO";
 
@@ -439,10 +439,11 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
   const take = Math.min(Math.max(1, limit), 25);
 
   let targetListing: GhubaFeedListingRaw | null = null;
-  if (targetItemId && /^[0-9a-fA-F]{24}$/.test(targetItemId)) {
+  const resolvedTargetId = targetItemId ? extractListingId(targetItemId) : null;
+  if (resolvedTargetId && /^[0-9a-fA-F]{24}$/.test(resolvedTargetId)) {
     try {
       targetListing = (await prisma.marketplaceListings.findUnique({
-        where: { id: targetItemId },
+        where: { id: resolvedTargetId },
         select: listingSelectFields,
       })) as unknown as GhubaFeedListingRaw;
     } catch {}

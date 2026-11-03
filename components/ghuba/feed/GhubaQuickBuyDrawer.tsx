@@ -106,7 +106,8 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
         const res = await fetch(`/api/shop/orders/${createdOrderId}/status`);
         if (res.ok) {
           const statusData = await res.json();
-          if (statusData.isPaid) {
+          const isPaid = Boolean(statusData?.order?.isPaid ?? statusData?.isPaid);
+          if (isPaid) {
             if (isPolling) {
               setPaymentSuccess(true);
               setStkPending(false);
@@ -177,14 +178,17 @@ export const GhubaQuickBuyDrawer: React.FC<GhubaQuickBuyDrawerProps> = ({
       const orderPayload = {
         companyId: item.seller.id,
         orderType: "PRODUCT",
-        source: "REELS_FEED",
+        source: "WEBSITE",
         channel: "GHUBA",
         isMarketplace: true,
         name: customerName.trim(),
         phone: formattedPhone,
         mpesaPhone: formattedPhone,
-        paymentOption: "MPESA",
-        shippingAddress: `${selectedLocation}${deliveryNotes ? ` - ${deliveryNotes}` : ""}`,
+        paymentOption: "mpesa",
+        shippingAddress: {
+          address: `${selectedLocation}${deliveryNotes ? ` - ${deliveryNotes}` : ""}`,
+          formatted: `${selectedLocation}${deliveryNotes ? ` - ${deliveryNotes}` : ""}`,
+        },
         shippingMethod: "EXPRESS_RIDER",
         deliveryFee,
         totalPrice: grandTotal,

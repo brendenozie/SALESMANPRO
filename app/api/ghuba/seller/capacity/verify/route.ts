@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
   const reference = url.searchParams.get("reference") || url.searchParams.get("trxref");
-  const isJson = req.headers.get("accept")?.includes("application/json");
+  const isJson = req.headers.get("accept")?.includes("application/json") || url.searchParams.get("format") === "json";
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://salesmanpro.store";
 
@@ -20,10 +20,64 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    // 1. Check local database first for M-Pesa or already completed purchase
+    const existingPurchase = await (prisma as any).listingCapacityPurchase.findFirst({
+      where: {
+        OR: [
+          { reference },
+          { metadata: { path: ["checkoutRequestId"], equals: reference } },
+        ],
+      },
+    });
+
+    if (existingPurchase) {
+      if (existingPurchase.status === "COMPLETED") {
+        const updatedEntitlements = await resolveListingEntitlements(existingPurchase.companyId);
+        if (isJson) {
+          return NextResponse.json({
+            success: true,
+            status: "COMPLETED",
+            message: `Successfully added ${existingPurchase.slotsGranted} marketplace listing slots!`,
+            slotsGranted: existingPurchase.slotsGranted,
+            totalCapacity: updatedEntitlements.totalCapacity,
+            remainingSlots: updatedEntitlements.remainingSlots,
+            receiptNumber: existingPurchase.receiptNumber,
+          });
+        }
+        return NextResponse.redirect(
+          `${baseUrl}/ghuba/seller?capacity_success=true&slots=${existingPurchase.slotsGranted}&total=${updatedEntitlements.totalCapacity}`
+        );
+      }
+
+      if (existingPurchase.gateway === "MPESA") {
+        if (existingPurchase.status === "FAILED") {
+          const failReason = (existingPurchase.metadata as any)?.resultDesc || "Payment was not completed";
+          if (isJson) {
+            return NextResponse.json(
+              { success: false, status: "FAILED", error: failReason },
+              { status: 400 }
+            );
+          }
+          return NextResponse.redirect(`${baseUrl}/ghuba/seller?capacity_error=${encodeURIComponent(failReason)}`);
+        }
+
+        // Still PENDING
+        if (isJson) {
+          return NextResponse.json({
+            success: false,
+            pending: true,
+            status: "PENDING",
+            message: "Awaiting customer M-Pesa PIN confirmation...",
+          });
+        }
+        return NextResponse.redirect(`${baseUrl}/ghuba/seller?capacity_pending=true`);
+      }
+    }
+
+    // 2. Server-side verification directly with Paystack API for Card transactions
     const paystackCreds = getPlatformPaystackCredentials();
     const paystackSecret = paystackCreds.secretKey || process.env.PAYSTACK_SECRET_KEY || "";
 
-    // 1. Server-side verification directly with Paystack API
     const verifyRes = await fetch(`https://api.paystack.co/transaction/verify/${reference}`, {
       headers: {
         Authorization: `Bearer ${paystackSecret}`,
@@ -61,7 +115,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(`${baseUrl}/ghuba/seller?capacity_error=invalid_metadata`);
     }
 
-    // 2. Authoritative idempotent completion & audit logging
+    // 3. Authoritative idempotent completion & audit logging
     const completionResult = await completeCapacityPurchase({
       companyId,
       reference,
@@ -84,6 +138,7 @@ export async function GET(req: NextRequest) {
     if (isJson) {
       return NextResponse.json({
         success: true,
+        status: "COMPLETED",
         message: `Successfully added ${slotsGranted} marketplace listing slots!`,
         slotsGranted,
         totalCapacity: updatedEntitlements.totalCapacity,
@@ -106,4 +161,3 @@ export async function GET(req: NextRequest) {
     return NextResponse.redirect(`${baseUrl}/ghuba/seller?capacity_error=server_error`);
   }
 }
-
