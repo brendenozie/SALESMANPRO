@@ -103,3 +103,68 @@ export async function POST(req: NextRequest) {
     return json({ success: false, message: error.message || "Failed to log incident" }, 500);
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const { id, status, notes, severity } = body;
+
+    if (!id) {
+      return json({ success: false, message: "Incident ID is required." }, 400);
+    }
+
+    const updateData: any = {};
+    if (status) updateData.status = status;
+    if (notes !== undefined) updateData.notes = notes;
+    if (severity) updateData.severity = severity;
+
+    // Check if record exists in transportIncident
+    try {
+      const updated = await (prisma as any).transportIncident.update({
+        where: { id },
+        data: updateData,
+        include: {
+          vehicle: true,
+          driver: { include: { user: true } },
+        },
+      });
+
+      return json({
+        success: true,
+        message: "Incident updated successfully",
+        data: {
+          id: updated.id,
+          date: updated.date.toISOString().split("T")[0],
+          bus: updated.vehicle?.registration || "Fleet Vehicle",
+          type: updated.type,
+          severity: updated.severity,
+          status: updated.status,
+          driver: updated.driver?.user?.name || "Staff",
+          notes: updated.notes,
+        },
+      });
+    } catch (incidentErr) {
+      // Fallback for maintenance records if seeded there
+      const maintUpdated = await prisma.transportMaintenance.update({
+        where: { id },
+        data: {
+          status: status === "Resolved" ? "COMPLETED" : "IN_PROGRESS",
+          ...(notes ? { notes } : {}),
+        },
+        include: { vehicle: true },
+      });
+
+      return json({
+        success: true,
+        message: "Maintenance incident updated",
+        data: {
+          id: maintUpdated.id,
+          status: maintUpdated.status,
+        },
+      });
+    }
+  } catch (error: any) {
+    console.error("[TRANSPORT_INCIDENTS_PATCH]", error);
+    return json({ success: false, message: error.message || "Failed to update incident" }, 500);
+  }
+}

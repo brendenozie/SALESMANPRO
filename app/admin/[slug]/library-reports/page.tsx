@@ -4,6 +4,8 @@ import { findCompanyCached } from '@/lib/company-fetcher';
 import prisma from "@/server/db/prismadb";
 import { startOfMonth, subMonths } from "date-fns";
 
+export const dynamic = "force-dynamic";
+
 export default async function LibraryReportsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const session = await getAuthSession();

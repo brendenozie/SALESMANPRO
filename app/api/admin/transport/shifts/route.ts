@@ -76,7 +76,7 @@ export async function POST(req: Request) {
     });
 
     if (conflict) {
-      const entity = conflict.driverId === driverId ? `Driver (${conflict.driver.user.name})` : `Vehicle (${conflict.vehicle.registration})`;
+      const entity = conflict.driverId === driverId ? `Driver (${conflict.driver?.user?.name || "Driver"})` : `Vehicle (${conflict.vehicle?.registration || "Vehicle"})`;
       return formatResponse(false, null, `${entity} is already booked for this time slot.`, 409);
     }
 

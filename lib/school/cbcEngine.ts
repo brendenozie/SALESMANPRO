@@ -217,12 +217,15 @@ export interface CbcReportCardData {
   learningAreaResults: Array<{
     code: string;
     name: string;
-    score: number;
+    score: number | null;
+    isRecorded: boolean;
     rating: CbcRating;
     teacherComment?: string | null;
     strandsEvaluated?: string[];
   }>;
   overallRating: CbcRating;
+  hasRecordedGrades: boolean;
+  payLinkUrl?: string | null;
   coreValuesAssessment: Array<{
     value: string;
     demonstrated: boolean;
@@ -338,6 +341,48 @@ export async function generateCbcReportCard(
     };
   }
 
+  // Resolve or generate direct pay link if balance exists
+  let payLinkUrl: string | null = null;
+  try {
+    const activePayLink = await prisma.schoolFeePaymentLink.findFirst({
+      where: { studentId, companyId, status: "ACTIVE" },
+      orderBy: { createdAt: "desc" },
+    });
+
+    const appBaseUrl =
+      process.env.NEXTAUTH_URL ||
+      process.env.APP_URL ||
+      "https://salesmanpro.store";
+
+    if (activePayLink) {
+      payLinkUrl = `${appBaseUrl}/pay/fee/${activePayLink.code}`;
+    } else if (feeClearance.balance > 0 && feeRecord) {
+      const crypto = await import("crypto");
+      const code = crypto.randomBytes(4).toString("hex").toUpperCase();
+      const createdLink = await prisma.schoolFeePaymentLink.create({
+        data: {
+          code,
+          companyId,
+          studentId,
+          studentFeeRecordId: feeRecord.id,
+          academicYear,
+          term: termName,
+          amountDue: feeClearance.balance,
+          allowPartial: true,
+          minimumAmount: 100,
+          currency: "KES",
+          status: "ACTIVE",
+          title: `School Fees - ${student.firstName} ${student.lastName} (${termName} ${academicYear})`,
+        },
+      });
+      payLinkUrl = `${appBaseUrl}/pay/fee/${createdLink.code}`;
+    }
+  } catch (payLinkErr) {
+    console.warn("Pay link resolution notice:", payLinkErr);
+  }
+
+  const hasRecordedGrades = grades.length > 0;
+
   // 5. Structure Learning Area Results using KICD Matrix
   const standardAreas = getKicdLearningAreas(student.currentClass || "Grade 4");
 
@@ -350,23 +395,27 @@ export async function generateCbcReportCard(
         g.course?.code?.toUpperCase() === area.code,
     );
 
-    const score = matchedGrade?.score ?? 70; // Default baseline ME if unrecorded
-    const rating = scoreToCbcRating(score);
+    const isRecorded = !!matchedGrade;
+    const score = isRecorded ? matchedGrade.score : (hasRecordedGrades ? 70 : null);
+    const rating = score !== null ? scoreToCbcRating(score) : CBC_PERFORMANCE_LEVELS.ME;
 
     return {
       code: area.code,
       name: area.name,
       score,
+      isRecorded,
       rating,
       teacherComment:
         matchedGrade?.comments ||
-        (rating.code === "EE"
-          ? "Demonstrates outstanding understanding and application."
-          : rating.code === "ME"
-          ? "Shows good grasp of key concepts in this learning area."
-          : rating.code === "AE"
-          ? "Approaching standard; recommended for guided practice."
-          : "Needs targeted remedial support."),
+        (isRecorded
+          ? (rating.code === "EE"
+            ? "Demonstrates outstanding understanding and application."
+            : rating.code === "ME"
+            ? "Shows good grasp of key concepts in this learning area."
+            : rating.code === "AE"
+            ? "Approaching standard; recommended for guided practice."
+            : "Needs targeted remedial support.")
+          : "Continuous assessment activities and strand competency evaluations in progress for this academic term."),
       strandsEvaluated: [
         "Knowledge & Understanding",
         "Application of Core Concepts",
@@ -376,11 +425,12 @@ export async function generateCbcReportCard(
   });
 
   // Calculate Overall Grade
+  const recordedAreas = learningAreaResults.filter((r) => r.score !== null);
   const averageScore =
-    learningAreaResults.length > 0
+    recordedAreas.length > 0
       ? Math.round(
-          learningAreaResults.reduce((acc, curr) => acc + curr.score, 0) /
-            learningAreaResults.length,
+          recordedAreas.reduce((acc, curr) => acc + (curr.score || 0), 0) /
+            recordedAreas.length,
         )
       : 70;
   const overallRating = scoreToCbcRating(averageScore);
@@ -462,6 +512,8 @@ export async function generateCbcReportCard(
       headTeacher: headTeacherRemark,
     },
     feeClearanceStatus: feeClearance,
+    hasRecordedGrades,
+    payLinkUrl,
     generatedAt: new Date(),
   };
 }

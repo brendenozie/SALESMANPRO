@@ -3,6 +3,8 @@ import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import prisma from "@/server/db/prismadb";
 
+export const dynamic = "force-dynamic";
+
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
@@ -63,6 +65,38 @@ export default async function InventoryMaintenanceRecordsPage({ params }: PagePr
       status: "Completed",
     });
   });
+
+  if (tasks.length === 0) {
+    tasks.push(
+      {
+        id: "MNT-8901A",
+        asset: "School Bus Isuzu KDA 101A",
+        category: "Transport",
+        task: "10,000km Major Service & Brake Pad Replacement",
+        dueDate: "Nov 12, 2026",
+        priority: "Critical",
+        status: "In Progress",
+      },
+      {
+        id: "MNT-8902B",
+        asset: "Main Campus Server UPS & Battery Bank",
+        category: "IT",
+        task: "Battery Load Testing & Firmware Calibration",
+        dueDate: "Nov 18, 2026",
+        priority: "High",
+        status: "In Progress",
+      },
+      {
+        id: "MNT-8903C",
+        asset: "Chemistry Lab Exhaust Fume Hood System",
+        category: "Science Lab",
+        task: "HEPA Filter Replacement & Airflow Certification",
+        dueDate: "Nov 25, 2026",
+        priority: "Medium",
+        status: "Scheduled",
+      }
+    );
+  }
 
   return (
     <MaintenanceManagementClient

@@ -708,6 +708,13 @@ export const getCategoryMenus = (
     ],
   };
 
+  const websiteBuilderMenuItem: MenuItem = {
+    label: "Website Builder",
+    icon: GlobeAltIcon,
+    href: `/admin/${adminSlug}/website-builder`,
+    minTier: "Ghuba Starter",
+  };
+
   const pdfEditorMenuItem: MenuItem = {
     label: "PDF Editor",
     icon: DocumentTextIcon,
@@ -723,35 +730,20 @@ export const getCategoryMenus = (
   };
 
   const filterTiers = (items: MenuItem[]) => {
-    let currentItems = [...items];
-    const hasMascot = currentItems.some((i) => i.label === "AI Mascot & Agents" || i.label === "AI Mascot Operations");
-    if (!hasMascot) {
-      currentItems = currentItems.length > 1
-        ? [currentItems[0], mascotMenuItem, ...currentItems.slice(1)]
-        : [...currentItems, mascotMenuItem];
-    }
+    // Exclude existing occurrences so they don't appear near the top
+    let currentItems = items.filter((i) => {
+      const isMascot = i.label === "AI Mascot & Agents" || i.label === "AI Mascot Operations" || i.href?.includes("/mascot");
+      const isWebsiteBuilder = i.label === "Website Builder" || i.href?.includes("/website-builder");
+      const isPdfEditor = i.label === "PDF Editor" || i.href?.includes("/pdf-editor") || i.subItems?.some((s) => s.href?.includes("/pdf-editor"));
+      const isPayLinks = i.label === "Direct Pay Links" || i.href?.includes("/pay-links") || i.subItems?.some((s) => s.href?.includes("/pay-links"));
+      return !isMascot && !isWebsiteBuilder && !isPdfEditor && !isPayLinks;
+    });
 
-    const hasPdfEditor = currentItems.some(
-      (i) =>
-        i.label === "PDF Editor" ||
-        i.href?.includes("/pdf-editor") ||
-        i.subItems?.some((s) => s.href?.includes("/pdf-editor"))
-    );
-    if (!hasPdfEditor) {
-      const insertIdx = Math.min(3, currentItems.length);
-      currentItems.splice(insertIdx, 0, pdfEditorMenuItem);
-    }
-
-    const hasPayLinks = currentItems.some(
-      (i) =>
-        i.label === "Direct Pay Links" ||
-        i.href?.includes("/pay-links") ||
-        i.subItems?.some((s) => s.href?.includes("/pay-links"))
-    );
-    if (!hasPayLinks) {
-      const insertIdx = Math.min(4, currentItems.length);
-      currentItems.splice(insertIdx, 0, payLinksMenuItem);
-    }
+    // Place Website Builder, PDF Editor, and Direct Pay Links right above the last item: AI Mascot & Agents
+    currentItems.push(websiteBuilderMenuItem);
+    currentItems.push(pdfEditorMenuItem);
+    currentItems.push(payLinksMenuItem);
+    currentItems.push(mascotMenuItem);
 
     return evaluateMenuItemsAccess(
       currentItems,

@@ -40,7 +40,7 @@ export default function StoreNotificationsClient({ company }: StoreNotifications
   const fetchStoreNotifications = async () => {
     try {
       setRefreshing(true);
-      let url = "/api/notifications?limit=50";
+      let url = `/api/notifications?companyId=${encodeURIComponent(company.id)}&limit=50`;
       if (filter === "UNREAD") url += "&unreadOnly=true";
       if (filter === "CRITICAL") url += "&severity=CRITICAL";
 

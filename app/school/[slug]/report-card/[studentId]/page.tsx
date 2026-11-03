@@ -74,12 +74,24 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
         >
           &larr; Back to Parent Portal
         </Link>
-        <ReportCardActionButtons
-          studentId={studentId}
-          studentName={report.student.name}
-          admissionNumber={report.student.admissionNumber}
-          companyId={company.id}
-        />
+        <div className="flex items-center gap-2">
+          {report.payLinkUrl && !report.feeClearanceStatus.isCleared && (
+            <a
+              href={report.payLinkUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow-md shadow-emerald-900/30"
+            >
+              💳 Pay Fees Online
+            </a>
+          )}
+          <ReportCardActionButtons
+            studentId={studentId}
+            studentName={report.student.name}
+            admissionNumber={report.student.admissionNumber}
+            companyId={company.id}
+          />
+        </div>
       </div>
 
       {/* Official CBC Report Document */}
@@ -159,9 +171,16 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
 
         {/* Learning Areas Assessment Table */}
         <div className="mb-6">
-          <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2">
-            Learning Area Assessment Matrix
-          </h3>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2">
+            <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+              Learning Area Assessment Matrix
+            </h3>
+            {!report.hasRecordedGrades && (
+              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded border border-amber-200">
+                Interim Continuous Assessment (Term Work in Progress)
+              </span>
+            )}
+          </div>
           <div className="overflow-x-auto border border-slate-200 rounded-xl">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-100 border-b border-slate-200 text-slate-700">
@@ -177,12 +196,14 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
                   <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"}>
                     <td className="py-2.5 px-3 font-semibold text-slate-900">{area.name}</td>
                     <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-800">
-                      {area.score}%
+                      {area.isRecorded ? `${area.score}%` : "Ongoing"}
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <span
                         className={`inline-block px-2.5 py-0.5 rounded-md font-bold text-[11px] ${
-                          area.rating.code === "EE"
+                          !area.isRecorded
+                            ? "bg-slate-100 text-slate-700 border border-slate-300"
+                            : area.rating.code === "EE"
                             ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
                             : area.rating.code === "ME"
                             ? "bg-blue-100 text-blue-800 border border-blue-300"
@@ -191,7 +212,7 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
                             : "bg-rose-100 text-rose-800 border border-rose-300"
                         }`}
                       >
-                        {area.rating.code}
+                        {area.isRecorded ? area.rating.code : "In Progress"}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-slate-600 text-[11px] leading-relaxed">
@@ -243,6 +264,19 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
                 {report.feeClearanceStatus.statusText}
               </span>
             </div>
+            {report.payLinkUrl && !report.feeClearanceStatus.isCleared && (
+              <div className="pt-2 mt-2 border-t border-slate-200 flex items-center justify-between print:hidden">
+                <span className="text-[11px] text-slate-500 font-medium">Settle Balance:</span>
+                <a
+                  href={report.payLinkUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-sm transition"
+                >
+                  Pay Online (M-Pesa) &rarr;
+                </a>
+              </div>
+            )}
           </div>
         </div>
 

@@ -69,6 +69,7 @@ export default async function StudentsManagementPage({ params }: PageProps) {
       allStudentLevelStatusOptions={allStudentLevelStatusOptions}
       allClassRooms={allClassRooms}
       companyId={companyId}
+      slug={slug}
       apiBaseUrl="/api"
     />
   );

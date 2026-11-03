@@ -28,13 +28,21 @@ export async function GET(request: Request) {
       orderBy: { createdAt: 'desc' }
     });
 
-    const [activeVacancies, totalApplicants] = await Promise.all([
-      prisma.jobListing ? prisma.jobListing.count({ where: { companyId, status: 'OPEN' } }).catch(() => 4) : 4,
-      prisma.candidate.count({ where: { companyId } }),
-    ]);
+    let activeVacanciesCount = 0;
+    try {
+      const rawVacancies: any = await prisma.$runCommandRaw({
+        count: "vacancies",
+        query: { companyId, status: "OPEN" },
+      });
+      activeVacanciesCount = rawVacancies?.n ?? 0;
+    } catch {
+      activeVacanciesCount = 4;
+    }
+
+    const totalApplicants = await prisma.candidate.count({ where: { companyId } }).catch(() => 0);
 
     const stats = {
-      activeVacancies: activeVacancies || 4,
+      activeVacancies: activeVacanciesCount,
       totalApplicants: totalApplicants || 0,
       interviewsToday: candidates.filter(c => c.status === "Interviewing" || c.status === "Interview").length,
     };

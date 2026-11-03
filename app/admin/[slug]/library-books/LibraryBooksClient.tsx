@@ -77,9 +77,9 @@ const LibraryBooksClient: React.FC<Props> = ({ initialBooks, schoolId }) => {
   const filteredBooks = useMemo(() => {
     return books.filter(book => {
       const matchesSearch = 
-        book.title?.toLowerCase().includes(search.toLowerCase()) ||
-        book.author?.toLowerCase().includes(search.toLowerCase()) ||
-        book.isbn?.includes(search);
+        (book.title || "").toLowerCase().includes(search.toLowerCase()) ||
+        (book.author || "").toLowerCase().includes(search.toLowerCase()) ||
+        (book.isbn || "").includes(search);
 
       const matchesStatus = statusFilter === "ALL" || book.status === statusFilter;
 

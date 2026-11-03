@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Image from 'next/image';
+import { useParams } from 'next/navigation';
 import {
   UsersIcon,
   AcademicCapIcon,
@@ -104,6 +105,7 @@ export type ParentOption = {
 };
 
 interface StudentsClientProps {
+  slug?: string;
   initialStudents: StudentType[];
   allParents: ParentOption[];
   allAcademicLevels: AcademicLevelOption[];
@@ -113,7 +115,9 @@ interface StudentsClientProps {
   apiBaseUrl: string;
 }
 
-export default function StudentsClient({ initialStudents, allParents, allAcademicLevels, allClassRooms, allStudentLevelStatusOptions, companyId, apiBaseUrl }: StudentsClientProps) {
+export default function StudentsClient({ initialStudents, allParents, allAcademicLevels, allClassRooms, allStudentLevelStatusOptions, companyId, slug, apiBaseUrl }: StudentsClientProps) {
+  const routeParams = useParams();
+  const effectiveSlug = slug || (routeParams?.slug as string) || '';
   const [students, setStudents] = useState<StudentType[]>(initialStudents || []);
   const [parents, setParents] = useState<ParentOption[]>(allParents || []);
   const [academicLevels, setAcademicLevels] = useState<AcademicLevelOption[]>(allAcademicLevels || []);
@@ -213,11 +217,19 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
       const current = getCurrentAcademicRecord(student);
 
 
+      const searchLower = (searchTerm || '').toLowerCase();
       const matchesSearch =
-        (student.firstName?.toLowerCase().includes(searchTerm.toLowerCase()) || '') ||
-        (student.lastName?.toLowerCase().includes(searchTerm.toLowerCase()) || '') ||
-        (student.email?.toLowerCase().includes(searchTerm.toLowerCase()) || '') ||
-        (student.loginCode?.toLowerCase().includes(searchTerm.toLowerCase()) || '');
+        !searchLower ||
+        (student.firstName || '').toLowerCase().includes(searchLower) ||
+        (student.lastName || '').toLowerCase().includes(searchLower) ||
+        (student.email || '').toLowerCase().includes(searchLower) ||
+        (student.loginCode || '').toLowerCase().includes(searchLower) ||
+        (student.admissionNumber || '').toLowerCase().includes(searchLower);
+
+
+
+
+
 
       const matchesAcademicLevel =
         filterAcademicLevel === 'All' ||
@@ -574,18 +586,18 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
             >
               <option value="All">All Academic Levels</option>
               {/* Categorize options here for filtering */}
-              {academicLevels.filter(level => level.name.toLowerCase().includes('junior') || level.name.toLowerCase().includes('playgroup') || level.name.toLowerCase().includes('kindergarten'))
+              {academicLevels.filter(level => (level?.name || '').toLowerCase().includes('junior') || (level?.name || '').toLowerCase().includes('playgroup') || (level?.name || '').toLowerCase().includes('kindergarten'))
                 .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
                   <option key={level.id} value={level.id}>✨ Junior: {level.name}</option>
                 ))}
-              {academicLevels.filter(level => level.name.toLowerCase().includes('senior') || level.name.toLowerCase().includes('grade'))
+              {academicLevels.filter(level => (level?.name || '').toLowerCase().includes('senior') || (level?.name || '').toLowerCase().includes('grade'))
                 .sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
                   <option key={level.id} value={level.id}>🚀 Senior: {level.name}</option>
                 ))}
               {/* Add any other levels not explicitly categorized */}
               {academicLevels.filter(level =>
-                  !(level.name.toLowerCase().includes('junior') || level.name.toLowerCase().includes('playgroup') || level.name.toLowerCase().includes('kindergarten') ||
-                    level.name.toLowerCase().includes('senior') || level.name.toLowerCase().includes('grade'))
+                  !((level?.name || '').toLowerCase().includes('junior') || (level?.name || '').toLowerCase().includes('playgroup') || (level?.name || '').toLowerCase().includes('kindergarten') ||
+                    (level?.name || '').toLowerCase().includes('senior') || (level?.name || '').toLowerCase().includes('grade'))
                 ).sort((a, b) => (a.sortOrder || 0) - (b.sortOrder || 0)).map(level => (
                   <option key={level.id} value={level.id}>{level.name}</option>
               ))}
@@ -818,7 +830,7 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end space-x-2">
                         <a
-                          href={`/school/${slug}/student-id/${student.id}`}
+                          href={`/school/${effectiveSlug}/student-id/${student.id}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="text-purple-600 hover:text-purple-900 bg-purple-50 p-2 rounded-full hover:bg-purple-100 transition-colors duration-200"

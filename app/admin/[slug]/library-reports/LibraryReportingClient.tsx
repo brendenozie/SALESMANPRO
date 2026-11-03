@@ -192,7 +192,11 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
             <div key={i} className="bg-slate-900/40 border border-slate-800 p-6 rounded-3xl hover:border-slate-700 transition-all group">
               <div className="flex justify-between items-start mb-4">
                 <div className="p-2 bg-slate-800 rounded-lg group-hover:bg-indigo-500/10 transition-colors">
-                  <kpi.icon className={`h-5 w-5 ${kpi.color}`} />
+                  {(() => {
+                    const defaultIcons = [ArrowTrendingUpIcon, ChartBarIcon, PresentationChartLineIcon, DocumentTextIcon];
+                    const IconComp = kpi.icon || defaultIcons[i % defaultIcons.length] || ChartBarIcon;
+                    return <IconComp className={`h-5 w-5 ${kpi.color || 'text-indigo-400'}`} />;
+                  })()}
                 </div>
                 <span className={`text-[10px] font-black px-2 py-0.5 rounded-full bg-white/5 border border-white/10 ${kpi.color}`}>
                   {kpi.trend}

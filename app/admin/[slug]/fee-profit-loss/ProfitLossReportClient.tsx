@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import toast, { Toaster } from "react-hot-toast";
 import { 
   ArrowTrendingUpIcon, 
   ArrowTrendingDownIcon,
@@ -15,15 +16,36 @@ import { TrendChart } from "./TrendChart";
 
 interface Props {
   companyId: string;
+  currency?: string;
   initialData: any;
 }
 
-const ProfitLossReportClient = ({ companyId, initialData }: Props) => {
+const ProfitLossReportClient = ({ companyId, currency = "KES", initialData }: Props) => {
   const [data, setData] = useState<any>(initialData || {});
   const [loading, setLoading] = useState(
     !(initialData && (initialData.netSurplus !== undefined || initialData.data?.netSurplus !== undefined))
   );
   const [trend, setTrend] = useState<any[]>([]);
+  const [selectedYear, setSelectedYear] = useState<string>("2026");
+
+  const loadReport = async (year: string) => {
+    try {
+      const start = new Date(parseInt(year), 0, 1).toISOString();
+      const end = new Date(parseInt(year), 11, 31, 23, 59, 59).toISOString();
+      const res = await fetch(
+        `/api/admin/reports/profit-loss?companyId=${encodeURIComponent(companyId)}&start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`
+      );
+      const result = await res.json();
+      if (result?.data) {
+        setData(result.data);
+      }
+    } catch (err) {
+      console.error("Report load failed", err);
+      toast.error("Failed to load P&L for selected fiscal year");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     const fetchTrend = async () => {
@@ -38,20 +60,46 @@ const ProfitLossReportClient = ({ companyId, initialData }: Props) => {
     fetchTrend();
   }, [companyId]);
 
-  useEffect(() => {
-    const loadReport = async () => {
-      try {
-        const res = await fetch("/api/admin/reports/profit-loss?companyId=" + encodeURIComponent(companyId));
-        const result = await res.json();
-        setData(result?.data || result || {});
-      } catch (err) {
-        console.error("Report load failed", err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadReport();
-  }, [companyId]);
+  const handleYearChange = (year: string) => {
+    setSelectedYear(year);
+    loadReport(year);
+    toast.success(`Fiscal period set to FY ${year}`);
+  };
+
+  const handleExportForBoard = () => {
+    try {
+      const lines = [
+        `"EXECUTIVE BOARD P&L REPORT - FY ${selectedYear}"`,
+        `"Generated","${new Date().toLocaleString()}"`,
+        `"Currency","${currency}"`,
+        "",
+        `"FINANCIAL SUMMARY"`,
+        `"Total Income",${totalIncome}`,
+        `"Total Expenses",${totalExpenses}`,
+        `"Net Surplus / (Deficit)",${netSurplus}`,
+        "",
+        `"REVENUE SOURCES"`,
+        `"Stream","Amount (${currency})","Share (%)"`,
+        ...incomeBreakdown.map((item: any) => `"${item.label}",${item.value},${item.percent || 0}`),
+        "",
+        `"OPERATIONAL EXPENSES"`,
+        `"Category","Amount (${currency})","Share (%)"`,
+        ...expenseBreakdown.map((item: any) => `"${item.label}",${item.value},${(item.percent || 0).toFixed(1)}`),
+      ];
+
+      const csvContent = "data:text/csv;charset=utf-8," + lines.join("\n");
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `Executive_Board_PL_Report_${selectedYear}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success("Executive P&L dossier exported for board review");
+    } catch {
+      toast.error("Export generation failed");
+    }
+  };
 
   if (loading) {
     return (
@@ -72,6 +120,7 @@ const ProfitLossReportClient = ({ companyId, initialData }: Props) => {
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 p-6 md:p-8 font-sans transition-colors duration-200">
+      <Toaster position="top-right" />
       <div className="max-w-7xl mx-auto">
         
         {/* Header */}
@@ -89,10 +138,22 @@ const ProfitLossReportClient = ({ companyId, initialData }: Props) => {
           </div>
 
           <div className="flex gap-3 w-full sm:w-auto">
-            <button className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-600 dark:text-slate-300 font-semibold text-xs transition-colors shadow-sm">
-              <CalendarIcon className="h-4 w-4" /> Fiscal Year 2026
-            </button>
-            <button className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-xs transition-colors shadow-sm">
+            <div className="relative flex-1 sm:flex-none">
+              <select
+                value={selectedYear}
+                onChange={(e) => handleYearChange(e.target.value)}
+                className="appearance-none w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl text-slate-600 dark:text-slate-300 font-semibold text-xs transition-colors shadow-sm outline-none cursor-pointer pr-9"
+              >
+                <option value="2026">Fiscal Year 2026</option>
+                <option value="2025">Fiscal Year 2025</option>
+                <option value="2024">Fiscal Year 2024</option>
+              </select>
+              <CalendarIcon className="h-4 w-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+            <button 
+              onClick={handleExportForBoard}
+              className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl font-semibold text-xs transition-colors shadow-sm"
+            >
               <DocumentArrowDownIcon className="h-4 w-4" /> Export for Board
             </button>
           </div>
@@ -104,7 +165,7 @@ const ProfitLossReportClient = ({ companyId, initialData }: Props) => {
             <div className="relative z-10">
               <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-3">Total Net Surplus</p>
               <h2 className={`text-4xl sm:text-5xl lg:text-6xl font-black ${netSurplus >= 0 ? 'text-slate-950 dark:text-white' : 'text-rose-600 dark:text-rose-500'}`}>
-                ${netSurplus.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {currency} {netSurplus.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </h2>
               <div className="flex items-center gap-2 mt-5 font-semibold text-xs">
                 {netSurplus >= 0 ? (
@@ -128,12 +189,12 @@ const ProfitLossReportClient = ({ companyId, initialData }: Props) => {
           <div className="bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800/80 p-8 rounded-2xl flex flex-col justify-center gap-5 shadow-sm">
             <div>
               <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Total Income</p>
-              <p className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">${totalIncome.toLocaleString()}</p>
+              <p className="text-xl sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">{currency} {totalIncome.toLocaleString()}</p>
             </div>
             <div className="h-px w-full bg-slate-200 dark:bg-slate-800" />
             <div>
               <p className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Total Expenses</p>
-              <p className="text-xl sm:text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">(${totalExpenses.toLocaleString()})</p>
+              <p className="text-xl sm:text-2xl font-bold text-rose-600 dark:text-rose-400 mt-1">({currency} {totalExpenses.toLocaleString()})</p>
             </div>
           </div>
         </div>
@@ -154,7 +215,7 @@ const ProfitLossReportClient = ({ companyId, initialData }: Props) => {
                   <div key={i}>
                     <div className="flex justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
                       <span>{item.label}</span>
-                      <span>${item.value.toLocaleString()}</span>
+                      <span>{currency} {item.value.toLocaleString()}</span>
                     </div>
                     <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div 
@@ -181,7 +242,7 @@ const ProfitLossReportClient = ({ companyId, initialData }: Props) => {
                   <div key={i}>
                     <div className="flex justify-between text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
                       <span>{item.label}</span>
-                      <span>${item.value.toLocaleString()}</span>
+                      <span>{currency} {item.value.toLocaleString()}</span>
                     </div>
                     <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div 

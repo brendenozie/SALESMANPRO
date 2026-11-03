@@ -35,14 +35,22 @@ export async function GET(req: NextRequest) {
     const unreadOnly = searchParams.get("unreadOnly") === "true";
     const severity = (searchParams.get("severity") as NotificationSeverity) || undefined;
     const eventType = searchParams.get("eventType") || undefined;
-    const companyId = searchParams.get("companyId") || undefined;
+    const requestedCompanyId = searchParams.get("companyId") || undefined;
     const storeId = searchParams.get("storeId") || undefined;
     const limit = parseInt(searchParams.get("limit") || "20", 10);
     const offset = parseInt(searchParams.get("offset") || "0", 10);
 
+    // Multi-tenant store scoping:
+    // Only SUPER_ADMIN can view global / unscoped cross-store notifications.
+    // Individual stores and non-super admins MUST be strictly scoped to their company.
+    const isSuperAdmin = user.role === "SUPER_ADMIN";
+    const effectiveCompanyId = isSuperAdmin
+      ? requestedCompanyId
+      : (requestedCompanyId || (user as any).companyId || undefined);
+
     const result = await NotificationService.getUserNotifications({
       userId: user.id,
-      companyId,
+      companyId: effectiveCompanyId,
       storeId,
       unreadOnly,
       severity,

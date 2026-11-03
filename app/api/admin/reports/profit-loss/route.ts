@@ -33,29 +33,43 @@ export async function GET(req: Request) {
     });
 
     // 2. Fetch Fee Records with relevant payments
-
-
-  const feeRecords = await prisma.studentFeeRecord.findMany({
+    const feeRecords = await prisma.studentFeeRecord.findMany({
       where: { 
         student: { companyId: companyId || undefined },
-        // Optimization: Only fetch records that have had payments since the start date
-        lastPaymentDate: { gte: start.split('T')[0] } 
       }
     });
 
     let totalIncome = 0;
-    // You can later expand this logic to check p.feeType if you add it to the payment JSON
     const incomeSources = { Tuition: 0, Other: 0 };
 
     feeRecords.forEach(record => {
       const payments = (record.payments as any[]) || [];
-      payments.forEach(p => {
-        const pDate = new Date(p.date);
-        if (isWithinInterval(pDate, { start: startDate, end: endDate })) {
-          totalIncome += p.amount;
-          incomeSources.Tuition += p.amount; 
+      if (payments.length > 0) {
+        let hasCountedPayment = false;
+        payments.forEach(p => {
+          const pAmount = Number(p.amount) || 0;
+          if (p.date) {
+            const pDate = new Date(p.date);
+            if (!isNaN(pDate.getTime()) && isWithinInterval(pDate, { start: startDate, end: endDate })) {
+              totalIncome += pAmount;
+              incomeSources.Tuition += pAmount;
+              hasCountedPayment = true;
+            }
+          } else {
+            totalIncome += pAmount;
+            incomeSources.Tuition += pAmount;
+            hasCountedPayment = true;
+          }
+        });
+        if (!hasCountedPayment && record.amountPaid && record.amountPaid > 0) {
+          totalIncome += Number(record.amountPaid);
+          incomeSources.Tuition += Number(record.amountPaid);
         }
-      });
+      } else if (record.amountPaid && record.amountPaid > 0) {
+        const paid = Number(record.amountPaid) || 0;
+        totalIncome += paid;
+        incomeSources.Tuition += paid;
+      }
     });
 
     const totalExpenses = expensesByCategory.reduce((acc, curr) => acc + (curr._sum.amount || 0), 0);

@@ -12,7 +12,8 @@ import {
   SunIcon,
   MoonIcon,
   ArrowPathIcon,
-  GlobeAltIcon
+  GlobeAltIcon,
+  XMarkIcon
 } from "@heroicons/react/24/outline";
 import toast, { Toaster } from "react-hot-toast";
 
@@ -23,7 +24,19 @@ interface DepartmentData {
   color?: string;
 }
 
+interface StaffMember {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  role: string;
+  department: string;
+  status: string;
+  joinedDate: string;
+}
+
 interface ReportMetrics {
+  totalStaff?: number;
   retentionRate: number;
   monthlyPayroll: number;
   attendanceRate?: number;
@@ -33,6 +46,7 @@ interface ReportMetrics {
 interface ReportData {
   metrics: ReportMetrics;
   departments: DepartmentData[];
+  staffRoster?: StaffMember[];
 }
 
 interface StaffReportsClientProps {
@@ -44,6 +58,8 @@ const StaffReportsClient = ({ companyId }: StaffReportsClientProps) => {
   const [loading, setLoading] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
+  const [academicYear, setAcademicYear] = useState("2025-2026");
+  const [isLedgerModalOpen, setIsLedgerModalOpen] = useState(false);
 
   // Synchronize visual themes with systemic class configurations
   useEffect(() => {
@@ -208,12 +224,21 @@ const StaffReportsClient = ({ companyId }: StaffReportsClientProps) => {
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 w-full xl:w-auto shrink-0">
-            <button 
-              onClick={() => toast("Operating cycle configuration matches selected academic layout.")}
-              className="flex items-center justify-center gap-2 px-5 py-3.5 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-850 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-sm"
-            >
-              <CalendarIcon className="h-4 w-4 text-cyan-600 dark:text-cyan-400" /> Academic Year 2025-26
-            </button>
+            <div className="relative">
+              <select
+                value={academicYear}
+                onChange={(e) => {
+                  setAcademicYear(e.target.value);
+                  toast.success(`Academic cycle switched to ${e.target.value}`);
+                }}
+                className="appearance-none flex items-center justify-center gap-2 px-5 py-3.5 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-850 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-sm outline-none cursor-pointer pr-10"
+              >
+                <option value="2025-2026">Academic Year 2025-26</option>
+                <option value="2024-2025">Academic Year 2024-25</option>
+                <option value="2023-2024">Academic Year 2023-24</option>
+              </select>
+              <CalendarIcon className="h-4 w-4 text-cyan-600 dark:text-cyan-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
             <button 
               onClick={handleExport}
               className="flex items-center justify-center gap-2 px-6 py-3.5 bg-cyan-600 hover:bg-cyan-500 text-white border border-transparent rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-sm"
@@ -260,7 +285,7 @@ const StaffReportsClient = ({ companyId }: StaffReportsClientProps) => {
                 <p className="text-[10px] text-slate-400 dark:text-slate-550 font-medium">Distribution comparison across structural operating groups</p>
               </div>
               <button 
-                onClick={() => toast("Full departmental ledger requested")} 
+                onClick={() => setIsLedgerModalOpen(true)} 
                 className="text-[9px] text-cyan-600 dark:text-cyan-400 hover:text-cyan-750 dark:hover:text-cyan-300 font-black uppercase tracking-widest transition-all"
               >
                 View Detailed Ledger
@@ -343,6 +368,81 @@ const StaffReportsClient = ({ companyId }: StaffReportsClientProps) => {
               </p>
             </div>
           </div>
+
+        </div>
+      </div>
+
+      {/* --- DETAILED STAFF LEDGER MODAL --- */}
+      {isLedgerModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-sm" onClick={() => setIsLedgerModalOpen(false)} />
+          <div className="relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-4xl rounded-3xl p-6 md:p-8 shadow-2xl text-slate-900 dark:text-slate-100 max-h-[90vh] overflow-y-auto">
+            <div className="flex justify-between items-start mb-6 border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div>
+                <span className="text-[9px] font-black uppercase text-cyan-600 dark:text-cyan-400 tracking-widest">Workforce Operations</span>
+                <h2 className="text-xl font-black text-slate-950 dark:text-white mt-1">Detailed Staff Roster & Allocation Ledger</h2>
+                <p className="text-xs text-slate-400 font-medium">Institutional personnel mapping for {academicYear}</p>
+              </div>
+              <button onClick={() => setIsLedgerModalOpen(false)} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-colors">
+                <XMarkIcon className="h-5 w-5 text-slate-400" />
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              {(!data?.staffRoster || data.staffRoster.length === 0) ? (
+                <p className="text-center py-12 text-xs text-slate-400 italic">No individual staff members mapped yet.</p>
+              ) : (
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="text-[10px] font-black uppercase text-slate-400 tracking-wider border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+                      <th className="py-3 px-4">Personnel</th>
+                      <th className="py-3 px-4">Assigned Department</th>
+                      <th className="py-3 px-4">System Role</th>
+                      <th className="py-3 px-4">Contact</th>
+                      <th className="py-3 px-4">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {data.staffRoster.map((s) => (
+                      <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-slate-850 transition-colors">
+                        <td className="py-3.5 px-4">
+                          <p className="font-black text-slate-900 dark:text-white">{s.name}</p>
+                          <p className="text-[10px] text-slate-400">{s.email}</p>
+                        </td>
+                        <td className="py-3.5 px-4 font-bold text-slate-700 dark:text-slate-300">
+                          {s.department}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-400 border border-cyan-100 dark:border-cyan-900/40 uppercase">
+                            {s.role}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-4 text-slate-500 text-[11px]">
+                          {s.phone}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {s.status}
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+              <button
+                onClick={() => setIsLedgerModalOpen(false)}
+                className="px-6 py-2.5 bg-slate-900 dark:bg-slate-800 text-white rounded-xl text-xs font-bold uppercase tracking-wider"
+              >
+                Close Ledger
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
         </div>
       </div>

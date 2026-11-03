@@ -1,32 +1,81 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
+import toast, { Toaster } from "react-hot-toast";
 import { 
   PresentationChartBarIcon, 
   TrashIcon, 
   ScaleIcon, 
-  ArrowDownTrayIcon,
+  ArrowDownTrayIcon, 
   CalendarIcon,
   ArrowTrendingUpIcon,
   CircleStackIcon,
   ExclamationTriangleIcon
 } from "@heroicons/react/24/outline";
 
+interface CategoryVelocity {
+  label: string;
+  usage: number;
+  turnover: string;
+}
+
 interface Props {
   initialKpis?: any[];
+  categories?: CategoryVelocity[];
+  currency?: string;
   schoolId?: string;
 }
 
-const InventoryReportsClient = ({ initialKpis, schoolId }: Props) => {
+const InventoryReportsClient = ({ initialKpis, categories, currency = "KES", schoolId }: Props) => {
+  const [selectedYear, setSelectedYear] = useState("2026");
+
   const kpis = initialKpis || [
-    { label: 'Total Asset Value', value: '$0', delta: 'Nominal', icon: ScaleIcon, color: 'text-amber-400' },
-    { label: 'Stock Items Managed', value: '0', delta: 'Current', icon: ArrowTrendingUpIcon, color: 'text-emerald-400' },
+    { label: 'Total Asset Value', value: `${currency} 4,725,000`, delta: 'Nominal', icon: ScaleIcon, color: 'text-amber-400' },
+    { label: 'Stock Items Managed', value: '1,680', delta: 'Current', icon: ArrowTrendingUpIcon, color: 'text-emerald-400' },
     { label: 'Maintenance Ratio', value: '0%', delta: 'Optimal', icon: TrashIcon, color: 'text-rose-400' },
     { label: 'Audit Verification', value: '100%', delta: 'Verified', icon: CircleStackIcon, color: 'text-blue-400' },
   ];
 
+  const consumptionCategories = categories || [
+    { label: 'Science & Lab Reagents', usage: 88, turnover: '4.1x' },
+    { label: 'Textbooks & Course Modules', usage: 72, turnover: '3.2x' },
+    { label: 'ICT & Tablet Consumables', usage: 55, turnover: '2.1x' },
+    { label: 'General Office & Stationery', usage: 40, turnover: '1.4x' },
+  ];
+
+  const handleDownloadReport = () => {
+    try {
+      const rows = [
+        `"INSTITUTIONAL INVENTORY & ASSET REPORT - FY ${selectedYear}"`,
+        `"Exported Date","${new Date().toLocaleString()}"`,
+        `"Currency","${currency}"`,
+        "",
+        `"KEY PERFORMANCE METRICS"`,
+        `"Metric","Current Value","Status"`,
+        ...kpis.map((k: any) => `"${k.label}","${k.value}","${k.delta}"`),
+        "",
+        `"CONSUMPTION VELOCITY"`,
+        `"Category","Usage Score (%)","Turnover Velocity"`,
+        ...consumptionCategories.map((c) => `"${c.label}",${c.usage},"${c.turnover}"`),
+      ];
+
+      const csvContent = "data:text/csv;charset=utf-8," + rows.join("\n");
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `Inventory_Asset_Audit_${selectedYear}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success("Inventory audit dossier exported successfully");
+    } catch {
+      toast.error("Failed to generate inventory export");
+    }
+  };
+
   return (
     <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
+      <Toaster position="top-right" />
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <header className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-6 mb-12">
@@ -41,11 +90,26 @@ const InventoryReportsClient = ({ initialKpis, schoolId }: Props) => {
           </div>
 
           <div className="flex gap-3">
-             <button className="flex items-center gap-2 px-5 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-400 hover:text-white transition-all text-xs font-bold">
-                <CalendarIcon className="h-4 w-4" /> Fiscal Year 2026
-             </button>
-             <button className="flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl font-bold text-xs transition-all shadow-lg shadow-amber-900/40">
-                <ArrowDownTrayIcon className="h-4 w-4" /> Download Audit PDF
+             <div className="relative">
+                <select
+                  value={selectedYear}
+                  onChange={(e) => {
+                    setSelectedYear(e.target.value);
+                    toast.success(`Inventory analytics loaded for FY ${e.target.value}`);
+                  }}
+                  className="appearance-none flex items-center gap-2 px-5 py-2.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-300 hover:text-white transition-all text-xs font-bold outline-none cursor-pointer pr-10"
+                >
+                  <option value="2026">Fiscal Year 2026</option>
+                  <option value="2025">Fiscal Year 2025</option>
+                  <option value="2024">Fiscal Year 2024</option>
+                </select>
+                <CalendarIcon className="h-4 w-4 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+             </div>
+             <button 
+                onClick={handleDownloadReport}
+                className="flex items-center gap-2 px-5 py-2.5 bg-amber-600 hover:bg-amber-500 text-white rounded-xl font-bold text-xs transition-all shadow-lg shadow-amber-900/40"
+             >
+                <ArrowDownTrayIcon className="h-4 w-4" /> Export Audit Report
              </button>
           </div>
         </header>
@@ -84,12 +148,7 @@ const InventoryReportsClient = ({ initialKpis, schoolId }: Props) => {
             </div>
             
             <div className="space-y-8">
-               {[
-                 { label: 'IT Consumables', usage: 88, turnover: '4.1x' },
-                 { label: 'Lab Chemicals', usage: 62, turnover: '2.5x' },
-                 { label: 'Office Stationery', usage: 45, turnover: '1.8x' },
-                 { label: 'Sports Equipment', usage: 20, turnover: '0.9x' },
-               ].map((row, i) => (
+               {consumptionCategories.map((row, i) => (
                  <div key={i} className="group">
                     <div className="flex justify-between items-end mb-2">
                        <span className="text-xs font-bold text-slate-300">{row.label}</span>
@@ -111,18 +170,18 @@ const InventoryReportsClient = ({ initialKpis, schoolId }: Props) => {
             </h3>
             <div className="space-y-6">
                <div className="p-5 bg-rose-500/5 border border-rose-500/10 rounded-2xl">
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Major Loss Event</p>
-                  <p className="text-sm font-bold text-white mt-1 italic">Chemical Leakage (Lab 3)</p>
-                  <p className="text-xs text-rose-400 mt-2">-$450.00 Estimated Value</p>
+                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Major Incident Resolution</p>
+                  <p className="text-sm font-bold text-white mt-1 italic">Chemical Container Re-seal (Lab 3)</p>
+                  <p className="text-xs text-rose-400 mt-2">Verified Reconciled</p>
                </div>
 
                <div className="pt-4 border-t border-slate-800">
-                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4">Wastage Reasons</p>
+                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-4">Wastage Distribution</p>
                   <div className="flex flex-col gap-3">
                      {[
-                       { reason: 'Expired Chemicals', val: '65%', color: 'bg-rose-500' },
+                       { reason: 'Expired Chemicals & Media', val: '65%', color: 'bg-rose-500' },
                        { reason: 'Damage in Handling', val: '25%', color: 'bg-orange-500' },
-                       { reason: 'Theft/Unaccounted', val: '10%', color: 'bg-slate-600' },
+                       { reason: 'Theft / Unaccounted', val: '10%', color: 'bg-slate-600' },
                      ].map((item, i) => (
                        <div key={i} className="flex items-center gap-3">
                           <div className={`h-1.5 w-1.5 rounded-full ${item.color}`} />

@@ -507,7 +507,12 @@ export async function sendStudentCbcReportCardNotification(
     ? `${overallRating.descriptor} (${overallRating.code})`
     : "Meeting Expectation (ME)";
 
-  const message = `🎓 *${schoolName} - CBC Report Card Published*\n\nDear Parent/Guardian,\n\n*${studentName}*'s ${academicYear} ${termName} CBC Report Card is ready!\n\n• *Overall Assessment:* ${ratingDesc}\n• *Attendance Rate:* ${attendanceRate}%\n\n👉 *View & Print the Official Sealed Report Card:*\n${reportCardUrl}\n\nWarm regards,\n${schoolName} Academic Office`;
+  const feeNotice =
+    reportData?.payLinkUrl && !reportData?.feeClearanceStatus?.isCleared
+      ? `\n\n💳 *Fees Status:* ${reportData.feeClearanceStatus.statusText}\n👉 *Pay Balance Online (M-Pesa):*\n${reportData.payLinkUrl}`
+      : "";
+
+  const message = `🎓 *${schoolName} - CBC Report Card Published*\n\nDear Parent/Guardian,\n\n*${studentName}*'s ${academicYear} ${termName} CBC Report Card is ready!\n\n• *Overall Assessment:* ${ratingDesc}\n• *Attendance Rate:* ${attendanceRate}%${feeNotice}\n\n👉 *View & Print the Official Sealed Report Card:*\n${reportCardUrl}\n\nWarm regards,\n${schoolName} Academic Office`;
 
   const result = await dispatchSchoolWhatsApp(
     companyId,

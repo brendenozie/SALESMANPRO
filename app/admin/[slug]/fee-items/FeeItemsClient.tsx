@@ -23,19 +23,21 @@ import { ClassRoomOption } from "../students/StudentsClient";
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 interface Props {
-  initialFeeItems: FeeItem[];
-  allAcademicLevels: AcademicLevelOption[];
-  allClassrooms: ClassRoomOption[];
+  initialFeeItems?: FeeItem[];
+  initialFeeItemsData?: FeeItem[];
+  allAcademicLevels?: AcademicLevelOption[];
+  allClassrooms?: ClassRoomOption[];
   schoolId: string;
 }
 
 const FeeItemsClient: React.FC<Props> = ({ 
-  initialFeeItems, 
+  initialFeeItems = [], 
+  initialFeeItemsData = [],
   schoolId, 
-  allAcademicLevels, 
-  allClassrooms 
+  allAcademicLevels = [], 
+  allClassrooms = [] 
 }) => {
-  const [feeItems, setFeeItems] = useState<FeeItem[]>(initialFeeItems);
+  const [feeItems, setFeeItems] = useState<FeeItem[]>(initialFeeItems?.length ? initialFeeItems : (initialFeeItemsData || []));
   const [search, setSearch] = useState("");
   const [editingItem, setEditingItem] = useState<FeeItem | null>(null);
   const [deletingItem, setDeletingItem] = useState<FeeItem | null>(null);
@@ -55,22 +57,23 @@ const FeeItemsClient: React.FC<Props> = ({
   }, [darkMode]);
 
   // Calculated Analytics State
-  const totalItems = feeItems.length;
+  const totalItems = (feeItems || []).length;
   
   const avgFee = useMemo(() => {
     if (!totalItems) return "0.00";
-    const totalAmount = feeItems.reduce((acc, curr) => acc + Number(curr.defaultAmount), 0);
+    const totalAmount = (feeItems || []).reduce((acc, curr) => acc + Number(curr.defaultAmount || 0), 0);
     return (totalAmount / totalItems).toFixed(2);
   }, [feeItems, totalItems]);
 
   const uniqueAudiencesCount = useMemo(() => {
-    const audiences = new Set(feeItems.map(item => item.applicableTo));
+    const audiences = new Set((feeItems || []).map(item => item.applicableTo));
     return audiences.size;
   }, [feeItems]);
 
   const filteredItems = useMemo(() => {
-    return feeItems.filter(item =>
-      item.name.toLowerCase().includes(search.toLowerCase())
+    const term = (search || "").toLowerCase().trim();
+    return (feeItems || []).filter(item =>
+      !term || (item.name || "").toLowerCase().includes(term)
     );
   }, [feeItems, search]);
 

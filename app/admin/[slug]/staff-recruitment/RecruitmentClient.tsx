@@ -15,6 +15,7 @@ import {
   ArrowPathIcon
 } from "@heroicons/react/24/outline";
 import AddCandidateModal from "./AddCandidateModal";
+import ManageVacanciesModal from "./ManageVacanciesModal";
 import toast, { Toaster } from "react-hot-toast";
 
 interface Candidate {
@@ -43,6 +44,7 @@ const RecruitmentClient = ({ companyId }: RecruitmentClientProps) => {
   const [stats, setStats] = useState<PipelineStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isVacanciesModalOpen, setIsVacanciesModalOpen] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -174,7 +176,7 @@ const RecruitmentClient = ({ companyId }: RecruitmentClientProps) => {
 
           <div className="flex flex-col sm:flex-row gap-3 w-full xl:w-auto shrink-0">
             <button 
-              onClick={() => toast("Vacancy management view activated")}
+              onClick={() => setIsVacanciesModalOpen(true)}
               className="flex items-center justify-center gap-2 px-5 py-3.5 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 border border-slate-200 dark:border-slate-850 text-slate-700 dark:text-slate-300 rounded-xl font-bold text-xs uppercase tracking-wider transition-all shadow-sm"
             >
               <BriefcaseIcon className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> Manage Vacancies
@@ -303,6 +305,13 @@ const RecruitmentClient = ({ companyId }: RecruitmentClientProps) => {
         onClose={() => setIsAddModalOpen(false)}
         companyId={companyId}
         onSuccess={fetchPipeline}
+      />
+
+      <ManageVacanciesModal
+        isOpen={isVacanciesModalOpen}
+        onClose={() => setIsVacanciesModalOpen(false)}
+        companyId={companyId}
+        onUpdate={fetchPipeline}
       />
     </main>
   );

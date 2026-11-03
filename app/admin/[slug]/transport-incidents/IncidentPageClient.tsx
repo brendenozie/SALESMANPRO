@@ -36,12 +36,14 @@ interface Incident {
 interface IncidentPageClientProps {
   initialIncidents?: Incident[];
   vehicles?: Array<{ id: string; registration: string; model?: string }>;
+  drivers?: Array<{ id: string; name: string }>;
   schoolId?: string;
 }
 
 const IncidentPageClient: React.FC<IncidentPageClientProps> = ({
   initialIncidents = [],
   vehicles = [],
+  drivers = [],
   schoolId = "",
 }) => {
   // Theme State
@@ -125,12 +127,25 @@ const IncidentPageClient: React.FC<IncidentPageClientProps> = ({
     }
   };
 
-  const handleStatusUpdate = (id: string, nextStatus: any) => {
+  const handleStatusUpdate = async (id: string, nextStatus: any) => {
     setIncidents(prev => prev.map(inc => inc.id === id ? { ...inc, status: nextStatus } : inc));
     if (selectedIncident && selectedIncident.id === id) {
       setSelectedIncident(prev => prev ? { ...prev, status: nextStatus } : null);
     }
-    toast.success(`Case status synchronized: ${nextStatus}`);
+    try {
+      const res = await fetch("/api/admin/transport/incidents", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, status: nextStatus, companyId: schoolId }),
+      });
+      if (res.ok) {
+        toast.success(`Case status synchronized: ${nextStatus}`);
+      } else {
+        toast.error("Failed to update status on server");
+      }
+    } catch {
+      toast.error("Network error updating status");
+    }
   };
 
   // Filtered and searched data
@@ -362,22 +377,38 @@ const IncidentPageClient: React.FC<IncidentPageClientProps> = ({
             <form onSubmit={handleReportSubmit} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">Driver Name</label>
+                  <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">Driver</label>
                   <input 
-                    type="text" required placeholder="e.g. Jane Cooper"
+                    type="text" 
+                    required 
+                    list="drivers-datalist"
+                    placeholder="Select or enter driver"
                     value={newIncident.driver}
                     onChange={(e) => setNewIncident({...newIncident, driver: e.target.value})}
                     className="w-full bg-slate-50 border border-slate-200 dark:bg-black/40 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-900 dark:text-white outline-none focus:border-rose-500"
                   />
+                  <datalist id="drivers-datalist">
+                    {drivers.map((d) => (
+                      <option key={d.id} value={d.name} />
+                    ))}
+                  </datalist>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">Vehicle Registration</label>
+                  <label className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase">Fleet Vehicle</label>
                   <input 
-                    type="text" required placeholder="e.g. BUS-202"
+                    type="text" 
+                    required 
+                    list="vehicles-datalist"
+                    placeholder="Select or enter registration"
                     value={newIncident.bus}
                     onChange={(e) => setNewIncident({...newIncident, bus: e.target.value})}
                     className="w-full bg-slate-50 border border-slate-200 dark:bg-black/40 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-900 dark:text-white outline-none focus:border-rose-500"
                   />
+                  <datalist id="vehicles-datalist">
+                    {vehicles.map((v) => (
+                      <option key={v.id} value={v.registration}>{v.model || v.registration}</option>
+                    ))}
+                  </datalist>
                 </div>
               </div>
 

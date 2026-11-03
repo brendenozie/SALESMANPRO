@@ -6,6 +6,8 @@ import { findCompanyCached } from "@/lib/company-fetcher";
 
 import prisma from "@/server/db/prismadb";
 
+export const dynamic = "force-dynamic";
+
 interface Props {
   params: Promise<{ slug: string }>;
 }
@@ -54,9 +56,15 @@ export default async function AdminFeeProfitLossPage({ params }: Props) {
     let totalIncome = 0;
     feeRecords.forEach((record) => {
       const payments = (record.payments as any[]) || [];
-      payments.forEach((p) => {
-        totalIncome += Number(p.amount) || 0;
-      });
+      if (payments.length > 0) {
+        let pSum = 0;
+        payments.forEach((p) => {
+          pSum += Number(p.amount) || 0;
+        });
+        totalIncome += pSum > 0 ? pSum : (Number(record.amountPaid) || 0);
+      } else {
+        totalIncome += Number(record.amountPaid) || 0;
+      }
     });
 
     const totalExpenses = expensesByCategory.reduce(
@@ -68,9 +76,10 @@ export default async function AdminFeeProfitLossPage({ params }: Props) {
       netSurplus: totalIncome - totalExpenses,
       totalIncome,
       totalExpenses,
+      currency: company.currency || "KES",
       incomeBreakdown: [
         {
-          label: "Student Fees",
+          label: "Student Fees & Tuitions",
           value: totalIncome,
           percent: 100,
         },
@@ -88,6 +97,7 @@ export default async function AdminFeeProfitLossPage({ params }: Props) {
   return (
     <ProfitLossReportClient
       companyId={companyId}
+      currency={company.currency || "KES"}
       initialData={JSON.parse(JSON.stringify(initialData))}
     />
   );

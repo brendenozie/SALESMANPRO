@@ -29,8 +29,8 @@ export async function GET(req: Request) {
     // Map to match your Frontend Interface
     const formattedDrivers = drivers.map(d => ({
       id: d.id,
-      name: d.user.name,
-      phoneNumber: d.user.phone,
+      name: d.user?.name || "Driver",
+      phoneNumber: d.user?.phone || "",
       licenseNumber: d.licenseNo,
       loginCode: d.loginCode,
       licenseExpiry: d.licenseExpiry ? d.licenseExpiry.toISOString().split('T')[0] : null,

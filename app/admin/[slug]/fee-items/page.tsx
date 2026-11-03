@@ -3,6 +3,8 @@ import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import prisma from "@/server/db/prismadb";
 
+export const dynamic = "force-dynamic";
+
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
@@ -38,11 +40,14 @@ export default async function FeeItemsPage({ params }: PageProps) {
     }).catch(() => []),
   ]);
 
+  const feeItemsData = JSON.parse(JSON.stringify(initialFeeItems || []));
+
   return (
     <FeeItemsClient
-      initialFeeItemsData={JSON.parse(JSON.stringify(initialFeeItems))}
-      allAcademicLevels={JSON.parse(JSON.stringify(allAcademicLevels))}
-      allClassrooms={JSON.parse(JSON.stringify(allClassrooms))}
+      initialFeeItems={feeItemsData}
+      initialFeeItemsData={feeItemsData}
+      allAcademicLevels={JSON.parse(JSON.stringify(allAcademicLevels || []))}
+      allClassrooms={JSON.parse(JSON.stringify(allClassrooms || []))}
       schoolId={companyId}
     />
   );
