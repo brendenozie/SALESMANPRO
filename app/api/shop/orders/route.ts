@@ -81,20 +81,20 @@ export const POST = withApiHandler(
         },
         items: Array.isArray(incoming.items)
           ? incoming.items.map((item: any) => ({
-              marketplaceListingId: extractListingId(item.marketplaceListingId ?? item.listingId),
-              quantity: item.quantity ?? 1,
-              /**
-               * Informational only. Server pricing overrides this.
-               */
-              price: item.price,
-              totalPrice: item.totalPrice ?? item.subtotal ?? item.subTotal,
-              selectedOptions: item.selectedOptions ?? item.variants ?? [],
-              date: item.date ?? null,
-              timeSlot: item.timeSlot ?? null,
-              serviceNotes: item.serviceNotes ?? null,
-              productId: item.productId,
-              appointmentId: item.appointmentId,
-            }))
+            marketplaceListingId: extractListingId(item.marketplaceListingId ?? item.listingId),
+            quantity: item.quantity ?? 1,
+            /**
+             * Informational only. Server pricing overrides this.
+             */
+            price: item.price,
+            totalPrice: item.totalPrice ?? item.subtotal ?? item.subTotal,
+            selectedOptions: item.selectedOptions ?? item.variants ?? [],
+            date: item.date ?? null,
+            timeSlot: item.timeSlot ?? null,
+            serviceNotes: item.serviceNotes ?? null,
+            productId: item.productId,
+            appointmentId: item.appointmentId,
+          }))
           : [],
       };
 
@@ -199,9 +199,9 @@ export const POST = withApiHandler(
         // Fetch company profile for receipt header
         const companyRecord = targetCompanyId
           ? await prisma.company.findUnique({
-              where: { id: targetCompanyId },
-              select: { name: true, contactPhone: true, address: true, contactEmail: true },
-            })
+            where: { id: targetCompanyId },
+            select: { name: true, contactPhone: true, address: true, contactEmail: true },
+          })
           : null;
 
         const manualReceiptMode = (incoming as any).receiptMode || (data as any).receiptMode || (data.paymentData as any)?.receiptMode || null;
