@@ -443,9 +443,6 @@ const StaffReportsClient = ({ companyId }: StaffReportsClientProps) => {
           </div>
         </div>
       )}
-
-        </div>
-      </div>
     </main>
   );
 };
