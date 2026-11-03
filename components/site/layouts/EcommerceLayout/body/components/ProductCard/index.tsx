@@ -13,6 +13,7 @@ import { resolveProductMedia } from '@/lib/product-media-resolver';
 import UniversalQuickBuyDrawer from '@/components/site/shared/UniversalQuickBuyDrawer';
 import { useThemeProductTelemetry } from '@/components/site/shared/useThemeProductTelemetry';
 import { BoltIcon } from '@heroicons/react/24/solid';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 
 interface ProductCardProps {
   product: MarketListingForm;
@@ -68,6 +69,7 @@ const ProductCardComponent: React.FC<ProductCardProps> = ({ product }) => {
     
   const resolvedMedia = useMemo(() => resolveProductMedia(product), [product]);
   const imageSrc = resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl;
+  const productHref = getTenantProductPublicUrl('/ecommerce/products', product);
 
   return (
     <>
@@ -78,7 +80,7 @@ const ProductCardComponent: React.FC<ProductCardProps> = ({ product }) => {
       >
         {/* IMAGE HUB CONTAINER */}
         <div className="relative aspect-square w-full overflow-hidden bg-slate-50 dark:bg-zinc-950">
-          <Link href={`/ecommerce/products/${product.id}`} className="block w-full h-full">
+          <Link href={productHref} className="block w-full h-full">
             <Image
               src={imageSrc}
               alt={name}
@@ -136,7 +138,7 @@ const ProductCardComponent: React.FC<ProductCardProps> = ({ product }) => {
         {/* METADATA AND INVENTORY MANAGEMENT FIELD */}
         <div className="p-3.5 sm:p-5 flex flex-col flex-grow justify-between space-y-3">
           <div className="space-y-1">
-            <Link href={`/ecommerce/products/${product.id}`} className="block group-hover:underline decoration-1 underline-offset-2">
+            <Link href={productHref} className="block group-hover:underline decoration-1 underline-offset-2">
               <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white line-clamp-2 tracking-tight leading-tight">
                 {name}
               </h4>

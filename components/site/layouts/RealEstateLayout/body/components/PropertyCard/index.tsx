@@ -1,5 +1,6 @@
 'use client';
 import { EditableElement } from '@/components/site/EditableElement';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -79,7 +80,7 @@ const PropertyCardComponent = ({ item, key }: any) => {
     : (typeof rawPrice === "number" ? `KES ${rawPrice.toLocaleString()}` : "Price on request");
 
   return (
-    <Link key={key} href={`/realestate/listings/${item.id}`} passHref legacyBehavior>
+    <Link key={key} href={getTenantProductPublicUrl('/realestate/listings', item)} passHref legacyBehavior>
       <motion.a
         className="group relative flex flex-col bg-white dark:bg-zinc-900 rounded-[2rem] overflow-hidden border border-zinc-100 dark:border-zinc-800 transition-all duration-500 hover:shadow-[0_30px_60px_-15px_rgba(0,0,0,0.15)]"
         variants={itemVariants}

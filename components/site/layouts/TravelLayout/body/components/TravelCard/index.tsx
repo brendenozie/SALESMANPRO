@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
@@ -101,7 +102,7 @@ const TravelCardComponent = ({ listing }: any) => {
           </div>
         </div>
 
-        <Link href={`/travel/listings/${listing.id}`}>
+        <Link href={getTenantProductPublicUrl('/travel/listings', listing)}>
           <h3 className="text-xl font-serif font-bold text-slate-900 mb-3 group-hover:text-indigo-600 transition-colors line-clamp-1">
             {listing.name || listing.title}
           </h3>

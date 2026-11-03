@@ -9,6 +9,7 @@ import { fetchWithCache, buildTenantCacheKey } from '@/lib/cache';
 
 import { Metadata } from 'next';
 import { SEOService } from '@/lib/seo';
+import { extractListingId } from '@/lib/ghuba-slug';
 
 export const revalidate = 60;
 
@@ -26,11 +27,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { slug, id } = resolved;
   if (!slug || !id) return { title: "Product" };
 
+  const realId = extractListingId(id);
   const company = await findCompanyCached(slug, "lean");
   if (!company) return { title: "Store" };
 
   const product = await prisma.marketplaceListings.findFirst({
-    where: { id: id, companyId: company.id },
+    where: { id: realId, companyId: company.id },
     select: {
       id: true,
       name: true,
@@ -80,17 +82,19 @@ export default async function ProductPage({ params }: PageProps) {
   // validate params quickly
   if (!slug || !id) notFound();
 
+  const realId = extractListingId(id);
+
   // Resolve tenant first to ensure strict tenant isolation
   const company = await findCompanyCached(slug, "lean");
   if (!company) notFound();
 
   // Fetch product with tenant scope and singleflight cache protection
-  const productKey = buildTenantCacheKey(company.id, "product_detail", { id });
+  const productKey = buildTenantCacheKey(company.id, "product_detail", { id: realId });
   const product = await fetchWithCache(
     productKey,
     () =>
       prisma.marketplaceListings.findFirst({
-        where: { id: id, companyId: company.id },
+        where: { id: realId, companyId: company.id },
         include: {
           productCategory: true,
         },

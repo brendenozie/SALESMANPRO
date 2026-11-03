@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { MinusIcon, PlusIcon, TrashIcon, ShoppingBagIcon, FireIcon, XMarkIcon, CheckIcon, VideoCameraIcon } from '@heroicons/react/24/solid';
 import { MarketListingForm, VariantOptionItem } from '@/types/typings';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -146,7 +147,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index = 0 }) 
       <div className="group relative flex flex-col bg-white dark:bg-[#0f0f0f] p-3 rounded-[2.5rem] border border-stone-100 dark:border-stone-800/50 hover:shadow-2xl hover:border-red-600/20 transition-all duration-500">
         {/* Image Container Layout */}
         <div className="relative aspect-square w-full rounded-[2rem] overflow-hidden bg-stone-100 dark:bg-stone-900 mb-5">
-          <Link href={`/meatecommerce/products/${product.id}`} className="block w-full h-full">
+          <Link href={getTenantProductPublicUrl('/meatecommerce/products', product)} className="block w-full h-full">
             <Image decoding="async"
               src={resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl || 'https://via.placeholder.com/400'}
               alt={product.name}
@@ -195,7 +196,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, index = 0 }) 
             {product.isFeatured && <FireIcon className="w-3.5 h-3.5 text-orange-500" />}
           </div>
           
-          <Link href={`/meatecommerce/products/${product.id}`}>
+          <Link href={getTenantProductPublicUrl('/meatecommerce/products', product)}>
             <h4 className="text-base font-black text-stone-900 dark:text-stone-100 tracking-tight leading-tight group-hover:text-red-600 transition-colors line-clamp-1 mb-1 uppercase">
               {product.name}
             </h4>

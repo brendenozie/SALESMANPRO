@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -181,7 +182,7 @@ const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) => {
         {/* --- ARCHITECTURAL IMAGE FRAME --- */}
         <div className="relative aspect-[4/5] overflow-hidden rounded-[2.5rem] bg-[#F7F7F7] dark:bg-zinc-900 border border-transparent dark:border-zinc-800/50 group-hover:shadow-[0_30px_100px_-20px_rgba(0,0,0,0.15)] transition-all duration-700">
           
-          <Link href={`/furnitureecommerce/products/${product.id}`} className="block w-full h-full">
+          <Link href={getTenantProductPublicUrl('/furnitureecommerce/products', product)} className="block w-full h-full">
             <Image
               src={resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl}
               alt={product.name}
@@ -319,7 +320,7 @@ const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) => {
                 </span>
               </div>
               
-              <Link href={`/furnitureecommerce/products/${product.id}`}>
+              <Link href={getTenantProductPublicUrl('/furnitureecommerce/products', product)}>
                 <h2 className="text-xl font-serif font-medium tracking-tight text-zinc-900 dark:text-white leading-tight">
                   {product.name}
                 </h2>
@@ -375,7 +376,7 @@ const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) => {
               </div>
             </div>
 
-            <Link href={`/furnitureecommerce/products/${product.id}`} className="ml-auto p-2 hover:translate-x-1 transition-transform">
+            <Link href={getTenantProductPublicUrl('/furnitureecommerce/products', product)} className="ml-auto p-2 hover:translate-x-1 transition-transform">
                 <ChevronRightIcon className="w-5 h-5 text-zinc-300 dark:text-zinc-700" />
             </Link>
           </div>

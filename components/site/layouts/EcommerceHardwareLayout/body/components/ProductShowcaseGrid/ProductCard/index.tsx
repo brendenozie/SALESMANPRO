@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   MinusIcon, 
@@ -127,7 +128,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       >
         {/* Visual Frame Image Cover Wrapper */}
         <div className="relative aspect-square w-full overflow-hidden bg-zinc-100/60 dark:bg-zinc-900/40 border-b border-zinc-100 dark:border-zinc-900 flex items-center justify-center p-6">
-          <Link href={`/hardwareecommerce/products/${product.id}`} className="absolute inset-0 z-10">
+          <Link href={getTenantProductPublicUrl('/hardwareecommerce/products', product)} className="absolute inset-0 z-10">
             <Image decoding="async"
               src={imageSrc}
               alt={name}
@@ -190,7 +191,7 @@ export default function ProductCard({ product }: ProductCardProps) {
              </div>
           </div>
 
-          <Link href={`/hardwareecommerce/products/${product.id}`} className="mb-3">
+          <Link href={getTenantProductPublicUrl('/hardwareecommerce/products', product)} className="mb-3">
             <h4 className="text-sm font-bold text-zinc-800 dark:text-zinc-200 uppercase tracking-tight line-clamp-1 group-hover:text-amber-500 transition-colors duration-200">
               {name}
             </h4>

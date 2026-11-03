@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { MarketListingForm } from '@/types/typings';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStateContext } from '@/contexts/ContextProvider';
@@ -130,7 +131,7 @@ export default function ProductCard({ product }: ProductCardProps) {
       >
         {/* Image Container */}
         <div className="relative h-64 w-full rounded-[2rem] overflow-hidden bg-stone-50">
-          <Link href={`/peanutecommerce/products/${product.id}`} className="block h-full w-full">
+          <Link href={getTenantProductPublicUrl('/peanutecommerce/products', product)} className="block h-full w-full">
             <Image decoding="async"
               src={resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl || 'https://via.placeholder.com/300'}
               alt={name}
@@ -184,7 +185,7 @@ export default function ProductCard({ product }: ProductCardProps) {
               </div>
             </div>
 
-            <Link href={`/peanutecommerce/products/${product.id}`} className="block text-left">
+            <Link href={getTenantProductPublicUrl('/peanutecommerce/products', product)} className="block text-left">
               <h4 style={{ color: primaryColor }} className="text-lg font-black tracking-tight group-hover:text-[#F3A852] transition-colors line-clamp-2">
                 {name}
               </h4>

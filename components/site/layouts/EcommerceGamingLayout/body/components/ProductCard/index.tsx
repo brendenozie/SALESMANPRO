@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import Image from 'next/image';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -212,7 +213,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
         </div>
 
         {/* Product Display Viewport */}
-        <Link href={`/gamingecommerce/products/${product.id}`} className="relative h-60 w-full overflow-hidden bg-zinc-50 dark:bg-zinc-950/60 block">
+        <Link href={getTenantProductPublicUrl('/gamingecommerce/products', product)} className="relative h-60 w-full overflow-hidden bg-zinc-50 dark:bg-zinc-950/60 block">
           <Image decoding="async"
             src={imageSrc}
             alt={name || "Product Image"}
@@ -362,7 +363,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
                 {/* Confirm Matrix Submission Action Deck */}
                 <div className="flex items-center justify-between gap-2 pt-4 border-t border-zinc-800/80 mt-4 bg-zinc-900 w-full">
                   <Link
-                    href={`/gamingecommerce/products/${product.id}`}
+                    href={getTenantProductPublicUrl('/gamingecommerce/products', product)}
                     className="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700/80 text-zinc-400 hover:text-white font-mono text-[11px] font-bold uppercase text-center tracking-wider transition-colors"
                   >
                     FULL SPECS

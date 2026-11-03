@@ -3,6 +3,7 @@ import { Metadata } from "next";
 import prisma from "@/server/db/prismadb";
 import AutoDetailsClient from "./AutoDetailsClient";
 import { SEOService } from "@/lib/seo";
+import { extractListingId } from "@/lib/ghuba-slug";
 
 export const revalidate = 60;
 
@@ -13,8 +14,9 @@ interface PageProps {
 // 1. Optimized SEO Metadata
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const resolved = (params as any) instanceof Promise ? await params : params;
+  const realId = extractListingId(resolved.id);
   const listing = await prisma.marketplaceListings.findUnique({
-    where: { id: resolved.id },
+    where: { id: realId },
     select: {
       id: true,
       name: true,
@@ -49,10 +51,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ListingPage({ params }: PageProps) {
   const resolved = (params as any) instanceof Promise ? await params : params;
+  const realId = extractListingId(resolved.id);
 
   // Fetch everything including nested location and subCategory
   const listing = await prisma.marketplaceListings.findUnique({
-    where: { id: resolved.id },
+    where: { id: realId },
   });
 
   if (!listing) return notFound();

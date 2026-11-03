@@ -3,6 +3,7 @@
 "use client";
 
 import React from "react";
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import Link from "next/link";
 import Image from "next/image";
 import { motion } from "framer-motion";
@@ -149,7 +150,7 @@ export default function FeaturedProductsSection({ products = [], storeSlug = "si
                   </div>
 
                   <Link
-                    href={`/${storeSlug}/products/${product.id}`}
+                    href={getTenantProductPublicUrl(`/${storeSlug}/products`, product)}
                     className="w-full flex items-center justify-center gap-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 py-3 font-semibold shadow hover:bg-indigo-600 dark:hover:bg-indigo-400 transition-all"
                   >
                     <ShoppingBagIcon className="w-5 h-5" /> View Product

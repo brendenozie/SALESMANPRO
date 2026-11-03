@@ -14,15 +14,19 @@ import { useStateContext } from '@/contexts/ContextProvider';
 import { useState } from 'react';
 import { StoreForm } from '@/types/typings';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import { extractListingId } from '@/lib/ghuba-slug';
 
 interface PageProps {
-  params: Promise<{ slug: string; productId: string }>;
+  params: Promise<{ slug: string; productId?: string; id?: string }>;
 }
 
 export const revalidate = 60;
 
 export default async function ProductPage({ params }: PageProps) {
-  const { slug, productId } = await params;
+  const resolved = await params;
+  const slug = resolved.slug;
+  const targetId = resolved.productId || resolved.id || '';
+  const realId = extractListingId(targetId);
   const { storeFormData } = useStoreContext();
 
   // Fetch store data for context
@@ -31,7 +35,7 @@ export default async function ProductPage({ params }: PageProps) {
 
   // Fetch product and related items
   const product = await prisma.marketplaceListings.findFirst({
-    where: { id: productId, company: { slug } },
+    where: { id: realId, company: { slug } },
     // include: { images: true },
   });
   if (!product) notFound();

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { CalendarDaysIcon, MapPinIcon, TicketIcon, ShareIcon } from '@heroicons/react/24/outline';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
@@ -53,7 +54,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
     <div className="group relative flex flex-col bg-white dark:bg-zinc-900 rounded-[2.5rem] border border-zinc-100 dark:border-zinc-800/80 shadow-sm hover:shadow-xl hover:border-zinc-200/60 dark:hover:border-zinc-700/50 p-4 transition-all duration-300">
       {/* Event Hero Media Container */}
       <div className="relative aspect-[16/10] w-full rounded-[1.8rem] overflow-hidden bg-zinc-100 dark:bg-zinc-800 mb-5">
-        <Link href={`/events/products/${event.id}`} className="block w-full h-full">
+        <Link href={getTenantProductPublicUrl('/events/products', event)} className="block w-full h-full">
           <Image decoding="async"
             src={displayImage}
             alt={event.name}
@@ -103,7 +104,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
         
         {/* Title and Rating Info */}
         <div className="space-y-1.5 mb-4">
-          <Link href={`/events/products/${event.id}`}>
+          <Link href={getTenantProductPublicUrl('/events/products', event)}>
             <h3 className="text-xl font-black text-zinc-950 dark:text-white tracking-tight leading-snug group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-2">
               {event.name}
             </h3>
@@ -136,7 +137,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
             </span>
           </div>
 
-          <Link href={`/events/products/${event.id}`} className="flex-1">
+          <Link href={getTenantProductPublicUrl('/events/products', event)} className="flex-1">
             <motion.button
               whileHover={{ scale: isSoldOut ? 1 : 1.02 }}
               whileTap={{ scale: isSoldOut ? 1 : 0.98 }}

@@ -1,6 +1,7 @@
 'use client';
 
 import { MinusIcon, PlusIcon, StarIcon, ShoppingBagIcon, TrashIcon, XMarkIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import React, { useMemo, useState } from 'react';
 import { MarketListingForm } from '@/types/typings';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -140,7 +141,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
       <div className="group bg-transparent relative flex flex-col h-full overflow-hidden">
         {/* Image Container */}
         <div className="relative aspect-[4/5] overflow-hidden bg-[#f3f3f3] rounded-sm mb-6">
-          <Link href={`/watchecommerce/products/${product.id}`}>
+          <Link href={getTenantProductPublicUrl('/watchecommerce/products', product)}>
             <Image decoding="async"
               src={imageSrc}
               alt={name}
@@ -240,7 +241,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
               </div>
             </div>
 
-            <Link href={`/watchecommerce/products/${product.id}`}>
+            <Link href={getTenantProductPublicUrl('/watchecommerce/products', product)}>
               <h4 className="text-lg font-serif italic text-gray-900 group-hover:text-[#c5a059] transition-colors line-clamp-1 px-2">
                 {name}
               </h4>

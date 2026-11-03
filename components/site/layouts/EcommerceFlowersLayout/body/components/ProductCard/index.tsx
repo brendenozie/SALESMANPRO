@@ -1,6 +1,7 @@
 'use client';
 
 import { MinusIcon, PlusIcon, ShoppingBagIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { VideoCameraIcon } from '@heroicons/react/24/solid';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MarketListingForm, VariantOptionItem } from '@/types/typings';
@@ -134,7 +135,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       >
         {/* Image Container */}
         <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-slate-50">
-          <Link href={`/flowersecommerce/products/${product.id}`} className="block h-full w-full">
+          <Link href={getTenantProductPublicUrl('/flowersecommerce/products', product)} className="block h-full w-full">
             <Image decoding="async"
               src={imageSrc}
               alt={product.name}
@@ -263,7 +264,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
 
         {/* Product Details Area */}
         <div className="mt-6 flex flex-col items-center text-center">
-          <Link href={`/flowersecommerce/products/${product.id}`}>
+          <Link href={getTenantProductPublicUrl('/flowersecommerce/products', product)}>
             <h4 className="text-lg font-serif italic text-slate-900 group-hover:text-rose-500 transition-colors duration-500">
               {product.name}
             </h4>

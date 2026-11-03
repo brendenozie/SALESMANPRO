@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -162,7 +163,7 @@ export default function ProductCard({ product }: { product: MarketListingForm })
         </div>
 
         <div className="relative aspect-square w-full overflow-hidden rounded-[1.5rem] bg-zinc-50 dark:bg-zinc-800/30 group">
-          <Link href={`/ecommerceshoes/products/${product.id}`} className="block w-full h-full">
+          <Link href={getTenantProductPublicUrl('/ecommerceshoes/products', product)} className="block w-full h-full">
             <Image
               src={resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl}
               alt={product.name}

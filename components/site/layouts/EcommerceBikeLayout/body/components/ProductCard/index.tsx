@@ -1,6 +1,7 @@
 'use client';
 
 import { MinusIcon, PlusIcon, BoltIcon, XMarkIcon, TrashIcon, AdjustmentsHorizontalIcon, VideoCameraIcon } from '@heroicons/react/24/outline';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import React, { useMemo, useState, useEffect } from 'react';
 import { MarketListingForm, VariantOptionItem } from '@/types/typings';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -174,7 +175,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
           <div className="absolute inset-0 opacity-[0.05] pointer-events-none" 
                style={{ backgroundImage: `radial-gradient(${primary} 1px, transparent 1px)`, backgroundSize: '24px 24px' }} />
           
-          <Link href={`/bikeecommerce/products/${product.id}`} className="block h-full w-full">
+          <Link href={getTenantProductPublicUrl('/bikeecommerce/products', product)} className="block h-full w-full">
             <Image decoding="async"
               src={imageSrc}
               alt={name}
@@ -222,7 +223,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
             </a>
           </div>
           
-          <Link href={`/bikeecommerce/products/${product.id}`}>
+          <Link href={getTenantProductPublicUrl('/bikeecommerce/products', product)}>
             <h4 className="text-xl font-black italic uppercase tracking-tighter text-gray-900 leading-tight mt-1 group-hover:underline decoration-2" style={{ textDecorationColor: primary }}>
               {name}
             </h4>

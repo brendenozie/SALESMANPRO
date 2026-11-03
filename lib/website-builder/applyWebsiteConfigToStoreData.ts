@@ -108,6 +108,8 @@ export function applyWebsiteConfigToStoreData(
   for (let idx = 0; idx < data.heroSlides.length; idx++) {
     const s = data.heroSlides[idx];
     const headline =
+      ov[`company-portfolio.home.hero.slide${idx}.headline`] ||
+      ov[`company-portfolio-light.home.hero.slide${idx}.headline`] ||
       ov[`ghuba.home.hero.slides.${idx}.headline`] ||
       ov[`home.hero-slider.slides.${idx}.headline`] ||
       ov[`slides.${idx}.headline`] ||
@@ -125,6 +127,8 @@ export function applyWebsiteConfigToStoreData(
     if (headline) s.headline = headline;
 
     const subline =
+      ov[`company-portfolio.home.hero.slide${idx}.subline`] ||
+      ov[`company-portfolio-light.home.hero.slide${idx}.subline`] ||
       ov[`ghuba.home.hero.slides.${idx}.subline`] ||
       ov[`home.hero-slider.slides.${idx}.subline`] ||
       ov[`home.hero-slider.slides.${idx}.badgeText`] ||
@@ -143,6 +147,8 @@ export function applyWebsiteConfigToStoreData(
     if (subline) s.subline = subline;
 
     const badgeText =
+      ov[`company-portfolio.home.hero.slide${idx}.badgeText`] ||
+      ov[`company-portfolio-light.home.hero.slide${idx}.badgeText`] ||
       ov[`ghuba.home.hero.slides.${idx}.badgeText`] ||
       ov[`home.hero-slider.slides.${idx}.badgeText`] ||
       ov[`slides.${idx}.badgeText`];
@@ -161,6 +167,8 @@ export function applyWebsiteConfigToStoreData(
     if (productImageUrl) s.productImageUrl = productImageUrl;
 
     const ctaText =
+      ov[`company-portfolio.home.hero.slide${idx}.ctaText`] ||
+      ov[`company-portfolio-light.home.hero.slide${idx}.ctaText`] ||
       ov[`ghuba.home.hero.slides.${idx}.ctaText`] ||
       ov[`home.hero-slider.slides.${idx}.ctaText`] ||
       ov[`slides.${idx}.ctaText`] ||
@@ -175,6 +183,8 @@ export function applyWebsiteConfigToStoreData(
     if (ctaText) s.ctaText = ctaText;
 
     const ctaLink =
+      ov[`company-portfolio.home.hero.slide${idx}.ctaLink`] ||
+      ov[`company-portfolio-light.home.hero.slide${idx}.ctaLink`] ||
       ov[`ghuba.home.hero.slides.${idx}.ctaLink`] ||
       ov[`home.hero-slider.slides.${idx}.ctaLink`] ||
       ov[`slides.${idx}.ctaLink`] ||
@@ -189,6 +199,8 @@ export function applyWebsiteConfigToStoreData(
     if (ctaLink) s.ctaLink = ctaLink;
 
     const imageUrl =
+      ov[`company-portfolio.home.hero.slide${idx}.imageUrl`] ||
+      ov[`company-portfolio-light.home.hero.slide${idx}.imageUrl`] ||
       ov[`ghuba.home.hero.slides.${idx}.imageUrl`] ||
       ov[`home.hero-slider.slides.${idx}.imageUrl`] ||
       ov[`slides.${idx}.imageUrl`] ||
@@ -277,15 +289,20 @@ export function applyWebsiteConfigToStoreData(
         if (!data.heroSlides || data.heroSlides.length === 0) {
           data.heroSlides = [{} as any];
         }
+        const isGenericTemplateSample =
+          c.headline === "Driving Sustainable Impact & Innovation" ||
+          c.headline === "Corporate Hero Banner" ||
+          c.subline === "Delivering world-class solutions across sectors.";
+
         data.heroSlides[0] = {
           ...data.heroSlides[0],
           id: data.heroSlides[0].id || 'slide-1',
-          headline: c.headline || c.title || data.heroSlides[0].headline,
-          subline: c.subline || c.eyebrow || c.description || data.heroSlides[0].subline,
-          ctaText: c.ctaText || c.primaryButtonText || data.heroSlides[0].ctaText || 'Shop Now',
+          headline: (!isGenericTemplateSample && (c.headline || c.title)) || data.heroSlides[0].headline || (data as any).tagline || data.name || 'Corporate Excellence',
+          subline: (!isGenericTemplateSample && (c.subline || c.eyebrow || c.description)) || data.heroSlides[0].subline || data.description || '',
+          ctaText: c.ctaText || c.primaryButtonText || data.heroSlides[0].ctaText || 'Review Portfolio',
           ctaLink: c.ctaLink || c.primaryButtonUrl || data.heroSlides[0].ctaLink || '/products',
-          imageUrl: c.imageUrl || data.heroSlides[0].imageUrl,
-          badgeText: c.badgeText || data.heroSlides[0].badgeText,
+          imageUrl: c.imageUrl || data.heroSlides[0].imageUrl || data.bannerUrl,
+          badgeText: c.badgeText || data.heroSlides[0].badgeText || data.name,
           productImageUrl: c.productImageUrl || data.heroSlides[0].productImageUrl || null,
           price: c.price || data.heroSlides[0].price || null,
         };

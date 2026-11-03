@@ -1,6 +1,7 @@
 'use client';
 
 import { MinusIcon, PlusIcon, StarIcon, ShoppingBagIcon, TrashIcon, XMarkIcon, VideoCameraIcon } from '@heroicons/react/24/solid';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import React, { useMemo, useState } from 'react';
 import { MarketListingForm, VariantOptionItem } from '@/types/typings';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -139,7 +140,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <div className="group relative flex flex-col bg-white rounded-2xl transition-all duration-500 hover:shadow-[0_20px_50px_rgba(0,0,0,0.08)] overflow-hidden border border-gray-100/50">
         {/* Image View Window Section */}
         <div className="relative h-80 w-full overflow-hidden bg-gray-50">
-          <Link href={`/cakeecommerce/products/${product.id}`} className="block h-full w-full">
+          <Link href={getTenantProductPublicUrl('/cakeecommerce/products', product)} className="block h-full w-full">
             <Image decoding="async"
               src={imageSrc}
               alt={name}
@@ -201,7 +202,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <div className="p-5 flex flex-col flex-grow">
           <div className="flex justify-between items-start mb-2">
             <div className="flex-1">
-              <Link href={`/cakeecommerce/products/${product.id}`}>
+              <Link href={getTenantProductPublicUrl('/cakeecommerce/products', product)}>
                 <h4 
                   style={{ '--hover-color': primary } as React.CSSProperties}
                   className="text-lg font-bold text-gray-900 tracking-tight line-clamp-1 group-hover:text-[var(--hover-color)] transition-colors"

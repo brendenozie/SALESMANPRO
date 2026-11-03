@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { MinusIcon, PlusIcon, StarIcon, ShoppingCartIcon, TrashIcon, XMarkIcon, AdjustmentsHorizontalIcon, VideoCameraIcon } from '@heroicons/react/24/solid';
 import { MarketListingForm } from '@/types/typings';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -123,7 +124,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
       >
         {/* Image Area */}
         <div className="relative aspect-[10/11] rounded-[2rem] overflow-hidden bg-slate-50">
-          <Link href={`/petsecommerce/products/${product.id}`}>
+          <Link href={getTenantProductPublicUrl('/petsecommerce/products', product)}>
             <Image decoding="async"
               src={resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl || 'https://via.placeholder.com/400'}
               alt={product.name}
@@ -175,7 +176,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
         {/* Content Area */}
         <div className="p-2 flex flex-col flex-grow">
           <div className="flex justify-between items-start mb-2">
-            <Link href={`/petsecommerce/products/${product.id}`}>
+            <Link href={getTenantProductPublicUrl('/petsecommerce/products', product)}>
               <h4 className="text-lg font-black text-slate-900 leading-tight line-clamp-2 hover:text-blue-500 transition-colors">
                 {product.name}
               </h4>

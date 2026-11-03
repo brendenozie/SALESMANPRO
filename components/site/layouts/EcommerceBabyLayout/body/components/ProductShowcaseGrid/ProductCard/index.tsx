@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   MinusIcon, 
@@ -187,7 +188,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, variant = 'grid' }) 
     <>
       <div className="relative flex flex-col bg-white dark:bg-zinc-900 rounded-[2.5rem] p-4 transition-all duration-500 group border border-transparent hover:border-zinc-100 dark:hover:border-zinc-800 hover:shadow-2xl">
         <div className="relative h-64 w-full rounded-[2rem] overflow-hidden bg-zinc-50 dark:bg-zinc-800/40">
-          <Link href={`/babyecommerce/products/${id}`} className="block h-full w-full">
+          <Link href={getTenantProductPublicUrl('/babyecommerce/products', { id, name: (typeof title !== 'undefined' ? title : '') || (typeof name !== 'undefined' ? name : '') })} className="block h-full w-full">
             <Image decoding="async" src={imageSrc} alt={name} fill className="object-cover transition-transform duration-700 group-hover:scale-108"
               {...(resolvedMedia.blurDataUrl ? { placeholder: "blur", blurDataURL: resolvedMedia.blurDataUrl } : {})}
             />
@@ -231,7 +232,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, variant = 'grid' }) 
             </button>
           </div>
 
-          <Link href={`/babyecommerce/products/${id}`}>
+          <Link href={getTenantProductPublicUrl('/babyecommerce/products', { id, name: (typeof title !== 'undefined' ? title : '') || (typeof name !== 'undefined' ? name : '') })}>
             <h4 className="text-base font-bold text-zinc-800 dark:text-zinc-100 line-clamp-1 group-hover:text-zinc-950 dark:group-hover:text-white transition-colors">
               {name}
             </h4>

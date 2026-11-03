@@ -2,16 +2,19 @@ import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import prisma from "@/server/db/prismadb";
 import TravelDestinationView from "./PropertyDetailsClient";
+import { extractListingId } from "@/lib/ghuba-slug";
 
 export const revalidate = 60;
 
 interface PageProps {
-  params: { id: string };
+  params: Promise<{ id: string }> | { id: string };
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const resolved = (params as any) instanceof Promise ? await params : params;
+  const realId = extractListingId(resolved.id);
   const listing = await prisma.marketplaceListings.findUnique({
-    where: { id: params.id },
+    where: { id: realId },
     select: { name: true, description: true, images: true },
   });
 
@@ -35,8 +38,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function ListingPage({ params }: PageProps) {
+  const resolved = (params as any) instanceof Promise ? await params : params;
+  const realId = extractListingId(resolved.id);
   const listing = await prisma.marketplaceListings.findUnique({
-    where: { id: params.id },
+    where: { id: realId },
   });
 
   if (!listing) return notFound();

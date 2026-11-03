@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -152,7 +153,7 @@ const ProductGridItem = ({
           className="relative block w-full overflow-hidden bg-zinc-50 dark:bg-zinc-950 transition-colors duration-500"
           style={{ height: isFeatured ? "360px" : "280px" }}
         >
-          <Link href={`/ecommerceshoes/products/${product.id}`} className="absolute inset-0 w-full h-full block">
+          <Link href={getTenantProductPublicUrl('/ecommerceshoes/products', product)} className="absolute inset-0 w-full h-full block">
             <Image
               src={imageSrc}
               alt={product.name}

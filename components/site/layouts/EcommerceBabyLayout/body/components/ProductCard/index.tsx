@@ -20,6 +20,7 @@ import Image from 'next/image';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import UniversalQuickBuyDrawer from "@/components/site/shared/UniversalQuickBuyDrawer";
 import { BoltIcon } from "@heroicons/react/24/solid";
+import { getTenantProductPublicUrl } from "@/lib/ghuba-slug";
 
 interface ProductCardProps {
   product: MarketListingForm;
@@ -160,7 +161,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <div className="relative flex flex-col bg-white dark:bg-zinc-900 rounded-[2.5rem] p-4 transition-all duration-500 group border border-transparent hover:border-slate-100 dark:hover:border-zinc-800 hover:shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] dark:hover:shadow-[0_32px_64px_-16px_rgba(0,0,0,0.4)]">
         {/* --- IMAGE CONTAINER --- */}
         <div className="relative h-64 w-full rounded-[2rem] overflow-hidden bg-[#F8FAFC] dark:bg-zinc-800/50">
-          <Link href={`/babyecommerce/products/${product.id}`} className="block h-full w-full">
+          <Link href={getTenantProductPublicUrl('/babyecommerce/products', product)} className="block h-full w-full">
             <Image decoding="async"
               src={imageSrc}
               alt={name}
@@ -231,7 +232,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             </button>
           </div>
 
-          <Link href={`/babyecommerce/products/${product.id}`}>
+          <Link href={getTenantProductPublicUrl('/babyecommerce/products', product)}>
             <h4 className="text-lg font-bold text-slate-800 dark:text-zinc-100 line-clamp-1 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
               {name}
             </h4>

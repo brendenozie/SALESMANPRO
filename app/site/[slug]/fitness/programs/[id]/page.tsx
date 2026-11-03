@@ -7,6 +7,7 @@ import prisma from '@/server/db/prismadb'; // server-only
 import { ProductDetail } from './ProductDetail'; // client component
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
 import { MarketListingForm } from '@/types/typings';
+import { extractListingId } from '@/lib/ghuba-slug';
 
 export const revalidate = 60;
 
@@ -28,8 +29,9 @@ export default async function ProductPage({ params }: PageProps) {
   // validate params quickly
   if (!slug || !id) notFound();
 
+  const realId = extractListingId(id);
   const product = await prisma.marketplaceListings.findFirst({
-    where: { id: id },
+    where: { id: realId },
     // include relations selectively if needed: images, variants, category
     include: {
       // images: true, // adjust to your schema

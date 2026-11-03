@@ -194,6 +194,31 @@ export function getListingPublicUrl(listing: {
 }
 
 /**
+ * Generates an obfuscated, tokenized public URL for tenant theme product/listing pages.
+ * Supports arbitrary base path prefixes (e.g. /ecommerce/products, /products, /agrovetecommerce/products).
+ * Example: getTenantProductPublicUrl('/ecommerce/products', product)
+ * -> /ecommerce/products/nike-air-max--4uo-aGf8Rq-ibbWdgFo
+ */
+export function getTenantProductPublicUrl(
+  basePrefix: string,
+  item: {
+    id: string;
+    name?: string | null;
+    title?: string | null;
+    make?: string | null;
+    model?: string | null;
+    [key: string]: any;
+  }
+): string {
+  if (!item || !item.id) return basePrefix;
+  const title = (item.make && item.model ? `${item.make} ${item.model}` : item.name || item.title) || "product";
+  const slug = slugifyTitle(title);
+  const token = encodeListingId(item.id);
+  const cleanPrefix = basePrefix.replace(/\/+$/, "");
+  return `${cleanPrefix}/${slug}--${token}`;
+}
+
+/**
  * Constructs the canonical, obfuscated public URL for a Ghuba reel feed view.
  * e.g. /ghuba/feed?item=nike-shoes--4uo-aGf8Rq-ibbWdgFo
  */

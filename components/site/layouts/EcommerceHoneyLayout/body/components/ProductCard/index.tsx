@@ -1,6 +1,7 @@
 'use client';
 
 import { MinusIcon, PlusIcon, StarIcon, ShoppingBagIcon, TrashIcon, XMarkIcon, VideoCameraIcon } from '@heroicons/react/24/solid';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import React, { useMemo, useState } from 'react';
 import { MarketListingForm } from '@/types/typings';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -145,7 +146,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       <div className="group bg-white rounded-[2rem] p-4 border border-stone-100 relative flex flex-col h-full overflow-hidden transition-all duration-500 hover:shadow-[0_20px_50px_rgba(62,39,35,0.05)]">
         {/* Image Container */}
         <div className="relative h-64 w-full rounded-[1.5rem] overflow-hidden bg-[#FAF9F6]">
-          <Link href={`/honeyecommerce/products/${product.id}`} className="block h-full w-full">
+          <Link href={getTenantProductPublicUrl('/honeyecommerce/products', product)} className="block h-full w-full">
             <Image decoding="async"
               src={imageSrc}
               alt={name}
@@ -224,7 +225,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
                 <WhatsAppIcon className="w-3 h-3" /> Order Via WhatsApp
               </a>
             </div>
-            <Link href={`/honeyecommerce/products/${product.id}`} className="block text-left">
+            <Link href={getTenantProductPublicUrl('/honeyecommerce/products', product)} className="block text-left">
               <h4 style={{ color: primaryColor }} className="text-lg font-bold leading-tight mt-1 group-hover:text-[#F3A852] transition-colors line-clamp-2">
                 {name}
               </h4>

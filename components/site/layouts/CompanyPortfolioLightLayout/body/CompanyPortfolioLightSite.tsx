@@ -38,7 +38,7 @@ export default function CompanyPortfolioSite({ pageData, companyId }: { pageData
   // const { data: eventsData } = useSWR(`${apiBaseUrl}/site/events?id=${companyId}`, fetcher);
 
   
-  const heroNode = <HeroSection heroSlides={pageData.heroSlides} themeSettings={pageData.themeSettings} name={pageData.name} />;
+  const heroNode = <HeroSection heroSlides={pageData.heroSlides} themeSettings={pageData.themeSettings} name={pageData.name} pagedata={pageData} />;
   const coreHighlightsNode = <CoreHighlightsSection pagedata={pageData} />;
   const servicesNode = <GreyServicesSection services={pageData.marketplaceListings} storeSlug='' />;
   const aboutSpotlightNode = <AboutUsSpotlight pagedata={pageData} />;

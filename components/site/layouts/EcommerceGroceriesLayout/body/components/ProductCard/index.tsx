@@ -1,6 +1,7 @@
 'use client';
 
 import { MinusIcon, PlusIcon, StarIcon, ShoppingCartIcon, ChatBubbleLeftRightIcon, XMarkIcon, VideoCameraIcon } from '@heroicons/react/24/solid';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MarketListingForm, VariantOptionItem } from '@/types/typings';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -173,7 +174,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
       >
         {/* Image Wrapper */}
         <div className="relative h-64 w-full p-4 overflow-hidden">
-          <Link href={`/groceriesecommerce/products/${product.id}`} className="block h-full w-full relative rounded-2xl overflow-hidden bg-gray-50">
+          <Link href={getTenantProductPublicUrl('/groceriesecommerce/products', product)} className="block h-full w-full relative rounded-2xl overflow-hidden bg-gray-50">
             <Image decoding="async"
               src={resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl || 'https://via.placeholder.com/300'}
               alt={product.name}
@@ -229,7 +230,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
               </span>
             </div>
             
-            <Link href={`/groceriesecommerce/products/${product.id}`}>
+            <Link href={getTenantProductPublicUrl('/groceriesecommerce/products', product)}>
               <h4 className="text-lg font-bold text-gray-900 line-clamp-1 group-hover:text-green-600 transition-colors">
                 {product.name}
               </h4>

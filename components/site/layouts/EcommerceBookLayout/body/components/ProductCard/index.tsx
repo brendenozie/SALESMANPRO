@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   MinusIcon, 
@@ -154,7 +155,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <div className="relative aspect-[3/4] w-full overflow-hidden bg-zinc-50 dark:bg-zinc-800/50 shadow-sm transition-transform duration-500 group-hover:-rotate-1 group-hover:scale-[1.02]">
           <div className="absolute left-0 top-0 bottom-0 w-1 bg-black/10 z-10" />
           
-          <Link href={`/bookecommerce/products/${product.id}`} className="block h-full w-full">
+          <Link href={getTenantProductPublicUrl('/bookecommerce/products', product)} className="block h-full w-full">
             <Image decoding="async"
               src={imageSrc}
               alt={name}
@@ -229,7 +230,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
             <span className="text-[10px] font-black uppercase tracking-[0.25em] mb-1" style={{ color: primary }}>
               Literary Works
             </span>
-            <Link href={`/bookecommerce/products/${product.id}`}>
+            <Link href={getTenantProductPublicUrl('/bookecommerce/products', product)}>
               <h4 
                 className="text-lg font-serif italic text-zinc-900 dark:text-white line-clamp-1 group-hover:underline underline-offset-4 transition-all"
                 style={{ '--decoration-color': primary } as React.CSSProperties}

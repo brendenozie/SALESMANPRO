@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -87,7 +88,7 @@ const AutomotiveCardComponent = ({ item }: { item: any }) => {
   };
 
   return (
-    <Link href={`/automotive/listings/${itemId}`} passHref legacyBehavior>
+    <Link href={getTenantProductPublicUrl('/automotive/listings', { id: itemId, name: (typeof title !== 'undefined' ? title : '') || (typeof make !== 'undefined' ? make : '') })} passHref legacyBehavior>
       <motion.a
         whileHover={{ y: -8 }}
         transition={{ duration: 0.3, ease: 'easeOut' }}

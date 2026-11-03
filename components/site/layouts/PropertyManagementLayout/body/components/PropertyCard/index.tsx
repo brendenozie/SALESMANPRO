@@ -1,4 +1,5 @@
 import React from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
@@ -39,7 +40,7 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
   const availableUnits = item.pricingTiers?.map((tier: any) => tier.name.replace(' Bedroom', ' BR').replace(' Blocks', '')) || [];
 
   return (
-    <Link key={key} href={`/propertymanagement/listings/${item._id?.$oid || item.id}`} passHref legacyBehavior>
+    <Link key={key} href={getTenantProductPublicUrl('/propertymanagement/listings', item)} passHref legacyBehavior>
       <motion.a
         className="group relative flex flex-col bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800
                    hover:shadow-xl hover:border-emerald-500/50 dark:hover:border-emerald-400/50 transition-all duration-300 ease-out cursor-pointer

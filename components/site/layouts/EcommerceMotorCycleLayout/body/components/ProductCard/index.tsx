@@ -1,6 +1,7 @@
 'use client';
 
 import { MinusIcon, PlusIcon, StarIcon, ShoppingBagIcon, XMarkIcon, CheckIcon } from '@heroicons/react/24/outline';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { CheckBadgeIcon, VideoCameraIcon } from '@heroicons/react/24/solid';
 import React, { useState, useEffect, useMemo } from 'react';
 import { MarketListingForm, VariantOptionItem } from '@/types/typings';
@@ -136,7 +137,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
       <div className="group bg-transparent">
         {/* Image Display Wrapper Frame */}
         <div className="relative aspect-[4/5] overflow-hidden bg-[#f9f9f9] dark:bg-stone-900 rounded-sm mb-6 border border-stone-100 dark:border-stone-800/50">
-          <Link href={`/motorcycleecommerce/products/${product.id}`}>
+          <Link href={getTenantProductPublicUrl('/motorcycleecommerce/products', product)}>
             <Image decoding="async"
               src={imageSrc}
               alt={name}
@@ -229,7 +230,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
               <span className="text-[9px] font-bold text-stone-400 uppercase tracking-widest border-l border-stone-200 dark:border-stone-800 pl-2">Premium Rating</span>
           </div>
           
-          <Link href={`/motorcycleecommerce/products/${product.id}`}>
+          <Link href={getTenantProductPublicUrl('/motorcycleecommerce/products', product)}>
             <h4 className="text-lg font-serif italic text-stone-900 dark:text-stone-100 group-hover:text-[#c5a059] transition-colors duration-500 line-clamp-1">
               {name}
             </h4>

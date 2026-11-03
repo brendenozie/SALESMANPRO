@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MarketListingForm, VariantOptionItem } from '@/types/typings';
 import { useStateContext } from '@/contexts/ContextProvider';
@@ -108,7 +109,7 @@ const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) => {
         {/* --- IMAGE CONTAINER FRAME --- */}
         <div className="relative aspect-[2/3] w-full overflow-hidden rounded-[2rem] bg-zinc-100 dark:bg-zinc-900 shadow-sm group-hover:shadow-2xl transition-all duration-700 ease-[0.16,1,0.3,1]">
           
-          <Link href={`/fashionecommerce/products/${id}`} className="block w-full h-full">
+          <Link href={getTenantProductPublicUrl('/fashionecommerce/products', { id, name: (typeof title !== 'undefined' ? title : '') || (typeof name !== 'undefined' ? name : '') })} className="block w-full h-full">
             <Image
               src={img}
               alt={name}
@@ -242,7 +243,7 @@ const ProductCard: React.FC<ProductCardProps> = React.memo(({ product }) => {
             </span>
           )}
           
-          <Link href={`/fashionecommerce/products/${id}`} className="max-w-[90%]">
+          <Link href={getTenantProductPublicUrl('/fashionecommerce/products', { id, name: (typeof title !== 'undefined' ? title : '') || (typeof name !== 'undefined' ? name : '') })} className="max-w-[90%]">
             <h3 className="text-xs font-bold text-zinc-900 dark:text-zinc-100 hover:opacity-60 transition-opacity mb-2.5 tracking-wide leading-tight uppercase truncate">
               {name}
             </h3>

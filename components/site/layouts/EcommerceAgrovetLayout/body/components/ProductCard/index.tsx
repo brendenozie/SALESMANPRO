@@ -11,6 +11,7 @@ import Image from 'next/image';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import UniversalQuickBuyDrawer from "@/components/site/shared/UniversalQuickBuyDrawer";
 import { BoltIcon } from "@heroicons/react/24/solid";
+import { getTenantProductPublicUrl } from "@/lib/ghuba-slug";
 
 interface ProductCardProps {
   product: MarketListingForm;
@@ -159,7 +160,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, index = 0 }) => {
       <div className="group relative flex flex-col">
         {/* Image Container Component Frame */}
         <div className="relative aspect-[4/5] w-full rounded-[2rem] overflow-hidden bg-slate-50 border border-slate-100 mb-6">
-          <Link href={`/agrovetecommerce/products/${product.id}`} className="block w-full h-full">
+          <Link href={getTenantProductPublicUrl('/agrovetecommerce/products', product)} className="block w-full h-full">
             <Image decoding="async"
               src={resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl || FALLBACK_IMAGE_URL}
               alt={product.name}

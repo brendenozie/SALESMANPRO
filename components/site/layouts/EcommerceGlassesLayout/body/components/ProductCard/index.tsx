@@ -1,6 +1,7 @@
 'use client';
 
 import { MinusIcon, PlusIcon, StarIcon, ShoppingBagIcon, XMarkIcon, TrashIcon, VideoCameraIcon } from '@heroicons/react/24/solid';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import React, { useMemo, useState } from 'react';
 import { MarketListingForm } from '@/types/typings';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -122,7 +123,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
       <motion.div className="group relative flex flex-col bg-white overflow-hidden transition-all duration-500">
         {/* 1. High-Fashion Image Wrapper */}
         <div className="relative aspect-[3/4] w-full overflow-hidden bg-[#F9F6F2]">
-          <Link href={`/glassesecommerce/products/${product.id}`} className="block h-full w-full">
+          <Link href={getTenantProductPublicUrl('/glassesecommerce/products', product)} className="block h-full w-full">
             <Image decoding="async"
               src={resolvedMedia.thumbnailUrl || resolvedMedia.primaryImageUrl || 'https://via.placeholder.com/600x800'}
               alt={name || 'Product Image'}
@@ -220,7 +221,7 @@ const ProductCard: React.FC<{ product: MarketListingForm }> = ({ product }) => {
         {/* 2. Product Info Section */}
         <div className="pt-5 pb-10 px-1">
           <div className="flex justify-between items-baseline mb-2">
-            <Link href={`/glassesecommerce/products/${product.id}`} className="flex-1 text-left">
+            <Link href={getTenantProductPublicUrl('/glassesecommerce/products', product)} className="flex-1 text-left">
               <h4 className="text-[14px] font-bold text-gray-900 uppercase tracking-tight group-hover:text-[#0D4C4F] transition-colors">
                 {name}
               </h4>

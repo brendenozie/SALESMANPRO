@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRightIcon, ArrowLeftIcon, GlobeAmericasIcon, PlayIcon } from "@heroicons/react/24/outline";
 import Image from 'next/image';
-import { HeroSlide } from '@/types/typings';
+import { HeroSlide, StoreForm } from '@/types/typings';
 import { EditableElement, useEditableContent } from '@/components/site/EditableElement';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
@@ -13,18 +13,73 @@ const loader = ({ src, width, quality }: { src: string; width: number; quality?:
 const autoAdvanceDelay = 6000;
 
 export interface HeroSliderProps {
-  heroSlides: HeroSlide[] | null;
-  themeSettings: any;
+  heroSlides?: HeroSlide[] | null;
+  themeSettings?: any;
   name?: string;
+  pagedata?: StoreForm;
 }
 
-export default function HeroSlider({ heroSlides, themeSettings, name }: HeroSliderProps) {
+export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }: HeroSliderProps) {
   const { isEditorMode, isPreviewMode } = useEditableContent();
-  // 1. Data Handling & Fallbacks
+  
+  // 1. Data Handling & Authentic DB Fallbacks
   const slides = useMemo(() => {
-    if (!heroSlides || heroSlides.length === 0) return [];
-    return heroSlides;
-  }, [heroSlides]);
+    // A. Check if explicit valid heroSlides exist in DB
+    const validSlides = (heroSlides || []).filter(
+      (s) => s && (s.imageUrl || s.headline || s.subline)
+    );
+    if (validSlides.length > 0) {
+      return validSlides.map((s) => ({
+        ...s,
+        imageUrl: s.imageUrl || pagedata?.bannerUrl || pagedata?.logoUrl || '/fallback-logistics.jpg',
+        headline: s.headline || pagedata?.tagline || pagedata?.name || name || 'Corporate Excellence',
+        subline: s.subline || pagedata?.description || 'Delivering high-value strategic solutions and verified execution.',
+        badgeText: s.badgeText || pagedata?.name || 'Corporate Profile',
+        ctaText: s.ctaText || 'Review Portfolio',
+        ctaLink: s.ctaLink || '#corporate-profile',
+      }));
+    }
+
+    // B. Check if heroConfig was provided via website builder published config
+    const heroCfg = (pagedata as any)?.heroConfig;
+    if (heroCfg && (heroCfg.headline || heroCfg.title || heroCfg.imageUrl || heroCfg.subline || heroCfg.description)) {
+      return [
+        {
+          id: 'hero-config-1',
+          imageUrl: heroCfg.imageUrl || pagedata?.bannerUrl || pagedata?.logoUrl || '/fallback-logistics.jpg',
+          headline: heroCfg.headline || heroCfg.title || pagedata?.tagline || pagedata?.name || name || 'Corporate Excellence',
+          subline: heroCfg.subline || heroCfg.description || pagedata?.description || 'Delivering high-value strategic solutions and verified execution.',
+          badgeText: heroCfg.badgeText || heroCfg.eyebrow || pagedata?.name || 'Corporate Profile',
+          ctaText: heroCfg.ctaText || heroCfg.primaryButtonText || 'Review Portfolio',
+          ctaLink: heroCfg.ctaLink || heroCfg.primaryButtonUrl || '#corporate-profile',
+          videoLink: heroCfg.videoLink || null,
+          type: 'image',
+          order: 0,
+        } as HeroSlide,
+      ];
+    }
+
+    // C. Synthesize from authentic company database fields
+    const companyName = pagedata?.name || name || 'Corporate Profile';
+    const companyHeadline = pagedata?.tagline || pagedata?.name || name || 'Corporate Excellence';
+    const companySubline = pagedata?.description || 'Delivering high-value strategic solutions and verified execution.';
+    const companyImage = pagedata?.bannerUrl || pagedata?.logoUrl || '/fallback-logistics.jpg';
+
+    return [
+      {
+        id: 'company-db-slide-1',
+        imageUrl: companyImage,
+        headline: companyHeadline,
+        subline: companySubline,
+        badgeText: companyName,
+        ctaText: 'Review Portfolio',
+        ctaLink: '#corporate-profile',
+        videoLink: (pagedata as any)?.videoUrl || null,
+        type: 'image',
+        order: 0,
+      } as HeroSlide,
+    ];
+  }, [heroSlides, pagedata, name]);
 
   const [current, setCurrent] = useState(0);
   const [direction, setDirection] = useState(0);
@@ -102,13 +157,24 @@ export default function HeroSlider({ heroSlides, themeSettings, name }: HeroSlid
           <div className="absolute inset-0 bg-gradient-to-r from-white via-white/80 via-30% to-transparent dark:from-zinc-950 dark:via-zinc-950/20 z-10 transition-colors duration-300" />
           <div className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-transparent dark:from-zinc-950 dark:via-transparent z-10 transition-colors duration-300" />
           
-          <Image decoding="async"
-            src={currentSlide.imageUrl || '/fallback-logistics.jpg'}
-            alt={name || "Trading Commodity Operations"}
-            fill
-            priority
-            className="object-cover object-right lg:object-center opacity-85 dark:opacity-90 brightness-105 dark:brightness-95 contrast-[1.02] transition-all duration-700"
-          />
+          <EditableElement
+            targetId={`company-portfolio-light.home.hero.slide${current}.imageUrl`}
+            componentKey="HeroSlider"
+            elementKey="imageUrl"
+            label={`Hero Slide #${current + 1} Image`}
+            type="image"
+            defaultValue={currentSlide.imageUrl || pagedata?.bannerUrl || '/fallback-logistics.jpg'}
+          >
+            {(resolvedImg) => (
+              <Image decoding="async"
+                src={resolvedImg || pagedata?.bannerUrl || '/fallback-logistics.jpg'}
+                alt={pagedata?.name || name || "Corporate Operations"}
+                fill
+                priority
+                className="object-cover object-right lg:object-center opacity-85 dark:opacity-90 brightness-105 dark:brightness-95 contrast-[1.02] transition-all duration-700"
+              />
+            )}
+          </EditableElement>
         </motion.div>
       </AnimatePresence>
 
@@ -139,7 +205,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name }: HeroSlid
                 elementKey="badgeText"
                 label={`Hero Slide #${current + 1} Badge`}
                 type="text"
-                defaultValue={currentSlide.badgeText || "Global Physical Execution"}
+                defaultValue={currentSlide.badgeText || pagedata?.name || "Corporate Profile"}
                 inline
               >
                 {(val) => (
@@ -157,7 +223,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name }: HeroSlid
               elementKey="headline"
               label={`Hero Slide #${current + 1} Headline`}
               type="textarea"
-              defaultValue={currentSlide.headline || ''}
+              defaultValue={currentSlide.headline || pagedata?.tagline || pagedata?.name || name || 'Corporate Excellence'}
               inline
             >
               {(val) => (
@@ -187,14 +253,26 @@ export default function HeroSlider({ heroSlides, themeSettings, name }: HeroSlid
             </EditableElement>
 
             {/* CONTEXT DESCRIPTION */}
-            <motion.p 
-              variants={fadeUp}
-              initial="initial"
-              animate="animate"
-              className="text-zinc-700 dark:text-zinc-300 text-base md:text-lg max-w-xl leading-relaxed font-light border-l border-zinc-300 dark:border-zinc-800 pl-6 text-justify transition-colors"
+            <EditableElement
+              targetId={`company-portfolio-light.home.hero.slide${current}.subline`}
+              componentKey="HeroSlider"
+              elementKey="subline"
+              label={`Hero Slide #${current + 1} Subline`}
+              type="textarea"
+              defaultValue={currentSlide.subline || pagedata?.description || 'Delivering high-value strategic solutions and verified execution.'}
+              inline
             >
-              {currentSlide.subline}
-            </motion.p>
+              {(val) => (
+                <motion.p 
+                  variants={fadeUp}
+                  initial="initial"
+                  animate="animate"
+                  className="text-zinc-700 dark:text-zinc-300 text-base md:text-lg max-w-xl leading-relaxed font-light border-l border-zinc-300 dark:border-zinc-800 pl-6 text-justify transition-colors"
+                >
+                  {val}
+                </motion.p>
+              )}
+            </EditableElement>
 
             {/* INSTITUTIONAL CTAs */}
             <motion.div 
@@ -213,7 +291,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name }: HeroSlid
                   elementKey="ctaText"
                   label={`Hero Slide #${current + 1} CTA Text`}
                   type="text"
-                  defaultValue={currentSlide.ctaText || "Review Infrastructure"}
+                  defaultValue={currentSlide.ctaText || "Review Portfolio"}
                   inline
                 >
                   {(val) => <span>{val}</span>}
@@ -267,7 +345,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name }: HeroSlid
 
       {/* STRUCTURAL ASSET ANCHOR */}
       <div className="absolute left-6 bottom-12 hidden lg:flex flex-col gap-6 text-zinc-400 dark:text-zinc-600 z-30">
-        <span className="vertical-text tracking-[0.3em] text-[9px] font-bold uppercase mb-2">{name || "Trading Limited"}</span>
+        <span className="vertical-text tracking-[0.3em] text-[9px] font-bold uppercase mb-2">{pagedata?.name || name || "Corporate Portfolio"}</span>
         <div className="w-[1px] h-16 bg-zinc-300 dark:bg-zinc-800 mx-auto" />
       </div>
 

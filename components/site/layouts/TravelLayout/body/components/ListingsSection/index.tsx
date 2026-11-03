@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
@@ -203,7 +204,7 @@ function ListingCard({ listing }: { listing: typeof defaultListings[0] }) {
             {listing.duration}
           </div>
 
-          <Link href={`/travel/listings/${listing.id}`} passHref>
+          <Link href={getTenantProductPublicUrl('/travel/listings', listing)} passHref>
             <span className="flex items-center text-sm font-bold text-gray-900 group-hover:text-indigo-600 transition-colors">
               View Trip
               <ArrowRightIcon className="h-4 w-4 ml-1 transform group-hover:translate-x-1 transition-transform duration-300" />

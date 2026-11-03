@@ -4,6 +4,7 @@ import { fetchWithCache, buildTenantCacheKey } from "@/lib/cache";
 import { SEOService } from "@/lib/seo";
 import type { Metadata } from "next";
 import { MarketListingForm, ListingMarketStatus } from "@/types/typings";
+import { extractListingId } from "@/lib/ghuba-slug";
 
 const normalizeImages = (images: any): string[] => {
   if (!images) return [];
@@ -78,16 +79,17 @@ export async function getTenantProductDetail(
 ): Promise<TenantProductDetailResult | null> {
   if (!slug || !id) return null;
 
+  const realId = extractListingId(id);
   const company = await findCompanyCached(slug, "lean");
   if (!company) return null;
 
   // 1. Fetch main product with strict tenant isolation and singleflight caching
-  const productKey = buildTenantCacheKey(company.id, "product_detail", { id });
+  const productKey = buildTenantCacheKey(company.id, "product_detail", { id: realId });
   const rawProduct = await fetchWithCache(
     productKey,
     () =>
       prisma.marketplaceListings.findFirst({
-        where: { id, companyId: company.id },
+        where: { id: realId, companyId: company.id },
         include: {
           productCategory: true,
         },
@@ -100,7 +102,7 @@ export async function getTenantProductDetail(
   // 2. Fetch related products from the same category with singleflight caching
   const relatedKey = buildTenantCacheKey(company.id, "related_products", {
     categoryId: rawProduct.productCategoryId || "none",
-    excludeId: id,
+    excludeId: realId,
   });
 
   const rawRelated = await fetchWithCache(
@@ -133,15 +135,16 @@ export async function getTenantProductMetadata(
 ): Promise<Metadata> {
   if (!slug || !id) return { title: "Product" };
 
+  const realId = extractListingId(id);
   const company = await findCompanyCached(slug, "lean");
   if (!company) return { title: "Store" };
 
-  const metaKey = buildTenantCacheKey(company.id, "product_meta", { id });
+  const metaKey = buildTenantCacheKey(company.id, "product_meta", { id: realId });
   const product = await fetchWithCache(
     metaKey,
     () =>
       prisma.marketplaceListings.findFirst({
-        where: { id, companyId: company.id },
+        where: { id: realId, companyId: company.id },
         select: {
           id: true,
           name: true,
