@@ -2,6 +2,7 @@ import React from "react";
 import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { cacheGet, cacheSet } from "@/lib/cache";
+import { extractListingId } from "@/lib/ghuba-slug";
 import BlogReaderClient from "./BlogReaderClient";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { cookies } from "next/headers";
@@ -25,11 +26,14 @@ async function getBlogRecord(slug: string, id: string) {
   } catch (e) {}
 
   // 2. Query storage tier
+  const realId = extractListingId(id);
   const blog = await prisma.blog.findFirst({
     where: { 
-      slug:id,
-      // companyId: baseCompany.id,
-      // status: "PUBLISHED" // Protect pipeline against drafting states
+      OR: [
+        { slug: id },
+        { slug: realId },
+        { id: realId },
+      ],
     },
     include: {
       seo: true,

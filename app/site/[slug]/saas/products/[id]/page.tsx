@@ -1,4 +1,5 @@
 import { getTenantProductDetail, getTenantProductMetadata } from '@/lib/tenant-product-service';
+import { extractListingId } from '@/lib/ghuba-slug';
 import type { Metadata } from 'next';
 // app/[slug]/products/[productId]/page.tsx
 import React from 'react';
@@ -18,17 +19,19 @@ export const revalidate = 60;
 
 export async function generateMetadata({ params }: any): Promise<Metadata> {
   const resolved = params instanceof Promise ? await params : params;
-  const targetId = resolved?.id || resolved?.productId;
+  const rawId = resolved?.id || resolved?.productId;
+  const targetId = rawId ? extractListingId(rawId) : rawId;
   return getTenantProductMetadata(resolved?.slug, targetId);
 }
 
 export default async function ProductPage({ params }: any) {
   const resolved = params instanceof Promise ? await params : params;
   const { slug } = resolved || {};
-  const targetId = resolved?.id || resolved?.productId;
+  const rawId = resolved?.id || resolved?.productId;
 
-  if (!slug || !targetId) notFound();
+  if (!slug || !rawId) notFound();
 
+  const targetId = extractListingId(rawId);
   const data = await getTenantProductDetail(slug, targetId);
   if (!data) notFound();
 

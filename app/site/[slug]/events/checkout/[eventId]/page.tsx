@@ -2,6 +2,7 @@ import { loadStore } from '@/lib/loadStore';
 import { getEnabledPaymentMethods } from '@/utils/payment-utils';
 import EventCheckoutClient from './EventCheckoutClient';
 import prisma from '@/server/db/prismadb';
+import { extractListingId } from '@/lib/ghuba-slug';
 
 interface PageProps {
   params: Promise<{ slug: string; eventId: string }>;
@@ -9,12 +10,13 @@ interface PageProps {
 
 export default async function EventCheckoutPage({ params }: PageProps) {
   const { slug, eventId } = await params;
+  const realEventId = extractListingId(eventId);
 
   const { raw } = await loadStore(slug);
   const paymentMethods = getEnabledPaymentMethods(raw.PaymentSettings);
 
   const event = await prisma.event.findUnique({
-    where: { id: eventId },
+    where: { id: realEventId },
     include: {
       tickets: {
         where: {

@@ -2,6 +2,7 @@ import React from "react";
 import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { cacheGet, cacheSet } from "@/lib/cache";
+import { extractListingId } from "@/lib/ghuba-slug";
 import PodcastEpisodeClient from "./PodcastEpisodeClient";
 
 interface PageProps {
@@ -18,8 +19,15 @@ async function getEpisodeRecord(id: string) {
   } catch (e) {}
 
   // 2. Fetch from core store
+  const realId = extractListingId(id);
   const episode = await prisma.podcast.findFirst({
-    where: { slug:id }
+    where: {
+      OR: [
+        { slug: id },
+        { slug: realId },
+        { id: realId },
+      ],
+    }
   });
 
   if (!episode) return null;

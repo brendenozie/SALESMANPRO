@@ -4,6 +4,7 @@ import React from "react";
 import { notFound } from "next/navigation";
 
 import prisma from "@/server/db/prismadb";
+import { extractListingId } from "@/lib/ghuba-slug";
 
 import FitnessWellnessView from "./FitnessWellnessView";
 
@@ -32,13 +33,15 @@ export default async function ProductPage({
     notFound();
   }
 
+  const realId = extractListingId(id);
+
   // =========================================
   // FETCH FITNESS PROGRAM / COURSE
   // =========================================
 
   const program = await prisma.course.findUnique({
     where: {
-      id: id,
+      id: realId,
     },
 
     include: {

@@ -6,6 +6,7 @@ import { StoreForm, IEvent } from '@/types/typings';
 import EventDetailClient from './EventDetailClient';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { fetchWithCache, buildTenantCacheKey } from '@/lib/cache';
+import { extractListingId } from '@/lib/ghuba-slug';
 import type { Metadata } from 'next';
 
 interface PageProps {
@@ -17,9 +18,10 @@ export const revalidate = 120;
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const resolved = params instanceof Promise ? await params : params;
   const { slug } = resolved || {};
-  const targetId = resolved?.id || resolved?.productId;
-  if (!slug || !targetId) return { title: 'Event' };
+  const rawId = resolved?.id || resolved?.productId;
+  if (!slug || !rawId) return { title: 'Event' };
 
+  const targetId = extractListingId(rawId);
   const company = await findCompanyCached(slug, 'lean');
   if (!company) return { title: 'Event' };
 
@@ -42,9 +44,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function EventDetailPage({ params }: PageProps) {
   const resolved = params instanceof Promise ? await params : params;
   const { slug } = resolved || {};
-  const targetId = resolved?.id || resolved?.productId;
+  const rawId = resolved?.id || resolved?.productId;
 
-  if (!slug || !targetId) notFound();
+  if (!slug || !rawId) notFound();
+
+  const targetId = extractListingId(rawId);
 
   // 1. Fetch company tenant instance
   const company = await findCompanyCached(slug, 'lean');
