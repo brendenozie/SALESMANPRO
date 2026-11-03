@@ -282,13 +282,14 @@ export function useProductTelemetry() {
       context: ProductTelemetryContext,
       details: { action: "image_change" | "zoom" | "lightbox"; imageIndex?: number; imageUrl?: string }
     ) => {
+      const r = resolveContext(context);
       tracker.track({
         eventType: "PRODUCT_GALLERY_INTERACTION",
-        marketplaceListingId: context.marketplaceListingId,
-        productId: context.productId,
-        companyId: context.companyId,
-        channel: context.channel,
-        sourceSection: context.sourceSection || "gallery",
+        marketplaceListingId: r.marketplaceListingId,
+        productId: r.productId,
+        companyId: r.companyId,
+        channel: r.channel,
+        sourceSection: r.sourceSection || "gallery",
         metadata: details,
       });
     },
@@ -303,13 +304,14 @@ export function useProductTelemetry() {
       context: ProductTelemetryContext,
       details: { quantity?: number; price?: number; selectedOptions?: any; error?: string }
     ) => {
+      const r = resolveContext(context);
       tracker.track({
         eventType: "PRODUCT_ADD_TO_CART_ATTEMPT",
-        marketplaceListingId: context.marketplaceListingId,
-        productId: context.productId,
-        companyId: context.companyId,
-        channel: context.channel,
-        sourceSection: context.sourceSection,
+        marketplaceListingId: r.marketplaceListingId,
+        productId: r.productId,
+        companyId: r.companyId,
+        channel: r.channel,
+        sourceSection: r.sourceSection,
         metadata: details,
       });
     },
@@ -324,13 +326,14 @@ export function useProductTelemetry() {
       context: ProductTelemetryContext,
       details: { previousQuantity: number; newQuantity: number; action: "increase" | "decrease" }
     ) => {
+      const r = resolveContext(context);
       tracker.track({
         eventType: "CART_QUANTITY_CHANGE",
-        marketplaceListingId: context.marketplaceListingId,
-        productId: context.productId,
-        companyId: context.companyId,
-        channel: context.channel,
-        sourceSection: context.sourceSection || "cart",
+        marketplaceListingId: r.marketplaceListingId,
+        productId: r.productId,
+        companyId: r.companyId,
+        channel: r.channel,
+        sourceSection: r.sourceSection || "cart",
         metadata: details,
       });
     },
@@ -342,13 +345,14 @@ export function useProductTelemetry() {
    */
   const trackCartRemoval = useCallback(
     (context: ProductTelemetryContext, details?: Record<string, any>) => {
+      const r = resolveContext(context);
       tracker.track({
         eventType: "PRODUCT_REMOVE_FROM_CART",
-        marketplaceListingId: context.marketplaceListingId,
-        productId: context.productId,
-        companyId: context.companyId,
-        channel: context.channel,
-        sourceSection: context.sourceSection || "cart",
+        marketplaceListingId: r.marketplaceListingId,
+        productId: r.productId,
+        companyId: r.companyId,
+        channel: r.channel,
+        sourceSection: r.sourceSection || "cart",
         metadata: details,
       });
     },
@@ -363,13 +367,14 @@ export function useProductTelemetry() {
       context: ProductTelemetryContext,
       details?: { orderTotal?: number; itemCount?: number; cartItems?: any[] }
     ) => {
+      const r = resolveContext(context);
       tracker.track({
         eventType: "CHECKOUT_STARTED",
-        marketplaceListingId: context.marketplaceListingId,
-        productId: context.productId,
-        companyId: context.companyId,
-        channel: context.channel,
-        sourceSection: context.sourceSection || "checkout",
+        marketplaceListingId: r.marketplaceListingId,
+        productId: r.productId,
+        companyId: r.companyId,
+        channel: r.channel,
+        sourceSection: r.sourceSection || "checkout",
         metadata: details,
       });
     },
@@ -381,13 +386,14 @@ export function useProductTelemetry() {
    */
   const trackWishlistToggle = useCallback(
     (context: ProductTelemetryContext, isAdded: boolean) => {
+      const r = resolveContext(context);
       tracker.track({
         eventType: isAdded ? "PRODUCT_WISHLIST_ADD" : "PRODUCT_WISHLIST_REMOVE",
-        marketplaceListingId: context.marketplaceListingId,
-        productId: context.productId,
-        companyId: context.companyId,
-        channel: context.channel,
-        sourceSection: context.sourceSection || "wishlist",
+        marketplaceListingId: r.marketplaceListingId,
+        productId: r.productId,
+        companyId: r.companyId,
+        channel: r.channel,
+        sourceSection: r.sourceSection || "wishlist",
       });
     },
     []
@@ -398,12 +404,13 @@ export function useProductTelemetry() {
    */
   const trackDescriptionExpand = useCallback(
     (context: ProductTelemetryContext) => {
+      const r = resolveContext(context);
       tracker.track({
         eventType: "PRODUCT_DESCRIPTION_EXPAND",
-        marketplaceListingId: context.marketplaceListingId,
-        productId: context.productId,
-        companyId: context.companyId,
-        channel: context.channel,
+        marketplaceListingId: r.marketplaceListingId,
+        productId: r.productId,
+        companyId: r.companyId,
+        channel: r.channel,
         sourceSection: "product_description",
       });
     },
