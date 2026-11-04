@@ -628,21 +628,21 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
           by: ["listingId"],
           where: { listingId: { in: listingIds } },
           _count: { _all: true },
-        })
+        }).catch(() => [])
       : Promise.resolve([]),
     listingIds.length > 0 && (prisma as any).marketplaceListingComment?.groupBy
       ? (prisma as any).marketplaceListingComment.groupBy({
           by: ["listingId"],
           where: { listingId: { in: listingIds }, status: "VISIBLE" },
           _count: { _all: true },
-        })
+        }).catch(() => [])
       : Promise.resolve([]),
     listingIds.length > 0
       ? prisma.wishlistItem.groupBy({
           by: ["marketplaceListingId"],
           where: { marketplaceListingId: { in: listingIds } },
           _count: { _all: true },
-        })
+        }).catch(() => [])
       : Promise.resolve([]),
   ]);
 
@@ -961,12 +961,12 @@ export async function getGhubaFeed(options: GetFeedOptions = {}): Promise<GhubaF
         ? (prisma as any).marketplaceListingLike.findMany({
             where: { userId, listingId: { in: listingIds } },
             select: { listingId: true },
-          })
+          }).catch(() => [])
         : Promise.resolve([]),
       prisma.wishlistItem.findMany({
         where: { marketplaceListingId: { in: listingIds }, wishlist: { userId } },
         select: { marketplaceListingId: true },
-      }),
+      }).catch(() => []),
     ]);
 
     const userLikedSet = new Set((userLikes as any[]).map((l: any) => l.listingId));

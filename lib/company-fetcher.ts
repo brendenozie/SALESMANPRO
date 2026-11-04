@@ -83,6 +83,8 @@ async function findCompanyFn(cleanIdentifier: string, strategy: FetchStrategy) {
   const strippedWww = cleanIdentifier.replace(/^www\./i, "");
   const withWww = `www.${strippedWww}`;
 
+  const isAutoStoreIntent = cleanIdentifier === "automotive-store" || cleanIdentifier.startsWith("automotive-store.");
+
   // Single unified database query instead of sequential roundtrips
   const company = await prisma.company.findFirst({
     where: {
@@ -94,6 +96,7 @@ async function findCompanyFn(cleanIdentifier: string, strategy: FetchStrategy) {
         { domain: withWww },
         { domain: `https://${strippedWww}` },
         { domain: `https://${withWww}` },
+        ...(isAutoStoreIntent ? [{ slug: "automotive" }] : []),
         ...(isObjectId ? [{ id: cleanIdentifier }] : []),
       ],
     },
@@ -108,6 +111,14 @@ async function findCompanyFn(cleanIdentifier: string, strategy: FetchStrategy) {
 
   return {
     ...company,
+    category: isAutoStoreIntent ? "ecommerce" : company.category,
+    variant: isAutoStoreIntent ? "accessories" : company.variant,
+    website: isAutoStoreIntent
+      ? {
+          ...((company as any).website || {}),
+          templateKey: "ecommerce-accessories@v1",
+        }
+      : (company as any).website,
     subscription: latestSubscription
       ? {
           isActive:

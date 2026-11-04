@@ -123,7 +123,17 @@ export default async function ProductListPage({ params, searchParams }: PageProp
   // Build DB filters
   const where: any = { companyId: company.id };
   if (search) where.name = { contains: search, mode: "insensitive" };
-  if (categoryId) where.productCategoryId = categoryId;
+  if (categoryId) {
+    if (/^[0-9a-fA-F]{24}$/.test(categoryId)) {
+      where.productCategoryId = categoryId;
+    } else {
+      where.OR = [
+        { category: { equals: categoryId, mode: "insensitive" } },
+        { subCategoryName: { equals: categoryId, mode: "insensitive" } },
+        { productCategory: { is: { OR: [{ slug: categoryId }, { name: { equals: categoryId, mode: "insensitive" } }] } } },
+      ];
+    }
+  }
   if (minPrice || maxPrice) where.finalPrice = { gte: minPrice, lte: maxPrice };
 
   // Sorting

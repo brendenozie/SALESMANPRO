@@ -237,20 +237,30 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
                   exit="exit"
                   className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl xl:text-8xl font-extrabold text-zinc-100 leading-[1.1] tracking-tight uppercase max-w-4xl"
                 >
-                  {val?.split('\n').map((line: string, i: number) => (
-                    <React.Fragment key={i}>
-                      {line.includes('$') ? (
-                        <>
-                          <span className="text-zinc-500 font-light italic normal-case tracking-normal block sm:inline">
-                            {line.split('$')[1]}
-                          </span>
-                        </>
-                      ) : (
-                        line
-                      )}
-                      <br className="hidden sm:inline" />
-                    </React.Fragment>
-                  ))}
+                  {val?.split('\n').map((line: string, i: number) => {
+                    if (!line) return null;
+                    if (line.includes('$')) {
+                      const parts = line.split('$');
+                      return (
+                        <React.Fragment key={i}>
+                          {parts[0]}
+                          {parts[1] && (
+                            <span className="text-zinc-500 font-light italic normal-case tracking-normal inline">
+                              {parts[1]}
+                            </span>
+                          )}
+                          {parts.slice(2).join('$')}
+                          <br className="hidden sm:inline" />
+                        </React.Fragment>
+                      );
+                    }
+                    return (
+                      <React.Fragment key={i}>
+                        {line}
+                        <br className="hidden sm:inline" />
+                      </React.Fragment>
+                    );
+                  })}
                 </motion.h1>
               )}
             </EditableElement>

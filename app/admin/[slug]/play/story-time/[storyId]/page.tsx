@@ -70,6 +70,8 @@ export default function StoryViewPage() {
   const [currentPageIndex, setCurrentPageIndex] = useState(0);
   const [isReadingAloud, setIsReadingAloud] = useState(false);
   const [completedSaved, setCompletedSaved] = useState(false);
+  const [isCertificateOpen, setIsCertificateOpen] = useState(false);
+  const [certificateData, setCertificateData] = useState<CertificateData | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   // Fetch story data based on storyId
@@ -153,6 +155,18 @@ export default function StoryViewPage() {
     if (currentStoryData?.pages?.length && currentPageIndex === currentStoryData.pages.length - 1 && !completedSaved) {
       setCompletedSaved(true);
       addEarnedStars(slug, 2);
+      setCertificateData({
+        studentName: "Super Star Reader",
+        activityTitle: currentStoryData.title || "Story Time Adventure",
+        category: "Reading & Phonics",
+        schoolName: slug ? slug.replace(/-/g, ' ').toUpperCase() : "Online Academy",
+        starsEarned: 2,
+        date: new Date().toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "long",
+          year: "numeric",
+        }),
+      });
       fetch('/api/admin/activity-attempts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -290,13 +304,22 @@ export default function StoryViewPage() {
             <p className="text-sm font-bold text-green-800 mb-4">
               Golden Stars have been added to your Star Jar!
             </p>
-            <Link
-              href={`/admin/${slug}/play/story-time`}
-              onClick={() => addEarnedStars(slug, 2)}
-              className="px-8 py-4 bg-green-500 text-white rounded-full shadow-lg hover:bg-green-600 transition-colors text-2xl font-bold inline-block transform hover:scale-105 active:scale-95"
-            >
-              Read Another Story!
-            </Link>
+            <div className="flex flex-wrap items-center justify-center gap-4">
+              <button
+                type="button"
+                onClick={() => setIsCertificateOpen(true)}
+                className="px-8 py-4 bg-yellow-500 text-white rounded-full shadow-lg hover:bg-yellow-600 transition-colors text-2xl font-bold inline-block transform hover:scale-105 active:scale-95"
+              >
+                🏅 View Certificate!
+              </button>
+              <Link
+                href={`/admin/${slug}/play/story-time`}
+                onClick={() => addEarnedStars(slug, 2)}
+                className="px-8 py-4 bg-green-500 text-white rounded-full shadow-lg hover:bg-green-600 transition-colors text-2xl font-bold inline-block transform hover:scale-105 active:scale-95"
+              >
+                Read Another Story!
+              </Link>
+            </div>
           </div>
         )}
       </div>

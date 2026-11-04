@@ -8,10 +8,12 @@ import { fetchWithCache, buildTenantCacheKey } from '@/lib/cache';
 export const revalidate = 60;
 
 export default async function ProductListPage({ params, searchParams }: {
-  params: { slug: string };
-  searchParams: { [key: string]: string | undefined };
+  params: Promise<{ slug: string }> | { slug: string };
+  searchParams: Promise<{ [key: string]: string | undefined }> | { [key: string]: string | undefined };
 }) {
-  const { slug } = params;
+  const resolvedParams = await params;
+  const resolvedSearchParams = await searchParams;
+  const { slug } = resolvedParams;
   const company = await findCompanyCached(slug, "lean");
 
   if (!company) notFound();
@@ -20,7 +22,7 @@ export default async function ProductListPage({ params, searchParams }: {
 
   // get categories + initial products
   const pageSize = 12;
-  const page = parseInt(searchParams.page || "1", 10);
+  const page = parseInt(resolvedSearchParams.page || "1", 10);
 
   const cacheKey = buildTenantCacheKey(companyId, "products_page", { page, pageSize });
 

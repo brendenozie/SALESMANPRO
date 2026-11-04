@@ -254,16 +254,20 @@ export function extractListingId(param: string): string {
 
   // 2. Double-hyphen delimiter format: slug--token
   if (raw.includes("--")) {
+    // A token may itself contain '--' if two consecutive '+' characters were replaced with '-' in base64url.
+    // Try candidate tokens starting from the first '--', as well as from intermediate '--' and last '--'.
+    const firstIdx = raw.indexOf("--");
+    const candidateFromFirst = raw.slice(firstIdx + 2);
+    const decodedFromFirst = decodeListingId(candidateFromFirst);
+    if (decodedFromFirst) return decodedFromFirst;
+    if (/^[0-9a-fA-F]{24}$/.test(candidateFromFirst)) return candidateFromFirst;
+
     const parts = raw.split("--");
-    const candidate = parts[parts.length - 1];
-
-    // Try decoding candidate as token
-    const decoded = decodeListingId(candidate);
-    if (decoded) return decoded;
-
-    // Check if candidate is raw 24-hex ObjectId
-    if (/^[0-9a-fA-F]{24}$/.test(candidate)) {
-      return candidate;
+    for (let i = parts.length - 1; i >= 1; i--) {
+      const candidate = parts.slice(i).join("--");
+      const decoded = decodeListingId(candidate);
+      if (decoded) return decoded;
+      if (/^[0-9a-fA-F]{24}$/.test(candidate)) return candidate;
     }
   }
 

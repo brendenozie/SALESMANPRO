@@ -6,6 +6,8 @@ import { MarketListingForm, VariantOptionItem } from '@/types/typings';
 import { useStateContext } from '@/contexts/ContextProvider';
 import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
+import Link from 'next/link';
+import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import { VideoCameraIcon } from '@heroicons/react/24/solid';
 import {
@@ -122,6 +124,10 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
   );
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${customMessage}`;
 
+  const productHref = useMemo(() => {
+    return getTenantProductPublicUrl('/restaurent/products', dish);
+  }, [dish]);
+
   const handleActionDispatch = () => {
     if (hasOptions) {
       setIsModalOpen(true);
@@ -197,7 +203,7 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
           {/* View Recipe Portal Overlay Trigger */}
           <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-center justify-center gap-4 z-20">
             <button 
-              onClick={() => window.open(`/restaurent/products/${dish.id}`, '_blank')}
+              onClick={() => window.open(productHref, '_blank')}
               className="w-12 h-12 bg-white rounded-full flex items-center justify-center text-zinc-900 shadow-2xl hover:bg-orange-500 hover:text-white transition-all"
               title="View Recipe Details"
             >
@@ -209,9 +215,11 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
         {/* Content Details Deck */}
         <div className="px-2 pb-2 flex-grow flex flex-col">
           <div className="flex justify-between items-start mb-2">
-            <h3 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tighter leading-[1.1] h-14 overflow-hidden group-hover:text-orange-600 transition-colors">
-              {dish.name}
-            </h3>
+            <Link href={productHref} className="block group-hover:text-orange-600 transition-colors">
+              <h3 className="text-2xl font-black text-zinc-900 dark:text-white tracking-tighter leading-[1.1] h-14 overflow-hidden">
+                {dish.name}
+              </h3>
+            </Link>
             <div className="flex items-center gap-1 bg-amber-500 text-white px-2 py-1 rounded-full shadow-md">
               <StarIcon className="w-3 h-3 fill-current" />
               <span className="text-[10px] font-black">4.9</span>

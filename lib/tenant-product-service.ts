@@ -80,6 +80,8 @@ export async function getTenantProductDetail(
   if (!slug || !id) return null;
 
   const realId = extractListingId(id);
+  if (!realId || !/^[0-9a-fA-F]{24}$/.test(realId)) return null;
+
   const company = await findCompanyCached(slug, "lean");
   if (!company) return null;
 
@@ -138,6 +140,10 @@ export async function getTenantProductMetadata(
   const realId = extractListingId(id);
   const company = await findCompanyCached(slug, "lean");
   if (!company) return { title: "Store" };
+
+  if (!realId || !/^[0-9a-fA-F]{24}$/.test(realId)) {
+    return { title: `Product | ${company.name}` };
+  }
 
   const metaKey = buildTenantCacheKey(company.id, "product_meta", { id: realId });
   const product = await fetchWithCache(
@@ -216,7 +222,17 @@ export async function getTenantProductList(
 
   const where: any = { companyId: company.id };
   if (search) where.name = { contains: search, mode: "insensitive" };
-  if (categoryId) where.productCategoryId = categoryId;
+  if (categoryId) {
+    if (/^[0-9a-fA-F]{24}$/.test(categoryId)) {
+      where.productCategoryId = categoryId;
+    } else {
+      where.OR = [
+        { category: { equals: categoryId, mode: "insensitive" } },
+        { subCategoryName: { equals: categoryId, mode: "insensitive" } },
+        { productCategory: { is: { OR: [{ slug: categoryId }, { name: { equals: categoryId, mode: "insensitive" } }] } } },
+      ];
+    }
+  }
   if (minPrice !== undefined || maxPrice !== undefined) {
     where.finalPrice = {};
     if (minPrice !== undefined) where.finalPrice.gte = minPrice;

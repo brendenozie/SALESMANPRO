@@ -36,13 +36,25 @@ export default function QuickViewModal({ isOpen, onClose, product, primaryColor 
 
   // Group unified variant array by their categories
   const groupedVariants = useMemo(() => {
-    const options = (product.option || []) as any[];
+    let options: any[] = [];
+    if (Array.isArray(product?.option)) {
+      options = product.option;
+    } else if (typeof product?.option === 'string') {
+      try {
+        const parsed = JSON.parse(product.option);
+        if (Array.isArray(parsed)) options = parsed;
+      } catch {
+        options = [];
+      }
+    }
     return options.reduce((acc, item) => {
-      if (!acc[item.category]) acc[item.category] = [];
-      acc[item.category].push(item);
+      if (!item || typeof item !== 'object') return acc;
+      const cat = item.category || 'Option';
+      if (!acc[cat]) acc[cat] = [];
+      acc[cat].push(item);
       return acc;
     }, {} as Record<string, any[]>);
-  }, [product.option]);
+  }, [product?.option]);
 
   // Pre-select first variant option of each category automatically on mount
   useEffect(() => {
@@ -57,7 +69,8 @@ export default function QuickViewModal({ isOpen, onClose, product, primaryColor 
 
   // Track all configured lines matching this specific product root ID inside the global shopping cart
   const stagedProductLinesInCart = useMemo(() => {
-    return cart.filter((item: any) => item.id === product.id);
+    if (!Array.isArray(cart)) return [];
+    return cart.filter((item: any) => item?.id === product?.id);
   }, [cart, product.id]);
 
   // Check the quantity of the currently active combination chosen in the chip matrix

@@ -206,7 +206,9 @@ export default async function RootLayout({
             <Suspense fallback={null}>
               <NavigationProgressBar />
             </Suspense>
-            <TokenSignIn />
+            <Suspense fallback={null}>
+              <TokenSignIn />
+            </Suspense>
             {isGhubaDomain && <GhubaMarketplaceInstallBanner />}
             <main>{children}</main>
           </Providers>

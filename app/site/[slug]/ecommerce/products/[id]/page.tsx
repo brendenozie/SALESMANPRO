@@ -31,6 +31,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const company = await findCompanyCached(slug, "lean");
   if (!company) return { title: "Store" };
 
+  if (!realId || !/^[0-9a-fA-F]{24}$/.test(realId)) {
+    return { title: company?.name || "Product" };
+  }
+
   const product = await prisma.marketplaceListings.findFirst({
     where: { id: realId, companyId: company.id },
     select: {
@@ -83,6 +87,7 @@ export default async function ProductPage({ params }: PageProps) {
   if (!slug || !id) notFound();
 
   const realId = extractListingId(id);
+  if (!realId || !/^[0-9a-fA-F]{24}$/.test(realId)) notFound();
 
   // Resolve tenant first to ensure strict tenant isolation
   const company = await findCompanyCached(slug, "lean");
@@ -112,16 +117,20 @@ export default async function ProductPage({ params }: PageProps) {
 
   const related = await fetchWithCache(
     relatedKey,
-    () =>
-      prisma.marketplaceListings.findMany({
-        where: {
-          companyId: company.id,
-          productCategoryId: product.productCategoryId,
-          NOT: { id: product.id },
-        },
+    () => {
+      const relWhere: any = {
+        companyId: company.id,
+        NOT: { id: product.id },
+      };
+      if (product.productCategoryId && /^[0-9a-fA-F]{24}$/.test(product.productCategoryId)) {
+        relWhere.productCategoryId = product.productCategoryId;
+      }
+      return prisma.marketplaceListings.findMany({
+        where: relWhere,
         take: 8,
         include: { productCategory: true },
-      }),
+      });
+    },
     300
   );
 
