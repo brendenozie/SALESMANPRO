@@ -16,6 +16,7 @@ import {
   addPageNumbersAndFooters,
   drawBadge,
   drawInfoCard,
+  drawSignatureBlock,
   drawBrandedHeader,
   drawQrCode,
   resolveImageBase64,
@@ -232,50 +233,51 @@ export async function renderQuotationMinimal(data: QuotationDocumentData): Promi
     generateQrCodeDataUrl(`https://salesmanpro.store/verify/quote/${data.quotationNumber}`),
   ]);
 
-  // Top Dark Banner
-  doc.setFillColor(15, 23, 42);
-  doc.rect(0, 0, pageWidth, 40, "F");
-
-  doc.setFillColor(...accentColor);
-  doc.rect(0, 40, pageWidth, 2, "F");
-
-  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 14, 10, 38, 16);
+  // Clean Executive Letterhead (Pure White Background, Strict Grayscale/Brand Accents)
+  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 14, 12, 38, 16);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.setTextColor(255, 255, 255);
+  doc.setTextColor(15, 23, 42);
   doc.text(data.company.name, logoEndX + 2, 19);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  doc.setTextColor(148, 163, 184);
+  doc.setTextColor(100, 116, 139);
   doc.text([data.company.address, data.company.contactPhone].filter(Boolean).join("  •  "), logoEndX + 2, 25);
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
-  doc.setTextColor(...accentColor);
-  doc.text("ESTIMATE", pageWidth - 14, 19, { align: "right" });
+  doc.setFontSize(20);
+  doc.setTextColor(15, 23, 42);
+  doc.text("COMMERCIAL ESTIMATE", pageWidth - 14, 19, { align: "right" });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text(data.quotationNumber, pageWidth - 14, 26, { align: "right" });
+  doc.setTextColor(100, 116, 139);
+  doc.text(data.quotationNumber, pageWidth - 14, 25, { align: "right" });
+
+  // Subtle Hairline Divider
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.6);
+  doc.line(14, 32, pageWidth - 14, 32);
 
   // Expiry Alert Strip
-  doc.setFillColor(241, 245, 249);
-  doc.roundedRect(14, 46, pageWidth - 28, 14, 2, 2, "F");
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(14, 36, pageWidth - 28, 14, 1.5, 1.5, "FD");
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
   doc.setTextColor(15, 23, 42);
-  doc.text(`PROPOSAL FOR: ${data.customer.name}`, 20, 52.5);
+  doc.text(`PROPOSAL FOR: ${data.customer.name}`, 20, 42.5);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Issued: ${formatDate(data.issueDate)}  |  Valid Until: ${formatDate(data.expiryDate)}`, 20, 57);
+  doc.text(`Issued: ${formatDate(data.issueDate)}  |  Valid Until: ${formatDate(data.expiryDate)}`, 20, 47);
 
-  drawBadge(doc, data.status, pageWidth - 32, 53, data.status === "ACCEPTED" ? "SUCCESS" : "INFO");
+  drawBadge(doc, data.status, pageWidth - 32, 43, data.status === "ACCEPTED" ? "SUCCESS" : "INFO");
 
   // Items
   const tableRows = data.items.map((it) => [
@@ -287,7 +289,7 @@ export async function renderQuotationMinimal(data: QuotationDocumentData): Promi
   ]);
 
   callAutoTable(doc, {
-    startY: 65,
+    startY: 55,
     head: [["Deliverable / Scope", "Qty", "Unit Rate", "Disc", "Subtotal"]],
     body: tableRows,
     theme: "plain",
@@ -488,11 +490,15 @@ export async function renderQuotationExecutive(data: QuotationDocumentData): Pro
 
 /**
  * 4. B2B Commercial Proposal (Template 4)
+ * Executive B2B project deliverables proposal with clean white letterhead,
+ * dual client dossier, milestone deliverables matrix, detailed financial summary,
+ * terms & scope breakdown, and formal client sign-off.
  */
 export async function renderQuotationProposal(data: QuotationDocumentData): Promise<jsPDF> {
   const doc = new jsPDF({ format: "a4", unit: "mm" });
   const pageWidth = doc.internal.pageSize.getWidth();
-  const primaryColor = hexToRgb(data.company.primaryColor || "#7C3AED");
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const primaryColor = hexToRgb(data.company.primaryColor || "#4F46E5"); // Indigo 600
   const currency = data.company.currency || "KES";
 
   const [logoImg, qrDataUrl] = await Promise.all([
@@ -500,63 +506,86 @@ export async function renderQuotationProposal(data: QuotationDocumentData): Prom
     generateQrCodeDataUrl(`https://salesmanpro.store/verify/proposal/${data.quotationNumber}`),
   ]);
 
-  // Modern Purple B2B Hero Banner
-  doc.setFillColor(...primaryColor);
-  doc.roundedRect(14, 12, pageWidth - 28, 30, 2.5, 2.5, "F");
-
-  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 20, 17, 36, 18);
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(16);
-  doc.setTextColor(255, 255, 255);
-  doc.text(data.company.name, logoEndX + 2, 25);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(233, 213, 255);
-  doc.text("Commercial B2B Deliverables Proposal", logoEndX + 2, 31);
+  // ── Clean White Letterhead ──
+  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 14, 12, 38, 16);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.setTextColor(255, 255, 255);
-  doc.text("PROPOSAL", pageWidth - 22, 25, { align: "right" });
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(233, 213, 255);
-  doc.text(data.quotationNumber, pageWidth - 22, 31, { align: "right" });
-
-  // Client dossier
-  doc.setFillColor(250, 245, 255);
-  doc.roundedRect(14, 46, pageWidth - 28, 16, 2, 2, "F");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.setTextColor(...primaryColor);
-  doc.text("COMMERCIAL PARTNER / CLIENT:", 20, 52);
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(data.customer.name, 20, 58);
+  doc.text(data.company.name, logoEndX + 2, 19);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Proposal Valid Until: ${formatDate(data.expiryDate)}`, pageWidth - 22, 55, { align: "right" });
+  doc.text("Commercial B2B Deliverables Proposal", logoEndX + 2, 24);
 
-  // Items
+  const contactText = [data.company.address, data.company.contactPhone, data.company.contactEmail]
+    .filter(Boolean)
+    .join("  •  ");
+  doc.text(contactText, logoEndX + 2, 28);
+
+  // Right Header: PROPOSAL Title & Metadata
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.setTextColor(15, 23, 42);
+  doc.text("PROPOSAL", pageWidth - 14, 19, { align: "right" });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(data.quotationNumber, pageWidth - 14, 25, { align: "right" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Proposal Date: ${formatDate(data.issueDate)}`, pageWidth - 14, 30, { align: "right" });
+  doc.text(`Valid Until: ${formatDate(data.expiryDate)}`, pageWidth - 14, 34, { align: "right" });
+
+  // Indigo Hairline Divider
+  doc.setDrawColor(...primaryColor);
+  doc.setLineWidth(0.8);
+  doc.line(14, 38, pageWidth - 14, 38);
+
+  // ── Client & Project Scope Card ──
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(14, 43, pageWidth - 28, 18, 1.5, 1.5, "FD");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...primaryColor);
+  doc.text("PREPARED FOR COMMERCIAL CLIENT:", 18, 48.5);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.customer.name, 18, 54.5);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  const clientMeta = [
+    data.customer.email,
+    data.customer.phone,
+    data.customer.address,
+  ].filter(Boolean).join("  •  ");
+  doc.text(clientMeta, 18, 58.5);
+
+  drawBadge(doc, data.status || "PENDING", pageWidth - 32, 50, "INFO");
+
+  // ── Milestone Deliverables Table ──
   const tableRows = data.items.map((it) => [
     it.description,
     it.quantity.toString(),
     formatCurrency(it.unitPrice, currency),
-    it.discount ? `${it.discount}%` : "0%",
+    it.discount ? `${it.discount}%` : "—",
     formatCurrency(it.lineTotal, currency),
   ]);
 
   callAutoTable(doc, {
-    startY: 66,
-    head: [["Deliverable / Milestone", "Units", "Rate", "Disc", "Milestone Total"]],
+    startY: 65,
+    head: [["Project Deliverable / Milestone Scope", "Units", "Rate", "Disc", "Milestone Total"]],
     body: tableRows,
     theme: "striped",
     headStyles: {
@@ -568,50 +597,85 @@ export async function renderQuotationProposal(data: QuotationDocumentData): Prom
     columnStyles: {
       0: { cellWidth: "auto" },
       1: { halign: "center", cellWidth: 16 },
-      2: { halign: "right", cellWidth: 30 },
+      2: { halign: "right", cellWidth: 28 },
       3: { halign: "center", cellWidth: 16 },
-      4: { halign: "right", cellWidth: 34, fontStyle: "bold" },
+      4: { halign: "right", cellWidth: 32, fontStyle: "bold" },
     },
     styles: { fontSize: 8, cellPadding: 2.8 },
-    alternateRowStyles: { fillColor: [253, 244, 255] },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
     margin: { left: 14, right: 14 },
   });
 
   const finalY = (doc as any).lastAutoTable.finalY + 6;
-  const totalsX = pageWidth - 76;
 
-  doc.setFillColor(...primaryColor);
-  doc.roundedRect(totalsX - 4, finalY, 66, 24, 2, 2, "F");
+  // ── Financial Breakdown (Right Side) ──
+  const totalsX = pageWidth - 80;
+  let curY = finalY;
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(233, 213, 255);
-  doc.text("TOTAL CONTRACT ESTIMATE", totalsX + 2, finalY + 7);
+  const printRow = (lbl: string, val: string, bold: boolean = false, color?: [number, number, number]) => {
+    doc.setFont("helvetica", bold ? "bold" : "normal");
+    if (color) doc.setTextColor(...color);
+    else doc.setTextColor(15, 23, 42);
+    doc.text(lbl, totalsX, curY);
+    doc.text(val, pageWidth - 14, curY, { align: "right" });
+    curY += 5;
+  };
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(13);
-  doc.setTextColor(255, 255, 255);
-  doc.text(formatCurrency(data.grandTotal, currency), totalsX + 2, finalY + 15);
+  printRow("Scope Subtotal", formatCurrency(data.subtotal, currency));
+  if (data.discountTotal > 0) printRow("Project Discount", `-${formatCurrency(data.discountTotal, currency)}`, false, [225, 29, 72]);
+  if (data.taxTotal > 0) printRow("Applicable Tax / VAT", formatCurrency(data.taxTotal, currency));
 
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.line(totalsX, curY - 1, pageWidth - 14, curY - 1);
+  curY += 1.5;
+
+  printRow("TOTAL CONTRACT VALUE", formatCurrency(data.grandTotal, currency), true, primaryColor);
+
+  // ── Left Side QR Code ──
   if (qrDataUrl) {
     drawQrCode(doc, qrDataUrl, 14, finalY, 18, "Proposal Verification");
   }
 
-  // Acceptance block
-  const acceptY = finalY + 30;
+  // ── Scope & Terms ──
+  const notesY = Math.max(curY + 4, finalY + 22);
+  if (data.notes || data.terms) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    const combined = [data.notes, data.terms].filter(Boolean).join("  •  ");
+    const splitNotes = doc.splitTextToSize(`Scope & Terms: ${combined}`, pageWidth - 28);
+    doc.text(splitNotes, 14, notesY);
+  }
+
+  // ── Client Acceptance & Commencement Sign-Off ──
+  const signY = pageHeight - 32;
   doc.setDrawColor(203, 213, 225);
   doc.setLineWidth(0.3);
-  doc.line(14, acceptY, pageWidth - 14, acceptY);
+  doc.line(14, signY, pageWidth - 14, signY);
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
+  doc.setFontSize(7.5);
   doc.setTextColor(...primaryColor);
-  doc.text("CLIENT ACCEPTANCE & COMMENCEMENT SIGN-OFF", 14, acceptY + 6);
+  doc.text("CLIENT ACCEPTANCE & PROJECT COMMENCEMENT AUTHORIZATION", 14, signY + 5);
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(71, 85, 105);
-  doc.text("Client Signatory: ________________________   Title: ___________________   Date: _____________", 14, acceptY + 13);
+  doc.text(
+    "By signing below, the client accepts the scope, milestones, and financial terms detailed in this proposal.",
+    14,
+    signY + 9.5
+  );
+
+  drawSignatureBlock(
+    doc,
+    14,
+    signY + 12,
+    pageWidth - 28,
+    "Authorized Proposer / Company Representative",
+    "Client Signatory / Approving Officer"
+  );
 
   addPageNumbersAndFooters(doc, data.footerText, data.company.name);
   return doc;
@@ -619,9 +683,166 @@ export async function renderQuotationProposal(data: QuotationDocumentData): Prom
 
 /**
  * 5. Branded Creative Proposal (Template 5)
+ * Distinct agency proposal design with project deliverable phases,
+ * clean white letterhead with magenta/violet dual hairlines, and formal creative sign-off.
  */
 export async function renderQuotationCreative(data: QuotationDocumentData): Promise<jsPDF> {
-  return renderQuotationProposal(data);
+  const doc = new jsPDF({ format: "a4", unit: "mm" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const primaryColor = hexToRgb(data.company.primaryColor || "#7C3AED"); // Violet 600
+  const accentColor = hexToRgb(data.company.accentColor || "#EC4899"); // Pink 500
+  const currency = data.company.currency || "KES";
+
+  const [logoImg, qrDataUrl] = await Promise.all([
+    resolveImageBase64(data.company.logoUrl),
+    generateQrCodeDataUrl(`https://salesmanpro.store/verify/creative-proposal/${data.quotationNumber}`),
+  ]);
+
+  // ── Clean Studio White Letterhead ──
+  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 14, 12, 38, 16);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.company.name, logoEndX + 2, 19);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text(data.company.tagline || "Creative Agency & Strategic Design Proposal", logoEndX + 2, 24);
+
+  const contactText = [data.company.address, data.company.contactPhone, data.company.contactEmail]
+    .filter(Boolean)
+    .join("  •  ");
+  doc.text(contactText, logoEndX + 2, 28);
+
+  // Right Header: PROPOSAL Title & Metadata
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.setTextColor(15, 23, 42);
+  doc.text("CREATIVE PROPOSAL", pageWidth - 14, 19, { align: "right" });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(data.quotationNumber, pageWidth - 14, 25, { align: "right" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Date: ${formatDate(data.issueDate)}`, pageWidth - 14, 30, { align: "right" });
+  doc.text(`Valid Through: ${formatDate(data.expiryDate)}`, pageWidth - 14, 34, { align: "right" });
+
+  // Dual Accent Lines
+  doc.setDrawColor(...primaryColor);
+  doc.setLineWidth(0.8);
+  doc.line(14, 38, pageWidth - 14, 38);
+  doc.setDrawColor(...accentColor);
+  doc.setLineWidth(0.3);
+  doc.line(14, 39.2, pageWidth - 14, 39.2);
+
+  // ── Client Dossier ──
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(14, 43, pageWidth - 28, 18, 1.5, 1.5, "FD");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...primaryColor);
+  doc.text("PRESENTED TO CREATIVE PARTNER:", 18, 48.5);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.customer.name, 18, 54.5);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  const clientMeta = [data.customer.email, data.customer.phone, data.customer.address]
+    .filter(Boolean)
+    .join("  •  ");
+  doc.text(clientMeta, 18, 58.5);
+
+  drawBadge(doc, data.status || "ESTIMATE", pageWidth - 32, 50, "INFO");
+
+  // ── Items Table ──
+  const tableRows = data.items.map((it) => [
+    it.description,
+    it.quantity.toString(),
+    formatCurrency(it.unitPrice, currency),
+    it.discount ? `${it.discount}%` : "—",
+    formatCurrency(it.lineTotal, currency),
+  ]);
+
+  callAutoTable(doc, {
+    startY: 65,
+    head: [["Creative Deliverable / Phase Scope", "Qty", "Rate", "Disc", "Phase Total"]],
+    body: tableRows,
+    theme: "striped",
+    headStyles: {
+      fillColor: primaryColor,
+      textColor: [255, 255, 255],
+      fontStyle: "bold",
+      fontSize: 8.5,
+    },
+    columnStyles: {
+      0: { cellWidth: "auto" },
+      1: { halign: "center", cellWidth: 16 },
+      2: { halign: "right", cellWidth: 28 },
+      3: { halign: "center", cellWidth: 16 },
+      4: { halign: "right", cellWidth: 32, fontStyle: "bold" },
+    },
+    styles: { fontSize: 8, cellPadding: 2.8 },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    margin: { left: 14, right: 14 },
+  });
+
+  const finalY = (doc as any).lastAutoTable.finalY + 6;
+
+  // ── Totals ──
+  const totalsX = pageWidth - 80;
+  let curY = finalY;
+
+  const printRow = (lbl: string, val: string, bold: boolean = false, color?: [number, number, number]) => {
+    doc.setFont("helvetica", bold ? "bold" : "normal");
+    if (color) doc.setTextColor(...color);
+    else doc.setTextColor(15, 23, 42);
+    doc.text(lbl, totalsX, curY);
+    doc.text(val, pageWidth - 14, curY, { align: "right" });
+    curY += 5;
+  };
+
+  printRow("Production Subtotal", formatCurrency(data.subtotal, currency));
+  if (data.discountTotal > 0) printRow("Agency Discount", `-${formatCurrency(data.discountTotal, currency)}`, false, [225, 29, 72]);
+  if (data.taxTotal > 0) printRow("Sales Tax / VAT", formatCurrency(data.taxTotal, currency));
+
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.line(totalsX, curY - 1, pageWidth - 14, curY - 1);
+  curY += 1.5;
+
+  printRow("TOTAL ESTIMATED VALUE", formatCurrency(data.grandTotal, currency), true, primaryColor);
+
+  if (qrDataUrl) {
+    drawQrCode(doc, qrDataUrl, 14, finalY, 18, "Scan to View Online");
+  }
+
+  // ── Sign-off ──
+  const signY = pageHeight - 28;
+  drawSignatureBlock(
+    doc,
+    14,
+    signY,
+    pageWidth - 28,
+    "Creative Director / Agency Partner",
+    "Client Acceptance & Go-Ahead"
+  );
+
+  addPageNumbersAndFooters(doc, data.footerText, data.company.name);
+  return doc;
 }
 
 // Backward-compatibility aliases

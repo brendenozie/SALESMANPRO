@@ -238,101 +238,100 @@ export async function renderInvoiceMinimal(data: InvoiceDocumentData): Promise<j
   const doc = new jsPDF({ format: "a4", unit: "mm" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const currency = data.company.currency || "KES";
+  const accentColor = hexToRgb(data.company.accentColor || data.company.primaryColor || "#2563EB");
 
   const [logoImg, qrDataUrl] = await Promise.all([
     resolveImageBase64(data.company.logoUrl),
     generateQrCodeDataUrl(`https://salesmanpro.store/verify/invoice/${data.invoiceNumber}`),
   ]);
 
-  // Top Dark Slate Full-Width Banner
-  doc.setFillColor(15, 23, 42); // Slate 900
-  doc.rect(0, 0, pageWidth, 42, "F");
+  // Clean Executive Letterhead (Pure White Background, Strict Grayscale/Brand Accents)
+  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 14, 12, 38, 16);
 
-  // Accent Line under banner
-  const accentColor = hexToRgb(data.company.accentColor || "#6366F1");
-  doc.setFillColor(...accentColor);
-  doc.rect(0, 42, pageWidth, 2, "F");
-
-  // Logo / Monogram inside banner
-  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 14, 11, 38, 16);
-
-  // Company Brand in banner
+  // Company Brand in header
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.setTextColor(255, 255, 255);
-  doc.text(data.company.name, logoEndX + 2, 20);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.company.name, logoEndX + 2, 19);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
-  doc.setTextColor(148, 163, 184);
+  doc.setTextColor(100, 116, 139);
   const contactText = [data.company.address, data.company.contactPhone, data.company.contactEmail].filter(Boolean).join("  •  ");
-  doc.text(contactText, logoEndX + 2, 26);
+  doc.text(contactText, logoEndX + 2, 25);
 
-  // Large Invoice Header (Right of banner)
+  // Large Invoice Header (Right side)
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(18);
-  doc.setTextColor(...accentColor);
+  doc.setFontSize(20);
+  doc.setTextColor(15, 23, 42);
   doc.text("TAX INVOICE", pageWidth - 14, 19, { align: "right" });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
-  doc.setTextColor(255, 255, 255);
-  doc.text(data.invoiceNumber, pageWidth - 14, 26, { align: "right" });
+  doc.setTextColor(100, 116, 139);
+  doc.text(data.invoiceNumber, pageWidth - 14, 25, { align: "right" });
+
+  // Subtle Hairline Divider
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.6);
+  doc.line(14, 32, pageWidth - 14, 32);
 
   // Status & Date Strip
-  doc.setFillColor(241, 245, 249);
-  doc.roundedRect(14, 48, pageWidth - 28, 15, 2, 2, "F");
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(14, 36, pageWidth - 28, 14, 1.5, 1.5, "FD");
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7.5);
   doc.setTextColor(100, 116, 139);
 
-  doc.text("ISSUE DATE", 20, 53.5);
+  doc.text("ISSUE DATE", 20, 41.5);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(15, 23, 42);
-  doc.text(formatDate(data.issueDate), 20, 58.5);
+  doc.text(formatDate(data.issueDate), 20, 46.5);
 
   doc.setFont("helvetica", "normal");
   doc.setTextColor(100, 116, 139);
-  doc.text("DUE DATE", 65, 53.5);
+  doc.text("DUE DATE", 65, 41.5);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(15, 23, 42);
-  doc.text(formatDate(data.dueDate), 65, 58.5);
+  doc.text(formatDate(data.dueDate), 65, 46.5);
 
   doc.setFont("helvetica", "normal");
   doc.setTextColor(100, 116, 139);
-  doc.text("CURRENCY", 110, 53.5);
+  doc.text("CURRENCY", 110, 41.5);
   doc.setFont("helvetica", "bold");
   doc.setTextColor(15, 23, 42);
-  doc.text(currency, 110, 58.5);
+  doc.text(currency, 110, 46.5);
 
   doc.setFont("helvetica", "normal");
   doc.setTextColor(100, 116, 139);
-  doc.text("STATUS", 150, 53.5);
+  doc.text("STATUS", 150, 41.5);
   const statusVar = data.status === "PAID" ? "SUCCESS" : data.status === "OVERDUE" ? "DANGER" : "WARNING";
-  drawBadge(doc, data.status, 150, 59.5, statusVar);
+  drawBadge(doc, data.status, 150, 47.5, statusVar);
 
   // Customer Card
   doc.setFillColor(255, 255, 255);
   doc.setDrawColor(226, 232, 240);
-  doc.setLineWidth(0.4);
-  doc.roundedRect(14, 67, pageWidth - 28, 18, 2, 2, "FD");
+  doc.setLineWidth(0.3);
+  doc.roundedRect(14, 53, pageWidth - 28, 17, 1.5, 1.5, "FD");
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
-  doc.setTextColor(...accentColor);
-  doc.text("CLIENT / BILLED TO:", 20, 72.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text("CLIENT / BILLED TO:", 20, 58.5);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(data.customer.name, 20, 78);
+  doc.text(data.customer.name, 20, 64);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(71, 85, 105);
   const custContact = [data.customer.email, data.customer.phone, data.customer.taxId ? `Tax PIN: ${data.customer.taxId}` : ""].filter(Boolean).join("  •  ");
-  doc.text(custContact, 20, 82.5);
+  doc.text(custContact, 20, 68);
 
   // Minimal Table
   const tableRows = data.items.map((it) => [
@@ -344,7 +343,7 @@ export async function renderInvoiceMinimal(data: InvoiceDocumentData): Promise<j
   ]);
 
   callAutoTable(doc, {
-    startY: 89,
+    startY: 74,
     head: [["Item Description", "Qty", "Unit Price", "Discount", "Total Amount"]],
     body: tableRows,
     theme: "plain",
@@ -438,6 +437,7 @@ export async function renderInvoiceExecutive(data: InvoiceDocumentData): Promise
   const doc = new jsPDF({ format: "a4", unit: "mm" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const currency = data.company.currency || "KES";
+  const accentColor = hexToRgb(data.company.accentColor || data.company.primaryColor || "#2563EB");
   const emeraldColor: [number, number, number] = [4, 120, 87]; // Emerald 700
   const goldColor: [number, number, number] = [180, 83, 9]; // Amber 700
 
@@ -702,10 +702,14 @@ export async function renderInvoicePos(data: InvoiceDocumentData): Promise<jsPDF
 
 /**
  * 5. Branded Creative Invoice (Template 5)
+ * Contemporary creative studio design with clean white letterhead,
+ * refined dual accent hairlines, milestone-based deliverables table,
+ * structured financial summary, and dual authorization sign-off.
  */
 export async function renderInvoiceCreative(data: InvoiceDocumentData): Promise<jsPDF> {
   const doc = new jsPDF({ format: "a4", unit: "mm" });
   const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const primaryColor = hexToRgb(data.company.primaryColor || "#7C3AED"); // Violet 600
   const accentColor = hexToRgb(data.company.accentColor || "#EC4899"); // Pink 500
   const currency = data.company.currency || "KES";
@@ -715,65 +719,92 @@ export async function renderInvoiceCreative(data: InvoiceDocumentData): Promise<
     generateQrCodeDataUrl(`https://salesmanpro.store/verify/creative/${data.invoiceNumber}`),
   ]);
 
-  // Vibrant Asymmetric Top Pill Graphic
-  doc.setFillColor(...primaryColor);
-  doc.roundedRect(14, 12, pageWidth - 28, 32, 3, 3, "F");
-
-  // Logo & Title inside Creative Header
-  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 20, 18, 36, 18);
+  // ── Clean Studio White Letterhead ──
+  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 14, 12, 38, 16);
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(18);
-  doc.setTextColor(255, 255, 255);
-  doc.text(data.company.name, logoEndX + 2, 26);
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(233, 213, 255);
-  doc.text(data.company.tagline || "Creative Business & Design Studio", logoEndX + 2, 32);
-
-  // Right Header
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(20);
-  doc.setTextColor(255, 255, 255);
-  doc.text("INVOICE", pageWidth - 22, 26, { align: "right" });
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(245, 208, 254);
-  doc.text(data.invoiceNumber, pageWidth - 22, 32, { align: "right" });
-
-  // Creative Client Bar
-  doc.setFillColor(250, 245, 255); // Purple 50
-  doc.roundedRect(14, 48, pageWidth - 28, 16, 2, 2, "F");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8);
-  doc.setTextColor(...primaryColor);
-  doc.text("BILLED TO CREATIVE PARTNER:", 20, 54);
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(9.5);
   doc.setTextColor(15, 23, 42);
-  doc.text(data.customer.name, 20, 60);
+  doc.text(data.company.name, logoEndX + 2, 19);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
-  doc.text(`Due Date: ${formatDate(data.dueDate)}`, pageWidth - 22, 57, { align: "right" });
+  doc.text(data.company.tagline || "Creative Business & Design Studio", logoEndX + 2, 24);
 
-  // Creative Styled Table
+  const contactText = [data.company.address, data.company.contactPhone, data.company.contactEmail]
+    .filter(Boolean)
+    .join("  •  ");
+  doc.text(contactText, logoEndX + 2, 28);
+
+  // Right Header: INVOICE Title & Metadata
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.setTextColor(15, 23, 42);
+  doc.text("INVOICE", pageWidth - 14, 19, { align: "right" });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(data.invoiceNumber, pageWidth - 14, 25, { align: "right" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Issue Date: ${formatDate(data.issueDate)}`, pageWidth - 14, 30, { align: "right" });
+  doc.text(`Due Date: ${formatDate(data.dueDate)}`, pageWidth - 14, 34, { align: "right" });
+
+  // Dual Accent Hairline (Primary 0.8mm + Accent 0.4mm)
+  doc.setDrawColor(...primaryColor);
+  doc.setLineWidth(0.8);
+  doc.line(14, 38, pageWidth - 14, 38);
+  doc.setDrawColor(...accentColor);
+  doc.setLineWidth(0.3);
+  doc.line(14, 39.2, pageWidth - 14, 39.2);
+
+  // ── Client Dossier Card ──
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(14, 43, pageWidth - 28, 18, 1.5, 1.5, "FD");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(...primaryColor);
+  doc.text("BILLED TO CREATIVE PARTNER / CLIENT:", 18, 48.5);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.customer.name, 18, 54.5);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  const clientMeta = [
+    data.customer.email,
+    data.customer.phone,
+    data.customer.billingAddress,
+    data.customer.taxId ? `Tax PIN: ${data.customer.taxId}` : "",
+  ].filter(Boolean).join("  •  ");
+  doc.text(clientMeta, 18, 58.5);
+
+  const statusVariant =
+    data.status === "PAID" ? "SUCCESS" : data.status === "OVERDUE" ? "DANGER" : "WARNING";
+  drawBadge(doc, data.status, pageWidth - 32, 50, statusVariant);
+
+  // ── Deliverables Table ──
   const tableRows = data.items.map((it) => [
     it.description,
     it.quantity.toString(),
     formatCurrency(it.unitPrice, currency),
-    it.discount ? `${it.discount}%` : "0%",
+    it.discount ? `${it.discount}%` : "—",
     formatCurrency(it.lineTotal, currency),
   ]);
 
   callAutoTable(doc, {
-    startY: 68,
-    head: [["Project Deliverable / Service", "Qty", "Rate", "Disc", "Total"]],
+    startY: 65,
+    head: [["Project Deliverable / Creative Service", "Qty", "Rate", "Disc", "Total"]],
     body: tableRows,
     theme: "striped",
     headStyles: {
@@ -785,40 +816,74 @@ export async function renderInvoiceCreative(data: InvoiceDocumentData): Promise<
     columnStyles: {
       0: { cellWidth: "auto" },
       1: { halign: "center", cellWidth: 16 },
-      2: { halign: "right", cellWidth: 30 },
+      2: { halign: "right", cellWidth: 28 },
       3: { halign: "center", cellWidth: 16 },
-      4: { halign: "right", cellWidth: 34, fontStyle: "bold" },
+      4: { halign: "right", cellWidth: 32, fontStyle: "bold" },
     },
     styles: { fontSize: 8, cellPadding: 2.8 },
-    alternateRowStyles: { fillColor: [253, 244, 255] },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
     margin: { left: 14, right: 14 },
   });
 
   const finalY = (doc as any).lastAutoTable.finalY + 6;
 
-  // Creative Totals
-  const totalsX = pageWidth - 76;
-  doc.setFillColor(...primaryColor);
-  doc.roundedRect(totalsX - 4, finalY, 66, 26, 2, 2, "F");
+  // ── Financial Breakdown (Right Side) ──
+  const totalsX = pageWidth - 80;
+  let curY = finalY;
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(233, 213, 255);
-  doc.text("TOTAL DUE", totalsX + 2, finalY + 8);
+  const printRow = (lbl: string, val: string, bold: boolean = false, color?: [number, number, number]) => {
+    doc.setFont("helvetica", bold ? "bold" : "normal");
+    if (color) doc.setTextColor(...color);
+    else doc.setTextColor(15, 23, 42);
+    doc.text(lbl, totalsX, curY);
+    doc.text(val, pageWidth - 14, curY, { align: "right" });
+    curY += 5;
+  };
 
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(14);
-  doc.setTextColor(255, 255, 255);
-  doc.text(formatCurrency(data.grandTotal, currency), totalsX + 2, finalY + 16);
+  printRow("Subtotal Deliverables", formatCurrency(data.subtotal, currency));
+  if (data.discountTotal > 0) printRow("Creative Discount", `-${formatCurrency(data.discountTotal, currency)}`, false, [225, 29, 72]);
+  if (data.taxTotal > 0) printRow("Sales Tax / VAT", formatCurrency(data.taxTotal, currency));
 
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
-  doc.setTextColor(245, 208, 254);
-  doc.text(`Balance Due: ${formatCurrency(data.amountDue, currency)}`, totalsX + 2, finalY + 22);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.3);
+  doc.line(totalsX, curY - 1, pageWidth - 14, curY - 1);
+  curY += 1.5;
 
+  printRow("Total Contract Cost", formatCurrency(data.grandTotal, currency), true, primaryColor);
+  if (data.amountPaid > 0) printRow("Retainer / Paid to Date", formatCurrency(data.amountPaid, currency), false, [5, 150, 105]);
+
+  doc.setDrawColor(...accentColor);
+  doc.setLineWidth(0.6);
+  doc.line(totalsX, curY - 1, pageWidth - 14, curY - 1);
+  curY += 2;
+
+  printRow("Balance Due", formatCurrency(data.amountDue, currency), true, data.amountDue > 0 ? [225, 29, 72] : [5, 150, 105]);
+
+  // ── Left Side QR & Settlement Instructions ──
   if (qrDataUrl) {
-    drawQrCode(doc, qrDataUrl, 14, finalY, 18, "Scan to Pay");
+    drawQrCode(doc, qrDataUrl, 14, finalY, 18, "Scan to Pay / Verify");
   }
+
+  const notesY = Math.max(curY + 4, finalY + 24);
+  if (data.notes || data.paymentInstructions) {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.5);
+    doc.setTextColor(100, 116, 139);
+    const combined = [data.notes, data.paymentInstructions].filter(Boolean).join("  •  ");
+    const splitNotes = doc.splitTextToSize(`Payment Terms: ${combined}`, pageWidth - 28);
+    doc.text(splitNotes, 14, notesY);
+  }
+
+  // ── Dual Authorization Sign-off ──
+  const signY = pageHeight - 28;
+  drawSignatureBlock(
+    doc,
+    14,
+    signY,
+    pageWidth - 28,
+    "Creative Director / Project Lead",
+    "Client Approval & Acceptance"
+  );
 
   addPageNumbersAndFooters(doc, data.footerText, data.company.name);
   return doc;

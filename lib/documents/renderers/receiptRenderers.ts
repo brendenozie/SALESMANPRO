@@ -15,6 +15,7 @@ import {
   formatDate,
   addPageNumbersAndFooters,
   drawInfoCard,
+  drawSignatureBlock,
   drawBrandedHeader,
   drawQrCode,
   resolveImageBase64,
@@ -184,14 +185,287 @@ export async function renderReceiptStandard(data: ReceiptDocumentData): Promise<
  * 2. Contemporary Minimal Receipt (Template 2)
  */
 export async function renderReceiptMinimal(data: ReceiptDocumentData): Promise<jsPDF> {
-  return renderReceiptStandard(data);
+  const doc = new jsPDF({ format: "a4", unit: "mm" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const currency = data.company.currency || "KES";
+
+  const [logoImg, qrDataUrl] = await Promise.all([
+    resolveImageBase64(data.company.logoUrl),
+    generateQrCodeDataUrl(`https://salesmanpro.store/verify/receipt/${data.receiptNumber}`),
+  ]);
+
+  // Clean Header
+  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 14, 12, 38, 16);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(18);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.company.name, logoEndX + 2, 19);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text([data.company.address, data.company.contactPhone].filter(Boolean).join("  •  "), logoEndX + 2, 25);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(20);
+  doc.setTextColor(15, 23, 42);
+  doc.text("PAYMENT RECEIPT", pageWidth - 14, 19, { align: "right" });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(data.receiptNumber, pageWidth - 14, 25, { align: "right" });
+
+  // Hairline Divider
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.6);
+  doc.line(14, 32, pageWidth - 14, 32);
+
+  // Settlement Info Strip
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(14, 36, pageWidth - 28, 14, 1.5, 1.5, "FD");
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
+
+  doc.text("PAYMENT DATE", 20, 41.5);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(15, 23, 42);
+  doc.text(formatDate(data.paymentDate), 20, 46.5);
+
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(100, 116, 139);
+  doc.text("PAYMENT METHOD", 70, 41.5);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.paymentMethod, 70, 46.5);
+
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(100, 116, 139);
+  doc.text("TRANSACTION REF", 120, 41.5);
+  doc.setFont("helvetica", "bold");
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.transactionReference, 120, 46.5);
+
+  // Payer / Customer Card
+  doc.setFillColor(255, 255, 255);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(14, 53, pageWidth - 28, 17, 1.5, 1.5, "FD");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text("RECEIVED FROM (CUSTOMER):", 20, 58.5);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9.5);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.customer?.name || "Direct Cash Client", 20, 64);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  const custContact = [data.customer?.email, data.customer?.phone, data.invoiceReference ? `Invoice Ref: ${data.invoiceReference}` : ""].filter(Boolean).join("  •  ");
+  doc.text(custContact, 20, 68);
+
+  // Table
+  const tableRows = data.items?.length
+    ? data.items.map((it) => [it.description, it.quantity.toString(), formatCurrency(it.unitPrice, currency), formatCurrency(it.lineTotal, currency)])
+    : [[`Settlement against ${data.invoiceReference || "Transaction"} (${data.paymentMethod})`, "1", formatCurrency(data.amountPaid, currency), formatCurrency(data.amountPaid, currency)]];
+
+  callAutoTable(doc, {
+    startY: 74,
+    head: [["Settlement Description", "Qty", "Unit Rate", "Total Cleared"]],
+    body: tableRows,
+    theme: "plain",
+    headStyles: {
+      fillColor: [248, 250, 252],
+      textColor: [15, 23, 42],
+      fontStyle: "bold",
+      fontSize: 8.5,
+      halign: "left",
+    },
+    columnStyles: {
+      0: { cellWidth: "auto" },
+      1: { halign: "center", cellWidth: 18 },
+      2: { halign: "right", cellWidth: 32 },
+      3: { halign: "right", cellWidth: 36, fontStyle: "bold" },
+    },
+    styles: { fontSize: 8, cellPadding: 3, lineColor: [226, 232, 240], lineWidth: 0.2 },
+    margin: { left: 14, right: 14 },
+  });
+
+  const finalY = (doc as any).lastAutoTable.finalY + 6;
+
+  // Amount Cleared Box
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.4);
+  doc.roundedRect(pageWidth - 84, finalY, 70, 20, 1.5, 1.5, "FD");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(5, 150, 105);
+  doc.text("AMOUNT CLEARED IN FULL", pageWidth - 80, finalY + 6);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(13);
+  doc.setTextColor(15, 23, 42);
+  doc.text(formatCurrency(data.amountPaid, currency), pageWidth - 80, finalY + 14);
+
+  if (qrDataUrl) {
+    drawQrCode(doc, qrDataUrl, 14, finalY, 18, "Scan to Verify Receipt");
+  }
+
+  drawSignatureBlock(doc, 14, finalY + 28, 66, "Authorized Cashier / Officer", data.cashierName || data.company.name);
+
+  addPageNumbersAndFooters(doc, data.notes, data.company.name);
+  return doc;
 }
 
 /**
  * 3. Executive Luxury Settlement Receipt (Template 3)
  */
 export async function renderReceiptExecutive(data: ReceiptDocumentData): Promise<jsPDF> {
-  return renderReceiptStandard(data);
+  const doc = new jsPDF({ format: "a4", unit: "mm" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const currency = data.company.currency || "KES";
+  const goldColor: [number, number, number] = [180, 83, 9]; // Amber 700
+  const emeraldColor: [number, number, number] = [4, 120, 87]; // Emerald 700
+
+  const [logoImg, qrDataUrl] = await Promise.all([
+    resolveImageBase64(data.company.logoUrl),
+    generateQrCodeDataUrl(`https://salesmanpro.store/verify/receipt/${data.receiptNumber}?luxury=true`),
+  ]);
+
+  // Executive Top Gold Line
+  doc.setFillColor(...goldColor);
+  doc.rect(0, 0, pageWidth, 3, "F");
+
+  // Header
+  const { logoEndX } = drawBrandedHeader(doc, data.company, logoImg, 14, 10, 40, 16);
+
+  doc.setFont("times", "bold");
+  doc.setFontSize(20);
+  doc.setTextColor(...emeraldColor);
+  doc.text(data.company.name, logoEndX + 2, 18);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(100, 116, 139);
+  doc.text([data.company.address, data.company.city, `Tel: ${data.company.contactPhone || ""}`].filter(Boolean).join(" | "), logoEndX + 2, 23.5);
+
+  if (data.company.taxPin) {
+    doc.text(`Tax PIN: ${data.company.taxPin}`, logoEndX + 2, 28);
+  }
+
+  // Right Title Area
+  doc.setFont("times", "bold");
+  doc.setFontSize(18);
+  doc.setTextColor(15, 23, 42);
+  doc.text("OFFICIAL RECEIPT", pageWidth - 14, 18, { align: "right" });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(...goldColor);
+  doc.text(`NO: ${data.receiptNumber}`, pageWidth - 14, 24, { align: "right" });
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8);
+  doc.setTextColor(71, 85, 105);
+  doc.text(`Date: ${formatDate(data.paymentDate)}`, pageWidth - 14, 29, { align: "right" });
+  doc.text(`Method: ${data.paymentMethod}`, pageWidth - 14, 34, { align: "right" });
+
+  // Double Hairline Divider
+  doc.setDrawColor(...goldColor);
+  doc.setLineWidth(0.5);
+  doc.line(14, 42, pageWidth - 14, 42);
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.2);
+  doc.line(14, 43.5, pageWidth - 14, 43.5);
+
+  // Settlement Dossier
+  const payerLines = [
+    data.customer?.name || "Corporate Client",
+    data.customer?.phone ? `Tel: ${data.customer.phone}` : "",
+    data.customer?.email ? `Email: ${data.customer.email}` : "",
+    data.invoiceReference ? `Invoice Ref: ${data.invoiceReference}` : "",
+  ].filter(Boolean);
+
+  const issuerLines = [
+    data.company.name,
+    data.company.address || "Main Headquarters",
+    `Transaction Ref: ${data.transactionReference}`,
+    data.company.taxPin ? `Tax PIN: ${data.company.taxPin}` : "",
+  ].filter(Boolean);
+
+  const cardW = (pageWidth - 32) / 2;
+  drawInfoCard(doc, 14, 48, cardW, 25, "Issuing Organization", issuerLines, emeraldColor);
+  drawInfoCard(doc, 14 + cardW + 4, 48, cardW, 25, "Settlement Remitted By", payerLines, goldColor);
+
+  // Table
+  const tableRows = data.items?.length
+    ? data.items.map((it) => [it.description, it.quantity.toString(), formatCurrency(it.unitPrice, currency), formatCurrency(it.lineTotal, currency)])
+    : [[`Full settlement against commercial statement ${data.invoiceReference || ""}`, "1", formatCurrency(data.amountPaid, currency), formatCurrency(data.amountPaid, currency)]];
+
+  callAutoTable(doc, {
+    startY: 78,
+    head: [["Itemized Commercial Settlement Description", "Qty", "Unit Rate", "Total Remitted"]],
+    body: tableRows,
+    theme: "striped",
+    headStyles: {
+      fillColor: emeraldColor,
+      textColor: [255, 255, 255],
+      fontStyle: "bold",
+      fontSize: 8.5,
+    },
+    columnStyles: {
+      0: { cellWidth: "auto" },
+      1: { halign: "center", cellWidth: 16 },
+      2: { halign: "right", cellWidth: 32 },
+      3: { halign: "right", cellWidth: 38, fontStyle: "bold" },
+    },
+    styles: { fontSize: 8, cellPadding: 3 },
+    alternateRowStyles: { fillColor: [250, 250, 249] },
+    margin: { left: 14, right: 14 },
+  });
+
+  const finalY = (doc as any).lastAutoTable.finalY + 6;
+
+  // Dual Authorization & Seal Block
+  doc.setDrawColor(203, 213, 225);
+  doc.setLineWidth(0.4);
+  doc.line(14, finalY + 16, 75, finalY + 16);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(15, 23, 42);
+  doc.text("ACCOUNTS DISPATCH OFFICER", 14, finalY + 21);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7);
+  doc.setTextColor(100, 116, 139);
+  doc.text(data.cashierName || "Finance Department", 14, finalY + 25);
+
+  doc.line(pageWidth - 75, finalY + 16, pageWidth - 14, finalY + 16);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(15, 23, 42);
+  doc.text("TOTAL SETTLED IN FULL", pageWidth - 75, finalY + 21);
+  doc.setFont("times", "bold");
+  doc.setFontSize(13);
+  doc.setTextColor(...emeraldColor);
+  doc.text(formatCurrency(data.amountPaid, currency), pageWidth - 75, finalY + 28);
+
+  if (qrDataUrl) {
+    drawQrCode(doc, qrDataUrl, pageWidth / 2 - 10, finalY + 5, 20, "Fiscal Authenticity");
+  }
+
+  addPageNumbersAndFooters(doc, data.notes, data.company.name);
+  return doc;
 }
 
 /**

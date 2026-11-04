@@ -235,94 +235,96 @@ export async function renderStudentReportModern(data: StudentReportDocumentData)
   const doc = new jsPDF({ format: "a4", unit: "mm" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
-  const royalViolet: [number, number, number] = [126, 34, 206]; // Purple 700
 
-  // Modern Purple Top Header Banner
-  doc.setFillColor(...royalViolet);
-  doc.rect(0, 0, pageWidth, 34, "F");
-
-  // Logo / Emblem inside header
+  // Institutional White Letterhead (CBE Reference Standard)
   const logoData = await resolveImageBase64(data.school.logoUrl);
   if (logoData) {
     try {
-      doc.addImage(logoData.dataUrl, logoData.format, 14, 6, 22, 22);
-    } catch {}
+      doc.addImage(logoData.dataUrl, logoData.format, 14, 10, 20, 20);
+    } catch {
+      doc.setFillColor(15, 23, 42);
+      doc.roundedRect(14, 10, 20, 20, 1.5, 1.5, "F");
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(255, 255, 255);
+      doc.text(data.school.name.slice(0, 2).toUpperCase(), 24, 23, { align: "center" });
+    }
+  } else {
+    doc.setFillColor(15, 23, 42);
+    doc.roundedRect(14, 10, 20, 20, 1.5, 1.5, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    doc.setTextColor(255, 255, 255);
+    doc.text(data.school.name.slice(0, 2).toUpperCase(), 24, 23, { align: "center" });
   }
 
-  const titleX = logoData ? 40 : 14;
+  const titleX = 38;
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
-  doc.setTextColor(255, 255, 255);
-  doc.text(data.school.name, titleX, 15);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.school.name.toUpperCase(), titleX, 17);
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(233, 213, 255); // Purple 200
-  doc.text(`${data.term.name} • Academic Year ${data.term.year} • Holistic Competency Evaluation`, titleX, 22);
-
-  // Student Hero Badge (Right Header)
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.setTextColor(255, 255, 255);
-  doc.text(data.student.name, pageWidth - 14, 15, { align: "right" });
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8);
-  doc.setTextColor(233, 213, 255);
-  doc.text(`Adm: ${data.student.admissionNumber} | Class: ${data.student.currentClass || "—"}`, pageWidth - 14, 22, {
-    align: "right",
-  });
-
-  // KPI Metric Cards Strip
-  const cardW = (pageWidth - 36) / 3;
-  const cardH = 17;
-  const cardY = 38;
-
-  // Card 1: Average GPA
-  doc.setFillColor(250, 245, 255); // Purple 50
-  doc.setDrawColor(233, 213, 255);
-  doc.roundedRect(14, cardY, cardW, cardH, 2, 2, "FD");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(6.5);
-  doc.setTextColor(126, 34, 206);
-  doc.text("MEAN SCORE & GRADE", 18, cardY + 5);
-
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text(`${data.summary.average}% (${data.summary.overallGrade})`, 18, cardY + 12);
-
-  // Card 2: Attendance
-  doc.setFillColor(240, 253, 250); // Teal 50
-  doc.setDrawColor(204, 251, 241);
-  doc.roundedRect(14 + cardW + 4, cardY, cardW, cardH, 2, 2, "FD");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(6.5);
-  doc.setTextColor(15, 118, 110);
-  doc.text("TERM ATTENDANCE", 18 + cardW + 4, cardY + 5);
-
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text(`${data.summary.attendance.attendanceRate}% (${data.summary.attendance.presentDays} Days)`, 18 + cardW + 4, cardY + 12);
-
-  // Card 3: Class Rank
-  doc.setFillColor(255, 251, 235); // Amber 50
-  doc.setDrawColor(254, 243, 199);
-  doc.roundedRect(14 + (cardW + 4) * 2, cardY, cardW, cardH, 2, 2, "FD");
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(6.5);
-  doc.setTextColor(180, 83, 9);
-  doc.text("CLASS RANKING", 18 + (cardW + 4) * 2, cardY + 5);
-
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
+  doc.setFontSize(7.5);
+  doc.setTextColor(100, 116, 139);
   doc.text(
-    data.summary.classRank ? `Rank #${data.summary.classRank} / ${data.summary.totalStudents || "—"}` : "Unranked",
-    18 + (cardW + 4) * 2,
-    cardY + 12
+    [data.school.address, `Tel: ${data.school.contactPhone || "—"}`, `Email: ${data.school.contactEmail || "—"}`].filter(Boolean).join("  •  "),
+    titleX,
+    22
   );
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(51, 65, 85);
+  doc.text("COMPETENCY-BASED ASSESSMENT (CBE) LEARNER PROGRESS REPORT", titleX, 27);
+
+  // Hairline Divider
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.6);
+  doc.line(14, 32, pageWidth - 14, 32);
+
+  // Learner Biodata Card (4-column grid matching benchmark)
+  doc.setFillColor(248, 250, 252);
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(14, 35, pageWidth - 28, 16, 1.5, 1.5, "FD");
+
+  const colW = (pageWidth - 28) / 4;
+  
+  // Col 1: Learner Name
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(6.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text("LEARNER NAME", 18, 40);
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.student.name, 18, 46);
+
+  // Col 2: Admission Number
+  doc.setFontSize(6.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text("ADMISSION NO", 18 + colW, 40);
+  doc.setFont("courier", "bold");
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.student.admissionNumber, 18 + colW, 46);
+
+  // Col 3: Grade / Level
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(6.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text("GRADE / CLASS", 18 + colW * 2, 40);
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  doc.text(data.student.currentClass || "Primary", 18 + colW * 2, 46);
+
+  // Col 4: Term / Session
+  doc.setFontSize(6.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text("ACADEMIC SESSION", 18 + colW * 3, 40);
+  doc.setFontSize(9);
+  doc.setTextColor(15, 23, 42);
+  doc.text(`${data.term.name} (${data.term.year})`, 18 + colW * 3, 46);
 
   // Subject Table
   const tableRows = data.results.map((r, idx) => [
@@ -335,11 +337,11 @@ export async function renderStudentReportModern(data: StudentReportDocumentData)
   ]);
 
   callAutoTable(doc, {
-    startY: 60,
+    startY: 55,
     head: [["#", "Learning Area / Subject", "Score", "Level", "Competency Rubric", "Facilitator Remarks"]],
     body: tableRows,
     headStyles: {
-      fillColor: royalViolet,
+      fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       fontStyle: "bold",
       fontSize: 8,
@@ -353,7 +355,7 @@ export async function renderStudentReportModern(data: StudentReportDocumentData)
       5: { cellWidth: "auto", fontSize: 7.5 },
     },
     styles: { fontSize: 7.5, cellPadding: 2.2 },
-    alternateRowStyles: { fillColor: [250, 245, 255] },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
     margin: { left: 14, right: 14 },
   });
 
@@ -362,7 +364,7 @@ export async function renderStudentReportModern(data: StudentReportDocumentData)
   // Comments & QR Code Box
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
-  doc.setTextColor(...royalViolet);
+  doc.setTextColor(15, 23, 42);
   doc.text("FACULTY OBSERVATIONS & VALUE ASSESSMENT", 14, finalY);
 
   doc.setFont("helvetica", "normal");
