@@ -14,14 +14,14 @@ interface Category {
   _count?: { libraryBooks: number };
 }
 
-const LibraryCategoriesClient = ({ initialCategories, schoolId }: { initialCategories: Category[], schoolId: string }) => {
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
+const LibraryCategoriesClient = ({ initialCategories = [], schoolId }: { initialCategories?: Category[], schoolId: string }) => {
+  const [categories, setCategories] = useState<Category[]>(Array.isArray(initialCategories) ? initialCategories : []);
   const [search, setSearch] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
 
   const filtered = useMemo(() => 
-    categories.filter(c => c.name.toLowerCase().includes(search.toLowerCase())), 
+    (categories || []).filter(c => (c?.name || "").toLowerCase().includes((search || "").toLowerCase())), 
   [categories, search]);
 
   const handleDelete = async (id: string) => {

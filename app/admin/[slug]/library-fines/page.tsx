@@ -1,15 +1,22 @@
 import LibraryFinesClient from "./LibraryFinesClient";
 import { differenceInDays } from "date-fns";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 
-export default async function LibraryFinesPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export const dynamic = "force-dynamic";
+
+interface PageProps {
+  params: Promise<{ slug: string }> | { slug: string };
+}
+
+export default async function LibraryFinesPage({ params }: PageProps) {
+  const resolvedParams = await Promise.resolve(params);
+  const slug = resolvedParams?.slug;
   const session = await getAuthSession();
 
   // Safely resolve the exact same identifier used in AdminStoreLayout
-  const identifier = slug || session?.user?.id || '';
+  const identifier = slug || session?.user?.id || "";
 
   // Retrieve the memoized company data
   const company = await findCompanyCached(identifier, "page");
@@ -20,26 +27,32 @@ export default async function LibraryFinesPage({ params }: { params: Promise<{ s
 
   const companyId = company.id;
 
-  const rawData = await prisma.libraryFine.findMany({
-    where: { issuance: { companyId } },
-    include: {
-      issuance: {
-        include: {
-          book: true,
-          libraryMember: {
-            include: {
-              student: true,
-              educator: { include: { user: true } },
+  let rawData: any[] = [];
+  try {
+    rawData = await prisma.libraryFine.findMany({
+      where: { issuance: { companyId } },
+      include: {
+        issuance: {
+          include: {
+            book: true,
+            libraryMember: {
+              include: {
+                student: true,
+                educator: { include: { user: true } },
+              },
             },
           },
         },
       },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+      orderBy: { createdAt: "desc" },
+    });
+  } catch (err: any) {
+    console.error("[LibraryFinesPage] Query error:", err?.message || err);
+    rawData = [];
+  }
 
   // Normalize Prisma data for the Client Component
-  const initialFines = rawData.map((fine: any) => {
+  const initialFines = (rawData || []).map((fine: any) => {
     const issuance = fine.issuance;
     const member = issuance?.libraryMember;
     
@@ -58,8 +71,8 @@ export default async function LibraryFinesPage({ params }: { params: Promise<{ s
       memberId: member?.id,
       book: issuance?.book?.title || "Unknown Book",
       daysOverdue: days,
-      amount: fine.amount,
-      status: fine.status === 'PAID' ? 'Paid' : 'Unpaid'
+      amount: fine.amount || 0,
+      status: fine.status === "PAID" ? "Paid" : "Unpaid"
     };
   });
 

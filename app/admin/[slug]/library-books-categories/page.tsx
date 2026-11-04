@@ -1,36 +1,74 @@
 import LibraryCategoriesClient from "./LibraryCategoriesClient";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 
-export default async function LibraryCategoriesPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export const dynamic = "force-dynamic";
+
+interface PageProps {
+  params: Promise<{ slug: string }> | { slug: string };
+}
+
+export default async function LibraryCategoriesPage({ params }: PageProps) {
+  const resolvedParams = await Promise.resolve(params);
+  const slug = resolvedParams?.slug;
   const session = await getAuthSession();
-  const identifier = slug || session?.user?.id || '';
+  const identifier = slug || session?.user?.id || "";
   const company = await findCompanyCached(identifier, "page");
 
   if (!company) {
-    return <div>Company not found</div>;
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-[#05070A] text-slate-800 dark:text-slate-200 p-8 flex items-center justify-center">
+        <div className="text-center">
+          <h2 className="text-xl font-bold">School Not Found</h2>
+          <p className="text-sm text-slate-500 mt-2">Could not locate the requested school organization.</p>
+        </div>
+      </div>
+    );
   }
 
   const companyId = company.id;
 
-  const raw = await prisma.libraryCategory.findMany({
-    where: { companyId },
-    include: {
-      _count: {
-        select: { libraryBooks: true },
+  let raw: any[] = [];
+  try {
+    raw = await prisma.libraryCategory.findMany({
+      where: { companyId },
+      include: {
+        _count: {
+          select: { libraryBooks: true },
+        },
       },
-    },
-    orderBy: { name: "asc" },
-  });
+      orderBy: { name: "asc" },
+    });
+  } catch (err: any) {
+    console.error("[LibraryCategoriesPage] Error with _count include, attempting fallback query:", err?.message || err);
+    try {
+      raw = await prisma.libraryCategory.findMany({
+        where: { companyId },
+        orderBy: { name: "asc" },
+      });
+    } catch (fallbackErr: any) {
+      console.error("[LibraryCategoriesPage] Total categories query error:", fallbackErr?.message || fallbackErr);
+      raw = [];
+    }
+  }
 
-  const initialCategories = raw.map((c) => ({
+  const initialCategories = (raw || []).map((c) => ({
     id: c.id,
-    name: c.name,
+    name: c.name || "Untitled Category",
     count: c._count?.libraryBooks || 0,
-    updatedAt: c.updatedAt.toISOString(),
+    _count: { libraryBooks: c._count?.libraryBooks || 0 },
+    updatedAt: c.updatedAt
+      ? typeof c.updatedAt.toISOString === "function"
+        ? c.updatedAt.toISOString()
+        : String(c.updatedAt)
+      : new Date().toISOString(),
   }));
 
-  return <LibraryCategoriesClient initialCategories={JSON.parse(JSON.stringify(initialCategories))} schoolId={companyId} />;
+  return (
+    <LibraryCategoriesClient
+      initialCategories={JSON.parse(JSON.stringify(initialCategories))}
+      schoolId={companyId}
+    />
+  );
 }

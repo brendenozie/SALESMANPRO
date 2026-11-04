@@ -1,12 +1,19 @@
 import LibraryReturnsPageClient from "./LibraryReturnsPageClient";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 
-export default async function LibraryReturnsPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export const dynamic = "force-dynamic";
+
+interface PageProps {
+  params: Promise<{ slug: string }> | { slug: string };
+}
+
+export default async function LibraryReturnsPage({ params }: PageProps) {
+  const resolvedParams = await Promise.resolve(params);
+  const slug = resolvedParams?.slug;
   const session = await getAuthSession();
-  const identifier = slug || session?.user?.id || '';
+  const identifier = slug || session?.user?.id || "";
   const company = await findCompanyCached(identifier, "page");
 
   if (!company) {
@@ -15,22 +22,28 @@ export default async function LibraryReturnsPage({ params }: { params: Promise<{
 
   const companyId = company.id;
 
-  const raw = await prisma.libraryIssuance.findMany({
-    where: { companyId, status: "RETURNED" },
-    include: {
-      book: true,
-      libraryMember: {
-        include: {
-          student: true,
-          educator: { include: { user: true } },
+  let raw: any[] = [];
+  try {
+    raw = await prisma.libraryIssuance.findMany({
+      where: { companyId, status: "RETURNED" },
+      include: {
+        book: true,
+        libraryMember: {
+          include: {
+            student: true,
+            educator: { include: { user: true } },
+          },
         },
       },
-    },
-    orderBy: { returnDate: "desc" },
-    take: 50,
-  });
+      orderBy: { returnDate: "desc" },
+      take: 50,
+    });
+  } catch (err: any) {
+    console.error("[LibraryReturnsPage] Query error:", err?.message || err);
+    raw = [];
+  }
 
-  const initialHistory = raw.map((iss) => {
+  const initialHistory = (raw || []).map((iss: any) => {
     const member = iss.libraryMember;
     const memberName = member?.student
       ? `${member.student.firstName} ${member.student.lastName}`
