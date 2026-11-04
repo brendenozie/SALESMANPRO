@@ -101,7 +101,7 @@ const Header = () => {
         {/* Main Navigation */}
         <nav
           className={`sticky top-0 z-40 w-full transition-all duration-300 ${isSticky
-              ? "bg-white/95 dark:bg-zinc-950/96 shadow-sm border-b border-zinc-200/80 dark:border-zinc-800/80"
+              ? "bg-white/95 dark:bg-zinc-950/95 shadow-sm border-b border-zinc-200/80 dark:border-zinc-800/80"
               : "bg-white dark:bg-zinc-950"
             }`}
           style={isSticky ? { willChange: 'transform' } : undefined}

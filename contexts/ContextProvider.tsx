@@ -10,6 +10,7 @@ import React, {
 } from "react";
 import ProgressBar from "@badrap/bar-of-progress";
 import { useSession } from "next-auth/react";
+import { useTheme } from "next-themes";
 import { Router } from "next/router";
 import { toast } from "react-hot-toast";
 import { tracker } from "@/lib/analytics/tracker";
@@ -106,12 +107,18 @@ export const ContextProvider = ({ children }: ProviderProps) => {
   const [screenSize, setScreenSize] = useState<number | undefined>(undefined);
   const [currentColor, setCurrentColor] = useState<string>("#03C9D7");
 
-  const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("themeMode") === "Dark";
-    }
-    return false;
-  });
+  // Single source of truth for dark mode: next-themes. It injects a blocking
+  // script that applies the `dark` class on <html> before first paint, so the
+  // page no longer flashes light and then switches after hydration.
+  const { resolvedTheme, setTheme } = useTheme();
+  const isDarkMode = resolvedTheme === "dark";
+  const setIsDarkMode = (value: boolean) => {
+    setTheme(value ? "dark" : "light");
+    try {
+      // Keep the legacy key in sync for any older readers.
+      localStorage.setItem("themeMode", value ? "Dark" : "Light");
+    } catch {}
+  };
 
   const [isCartOpen, setIsCartOpen] = useState<boolean>(false);
   const [themeSettings, setThemeSettings] = useState<boolean>(false);
@@ -169,7 +176,8 @@ export const ContextProvider = ({ children }: ProviderProps) => {
     }
   }, [cart, activeMenu]);
 
-  // Dark/Light mode toggle
+  // Mirror the theme onto <body> for legacy selectors (e.g. `body.dark`).
+  // The authoritative `dark` class lives on <html>, set pre-paint by next-themes.
   useEffect(() => {
     if (isDarkMode) document.body.classList.add("dark");
     else document.body.classList.remove("dark");
@@ -344,7 +352,6 @@ export const ContextProvider = ({ children }: ProviderProps) => {
   // THEME CONTROLS
   const setMode = (mode: string) => {
     setIsDarkMode(mode === "Dark");
-    localStorage.setItem("themeMode", mode);
   };
 
   const setColor = (color: string) => {

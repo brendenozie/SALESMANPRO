@@ -158,6 +158,14 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        {/* Migrate legacy `themeMode` preference to next-themes' `theme` key
+            before next-themes' own pre-paint script runs, so returning users
+            who chose dark mode don't see a light flash. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var l=localStorage,t=l.getItem("theme"),m=l.getItem("themeMode");if(!t&&m){t=m==="Dark"?"dark":"light";l.setItem("theme",t)}if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark"}}catch(e){}`,
+          }}
+        />
         <meta name="msapplication-TileColor" content="#000000" /> 
         {isGhubaDomain ? (
           <>
