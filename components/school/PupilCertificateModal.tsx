@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useRef } from "react";
-import { HiXMark, HiPrinter, HiSparkles, HiStar } from "react-icons/hi2";
+import {
+  XMarkIcon,
+  PrinterIcon,
+  ArrowDownTrayIcon,
+  AcademicCapIcon,
+  ShieldCheckIcon,
+} from "@heroicons/react/24/outline";
 
 export interface CertificateData {
   studentName: string;
@@ -11,6 +17,7 @@ export interface CertificateData {
   starsEarned?: number;
   date?: string;
   artworkDataUrl?: string;
+  certificateNumber?: string;
 }
 
 interface PupilCertificateModalProps {
@@ -29,40 +36,84 @@ export default function PupilCertificateModal({
   if (!isOpen) return null;
 
   const schoolName = data.schoolName || "Mount Moriah International School";
-  const stars = data.starsEarned || 5;
-  const issueDate = data.date || new Date().toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  const certificateNo =
+    data.certificateNumber ||
+    `CERT-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 90000)}`;
+  const issueDate =
+    data.date ||
+    new Date().toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    });
 
   const handlePrint = () => {
     window.print();
   };
 
+  const handleDownload = () => {
+    if (!certificateRef.current) return;
+    const contents = certificateRef.current.innerHTML;
+    const fullHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Certificate_${certificateNo}</title>
+  <style>
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+    body {
+      font-family: 'Times New Roman', Times, Georgia, serif;
+      color: #0f172a;
+      background: #ffffff;
+      margin: 0;
+      padding: 24px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+  </style>
+</head>
+<body>
+  ${contents}
+</body>
+</html>`;
+
+    const blob = new Blob([fullHtml], { type: "text/html" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Certificate_${certificateNo}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
-      {/* Styles for print mode */}
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm overflow-y-auto">
+      {/* Exact Print Stylesheet */}
       <style jsx global>{`
         @media print {
           body * {
             visibility: hidden !important;
           }
-          #printable-pupil-certificate,
-          #printable-pupil-certificate * {
+          #active-printable-certificate,
+          #active-printable-certificate * {
             visibility: visible !important;
           }
-          #printable-pupil-certificate {
+          #active-printable-certificate {
             position: fixed !important;
             left: 0 !important;
             top: 0 !important;
-            width: 100vw !important;
-            height: 100vh !important;
+            width: 100% !important;
+            height: 100% !important;
             margin: 0 !important;
-            padding: 24px !important;
+            padding: 12mm 16mm !important;
             background: #ffffff !important;
             box-shadow: none !important;
-            border: 6px double #d97706 !important;
+            border: 4px double #1e293b !important;
             display: flex !important;
             flex-direction: column !important;
             justify-content: space-between !important;
@@ -76,148 +127,159 @@ export default function PupilCertificateModal({
         }
       `}</style>
 
-      <div className="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border-4 border-amber-400 overflow-hidden flex flex-col my-8">
-        {/* Modal Controls Header (Hidden in print) */}
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-amber-500 to-amber-600 text-white print:hidden">
+      <div className="relative w-full max-w-4xl bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-4">
+        {/* Top Control Bar */}
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50 shrink-0">
           <div className="flex items-center gap-2">
-            <HiSparkles className="w-6 h-6 text-yellow-200 animate-spin" />
-            <span className="font-extrabold text-lg">Official Pupil Star Certificate</span>
+            <span className="p-1.5 rounded-lg bg-slate-200 text-slate-800">
+              <AcademicCapIcon className="w-4 h-4" />
+            </span>
+            <div>
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                Official Academic Certificate
+              </h3>
+              <p className="text-[11px] font-mono text-slate-500">#{certificateNo}</p>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
+
+          <div className="flex items-center gap-2">
             <button
               onClick={handlePrint}
-              className="flex items-center gap-2 px-5 py-2.5 bg-white text-amber-900 rounded-2xl font-bold shadow-md hover:bg-amber-50 active:scale-95 transition"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
             >
-              <HiPrinter className="w-5 h-5 text-amber-600" />
-              <span>Print Certificate 🖨️</span>
+              <PrinterIcon className="w-4 h-4" />
+              <span>Print Certificate</span>
+            </button>
+            <button
+              onClick={handleDownload}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition"
+            >
+              <ArrowDownTrayIcon className="w-4 h-4" />
+              <span>Export HTML</span>
             </button>
             <button
               onClick={onClose}
-              className="p-2 text-white/80 hover:text-white hover:bg-black/10 rounded-full transition"
+              className="p-1.5 text-slate-400 hover:text-slate-800 rounded-lg transition ml-1"
+              title="Close"
             >
-              <HiXMark className="w-6 h-6" />
+              <XMarkIcon className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Printable Certificate Canvas */}
-        <div
-          id="printable-pupil-certificate"
-          ref={certificateRef}
-          className="p-8 sm:p-12 bg-[#fffdfa] text-slate-900 flex flex-col justify-between relative border-8 border-amber-200 m-2 rounded-2xl"
-          style={{
-            backgroundImage: "radial-gradient(#fef3c7 1px, transparent 1px)",
-            backgroundSize: "24px 24px",
-          }}
-        >
-          {/* Ornate Gold Border Corners */}
-          <div className="absolute top-3 left-3 w-8 h-8 border-t-4 border-l-4 border-amber-500 rounded-tl-lg" />
-          <div className="absolute top-3 right-3 w-8 h-8 border-t-4 border-r-4 border-amber-500 rounded-tr-lg" />
-          <div className="absolute bottom-3 left-3 w-8 h-8 border-b-4 border-l-4 border-amber-500 rounded-bl-lg" />
-          <div className="absolute bottom-3 right-3 w-8 h-8 border-b-4 border-r-4 border-amber-500 rounded-br-lg" />
-
-          {/* Certificate Header */}
-          <div className="text-center space-y-2">
-            <div className="inline-block px-4 py-1 bg-amber-100 text-amber-900 rounded-full text-xs font-black uppercase tracking-widest border border-amber-300">
-              Early Childhood & Foundation Stage
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-serif font-black text-amber-950 tracking-tight">
-              {schoolName}
-            </h1>
-            <div className="flex items-center justify-center gap-2 py-1">
-              <span className="h-0.5 w-16 bg-gradient-to-r from-transparent to-amber-500" />
-              <HiSparkles className="w-5 h-5 text-amber-500" />
-              <span className="text-xs uppercase font-bold text-amber-800 tracking-wider">
-                Excellence • Curiosity • Discovery
-              </span>
-              <HiSparkles className="w-5 h-5 text-amber-500" />
-              <span className="h-0.5 w-16 bg-gradient-to-l from-transparent to-amber-500" />
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-serif italic text-amber-700 font-bold pt-2">
-              Certificate of Achievement
-            </h2>
-          </div>
-
-          {/* Body Content */}
-          <div className="text-center my-6 space-y-4">
-            <p className="text-sm sm:text-base text-slate-600 font-medium">
-              This proud certificate is warmly awarded to our superstar learner
-            </p>
-
-            <div className="inline-block border-b-4 border-amber-500 px-8 py-2">
-              <h3 className="text-3xl sm:text-4xl font-black text-indigo-950 font-serif">
-                {data.studentName || "Young Explorer"}
-              </h3>
+        {/* Scrollable Document Canvas (Landscape A4 Preview) */}
+        <div className="overflow-x-auto p-4 sm:p-8 bg-slate-100/70 flex justify-center">
+          <div
+            id="active-printable-certificate"
+            ref={certificateRef}
+            className="w-full max-w-[840px] bg-white p-10 sm:p-14 border-4 border-double border-slate-800 text-slate-900 shadow-sm relative flex flex-col justify-between"
+            style={{ minHeight: "560px" }}
+          >
+            {/* Header: Institution & Crest */}
+            <div className="text-center space-y-1.5">
+              <div className="text-[10px] font-sans font-bold uppercase tracking-widest text-slate-500">
+                Department of Academic Affairs & Early Childhood Development
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-serif font-black uppercase tracking-wider text-slate-900">
+                {schoolName}
+              </h1>
+              <div className="flex items-center justify-center gap-3 py-1">
+                <span className="h-px w-20 bg-slate-400" />
+                <span className="text-[11px] font-serif uppercase tracking-widest text-slate-600 font-semibold">
+                  Excellence &bull; Integrity &bull; Discovery
+                </span>
+                <span className="h-px w-20 bg-slate-400" />
+              </div>
             </div>
 
-            <p className="text-sm sm:text-base text-slate-700 max-w-xl mx-auto leading-relaxed">
-              for wonderful enthusiasm, curiosity, and completing the early learning activity
-            </p>
+            {/* Certificate Title */}
+            <div className="text-center my-4 space-y-1">
+              <h2 className="text-2xl sm:text-3xl font-serif italic text-slate-800 font-bold">
+                Certificate of Merit & Achievement
+              </h2>
+              <p className="text-xs font-sans text-slate-500 uppercase tracking-widest">
+                This official testimonial is conferred upon
+              </p>
+            </div>
 
-            <div className="inline-flex items-center gap-2 px-6 py-2 bg-amber-50 rounded-2xl border border-amber-200">
-              <span className="text-lg">🌟</span>
-              <span className="font-extrabold text-base sm:text-lg text-amber-950 font-sans">
+            {/* Recipient Name */}
+            <div className="text-center my-3">
+              <div className="inline-block border-b-2 border-slate-900 pb-1 px-12">
+                <h3 className="text-3xl sm:text-4xl font-serif font-bold text-slate-950 tracking-tight">
+                  {data.studentName || "Distinguished Scholar"}
+                </h3>
+              </div>
+            </div>
+
+            {/* Achievement Citation */}
+            <div className="text-center my-3 max-w-xl mx-auto space-y-2">
+              <p className="text-xs sm:text-sm font-sans text-slate-700 leading-relaxed">
+                in recognition of outstanding participation, demonstrated competency, and successful
+                completion of the curricular assessment program:
+              </p>
+              <div className="inline-block px-4 py-1.5 bg-slate-50 border border-slate-300 rounded font-serif font-bold text-sm sm:text-base text-slate-900">
                 {data.activityTitle}
-              </span>
-              <span className="text-lg">🌟</span>
+              </div>
             </div>
 
-            {/* If Artwork Snapshot exists (e.g. from Drawing activity) */}
+            {/* Artwork thumbnail if present */}
             {data.artworkDataUrl && (
-              <div className="my-3 flex flex-col items-center">
-                <div className="p-2 bg-white rounded-xl shadow border-2 border-amber-300 max-w-[200px] max-h-[140px] overflow-hidden">
-                  <img
-                    src={data.artworkDataUrl}
-                    alt="Pupil Artwork"
-                    className="max-h-[120px] object-contain rounded"
-                  />
-                </div>
-                <span className="text-[10px] text-amber-800 font-bold mt-1">Pupil Artwork Creation</span>
+              <div className="my-2 flex justify-center">
+                <img
+                  src={data.artworkDataUrl}
+                  alt="Portfolio Work"
+                  className="max-h-20 border border-slate-300 p-1 rounded"
+                />
               </div>
             )}
 
-            {/* Stars Row */}
-            <div className="flex items-center justify-center gap-1.5 pt-2">
-              {Array.from({ length: Math.min(stars, 5) }).map((_, i) => (
-                <HiStar key={i} className="w-8 h-8 text-amber-400 drop-shadow fill-current" />
-              ))}
-            </div>
-          </div>
+            {/* Signatures & Seal Grid */}
+            <div className="pt-8 mt-4 border-t border-slate-300 grid grid-cols-3 gap-8 text-center text-xs">
+              <div>
+                <div className="border-b border-slate-400 pb-8 mb-1"></div>
+                <span className="font-serif font-bold text-slate-900 block">Class Teacher / Mentor</span>
+                <span className="text-[10px] font-sans text-slate-500">Instructor Signature</span>
+              </div>
 
-          {/* Footer & Signature Section */}
-          <div className="grid grid-cols-3 items-end pt-6 border-t-2 border-amber-200/60 mt-4 text-center">
-            {/* Date */}
-            <div>
-              <p className="text-sm font-bold text-slate-800 font-serif border-b border-slate-400 pb-1 mx-4">
-                {issueDate}
-              </p>
-              <p className="text-[11px] font-semibold text-slate-500 mt-1 uppercase tracking-wider">
-                Date Awarded
-              </p>
-            </div>
-
-            {/* Official Ribbon Badge */}
-            <div className="flex flex-col items-center">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-300 border-4 border-amber-600 shadow-md flex items-center justify-center text-center p-2 text-white">
-                <div className="text-[9px] sm:text-[10px] font-black uppercase leading-tight tracking-tighter">
-                  Mount Moriah<br />⭐ Star ⭐<br />Pupil
+              <div className="flex flex-col items-center justify-end">
+                <div className="w-16 h-16 rounded-full border-2 border-double border-slate-700 flex flex-col items-center justify-center p-1 mb-1">
+                  <span className="text-[7px] font-bold uppercase tracking-wider text-slate-700 text-center leading-tight">
+                    OFFICIAL
+                    <br />
+                    ACADEMY
+                    <br />
+                    SEAL
+                  </span>
                 </div>
+                <span className="text-[9px] font-mono text-slate-500">NO: {certificateNo}</span>
+              </div>
+
+              <div>
+                <div className="border-b border-slate-400 pb-8 mb-1"></div>
+                <span className="font-serif font-bold text-slate-900 block">Head of School / Director</span>
+                <span className="text-[10px] font-sans text-slate-500">Date: {issueDate}</span>
               </div>
             </div>
-
-            {/* Teacher Signature */}
-            <div>
-              <p className="text-sm font-bold text-slate-800 font-serif border-b border-slate-400 pb-1 mx-4 italic">
-                Early Years Educator
-              </p>
-              <p className="text-[11px] font-semibold text-slate-500 mt-1 uppercase tracking-wider">
-                Class Teacher
-              </p>
-            </div>
           </div>
+        </div>
+
+        {/* Footer controls */}
+        <div className="p-4 border-t border-slate-200 bg-white flex justify-between items-center shrink-0">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 transition"
+          >
+            Close
+          </button>
+          <button
+            onClick={handlePrint}
+            className="inline-flex items-center gap-1.5 px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition shadow-sm"
+          >
+            <PrinterIcon className="w-4 h-4" />
+            <span>Print Official Certificate</span>
+          </button>
         </div>
       </div>
     </div>
   );
 }
-

@@ -1,64 +1,67 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { XMarkIcon, TruckIcon, CalculatorIcon } from "@heroicons/react/24/outline";
+import React, { useState, useEffect, useRef } from "react";
+import {
+  XMarkIcon,
+  PrinterIcon,
+  ArrowDownTrayIcon,
+  ClipboardDocumentListIcon,
+} from "@heroicons/react/24/outline";
 import toast from "react-hot-toast";
 
-const RestockOrderModal = ({ inventory, schoolId, onClose, onSuccess }: any) => {
+interface RestockOrderModalProps {
+  inventory: any[];
+  schoolId: string;
+  onClose: () => void;
+  onSuccess: () => void;
+  departmentName?: string;
+}
+
+export default function RestockOrderModal({
+  inventory,
+  schoolId,
+  onClose,
+  onSuccess,
+  departmentName = "Estate & Property Asset Maintenance",
+}: RestockOrderModalProps) {
   const [loading, setLoading] = useState(false);
   const [orderItems, setOrderItems] = useState<any[]>([]);
-  const [poData, setPoData] = useState<any>(null);
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const printRef = useRef<HTMLDivElement>(null);
 
-const handleProcessPO = async () => {
-  setLoading(true);
-  try {
-    const res = await fetch("/api/admin/hostel/inventory/po", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
-        vendorId: orderItems[0].vendorId, // Assuming group by vendor
-        items: orderItems,
-        companyId: schoolId 
-      }),
-    });
-
-    const result = await res.json();
-    if (result.success) {
-      setPoData(result.poData);
-      toast.success("PO Generated. Opening Print Dialog...");
-      
-      // Allow state to update then print
-      setTimeout(() => {
-        window.print();
-        onSuccess();
-        onClose();
-      }, 500);
-    }
-  } catch (err) {
-    toast.error("Failed to generate PO");
-  } finally {
-    setLoading(false);
-  }
-};
-
-  // Auto-populate with low stock items on mount
   useEffect(() => {
-    const lowStock = inventory?.filter((item: any) => item.stock <= item.min)
+    const lowStock = (inventory || [])
+      .filter((item: any) => item.stock <= (item.min ?? 5))
       .map((item: any) => ({
         ...item,
-        orderQty: Math.max(item.min * 2 - item.stock, 5) // Suggested order amount
+        orderQty: Math.max((item.min || 5) * 2 - (item.stock || 0), 5),
+        estimatedUnitCost: item.cost || item.price || 450,
       }));
     setOrderItems(lowStock);
   }, [inventory]);
 
   const updateQty = (dbId: string, val: number) => {
-    setOrderItems(prev => prev.map(item => 
-      item.dbId === dbId ? { ...item, orderQty: Math.max(0, val) } : item
-    ));
+    setOrderItems((prev) =>
+      prev.map((item) =>
+        item.dbId === dbId ? { ...item, orderQty: Math.max(0, val) } : item
+      )
+    );
+  };
+
+  const updateUnitCost = (dbId: string, val: number) => {
+    setOrderItems((prev) =>
+      prev.map((item) =>
+        item.dbId === dbId ? { ...item, estimatedUnitCost: Math.max(0, val) } : item
+      )
+    );
+  };
+
+  const handlePrint = () => {
+    window.print();
   };
 
   const handleSubmit = async () => {
-    if (orderItems.length === 0) return toast.error("No items to order");
+    if (orderItems.length === 0) return toast.error("No items selected for replenishment");
     setLoading(true);
 
     try {
@@ -69,82 +72,314 @@ const handleProcessPO = async () => {
       });
 
       if (res.ok) {
-        toast.success("Restock Order Processed");
+        toast.success("Replenishment Requisition Processed Successfully");
         onSuccess();
         onClose();
+      } else {
+        toast.error("Failed to process replenishment order");
       }
-    } catch (err) {
-      toast.error("Failed to process order");
+    } catch {
+      toast.error("Network error while submitting restock order");
     } finally {
       setLoading(false);
     }
   };
 
+  const requisitionNumber = `REQ-PROP-${Math.floor(100000 + Math.random() * 900000)}`;
+  const currentDate = new Date().toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const totalEstimatedCost = orderItems.reduce(
+    (sum, it) => sum + (it.orderQty || 0) * (it.estimatedUnitCost || 0),
+    0
+  );
+
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/95 backdrop-blur-md p-4">
-      <div className="bg-[#0A0C10] border border-slate-800 w-full max-w-2xl rounded-[3rem] p-10 relative shadow-2xl">
-        <button onClick={onClose} className="absolute top-8 right-8 text-slate-500 hover:text-white">
-          <XMarkIcon className="h-6 w-6" />
-        </button>
+    <div
+      className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200"
+      onClick={onClose}
+    >
+      <style jsx global>{`
+        @media print {
+          body * {
+            visibility: hidden !important;
+          }
+          #active-printable-prop-po,
+          #active-printable-prop-po * {
+            visibility: visible !important;
+          }
+          #active-printable-prop-po {
+            position: fixed !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: 100% !important;
+            margin: 0 auto !important;
+            padding: 12mm !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+            box-shadow: none !important;
+            border: none !important;
+            border-radius: 0 !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+          @page {
+            size: A4 portrait;
+            margin: 10mm;
+          }
+        }
+      `}</style>
 
-        <header className="mb-8">
-          <div className="flex items-center gap-3 mb-2">
-            <TruckIcon className="h-6 w-6 text-teal-500" />
-            <h2 className="text-3xl font-black text-white italic">Supply <span className="text-teal-500">Replenishment.</span></h2>
+      <div
+        className="relative w-full max-w-3xl max-h-[92vh] flex flex-col bg-white rounded-xl shadow-2xl border border-slate-200 overflow-hidden"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-5 py-3 border-b border-slate-200 bg-slate-50 shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="p-1.5 rounded-lg bg-slate-200 text-slate-800">
+              <ClipboardDocumentListIcon className="w-4 h-4" />
+            </span>
+            <div>
+              <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+                Property Maintenance & Supply Order
+              </h3>
+              <p className="text-[11px] font-mono text-slate-500">
+                {requisitionNumber} &bull; {orderItems.length} items flagged
+              </p>
+            </div>
           </div>
-          <p className="text-sm text-slate-500 font-medium font-mono">
-            {orderItems?.length} items flagged for low stock levels.
-          </p>
-        </header>
 
-        <div className="max-h-[400px] overflow-y-auto space-y-4 mb-8 pr-2 custom-scrollbar">
-          {orderItems?.length > 0 ? (
-            orderItems?.map((item) => (
-              <div key={item.dbId} className="bg-slate-900/50 border border-slate-800 p-5 rounded-2xl flex items-center justify-between group">
-                <div>
-                  <h4 className="text-sm font-bold text-white group-hover:text-teal-400 transition-colors">{item.item}</h4>
-                  <p className="text-[10px] text-slate-500 uppercase tracking-widest mt-1">
-                    Current: <span className="text-rose-500 font-black">{item.stock}</span> / Min: {item.min} {item.unit}
-                  </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setIsPreviewMode(!isPreviewMode)}
+              className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition"
+            >
+              {isPreviewMode ? "Edit Quantities" : "Document Preview"}
+            </button>
+            <button
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"
+            >
+              <PrinterIcon className="w-4 h-4" />
+              <span>Print PO</span>
+            </button>
+            <button
+              onClick={onClose}
+              className="p-1.5 text-slate-400 hover:text-slate-800 rounded-lg transition ml-1"
+              title="Close"
+            >
+              <XMarkIcon className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-y-auto p-4 sm:p-6 bg-slate-100/70 flex justify-center">
+          <div
+            id="active-printable-prop-po"
+            ref={printRef}
+            className="w-full max-w-[700px] bg-white p-8 rounded-lg shadow-sm border border-slate-200 text-xs leading-relaxed text-slate-900"
+          >
+            <div className="flex justify-between items-start pb-5 border-b-2 border-slate-900">
+              <div>
+                <h1 className="text-xl font-bold uppercase tracking-tight text-slate-900">
+                  SalesmanPro Institutional Operations
+                </h1>
+                <p className="text-xs text-slate-600 mt-0.5">{departmentName}</p>
+                <div className="mt-2 inline-block px-3 py-0.5 rounded-full bg-slate-100 text-slate-800 text-[10px] font-bold uppercase tracking-wider border border-slate-200">
+                  Official Purchase Order & Stock Requisition
                 </div>
-                <div className="flex items-center gap-4">
-                  <div className="flex flex-col items-end">
-                    <label className="text-[9px] font-black text-slate-600 uppercase mb-1">Order Qty</label>
-                    <input 
-                      type="number"
-                      value={item.orderQty}
-                      onChange={(e) => updateQty(item.dbId, parseInt(e.target.value))}
-                      className="w-20 bg-black border border-slate-700 rounded-lg px-3 py-2 text-sm text-teal-400 font-black focus:border-teal-500 outline-none"
-                    />
+              </div>
+
+              <div className="text-right">
+                <div className="text-2xl font-black uppercase text-slate-900">REQUISITION</div>
+                <div className="text-xs font-mono font-bold text-slate-600 mt-1">
+                  NO: {requisitionNumber}
+                </div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Date: {currentDate}</div>
+              </div>
+            </div>
+
+            <div className="my-5 grid grid-cols-2 gap-4 p-4 rounded-lg bg-slate-50 border border-slate-200 text-xs">
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  Department / Origin
+                </span>
+                <span className="font-bold text-slate-900 mt-0.5 block">{departmentName}</span>
+                <span className="text-slate-600 block text-[11px] mt-0.5">
+                  Receiving Bay: Estate Workshop & Maintenance Store
+                </span>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase text-slate-500 block">
+                  Procurement Status
+                </span>
+                <div className="mt-0.5 space-y-0.5 text-[11px]">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Order Priority:</span>
+                    <span className="font-bold text-amber-700">Scheduled Replenishment</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Target Delivery:</span>
+                    <span className="text-slate-800 font-medium">Within 5 Working Days</span>
                   </div>
                 </div>
               </div>
-            ))
-          ) : (
-            <div className="py-12 text-center bg-slate-900/20 rounded-3xl border border-dashed border-slate-800">
-              <p className="text-slate-500 text-sm italic">Inventory is healthy. No items require restocking.</p>
             </div>
-          )}
+
+            <div className="border border-slate-200 rounded-lg overflow-hidden mb-5">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                  <tr>
+                    <th className="py-2.5 px-3">Item Specification</th>
+                    <th className="py-2.5 px-3 text-center">In Stock</th>
+                    <th className="py-2.5 px-3 text-center">Min Level</th>
+                    <th className="py-2.5 px-3 text-center">Order Qty</th>
+                    <th className="py-2.5 px-3 text-right">Est. Unit (KES)</th>
+                    <th className="py-2.5 px-3 text-right">Total (KES)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {orderItems.length > 0 ? (
+                    orderItems.map((item, idx) => (
+                      <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"}>
+                        <td className="py-2 px-3 font-semibold text-slate-900">
+                          {item.item || item.name}
+                          <span className="block text-[10px] text-slate-500 font-normal">
+                            SKU: {item.dbId?.slice(-6).toUpperCase() || "PROP-SKU"}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 text-center font-mono font-medium text-rose-600">
+                          {item.stock} {item.unit || "units"}
+                        </td>
+                        <td className="py-2 px-3 text-center font-mono text-slate-500">
+                          {item.min ?? 5}
+                        </td>
+                        <td className="py-2 px-3 text-center">
+                          {!isPreviewMode ? (
+                            <input
+                              type="number"
+                              min="1"
+                              value={item.orderQty}
+                              onChange={(e) => updateQty(item.dbId, parseInt(e.target.value) || 0)}
+                              className="w-16 px-1.5 py-0.5 border border-slate-300 rounded text-center font-mono font-bold text-slate-900"
+                            />
+                          ) : (
+                            <span className="font-mono font-bold text-slate-900">
+                              {item.orderQty} {item.unit || "units"}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono">
+                          {!isPreviewMode ? (
+                            <input
+                              type="number"
+                              min="0"
+                              value={item.estimatedUnitCost}
+                              onChange={(e) => updateUnitCost(item.dbId, parseFloat(e.target.value) || 0)}
+                              className="w-20 px-1.5 py-0.5 border border-slate-300 rounded text-right font-mono text-slate-900"
+                            />
+                          ) : (
+                            (item.estimatedUnitCost || 0).toLocaleString(undefined, {
+                              minimumFractionDigits: 2,
+                            })
+                          )}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono font-bold text-slate-900">
+                          {((item.orderQty || 0) * (item.estimatedUnitCost || 0)).toLocaleString(
+                            undefined,
+                            { minimumFractionDigits: 2 }
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr>
+                      <td colSpan={6} className="py-8 text-center text-slate-400 italic">
+                        No property items currently require replenishment.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid grid-cols-2 gap-6 pt-2">
+              <div className="text-[11px] text-slate-500 space-y-2">
+                <p className="font-bold text-slate-700 uppercase">Receiving Quality Checklist</p>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" readOnly className="rounded border-slate-300" />
+                    <span>Inspection against delivery packing slip & seal</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input type="checkbox" readOnly className="rounded border-slate-300" />
+                    <span>Physical count & specification compliance check</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1.5 text-xs">
+                <div className="flex justify-between py-1 border-b border-slate-100 text-slate-600">
+                  <span>Total Line Items:</span>
+                  <span className="font-mono font-semibold">{orderItems.length}</span>
+                </div>
+                <div className="flex justify-between py-2 border-t-2 border-slate-900 text-sm font-black text-slate-900">
+                  <span>ESTIMATED COMMITMENT:</span>
+                  <span className="font-mono">
+                    KES {totalEstimatedCost.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-8 mt-6 border-t border-slate-200">
+              <div className="grid grid-cols-2 gap-8 text-center text-slate-500 text-[11px]">
+                <div>
+                  <div className="border-b border-slate-400 pb-8 mb-1"></div>
+                  <span className="font-semibold text-slate-700 block">
+                    Requisitioned By (Property Manager / Custodian)
+                  </span>
+                  <span className="text-[10px] text-slate-500">Signature & Date</span>
+                </div>
+                <div>
+                  <div className="border-b border-slate-400 pb-8 mb-1"></div>
+                  <span className="font-semibold text-slate-700 block">
+                    Approved By (Bursar / Estate Director)
+                  </span>
+                  <span className="text-[10px] text-slate-500">Official Stamp & Date</span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <button 
+        <div className="p-4 border-t border-slate-200 bg-white flex justify-between items-center shrink-0">
+          <button
             onClick={onClose}
-            className="py-4 bg-slate-900 text-slate-400 rounded-2xl text-xs font-black uppercase tracking-widest hover:text-white transition-all"
+            className="px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 transition"
           >
-            Cancel Order
+            Cancel
           </button>
-          <button 
-            disabled={loading || orderItems?.length === 0}
-            onClick={handleSubmit}
-            className="py-4 bg-teal-600 hover:bg-teal-500 text-white rounded-2xl text-xs font-black uppercase tracking-widest transition-all shadow-xl shadow-teal-900/40 disabled:opacity-30"
-          >
-            {loading ? "Processing..." : "Confirm & Restock"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handlePrint}
+              className="inline-flex items-center gap-1.5 px-4 py-2 border border-slate-300 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-50 transition"
+            >
+              <PrinterIcon className="w-4 h-4" />
+              <span>Print Order</span>
+            </button>
+            <button
+              disabled={loading || orderItems.length === 0}
+              onClick={handleSubmit}
+              className="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold transition disabled:opacity-40"
+            >
+              {loading ? "Submitting..." : "Approve & Submit Requisition"}
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
-};
-
-export default RestockOrderModal;
+}
