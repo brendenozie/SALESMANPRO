@@ -219,7 +219,7 @@ export async function GET(
       sourceId: id,
       templateId: effectiveTemplateId,
       isPreview,
-      userId: session?.user?.id || undefined,
+      userId: sessionUser?.id || undefined,
     });
 
     return new NextResponse(result.buffer as any, {
