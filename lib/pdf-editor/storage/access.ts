@@ -12,7 +12,7 @@ export interface PDFSessionIdentity {
 export async function getPDFSessionIdentity(
   requestedCompanyId?: string | null
 ): Promise<PDFSessionIdentity | null> {
-  let session = null;
+  let session: any = null;
   try {
     session = await getAuthSession();
   } catch {
