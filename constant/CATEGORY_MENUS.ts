@@ -730,19 +730,27 @@ export const getCategoryMenus = (
   };
 
   const filterTiers = (items: MenuItem[]) => {
-    // Exclude existing occurrences so they don't appear near the top
+    // Exclude existing standalone occurrences so they don't appear near the top (never exclude parent menus with subItems like Products or Commercial Docs)
     let currentItems = items.filter((i) => {
-      const isMascot = i.label === "AI Mascot & Agents" || i.label === "AI Mascot Operations" || i.href?.includes("/mascot");
-      const isWebsiteBuilder = i.label === "Website Builder" || i.href?.includes("/website-builder");
-      const isPdfEditor = i.label === "PDF Editor" || i.href?.includes("/pdf-editor") || i.subItems?.some((s) => s.href?.includes("/pdf-editor"));
-      const isPayLinks = i.label === "Direct Pay Links" || i.href?.includes("/pay-links") || i.subItems?.some((s) => s.href?.includes("/pay-links"));
+      const isStandalone = !i.subItems || i.subItems.length === 0;
+      const isMascot = i.label === "AI Mascot & Agents" || i.label === "AI Mascot Operations" || (isStandalone && Boolean(i.href?.includes("/mascot")));
+      const isWebsiteBuilder = isStandalone && (i.label === "Website Builder" || i.href?.includes("/website-builder"));
+      const isPdfEditor = isStandalone && (i.label === "PDF Editor" || i.href?.includes("/pdf-editor"));
+      const isPayLinks = isStandalone && (i.label === "Direct Pay Links" || i.href?.includes("/pay-links"));
       return !isMascot && !isWebsiteBuilder && !isPdfEditor && !isPayLinks;
     });
 
+    const hasPdfEditorSub = currentItems.some((i) => i.subItems?.some((s) => s.href?.includes("/pdf-editor")));
+    const hasPayLinksSub = currentItems.some((i) => i.subItems?.some((s) => s.href?.includes("/pay-links")));
+
     // Place Website Builder, PDF Editor, and Direct Pay Links right above the last item: AI Mascot & Agents
     currentItems.push(websiteBuilderMenuItem);
-    currentItems.push(pdfEditorMenuItem);
-    currentItems.push(payLinksMenuItem);
+    if (!hasPdfEditorSub) {
+      currentItems.push(pdfEditorMenuItem);
+    }
+    if (!hasPayLinksSub) {
+      currentItems.push(payLinksMenuItem);
+    }
     currentItems.push(mascotMenuItem);
 
     return evaluateMenuItemsAccess(
