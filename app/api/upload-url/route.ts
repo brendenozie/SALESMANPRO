@@ -209,12 +209,18 @@ async function generatePresignedUpload(
   const ext = sanitized.ext || rule.defaultExt;
   const key = `companies/${companyScope}/${category}s/${datePrefix}/${Date.now()}-${randomSuffix}-${sanitized.safeName}.${ext}`;
 
-  // S3 PutObjectCommand with immutable caching
+  // S3 PutObjectCommand with Edge Cache Policy:
+  // Playlists (.m3u8) require no-cache to support dynamic additions; media segments & assets receive 1-year immutable caching
+  const cacheControl =
+    ext === "m3u8"
+      ? "no-cache, no-store, must-revalidate"
+      : "public, max-age=31536000, immutable";
+
   const command = new PutObjectCommand({
     Bucket: bucket,
     Key: key,
     ContentType: resolvedContentType,
-    CacheControl: "public, max-age=31536000, immutable",
+    CacheControl: cacheControl,
     // Bind exact size for KYC documents so S3 rejects bodies that differ from the declared size
     ...(category === "document" && fileSize ? { ContentLength: fileSize } : {}),
   });

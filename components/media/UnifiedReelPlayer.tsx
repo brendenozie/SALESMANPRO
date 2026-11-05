@@ -277,12 +277,14 @@ function UnifiedReelPlayerBase({
         video.pause();
         setIsPlaying(false);
         onPlayStateChange?.(false);
+        emitMetrics();
       }
     } else {
       // DISTANT (outside virtual buffer): Pause and detach source to free decoder sessions on Android/iOS
       video.pause();
       setIsPlaying(false);
       onPlayStateChange?.(false);
+      emitMetrics();
       destroyHls();
       if (video.getAttribute("src")) {
         video.removeAttribute("src");
@@ -372,7 +374,8 @@ function UnifiedReelPlayerBase({
       totalPlaySecRef.current += (Date.now() - playStartTimeRef.current) / 1000;
       playStartTimeRef.current = 0;
     }
-  }, [onPlayStateChange]);
+    emitMetrics();
+  }, [onPlayStateChange, emitMetrics]);
 
   const handleError = useCallback(() => {
     const video = videoRef.current;

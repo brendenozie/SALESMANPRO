@@ -13,6 +13,7 @@ async function main() {
       console.log(`    videoDetails: ${JSON.stringify(it.media.videoDetails)}`);
     }
   });
+  process.exit(0);
 }
 
 main().catch(err => {

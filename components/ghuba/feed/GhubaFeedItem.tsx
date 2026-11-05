@@ -8,7 +8,8 @@ import { GhubaFeedItem as GhubaFeedItemType } from "@/lib/ghuba-feed-service";
 import { GhubaFeedActions } from "./GhubaFeedActions";
 import { GhubaFeedCommerceBar } from "./GhubaFeedCommerceBar";
 import { DecodedFeedImage } from "./DecodedFeedImage";
-import { UnifiedReelPlayer } from "@/components/media/UnifiedReelPlayer";
+import { UnifiedReelPlayer, PlaybackMetrics } from "@/components/media/UnifiedReelPlayer";
+import { dispatchQoeTelemetry } from "@/lib/analytics/qoe-telemetry";
 
 export interface GhubaFeedItemProps {
   item: GhubaFeedItemType;
@@ -149,6 +150,13 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
     [triggerHeartBurst]
   );
 
+  const handlePlaybackMetrics = useCallback(
+    (metrics: PlaybackMetrics) => {
+      dispatchQoeTelemetry(item.listingId || item.id, metrics);
+    },
+    [item.listingId, item.id]
+  );
+
   const activeMediaUrl =
     item.media.imageDetails?.[activeImageIndex]?.variants?.feed ||
     item.media.images[activeImageIndex] ||
@@ -176,6 +184,7 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
             objectFit="contain"
             onDoubleTap={triggerHeartBurst}
             onPlayStateChange={setIsPlaying}
+            onPlaybackMetrics={handlePlaybackMetrics}
           />
         ) : isGallery ? (
           <div className="relative h-full w-full overflow-hidden">

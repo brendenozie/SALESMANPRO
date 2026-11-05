@@ -258,6 +258,7 @@ async function runBenchmark() {
 
   console.log(`Total Checks: ${total} | Passed: ${passCount} | Warnings: ${warnCount} | Failures: ${failCount}`);
   console.log(`Overall Reels Video Performance Score: ${score}/100\n`);
+  process.exit(0);
 }
 
 runBenchmark().catch((err) => {
