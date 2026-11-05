@@ -1088,6 +1088,171 @@ export class MarketingSocialPostHandler implements IDeterministicTaskHandler {
 }
 
 // ============================================================================
+// 12. CREATIVE AGENCY: CONCEPT SELECTION HANDLER
+// ============================================================================
+export class CreativeConceptSelectionHandler implements IDeterministicTaskHandler {
+  public actionId = "CREATIVE_CONCEPT_SELECTION";
+  public capability: AICapability = "PRODUCT_CONTENT";
+  public displayName = "Creative Concept Ideation Handler";
+  public description = "Proposes 3 genuinely distinct creative directions for multi-deliverable campaigns";
+
+  public validateInput(prompt: string, context?: any): DeterministicValidationResult {
+    return { isValid: true };
+  }
+
+  public canExecute(prompt: string, context?: any): { canExecute: boolean; reason?: string } {
+    return { canExecute: true };
+  }
+
+  public async execute(prompt: string, context?: any): Promise<DeterministicExecutionResult> {
+    const topicMatch = prompt.match(/request:\s*"([^"]+)"/i) || prompt.match(/"([^"]+)"/i);
+    const topic = topicMatch ? topicMatch[1].trim() : "Featured Product";
+    const json = {
+      concepts: [
+        {
+          id: "concept-1",
+          name: "Direct Value & Utility",
+          angle: "DIRECT_VALUE",
+          headline: `Engineered for Daily Excellence: ${topic}`,
+          hook: `Discover why ${topic} is built to perform when it matters most.`,
+          visualMood: "Clean studio lighting on white marble with soft natural reflections",
+          targetAudienceFocus: "Value-seeking professionals demanding verified utility and reliability",
+          coreMessage: `Experience genuine quality, reliable durability, and fast delivery with ${topic}.`,
+          estimatedCreditCost: 15,
+        },
+        {
+          id: "concept-2",
+          name: "Lifestyle & Aspirational Narrative",
+          angle: "LIFESTYLE_ASPIRATIONAL",
+          headline: `Elevate Your Everyday Standard with ${topic}`,
+          hook: `Transform your daily routine with the elegance of ${topic}.`,
+          visualMood: "Warm golden-hour interior lighting, architectural depth, and cinematic tones",
+          targetAudienceFocus: "Modern trendsetters and aspirational lifestyle buyers",
+          coreMessage: `Designed for those who appreciate understated elegance and true craftsmanship.`,
+          estimatedCreditCost: 15,
+        },
+        {
+          id: "concept-3",
+          name: "Limited Edition & Commercial Momentum",
+          angle: "URGENCY_COMMERCIAL",
+          headline: `The Exclusive Drop: ${topic} Available Now`,
+          hook: `Fresh stock just landed—grab yours before allocations sell out!`,
+          visualMood: "High-contrast dynamic neon and dark backdrop with striking focal spotlight",
+          targetAudienceFocus: "Early adopters, deal enthusiasts, and seasonal shoppers",
+          coreMessage: `Exclusive seasonal release with fast dispatch and secure mobile checkout.`,
+          estimatedCreditCost: 15,
+        },
+      ],
+    };
+
+    return {
+      text: JSON.stringify(json, null, 2),
+      json,
+      isSuccessful: true,
+    };
+  }
+}
+
+// ============================================================================
+// 13. CREATIVE AGENCY: VIDEO PRODUCTION PLANNING HANDLER
+// ============================================================================
+export class VideoProductionPlanningHandler implements IDeterministicTaskHandler {
+  public actionId = "VIDEO_PRODUCTION_PLANNING";
+  public capability: AICapability = "VIDEO";
+  public displayName = "Video Production Planning Handler";
+  public description = "Generates complete scene-by-scene promotional video storyboards";
+
+  public validateInput(prompt: string, context?: any): DeterministicValidationResult {
+    return { isValid: true };
+  }
+
+  public canExecute(prompt: string, context?: any): { canExecute: boolean; reason?: string } {
+    return { canExecute: true };
+  }
+
+  public async execute(prompt: string, context?: any): Promise<DeterministicExecutionResult> {
+    const topicMatch = prompt.match(/plan for:\s*"([^"]+)"/i) || prompt.match(/"([^"]+)"/i);
+    const topic = topicMatch ? topicMatch[1].trim() : "Featured Product";
+    const json = {
+      title: `${topic} Commercial Promotional Video`,
+      concept: `High-impact commercial showcasing the build, utility, and immediate benefits of ${topic}.`,
+      targetAudience: "Discerning retail and mobile shoppers seeking verified quality",
+      objective: "Drive product awareness, engagement, and direct conversions",
+      aspectRatio: "9:16",
+      totalDurationSeconds: 15,
+      openingHook: `Stop scrolling if you need authentic ${topic} that actually delivers!`,
+      scenes: [
+        {
+          sceneNumber: 1,
+          durationSeconds: 3,
+          visualDescription: `Macro close-up gliding over the craftsmanship, texture, and refined finish of ${topic}.`,
+          cameraMovement: "ZOOM_IN",
+          onScreenText: `Meet the New ${topic}`,
+          voiceoverLine: `Looking for exceptional quality that truly lasts? Meet ${topic}.`,
+          keyframeImagePrompt: `Cinematic macro shot of ${topic}, studio lighting, 8k resolution.`,
+          transitionToNext: "CUT",
+        },
+        {
+          sceneNumber: 2,
+          durationSeconds: 5,
+          visualDescription: `Dynamic lifestyle demonstration showing ${topic} in active use with smooth camera tracking.`,
+          cameraMovement: "PAN_RIGHT",
+          onScreenText: "Built for Everyday Performance",
+          voiceoverLine: "Engineered with precision materials so you never have to compromise.",
+          keyframeImagePrompt: `Modern lifestyle setting showing ${topic} in active use, natural warm sunlight.`,
+          transitionToNext: "DISSOLVE",
+        },
+        {
+          sceneNumber: 3,
+          durationSeconds: 4,
+          visualDescription: `Side-by-side display of verified product specifications, authenticity badge, and secure packaging.`,
+          cameraMovement: "STATIC",
+          onScreenText: "Verified Quality • Swift Delivery",
+          voiceoverLine: "Backed by our verified quality promise and fast delivery right to your door.",
+          keyframeImagePrompt: `Product presentation with subtle warranty and authenticity emblem.`,
+          transitionToNext: "FADE",
+        },
+        {
+          sceneNumber: 4,
+          durationSeconds: 3,
+          visualDescription: `Striking brand logo lockup with clear WhatsApp and web call-to-action buttons.`,
+          cameraMovement: "ZOOM_OUT",
+          onScreenText: "Order Now • Tap Link in Bio",
+          voiceoverLine: "Tap the link or reply on WhatsApp to claim yours today!",
+          keyframeImagePrompt: `Clean modern end-screen with store logo and conversion badge.`,
+          transitionToNext: "CUT",
+        },
+      ],
+      voiceoverScript: `Looking for exceptional quality that truly lasts? Meet ${topic}. Engineered with precision materials so you never have to compromise. Backed by our verified quality promise and fast delivery right to your door. Tap the link or reply on WhatsApp to claim yours today!`,
+      captionCues: [
+        { startMs: 0, endMs: 3000, text: `Meet the New ${topic}` },
+        { startMs: 3000, endMs: 8000, text: "Built for Everyday Performance" },
+        { startMs: 8000, endMs: 12000, text: "Verified Quality • Swift Delivery" },
+        { startMs: 12000, endMs: 15000, text: "Order Now • Tap to Shop" },
+      ],
+      audioDirection: {
+        musicStyle: "Upbeat Modern Electronic Pop",
+        bpm: 124,
+        mood: "Energetic and Confident",
+        soundEffects: ["Subtle dynamic whoosh", "Soft click confirmation"],
+      },
+      branding: {
+        brandName: "Store",
+        logoPosition: "TOP_RIGHT",
+        primaryColor: "#3B82F6",
+        callToAction: "Order Now via WhatsApp & Storefront",
+      },
+    };
+
+    return {
+      text: JSON.stringify(json, null, 2),
+      json,
+      isSuccessful: true,
+    };
+  }
+}
+
+// ============================================================================
 // CENTRAL DETERMINISTIC TASK REGISTRY SINGLETON
 // ============================================================================
 export class DeterministicTaskRegistry {
@@ -1106,6 +1271,8 @@ export class DeterministicTaskRegistry {
     this.register(new SchoolReportCommentHandler());
     this.register(new MarketingEmailHandler());
     this.register(new MarketingSocialPostHandler());
+    this.register(new CreativeConceptSelectionHandler());
+    this.register(new VideoProductionPlanningHandler());
   }
 
   public static register(handler: IDeterministicTaskHandler) {
@@ -1120,6 +1287,8 @@ export class DeterministicTaskRegistry {
       // Handle common action aliases
       if (cleanAction.includes("PRODUCT_DESCRIPTION")) return this.handlers.get("COMMERCE_PRODUCT_DESCRIPTION")!;
       if (cleanAction.includes("PRODUCT_SEO") || cleanAction.includes("STORE_SEO")) return this.handlers.get("COMMERCE_PRODUCT_SEO")!;
+      if (cleanAction.includes("CONCEPT")) return this.handlers.get("CREATIVE_CONCEPT_SELECTION")!;
+      if (cleanAction.includes("VIDEO") || cleanAction.includes("STORYBOARD")) return this.handlers.get("VIDEO_PRODUCTION_PLANNING")!;
       if (cleanAction.includes("PRODUCT_ATTRIBUTES")) return this.handlers.get("COMMERCE_PRODUCT_ATTRIBUTES")!;
       if (cleanAction.includes("MARKETPLACE_COPY") || cleanAction.includes("MARKETPLACE_LISTING")) return this.handlers.get("COMMERCE_MARKETPLACE_COPY")!;
       if (cleanAction.includes("DOCUMENT") || cleanAction.includes("INVOICE")) return this.handlers.get("DOCUMENT_POPULATE")!;
@@ -1133,6 +1302,8 @@ export class DeterministicTaskRegistry {
 
     if (feature) {
       const cleanFeature = feature.toLowerCase();
+      if (cleanFeature.includes("concept")) return this.handlers.get("CREATIVE_CONCEPT_SELECTION")!;
+      if (cleanFeature.includes("video_production") || cleanFeature.includes("storyboard")) return this.handlers.get("VIDEO_PRODUCTION_PLANNING")!;
       if (cleanFeature.includes("product_description")) return this.handlers.get("COMMERCE_PRODUCT_DESCRIPTION")!;
       if (cleanFeature.includes("seo")) return this.handlers.get("COMMERCE_PRODUCT_SEO")!;
       if (cleanFeature.includes("attributes")) return this.handlers.get("COMMERCE_PRODUCT_ATTRIBUTES")!;

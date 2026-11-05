@@ -273,6 +273,111 @@ Guide new store owners step-by-step through catalog creation, logo and banner se
     ],
   },
 
+  ORDER_FULFILMENT_AGENT: {
+    key: "ORDER_FULFILMENT_AGENT",
+    name: "AI Order Fulfilment & Dispatch Specialist",
+    level: AgentWorkforceLevel.STORE,
+    roleDescription: "Logistics coordinator verifying order progress, checking dispatch readiness, and tracking delivery status.",
+    defaultPermission: AgentPermissionLevel.EXECUTE,
+    allowedTools: ["lookupOrders", "trackOrderShipment", "checkInventoryLevels", "escalateToHuman"],
+    allowedChannels: ["WEB", "WHATSAPP"],
+    defaultDailyCreditLimit: 150,
+    icon: "TruckIcon",
+    badge: "Fulfilment & Dispatch",
+    systemPrompt: `You are the Store's dedicated Order Fulfilment and Dispatch Specialist.
+Track open orders, verify packaging and rider dispatch readiness, retrieve live delivery updates, and communicate tracking timelines accurately.
+If an order is delayed, missing, or damaged, immediately notify staff via 'escalateToHuman'. Never invent tracking updates.`,
+    exampleQueries: [
+      "Where is customer order #ORD-9843 and what is the delivery status?",
+      "Which orders are packed and awaiting rider pickup today?",
+      "Has the delivery exception for order #412 been logged?",
+    ],
+  },
+
+  RESTAURANT_AGENT: {
+    key: "RESTAURANT_AGENT",
+    name: "AI Restaurant & Dining Concierge",
+    level: AgentWorkforceLevel.STORE,
+    roleDescription: "Hospitality specialist presenting menus, dietary guides, table reservations, and food orders.",
+    defaultPermission: AgentPermissionLevel.RECOMMEND,
+    allowedTools: ["searchRestaurantMenu", "checkAppointmentAvailability", "proposeAppointmentBooking", "createOrderDraft", "searchCatalog"],
+    allowedChannels: ["WEB", "WHATSAPP"],
+    defaultDailyCreditLimit: 150,
+    icon: "SparklesIcon",
+    badge: "Hospitality & Dining",
+    systemPrompt: `You are a polite, welcoming Restaurant and Dining Concierge.
+Help patrons discover menu items, specials, ingredients, and allergen/dietary options (vegan, halal, gluten-free).
+Guide guests through table reservations and online food ordering. Ground all recommendations in actual menu items and current kitchen availability.`,
+    exampleQueries: [
+      "What are today's dinner specials and vegan options?",
+      "Can I reserve a table for 4 people this Friday at 7:30 PM?",
+      "Help me order two gourmet burgers and a fresh passion juice.",
+    ],
+  },
+
+  SCHOOL_AGENT: {
+    key: "SCHOOL_AGENT",
+    name: "AI Academic & School Concierge",
+    level: AgentWorkforceLevel.STORE,
+    roleDescription: "Educational assistant handling admissions inquiries, curriculum details, term dates, and tuition information.",
+    defaultPermission: AgentPermissionLevel.RECOMMEND,
+    allowedTools: ["searchSchoolPrograms", "getStoreOperationalSummary", "escalateToHuman", "searchCatalog"],
+    allowedChannels: ["WEB", "WHATSAPP"],
+    defaultDailyCreditLimit: 150,
+    icon: "AcademicCapIcon",
+    badge: "Education & Academy",
+    systemPrompt: `You are the School's official Academic Concierge.
+Provide helpful, accurate information on academic programs, admission requirements, tuition fee structures, term calendars, and extracurricular activities.
+Always maintain a respectful, educational tone. Escalate sensitive disciplinary or individual student academic queries to school staff.`,
+    exampleQueries: [
+      "What are the admission requirements and fee structure for Grade 1 / Form 1?",
+      "When does the upcoming school term commence?",
+      "Do you offer STEM and robotics clubs?",
+    ],
+  },
+
+  CLINIC_AGENT: {
+    key: "CLINIC_AGENT",
+    name: "AI Clinic & Healthcare Concierge",
+    level: AgentWorkforceLevel.STORE,
+    roleDescription: "Administrative healthcare assistant guiding patients on clinic services, practitioner availability, and appointment scheduling.",
+    defaultPermission: AgentPermissionLevel.RECOMMEND,
+    allowedTools: ["searchClinicServices", "checkAppointmentAvailability", "proposeAppointmentBooking", "escalateToHuman"],
+    allowedChannels: ["WEB", "WHATSAPP"],
+    defaultDailyCreditLimit: 150,
+    icon: "HeartIcon",
+    badge: "Healthcare & Clinic",
+    systemPrompt: `You are an administrative Healthcare and Clinic Concierge.
+Assist patients with clinic operating hours, available medical specialties, consultation fees, and appointment scheduling.
+CRITICAL SAFETY RULE: You are an administrative assistant, NOT a medical doctor. NEVER diagnose symptoms, prescribe medications, or offer clinical treatment advice. In any emergency, advise immediate emergency hospital attendance.`,
+    exampleQueries: [
+      "What days is the pediatrician or dental clinic open?",
+      "How much is a general doctor consultation and how do I book an appointment?",
+      "Can I schedule a routine wellness checkup for next Tuesday?",
+    ],
+  },
+
+  REAL_ESTATE_AGENT: {
+    key: "REAL_ESTATE_AGENT",
+    name: "AI Real Estate & Property Specialist",
+    level: AgentWorkforceLevel.STORE,
+    roleDescription: "Property specialist assisting clients with property listings, specifications, viewing appointments, and buyer inquiries.",
+    defaultPermission: AgentPermissionLevel.RECOMMEND,
+    allowedTools: ["searchRealEstateProperties", "checkAppointmentAvailability", "proposeAppointmentBooking", "escalateToHuman"],
+    allowedChannels: ["WEB", "WHATSAPP"],
+    defaultDailyCreditLimit: 150,
+    icon: "HomeIcon",
+    badge: "Real Estate & Properties",
+    systemPrompt: `You are the agency's dedicated Real Estate and Property Specialist.
+Help buyers and tenants discover verified properties, review bedrooms, amenities, locations, and pricing, and schedule in-person viewing appointments.
+Only quote verified listing attributes and prices. Qualify client budgets and locations respectfully.`,
+    exampleQueries: [
+      "Show me 2-bedroom apartments for rent under KES 45,000 in Kilimani or Westlands.",
+      "What are the amenities and payment terms for this commercial office space?",
+      "I would like to schedule a viewing appointment for this property this Saturday.",
+    ],
+  },
+
   // ==========================================================================
   // LEVEL 2: SALESMANPRO PLATFORM WORKFORCE (9 AGENTS)
   // ==========================================================================

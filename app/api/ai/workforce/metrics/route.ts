@@ -87,6 +87,11 @@ export async function GET(req: NextRequest) {
         totalCreditsUsed,
         estimatedHoursSaved: Number(hoursSaved),
         successRatePercentage: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 100,
+        taskCompletionRate: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 100,
+        resolutionRate: completedTasks > 0 ? Math.max(0, Math.round(((completedTasks - escalationCount) / completedTasks) * 100)) : 100,
+        escalationRate: completedTasks > 0 ? Math.round((escalationCount / completedTasks) * 100) : 0,
+        costPerCompletedTask: completedTasks > 0 ? (totalCreditsUsed / completedTasks).toFixed(2) : "0.00",
+        toolExecutionAccuracy: totalTasks > 0 ? Math.round(((totalTasks - failedTasks) / totalTasks) * 100) : 100,
       },
       recentTasks,
     });

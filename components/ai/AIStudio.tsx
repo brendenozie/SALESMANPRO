@@ -45,9 +45,11 @@ import {
   useAIAgent,
   useCancelAIGenerationJob,
 } from "@/hooks/useAI";
+import CreativeAgencyStudio from "@/components/ai/CreativeAgencyStudio";
 
 type ActiveTab =
   | "overview"
+  | "production"
   | "text"
   | "image"
   | "video"
@@ -463,6 +465,7 @@ export default function AIStudio({ companyId, slug, initialProduct }: AIStudioPr
         <div className="max-w-7xl mx-auto mt-3 flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
           {[
             { id: "overview", label: "Overview", icon: Squares2X2Icon },
+            { id: "production", label: "Agency Studio", icon: SparklesIcon },
             { id: "text", label: "Text Copy", icon: DocumentTextIcon },
             { id: "image", label: "Image Studio", icon: PhotoIcon },
             { id: "video", label: "Video Reels", icon: VideoCameraIcon },
@@ -498,6 +501,31 @@ export default function AIStudio({ companyId, slug, initialProduct }: AIStudioPr
         {/* OVERVIEW TAB */}
         {activeTab === "overview" && (
           <div className="space-y-8">
+            {/* Premier Agency Studio Banner */}
+            <div
+              onClick={() => setActiveTab("production")}
+              className="cursor-pointer bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white border border-indigo-500/30 shadow-md hover:border-indigo-400 transition-all flex flex-col md:flex-row items-start md:items-center justify-between gap-4 group"
+            >
+              <div className="flex items-center gap-4">
+                <div className="w-12 h-12 rounded-xl bg-indigo-600/30 border border-indigo-400/40 flex items-center justify-center text-amber-300 group-hover:scale-105 transition-transform flex-shrink-0">
+                  <SparklesIcon className="w-6 h-6" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-base font-bold text-white">Full Creative Production Agency</h3>
+                    <span className="text-[10px] bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 px-2 py-0.5 rounded-full font-bold">NEW</span>
+                  </div>
+                  <p className="text-xs text-slate-300 mt-1 max-w-2xl">
+                    One brief generates a complete coordinated campaign: Marketplace listing, multi-platform social ads, WhatsApp broadcast, promotional video storyboard, and graphics.
+                  </p>
+                </div>
+              </div>
+              <button className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-4 py-2.5 rounded-xl transition shadow-xs whitespace-nowrap">
+                <span>Open Agency Studio</span>
+                <ArrowRightIcon className="w-4 h-4" />
+              </button>
+            </div>
+
             {/* Action Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div
@@ -651,6 +679,15 @@ export default function AIStudio({ companyId, slug, initialProduct }: AIStudioPr
               )}
             </div>
           </div>
+        )}
+
+        {/* CREATIVE AGENCY PRODUCTION TAB */}
+        {activeTab === "production" && (
+          <CreativeAgencyStudio
+            companyId={companyId}
+            slug={slug}
+            initialProduct={initialProduct}
+          />
         )}
 
         {/* TEXT & COPYWRITER TAB */}

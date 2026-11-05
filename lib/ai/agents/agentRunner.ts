@@ -2,56 +2,77 @@
  * lib/ai/agents/agentRunner.ts
  *
  * Safe Multi-Tenant AI Agent Runner for SalesmanPro.
- * Coordinates system instructions, conversation context, tool resolution, and response generation.
+ * Unified with WorkforceOrchestrator: Bounded domain tools, real database queries,
+ * partitioned tenant memory, and authoritative credit ledger deductions.
  */
 
-import { aiService } from "../aiService";
-import { DOMAIN_AGENT_TOOLS } from "./domainTools";
-import { AIExecutionContext, AIPlatformError } from "../types";
+import { AIExecutionContext } from "../types";
+import { WorkforceOrchestrator } from "../workforce/orchestrator";
+import { AgentWorkforceLevel, AnyAgentKey } from "../workforce/types";
 
 export interface AgentRunInput {
   prompt: string;
-  agentRole?: "SALES_ASSISTANT" | "SUPPORT_REP" | "MARKETING_ADVISOR" | "BUSINESS_ANALYST";
+  agentRole?: "SALES_ASSISTANT" | "SUPPORT_REP" | "MARKETING_ADVISOR" | "BUSINESS_ANALYST" | string;
   conversationHistory?: Array<{ role: "system" | "user" | "assistant"; content: string }>;
   modelId?: string;
+  maxSteps?: number;
 }
 
 export class AgentRunner {
+  private orchestrator: WorkforceOrchestrator;
+
+  constructor() {
+    this.orchestrator = new WorkforceOrchestrator();
+  }
+
   public async run(input: AgentRunInput, context: AIExecutionContext) {
-    const rolePrompts: Record<string, string> = {
-      SALES_ASSISTANT:
-        "You are an expert, proactive SalesmanPro sales agent. Help customers find products, compare options, understand pricing, and place orders enthusiastically.",
-      SUPPORT_REP:
-        "You are a helpful, empathetic SalesmanPro customer support specialist. Assist customers with order status, shipping questions, and policies accurately.",
-      MARKETING_ADVISOR:
-        "You are an eCommerce growth strategist. Provide actionable advice on merchandising, promotions, social media campaigns, and inventory restock.",
-      BUSINESS_ANALYST:
-        "You are a data-driven retail analyst. Summarize sales performance, highlight top categories, and identify customer trends.",
+    // Map role to canonical StoreAgentKey
+    const roleMap: Record<string, AnyAgentKey> = {
+      SALES_ASSISTANT: "SALES_AGENT",
+      SALES_AGENT: "SALES_AGENT",
+      SUPPORT_REP: "SUPPORT_AGENT",
+      SUPPORT_AGENT: "SUPPORT_AGENT",
+      MARKETING_ADVISOR: "MARKETING_MANAGER",
+      MARKETING_MANAGER: "MARKETING_MANAGER",
+      BUSINESS_ANALYST: "BUSINESS_ANALYST",
+      INVENTORY_CONTROLLER: "INVENTORY_MANAGER",
+      STORE_MANAGER: "STORE_MANAGER",
+      RESTAURANT_CONCIERGE: "RESTAURANT_AGENT",
+      SCHOOL_CONCIERGE: "SCHOOL_AGENT",
+      CLINIC_CONCIERGE: "CLINIC_AGENT",
+      PROPERTY_SPECIALIST: "REAL_ESTATE_AGENT",
+      FULFILMENT_SPECIALIST: "ORDER_FULFILMENT_AGENT",
     };
 
-    const systemPrompt = `${rolePrompts[input.agentRole || "SALES_ASSISTANT"]}
-You have access to safe store tools for product search, order lookup, and store information.
-Always respond professionally, concisely, and with accurate data.`;
+    const targetKey: AnyAgentKey = roleMap[input.agentRole || "SALES_ASSISTANT"] || "SALES_AGENT";
 
-    // 1. Initial reasoning / prompt pass
-    const response = await aiService.generateText(
+    const executionResult = await this.orchestrator.execute(
       {
+        agentKey: targetKey,
         prompt: input.prompt,
-        systemPrompt,
         conversationHistory: input.conversationHistory,
         modelId: input.modelId,
+        maxSteps: input.maxSteps || 4,
       },
       {
-        ...context,
-        feature: `agent_${input.agentRole?.toLowerCase() || "sales"}`,
-        actionId: input.agentRole === "MARKETING_ADVISOR" ? "MARKETING_CAMPAIGN" : input.agentRole === "BUSINESS_ANALYST" ? "BUSINESS_REPORT" : "GENERAL_TEXT",
-      },
+        companyId: context.companyId,
+        userId: context.userId,
+        level: AgentWorkforceLevel.STORE,
+        source: context.source || "AGENT",
+        channel: "WEB",
+        traceId: `tr_agent_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+      }
     );
 
     return {
-      reply: response.text,
-      model: response.model,
-      creditsConsumed: response.creditsConsumed,
+      reply: executionResult.reply,
+      status: executionResult.status,
+      toolCalls: executionResult.toolCalls,
+      creditsConsumed: executionResult.creditsConsumed,
+      latencyMs: executionResult.latencyMs,
+      taskId: executionResult.taskId,
+      approvalId: executionResult.approvalId,
+      escalationId: executionResult.escalationId,
     };
   }
 }

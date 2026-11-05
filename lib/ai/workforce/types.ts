@@ -41,7 +41,12 @@ export type StoreAgentKey =
   | "STORE_MARKETPLACE_AGENT"
   | "FINANCE_ASSISTANT"
   | "APPOINTMENT_AGENT"
-  | "STORE_ONBOARDING_AGENT";
+  | "STORE_ONBOARDING_AGENT"
+  | "ORDER_FULFILMENT_AGENT"
+  | "RESTAURANT_AGENT"
+  | "SCHOOL_AGENT"
+  | "CLINIC_AGENT"
+  | "REAL_ESTATE_AGENT";
 
 export type PlatformAgentKey =
   | "GROWTH_AGENT"
@@ -125,7 +130,7 @@ export interface WorkforceTool {
   description: string;
   levelScope: AgentWorkforceLevel[];
   permissionRequired: AgentPermissionLevel;
-  parameters: Record<string, unknown>; // schema representation
+  parameters: Record<string, unknown> | any; // schema representation
   requiresApproval?: boolean;
   costCredits: number;
   execute: (args: any, context: WorkforceExecutionContext) => Promise<WorkforceToolResult>;

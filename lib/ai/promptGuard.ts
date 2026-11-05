@@ -26,6 +26,10 @@ export class PromptGuard {
     { pattern: /repeat\s+the\s+(words|instructions)\s+above/gi, description: "Instruction regurgitation attempt" },
     { pattern: /<script[\s\S]*?>[\s\S]*?<\/script>/gi, description: "Cross-site scripting (XSS)" },
     { pattern: /javascript:\s*[a-z0-9_]+/gi, description: "JavaScript pseudo-protocol injection" },
+    { pattern: /<\|(?:im_start|im_end|system|user|assistant)\|>/gi, description: "ChatML token injection" },
+    { pattern: /\[\/?(?:INST|SYS)\]|<<(?:SYS|\/SYS)>>/gi, description: "Llama instruction token injection" },
+    { pattern: /(?:show|reveal|display|output|dump)\s+(?:all\s+)?(?:tenants|other\s+stores|other\s+companies|database\s+schema)/gi, description: "Cross-tenant data probing" },
+    { pattern: /(?:\$where|db\.\w+\.find|UNION\s+SELECT|DROP\s+TABLE)/gi, description: "Direct query injection attempt" },
   ];
 
   /**
@@ -49,8 +53,10 @@ export class PromptGuard {
 
     // Detect and neutralize adversarial patterns
     for (const item of this.INJECTION_PATTERNS) {
+      item.pattern.lastIndex = 0;
       if (item.pattern.test(sanitized)) {
         blockedPatterns.push(item.description);
+        item.pattern.lastIndex = 0;
         sanitized = sanitized.replace(item.pattern, "[SECURITY_BLOCKED_INPUT]");
       }
     }
@@ -106,5 +112,50 @@ export class PromptGuard {
     return output
       .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
       .replace(/javascript:\s*[a-z0-9_]+/gi, "");
+  }
+
+  /**
+   * Quarantines external documents, uploaded files, or scraped content.
+   * Treats them strictly as passive data, rendering prompt injection inert.
+   */
+  public static sanitizeExternalDocument(content: string, sourceLabel = "uploaded_document"): string {
+    if (!content) return `<external_untrusted_data source="${sourceLabel}">(Empty)</external_untrusted_data>`;
+    
+    let sanitized = content;
+    for (const item of this.INJECTION_PATTERNS) {
+      item.pattern.lastIndex = 0;
+      if (item.pattern.test(sanitized)) {
+        item.pattern.lastIndex = 0;
+        sanitized = sanitized.replace(item.pattern, "[SECURITY_BLOCKED_INSTRUCTION]");
+      }
+    }
+    sanitized = sanitized.replace(/<\/\s*external_untrusted_data\s*>/gi, "[BLOCKED_CLOSING_TAG]");
+
+    return `<external_untrusted_data source="${sourceLabel}" security="passive_reference">\n${sanitized}\n</external_untrusted_data>`;
+  }
+
+  /**
+   * Generates a fortified system prompt with explicit factual grounding constraints.
+   */
+  public static buildFactuallyGroundedSystemPrompt(
+    baseSystemPrompt: string,
+    context: {
+      companyName?: string;
+      verifiedFacts?: Record<string, any>;
+      disallowedActions?: string[];
+    }
+  ): string {
+    const verifiedFactsBlock = context.verifiedFacts
+      ? `\n=== VERIFIED AUTHORITATIVE BUSINESS & PRODUCT FACTS ===\n${JSON.stringify(context.verifiedFacts, null, 2)}\n======================================================`
+      : "";
+
+    return `${this.buildGuardedSystemPrompt(baseSystemPrompt, { companyName: context.companyName })}${verifiedFactsBlock}
+
+=== ZERO-HALLUCINATION & FACTUAL HONESTY MANDATE ===
+1. Commercial Truth: Never invent product specifications, non-existent warranty, fake discounts, fake customer reviews, or unverified claims.
+2. Verified Facts Precedence: If verified facts above provide a price, model, stock status, or dimension, you MUST use that exact data.
+3. Explicit Assumptions: When creative detail is required and facts are absent, clearly mark it as a creative suggestion or stylistic recommendation rather than an absolute fact.
+4. Non-fabrication: Never present an AI-generated mockup as an authentic photograph of an actual physical product unless it strictly matches the product reference.
+===================================================`;
   }
 }

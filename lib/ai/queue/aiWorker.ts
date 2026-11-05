@@ -40,37 +40,58 @@ export function createAIJobWorker() {
 
       try {
         if (capability === "VIDEO") {
-          await job.updateProgress(30);
+          await job.updateProgress(25);
 
-          // Generate or process video
-          // Simulate / call provider rendering
-          const duration = (options?.durationSeconds as number) || 5;
-          const dummyVideoUrl = `https://${process.env.NEXT_PUBLIC_CDN_URL || "cdn.salesmanpro.com"}/videos/ai_${jobId}.mp4`;
-          const dummyThumbUrl = `https://${process.env.NEXT_PUBLIC_CDN_URL || "cdn.salesmanpro.com"}/videos/ai_${jobId}_thumb.jpg`;
+          // 1. Generate full professional video production plan & storyboard
+          const { videoProductionService } = await import("@/lib/ai/production/videoProductionService");
+          const videoPlan = await videoProductionService.planVideoProduction(
+            {
+              userPrompt: prompt,
+              productId: inputAssets?.productId as string,
+              aspectRatio: (options?.aspectRatio as any) || "9:16",
+              targetDuration: (options?.durationSeconds as number) || 15,
+            },
+            {
+              companyId,
+              userId,
+              source: "WORKER",
+            }
+          );
 
-          await job.updateProgress(70);
+          await job.updateProgress(65);
 
-          const { videoId, mediaAssetId } = await centralVideoProvider.completeVideoJob({
-            jobId,
-            videoUrl: dummyVideoUrl,
-            thumbnailUrl: dummyThumbUrl,
-            duration,
-            title: (options?.title as string) || prompt.slice(0, 50),
+          // 2. Accurately record production deliverables in AIGenerationJob
+          await prisma.aIGenerationJob.update({
+            where: { id: jobId },
+            data: {
+              status: "COMPLETED",
+              progress: 100,
+              completedAt: new Date(),
+              outputAssets: {
+                type: "VIDEO_PRODUCTION_PACKAGE",
+                productionStatus: videoPlan.productionStatus,
+                plan: videoPlan,
+                scenes: videoPlan.scenes,
+                voiceoverScript: videoPlan.voiceoverScript,
+                captionCues: videoPlan.captionCues,
+                audioDirection: videoPlan.audioDirection,
+              } as any,
+            },
           });
 
-          // Finalize ledger charge
+          // 3. Finalize ledger charge authoritatively
           await creditLedger.finalizeCharge({
             companyId,
             userId,
             reservedAmount: dbJob.creditsReserved,
             actualAmount: dbJob.creditsReserved,
-            description: `Completed AI Video Generation (${dbJob.model})`,
+            description: `Completed AI Video Production Planning (${dbJob.model})`,
             referenceId: jobId,
             usageData: {
               capability: "VIDEO",
               provider: dbJob.provider,
               model: dbJob.model,
-              inputUnits: duration,
+              inputUnits: videoPlan.totalDurationSeconds,
               outputUnits: 1,
               source: "WORKER",
               feature: action,
@@ -78,7 +99,7 @@ export function createAIJobWorker() {
           });
 
           await job.updateProgress(100);
-          console.log(`[AI_WORKER_VIDEO_COMPLETED] Video ${videoId} created for job ${jobId}`);
+          console.log(`[AI_WORKER_VIDEO_COMPLETED] Production plan ${videoPlan.productionId} completed for job ${jobId}`);
         } else if (capability === "IMAGE") {
           await job.updateProgress(40);
           const model = modelRegistry.getModel(dbJob.model);

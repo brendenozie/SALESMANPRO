@@ -52,7 +52,8 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
     const requestedCompanyId = url.searchParams.get("companyId") || req.headers.get("x-company-id");
 
     if (requestedCompanyId && requestedCompanyId !== targetCompanyId) {
-      // Verify user owns or belongs to requested company
+      // Verify user owns or belongs to requested company.
+      // ONLY SUPER_ADMIN is allowed to switch to an unowned/unaffiliated company.
       const company = await prisma.company.findFirst({
         where: {
           id: requestedCompanyId,
@@ -65,8 +66,16 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
         select: { id: true, name: true },
       });
 
-      if (company || user.role === "ADMIN" || user.role === "SUPER_ADMIN") {
+      if (company) {
         targetCompanyId = requestedCompanyId;
+      } else if (user.role === "SUPER_ADMIN") {
+        targetCompanyId = requestedCompanyId;
+      } else {
+        throw new AIPlatformError(
+          "UNAUTHORIZED",
+          "Cross-tenant access forbidden. You do not own or have permission to access the requested company tenant.",
+          403,
+        );
       }
     }
   }
@@ -105,16 +114,20 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
     }
   }
 
-  const company = await prisma.company.findUnique({
-    where: { id: targetCompanyId },
-    select: { id: true, name: true },
-  });
+  let companyName = "Store";
+  if (targetCompanyId && /^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
+    const company = await prisma.company.findUnique({
+      where: { id: targetCompanyId },
+      select: { id: true, name: true },
+    }).catch(() => null);
+    if (company?.name) companyName = company.name;
+  }
 
   return {
     userId: user.id,
     userEmail: user.email,
     companyId: targetCompanyId,
-    companyName: company?.name || "Store",
+    companyName,
     role: user.role || "USER",
     isFirstStore: false,
   };
@@ -143,8 +156,8 @@ export async function requireSuperAdmin(req?: Request): Promise<{
     throw new AIPlatformError("UNAUTHORIZED", "User record not found", 401);
   }
 
-  // Super Admin security enforcement
-  if (user.role !== "SUPER_ADMIN" && user.role !== "ADMIN") {
+  // Strict Super Admin security enforcement
+  if (user.role !== "SUPER_ADMIN") {
     throw new AIPlatformError(
       "UNAUTHORIZED",
       "Super Admin privileges required to access this AI control center",

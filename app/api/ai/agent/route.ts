@@ -47,7 +47,9 @@ export async function POST(req: Request) {
       success: true,
       data: result,
       reply: result.reply,
-      model: result.model,
+      status: result.status,
+      toolCalls: result.toolCalls,
+      taskId: result.taskId,
       creditsConsumed: result.creditsConsumed,
     });
   } catch (error: any) {

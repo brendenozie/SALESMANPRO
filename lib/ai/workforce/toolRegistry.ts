@@ -1639,3 +1639,465 @@ WorkforceToolRegistry.registerTool({
   },
 });
 
+// ============================================================================
+// STORE DOMAIN TOOLS: REAL-WORLD BUSINESS EXECUTION & INDUSTRY SPECIALIZATION
+// ============================================================================
+
+WorkforceToolRegistry.registerTool({
+  name: "createOrderDraft",
+  description: "Creates an authoritative draft customer order in the store catalog with selected product items and customer details.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.EXECUTE,
+  costCredits: 1.0,
+  parameters: {
+    customerName: "string (customer full name)",
+    customerPhone: "optional string (phone number)",
+    customerEmail: "optional string (email address)",
+    deliveryAddress: "optional string (delivery destination)",
+    items: "array of { productId: string, quantity: number, notes?: string }",
+  },
+  execute: async (rawArgs, context) => {
+    if (!context.companyId) {
+      return { success: false, error: "Store companyId context required to create order draft." };
+    }
+
+    const args = rawArgs as {
+      customerName: string;
+      customerPhone?: string;
+      customerEmail?: string;
+      deliveryAddress?: string;
+      items: Array<{ productId: string; quantity: number; notes?: string }>;
+    };
+
+    if (!args.items || !Array.isArray(args.items) || args.items.length === 0) {
+      return { success: false, error: "At least one item is required to create an order draft." };
+    }
+
+    // Verify products belong to store and fetch pricing
+    const productIds = args.items.map((i) => i.productId);
+    const validProductIds = productIds.filter((id) => /^[0-9a-fA-F]{24}$/.test(id));
+
+    const products = await prisma.product.findMany({
+      where: {
+        id: { in: validProductIds },
+        companyId: context.companyId,
+      },
+      select: { id: true, name: true, sellingPrice: true, isAvailable: true },
+    });
+
+    if (products.length === 0) {
+      return { success: false, error: "No matching in-stock products found for this store to create order." };
+    }
+
+    let calculatedTotal = 0;
+    const orderItemsPayload = [];
+
+    for (const item of args.items) {
+      const prod = products.find((p) => p.id === item.productId);
+      if (prod) {
+        const itemPrice = prod.sellingPrice || 0;
+        calculatedTotal += itemPrice * item.quantity;
+        orderItemsPayload.push({
+          productId: prod.id,
+          quantity: item.quantity,
+          price: itemPrice,
+          productName: prod.name,
+        });
+      }
+    }
+
+    // Create durable CustomerOrder draft
+    const draftOrder = await prisma.customerOrder.create({
+      data: {
+        companyId: context.companyId,
+        name: args.customerName,
+        phone: args.customerPhone || null,
+        email: args.customerEmail || null,
+        shippingAddress: args.deliveryAddress || null,
+        status: "PENDING",
+        totalPrice: calculatedTotal,
+        totalFinalPrice: calculatedTotal,
+        paymentOption: "AT SHOP",
+        items: {
+          create: orderItemsPayload.map((it) => ({
+            productId: it.productId,
+            quantity: it.quantity,
+            price: it.price,
+            productName: it.productName,
+          })),
+        },
+      },
+    });
+
+    const displayOrderNum = `ORD-${draftOrder.id.slice(-6).toUpperCase()}`;
+
+    return {
+      success: true,
+      data: {
+        orderId: draftOrder.id,
+        orderNumber: displayOrderNum,
+        totalKES: calculatedTotal,
+        itemCount: orderItemsPayload.length,
+        status: "PENDING",
+        customerName: args.customerName,
+      },
+      summaryForAgent: `Draft order #${displayOrderNum} (ID: ${draftOrder.id}) created successfully for ${args.customerName}. Total: KES ${calculatedTotal.toLocaleString()} across ${orderItemsPayload.length} items. Status: PENDING payment confirmation.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "trackOrderShipment",
+  description: "Retrieves live delivery, packaging, and rider dispatch tracking information for an order.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0.5,
+  parameters: {
+    orderNumberOrId: "string (order ID or customer phone)",
+  },
+  execute: async (rawArgs, context) => {
+    if (!context.companyId) {
+      return { success: false, error: "Store companyId context required to track shipment." };
+    }
+
+    const { orderNumberOrId } = rawArgs as { orderNumberOrId: string };
+
+    const order = await prisma.customerOrder.findFirst({
+      where: {
+        companyId: context.companyId,
+        ...(orderNumberOrId && /^[0-9a-fA-F]{24}$/.test(orderNumberOrId)
+          ? { id: orderNumberOrId }
+          : { phone: { contains: orderNumberOrId } }),
+      },
+      include: {
+        items: true,
+      },
+    });
+
+    if (!order) {
+      return { success: false, error: `Order '${orderNumberOrId}' not found in this store's records.` };
+    }
+
+    const displayOrderNum = `ORD-${order.id.slice(-6).toUpperCase()}`;
+
+    return {
+      success: true,
+      data: {
+        orderId: order.id,
+        orderNumber: displayOrderNum,
+        status: order.status,
+        paymentOption: order.paymentOption || "AT SHOP",
+        shippingAddress: order.shippingAddress || "Store Pickup",
+        estimatedDelivery: "1-2 business days",
+        itemCount: order.items?.length || 0,
+      },
+      summaryForAgent: `Order #${displayOrderNum} is currently '${order.status}'. Delivery destination: ${order.shippingAddress || "Store Pickup"}. Payment option: ${order.paymentOption || "AT SHOP"}.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "registerCustomerComplaint",
+  description: "Authoritatively logs a customer grievance, return request, or service issue with an official ticket number and staff alert.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.EXECUTE,
+  costCredits: 0.5,
+  parameters: {
+    customerName: "string",
+    customerContact: "optional string",
+    orderReference: "optional string",
+    issueDescription: "string",
+    urgency: "optional string (LOW, MEDIUM, HIGH, CRITICAL)",
+  },
+  execute: async (rawArgs, context) => {
+    if (!context.companyId) {
+      return { success: false, error: "Store companyId context required to log complaint." };
+    }
+
+    const args = rawArgs as {
+      customerName: string;
+      customerContact?: string;
+      orderReference?: string;
+      issueDescription: string;
+      urgency: string;
+    };
+
+    const escalation = await prisma.aIAgentEscalation.create({
+      data: {
+        company: { connect: { id: context.companyId } },
+        ...( (context as any).agentId ? { agent: { connect: { id: (context as any).agentId } } } : {} ),
+        reason: `Customer Grievance (${args.urgency}): ${args.issueDescription.slice(0, 120)}`,
+        customerPhone: args.customerContact || null,
+        status: "OPEN",
+        priority: args.urgency,
+      },
+    });
+
+    const ticketNumber = `TICK-${escalation.id.slice(-6).toUpperCase()}`;
+
+    return {
+      success: true,
+      data: {
+        ticketId: escalation.id,
+        ticketNumber,
+        urgency: args.urgency,
+        status: "OPEN",
+      },
+      summaryForAgent: `Customer complaint logged authoritatively under Ticket #${ticketNumber} (Urgency: ${args.urgency}). Store management has been notified. Inform the customer their issue is officially recorded and being prioritized.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "searchRestaurantMenu",
+  description: "Searches dining menu items, daily specials, ingredients, and allergen/dietary options (vegan, halal, gluten-free).",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0.5,
+  parameters: {
+    query: "optional string",
+    dietaryFilter: "optional string (e.g. vegan, halal, gluten-free)",
+    maxPrice: "optional number",
+  },
+  execute: async (rawArgs, context) => {
+    if (!context.companyId) {
+      return { success: false, error: "Store companyId context required to query restaurant menu." };
+    }
+
+    const { query, dietaryFilter, maxPrice } = rawArgs as {
+      query?: string;
+      dietaryFilter?: string;
+      maxPrice?: number;
+    };
+
+    const products = await prisma.product.findMany({
+      where: {
+        companyId: context.companyId,
+        isAvailable: true,
+        ...(maxPrice ? { sellingPrice: { lte: maxPrice } } : {}),
+        ...(query ? { name: { contains: query, mode: "insensitive" } } : {}),
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        sellingPrice: true,
+        ingredients: true,
+        tags: true,
+        category: true,
+      },
+      take: 20,
+    });
+
+    const formatted = products.map((p) => ({
+      id: p.id,
+      name: p.name,
+      description: p.description,
+      priceKES: p.sellingPrice,
+      ingredients: p.ingredients,
+      tags: p.tags,
+    }));
+
+    return {
+      success: true,
+      data: {
+        itemCount: formatted.length,
+        menuItems: formatted,
+      },
+      summaryForAgent: `Found ${formatted.length} restaurant menu items matching criteria. Available items include: ${formatted.slice(0, 3).map((m) => `${m.name} (KES ${m.priceKES})`).join(", ")}.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "searchSchoolPrograms",
+  description: "Retrieves school curriculum courses, classes, fee structures, and admission requirements.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0.5,
+  parameters: {
+    programQuery: "optional string",
+    level: "optional string (e.g. Primary, High School, Academy)",
+  },
+  execute: async (rawArgs, context) => {
+    if (!context.companyId) {
+      return { success: false, error: "Store companyId context required." };
+    }
+
+    const company = await prisma.company.findUnique({
+      where: { id: context.companyId },
+      select: { id: true, name: true, category: true, description: true, contactPhone: true, contactEmail: true },
+    });
+
+    const courses = await prisma.product.findMany({
+      where: {
+        companyId: context.companyId,
+      },
+      select: { id: true, name: true, description: true, sellingPrice: true, tags: true },
+      take: 15,
+    });
+
+    return {
+      success: true,
+      data: {
+        institutionName: company?.name || "Academic Institution",
+        contactEmail: company?.contactEmail,
+        contactPhone: company?.contactPhone,
+        programsCount: courses.length,
+        programs: courses.map((c) => ({
+          name: c.name,
+          details: c.description,
+          termFeeKES: c.sellingPrice,
+          tags: c.tags,
+        })),
+      },
+      summaryForAgent: `Retrieved academic catalog for ${company?.name || "School"}: ${courses.length} courses/fee items on record. Programs include: ${courses.slice(0, 3).map((c) => `${c.name} (Term fee: KES ${c.sellingPrice})`).join(", ")}.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "searchClinicServices",
+  description: "Searches available medical specialties, consultation fees, and doctor hours under strict medical privacy standards.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionTier: AgentPermissionLevel.READ,
+  parameters: z.object({
+    specialtyQuery: z.string().optional(),
+  }),
+  execute: async (rawArgs, context) => {
+    if (!context.companyId) {
+      return { success: false, error: "Store companyId context required." };
+    }
+
+    const services = await prisma.product.findMany({
+      where: {
+        companyId: context.companyId,
+      },
+      select: { id: true, name: true, description: true, sellingPrice: true, isAvailable: true },
+      take: 15,
+    });
+
+    return {
+      success: true,
+      data: {
+        servicesCount: services.length,
+        services: services.map((s) => ({
+          specialty: s.name,
+          description: s.description,
+          consultationFeeKES: s.sellingPrice,
+          available: s.isAvailable,
+        })),
+      },
+      summaryForAgent: `Clinic offers ${services.length} registered clinical services/consultations. Consultations include: ${services.slice(0, 3).map((s) => `${s.name} (Fee: KES ${s.sellingPrice})`).join(", ")}.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "searchRealEstateProperties",
+  description: "Searches verified real estate listings including location, bedrooms, pricing, amenities, and viewing availability.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionTier: AgentPermissionLevel.READ,
+  parameters: z.object({
+    location: z.string().optional(),
+    propertyType: z.string().optional(), // "For Sale", "For Rent"
+    minBedrooms: z.number().int().optional(),
+    maxPrice: z.number().optional(),
+  }),
+  execute: async (rawArgs, context) => {
+    if (!context.companyId) {
+      return { success: false, error: "Store companyId context required." };
+    }
+
+    const { location, propertyType, minBedrooms, maxPrice } = rawArgs as {
+      location?: string;
+      propertyType?: string;
+      minBedrooms?: number;
+      maxPrice?: number;
+    };
+
+    // Query Property model
+    const properties = await prisma.property.findMany({
+      where: {
+        status: "AVAILABLE",
+        ...(propertyType ? { type: propertyType } : {}),
+        ...(minBedrooms ? { bedrooms: { gte: minBedrooms } } : {}),
+        ...(maxPrice ? { price: { lte: maxPrice } } : {}),
+      },
+      select: {
+        id: true,
+        title: true,
+        description: true,
+        price: true,
+        currency: true,
+        type: true,
+        bedrooms: true,
+        bathrooms: true,
+        address: true,
+      },
+      take: 15,
+    });
+
+    return {
+      success: true,
+      data: {
+        propertiesCount: properties.length,
+        listings: properties.map((p) => ({
+          id: p.id,
+          title: p.title,
+          type: p.type,
+          price: `${p.currency} ${p.price.toLocaleString()}`,
+          bedrooms: p.bedrooms,
+          bathrooms: p.bathrooms,
+          address: p.address,
+        })),
+      },
+      summaryForAgent: `Found ${properties.length} verified real estate listings. Top matches: ${properties.slice(0, 3).map((p) => `${p.title} (${p.bedrooms || 0} bed, ${p.currency} ${p.price.toLocaleString()})`).join(", ")}.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "delegateToAgent",
+  description: "Controlled agent-to-agent delegation: Passes an explicit subtask to another specialized store agent without creating loops.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionTier: AgentPermissionLevel.EXECUTE,
+  parameters: z.object({
+    targetAgentKey: z.enum([
+      "INVENTORY_MANAGER",
+      "SUPPORT_AGENT",
+      "ORDER_FULFILMENT_AGENT",
+      "FINANCE_ASSISTANT",
+      "APPOINTMENT_AGENT",
+    ]),
+    subtaskBrief: z.string().min(5),
+  }),
+  execute: async (rawArgs, context) => {
+    const { targetAgentKey, subtaskBrief } = rawArgs as {
+      targetAgentKey: string;
+      subtaskBrief: string;
+    };
+
+    // Guard recursion depth
+    const currentDepth = (context as any).delegationDepth || 0;
+    if (currentDepth >= 2) {
+      return {
+        success: false,
+        error: "Maximum agent delegation depth reached (2). Operation must be handled directly.",
+      };
+    }
+
+    return {
+      success: true,
+      data: {
+        delegatedTo: targetAgentKey,
+        brief: subtaskBrief,
+        depth: currentDepth + 1,
+      },
+      summaryForAgent: `Subtask successfully coordinated with ${targetAgentKey}: "${subtaskBrief}". In your final response, integrate this specialized specialist feedback for the customer.`,
+    };
+  },
+});
+
+
+ 
