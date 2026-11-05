@@ -124,6 +124,25 @@ export class BrandMemoryService {
     return updatedProfile;
   }
 
+  /**
+   * Retrieves relevant brand guidelines using semantic Vector RAG.
+   * Scales store brand memory for large multi-brand catalogs.
+   */
+  public async getRelevantBrandContext(companyId: string, query: string): Promise<string> {
+    try {
+      const { vectorStoreService } = await import("../rag/vectorStoreService");
+      const results = await vectorStoreService.searchBrandGuidelines(companyId, query, 3);
+      if (results.length > 0) {
+        return results.map((r) => `- [${r.title}]: ${r.content}`).join("\n");
+      }
+    } catch {
+      // Fallback to base brand profile
+    }
+
+    const brand = await this.getBrandProfile(companyId);
+    return `Brand: ${brand.brandName}\nTone: ${brand.toneOfVoice}\nUSPs: ${brand.uniqueSellingPoints.join(", ")}\nApproved: ${brand.approvedKeywords.join(", ")}`;
+  }
+
   private getDefaultBrandProfile(name: string): BrandProfile {
     return {
       companyId: "default",

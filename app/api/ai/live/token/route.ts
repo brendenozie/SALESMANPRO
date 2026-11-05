@@ -1,0 +1,46 @@
+/**
+ * app/api/ai/live/token/route.ts
+ *
+ * Secure Ephemeral Token Minting Endpoint for Gemini 3.8 Live Streaming.
+ * Allows authenticated frontend clients (Merchant Dashboard, Mascot, Mobile App)
+ * to open real-time bidirectional WebSocket voice sessions without exposing the backend API key.
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+import { resolveAIAuth } from "@/lib/ai/authHelper";
+import { geminiLiveService } from "@/lib/ai/live/geminiLiveService";
+
+export async function POST(req: NextRequest) {
+  try {
+    const auth = await resolveAIAuth(req);
+
+    const body = await req.json().catch(() => ({}));
+    const voiceName = body.voiceName || "Puck";
+
+    const tokenData = await geminiLiveService.createEphemeralToken({
+      companyId: auth.companyId,
+      userId: auth.userId,
+      role: auth.role,
+      voiceName,
+    });
+
+    return NextResponse.json({
+      success: true,
+      token: tokenData.token,
+      expiresAt: tokenData.expiresAt,
+      model: tokenData.model,
+      websocketUrl: tokenData.websocketUrl,
+      companyId: tokenData.companyId,
+    });
+  } catch (err: any) {
+    const status = err.statusCode || 500;
+    return NextResponse.json(
+      {
+        success: false,
+        error: err.message || "Failed to generate live session token",
+      },
+      { status }
+    );
+  }
+}
+
