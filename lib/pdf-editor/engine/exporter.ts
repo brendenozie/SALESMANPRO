@@ -20,10 +20,14 @@ import {
   PDFRawStream,
   PDFStream,
   degrees,
+  rgb,
 } from "pdf-lib";
 import fs from "node:fs";
 import type {
+  PDFAnnotationElement,
+  PDFBrandingConfig,
   PDFDocumentModel,
+  PDFFormFieldElement,
   PDFTextElement,
   PDFShapeElement,
   PDFImageElement,
@@ -417,17 +421,49 @@ export async function exportPDF(
 
     const addedShapeElements = shapeElements.filter((element) => element.origin === "added");
     for (const shape of addedShapeElements) {
-      if (shape.shapeType !== "rect") continue;
       const pdfY = pageModel.height - shape.bbox.y - shape.bbox.height;
       if (shape.fill) {
         ops.push({ op: "rg", operands: [shape.fill.r / 255, shape.fill.g / 255, shape.fill.b / 255] });
       }
       if (shape.stroke) {
         ops.push({ op: "RG", operands: [shape.stroke.r / 255, shape.stroke.g / 255, shape.stroke.b / 255] });
-        ops.push({ op: "w", operands: [shape.lineWidth] });
+        ops.push({ op: "w", operands: [shape.lineWidth || 1.5] });
       }
-      ops.push({ op: "re", operands: [shape.bbox.x, pdfY, shape.bbox.width, shape.bbox.height] });
-      ops.push({ op: shape.paint === "fillStroke" ? "B" : shape.paint === "stroke" ? "S" : "f", operands: [] });
+      if (shape.shapeType === "rect") {
+        ops.push({ op: "re", operands: [shape.bbox.x, pdfY, shape.bbox.width, shape.bbox.height] });
+        ops.push({ op: shape.paint === "fillStroke" ? "B" : shape.paint === "stroke" ? "S" : "f", operands: [] });
+      } else if (shape.shapeType === "line") {
+        const y1 = pageModel.height - shape.bbox.y - shape.bbox.height / 2;
+        ops.push({ op: "m", operands: [shape.bbox.x, y1] });
+        ops.push({ op: "l", operands: [shape.bbox.x + shape.bbox.width, y1] });
+        ops.push({ op: "S", operands: [] });
+      } else if (shape.shapeType === "arrow") {
+        const yMid = pageModel.height - shape.bbox.y - shape.bbox.height / 2;
+        const x1 = shape.bbox.x;
+        const x2 = shape.bbox.x + shape.bbox.width;
+        const headSize = Math.min(8, Math.max(4, shape.bbox.height / 2));
+        ops.push({ op: "m", operands: [x1, yMid] });
+        ops.push({ op: "l", operands: [x2, yMid] });
+        ops.push({ op: "m", operands: [x2 - headSize, yMid + headSize * 0.65] });
+        ops.push({ op: "l", operands: [x2, yMid] });
+        ops.push({ op: "l", operands: [x2 - headSize, yMid - headSize * 0.65] });
+        ops.push({ op: "S", operands: [] });
+      } else if (shape.shapeType === "ellipse") {
+        // Approximate ellipse using 4 cubic Bezier curves (kappa = 0.55228475)
+        const k = 0.55228475;
+        const rx = shape.bbox.width / 2;
+        const ry = shape.bbox.height / 2;
+        const cx = shape.bbox.x + rx;
+        const cy = pdfY + ry;
+        const ox = rx * k;
+        const oy = ry * k;
+        ops.push({ op: "m", operands: [cx - rx, cy] });
+        ops.push({ op: "c", operands: [cx - rx, cy + oy, cx - ox, cy + ry, cx, cy + ry] });
+        ops.push({ op: "c", operands: [cx + ox, cy + ry, cx + rx, cy + oy, cx + rx, cy] });
+        ops.push({ op: "c", operands: [cx + rx, cy - oy, cx + ox, cy - ry, cx, cy - ry] });
+        ops.push({ op: "c", operands: [cx - ox, cy - ry, cx - rx, cy - oy, cx - rx, cy] });
+        ops.push({ op: shape.paint === "fillStroke" ? "B" : shape.paint === "stroke" ? "S" : "f", operands: [] });
+      }
     }
 
     // ── 4. Append Added & Reconstructed Elements (Text, Shapes, Images) ────
@@ -437,12 +473,26 @@ export async function exportPDF(
       ...(pageModel.elements.filter((e) => e.kind === "text" && e.origin === "ocr") as PDFTextElement[]),
     ];
     for (const addedText of textsToAppend) {
-      const pdfY = pageModel.height - addedText.bbox.y - addedText.fontSize;
       const r = Number((addedText.color.r / 255).toFixed(4));
       const g = Number((addedText.color.g / 255).toFixed(4));
       const b = Number((addedText.color.b / 255).toFixed(4));
 
-      // Append standard BT ... ET block
+      // Optional text highlight box behind text
+      if (addedText.highlightColor) {
+        const hlY = pageModel.height - addedText.bbox.y - addedText.bbox.height;
+        ops.push({
+          op: "rg",
+          operands: [
+            Number((addedText.highlightColor.r / 255).toFixed(4)),
+            Number((addedText.highlightColor.g / 255).toFixed(4)),
+            Number((addedText.highlightColor.b / 255).toFixed(4)),
+          ],
+        });
+        ops.push({ op: "re", operands: [addedText.bbox.x - 1, hlY - 1, addedText.bbox.width + 2, addedText.bbox.height + 2] });
+        ops.push({ op: "f", operands: [] });
+      }
+
+      // Append standard BT ... ET block supporting multi-line text, alignment, charSpacing, list formatting
       const addedFont = resolveExportFont(addedText.fontFamily, addedText.fontWeight, addedText.fontStyle);
       const embeddedAddedFont = await embedFontInDoc(exportDoc, addedFont);
       const addedFontName = `SalesmanFont${addedFont.postScriptName.replace(/[^A-Za-z0-9]/g, "")}`;
@@ -452,39 +502,85 @@ export async function exportPDF(
         : exportDoc.context.obj({});
       addedFontDict.set(PDFName.of(addedFontName), embeddedAddedFont.ref);
       addedResources.set(PDFName.of("Font"), addedFontDict);
-      ops.push({
-        op: "rg",
-        operands: [r, g, b],
-      });
-      ops.push({
-        op: "BT",
-        operands: [],
-      });
-      ops.push({
-        op: "Tf",
-        operands: [{ name: addedFontName }, addedText.fontSize],
-      });
-      ops.push({
-        op: "Tm",
-        operands: [1, 0, 0, 1, Number(addedText.bbox.x.toFixed(3)), Number(pdfY.toFixed(3))],
-      });
-      ops.push({
-        op: "Tj",
-        operands: [addedText.text],
-      });
-      ops.push({
-        op: "ET",
-        operands: [],
-      });
+
+      const rawLines = (addedText.text || "").split(/\r?\n/);
+      const lineStep = addedText.lineHeight || addedText.fontSize * 1.2;
+
+      for (let lineIdx = 0; lineIdx < rawLines.length; lineIdx++) {
+        let lineStr = rawLines[lineIdx];
+        if (addedText.listStyle === "bullet" && lineStr.trim() && !lineStr.trim().startsWith("•")) {
+          lineStr = `• ${lineStr}`;
+        } else if (addedText.listStyle === "numbered" && lineStr.trim() && !/^\d+\./.test(lineStr.trim())) {
+          lineStr = `${lineIdx + 1}. ${lineStr}`;
+        }
+
+        const lineTopY = addedText.bbox.y + lineIdx * lineStep;
+        const pdfY = pageModel.height - lineTopY - addedText.fontSize;
+        const estLineW = lineStr.length * addedText.fontSize * 0.52;
+        let lineX = addedText.bbox.x;
+        if (addedText.alignment === "center" && addedText.bbox.width > estLineW) {
+          lineX = addedText.bbox.x + (addedText.bbox.width - estLineW) / 2;
+        } else if (addedText.alignment === "right" && addedText.bbox.width > estLineW) {
+          lineX = addedText.bbox.x + addedText.bbox.width - estLineW;
+        }
+
+        ops.push({ op: "rg", operands: [r, g, b] });
+        ops.push({ op: "BT", operands: [] });
+        ops.push({ op: "Tf", operands: [{ name: addedFontName }, addedText.fontSize] });
+        if (addedText.charSpacing) {
+          ops.push({ op: "Tc", operands: [addedText.charSpacing] });
+        }
+        ops.push({
+          op: "Tm",
+          operands: [1, 0, 0, 1, Number(lineX.toFixed(3)), Number(pdfY.toFixed(3))],
+        });
+        ops.push({ op: "Tj", operands: [lineStr] });
+        if (addedText.charSpacing) {
+          ops.push({ op: "Tc", operands: [0] });
+        }
+        ops.push({ op: "ET", operands: [] });
+
+        if (addedText.underline) {
+          ops.push({ op: "RG", operands: [r, g, b] });
+          ops.push({ op: "w", operands: [Math.max(0.5, addedText.fontSize * 0.06)] });
+          ops.push({ op: "m", operands: [lineX, pdfY - 1.5] });
+          ops.push({ op: "l", operands: [lineX + Math.min(addedText.bbox.width, estLineW), pdfY - 1.5] });
+          ops.push({ op: "S", operands: [] });
+        }
+        if (addedText.strikethrough) {
+          const strikeY = pdfY + addedText.fontSize * 0.32;
+          ops.push({ op: "RG", operands: [r, g, b] });
+          ops.push({ op: "w", operands: [Math.max(0.5, addedText.fontSize * 0.06)] });
+          ops.push({ op: "m", operands: [lineX, strikeY] });
+          ops.push({ op: "l", operands: [lineX + Math.min(addedText.bbox.width, estLineW), strikeY] });
+          ops.push({ op: "S", operands: [] });
+        }
+      }
     }
 
-    for (const addedImage of imageElements.filter((element) => element.origin === "added" && element.assetId)) {
-      const asset = model.assets[addedImage.assetId!];
-      if (!asset) throw new Error(`Image asset ${addedImage.assetId} is not registered`);
-      const assetBytes = readAssetBytes(asset.storageKey);
-      const embedded = asset.mimeType === "image/png"
-        ? await exportDoc.embedPng(assetBytes)
-        : await exportDoc.embedJpg(assetBytes);
+    for (const addedImage of imageElements.filter(
+      (element) => element.origin === "added" && (element.assetId || element.imageData)
+    )) {
+      let assetBytes: Uint8Array;
+      let isPng = true;
+      if (addedImage.assetId && model.assets[addedImage.assetId]) {
+        const asset = model.assets[addedImage.assetId];
+        assetBytes = readAssetBytes(asset.dataUrl || asset.storageKey);
+        isPng = asset.mimeType === "image/png";
+      } else if (addedImage.imageData) {
+        assetBytes = readAssetBytes(addedImage.imageData);
+        isPng = addedImage.imageData.startsWith("data:image/png") || addedImage.mimeType === "image/png";
+      } else {
+        continue;
+      }
+
+      let embedded;
+      try {
+        embedded = isPng ? await exportDoc.embedPng(assetBytes) : await exportDoc.embedJpg(assetBytes);
+      } catch {
+        embedded = isPng ? await exportDoc.embedJpg(assetBytes) : await exportDoc.embedPng(assetBytes);
+      }
+
       const resourceName = `SalesmanImage${addedImage.id.replace(/[^A-Za-z0-9]/g, "")}`;
       const resources = targetPage.node.Resources() || exportDoc.context.obj({});
       const xObjectDict = resources.get(PDFName.of("XObject")) instanceof PDFDict
@@ -514,6 +610,342 @@ export async function exportPDF(
     // Create a new stream and set it on the page node
     const newStream = exportDoc.context.flateStream(newStreamBytes);
     targetPage.node.set(PDFName.of("Contents"), exportDoc.context.register(newStream));
+
+    // ── 6. Apply Page CropBox if configured ─────────────────────────────────
+    if (pageModel.cropBox && pageModel.cropBox.width > 10 && pageModel.cropBox.height > 10) {
+      const cropPdfY = pageModel.height - pageModel.cropBox.y - pageModel.cropBox.height;
+      targetPage.setCropBox(
+        pageModel.cropBox.x,
+        Math.max(0, cropPdfY),
+        pageModel.cropBox.width,
+        pageModel.cropBox.height
+      );
+    }
+
+    // ── 7. Render Overlay & Annotation Layer (Highlights, Stamps, Notes, Signatures, Redactions) ──
+    const annotations = pageModel.elements.filter((e) => e.kind === "annotation") as PDFAnnotationElement[];
+    if (annotations.length > 0) {
+      const annFont = resolveExportFont("Helvetica", "bold", "normal");
+      const embeddedAnnFont = await embedFontInDoc(exportDoc, annFont);
+
+      for (const ann of annotations) {
+        const pdfY = pageModel.height - ann.bbox.y - ann.bbox.height;
+        const c = rgb(ann.color.r / 255, ann.color.g / 255, ann.color.b / 255);
+        const opVal = ann.opacity ?? 1;
+
+        if (ann.annotationType === "highlight") {
+          targetPage.drawRectangle({
+            x: ann.bbox.x,
+            y: pdfY,
+            width: ann.bbox.width,
+            height: ann.bbox.height,
+            color: c,
+            opacity: Math.min(0.45, opVal),
+          });
+        } else if (ann.annotationType === "underline") {
+          targetPage.drawLine({
+            start: { x: ann.bbox.x, y: pdfY + 1 },
+            end: { x: ann.bbox.x + ann.bbox.width, y: pdfY + 1 },
+            thickness: ann.strokeWidth || 1.5,
+            color: c,
+            opacity: opVal,
+          });
+        } else if (ann.annotationType === "strikethrough") {
+          const midY = pdfY + ann.bbox.height / 2;
+          targetPage.drawLine({
+            start: { x: ann.bbox.x, y: midY },
+            end: { x: ann.bbox.x + ann.bbox.width, y: midY },
+            thickness: ann.strokeWidth || 1.5,
+            color: c,
+            opacity: opVal,
+          });
+        } else if (ann.annotationType === "redact") {
+          targetPage.drawRectangle({
+            x: ann.bbox.x,
+            y: pdfY,
+            width: ann.bbox.width,
+            height: ann.bbox.height,
+            color: rgb(0.06, 0.09, 0.16),
+            opacity: 1,
+          });
+          if (ann.contents && ann.bbox.width >= 36 && ann.bbox.height >= 10) {
+            targetPage.drawText(ann.contents.slice(0, 24), {
+              x: ann.bbox.x + 4,
+              y: pdfY + Math.max(2, (ann.bbox.height - 7) / 2),
+              size: 7,
+              font: embeddedAnnFont,
+              color: rgb(1, 1, 1),
+            });
+          }
+        } else if (ann.annotationType === "stamp") {
+          const label = (ann.contents || "APPROVED").toUpperCase();
+          targetPage.drawRectangle({
+            x: ann.bbox.x,
+            y: pdfY,
+            width: ann.bbox.width,
+            height: ann.bbox.height,
+            borderColor: c,
+            borderWidth: 2,
+            color: c,
+            opacity: 0.08,
+            borderOpacity: Math.min(0.9, opVal),
+          });
+          const fSize = Math.min(16, Math.max(8, ann.bbox.height * 0.45));
+          targetPage.drawText(label, {
+            x: ann.bbox.x + 8,
+            y: pdfY + (ann.bbox.height - fSize) / 2 + 1,
+            size: fSize,
+            font: embeddedAnnFont,
+            color: c,
+            opacity: Math.min(0.9, opVal),
+          });
+        } else if (ann.annotationType === "note" || ann.annotationType === "comment") {
+          targetPage.drawRectangle({
+            x: ann.bbox.x,
+            y: pdfY,
+            width: ann.bbox.width,
+            height: ann.bbox.height,
+            color: rgb(1, 0.98, 0.82),
+            borderColor: c,
+            borderWidth: 1,
+            opacity: 0.92,
+          });
+          const noteText = `${ann.authorName ? `[${ann.authorName}] ` : ""}${ann.contents || ""}`.slice(0, 120);
+          if (noteText) {
+            targetPage.drawText(noteText, {
+              x: ann.bbox.x + 4,
+              y: pdfY + ann.bbox.height - 11,
+              size: 7.5,
+              font: embeddedAnnFont,
+              color: rgb(0.1, 0.15, 0.25),
+              maxWidth: Math.max(30, ann.bbox.width - 8),
+              lineHeight: 9,
+            });
+          }
+        } else if (ann.annotationType === "freehand" && ann.points && ann.points.length >= 2) {
+          for (let pIdx = 1; pIdx < ann.points.length; pIdx++) {
+            const p0 = ann.points[pIdx - 1];
+            const p1 = ann.points[pIdx];
+            targetPage.drawLine({
+              start: { x: p0.x, y: pageModel.height - p0.y },
+              end: { x: p1.x, y: pageModel.height - p1.y },
+              thickness: ann.strokeWidth || 2,
+              color: c,
+              opacity: opVal,
+            });
+          }
+        } else if (ann.annotationType === "signature") {
+          if (ann.signatureDataUrl) {
+            try {
+              const sigBytes = readAssetBytes(ann.signatureDataUrl);
+              const isPng = ann.signatureDataUrl.startsWith("data:image/png");
+              const sigImg = isPng ? await exportDoc.embedPng(sigBytes) : await exportDoc.embedJpg(sigBytes);
+              targetPage.drawImage(sigImg, {
+                x: ann.bbox.x,
+                y: pdfY,
+                width: ann.bbox.width,
+                height: ann.bbox.height,
+                opacity: opVal,
+              });
+            } catch {
+              // Fallback to text signature
+              targetPage.drawText(ann.contents || "Signed", {
+                x: ann.bbox.x + 4,
+                y: pdfY + 6,
+                size: 12,
+                font: embeddedAnnFont,
+                color: c,
+              });
+            }
+          } else if (ann.points && ann.points.length >= 2) {
+            for (let pIdx = 1; pIdx < ann.points.length; pIdx++) {
+              const p0 = ann.points[pIdx - 1];
+              const p1 = ann.points[pIdx];
+              targetPage.drawLine({
+                start: { x: p0.x, y: pageModel.height - p0.y },
+                end: { x: p1.x, y: pageModel.height - p1.y },
+                thickness: ann.strokeWidth || 1.8,
+                color: c,
+              });
+            }
+          } else if (ann.contents) {
+            targetPage.drawText(ann.contents, {
+              x: ann.bbox.x + 4,
+              y: pdfY + 6,
+              size: 13,
+              font: embeddedAnnFont,
+              color: c,
+            });
+          }
+        }
+      }
+    }
+
+    // ── 8. Export Fillable Interactive AcroForm Fields (`kind === "formField"`) ─────────
+    const formFields = pageModel.elements.filter((e) => e.kind === "formField") as PDFFormFieldElement[];
+    if (formFields.length > 0) {
+      const form = exportDoc.getForm();
+      for (const fld of formFields) {
+        const pdfY = pageModel.height - fld.bbox.y - fld.bbox.height;
+        const safeName = `${fld.fieldName || fld.id}_${newPageIdx + 1}`.replace(/[^A-Za-z0-9_.-]/g, "_");
+        try {
+          if (fld.fieldType === "checkbox") {
+            const cb = form.createCheckBox(safeName);
+            cb.addToPage(targetPage, {
+              x: fld.bbox.x,
+              y: pdfY,
+              width: fld.bbox.width,
+              height: fld.bbox.height,
+            });
+            if (fld.value === true || fld.value === "true") cb.check();
+            if (fld.readOnly) cb.enableReadOnly();
+          } else if (fld.fieldType === "dropdown") {
+            const dd = form.createDropdown(safeName);
+            const opts = fld.options && fld.options.length > 0 ? fld.options : ["Option 1", "Option 2"];
+            dd.setOptions(opts);
+            if (typeof fld.value === "string" && opts.includes(fld.value)) {
+              dd.select(fld.value);
+            }
+            dd.addToPage(targetPage, {
+              x: fld.bbox.x,
+              y: pdfY,
+              width: fld.bbox.width,
+              height: fld.bbox.height,
+            });
+            if (fld.readOnly) dd.enableReadOnly();
+          } else {
+            const tf = form.createTextField(safeName);
+            if (fld.fieldType === "multiline") tf.enableMultiline();
+            tf.setText(String(fld.value ?? ""));
+            tf.addToPage(targetPage, {
+              x: fld.bbox.x,
+              y: pdfY,
+              width: fld.bbox.width,
+              height: fld.bbox.height,
+            });
+            if (fld.required) tf.enableRequired();
+            if (fld.readOnly) tf.enableReadOnly();
+          }
+        } catch (formErr) {
+          console.warn(`AcroForm field export fallback for ${safeName}:`, formErr);
+        }
+      }
+    }
+
+    // ── 9. Render Document Branding (Header, Footer, Page Numbers, Watermark, Borders, Logo) ──
+    if (model.branding) {
+      const b = model.branding;
+      const matchesScope = (scope?: PDFBrandingConfig["header"] extends infer H ? (H extends { scope: infer S } ? S : never) : never) => {
+        if (!scope || scope === "all") return true;
+        if (scope === "first") return newPageIdx === 0;
+        if (Array.isArray(scope)) return scope.includes(newPageIdx);
+        return true;
+      };
+
+      const brandFont = resolveExportFont("Helvetica", "normal", "normal");
+      const embeddedBrandFont = await embedFontInDoc(exportDoc, brandFont);
+
+      if (b.pageBorder?.enabled && matchesScope(b.pageBorder.scope)) {
+        const m = b.pageBorder.margin || 18;
+        const bc = rgb(b.pageBorder.color.r / 255, b.pageBorder.color.g / 255, b.pageBorder.color.b / 255);
+        targetPage.drawRectangle({
+          x: m,
+          y: m,
+          width: pageModel.width - m * 2,
+          height: pageModel.height - m * 2,
+          borderColor: bc,
+          borderWidth: b.pageBorder.width || 1,
+        });
+        if (b.pageBorder.style === "double") {
+          const m2 = m + 3;
+          targetPage.drawRectangle({
+            x: m2,
+            y: m2,
+            width: pageModel.width - m2 * 2,
+            height: pageModel.height - m2 * 2,
+            borderColor: bc,
+            borderWidth: Math.max(0.5, (b.pageBorder.width || 1) * 0.5),
+          });
+        }
+      }
+
+      if (b.watermark?.enabled && b.watermark.text && matchesScope(b.watermark.scope)) {
+        const wc = rgb(b.watermark.color.r / 255, b.watermark.color.g / 255, b.watermark.color.b / 255);
+        const fSize = b.watermark.fontSize || 44;
+        targetPage.drawText(b.watermark.text, {
+          x: pageModel.width * 0.22,
+          y: pageModel.height * 0.42,
+          size: fSize,
+          font: embeddedBrandFont,
+          color: wc,
+          opacity: b.watermark.opacity ?? 0.14,
+          rotate: degrees(b.watermark.rotation ?? 35),
+        });
+      }
+
+      if (b.header?.enabled && b.header.text && matchesScope(b.header.scope)) {
+        const hc = rgb(b.header.color.r / 255, b.header.color.g / 255, b.header.color.b / 255);
+        const fSize = b.header.fontSize || 8.5;
+        const tw = b.header.text.length * fSize * 0.5;
+        const hx =
+          b.header.align === "center"
+            ? (pageModel.width - tw) / 2
+            : b.header.align === "right"
+            ? pageModel.width - 36 - tw
+            : 36;
+        targetPage.drawText(b.header.text, {
+          x: Math.max(24, hx),
+          y: pageModel.height - 22,
+          size: fSize,
+          font: embeddedBrandFont,
+          color: hc,
+        });
+      }
+
+      if (b.footer?.enabled && matchesScope(b.footer.scope)) {
+        const fc = rgb(b.footer.color.r / 255, b.footer.color.g / 255, b.footer.color.b / 255);
+        const fSize = b.footer.fontSize || 8;
+        const pageNumStr = b.footer.showPageNumbers
+          ? b.footer.pageNumberFormat === "numeric"
+            ? `${newPageIdx + 1}`
+            : `Page ${newPageIdx + 1} of ${model.pages.length}`
+          : "";
+        const combinedFooter = [b.footer.text, pageNumStr].filter(Boolean).join("   •   ");
+        if (combinedFooter) {
+          const tw = combinedFooter.length * fSize * 0.48;
+          const fx =
+            b.footer.align === "center"
+              ? (pageModel.width - tw) / 2
+              : b.footer.align === "right"
+              ? pageModel.width - 36 - tw
+              : 36;
+          targetPage.drawText(combinedFooter, {
+            x: Math.max(24, fx),
+            y: 16,
+            size: fSize,
+            font: embeddedBrandFont,
+            color: fc,
+          });
+        }
+      }
+
+      if (b.logo?.enabled && b.logo.dataUrl && matchesScope(b.logo.scope)) {
+        try {
+          const logoBytes = readAssetBytes(b.logo.dataUrl);
+          const isPng = b.logo.dataUrl.startsWith("data:image/png");
+          const logoImg = isPng ? await exportDoc.embedPng(logoBytes) : await exportDoc.embedJpg(logoBytes);
+          const logoPdfY = pageModel.height - b.logo.y - b.logo.height;
+          targetPage.drawImage(logoImg, {
+            x: b.logo.x,
+            y: logoPdfY,
+            width: b.logo.width,
+            height: b.logo.height,
+          });
+        } catch (logoErr) {
+          console.warn("Branding logo embed warning:", logoErr);
+        }
+      }
+    }
   }
 
   function readAssetBytes(storageKey: string): Uint8Array {
@@ -533,5 +965,51 @@ export async function exportPDF(
   if (model.metadata.creator) exportDoc.setCreator(model.metadata.creator);
   if (model.metadata.producer) exportDoc.setProducer(model.metadata.producer || "SalesmanPro PDF Engine");
 
-  return exportDoc.save();
+  return exportDoc.save({ useObjectStreams: true });
+}
+
+/**
+ * Exports a subset of pages (e.g. Split / Extract Pages) while preserving all structural edits on those pages.
+ */
+export async function exportSelectedPagesPDF(
+  originalPdfBytes: Uint8Array,
+  model: PDFDocumentModel,
+  pageIndices: number[],
+  options: ExportOptions = {}
+): Promise<Uint8Array> {
+  const validIndices = pageIndices.filter((idx) => idx >= 0 && idx < model.pages.length);
+  if (validIndices.length === 0) {
+    throw new Error("At least one valid page index must be selected for extraction.");
+  }
+  const subModel: PDFDocumentModel = {
+    ...model,
+    pages: validIndices.map((idx) => model.pages[idx]),
+  };
+  return exportPDF(originalPdfBytes, subModel, options);
+}
+
+/**
+ * Merges pages from an external PDF into a base PDF at `insertAtIndex` (defaults to end of document).
+ * Preserves all vector graphics, fonts, images, and form fields of both PDFs.
+ */
+export async function mergeExternalPDFBytes(
+  basePdfBytes: Uint8Array,
+  externalPdfBytes: Uint8Array,
+  insertAtIndex?: number
+): Promise<Uint8Array> {
+  const baseDoc = await PDFDocument.load(basePdfBytes, { ignoreEncryption: true });
+  const extDoc = await PDFDocument.load(externalPdfBytes, { ignoreEncryption: true });
+  const extPageIndices = extDoc.getPageIndices();
+  const copiedPages = await baseDoc.copyPages(extDoc, extPageIndices);
+
+  const targetIdx =
+    insertAtIndex !== undefined
+      ? Math.max(0, Math.min(insertAtIndex, baseDoc.getPageCount()))
+      : baseDoc.getPageCount();
+
+  copiedPages.forEach((p, offset) => {
+    baseDoc.insertPage(targetIdx + offset, p);
+  });
+
+  return baseDoc.save({ useObjectStreams: true });
 }

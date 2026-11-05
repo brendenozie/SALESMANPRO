@@ -87,7 +87,12 @@ export async function getPDFSessionIdentity(
   return null;
 }
 
-export function ownsPDFProject(project: PDFProjectRecord, identity: PDFSessionIdentity): boolean {
+export function ownsPDFProject(
+  first: PDFProjectRecord | PDFSessionIdentity,
+  second: PDFProjectRecord | PDFSessionIdentity
+): boolean {
+  const project = ("originalPdfKey" in first ? first : second) as PDFProjectRecord;
+  const identity = ("originalPdfKey" in first ? second : first) as PDFSessionIdentity;
   if (project.isSuperAdminOnly && !identity.isSuperAdmin) return false;
   if (identity.isSuperAdmin) return true;
   return project.companyId === identity.companyId && project.userId === identity.userId;

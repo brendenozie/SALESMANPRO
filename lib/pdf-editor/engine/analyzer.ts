@@ -25,6 +25,8 @@ import type {
   PDFShapeElement,
   PDFTableModel,
   PDFFontInfo,
+  PDFFormFieldElement,
+  PDFFormFieldType,
   TextLine,
   TextRun,
   RGBColor,
@@ -970,7 +972,109 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
     });
   }
 
-  // Pass 3: Extract Metadata
+  // Pass 3: Extract Interactive AcroForm Fields & Digital Signatures
+  let hasAcroForm = false;
+  let hasDigitalSignature = false;
+  const globalWarnings: string[] = [];
+
+  try {
+    const rawStr = Buffer.from(pdfBytes.subarray(0, Math.min(pdfBytes.length, 65536))).toString("latin1");
+    if (rawStr.includes("/ByteRange") && rawStr.includes("/Type /Sig")) {
+      hasDigitalSignature = true;
+      globalWarnings.push(
+        "This PDF contains a cryptographic digital signature. Structural modifications will invalidate the original cryptographic seal; save as a new revision to preserve the signed original."
+      );
+    }
+
+    const form = pdfDoc.getForm();
+    const fields = form.getFields();
+    if (fields.length > 0) {
+      hasAcroForm = true;
+      const libPages = pdfDoc.getPages();
+
+      fields.forEach((field, fIdx) => {
+        try {
+          const fieldName = field.getName() || `field_${fIdx + 1}`;
+          const constructorName = field.constructor?.name || "";
+          const widgets = (field as any).acroField?.getWidgets?.() || [];
+
+          let fieldType: PDFFormFieldType = "text";
+          let value: string | boolean = "";
+          let options: string[] | undefined;
+
+          if (constructorName.includes("CheckBox") || typeof (field as any).isChecked === "function") {
+            fieldType = "checkbox";
+            value = Boolean((field as any).isChecked?.());
+          } else if (constructorName.includes("Dropdown") || typeof (field as any).getOptions === "function") {
+            fieldType = "dropdown";
+            options = (field as any).getOptions?.() || [];
+            const selected = (field as any).getSelected?.();
+            value = Array.isArray(selected) ? selected[0] || "" : String(selected || "");
+          } else if (constructorName.includes("RadioGroup")) {
+            fieldType = "radio";
+            options = (field as any).getOptions?.() || [];
+            value = String((field as any).getSelected?.() || "");
+          } else if (constructorName.includes("Signature") || /sig/i.test(fieldName)) {
+            fieldType = "signature";
+            hasDigitalSignature = true;
+          } else {
+            const isMultiline = Boolean((field as any).isMultiline?.());
+            fieldType = isMultiline ? "multiline" : "text";
+            value = String((field as any).getText?.() || "");
+          }
+
+          const widget = widgets[0];
+          const rect = widget?.getRectangle?.() || { x: 72, y: 72, width: 160, height: 22 };
+          const pageRef = widget?.P?.();
+          let targetPageIdx = 0;
+          if (pageRef) {
+            const matchedIdx = libPages.findIndex((p) => p.ref === pageRef);
+            if (matchedIdx >= 0) targetPageIdx = matchedIdx;
+          }
+
+          const targetPage = pages[targetPageIdx] || pages[0];
+          if (targetPage) {
+            const topY = targetPage.height - rect.y - rect.height;
+            const formEl: PDFFormFieldElement = {
+              id: `fld_${targetPageIdx + 1}_${fIdx + 1}`,
+              pageId: targetPage.id,
+              kind: "formField",
+              fieldType,
+              fieldName,
+              label: fieldName.replace(/[_-]+/g, " "),
+              value,
+              defaultValue: value,
+              options,
+              required: Boolean((field as any).isRequired?.()),
+              readOnly: Boolean((field as any).isReadOnly?.()),
+              fontSize: 10,
+              textColor: { r: 15, g: 23, b: 42 },
+              backgroundColor: { r: 248, g: 250, b: 252 },
+              borderColor: { r: 148, g: 163, b: 184 },
+              bbox: roundRect({
+                x: Math.max(0, rect.x),
+                y: Math.max(0, topY),
+                width: Math.max(14, rect.width),
+                height: Math.max(14, rect.height),
+              }),
+              rotation: 0,
+              origin: "native",
+              zIndex: 90 + fIdx,
+              editable: true,
+              limitations: [],
+            };
+            targetPage.elements.push(formEl);
+          }
+        } catch {
+          // Continue if an exotic widget cannot be parsed
+        }
+      });
+    }
+  } catch {
+    // Document does not have an AcroForm dictionary
+  }
+
+  // Pass 4: Extract Metadata
   const metadata = {
     title: pdfDoc.getTitle() || undefined,
     author: pdfDoc.getAuthor() || undefined,
@@ -990,10 +1094,11 @@ export async function analyzePDF(pdfBytes: Uint8Array): Promise<PDFDocumentModel
     assets: {},
     report: {
       unidentified: [],
-      warnings: [],
+      warnings: globalWarnings,
       formXObjects: 0,
       annotations: 0,
-      hasAcroForm: false,
+      hasAcroForm,
+      hasDigitalSignature,
       encrypted: false,
     },
   };

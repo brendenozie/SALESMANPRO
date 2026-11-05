@@ -1,12 +1,17 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useTransition, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useSearchParams } from "next/navigation";
 import type {
   PDFDocumentModel,
-  PDFElement,
   PDFImageElement,
   PDFShapeElement,
   PDFTextElement,
+  PDFAnnotationElement,
+  PDFFormFieldElement,
+  PDFBrandingConfig,
+  PDFEditingMode,
+  BoundingBox,
 } from "@/lib/pdf-editor/model/types";
 import {
   createHistory,
@@ -14,11 +19,16 @@ import {
   historyUndo,
   historyRedo,
   makeUpdate,
+  createDuplicatePageOperation,
+  createTableInsertionOperation,
+  createTrueRedactionOperation,
+  createFindAndReplaceOperation,
   type EditorOperation,
   type HistoryState,
 } from "@/lib/pdf-editor/model/operations";
 import { applyTheme } from "@/lib/pdf-editor/engine/theme";
 import type { FontDefinition } from "@/lib/pdf-editor/engine/font-registry";
+import type { PDFVersionSnapshot } from "@/lib/pdf-editor/storage/project-storage";
 import toast from "react-hot-toast";
 import { PDFToolbar } from "@/components/pdf-editor/PDFToolbar";
 import { PDFThumbnailsSidebar } from "@/components/pdf-editor/PDFThumbnailsSidebar";
@@ -35,18 +45,25 @@ interface PDFEditorClientProps {
 export default function PDFEditorClient({
   companyId,
   companySlug,
-  companyName,
 }: PDFEditorClientProps) {
+  const searchParams = useSearchParams();
   const [projectId, setProjectId] = useState<string>("default");
   const [projectName, setProjectName] = useState<string>("Untitled Document");
   const [history, setHistory] = useState<HistoryState | null>(null);
   const [originalDocument, setOriginalDocument] = useState<PDFDocumentModel | null>(null);
   const [uploadedPdfBytes, setUploadedPdfBytes] = useState<Uint8Array | null>(null);
+  const [versions, setVersions] = useState<PDFVersionSnapshot[]>([]);
   const [showDocManager, setShowDocManager] = useState<boolean>(false);
   const [activePageIndex, setActivePageIndex] = useState<number>(0);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number>(1.0);
   const [viewMode, setViewMode] = useState<"edited" | "compare" | "original">("edited");
+  const [editingMode, setEditingMode] = useState<PDFEditingMode>("direct");
+  const [activeTool, setActiveTool] = useState<"select" | "freehand" | "redact">("select");
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const [replaceQuery, setReplaceQuery] = useState<string>("");
+  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
   const [isOcrRunning, setIsOcrRunning] = useState<boolean>(false);
@@ -55,55 +72,123 @@ export default function PDFEditorClient({
   const [projectRevision, setProjectRevision] = useState(0);
   const saveSequence = useRef(0);
   const managerFileInputRef = useRef<HTMLInputElement>(null);
-  const [, startTransition] = useTransition();
+  const initialParamLoadedRef = useRef(false);
 
   const handleProjectNameChange = (name: string) => {
     setProjectName(name);
     setSaveStatus("unsaved");
   };
 
-  const handleSelectProjectFromManager = async (selectedId: string) => {
-    try {
-      setIsAnalyzing(true);
-      const res = await fetch(`/api/pdf/projects/${selectedId}?companyId=${encodeURIComponent(companyId)}`);
-      if (!res.ok) throw new Error("Failed to load project");
-      const json = await res.json();
-      const proj = json.data || json;
-      setProjectId(proj.id);
-      setProjectName((proj.name || "Untitled Document").replace(/\.pdf$/i, ""));
-      const doc = proj.currentDocument as PDFDocumentModel;
-      const baseDoc = (proj.baselineDocument || doc) as PDFDocumentModel;
-      setOriginalDocument(JSON.parse(JSON.stringify(baseDoc)));
-      setHistory(createHistory(doc));
-      setActivePageIndex(0);
-      setSelectedElementId(null);
-      setProjectRevision(proj.revision ?? 0);
-      setSaveStatus("saved");
+  const handleSelectProjectFromManager = useCallback(
+    async (selectedId: string) => {
+      try {
+        setIsAnalyzing(true);
+        const res = await fetch(
+          `/api/pdf/projects/${selectedId}?companyId=${encodeURIComponent(companyId)}`
+        );
+        if (!res.ok) throw new Error("Failed to load project");
+        const json = await res.json();
+        const proj = json.data || json;
+        setProjectId(proj.id);
+        setProjectName((proj.name || "Untitled Document").replace(/\.pdf$/i, ""));
+        const doc = proj.currentDocument as PDFDocumentModel;
+        const baseDoc = (proj.baselineDocument || doc) as PDFDocumentModel;
+        setOriginalDocument(JSON.parse(JSON.stringify(baseDoc)));
+        setHistory(createHistory(doc));
+        setVersions(proj.versions || []);
+        setActivePageIndex(0);
+        setSelectedElementId(null);
+        setProjectRevision(proj.revision ?? 0);
+        setSaveStatus("saved");
 
-      const bRes = await fetch(`/api/pdf/projects/${selectedId}?binary=original&companyId=${encodeURIComponent(companyId)}`);
-      if (bRes.ok) {
-        const buf = await bRes.arrayBuffer();
-        setUploadedPdfBytes(new Uint8Array(buf));
+        const bRes = await fetch(
+          `/api/pdf/projects/${selectedId}?binary=original&companyId=${encodeURIComponent(companyId)}`
+        );
+        if (bRes.ok) {
+          const buf = await bRes.arrayBuffer();
+          setUploadedPdfBytes(new Uint8Array(buf));
+        }
+        toast.success(`Loaded "${proj.name || "document"}"`);
+      } catch (err: any) {
+        toast.error(`Failed to open document: ${err.message}`);
+      } finally {
+        setIsAnalyzing(false);
       }
-      toast.success(`Loaded "${proj.name || "document"}"`);
-    } catch (err: any) {
-      toast.error(`Failed to open document: ${err.message}`);
-    } finally {
-      setIsAnalyzing(false);
+    },
+    [companyId]
+  );
+
+  // Automatically open source document or projectId when passed via URL query params
+  useEffect(() => {
+    if (initialParamLoadedRef.current) return;
+    const qProjectId = searchParams?.get("projectId");
+    const qSourceType = searchParams?.get("sourceType");
+    const qSourceId = searchParams?.get("sourceId");
+    const qTemplateId = searchParams?.get("templateId");
+
+    if (qProjectId) {
+      initialParamLoadedRef.current = true;
+      handleSelectProjectFromManager(qProjectId);
+    } else if (qSourceType && qSourceId) {
+      initialParamLoadedRef.current = true;
+      (async () => {
+        try {
+          setIsAnalyzing(true);
+          const res = await fetch("/api/pdf/source", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              action: "open",
+              companyId,
+              companySlug,
+              documentType: qSourceType,
+              sourceId: qSourceId,
+              templateId: qTemplateId || undefined,
+            }),
+          });
+          const json = await res.json();
+          if (!res.ok) throw new Error(json.message || "Failed to load source document");
+          const proj = json.data?.project || json.project;
+          if (proj) {
+            await handleSelectProjectFromManager(proj.id);
+          }
+        } catch (err: any) {
+          toast.error(err.message || "Failed to open source document in PDF Editor");
+        } finally {
+          setIsAnalyzing(false);
+        }
+      })();
     }
-  };
+  }, [searchParams, companyId, companySlug, handleSelectProjectFromManager]);
+
+  // Warn before accidental tab close when unsaved changes exist
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (saveStatus === "unsaved") {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [saveStatus]);
 
   const handleRegisterCustomFont = useCallback(
     (fontDef: FontDefinition) => {
       if (!history) return;
       const key = `custom_${fontDef.postScriptName || fontDef.family}_${Date.now()}`;
       const fontInfo = {
-        name: fontDef.displayName || fontDef.family,
+        key,
+        baseFont: fontDef.postScriptName || fontDef.family,
         family: fontDef.family,
+        subtype: "TrueType",
         weight: fontDef.weight,
         style: fontDef.style,
-        isStandard14: false,
         embedded: true,
+        subset: false,
+        encoding: "WinAnsiEncoding",
+        hasToUnicode: true,
+        source: "library" as const,
         customDataUrl: fontDef.customDataUrl,
       };
       const updatedDoc: PDFDocumentModel = {
@@ -113,37 +198,56 @@ export default function PDFEditorClient({
           [key]: fontInfo,
         },
       };
-      setHistory((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          doc: updatedDoc,
-        };
-      });
+      setHistory((prev) => (prev ? { ...prev, doc: updatedDoc } : prev));
       setSaveStatus("unsaved");
       toast.success(`Custom font "${fontDef.displayName || fontDef.family}" registered`);
     },
     [history]
   );
 
-  // Keyboard shortcuts (Ctrl+Z for undo, Ctrl+Y or Ctrl+Shift+Z for redo)
+  // Apply an operation helper
+  const applyOp = useCallback((op: EditorOperation) => {
+    setHistory((prev) => {
+      if (!prev) return prev;
+      return historyApply(prev, op);
+    });
+    setSaveStatus("unsaved");
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    setHistory((prev) => {
+      if (!prev || prev.done.length === 0) return prev;
+      return historyUndo(prev);
+    });
+    setSaveStatus("unsaved");
+  }, []);
+
+  const handleRedo = useCallback(() => {
+    setHistory((prev) => {
+      if (!prev || prev.undone.length === 0) return prev;
+      return historyRedo(prev);
+    });
+    setSaveStatus("unsaved");
+  }, []);
+
+  // Keyboard shortcuts (Ctrl+Z for undo, Ctrl+Y or Ctrl+Shift+Z for redo, Ctrl+F for search)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        if (e.shiftKey) {
-          handleRedo();
-        } else {
-          handleUndo();
-        }
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
         e.preventDefault();
         handleRedo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setIsSearchOpen((prev) => !prev);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [history]);
+  }, [handleUndo, handleRedo]);
 
   // Handle Upload PDF
   const handleUploadFile = async (file: File) => {
@@ -180,6 +284,7 @@ export default function PDFEditorClient({
       const doc = payload.document as PDFDocumentModel;
       setOriginalDocument(JSON.parse(JSON.stringify(doc)));
       setHistory(createHistory(doc));
+      setVersions([]);
       setActivePageIndex(0);
       setSelectedElementId(null);
       setSaveStatus("saved");
@@ -218,12 +323,6 @@ export default function PDFEditorClient({
             setProjectRevision(payload.data?.revision ?? projectRevision + 1);
             setSaveStatus("saved");
           }
-        } else if (res.status === 409) {
-          const payload = await res.json();
-          if (requestSequence === saveSequence.current) {
-            setSaveStatus("unsaved");
-            console.warn("PDF project save conflict; reload or reconcile with the current revision.", payload);
-          }
         } else {
           if (requestSequence === saveSequence.current) setSaveStatus("unsaved");
         }
@@ -236,32 +335,7 @@ export default function PDFEditorClient({
     return () => clearTimeout(timer);
   }, [history, saveStatus, projectId, projectRevision, projectName]);
 
-  // Apply an operation helper
-  const applyOp = useCallback((op: EditorOperation) => {
-    setHistory((prev) => {
-      if (!prev) return prev;
-      return historyApply(prev, op);
-    });
-    setSaveStatus("unsaved");
-  }, []);
-
-  const handleUndo = useCallback(() => {
-    setHistory((prev) => {
-      if (!prev || prev.done.length === 0) return prev;
-      return historyUndo(prev);
-    });
-    setSaveStatus("unsaved");
-  }, []);
-
-  const handleRedo = useCallback(() => {
-    setHistory((prev) => {
-      if (!prev || prev.undone.length === 0) return prev;
-      return historyRedo(prev);
-    });
-    setSaveStatus("unsaved");
-  }, []);
-
-  // Update text element
+  // Element updates
   const handleUpdateText = useCallback(
     (elementId: string, patch: Partial<PDFTextElement>) => {
       if (!history) return;
@@ -271,7 +345,6 @@ export default function PDFEditorClient({
     [history, applyOp]
   );
 
-  // Update text inline directly from canvas
   const handleUpdateTextInline = useCallback(
     (id: string, newText: string) => {
       handleUpdateText(id, { text: newText });
@@ -279,7 +352,6 @@ export default function PDFEditorClient({
     [handleUpdateText]
   );
 
-  // Move element
   const handleMoveElement = useCallback(
     (id: string, dx: number, dy: number) => {
       if (!history) return;
@@ -297,7 +369,15 @@ export default function PDFEditorClient({
     [history, activePageIndex, applyOp]
   );
 
-  // Update vector shape
+  const handleResizeElement = useCallback(
+    (id: string, bbox: BoundingBox) => {
+      if (!history) return;
+      const op = makeUpdate(history.doc, id, { bbox } as any, "resize");
+      applyOp(op);
+    },
+    [history, applyOp]
+  );
+
   const handleUpdateShape = useCallback(
     (elementId: string, patch: Partial<PDFShapeElement>) => {
       if (!history) return;
@@ -307,7 +387,6 @@ export default function PDFEditorClient({
     [history, applyOp]
   );
 
-  // Update image
   const handleUpdateImage = useCallback(
     (elementId: string, patch: Partial<PDFImageElement>) => {
       if (!history) return;
@@ -317,7 +396,24 @@ export default function PDFEditorClient({
     [history, applyOp]
   );
 
-  // Delete element
+  const handleUpdateAnnotation = useCallback(
+    (elementId: string, patch: Partial<PDFAnnotationElement>) => {
+      if (!history) return;
+      const op = makeUpdate(history.doc, elementId, patch as any, "annotation");
+      applyOp(op);
+    },
+    [history, applyOp]
+  );
+
+  const handleUpdateFormField = useCallback(
+    (elementId: string, patch: Partial<PDFFormFieldElement>) => {
+      if (!history) return;
+      const op = makeUpdate(history.doc, elementId, patch as any, "formField");
+      applyOp(op);
+    },
+    [history, applyOp]
+  );
+
   const handleDeleteElement = useCallback(
     (elementId: string) => {
       if (!history) return;
@@ -339,7 +435,7 @@ export default function PDFEditorClient({
     [history, activePageIndex, applyOp]
   );
 
-  // Insert Text Element
+  // Insertions
   const handleAddTextElement = useCallback(() => {
     if (!history) return;
     const curPage = history.doc.pages[activePageIndex];
@@ -349,15 +445,7 @@ export default function PDFEditorClient({
       pageId: curPage.id,
       kind: "text",
       text: "New Text Entry",
-      lines: [
-        {
-          text: "New Text Entry",
-          x: 50,
-          baseline: 200,
-          width: 150,
-          runs: [],
-        },
-      ],
+      lines: [{ text: "New Text Entry", x: 50, baseline: 200, width: 150, runs: [] }],
       bbox: { x: 50, y: 185, width: 150, height: 18 },
       rotation: 0,
       origin: "added",
@@ -380,100 +468,266 @@ export default function PDFEditorClient({
       role: "body",
     };
 
-    const op: EditorOperation = {
-      type: "addElement",
-      pageId: curPage.id,
-      element: newEl,
-    };
-    applyOp(op);
+    applyOp({ type: "addElement", pageId: curPage.id, element: newEl });
     setSelectedElementId(newId);
   }, [history, activePageIndex, applyOp]);
 
-  // Insert Vector Shape Element
-  const handleAddShapeElement = useCallback(() => {
-    if (!history) return;
+  const handleAddShapeElement = useCallback(
+    (shapeType: "rect" | "ellipse" | "line" | "arrow" = "rect") => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const newId = `shp_add_${Date.now()}`;
+      const newEl: PDFShapeElement = {
+        id: newId,
+        pageId: curPage.id,
+        kind: "shape",
+        shapeType,
+        bbox: {
+          x: 60,
+          y: 250,
+          width: 180,
+          height: shapeType === "line" || shapeType === "arrow" ? 16 : 50,
+        },
+        rotation: 0,
+        origin: "added",
+        zIndex: curPage.elements.length + 5,
+        editable: true,
+        limitations: [],
+        fill: shapeType === "line" || shapeType === "arrow" ? null : { r: 14, g: 116, b: 144 },
+        stroke: { r: 14, g: 116, b: 144 },
+        lineWidth: 2,
+        paint: shapeType === "line" || shapeType === "arrow" ? "stroke" : "fill",
+        evenOdd: false,
+        role: "accent",
+      };
+
+      applyOp({ type: "addElement", pageId: curPage.id, element: newEl });
+      setSelectedElementId(newId);
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleAddAnnotationElement = useCallback(
+    (
+      annotationType: PDFAnnotationElement["annotationType"],
+      extra?: Partial<PDFAnnotationElement>
+    ) => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const newId = `ann_add_${Date.now()}`;
+      const newEl: PDFAnnotationElement = {
+        id: newId,
+        pageId: curPage.id,
+        kind: "annotation",
+        annotationType,
+        bbox:
+          annotationType === "note" || annotationType === "comment"
+            ? { x: 80, y: 140, width: 170, height: 65 }
+            : annotationType === "stamp"
+            ? { x: 100, y: 150, width: 130, height: 38 }
+            : annotationType === "signature"
+            ? { x: 100, y: 300, width: 180, height: 50 }
+            : { x: 80, y: 180, width: 180, height: 22 },
+        rotation: 0,
+        origin: "added",
+        zIndex: curPage.elements.length + 30,
+        editable: true,
+        limitations: [],
+        color:
+          annotationType === "highlight"
+            ? { r: 253, g: 224, b: 71 }
+            : annotationType === "stamp"
+            ? { r: 16, g: 185, b: 129 }
+            : { r: 245, g: 158, b: 11 },
+        opacity: annotationType === "highlight" ? 0.4 : 0.95,
+        authorName: "Authorized User",
+        createdAt: new Date().toISOString(),
+        resolved: false,
+        replies: [],
+        ...extra,
+      };
+      applyOp({ type: "addElement", pageId: curPage.id, element: newEl });
+      setSelectedElementId(newId);
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleAddFreehandAnnotation = useCallback(
+    (points: Array<{ x: number; y: number }>, bbox: BoundingBox) => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const newId = `ink_${Date.now()}`;
+      const newEl: PDFAnnotationElement = {
+        id: newId,
+        pageId: curPage.id,
+        kind: "annotation",
+        annotationType: "freehand",
+        bbox,
+        rotation: 0,
+        origin: "added",
+        zIndex: curPage.elements.length + 35,
+        editable: true,
+        limitations: [],
+        color: { r: 220, g: 38, b: 38 },
+        opacity: 0.95,
+        strokeWidth: 2,
+        points,
+        authorName: "Authorized User",
+        createdAt: new Date().toISOString(),
+      };
+      applyOp({ type: "addElement", pageId: curPage.id, element: newEl });
+      setSelectedElementId(newId);
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleAddFormFieldElement = useCallback(
+    (fieldType: PDFFormFieldElement["fieldType"]) => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const newId = `fld_${Date.now()}`;
+      const newEl: PDFFormFieldElement = {
+        id: newId,
+        pageId: curPage.id,
+        kind: "formField",
+        fieldName: `${fieldType}_field_${curPage.elements.length + 1}`,
+        fieldType,
+        value: fieldType === "checkbox" ? false : "",
+        options: fieldType === "dropdown" ? ["Option 1", "Option 2", "Option 3"] : undefined,
+        required: false,
+        readOnly: false,
+        bbox:
+          fieldType === "checkbox"
+            ? { x: 80, y: 220, width: 18, height: 18 }
+            : { x: 80, y: 220, width: 180, height: 24 },
+        rotation: 0,
+        origin: "added",
+        zIndex: curPage.elements.length + 25,
+        editable: true,
+        limitations: [],
+      };
+      applyOp({ type: "addElement", pageId: curPage.id, element: newEl });
+      setSelectedElementId(newId);
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleInsertTable = useCallback(
+    (rows: number, cols: number) => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const op = createTableInsertionOperation(history.doc, curPage.id, {
+        rows,
+        cols,
+        x: 50,
+        y: 260,
+        width: Math.min(480, curPage.width - 100),
+        rowHeight: 24,
+      });
+      applyOp(op);
+      toast.success(`Inserted ${rows}×${cols} editable table grid`);
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleUploadNewImage = useCallback(
+    (dataUrl: string, mimeType: "image/png" | "image/jpeg", isLogo = false) => {
+      if (!history) return;
+      const curPage = history.doc.pages[activePageIndex];
+      const newId = `img_add_${Date.now()}`;
+      const newEl: PDFImageElement = {
+        id: newId,
+        pageId: curPage.id,
+        kind: "image",
+        bbox: isLogo
+          ? { x: 40, y: 25, width: 90, height: 45 }
+          : { x: 80, y: 200, width: 180, height: 120 },
+        rotation: 0,
+        origin: "added",
+        zIndex: curPage.elements.length + 15,
+        editable: true,
+        limitations: [],
+        resourceName: newId,
+        assetId: newId,
+        imageData: dataUrl,
+        naturalWidth: 360,
+        naturalHeight: 240,
+        mimeType,
+        opacity: 1,
+        flipHorizontal: false,
+        flipVertical: false,
+        aspectRatioLocked: true,
+        isLogo,
+      };
+      applyOp({ type: "addElement", pageId: curPage.id, element: newEl });
+      setSelectedElementId(newId);
+      toast.success(isLogo ? "Organization logo placed on header" : "Image added to page");
+    },
+    [history, activePageIndex, applyOp]
+  );
+
+  const handleTrueRedactSelected = useCallback(() => {
+    if (!history || !selectedElementId) return;
     const curPage = history.doc.pages[activePageIndex];
-    const newId = `shp_add_${Date.now()}`;
-    const newEl: PDFShapeElement = {
-      id: newId,
-      pageId: curPage.id,
-      kind: "shape",
-      shapeType: "rect",
-      bbox: { x: 50, y: 250, width: 200, height: 40 },
-      rotation: 0,
-      origin: "added",
-      zIndex: curPage.elements.length + 5,
-      editable: true,
-      limitations: [],
-      fill: { r: 14, g: 116, b: 144 }, // Teal
-      stroke: null,
-      lineWidth: 0,
-      paint: "fill",
-      evenOdd: false,
-      role: "accent",
-    };
-
-    const op: EditorOperation = {
-      type: "addElement",
-      pageId: curPage.id,
-      element: newEl,
-    };
+    const el = curPage.elements.find((e) => e.id === selectedElementId);
+    if (!el) return;
+    const op = createTrueRedactionOperation(history.doc, curPage.id, el.bbox, "Authorized User");
     applyOp(op);
-    setSelectedElementId(newId);
-  }, [history, activePageIndex, applyOp]);
+    setSelectedElementId(null);
+    toast.success("Content-stream text permanently redacted");
+  }, [history, activePageIndex, selectedElementId, applyOp]);
 
-  // Rotate Page
+  const handleUpdateBranding = useCallback(
+    (branding: PDFBrandingConfig) => {
+      if (!history) return;
+      const op: EditorOperation = {
+        type: "updateBranding",
+        branding,
+        previous: history.doc.branding,
+      };
+      applyOp(op);
+    },
+    [history, applyOp]
+  );
+
+  // Page Operations
   const handleRotatePage = useCallback(
     (pageId: string) => {
       if (!history) return;
       const p = history.doc.pages.find((pg) => pg.id === pageId);
       if (!p) return;
       const nextRot = (((p.rotation + 90) % 360) as any) as 0 | 90 | 180 | 270;
-      const op: EditorOperation = {
+      applyOp({
         type: "updatePage",
         pageId,
         patch: { rotation: nextRot },
         previous: { rotation: p.rotation },
-      };
-      applyOp(op);
+      });
     },
     [history, applyOp]
   );
 
-  // Move Page
   const handleMovePage = useCallback(
     (fromIdx: number, toIdx: number) => {
       if (!history) return;
-      const op: EditorOperation = {
-        type: "movePage",
-        from: fromIdx,
-        to: toIdx,
-      };
-      applyOp(op);
+      applyOp({ type: "movePage", from: fromIdx, to: toIdx });
       setActivePageIndex(toIdx);
     },
     [history, applyOp]
   );
 
-  // Delete Page
   const handleDeletePage = useCallback(
     (pageId: string) => {
       if (!history || history.doc.pages.length <= 1) return;
       const p = history.doc.pages.find((pg) => pg.id === pageId);
       if (!p) return;
       const idx = history.doc.pages.indexOf(p);
-      const op: EditorOperation = {
-        type: "deletePage",
-        page: p,
-        index: idx,
-      };
-      applyOp(op);
+      applyOp({ type: "deletePage", page: p, index: idx });
       setActivePageIndex(Math.max(0, idx - 1));
     },
     [history, applyOp]
   );
 
-  // Add Blank Page
   const handleAddBlankPage = useCallback(
     (afterIdx: number) => {
       if (!history) return;
@@ -491,16 +745,206 @@ export default function PDFEditorClient({
         background: null,
         warnings: [],
       };
-      const op: EditorOperation = {
-        type: "addPage",
-        page: newPage,
-        index: afterIdx + 1,
-      };
-      applyOp(op);
+      applyOp({ type: "addPage", page: newPage, index: afterIdx + 1 });
       setActivePageIndex(afterIdx + 1);
     },
     [history, applyOp]
   );
+
+  const handleDuplicatePage = useCallback(
+    (pageIdx: number) => {
+      if (!history) return;
+      const op = createDuplicatePageOperation(history.doc, pageIdx);
+      applyOp(op);
+      setActivePageIndex(pageIdx + 1);
+      toast.success(`Page ${pageIdx + 1} duplicated`);
+    },
+    [history, applyOp]
+  );
+
+  const handleResizePage = useCallback(
+    (pageId: string, width: number, height: number) => {
+      if (!history) return;
+      const p = history.doc.pages.find((pg) => pg.id === pageId);
+      if (!p) return;
+      applyOp({
+        type: "updatePage",
+        pageId,
+        patch: { width, height },
+        previous: { width: p.width, height: p.height },
+      });
+      toast.success(`Page resized to ${Math.round(width)}×${Math.round(height)} pt`);
+    },
+    [history, applyOp]
+  );
+
+  const handleExtractPage = useCallback(
+    async (pageIdx: number) => {
+      if (!history || !projectId || projectId === "default") return;
+      try {
+        const res = await fetch(`/api/pdf/projects/${projectId}/pages`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "extract",
+            pageIndices: [pageIdx],
+            document: history.doc,
+          }),
+        });
+        if (!res.ok) throw new Error("Failed to extract page");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `${projectName}_page_${pageIdx + 1}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        toast.success(`Extracted page ${pageIdx + 1} as standalone PDF`);
+      } catch (err: any) {
+        toast.error(err.message || "Extract page failed");
+      }
+    },
+    [history, projectId, projectName]
+  );
+
+  const handleMergePdfFile = useCallback(
+    async (file: File) => {
+      if (!projectId || projectId === "default") {
+        toast.error("Open or upload a primary PDF document first before merging.");
+        return;
+      }
+      try {
+        setIsAnalyzing(true);
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch(`/api/pdf/projects/${projectId}/pages`, {
+          method: "POST",
+          body: formData,
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message || "Merge failed");
+        const payload = json.data || json;
+        if (payload.document) {
+          setHistory(createHistory(payload.document));
+          setProjectRevision(payload.revision ?? projectRevision + 1);
+          const bRes = await fetch(
+            `/api/pdf/projects/${projectId}?binary=original&companyId=${encodeURIComponent(companyId)}`
+          );
+          if (bRes.ok) {
+            setUploadedPdfBytes(new Uint8Array(await bRes.arrayBuffer()));
+          }
+          toast.success(`Merged "${file.name}" (${payload.mergedPageCount} total pages)`);
+        }
+      } catch (err: any) {
+        toast.error(err.message || "Merge PDF failed");
+      } finally {
+        setIsAnalyzing(false);
+      }
+    },
+    [projectId, projectRevision, companyId]
+  );
+
+  // Source Regeneration
+  const handleRegenerateFromSource = useCallback(
+    async (updatedFields: Record<string, any>, templateId?: string) => {
+      if (!history?.doc.sourceFeature) return;
+      try {
+        setIsAnalyzing(true);
+        const sf = history.doc.sourceFeature;
+        const res = await fetch("/api/pdf/source", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "regenerate",
+            companyId,
+            companySlug,
+            documentType: sf.documentType,
+            sourceId: sf.sourceId,
+            updatedFields,
+            templateId: templateId || sf.templateId,
+          }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message || "Source regeneration failed");
+        const proj = json.data?.project || json.project;
+        if (proj) {
+          await handleSelectProjectFromManager(proj.id);
+          toast.success("Source record updated & PDF regenerated from template!");
+        }
+      } catch (err: any) {
+        toast.error(err.message || "Failed to regenerate from source");
+      } finally {
+        setIsAnalyzing(false);
+      }
+    },
+    [history?.doc.sourceFeature, companyId, companySlug, handleSelectProjectFromManager]
+  );
+
+  // Version Snapshots & Copy
+  const handleCreateSnapshot = useCallback(
+    async (label?: string) => {
+      if (!projectId || projectId === "default") return;
+      try {
+        const res = await fetch(`/api/pdf/projects/${projectId}/versions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "snapshot", label }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message || "Snapshot failed");
+        const snap = json.data?.snapshot;
+        if (snap) {
+          setVersions((prev) => [...prev, snap]);
+          toast.success(`Saved version "${snap.label}"`);
+        }
+      } catch (err: any) {
+        toast.error(err.message || "Failed to save version snapshot");
+      }
+    },
+    [projectId]
+  );
+
+  const handleRestoreVersion = useCallback(
+    async (versionId: string) => {
+      if (!projectId || projectId === "default") return;
+      try {
+        const res = await fetch(`/api/pdf/projects/${projectId}/versions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "restore", versionId }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.message || "Restore failed");
+        await handleSelectProjectFromManager(projectId);
+        toast.success("Restored document version");
+      } catch (err: any) {
+        toast.error(err.message || "Failed to restore version");
+      }
+    },
+    [projectId, handleSelectProjectFromManager]
+  );
+
+  const handleSaveAsCopy = useCallback(async () => {
+    if (!projectId || projectId === "default") return;
+    try {
+      const res = await fetch(`/api/pdf/projects/${projectId}/versions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "copy", newName: `${projectName} (Copy)` }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.message || "Copy failed");
+      const newProj = json.data?.project;
+      if (newProj) {
+        await handleSelectProjectFromManager(newProj.id);
+        toast.success(`Created new PDF copy "${newProj.name}"`);
+      }
+    } catch (err: any) {
+      toast.error(err.message || "Failed to save copy");
+    }
+  }, [projectId, projectName, handleSelectProjectFromManager]);
 
   // Apply Theme
   const handleApplyTheme = useCallback(
@@ -557,19 +1001,16 @@ export default function PDFEditorClient({
         throw new Error(errText || "Export failed");
       }
 
-      // Read validation report from response header
       const valHeader = res.headers.get("X-Validation-Report");
       if (valHeader) {
         try {
           setValidationResult(JSON.parse(valHeader));
         } catch (_) {}
       } else {
-        // Even without a full report, show a pass badge
         const passed = res.headers.get("X-Validation-Pass");
         if (passed === "true") setValidationResult({ overallPass: true });
       }
 
-      // Download binary PDF blob
       const blob = await res.blob();
       const downloadUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -580,11 +1021,52 @@ export default function PDFEditorClient({
       document.body.removeChild(a);
       URL.revokeObjectURL(downloadUrl);
       setSaveStatus("saved");
-      toast.success("Document exported successfully");
+      toast.success("Document exported & saved");
     } catch (err: any) {
       toast.error(`Export error: ${err.message}`);
     } finally {
       setIsExporting(false);
+    }
+  };
+
+  // Print Current Edited PDF
+  const handlePrint = async () => {
+    if (!history || !projectId || projectId === "default") {
+      window.print();
+      return;
+    }
+    try {
+      const res = await fetch(`/api/pdf/projects/${projectId}/export`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          document: history.doc,
+          baseRevision: projectRevision,
+          validate: false,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to prepare PDF for printing");
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const printFrame = document.createElement("iframe");
+      printFrame.style.position = "fixed";
+      printFrame.style.right = "0";
+      printFrame.style.bottom = "0";
+      printFrame.style.width = "0";
+      printFrame.style.height = "0";
+      printFrame.style.border = "0";
+      printFrame.src = blobUrl;
+      document.body.appendChild(printFrame);
+      printFrame.onload = () => {
+        printFrame.contentWindow?.focus();
+        printFrame.contentWindow?.print();
+        setTimeout(() => {
+          document.body.removeChild(printFrame);
+          URL.revokeObjectURL(blobUrl);
+        }, 60000);
+      };
+    } catch (err: any) {
+      toast.error(err.message || "Print failed");
     }
   };
 
@@ -593,11 +1075,16 @@ export default function PDFEditorClient({
     activePage?.elements.find((e) => e.id === selectedElementId) || null;
   const selectedTable =
     activePage?.tables?.find((t) => t.id === selectedElementId) ||
-    (selectedElement && activePage?.tables?.find((t) => t.cellTextIds.includes(selectedElement.id))) ||
+    (selectedElement &&
+      activePage?.tables?.find((t) => t.cellTextIds.includes(selectedElement.id))) ||
     null;
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col bg-slate-950 text-slate-100">
+    <div
+      className={`flex flex-col bg-slate-950 text-slate-100 ${
+        isFullScreen ? "fixed inset-0 z-50 h-screen w-screen" : "h-[calc(100vh-4rem)]"
+      }`}
+    >
       {/* Hidden file input for document manager upload */}
       <input
         ref={managerFileInputRef}
@@ -628,10 +1115,88 @@ export default function PDFEditorClient({
         isExporting={isExporting}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
+        editingMode={editingMode}
+        onEditingModeChange={setEditingMode}
+        hasSourceFeature={Boolean(history?.doc?.sourceFeature)}
+        sourceFeatureLabel={history?.doc?.sourceFeature?.featureName}
         saveStatus={saveStatus}
         isAnalyzing={isAnalyzing}
         onOpenDocumentManager={() => setShowDocManager(true)}
+        onToggleSearch={() => setIsSearchOpen((prev) => !prev)}
+        isSearchOpen={isSearchOpen}
+        onPrint={handlePrint}
+        onSaveSnapshot={() => handleCreateSnapshot()}
+        onSaveAsCopy={handleSaveAsCopy}
+        isFullScreen={isFullScreen}
+        onToggleFullScreen={() => setIsFullScreen((prev) => !prev)}
       />
+
+      {/* Find & Replace Bar */}
+      {isSearchOpen && history && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 bg-slate-900 px-4 py-2 text-xs">
+          <span className="font-semibold text-cyan-400">Find &amp; Replace:</span>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Find text in document..."
+            className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-100 outline-none focus:border-cyan-500"
+          />
+          <input
+            type="text"
+            value={replaceQuery}
+            onChange={(e) => setReplaceQuery(e.target.value)}
+            placeholder="Replace with..."
+            className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1 text-xs text-slate-100 outline-none focus:border-cyan-500"
+          />
+          <button
+            onClick={() => {
+              const { operation, matchCount } = createFindAndReplaceOperation(
+                history.doc,
+                searchQuery,
+                replaceQuery,
+                { pageId: activePage?.id }
+              );
+              if (operation && matchCount > 0) {
+                applyOp(operation);
+                toast.success(`Replaced ${matchCount} occurrence(s) on current page`);
+              } else {
+                toast.error("No matching text found on this page");
+              }
+            }}
+            className="rounded bg-cyan-600 px-2.5 py-1 font-semibold text-white hover:bg-cyan-500"
+          >
+            Replace Page
+          </button>
+          <button
+            onClick={() => {
+              const { operation, matchCount } = createFindAndReplaceOperation(
+                history.doc,
+                searchQuery,
+                replaceQuery
+              );
+              if (operation && matchCount > 0) {
+                applyOp(operation);
+                toast.success(`Replaced ${matchCount} occurrence(s) across all pages`);
+              } else {
+                toast.error("No matching text found in document");
+              }
+            }}
+            className="rounded bg-emerald-600 px-2.5 py-1 font-semibold text-white hover:bg-emerald-500"
+          >
+            Replace All
+          </button>
+          <button
+            onClick={() => {
+              setIsSearchOpen(false);
+              setSearchQuery("");
+            }}
+            className="ml-auto text-slate-400 hover:text-white"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {/* Main Workspace: Left Sidebar + Center Canvas + Right Inspector */}
       <div className="flex flex-1 overflow-hidden">
@@ -644,6 +1209,10 @@ export default function PDFEditorClient({
           onMovePage={handleMovePage}
           onDeletePage={handleDeletePage}
           onAddBlankPage={handleAddBlankPage}
+          onDuplicatePage={handleDuplicatePage}
+          onExtractPage={handleExtractPage}
+          onMergePdfFile={handleMergePdfFile}
+          onResizePage={handleResizePage}
         />
 
         {/* Center Interactive Canvas */}
@@ -655,6 +1224,11 @@ export default function PDFEditorClient({
           onSelectElement={setSelectedElementId}
           onUpdateTextInline={handleUpdateTextInline}
           onMoveElement={handleMoveElement}
+          onResizeElement={handleResizeElement}
+          onUpdateFormField={(id, val) => handleUpdateFormField(id, { value: val })}
+          onAddFreehandAnnotation={handleAddFreehandAnnotation}
+          activeTool={activeTool}
+          searchQuery={searchQuery}
           viewMode={viewMode}
           originalDocument={originalDocument}
           projectId={projectId}
@@ -666,13 +1240,30 @@ export default function PDFEditorClient({
           document={history?.doc || null}
           selectedElement={selectedElement}
           selectedTable={selectedTable}
+          editingMode={editingMode}
+          activeTool={activeTool}
+          onSetActiveTool={setActiveTool}
           onUpdateText={handleUpdateText}
           onUpdateShape={handleUpdateShape}
           onUpdateImage={handleUpdateImage}
+          onUpdateAnnotation={handleUpdateAnnotation}
+          onUpdateFormField={handleUpdateFormField}
           onDeleteElement={handleDeleteElement}
           onApplyTheme={handleApplyTheme}
           onAddTextElement={handleAddTextElement}
           onAddShapeElement={handleAddShapeElement}
+          onAddAnnotationElement={handleAddAnnotationElement}
+          onAddFormFieldElement={handleAddFormFieldElement}
+          onInsertTable={handleInsertTable}
+          onUploadNewImage={handleUploadNewImage}
+          onTrueRedactSelected={handleTrueRedactSelected}
+          onUpdateBranding={handleUpdateBranding}
+          onRegenerateFromSource={handleRegenerateFromSource}
+          versions={versions}
+          onCreateSnapshot={handleCreateSnapshot}
+          onRestoreVersion={handleRestoreVersion}
+          projectId={projectId}
+          activePageIndex={activePageIndex}
           onRunOCR={handleRunOCR}
           isOcrRunning={isOcrRunning}
           onRegisterCustomFont={handleRegisterCustomFont}

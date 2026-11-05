@@ -9,8 +9,21 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
-import type { PDFDocumentModel } from "../model/types";
+import type { PDFDocumentModel, PDFSourceFeatureBinding } from "../model/types";
 import type { EditorOperation } from "../model/operations";
+
+export interface PDFVersionSnapshot {
+  versionId: string;
+  versionNumber: number;
+  label: string;
+  mode: "direct" | "annotation" | "source" | "initial" | "restore";
+  createdAt: string;
+  createdBy?: string;
+  createdByName?: string;
+  operationCount: number;
+  revision: number;
+  sha256?: string;
+}
 
 export interface PDFProjectRecord {
   id: string;
@@ -30,6 +43,8 @@ export interface PDFProjectRecord {
   createdAt: string;
   updatedAt: string;
   revision: number;
+  versions?: PDFVersionSnapshot[];
+  sourceFeature?: PDFSourceFeatureBinding;
 }
 
 export interface PDFProjectSummary {
@@ -45,6 +60,13 @@ export interface PDFProjectSummary {
   createdAt: string;
   updatedAt: string;
   revision: number;
+  versionCount?: number;
+  sourceFeature?: {
+    featureName: string;
+    documentType: string;
+    sourceId: string;
+    documentNumber?: string;
+  };
 }
 
 export class PDFProjectConflictError extends Error {
@@ -417,6 +439,7 @@ export class PDFProjectStorage {
         }
 
         const pageCount = data.pageCount || data.currentDocument?.pages?.length || 1;
+        const sf = data.sourceFeature || data.currentDocument?.sourceFeature;
         summaries.push({
           id: data.id,
           userId: data.userId,
@@ -430,6 +453,15 @@ export class PDFProjectStorage {
           createdAt: data.createdAt,
           updatedAt: data.updatedAt,
           revision: data.revision ?? 0,
+          versionCount: (data.versions?.length || 0) + 1,
+          sourceFeature: sf
+            ? {
+                featureName: sf.featureName,
+                documentType: sf.documentType,
+                sourceId: sf.sourceId,
+                documentNumber: sf.documentNumber,
+              }
+            : undefined,
         });
       } catch {
         // Skip corrupted directory
@@ -439,6 +471,253 @@ export class PDFProjectStorage {
     return summaries.sort(
       (a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()
     );
+  }
+
+  /**
+   * Finds the most recent PDF editor project linked to a SalesmanPro source feature record.
+   */
+  async findProjectBySource(
+    companyId: string,
+    documentType: string,
+    sourceId: string
+  ): Promise<PDFProjectRecord | null> {
+    if (!fs.existsSync(this.baseDir)) return null;
+    let entries: fs.Dirent[] = [];
+    try {
+      entries = fs.readdirSync(this.baseDir, { withFileTypes: true });
+    } catch {
+      return null;
+    }
+
+    let latestMatch: PDFProjectRecord | null = null;
+    const normType = documentType.toUpperCase();
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const metaPath = path.join(this.baseDir, entry.name, "project.json");
+      if (!fs.existsSync(metaPath)) continue;
+      try {
+        const data = JSON.parse(fs.readFileSync(metaPath, "utf-8")) as PDFProjectRecord;
+        if (companyId && data.companyId !== companyId) continue;
+        const sf = data.sourceFeature || data.currentDocument?.sourceFeature;
+        if (sf && sf.documentType.toUpperCase() === normType && sf.sourceId === sourceId) {
+          if (!latestMatch || new Date(data.updatedAt).getTime() > new Date(latestMatch.updatedAt).getTime()) {
+            latestMatch = data;
+          }
+        }
+      } catch {
+        // Skip unreadable project
+      }
+    }
+
+    return latestMatch;
+  }
+
+  /**
+   * Creates a named/timestamped version snapshot of the current project state.
+   */
+  async createVersionSnapshot(
+    projectId: string,
+    options?: {
+      label?: string;
+      mode?: PDFVersionSnapshot["mode"];
+      createdBy?: string;
+      createdByName?: string;
+      pdfBytes?: Uint8Array;
+    }
+  ): Promise<PDFVersionSnapshot> {
+    const release = await this.acquireProjectLock(projectId);
+    try {
+      const current = await this.getProject(projectId);
+      if (!current) throw new Error("PDF project not found");
+
+      const versions = current.versions || [];
+      const versionNumber = versions.length + 1;
+      const versionId = `v${versionNumber}_${Date.now().toString(36)}`;
+      const dir = this.getProjectDir(projectId);
+      const versionsDir = path.join(dir, "versions");
+      if (!fs.existsSync(versionsDir)) fs.mkdirSync(versionsDir, { recursive: true });
+
+      let sha256 = current.exportedPdfSha256 || current.originalPdfSha256;
+      if (options?.pdfBytes) {
+        sha256 = crypto.createHash("sha256").update(options.pdfBytes).digest("hex");
+        fs.writeFileSync(path.join(versionsDir, `${versionId}.pdf`), options.pdfBytes);
+      }
+
+      const snapshotMeta: PDFVersionSnapshot = {
+        versionId,
+        versionNumber,
+        label: options?.label || `Revision #${versionNumber}`,
+        mode: options?.mode || (current.sourceFeature ? "source" : "direct"),
+        createdAt: new Date().toISOString(),
+        createdBy: options?.createdBy || current.userId,
+        createdByName: options?.createdByName || "Authorized User",
+        operationCount: current.operations.length,
+        revision: current.revision,
+        sha256,
+      };
+
+      const snapshotPayload = {
+        ...snapshotMeta,
+        currentDocument: current.currentDocument,
+        operations: current.operations,
+      };
+
+      fs.writeFileSync(
+        path.join(versionsDir, `${versionId}.json`),
+        JSON.stringify(snapshotPayload, null, 2),
+        "utf-8"
+      );
+
+      const updated: PDFProjectRecord = {
+        ...current,
+        versions: [...versions, snapshotMeta],
+        updatedAt: snapshotMeta.createdAt,
+      };
+      await this.saveProject(updated);
+      return snapshotMeta;
+    } finally {
+      await release();
+    }
+  }
+
+  /**
+   * Restores a previous version snapshot (or "original" for baseline v0) without losing history.
+   */
+  async restoreVersionSnapshot(
+    projectId: string,
+    versionId: string,
+    actorName = "Authorized User"
+  ): Promise<PDFProjectRecord> {
+    const release = await this.acquireProjectLock(projectId);
+    try {
+      const current = await this.getProject(projectId);
+      if (!current) throw new Error("PDF project not found");
+      const dir = this.getProjectDir(projectId);
+
+      let restoredDoc: PDFDocumentModel;
+      let restoredOps: EditorOperation[];
+      let restoredLabel: string;
+
+      if (versionId === "original" || versionId === "v0") {
+        const baseline = await this.getBaselineDocument(projectId);
+        if (!baseline) throw new Error("Baseline document not found for original version restore");
+        restoredDoc = baseline;
+        restoredOps = [];
+        restoredLabel = "Restored Original Document (v0)";
+      } else {
+        const snapshotPath = path.join(dir, "versions", `${versionId}.json`);
+        if (!fs.existsSync(snapshotPath)) {
+          throw new Error(`Version snapshot ${versionId} not found`);
+        }
+        const snap = JSON.parse(fs.readFileSync(snapshotPath, "utf-8"));
+        restoredDoc = snap.currentDocument;
+        restoredOps = snap.operations || [];
+        restoredLabel = `Restored ${snap.label || versionId}`;
+      }
+
+      const versions = current.versions || [];
+      const versionNumber = versions.length + 1;
+      const newVersionId = `v${versionNumber}_${Date.now().toString(36)}`;
+      const versionsDir = path.join(dir, "versions");
+      if (!fs.existsSync(versionsDir)) fs.mkdirSync(versionsDir, { recursive: true });
+
+      const restoreMeta: PDFVersionSnapshot = {
+        versionId: newVersionId,
+        versionNumber,
+        label: restoredLabel,
+        mode: "restore",
+        createdAt: new Date().toISOString(),
+        createdBy: current.userId,
+        createdByName: actorName,
+        operationCount: restoredOps.length,
+        revision: current.revision + 1,
+        sha256: current.originalPdfSha256,
+      };
+
+      fs.writeFileSync(
+        path.join(versionsDir, `${newVersionId}.json`),
+        JSON.stringify({ ...restoreMeta, currentDocument: restoredDoc, operations: restoredOps }, null, 2),
+        "utf-8"
+      );
+
+      // If restoring to original v0, remove stale exported.pdf so original is served cleanly until re-exported
+      if (versionId === "original" || versionId === "v0") {
+        const expPath = path.join(dir, "exported.pdf");
+        if (fs.existsSync(expPath)) {
+          try {
+            fs.unlinkSync(expPath);
+          } catch {}
+        }
+      }
+
+      const next: PDFProjectRecord = {
+        ...current,
+        currentDocument: restoredDoc,
+        operations: restoredOps,
+        exportedPdfKey: versionId === "original" || versionId === "v0" ? undefined : current.exportedPdfKey,
+        versions: [...versions, restoreMeta],
+        revision: current.revision + 1,
+        updatedAt: restoreMeta.createdAt,
+      };
+
+      await this.saveProject(next);
+      return next;
+    } finally {
+      await release();
+    }
+  }
+
+  /**
+   * Saves the current project state as a brand-new independent PDF project copy ("Save as New PDF").
+   */
+  async cloneProjectAsCopy(
+    projectId: string,
+    newName?: string,
+    userId?: string
+  ): Promise<PDFProjectRecord> {
+    const current = await this.getProject(projectId);
+    if (!current) throw new Error("Source PDF project not found");
+    const origBytes = await this.getOriginalPdf(projectId);
+    if (!origBytes) throw new Error("Source original PDF bytes missing");
+    const baseline = (await this.getBaselineDocument(projectId)) || current.currentDocument;
+
+    const newId = `proj_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
+    const newOrigPath = await this.saveOriginalPdf(newId, origBytes);
+    await this.saveBaselineDocument(newId, baseline);
+
+    const now = new Date().toISOString();
+    const copyRecord: PDFProjectRecord = {
+      ...JSON.parse(JSON.stringify(current)),
+      id: newId,
+      userId: userId || current.userId,
+      name: newName || `${current.name} (Copy)`,
+      originalPdfKey: newOrigPath,
+      exportedPdfKey: undefined,
+      exportedPdfSha256: undefined,
+      exportedPdfRevision: undefined,
+      createdAt: now,
+      updatedAt: now,
+      revision: 0,
+      // Detach sourceFeature on a manual copy unless desired so copy doesn't overwrite canonical source record
+      sourceFeature: undefined,
+      versions: [
+        {
+          versionId: `v1_${Date.now().toString(36)}`,
+          versionNumber: 1,
+          label: `Copied from ${current.name}`,
+          mode: "initial",
+          createdAt: now,
+          createdBy: userId || current.userId,
+          operationCount: current.operations.length,
+          revision: 0,
+          sha256: current.originalPdfSha256,
+        },
+      ],
+    };
+
+    await this.saveProject(copyRecord);
+    return copyRecord;
   }
 
   async deleteProject(projectId: string): Promise<boolean> {

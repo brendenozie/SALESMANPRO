@@ -63,12 +63,21 @@ export async function POST(
     }
 
     // 3. Persist the live edits and exported snapshot with revision protection.
+    let committedProject;
     try {
-      await pdfProjectStorage.commitExport(id, baseRevision, exportedBytes, {
+      committedProject = await pdfProjectStorage.commitExport(id, baseRevision, exportedBytes, {
         currentDocument: documentModel,
         operations: project.operations,
         updatedAt: new Date().toISOString(),
       });
+      if (body.createVersion !== false) {
+        await pdfProjectStorage.createVersionSnapshot(id, {
+          label: body.versionLabel || `Exported Revision #${committedProject.revision}`,
+          mode: body.mode || (project.sourceFeature ? "source" : "direct"),
+          createdBy: identity.userId,
+          pdfBytes: exportedBytes,
+        });
+      }
     } catch (error) {
       if (error instanceof PDFProjectConflictError) {
         return formatResponse(false, {
@@ -85,6 +94,7 @@ export async function POST(
       "Content-Type": "application/pdf",
       "Content-Disposition": `attachment; filename="exported_document.pdf"`,
       "Content-Length": String(exportedBytes.length),
+      "X-PDF-Revision": String(committedProject.revision),
       "X-Validation-Pass": validationReport
         ? validationReport.overallPass
           ? "true"
@@ -99,7 +109,7 @@ export async function POST(
       }
     }
 
-    return new Response(exportedBytes, { status: 200, headers });
+    return new Response(Buffer.from(exportedBytes) as any, { status: 200, headers });
   } catch (err: any) {
     console.error("Export error:", err);
     return formatResponse(false, null, err.message || "Failed to export PDF", 500);

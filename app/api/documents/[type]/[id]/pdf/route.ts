@@ -48,6 +48,9 @@ export async function GET(
       normalizedType === "SCHEDULE" ||
       normalizedType === "CLASS_SCHEDULE"
     ) docType = "CLASS_TIMETABLE";
+    else if (normalizedType === "CERTIFICATE" || normalizedType === "PUPIL_CERTIFICATE") {
+      docType = "CERTIFICATE";
+    }
     else {
       return NextResponse.json({ error: `Invalid document type: ${rawType}` }, { status: 400 });
     }
@@ -144,6 +147,13 @@ export async function GET(
         });
         if (level?.companyId) resolvedCompanyId = level.companyId;
       }
+    } else if (docType === "CERTIFICATE") {
+      const studentId = id.includes(":") ? id.split(":")[0] : id;
+      const student = await prisma.student.findUnique({
+        where: { id: studentId },
+        select: { companyId: true },
+      });
+      if (student?.companyId) resolvedCompanyId = student.companyId;
     }
 
     if (!resolvedCompanyId) {
@@ -159,6 +169,45 @@ export async function GET(
       return NextResponse.json({ error: "Tenant mismatch verification failure" }, { status: 403 });
     }
 
+    const sessionUser = session?.user as any;
+    if (
+      !isPreview &&
+      sessionUser?.companyId &&
+      sessionUser?.role !== "SUPER_ADMIN" &&
+      resolvedCompanyId &&
+      sessionUser.companyId !== resolvedCompanyId
+    ) {
+      return NextResponse.json({ error: "Cross-tenant document access denied" }, { status: 403 });
+    }
+
+    const disposition = isDownload ? "attachment" : "inline";
+    const forceOriginal = searchParams.get("original") === "true";
+
+    // Check if an edited revision was saved in the shared PDF Editor for this source document
+    if (!forceOriginal && !templateId && resolvedCompanyId) {
+      try {
+        const { pdfProjectStorage } = await import("@/lib/pdf-editor/storage/project-storage");
+        const linkedProject = await pdfProjectStorage.findProjectBySource(resolvedCompanyId, docType, id);
+        if (linkedProject && linkedProject.exportedPdfKey) {
+          const exportedBytes = await pdfProjectStorage.getExportedPdf(linkedProject.id);
+          if (exportedBytes && exportedBytes.byteLength > 0) {
+            return new NextResponse(Buffer.from(exportedBytes) as any, {
+              headers: {
+                "Content-Type": "application/pdf",
+                "Content-Disposition": `${disposition}; filename="${linkedProject.name}.pdf"`,
+                "X-PDF-Source-Mode": "edited-project",
+                "X-PDF-Project-Id": linkedProject.id,
+                "X-PDF-Editor-Revision": String(linkedProject.revision),
+                "Cache-Control": "no-store, must-revalidate",
+              },
+            });
+          }
+        }
+      } catch (revErr) {
+        console.warn("[Document PDF Route] Saved revision lookup warning:", revErr);
+      }
+    }
+
     // Merit-list URL alias defaults to the merit-list template
     const effectiveTemplateId =
       templateId || (normalizedType === "MERIT_LIST" ? "broadsheet-merit-list" : undefined);
@@ -172,8 +221,6 @@ export async function GET(
       isPreview,
       userId: session?.user?.id || undefined,
     });
-
-    const disposition = isDownload ? "attachment" : "inline";
 
     return new NextResponse(result.buffer as any, {
       headers: {

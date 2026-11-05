@@ -7,11 +7,11 @@ import {
   ArrowDownTrayIcon,
   MagnifyingGlassPlusIcon,
   MagnifyingGlassMinusIcon,
-  ArrowsPointingOutIcon,
   ArrowPathIcon,
-  SparklesIcon,
   SwatchIcon,
   DocumentCheckIcon,
+  PencilSquareIcon,
+  ArrowTopRightOnSquareIcon,
 } from "@heroicons/react/24/outline";
 import { DocumentType } from "@/lib/documents/types";
 import { getTemplatesForType } from "@/lib/documents/registry";
@@ -64,6 +64,8 @@ export default function DocumentPdfPreviewModal({
         ? "broadsheet-matrix"
         : documentType === "CLASS_TIMETABLE"
         ? "timetable-grid"
+        : documentType === "CERTIFICATE"
+        ? "certificate-classic"
         : documentType === "QUOTATION"
         ? "quotation-corporate"
         : "receipt-standard")
@@ -74,6 +76,9 @@ export default function DocumentPdfPreviewModal({
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const [assignedPrinter, setAssignedPrinter] = useState<PrinterAssignmentResult | null>(null);
   const [isPrinting, setIsPrinting] = useState<boolean>(false);
+  const [forceOriginal, setForceOriginal] = useState<boolean>(false);
+  const [isServingEditedProject, setIsServingEditedProject] = useState<boolean>(false);
+  const [linkedProjectId, setLinkedProjectId] = useState<string | null>(null);
 
   const activeBlobUrlRef = useRef<string | null>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -85,11 +90,13 @@ export default function DocumentPdfPreviewModal({
       ? "CUSTOMER_INVOICE"
       : documentType === "QUOTATION"
       ? "CUSTOMER_QUOTATION"
-      : documentType === "STUDENT_REPORT" || documentType === "CLASS_BROADSHEET" || documentType === "CLASS_TIMETABLE"
+      : documentType === "STUDENT_REPORT" ||
+        documentType === "CLASS_BROADSHEET" ||
+        documentType === "CLASS_TIMETABLE" ||
+        documentType === "CERTIFICATE"
       ? "STUDENT_REPORT"
       : "POS_RECEIPT";
 
-  // Resolve assigned hardware printer for this document type (e.g. Office A4 Laser)
   useEffect(() => {
     if (!isOpen || !companyId) return;
     resolvePrinterAssignment(companyId, targetActionKey).then((assignment) => {
@@ -97,7 +104,6 @@ export default function DocumentPdfPreviewModal({
     });
   }, [isOpen, companyId, targetActionKey]);
 
-  // Fetch live PDF when document, template, or open state changes
   useEffect(() => {
     if (!isOpen) {
       if (activeBlobUrlRef.current) {
@@ -118,17 +124,28 @@ export default function DocumentPdfPreviewModal({
           templateId: selectedTemplateId,
           companyId,
         });
+        if (forceOriginal) {
+          queryParams.set("original", "true");
+        }
 
-        const res = await fetch(`/api/documents/${documentType.toLowerCase().replace(/_/g, "-")}/${documentId}/pdf?${queryParams.toString()}`);
+        const res = await fetch(
+          `/api/documents/${documentType.toLowerCase().replace(/_/g, "-")}/${documentId}/pdf?${queryParams.toString()}`
+        );
         if (!res.ok) {
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || `HTTP ${res.status}: Failed to generate document PDF`);
         }
 
+        const sourceModeHeader = res.headers.get("X-PDF-Source-Mode");
+        const projIdHeader = res.headers.get("X-PDF-Project-Id");
+        if (isSubscribed) {
+          setIsServingEditedProject(sourceModeHeader === "edited-project");
+          if (projIdHeader) setLinkedProjectId(projIdHeader);
+        }
+
         const blob = await res.blob();
         if (!isSubscribed) return;
 
-        // Revoke previous blob URL to prevent memory leaks
         if (activeBlobUrlRef.current) {
           URL.revokeObjectURL(activeBlobUrlRef.current);
         }
@@ -150,9 +167,8 @@ export default function DocumentPdfPreviewModal({
     return () => {
       isSubscribed = false;
     };
-  }, [isOpen, documentType, documentId, selectedTemplateId, companyId]);
+  }, [isOpen, documentType, documentId, selectedTemplateId, companyId, forceOriginal]);
 
-  // Clean up blob URL on unmount
   useEffect(() => {
     return () => {
       if (activeBlobUrlRef.current) {
@@ -161,7 +177,6 @@ export default function DocumentPdfPreviewModal({
     };
   }, []);
 
-  // Keyboard shortcut: ESC closes modal
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && isOpen) {
@@ -176,9 +191,19 @@ export default function DocumentPdfPreviewModal({
 
   const handleTemplateSelect = (templateId: string) => {
     setSelectedTemplateId(templateId);
+    setForceOriginal(true);
     if (onTemplateChange) {
       onTemplateChange(templateId);
     }
+  };
+
+  const handleOpenInPdfEditor = () => {
+    const params = new URLSearchParams({
+      sourceType: documentType,
+      sourceId: documentId,
+      templateId: selectedTemplateId,
+    });
+    window.location.href = `/admin/${companySlug}/pdf-editor?${params.toString()}`;
   };
 
   const handlePrint = async () => {
@@ -186,7 +211,6 @@ export default function DocumentPdfPreviewModal({
     try {
       const platform = detectPlatform();
 
-      // Normalize items from initialDocumentData if available
       let items: any[] = [];
       let totals = { subtotal: 0, discount: 0, tax: 0, total: 0, currency: "KES" };
       let customer: any = { name: "Valued Customer" };
@@ -194,10 +218,16 @@ export default function DocumentPdfPreviewModal({
 
       if (initialDocumentData) {
         customer = {
-          name: initialDocumentData.customerName || initialDocumentData.customer?.name || "Valued Customer",
+          name:
+            initialDocumentData.customerName ||
+            initialDocumentData.customer?.name ||
+            "Valued Customer",
           email: initialDocumentData.customerEmail || initialDocumentData.customer?.email,
           phone: initialDocumentData.customerPhone || initialDocumentData.customer?.phone,
-          address: initialDocumentData.customerAddress || initialDocumentData.billingAddress || initialDocumentData.customer?.address,
+          address:
+            initialDocumentData.customerAddress ||
+            initialDocumentData.billingAddress ||
+            initialDocumentData.customer?.address,
         };
 
         if (Array.isArray(initialDocumentData.items)) {
@@ -208,24 +238,35 @@ export default function DocumentPdfPreviewModal({
             quantity: Number(it.quantity) || 1,
             price: Number(it.unitPrice || it.price) || 0,
             discount: Number(it.discount) || 0,
-            total: Number(it.totalPrice || it.total || (Number(it.quantity || 1) * Number(it.unitPrice || it.price || 0))),
+            total: Number(
+              it.totalPrice ||
+                it.total ||
+                Number(it.quantity || 1) * Number(it.unitPrice || it.price || 0)
+            ),
             notes: it.notes,
           }));
         }
 
-        const subtotal = Number(initialDocumentData.subtotal || initialDocumentData.amount || initialDocumentData.totalAmount) || 0;
-        const total = Number(initialDocumentData.totalAmount || initialDocumentData.amount || initialDocumentData.total) || subtotal;
-        const tax = Number(initialDocumentData.taxAmount || initialDocumentData.tax) || Math.round(subtotal * 0.16);
-        const discount = Number(initialDocumentData.discount || initialDocumentData.discountAmount) || 0;
+        const subtotal =
+          Number(
+            initialDocumentData.subtotal ||
+              initialDocumentData.amount ||
+              initialDocumentData.totalAmount
+          ) || 0;
+        const total =
+          Number(
+            initialDocumentData.totalAmount ||
+              initialDocumentData.amount ||
+              initialDocumentData.total
+          ) || subtotal;
+        const tax =
+          Number(initialDocumentData.taxAmount || initialDocumentData.tax) ||
+          Math.round(subtotal * 0.16);
+        const discount =
+          Number(initialDocumentData.discount || initialDocumentData.discountAmount) || 0;
         const currency = initialDocumentData.currency || "KES";
 
-        totals = {
-          subtotal,
-          discount,
-          tax,
-          total,
-          currency,
-        };
+        totals = { subtotal, discount, tax, total, currency };
 
         if (initialDocumentData.fiscalDetails || initialDocumentData.kraPin) {
           fiscalDetails = initialDocumentData.fiscalDetails || {
@@ -237,7 +278,11 @@ export default function DocumentPdfPreviewModal({
         }
       }
 
-      const targetPrinterId = assignedPrinter?.printerAddress || assignedPrinter?.printerName || assignedPrinter?.printerId || undefined;
+      const targetPrinterId =
+        assignedPrinter?.printerAddress ||
+        assignedPrinter?.printerName ||
+        assignedPrinter?.printerId ||
+        undefined;
 
       const payload: NormalizedPrintPayload = {
         protocolVersion: 1,
@@ -255,7 +300,10 @@ export default function DocumentPdfPreviewModal({
           items,
           totals,
           fiscalDetails,
-          footer: initialDocumentData?.notes || initialDocumentData?.terms || "Thank you for your business!",
+          footer:
+            initialDocumentData?.notes ||
+            initialDocumentData?.terms ||
+            "Thank you for your business!",
         },
       };
 
@@ -270,7 +318,6 @@ export default function DocumentPdfPreviewModal({
         return;
       }
 
-      // Web Browser: If we have an active iframe with loaded PDF, attempt direct iframe print
       if (iframeRef.current && iframeRef.current.contentWindow) {
         try {
           iframeRef.current.contentWindow.focus();
@@ -281,7 +328,6 @@ export default function DocumentPdfPreviewModal({
         }
       }
 
-      // Fallback to unified print with A4 HTML rendering
       await executeUnifiedPrint(payload, a4Html);
     } catch (err: any) {
       console.error("Commercial Document Print Dispatch Error:", err);
@@ -300,25 +346,11 @@ export default function DocumentPdfPreviewModal({
     document.body.removeChild(link);
   };
 
-  const handleZoomIn = () => {
-    setZoomLevel((prev) => Math.min(prev + 15, 175));
-  };
-
-  const handleZoomOut = () => {
-    setZoomLevel((prev) => Math.max(prev - 15, 60));
-  };
-
-  const handleResetZoom = () => {
-    setZoomLevel(100);
-  };
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-slate-950/80 backdrop-blur-md transition-opacity">
       <div className="relative flex flex-col w-full max-w-6xl h-[92vh] bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl overflow-hidden text-slate-100">
-        
         {/* TOP TOOLBAR */}
         <header className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-900/90 border-b border-slate-800">
-          
           {/* Document Meta & Badge */}
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-black uppercase tracking-wider rounded-lg bg-blue-500/10 text-blue-400 border border-blue-500/20">
@@ -330,6 +362,11 @@ export default function DocumentPdfPreviewModal({
                 <h2 className="text-sm sm:text-base font-bold text-white tracking-tight">
                   {documentNumber}
                 </h2>
+                {isServingEditedProject && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-bold text-cyan-300 bg-cyan-500/15 border border-cyan-500/30 rounded-md">
+                    Edited PDF Version Active
+                  </span>
+                )}
                 {assignedPrinter && (
                   <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-md">
                     <PrinterIcon className="w-3 h-3 text-emerald-400" />
@@ -365,15 +402,38 @@ export default function DocumentPdfPreviewModal({
                 </button>
               );
             })}
+            {linkedProjectId && (
+              <button
+                onClick={() => setForceOriginal((prev) => !prev)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap border transition-all ${
+                  !forceOriginal
+                    ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40"
+                    : "bg-slate-800 text-slate-400 border-slate-700"
+                }`}
+                title="Switch between your saved PDF Editor revision and the fresh template output"
+              >
+                {forceOriginal ? "Show Saved Edits" : "Show Original Template"}
+              </button>
+            )}
           </div>
 
-          {/* Actions: Zoom, Print, Download, Close */}
+          {/* Actions: Edit PDF, Zoom, Print, Download, Close */}
           <div className="flex items-center gap-2">
-            
-            {/* Zoom Controls (Hidden on small mobile) */}
+            {/* Edit PDF in Studio Button */}
+            <button
+              onClick={handleOpenInPdfEditor}
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-bold shadow-md shadow-cyan-600/20 transition-all"
+              title="Open this document in SalesmanPro PDF Editor (Source Mode, Direct Content Edit, & Annotations)"
+            >
+              <PencilSquareIcon className="w-4 h-4" />
+              <span>Edit PDF</span>
+              <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5 opacity-80" />
+            </button>
+
+            {/* Zoom Controls */}
             <div className="hidden md:flex items-center bg-slate-800/80 rounded-lg p-0.5 border border-slate-700/60">
               <button
-                onClick={handleZoomOut}
+                onClick={() => setZoomLevel((prev) => Math.max(prev - 15, 60))}
                 title="Zoom Out"
                 disabled={zoomLevel <= 60}
                 className="p-1.5 text-slate-300 hover:text-white disabled:opacity-40 transition-colors"
@@ -381,14 +441,14 @@ export default function DocumentPdfPreviewModal({
                 <MagnifyingGlassMinusIcon className="w-4 h-4" />
               </button>
               <button
-                onClick={handleResetZoom}
+                onClick={() => setZoomLevel(100)}
                 title="Reset Fit"
                 className="px-2 text-[11px] font-mono font-bold text-slate-300 hover:text-white transition-colors"
               >
                 {zoomLevel}%
               </button>
               <button
-                onClick={handleZoomIn}
+                onClick={() => setZoomLevel((prev) => Math.min(prev + 15, 175))}
                 title="Zoom In"
                 disabled={zoomLevel >= 175}
                 className="p-1.5 text-slate-300 hover:text-white disabled:opacity-40 transition-colors"
@@ -402,7 +462,6 @@ export default function DocumentPdfPreviewModal({
               onClick={handlePrint}
               disabled={loading || !!error || isPrinting}
               className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-100 rounded-lg text-xs font-semibold border border-slate-700 transition-all disabled:opacity-40"
-              title={`Direct A4 Dispatch: ${assignedPrinter?.printerName || 'Office A4 Printer'}`}
             >
               {isPrinting ? (
                 <ArrowPathIcon className="w-4 h-4 text-emerald-400 animate-spin" />
@@ -410,7 +469,11 @@ export default function DocumentPdfPreviewModal({
                 <PrinterIcon className="w-4 h-4 text-emerald-400" />
               )}
               <span className="hidden sm:inline">
-                {isPrinting ? "Printing..." : assignedPrinter?.printerName ? `Print (${assignedPrinter.paperWidth})` : "Print"}
+                {isPrinting
+                  ? "Printing..."
+                  : assignedPrinter?.printerName
+                  ? `Print (${assignedPrinter.paperWidth})`
+                  : "Print"}
               </span>
             </button>
 
@@ -438,7 +501,6 @@ export default function DocumentPdfPreviewModal({
 
         {/* VIEWPORT AREA */}
         <div className="relative flex-1 bg-slate-950 overflow-auto flex items-center justify-center p-2 sm:p-6">
-          
           {loading && (
             <div className="flex flex-col items-center justify-center gap-3 p-8 text-slate-400">
               <ArrowPathIcon className="w-8 h-8 text-blue-500 animate-spin" />
@@ -446,7 +508,7 @@ export default function DocumentPdfPreviewModal({
                 Rendering High-Resolution PDF...
               </p>
               <p className="text-xs text-slate-500">
-                Applying branding, verified payment details & vector layouts
+                Applying branding, verified payment details &amp; vector layouts
               </p>
             </div>
           )}
@@ -486,13 +548,18 @@ export default function DocumentPdfPreviewModal({
         <footer className="flex items-center justify-between px-4 py-2 bg-slate-900 border-t border-slate-800 text-[11px] text-slate-400">
           <div className="flex items-center gap-2">
             <span className="inline-block w-2 h-2 rounded-full bg-emerald-500" />
-            <span>Active Template: <strong className="text-slate-200">{availableTemplates.find(t => t.id === selectedTemplateId)?.name || selectedTemplateId}</strong></span>
+            <span>
+              Active Template:{" "}
+              <strong className="text-slate-200">
+                {availableTemplates.find((t) => t.id === selectedTemplateId)?.name ||
+                  selectedTemplateId}
+              </strong>
+            </span>
           </div>
           <div>
-            <span>SalesmanPro Unified PDF Engine</span>
+            <span>SalesmanPro Unified PDF Engine &amp; Editor</span>
           </div>
         </footer>
-
       </div>
     </div>
   );

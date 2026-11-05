@@ -3,7 +3,7 @@
  * Maps live Prisma models into normalized document data structures.
  */
 
-import prisma from "@/server/db/prismadb";
+import prisma from "../../server/db/prismadb";
 import {
   CompanyBranding,
   InvoiceDocumentData,
@@ -19,6 +19,7 @@ import {
   StatementDocumentData,
   StatementTransaction,
   StatementAgingBuckets,
+  CertificateDocumentData,
 } from "./types";
 import {
   generateReportCard,
@@ -740,8 +741,8 @@ export async function mapStudentFeePaymentToReceiptData(
     invoiceReference: record.invoiceNumber || `FEE-${record.id.slice(-6).toUpperCase()}`,
     customer: {
       name: `${studentFullName} (Adm: ${student.admissionNumber})`,
-      phone: student.user?.phone || student.contactPhone,
-      email: student.user?.email || student.contactEmail,
+      phone: student.user?.phone || student.contactPhone || undefined,
+      email: student.user?.email || student.contactEmail || undefined,
     },
     items: [
       {
@@ -1087,7 +1088,7 @@ export async function mapCustomerStatementToDocumentData(
   startDateStr?: string,
   endDateStr?: string
 ): Promise<StatementDocumentData> {
-  const branding = await resolveCompanyBranding(companyId);
+  const branding = await extractCompanyBranding(companyId);
 
   // 1. Resolve Customer Information (from Client or Consumer or Invoice)
   let customerName = "Valued Customer";
@@ -1112,25 +1113,21 @@ export async function mapCustomerStatementToDocumentData(
     // Try Consumer lookup
     const consumer = await prisma.consumer.findFirst({
       where: { id: customerId },
+      include: { user: true },
     });
     if (consumer) {
-      customerName = consumer.name || "Consumer";
-      customerEmail = consumer.email || undefined;
-      customerPhone = consumer.phone || undefined;
+      customerName = consumer.user?.name || (consumer as any).name || "Consumer";
+      customerEmail = consumer.user?.email || (consumer as any).email || undefined;
+      customerPhone = consumer.user?.phone || (consumer as any).phone || undefined;
       accountId = `ACC-CN-${consumer.id.slice(-6).toUpperCase()}`;
     }
   }
 
-  // 2. Resolve Invoices and Payments for this customer
+  // 2. Resolve Invoices for this customer
   const invoices = await prisma.invoice.findMany({
     where: {
       companyId,
       OR: [{ clientId: customerId }, { consumerId: customerId }, { id: customerId }],
-    },
-    include: {
-      payments: {
-        orderBy: { createdAt: "asc" },
-      },
     },
     orderBy: { issueDate: "asc" },
   });
@@ -1177,13 +1174,12 @@ export async function mapCustomerStatementToDocumentData(
     const invDate = new Date(inv.issueDate);
     const dueDate = new Date(inv.dueDate);
     const invTotal = Number(inv.amount || 0);
+    const invAmountDue = Number(inv.amountDue ?? invTotal);
+    const invPaidAmount = Math.max(0, invTotal - invAmountDue);
 
     // If invoice is before statement start period, compute prior opening balance
     if (invDate < startDate) {
-      const priorPaid = inv.payments
-        .filter((p) => new Date(p.createdAt) < startDate)
-        .reduce((sum, p) => sum + Number(p.amount || 0), 0);
-      openingBalance += Math.max(0, invTotal - priorPaid);
+      openingBalance += Math.max(0, invAmountDue);
     } else if (invDate <= endDate) {
       invoicedTotal += invTotal;
       rawTransactions.push({
@@ -1195,21 +1191,16 @@ export async function mapCustomerStatementToDocumentData(
         amount: invTotal,
         payment: 0,
       });
-    }
 
-    // Process payments within the range
-    for (const p of inv.payments) {
-      const payDate = new Date(p.createdAt);
-      if (payDate >= startDate && payDate <= endDate) {
-        const payAmount = Number(p.amount || 0);
-        paidTotal += payAmount;
+      if (invPaidAmount > 0) {
+        paidTotal += invPaidAmount;
         rawTransactions.push({
-          date: payDate,
+          date: new Date(inv.updatedAt || invDate),
           type: "PAYMENT",
-          reference: p.transactionId || `PAY-${p.id.slice(-6).toUpperCase()}`,
-          description: `Payment received for ${inv.invoiceNumber} (${p.paymentMethod || "Direct Settlement"})`,
+          reference: `PAY-${inv.invoiceNumber}`,
+          description: `Payment credited against ${inv.invoiceNumber}`,
           amount: 0,
-          payment: payAmount,
+          payment: invPaidAmount,
         });
       }
     }
@@ -1294,6 +1285,81 @@ export async function mapCustomerStatementToDocumentData(
     transactions,
     paymentInstructions: `Please quote reference ${statementNumber} or Account ${accountId || ""} for all bank wire or M-Pesa remittances.`,
     footerText: `Official Statement of Account — ${branding.name}`,
+  };
+}
+
+/**
+ * Maps Student record into a normalized CertificateDocumentData
+ */
+export async function mapCertificateToDocumentData(
+  studentId: string,
+  companyId: string,
+  templateId = "certificate-classic"
+): Promise<CertificateDocumentData> {
+  const [branding, student, headTeacher] = await Promise.all([
+    extractCompanyBranding(companyId),
+    prisma.student.findFirst({
+      where: { id: studentId },
+      include: {
+        user: true,
+        StudentAcademicLevel: {
+          include: {
+            classRoom: true,
+            academicLevel: true,
+          },
+        },
+      },
+    }),
+    prisma.headTeacher.findFirst({
+      where: { companyId },
+      include: { user: true },
+    }),
+  ]);
+
+  const studentFullName = student
+    ? `${student.firstName || ""} ${student.lastName || ""}`.trim() || student.user?.name || "Honoured Student"
+    : "Honoured Student";
+  const admissionNo = student?.admissionNumber || `ADM-${studentId.slice(-5).toUpperCase()}`;
+  const latestLevel = student?.StudentAcademicLevel?.[0];
+  const className =
+    latestLevel?.classRoom?.name ||
+    latestLevel?.academicLevel?.name ||
+    student?.currentClass ||
+    "Senior Class";
+  const yearStr = new Date().getFullYear().toString();
+  const certNum = `CERT-${yearStr}-${admissionNo.replace(/[^A-Za-z0-9]/g, "").slice(-6).toUpperCase()}`;
+
+  return {
+    documentType: "CERTIFICATE",
+    templateId,
+    school: {
+      ...branding,
+      motto: branding.tagline || "Excellence, Virtue & Leadership",
+      principalName: headTeacher?.user?.name || "Principal",
+    },
+    certificateNumber: certNum,
+    issueDate: new Date().toISOString().split("T")[0],
+    recipient: {
+      id: studentId,
+      name: studentFullName,
+      admissionNumber: admissionNo,
+      className,
+      academicYear: yearStr,
+    },
+    awardTitle: "CERTIFICATE OF ACADEMIC EXCELLENCE",
+    achievementCitation:
+      "For demonstrating exemplary scholastic distinction, intellectual curiosity, and outstanding character throughout the academic session.",
+    category: "Academic Honours",
+    signatoryLeft: {
+      name: "Class Facilitator",
+      title: "Dean of Studies / Class Teacher",
+    },
+    signatoryRight: {
+      name: headTeacher?.user?.name || "The Principal",
+      title: "Principal / Head of Institution",
+    },
+    verificationUrl: `https://salesmanpro.com/verify/certificate/${certNum}`,
+    footerText: `Official Institutional Award — ${branding.name}`,
   };
 }
 

@@ -14,6 +14,7 @@ import {
   ClassBroadsheetDocumentData,
   ClassTimetableDocumentData,
   StatementDocumentData,
+  CertificateDocumentData,
 } from "./types";
 
 export const DOCUMENT_TEMPLATES: TemplateDefinition[] = [
@@ -420,6 +421,29 @@ export const DOCUMENT_TEMPLATES: TemplateDefinition[] = [
     colors: { primary: "#0F172A", accent: "#4F46E5", bgPreview: "#F8FAFC" },
     features: ["Visual aging summary cards", "Dual-party dossier", "Electronic payment QR", "Audited balance verification"],
   },
+  // ── CERTIFICATE TEMPLATES ──
+  {
+    id: "certificate-classic",
+    name: "Royal Gold Crest Certificate",
+    documentType: "CERTIFICATE",
+    description: "Ceremonial parchment-inspired academic certificate with double gold borders, crest seal, formal citation typography, and dual institutional signatures.",
+    category: "School",
+    defaultPageSize: "A4",
+    badge: "Ceremonial Gold",
+    colors: { primary: "#1E3A8A", accent: "#C5A059", bgPreview: "#FFFBEB" },
+    features: ["Double gold border", "Crest & verification QR", "Custom award citation", "Dual signatory blocks"],
+  },
+  {
+    id: "certificate-modern",
+    name: "Modern Honours Certificate",
+    documentType: "CERTIFICATE",
+    description: "Contemporary institutional certificate with emerald & navy geometric frame, achievement badge, and digital verification QR code.",
+    category: "School",
+    defaultPageSize: "A4",
+    badge: "Modern Honours",
+    colors: { primary: "#0F766E", accent: "#0EA5E9", bgPreview: "#F0FDFA" },
+    features: ["Modern geometric frame", "Digital verification QR", "Recipient dossier badge", "Authorized seal"],
+  },
 ];
 
 export function getTemplatesForType(type: DocumentType): TemplateDefinition[] {
@@ -450,6 +474,8 @@ export function getDefaultTemplateId(type: DocumentType): string {
       return "timetable-grid";
     case "STATEMENT":
       return "statement-standard";
+    case "CERTIFICATE":
+      return "certificate-classic";
     default:
       return "invoice-classic";
   }
@@ -1101,6 +1127,41 @@ export const SAMPLE_STATEMENT_DATA: StatementDocumentData = {
   paymentInstructions: "Please remit payments via Bank Wire or M-Pesa Paybill using your Account ID (ACC-CL-00892) as the payment reference.",
   notes: "Interest of 1.5% per month will be assessed on balances overdue past 60 days.",
   footerText: "Official Statement of Account — SalesmanPro Financial Services",
+};
+
+export const SAMPLE_CERTIFICATE_DATA: CertificateDocumentData = {
+  documentType: "CERTIFICATE",
+  templateId: "certificate-classic",
+  school: {
+    ...SAMPLE_COMPANY_BRANDING,
+    name: "St. Jude Premier Academy & High School",
+    motto: "In Virtute et Sapientia (In Virtue & Wisdom)",
+    principalName: "Dr. Margaret W. Kinyanjui, Ph.D.",
+    primaryColor: "#1E3A8A",
+  },
+  certificateNumber: "CERT-2026-0089",
+  issueDate: "2026-08-07",
+  recipient: {
+    id: "std-sample-01",
+    name: "Ethan Joshua Mwangi",
+    admissionNumber: "SJA/2023/048",
+    className: "Grade 10 - Blue Sapphire",
+    academicYear: "2026",
+  },
+  awardTitle: "CERTIFICATE OF ACADEMIC EXCELLENCE",
+  achievementCitation:
+    "For demonstrating exemplary scholastic distinction, intellectual curiosity, and outstanding leadership throughout the 2026 Academic Session.",
+  category: "Academic Honours",
+  signatoryLeft: {
+    name: "Mr. Patrick Odhiambo",
+    title: "Class Facilitator / Dean of Studies",
+  },
+  signatoryRight: {
+    name: "Dr. Margaret W. Kinyanjui, Ph.D.",
+    title: "Principal / Head of Institution",
+  },
+  verificationUrl: "https://salesmanpro.com/verify/certificate/CERT-2026-0089",
+  footerText: "Official Institutional Award — St. Jude Premier Academy",
 };
 
 

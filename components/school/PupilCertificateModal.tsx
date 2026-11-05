@@ -7,9 +7,12 @@ import {
   ArrowDownTrayIcon,
   AcademicCapIcon,
   ShieldCheckIcon,
+  PencilSquareIcon,
 } from "@heroicons/react/24/outline";
 
 export interface CertificateData {
+  studentId?: string;
+  companySlug?: string;
   studentName: string;
   activityTitle: string;
   category: string;
@@ -143,6 +146,17 @@ export default function PupilCertificateModal({
           </div>
 
           <div className="flex items-center gap-2">
+            {data.studentId && data.companySlug && (
+              <button
+                onClick={() => {
+                  window.location.href = `/admin/${data.companySlug}/pdf-editor?sourceType=CERTIFICATE&sourceId=${encodeURIComponent(data.studentId!)}`;
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition"
+              >
+                <PencilSquareIcon className="w-4 h-4" />
+                <span>Edit PDF</span>
+              </button>
+            )}
             <button
               onClick={handlePrint}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition"

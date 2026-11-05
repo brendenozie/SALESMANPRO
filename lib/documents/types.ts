@@ -435,6 +435,37 @@ export interface StatementDocumentData {
   footerText?: string;
 }
 
+export interface CertificateDocumentData {
+  documentType: "CERTIFICATE";
+  templateId: string;
+  school: CompanyBranding & {
+    motto?: string;
+    principalName?: string;
+  };
+  certificateNumber: string;
+  issueDate: string;
+  recipient: {
+    id: string;
+    name: string;
+    admissionNumber?: string;
+    className?: string;
+    academicYear?: string;
+  };
+  awardTitle: string;
+  achievementCitation: string;
+  category?: string;
+  signatoryLeft?: {
+    name?: string;
+    title: string;
+  };
+  signatoryRight?: {
+    name?: string;
+    title: string;
+  };
+  verificationUrl?: string;
+  footerText?: string;
+}
+
 export type DocumentData =
   | InvoiceDocumentData
   | QuotationDocumentData
@@ -443,7 +474,8 @@ export type DocumentData =
   | StudentReportDocumentData
   | ClassBroadsheetDocumentData
   | ClassTimetableDocumentData
-  | StatementDocumentData;
+  | StatementDocumentData
+  | CertificateDocumentData;
 
 export interface TemplateDefinition {
   id: string;
@@ -478,6 +510,7 @@ export interface GenerateDocumentOptions {
   pageSize?: PageSize;
   isPreview?: boolean;
   sampleData?: DocumentData;
+  sourceOverrides?: Record<string, any>;
   userId?: string;
   dispatchOnGenerate?: DocumentDispatchOptions;
 }

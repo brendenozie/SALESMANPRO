@@ -6,15 +6,20 @@ import {
   ArrowUturnRightIcon,
   MagnifyingGlassPlusIcon,
   MagnifyingGlassMinusIcon,
+  MagnifyingGlassIcon,
   ArrowDownTrayIcon,
   DocumentArrowUpIcon,
   SparklesIcon,
   DocumentDuplicateIcon,
   CheckCircleIcon,
   ExclamationTriangleIcon,
-  EyeIcon,
+  PrinterIcon,
   FolderIcon,
+  ArrowsPointingOutIcon,
+  ArrowsPointingInIcon,
+  ClockIcon,
 } from "@heroicons/react/24/outline";
+import type { PDFEditingMode } from "@/lib/pdf-editor/model/types";
 
 export interface PDFToolbarProps {
   projectName: string;
@@ -35,6 +40,17 @@ export interface PDFToolbarProps {
   isAnalyzing?: boolean;
   onOpenDocumentManager?: () => void;
   uploadedCount?: number;
+  editingMode?: PDFEditingMode;
+  onEditingModeChange?: (mode: PDFEditingMode) => void;
+  hasSourceFeature?: boolean;
+  sourceFeatureLabel?: string;
+  isSearchOpen?: boolean;
+  onToggleSearch?: () => void;
+  isFullScreen?: boolean;
+  onToggleFullScreen?: () => void;
+  onPrint?: () => void;
+  onSaveSnapshot?: () => void;
+  onSaveAsCopy?: () => void;
 }
 
 export const PDFToolbar: React.FC<PDFToolbarProps> = ({
@@ -47,7 +63,6 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
   zoom,
   onZoomChange,
   onUploadFile,
-  onLoadAurumSample,
   onExport,
   isExporting,
   viewMode,
@@ -56,6 +71,17 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
   isAnalyzing = false,
   onOpenDocumentManager,
   uploadedCount = 0,
+  editingMode = "direct",
+  onEditingModeChange,
+  hasSourceFeature = false,
+  sourceFeatureLabel,
+  isSearchOpen = false,
+  onToggleSearch,
+  isFullScreen = false,
+  onToggleFullScreen,
+  onPrint,
+  onSaveSnapshot,
+  onSaveAsCopy,
 }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -68,9 +94,9 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
   };
 
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 bg-slate-900/90 px-4 py-2.5 backdrop-blur-md">
-      {/* Left: Project title & File actions */}
-      <div className="flex items-center gap-3">
+    <header className="flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 bg-slate-900/95 px-3 py-2 backdrop-blur-md">
+      {/* Left: Project title, Mode Badge & File actions */}
+      <div className="flex items-center gap-2.5">
         <input
           type="file"
           ref={fileInputRef}
@@ -80,18 +106,25 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
         />
 
         <div className="flex items-center gap-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 text-white shadow-md shadow-indigo-500/20">
-            <SparklesIcon className="h-5 w-5" />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-cyan-500 text-white shadow-md shadow-indigo-500/20">
+            <SparklesIcon className="h-4 w-4" />
           </div>
           <div className="flex flex-col">
-            <input
-              type="text"
-              value={projectName}
-              onChange={(e) => onProjectNameChange(e.target.value)}
-              className="w-48 bg-transparent text-sm font-semibold text-slate-100 outline-none transition focus:border-b focus:border-cyan-400 sm:w-64"
-              placeholder="Untitled Document"
-            />
-            <div className="flex items-center gap-1.5 text-xs text-slate-400">
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                value={projectName}
+                onChange={(e) => onProjectNameChange(e.target.value)}
+                className="w-40 bg-transparent text-xs font-semibold text-slate-100 outline-none transition focus:border-b focus:border-cyan-400 sm:w-52"
+                placeholder="Untitled Document"
+              />
+              {hasSourceFeature && (
+                <span className="hidden rounded-full border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300 xl:inline-block">
+                  {sourceFeatureLabel || "Source Linked"}
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
               {saveStatus === "saving" && (
                 <span className="flex items-center gap-1 text-cyan-400">
                   <span className="h-1.5 w-1.5 animate-ping rounded-full bg-cyan-400" />
@@ -116,26 +149,26 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
 
         <div className="hidden h-6 w-px bg-slate-800 md:block" />
 
-        {/* Upload & Load Sample */}
+        {/* Upload & Document Manager */}
         <div className="flex items-center gap-1.5">
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={isAnalyzing}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-700 disabled:opacity-50"
+            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-700 disabled:opacity-50"
             title="Import an existing PDF"
           >
-            <DocumentArrowUpIcon className="h-4 w-4 text-cyan-400" />
-            <span>{isAnalyzing ? "Analyzing..." : "Import PDF"}</span>
+            <DocumentArrowUpIcon className="h-3.5 w-3.5 text-cyan-400" />
+            <span className="hidden sm:inline">{isAnalyzing ? "Analyzing..." : "Import PDF"}</span>
           </button>
 
           {onOpenDocumentManager && (
             <button
               onClick={onOpenDocumentManager}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-500/50 hover:bg-slate-700 hover:text-cyan-300"
-              title="See all uploaded PDF documents"
+              className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-500/50 hover:bg-slate-700 hover:text-cyan-300"
+              title="See all uploaded & generated PDF documents"
             >
-              <FolderIcon className="h-4 w-4 text-cyan-400" />
-              <span>All Documents</span>
+              <FolderIcon className="h-3.5 w-3.5 text-cyan-400" />
+              <span className="hidden lg:inline">Documents</span>
               {uploadedCount > 0 && (
                 <span className="rounded-full bg-cyan-500/20 px-1.5 py-0.2 text-[10px] font-bold text-cyan-300">
                   {uploadedCount}
@@ -146,8 +179,60 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
         </div>
       </div>
 
-      {/* Center: Undo / Redo / Zoom / View Mode */}
-      <div className="flex items-center gap-2">
+      {/* Center: Editing Mode Switcher + Undo/Redo + Zoom + Search + View Mode */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {/* Explicit Editing Mode Indicator & Switcher (Phase Two) */}
+        {onEditingModeChange && (
+          <div className="flex items-center rounded-lg border border-slate-800 bg-slate-950 p-0.5">
+            {hasSourceFeature && (
+              <button
+                onClick={() => onEditingModeChange("source")}
+                className={`rounded px-2 py-1 text-[11px] font-semibold transition ${
+                  editingMode === "source"
+                    ? "bg-emerald-500/25 text-emerald-300 ring-1 ring-emerald-500/40"
+                    : "text-slate-400 hover:text-slate-200"
+                }`}
+                title="Native Source Document Mode: Modify underlying feature data & regenerate via template"
+              >
+                1. Native Source
+              </button>
+            )}
+            <button
+              onClick={() => onEditingModeChange("direct")}
+              className={`rounded px-2 py-1 text-[11px] font-semibold transition ${
+                editingMode === "direct"
+                  ? "bg-cyan-500/25 text-cyan-300 ring-1 ring-cyan-500/40"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+              title="Direct PDF Content Mode: Mutate underlying PDF text, tables, shapes & images"
+            >
+              {hasSourceFeature ? "2. Direct PDF" : "Direct Content"}
+            </button>
+            <button
+              onClick={() => onEditingModeChange("annotation")}
+              className={`rounded px-2 py-1 text-[11px] font-semibold transition ${
+                editingMode === "annotation"
+                  ? "bg-amber-500/25 text-amber-300 ring-1 ring-amber-500/40"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+              title="Overlay & Annotation Mode: Highlights, sticky notes, comments, stamps, signatures & redaction"
+            >
+              {hasSourceFeature ? "3. Annotations" : "Annotations"}
+            </button>
+            <button
+              onClick={() => onEditingModeChange("forms")}
+              className={`rounded px-2 py-1 text-[11px] font-semibold transition ${
+                editingMode === "forms"
+                  ? "bg-violet-500/25 text-violet-300 ring-1 ring-violet-500/40"
+                  : "text-slate-400 hover:text-slate-200"
+              }`}
+              title="Interactive Forms Mode: Create & fill AcroForm fields"
+            >
+              Forms
+            </button>
+          </div>
+        )}
+
         {/* Undo & Redo */}
         <div className="flex items-center rounded-lg border border-slate-800 bg-slate-950 p-0.5">
           <button
@@ -156,7 +241,7 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
             className="rounded p-1.5 text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:text-slate-600"
             title="Undo (Ctrl+Z)"
           >
-            <ArrowUturnLeftIcon className="h-4 w-4" />
+            <ArrowUturnLeftIcon className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={onRedo}
@@ -164,7 +249,7 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
             className="rounded p-1.5 text-slate-300 transition hover:bg-slate-800 hover:text-white disabled:cursor-not-allowed disabled:text-slate-600"
             title="Redo (Ctrl+Y)"
           >
-            <ArrowUturnRightIcon className="h-4 w-4" />
+            <ArrowUturnRightIcon className="h-3.5 w-3.5" />
           </button>
         </div>
 
@@ -175,9 +260,9 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
             className="rounded p-1 text-slate-300 transition hover:bg-slate-800 hover:text-white"
             title="Zoom Out"
           >
-            <MagnifyingGlassMinusIcon className="h-4 w-4" />
+            <MagnifyingGlassMinusIcon className="h-3.5 w-3.5" />
           </button>
-          <span className="w-12 text-center text-xs font-medium text-slate-300">
+          <span className="w-11 text-center text-[11px] font-medium text-slate-300">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -185,22 +270,38 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
             className="rounded p-1 text-slate-300 transition hover:bg-slate-800 hover:text-white"
             title="Zoom In"
           >
-            <MagnifyingGlassPlusIcon className="h-4 w-4" />
+            <MagnifyingGlassPlusIcon className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={() => onZoomChange(1.0)}
-            className="ml-1 rounded px-1.5 py-0.5 text-[10px] font-semibold text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
+            className="ml-0.5 rounded px-1 py-0.5 text-[10px] font-semibold text-slate-400 transition hover:bg-slate-800 hover:text-slate-200"
             title="Reset Zoom to 100%"
           >
             100%
           </button>
         </div>
 
+        {/* Find & Replace Toggle */}
+        {onToggleSearch && (
+          <button
+            onClick={onToggleSearch}
+            className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition ${
+              isSearchOpen
+                ? "border-cyan-500/50 bg-cyan-500/20 text-cyan-300"
+                : "border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-800"
+            }`}
+            title="Find & Replace within PDF (Ctrl+F)"
+          >
+            <MagnifyingGlassIcon className="h-3.5 w-3.5" />
+            <span className="hidden xl:inline">Find</span>
+          </button>
+        )}
+
         {/* View Mode Toggle */}
-        <div className="hidden rounded-lg border border-slate-800 bg-slate-950 p-0.5 sm:flex">
+        <div className="hidden rounded-lg border border-slate-800 bg-slate-950 p-0.5 md:flex">
           <button
             onClick={() => onViewModeChange("edited")}
-            className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+            className={`rounded px-2 py-1 text-[11px] font-medium transition ${
               viewMode === "edited"
                 ? "bg-cyan-500/20 text-cyan-300"
                 : "text-slate-400 hover:text-slate-200"
@@ -210,17 +311,17 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
           </button>
           <button
             onClick={() => onViewModeChange("compare")}
-            className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+            className={`rounded px-2 py-1 text-[11px] font-medium transition ${
               viewMode === "compare"
                 ? "bg-cyan-500/20 text-cyan-300"
                 : "text-slate-400 hover:text-slate-200"
             }`}
           >
-            Side-by-Side
+            Compare
           </button>
           <button
             onClick={() => onViewModeChange("original")}
-            className={`rounded px-2.5 py-1 text-xs font-medium transition ${
+            className={`rounded px-2 py-1 text-[11px] font-medium transition ${
               viewMode === "original"
                 ? "bg-cyan-500/20 text-cyan-300"
                 : "text-slate-400 hover:text-slate-200"
@@ -231,15 +332,62 @@ export const PDFToolbar: React.FC<PDFToolbarProps> = ({
         </div>
       </div>
 
-      {/* Right: Export Button */}
-      <div className="flex items-center gap-2">
+      {/* Right: Save Version / Save Copy / Print / Fullscreen / Export */}
+      <div className="flex items-center gap-1.5">
+        {onSaveSnapshot && (
+          <button
+            onClick={onSaveSnapshot}
+            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-cyan-500/50 hover:bg-slate-700"
+            title="Save a named version snapshot in Version History"
+          >
+            <ClockIcon className="h-3.5 w-3.5 text-cyan-400" />
+            <span className="hidden xl:inline">Save Version</span>
+          </button>
+        )}
+
+        {onSaveAsCopy && (
+          <button
+            onClick={onSaveAsCopy}
+            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-indigo-500/50 hover:bg-slate-700"
+            title="Save as a new independent PDF copy"
+          >
+            <DocumentDuplicateIcon className="h-3.5 w-3.5 text-indigo-400" />
+            <span className="hidden xl:inline">Save Copy</span>
+          </button>
+        )}
+
+        {onPrint && (
+          <button
+            onClick={onPrint}
+            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:border-emerald-500/50 hover:bg-slate-700"
+            title="Print PDF (Web, Desktop WPF & Android)"
+          >
+            <PrinterIcon className="h-3.5 w-3.5 text-emerald-400" />
+            <span className="hidden sm:inline">Print</span>
+          </button>
+        )}
+
+        {onToggleFullScreen && (
+          <button
+            onClick={onToggleFullScreen}
+            className="rounded-lg border border-slate-700 bg-slate-800 p-1.5 text-slate-300 transition hover:bg-slate-700 hover:text-white"
+            title={isFullScreen ? "Exit Full Screen" : "Full Screen Workspace"}
+          >
+            {isFullScreen ? (
+              <ArrowsPointingInIcon className="h-4 w-4" />
+            ) : (
+              <ArrowsPointingOutIcon className="h-4 w-4" />
+            )}
+          </button>
+        )}
+
         <button
           onClick={onExport}
           disabled={isExporting}
-          className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-cyan-500 to-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-cyan-500/20 transition hover:brightness-110 active:scale-95 disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-cyan-500 to-indigo-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-lg shadow-cyan-500/20 transition hover:brightness-110 active:scale-95 disabled:opacity-50"
         >
           <ArrowDownTrayIcon className="h-4 w-4" />
-          <span>{isExporting ? "Reconstructing PDF..." : "Export PDF"}</span>
+          <span>{isExporting ? "Exporting..." : "Save & Export PDF"}</span>
         </button>
       </div>
     </header>

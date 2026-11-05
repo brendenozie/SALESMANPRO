@@ -30,7 +30,7 @@ export async function GET(
     if (binaryType === "original") {
       const origBytes = await pdfProjectStorage.getOriginalPdf(id);
       if (!origBytes) return formatResponse(false, null, "Original PDF asset not found", 404);
-      return new Response(origBytes, {
+      return new Response(Buffer.from(origBytes) as any, {
         status: 200,
         headers: {
           "Content-Type": "application/pdf",
@@ -43,7 +43,7 @@ export async function GET(
     if (binaryType === "exported") {
       const expBytes = await pdfProjectStorage.getExportedPdf(id);
       if (!expBytes) return formatResponse(false, null, "Exported PDF asset not found", 404);
-      return new Response(expBytes, {
+      return new Response(Buffer.from(expBytes) as any, {
         status: 200,
         headers: {
           "Content-Type": "application/pdf",

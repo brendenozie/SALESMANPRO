@@ -3,7 +3,7 @@
  * Coordinates resolution of template settings, data mapping, template rendering, and audit logging.
  */
 
-import prisma from "@/server/db/prismadb";
+import prisma from "../../server/db/prismadb";
 import { jsPDF } from "jspdf";
 import {
   DocumentType,
@@ -17,6 +17,7 @@ import {
   ClassBroadsheetDocumentData,
   ClassTimetableDocumentData,
   StatementDocumentData,
+  CertificateDocumentData,
 } from "./types";
 import {
   getDefaultTemplateId,
@@ -28,6 +29,7 @@ import {
   SAMPLE_CLASS_BROADSHEET_DATA,
   SAMPLE_CLASS_TIMETABLE_DATA,
   SAMPLE_STATEMENT_DATA,
+  SAMPLE_CERTIFICATE_DATA,
 } from "./registry";
 import {
   mapInvoiceToDocumentData,
@@ -40,6 +42,7 @@ import {
   mapClassBroadsheetToDocumentData,
   mapClassTimetableToDocumentData,
   mapCustomerStatementToDocumentData,
+  mapCertificateToDocumentData,
 } from "./mappers";
 import {
   renderInvoiceCorporate,
@@ -94,6 +97,83 @@ import {
   renderStatementStandard,
   renderStatementModern,
 } from "./renderers/statementRenderers";
+import {
+  renderCertificateClassic,
+  renderCertificateModern,
+} from "./renderers/certificateRenderers";
+
+/**
+ * Applies permitted source field overrides onto mapped document data prior to PDF rendering.
+ */
+function applySourceOverrides<T extends Record<string, any>>(data: T, overrides?: Record<string, any>): T {
+  if (!overrides || Object.keys(overrides).length === 0) return data;
+  const next: any = JSON.parse(JSON.stringify(data));
+
+  if (overrides.notes !== undefined) next.notes = String(overrides.notes);
+  if (overrides.terms !== undefined) {
+    next.terms = String(overrides.terms);
+    next.termsAndConditions = String(overrides.terms);
+  }
+  if (overrides.paymentInstructions !== undefined) next.paymentInstructions = String(overrides.paymentInstructions);
+  if (overrides.footerText !== undefined) next.footerText = String(overrides.footerText);
+  if (overrides.dueDate !== undefined) next.dueDate = String(overrides.dueDate);
+  if (overrides.validUntil !== undefined) next.validUntil = String(overrides.validUntil);
+  if (overrides.expectedDate !== undefined) next.expectedDate = String(overrides.expectedDate);
+
+  if (next.customer) {
+    if (overrides.customerName !== undefined) next.customer.name = String(overrides.customerName);
+    if (overrides.customerPhone !== undefined) next.customer.phone = String(overrides.customerPhone);
+    if (overrides.customerEmail !== undefined) next.customer.email = String(overrides.customerEmail);
+    if (overrides.customerAddress !== undefined) {
+      next.customer.billingAddress = String(overrides.customerAddress);
+      next.customer.address = String(overrides.customerAddress);
+    }
+  }
+
+  if (next.supplier) {
+    if (overrides.supplierName !== undefined) next.supplier.name = String(overrides.supplierName);
+    if (overrides.deliveryAddress !== undefined) next.deliveryAddress = String(overrides.deliveryAddress);
+  }
+
+  if (next.summary) {
+    if (overrides.classTeacherComment !== undefined) {
+      next.summary.classTeacherComment = String(overrides.classTeacherComment);
+    }
+    if (overrides.principalComment !== undefined) {
+      next.summary.principalComment = String(overrides.principalComment);
+    }
+    if (overrides.nextTermBegins !== undefined) {
+      next.summary.nextTermBegins = String(overrides.nextTermBegins);
+    }
+  }
+
+  if (next.signatures) {
+    if (overrides.classTeacherSignature !== undefined) {
+      next.signatures.classTeacherSignature = String(overrides.classTeacherSignature);
+    }
+    if (overrides.principalSignature !== undefined) {
+      next.signatures.principalSignature = String(overrides.principalSignature);
+    }
+  }
+
+  if (next.recipient) {
+    if (overrides.recipientName !== undefined) next.recipient.name = String(overrides.recipientName);
+    if (overrides.awardTitle !== undefined) next.awardTitle = String(overrides.awardTitle);
+    if (overrides.achievementCitation !== undefined) {
+      next.achievementCitation = String(overrides.achievementCitation);
+    }
+    if (overrides.category !== undefined) next.category = String(overrides.category);
+  }
+
+  if (next.company && overrides.primaryColor) {
+    next.company.primaryColor = String(overrides.primaryColor);
+  }
+  if (next.school && overrides.primaryColor) {
+    next.school.primaryColor = String(overrides.primaryColor);
+  }
+
+  return next as T;
+}
 
 /**
  * Resolves the tenant's configured template for a document type
@@ -133,7 +213,7 @@ export async function resolveActiveTemplateId(
 export async function generateDocument(
   options: GenerateDocumentOptions
 ): Promise<GeneratedDocumentResult> {
-  const { type, companyId, sourceId, isPreview, sampleData, userId, pageSize } = options;
+  const { type, companyId, sourceId, isPreview, sampleData, sourceOverrides, userId, pageSize } = options;
 
   // 1. Resolve template
   const activeTemplateId = options.templateId || (await resolveActiveTemplateId(companyId, type, options.templateId));
@@ -150,9 +230,10 @@ export async function generateDocument(
     type === "DEBIT_NOTE" ||
     type === "DELIVERY_NOTE"
   ) {
-    const data: InvoiceDocumentData = isPreview
+    const rawData: InvoiceDocumentData = isPreview
       ? ((sampleData as InvoiceDocumentData) || { ...SAMPLE_INVOICE_DATA, templateId: activeTemplateId })
       : await mapInvoiceToDocumentData(sourceId, companyId, activeTemplateId);
+    const data = applySourceOverrides(rawData, sourceOverrides);
 
     documentNumber = data.invoiceNumber;
     companyName = data.company?.name || "Store";
@@ -186,9 +267,10 @@ export async function generateDocument(
       doc = await renderInvoiceCorporate(data);
     }
   } else if (type === "QUOTATION") {
-    const data: QuotationDocumentData = isPreview
+    const rawData: QuotationDocumentData = isPreview
       ? ((sampleData as QuotationDocumentData) || { ...SAMPLE_QUOTATION_DATA, templateId: activeTemplateId })
       : await mapQuotationToDocumentData(sourceId, companyId, activeTemplateId);
+    const data = applySourceOverrides(rawData, sourceOverrides);
 
     documentNumber = data.quotationNumber;
     companyName = data.company?.name || "Store";
@@ -207,9 +289,10 @@ export async function generateDocument(
       doc = await renderQuotationCorporate(data);
     }
   } else if (type === "PURCHASE_ORDER") {
-    const data: PurchaseOrderDocumentData = isPreview
+    const rawData: PurchaseOrderDocumentData = isPreview
       ? ((sampleData as PurchaseOrderDocumentData) || { ...SAMPLE_PURCHASE_ORDER_DATA, templateId: activeTemplateId })
       : await mapPurchaseOrderToDocumentData(sourceId, companyId, activeTemplateId);
+    const data = applySourceOverrides(rawData, sourceOverrides);
 
     documentNumber = data.poNumber;
     companyName = data.company?.name || "Store";
@@ -222,9 +305,10 @@ export async function generateDocument(
       doc = renderPurchaseOrderStandard(data);
     }
   } else if (type === "SALES_RECEIPT" || type === "PAYMENT_RECEIPT") {
-    const data: ReceiptDocumentData = isPreview
+    const rawData: ReceiptDocumentData = isPreview
       ? ((sampleData as ReceiptDocumentData) || { ...SAMPLE_RECEIPT_DATA, templateId: activeTemplateId })
       : await mapReceiptToDocumentData(sourceId, "PAYMENT", companyId, activeTemplateId);
+    const data = applySourceOverrides(rawData, sourceOverrides);
 
     documentNumber = data.receiptNumber;
     companyName = data.company?.name || "Store";
@@ -243,9 +327,10 @@ export async function generateDocument(
   } else if (type === "STUDENT_REPORT") {
     const [studentId, termId] = sourceId.includes(":") ? sourceId.split(":") : [sourceId, "current"];
 
-    const data: StudentReportDocumentData = isPreview
+    const rawData: StudentReportDocumentData = isPreview
       ? ((sampleData as StudentReportDocumentData) || { ...SAMPLE_STUDENT_REPORT_DATA, templateId: activeTemplateId })
       : await mapStudentReportToDocumentData(studentId, termId, companyId, activeTemplateId);
+    const data = applySourceOverrides(rawData, sourceOverrides);
 
     documentNumber = `REP-${data.student.admissionNumber.replace(/\//g, "-")}-${data.term.year}`;
     companyName = data.school?.name || "School";
@@ -258,7 +343,7 @@ export async function generateDocument(
       doc = await renderStudentReportClassic(data);
     }
   } else if (type === "STUDENT_FEE_INVOICE") {
-    const data: InvoiceDocumentData = isPreview
+    const rawData: InvoiceDocumentData = isPreview
       ? ((sampleData as InvoiceDocumentData) || {
           ...SAMPLE_INVOICE_DATA,
           invoiceNumber: "FEE-2026-001",
@@ -267,6 +352,7 @@ export async function generateDocument(
           templateId: activeTemplateId,
         })
       : await mapStudentFeeRecordToInvoiceData(sourceId, companyId, activeTemplateId);
+    const data = applySourceOverrides(rawData, sourceOverrides);
 
     documentNumber = data.invoiceNumber;
     companyName = data.company.name;
@@ -284,7 +370,7 @@ export async function generateDocument(
 
     const [recordId, paymentId] = sourceId.includes(":") ? sourceId.split(":") : [sourceId, undefined];
 
-    const data: ReceiptDocumentData = isPreview
+    const rawData: ReceiptDocumentData = isPreview
       ? ((sampleData as ReceiptDocumentData) || {
           ...SAMPLE_RECEIPT_DATA,
           receiptNumber: "FRCP-2026-001",
@@ -294,6 +380,7 @@ export async function generateDocument(
           templateId: activeTemplateId,
         })
       : await mapStudentFeePaymentToReceiptData(recordId, paymentId, companyId, activeTemplateId, isThermal, paperWidth);
+    const data = applySourceOverrides(rawData, sourceOverrides);
 
     documentNumber = data.receiptNumber;
     companyName = data.company.name;
@@ -309,9 +396,10 @@ export async function generateDocument(
       throw new Error("Class broadsheet requires sourceId in the form <classroomId>:<termId>");
     }
 
-    const data: ClassBroadsheetDocumentData = isPreview
+    const rawData: ClassBroadsheetDocumentData = isPreview
       ? ((sampleData as ClassBroadsheetDocumentData) || { ...SAMPLE_CLASS_BROADSHEET_DATA, templateId: activeTemplateId })
       : await mapClassBroadsheetToDocumentData(classroomId, termId, companyId, activeTemplateId);
+    const data = applySourceOverrides(rawData, sourceOverrides);
 
     const isMerit = activeTemplateId === "broadsheet-merit-list";
     const cleanClass = data.classroom.name.replace(/[^a-zA-Z0-9]+/g, "-");
@@ -321,9 +409,10 @@ export async function generateDocument(
 
     doc = isMerit ? await renderClassMeritList(data) : await renderClassBroadsheetMatrix(data);
   } else if (type === "CLASS_TIMETABLE") {
-    const data: ClassTimetableDocumentData = isPreview
+    const rawData: ClassTimetableDocumentData = isPreview
       ? ((sampleData as ClassTimetableDocumentData) || { ...SAMPLE_CLASS_TIMETABLE_DATA, templateId: activeTemplateId })
       : await mapClassTimetableToDocumentData(sourceId, companyId, activeTemplateId);
+    const data = applySourceOverrides(rawData, sourceOverrides);
 
     const isAgenda = activeTemplateId === "timetable-agenda";
     const cleanTarget = data.scheduleFor.name.replace(/[^a-zA-Z0-9]+/g, "-");
@@ -332,12 +421,13 @@ export async function generateDocument(
 
     doc = isAgenda ? await renderClassTimetableAgenda(data) : await renderClassTimetableGrid(data);
   } else if (type === "STATEMENT") {
-    const data: StatementDocumentData = isPreview
+    const rawData: StatementDocumentData = isPreview
       ? ((sampleData as StatementDocumentData) || {
           ...SAMPLE_STATEMENT_DATA,
           templateId: activeTemplateId,
         })
       : await mapCustomerStatementToDocumentData(sourceId, companyId, activeTemplateId);
+    const data = applySourceOverrides(rawData, sourceOverrides);
 
     documentNumber = data.statementNumber;
     companyName = data.company?.name || "Store";
@@ -346,6 +436,23 @@ export async function generateDocument(
       doc = await renderStatementModern(data);
     } else {
       doc = await renderStatementStandard(data);
+    }
+  } else if (type === "CERTIFICATE") {
+    const rawData: CertificateDocumentData = isPreview
+      ? ((sampleData as CertificateDocumentData) || {
+          ...SAMPLE_CERTIFICATE_DATA,
+          templateId: activeTemplateId,
+        })
+      : await mapCertificateToDocumentData(sourceId, companyId, activeTemplateId);
+    const data = applySourceOverrides(rawData, sourceOverrides);
+
+    documentNumber = data.certificateNumber;
+    companyName = data.school?.name || "School";
+
+    if (activeTemplateId === "certificate-modern") {
+      doc = await renderCertificateModern(data);
+    } else {
+      doc = await renderCertificateClassic(data);
     }
   } else {
     throw new Error(`Unsupported document type: ${type}`);

@@ -22,6 +22,8 @@ export interface Rect {
   height: number;
 }
 
+export type BoundingBox = Rect;
+
 /** sRGB colour, each channel 0..255. */
 export interface RGBColor {
   r: number;
@@ -114,6 +116,13 @@ export interface PDFTextElement extends BaseElement {
   fontFallback?: { requested: string; used: string; reason: string };
   /** Semantic role hints from layout analysis. */
   role?: "heading" | "body" | "header" | "footer" | "table-cell" | "caption";
+  /** Optional text highlight / background colour. */
+  highlightColor?: RGBColor | null;
+  /** Optional text decorations & paragraph spacing. */
+  underline?: boolean;
+  strikethrough?: boolean;
+  paragraphSpacing?: number;
+  listStyle?: "none" | "bullet" | "numbered";
 }
 
 export interface ImageCrop {
@@ -126,27 +135,35 @@ export interface ImageCrop {
 
 export interface PDFImageElement extends BaseElement {
   kind: "image";
-  sourceType: "embedded" | "external";
+  sourceType?: "embedded" | "external";
+  resourceName?: string;
   mimeType?: string;
   /** Pixel dimensions of the image data. */
   originalWidth?: number;
   originalHeight?: number;
+  naturalWidth?: number;
+  naturalHeight?: number;
+  opacity?: number;
   /** Indirect reference "num gen" of the image XObject (native only). */
   xobjectRef?: string;
   /** Number of placements (any page) sharing this XObject. */
-  sharedCount: number;
+  sharedCount?: number;
   /** SHA-256 of the encoded image stream bytes. */
   imageHash?: string;
   /** Asset id (PDFDocumentModel.assets) when replaced or added. */
   assetId?: string;
-  flipH: boolean;
-  flipV: boolean;
+  flipH?: boolean;
+  flipV?: boolean;
+  flipHorizontal?: boolean;
+  flipVertical?: boolean;
   crop?: ImageCrop;
-  /** Preview data URL (small, optional; never used for export). */
+  aspectRatioLocked?: boolean;
+  isLogo?: boolean;
+  /** Preview or embedded data URL (used for newly uploaded images/logos or replaced previews). */
   imageData?: string;
 }
 
-export type ShapeType = "rect" | "line" | "path";
+export type ShapeType = "rect" | "line" | "path" | "ellipse" | "arrow";
 
 export interface PDFShapeElement extends BaseElement {
   kind: "shape";
@@ -155,7 +172,7 @@ export interface PDFShapeElement extends BaseElement {
   stroke: RGBColor | null;
   lineWidth: number;
   /** Fill rule / paint operator family. */
-  paint: "fill" | "stroke" | "fillStroke";
+  paint: "fill" | "stroke" | "fillStroke" | "fill-stroke";
   evenOdd: boolean;
   role?: "background" | "panel" | "accent" | "table-cell" | "table-border" | "divider" | "decoration";
   /** Path in page space (top-left origin), only for added shapes. */
@@ -168,7 +185,79 @@ export interface PDFLinkElement extends BaseElement {
   destPageIndex?: number;
 }
 
-export type PDFElement = PDFTextElement | PDFImageElement | PDFShapeElement | PDFLinkElement;
+export type AnnotationType =
+  | "highlight"
+  | "underline"
+  | "strikethrough"
+  | "note"
+  | "comment"
+  | "freehand"
+  | "stamp"
+  | "signature"
+  | "redact";
+
+export interface AnnotationReply {
+  id: string;
+  authorId?: string;
+  authorName: string;
+  text: string;
+  createdAt: string;
+}
+
+export interface PDFAnnotationElement extends BaseElement {
+  kind: "annotation";
+  annotationType: AnnotationType;
+  color: RGBColor;
+  opacity: number;
+  strokeWidth?: number;
+  /** Note/comment text, stamp text (e.g. APPROVED, PAID, CONFIDENTIAL), or redaction label. */
+  contents?: string;
+  stampLabel?: string;
+  authorId?: string;
+  authorName?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  resolved?: boolean;
+  replies?: AnnotationReply[];
+  /** Freehand ink points in page space. */
+  points?: Array<{ x: number; y: number }>;
+  /** Drawn or uploaded signature image data URL. */
+  signatureDataUrl?: string;
+}
+
+export type PDFFormFieldType =
+  | "text"
+  | "multiline"
+  | "checkbox"
+  | "radio"
+  | "dropdown"
+  | "date"
+  | "signature";
+
+export interface PDFFormFieldElement extends BaseElement {
+  kind: "formField";
+  fieldType: PDFFormFieldType;
+  fieldName: string;
+  label?: string;
+  value: string | boolean;
+  defaultValue?: string | boolean;
+  options?: string[];
+  required?: boolean;
+  readOnly?: boolean;
+  validationPattern?: string;
+  fontSize?: number;
+  textColor?: RGBColor;
+  backgroundColor?: RGBColor | null;
+  borderColor?: RGBColor | null;
+}
+
+export type PDFElement =
+  | PDFTextElement
+  | PDFImageElement
+  | PDFShapeElement
+  | PDFLinkElement
+  | PDFAnnotationElement
+  | PDFFormFieldElement;
 export type PDFElementKind = PDFElement["kind"];
 
 export interface PDFTableModel {
@@ -184,6 +273,8 @@ export interface PDFTableModel {
   confidence: number;
 }
 
+export type PageSizePreset = "A4" | "A3" | "LETTER" | "THERMAL_80MM" | "THERMAL_58MM" | "CUSTOM";
+
 export interface PDFPageModel {
   id: string;
   /** Index in the ORIGINAL document, null for inserted blank pages. */
@@ -193,6 +284,8 @@ export interface PDFPageModel {
   width: number;
   height: number;
   rotation: PageRotation;
+  pageSizePreset?: PageSizePreset;
+  cropBox?: Rect | null;
   elements: PDFElement[];
   tables: PDFTableModel[];
   hasNativeText: boolean;
@@ -233,6 +326,7 @@ export interface PDFAssetInfo {
   width: number;
   height: number;
   byteLength: number;
+  dataUrl?: string;
 }
 
 export interface PDFMetadata {
@@ -253,8 +347,85 @@ export interface AnalysisReport {
   formXObjects: number;
   annotations: number;
   hasAcroForm: boolean;
+  hasDigitalSignature?: boolean;
   encrypted: boolean;
 }
+
+export type BrandingScope = "all" | "first" | "current" | number[];
+
+export interface PDFBrandingConfig {
+  header?: {
+    enabled: boolean;
+    text: string;
+    align?: TextAlignment;
+    alignment?: TextAlignment;
+    fontSize: number;
+    color: RGBColor;
+    scope: BrandingScope;
+  };
+  footer?: {
+    enabled: boolean;
+    text: string;
+    showPageNumbers?: boolean;
+    pageNumberFormat?: "page_of_total" | "numeric";
+    align?: TextAlignment;
+    alignment?: TextAlignment;
+    fontSize: number;
+    color: RGBColor;
+    scope: BrandingScope;
+  };
+  pageNumbers?: {
+    enabled: boolean;
+    format?: "page_of_total" | "numeric";
+    position?: "header" | "footer";
+    align?: TextAlignment;
+    alignment?: TextAlignment;
+    fontSize?: number;
+    color?: RGBColor;
+    scope?: BrandingScope;
+  };
+  watermark?: {
+    enabled: boolean;
+    text: string;
+    opacity: number;
+    fontSize: number;
+    rotation: number;
+    color: RGBColor;
+    scope: BrandingScope;
+  };
+  pageBorder?: {
+    enabled: boolean;
+    width: number;
+    color: RGBColor;
+    margin: number;
+    style: "single" | "double";
+    scope: BrandingScope;
+  };
+  logo?: {
+    enabled: boolean;
+    dataUrl: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    scope: BrandingScope;
+  };
+}
+
+export interface PDFSourceFeatureBinding {
+  featureName: string;
+  documentType: string;
+  sourceId: string;
+  companyId: string;
+  templateId: string;
+  documentNumber?: string;
+  editableFields: Record<string, any>;
+  lockedFields: string[] | Record<string, any>;
+  canRegenerate?: boolean;
+  lastSyncedAt?: string;
+}
+
+export type PDFEditingMode = "direct" | "annotation" | "source" | "forms";
 
 export interface PDFDocumentModel {
   id: string;
@@ -264,4 +435,7 @@ export interface PDFDocumentModel {
   metadata: PDFMetadata;
   assets: Record<string, PDFAssetInfo>;
   report: AnalysisReport;
+  hasDigitalSignature?: boolean;
+  branding?: PDFBrandingConfig;
+  sourceFeature?: PDFSourceFeatureBinding;
 }

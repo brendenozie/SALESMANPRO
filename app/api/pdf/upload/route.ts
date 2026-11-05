@@ -104,6 +104,10 @@ export async function POST(req: NextRequest) {
         return formatResponse(false, null, "Uploaded file must be a valid PDF document", 400);
       }
 
+      if (file.size > 50 * 1024 * 1024) {
+        return formatResponse(false, null, "PDF file exceeds maximum allowed size of 50 MB", 413);
+      }
+
       const arrayBuffer = await file.arrayBuffer();
       pdfBytes = new Uint8Array(arrayBuffer);
     } else {
