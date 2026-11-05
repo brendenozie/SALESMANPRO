@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const session = await getServerSession(authOptions);
+    const session: any = await getServerSession(authOptions);
 
     // 1. Resolve Classroom & Company ID
     const classroom = await prisma.classroom.findUnique({
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Classroom stream not found." }, { status: 404 });
     }
 
-    const companyId = classroom.companyId || requestedCompanyId || (session?.user as any)?.companyId;
+    const companyId = classroom.companyId || requestedCompanyId || session?.user?.companyId;
     if (!companyId) {
       return NextResponse.json({ error: "Unable to resolve school tenant." }, { status: 400 });
     }
@@ -115,7 +115,9 @@ export async function GET(req: NextRequest) {
         const card = reportCards[i];
         const student = card.student;
         const adm = (student.admissionNumber || `ADM-${i + 1}`).replace(/[^a-zA-Z0-9]+/g, "-");
-        const studentName = (student.name || "Student").replace(/[^a-zA-Z0-9]+/g, "-");
+        const studentFullName =
+          `${student.firstName || ""} ${student.lastName || ""}`.trim() || "Student";
+        const studentName = studentFullName.replace(/[^a-zA-Z0-9]+/g, "-");
 
         try {
           const reportDoc = await generateDocument({
@@ -150,7 +152,7 @@ export async function GET(req: NextRequest) {
     const downloadFileName = `${cleanSchool}-${cleanClass}-${cleanTerm}-Academic-Dossier.zip`;
 
     // 7. Return ZIP Response
-    return new NextResponse(zipBuffer, {
+    return new NextResponse(new Uint8Array(zipBuffer), {
       status: 200,
       headers: {
         "Content-Type": "application/zip",
@@ -167,3 +169,4 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
