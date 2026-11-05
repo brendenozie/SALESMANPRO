@@ -16,6 +16,11 @@ import { getTemplateById } from "@/lib/website-builder/template-registry";
 import { MascotIntegrationOnboardingService } from "@/lib/integrations/onboarding";
 import { IntegrationVerificationService } from "@/lib/integrations/verification";
 import { IntegrationRegistry } from "@/lib/integrations/registry";
+import { WorkforceToolRegistry } from "@/lib/ai/workforce/toolRegistry";
+import { WorkforceAgentRegistry } from "@/lib/ai/workforce/agentRegistry";
+import { AgentWorkforceLevel, AgentPermissionLevel, WorkforceExecutionContext } from "@/lib/ai/workforce/types";
+import { ProactiveIntelligenceService } from "./proactiveIntelligence";
+import { MascotCapabilityRegistry } from "./capabilityRegistry";
 
 export class MascotActionEngine {
   /**
@@ -190,6 +195,60 @@ export class MascotActionEngine {
 
         case "approvals:query_pending_approvals":
           result = await this.handleQueryPendingApprovals(companyId, storeSlug);
+          break;
+
+        case "commerce:create_order_draft":
+          result = await this.handleCreateOrderDraft(context, entities);
+          break;
+
+        case "commerce:track_fulfilment":
+          result = await this.handleTrackShipment(context, entities);
+          break;
+
+        case "customers:register_complaint":
+          result = await this.handleRegisterComplaint(context, entities);
+          break;
+
+        case "restaurant:search_menu":
+          result = await this.handleSearchMenu(context, entities);
+          break;
+
+        case "education:search_programs":
+          result = await this.handleSearchPrograms(context, entities);
+          break;
+
+        case "clinic:search_services":
+          result = await this.handleSearchClinicServices(context, entities);
+          break;
+
+        case "property:search_properties":
+          result = await this.handleSearchRealEstate(context, entities);
+          break;
+
+        case "workforce:delegate_to_agent":
+          result = await this.handleDelegateToWorkforceAgent(context, entities);
+          break;
+
+        case "workforce:discover_agents":
+          result = await this.handleDiscoverStoreAgents(context);
+          break;
+
+        case "system:query_store_alerts":
+          result = await this.handleQueryStoreAlerts(companyId, storeSlug);
+          break;
+
+        case "creative:generate_product_image":
+        case "creative:generate_promotional_video":
+        case "creative:create_marketing_campaign":
+          result = await this.handleCreativeProduction(context, capability, entities);
+          break;
+
+        case "bookings:check_availability":
+          result = await this.handleCheckBookings(context, entities);
+          break;
+
+        case "bookings:create_booking":
+          result = await this.handleCreateBooking(context, entities);
           break;
 
         default:
@@ -1428,6 +1487,313 @@ export class MascotActionEngine {
         error: err.message,
       };
     }
+  }
+
+  // =========================================================================
+  // WORKFORCE DOMAIN & VERTICAL INDUSTRY HANDLERS
+  // =========================================================================
+
+  private static async handleCreateOrderDraft(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const wfCtx: WorkforceExecutionContext = {
+      companyId: context.companyId,
+      storeSlug: context.storeSlug,
+      userId: context.userId,
+      userRole: context.userRole,
+      level: AgentWorkforceLevel.STORE,
+      permissionLevel: AgentPermissionLevel.EXECUTE,
+    };
+
+    const toolRes = await WorkforceToolRegistry.executeTool("createOrderDraft", entities, wfCtx);
+    return {
+      success: toolRes.success,
+      summary: toolRes.summary || toolRes.summaryForAgent || toolRes.error || "Order draft created.",
+      data: toolRes.data,
+      deepLinks: [{ label: "View Orders", href: `/admin/${context.storeSlug}/orders` }],
+      error: toolRes.error,
+    };
+  }
+
+  private static async handleTrackShipment(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const wfCtx: WorkforceExecutionContext = {
+      companyId: context.companyId,
+      storeSlug: context.storeSlug,
+      userId: context.userId,
+      userRole: context.userRole,
+      level: AgentWorkforceLevel.STORE,
+      permissionLevel: AgentPermissionLevel.READ,
+    };
+
+    const toolRes = await WorkforceToolRegistry.executeTool("trackOrderShipment", entities, wfCtx);
+    return {
+      success: toolRes.success,
+      summary: toolRes.summary || toolRes.summaryForAgent || toolRes.error || "Order shipment tracked.",
+      data: toolRes.data,
+      deepLinks: [{ label: "Orders Hub", href: `/admin/${context.storeSlug}/orders` }],
+      error: toolRes.error,
+    };
+  }
+
+  private static async handleRegisterComplaint(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const wfCtx: WorkforceExecutionContext = {
+      companyId: context.companyId,
+      storeSlug: context.storeSlug,
+      userId: context.userId,
+      userRole: context.userRole,
+      level: AgentWorkforceLevel.STORE,
+      permissionLevel: AgentPermissionLevel.EXECUTE,
+    };
+
+    const toolRes = await WorkforceToolRegistry.executeTool("registerCustomerComplaint", entities, wfCtx);
+    return {
+      success: toolRes.success,
+      summary: toolRes.summary || toolRes.summaryForAgent || toolRes.error || "Customer complaint registered.",
+      data: toolRes.data,
+      deepLinks: [{ label: "Customer Tickets", href: `/admin/${context.storeSlug}/support` }],
+      error: toolRes.error,
+    };
+  }
+
+  private static async handleSearchMenu(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const wfCtx: WorkforceExecutionContext = {
+      companyId: context.companyId,
+      storeSlug: context.storeSlug,
+      userId: context.userId,
+      userRole: context.userRole,
+      level: AgentWorkforceLevel.STORE,
+      permissionLevel: AgentPermissionLevel.READ,
+    };
+
+    const toolRes = await WorkforceToolRegistry.executeTool("searchRestaurantMenu", entities, wfCtx);
+    return {
+      success: toolRes.success,
+      summary: toolRes.summary || toolRes.summaryForAgent || toolRes.error || "Menu search results.",
+      data: toolRes.data,
+      error: toolRes.error,
+    };
+  }
+
+  private static async handleSearchPrograms(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const wfCtx: WorkforceExecutionContext = {
+      companyId: context.companyId,
+      storeSlug: context.storeSlug,
+      userId: context.userId,
+      userRole: context.userRole,
+      level: AgentWorkforceLevel.STORE,
+      permissionLevel: AgentPermissionLevel.READ,
+    };
+
+    const toolRes = await WorkforceToolRegistry.executeTool("searchSchoolPrograms", entities, wfCtx);
+    return {
+      success: toolRes.success,
+      summary: toolRes.summary || toolRes.summaryForAgent || toolRes.error || "Academic programs.",
+      data: toolRes.data,
+      error: toolRes.error,
+    };
+  }
+
+  private static async handleSearchClinicServices(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const wfCtx: WorkforceExecutionContext = {
+      companyId: context.companyId,
+      storeSlug: context.storeSlug,
+      userId: context.userId,
+      userRole: context.userRole,
+      level: AgentWorkforceLevel.STORE,
+      permissionLevel: AgentPermissionLevel.READ,
+    };
+
+    const toolRes = await WorkforceToolRegistry.executeTool("searchClinicServices", entities, wfCtx);
+    return {
+      success: toolRes.success,
+      summary: toolRes.summary || toolRes.summaryForAgent || toolRes.error || "Clinic services.",
+      data: toolRes.data,
+      error: toolRes.error,
+    };
+  }
+
+  private static async handleSearchRealEstate(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const wfCtx: WorkforceExecutionContext = {
+      companyId: context.companyId,
+      storeSlug: context.storeSlug,
+      userId: context.userId,
+      userRole: context.userRole,
+      level: AgentWorkforceLevel.STORE,
+      permissionLevel: AgentPermissionLevel.READ,
+    };
+
+    const toolRes = await WorkforceToolRegistry.executeTool("searchRealEstateProperties", entities, wfCtx);
+    return {
+      success: toolRes.success,
+      summary: toolRes.summary || toolRes.summaryForAgent || toolRes.error || "Real estate property listings.",
+      data: toolRes.data,
+      error: toolRes.error,
+    };
+  }
+
+  private static async handleDelegateToWorkforceAgent(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const wfCtx: WorkforceExecutionContext = {
+      companyId: context.companyId,
+      storeSlug: context.storeSlug,
+      userId: context.userId,
+      userRole: context.userRole,
+      level: AgentWorkforceLevel.STORE,
+      permissionLevel: AgentPermissionLevel.EXECUTE,
+    };
+
+    const toolRes = await WorkforceToolRegistry.executeTool("delegateToAgent", entities, wfCtx);
+    return {
+      success: toolRes.success,
+      summary: toolRes.summary || toolRes.summaryForAgent || toolRes.error || "Task delegated to specialized agent.",
+      data: toolRes.data,
+      delegatedAgent: entities.targetAgent,
+      error: toolRes.error,
+    };
+  }
+
+  private static async handleDiscoverStoreAgents(
+    context: MascotContext,
+  ): Promise<MascotExecutionResult> {
+    const storeAgents = WorkforceAgentRegistry.listAgentsByLevel(AgentWorkforceLevel.STORE);
+
+    let summary = `🤖 **Store AI Workforce Directory (${storeAgents.length} Agents Available)**:\n\n`;
+    summary += storeAgents
+      .map(
+        (a) =>
+          `• **${a.badge || "💼"} ${a.name}** (\`${a.key}\`)\n  _${a.roleDescription || a.name}_\n  Tools: ${(a.allowedTools || []).slice(0, 3).join(", ")}`
+      )
+      .join("\n\n");
+
+    return {
+      success: true,
+      summary,
+      data: {
+        agents: storeAgents.map((a) => ({
+          key: a.key,
+          name: a.name,
+          role: a.roleDescription,
+          badge: a.badge,
+          allowedTools: a.allowedTools,
+        })),
+      },
+      deepLinks: [{ label: "Manage Workforce", href: `/admin/${context.storeSlug}/ai-workforce` }],
+    };
+  }
+
+  private static async handleQueryStoreAlerts(
+    companyId: string,
+    storeSlug: string,
+  ): Promise<MascotExecutionResult> {
+    const alertsRes = await ProactiveIntelligenceService.scanStoreAlerts({
+      companyId,
+      storeSlug,
+    });
+
+    return {
+      success: true,
+      summary: alertsRes.summary,
+      data: { alerts: alertsRes.alerts, criticalCount: alertsRes.criticalCount },
+      deepLinks: [
+        { label: "Operations Hub", href: `/admin/${storeSlug}/mascot` },
+        { label: "Approvals Center", href: `/admin/${storeSlug}/mascot/approvals` },
+      ],
+    };
+  }
+
+  private static async handleCreativeProduction(
+    context: MascotContext,
+    capability: MascotCapability,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const prompt = entities.prompt || entities.description || "commercial product creative";
+    const actionCard: MascotActionCard = {
+      id: `card_creative_${Date.now()}`,
+      capabilityId: capability.id,
+      title: `Creative Production: ${capability.name}`,
+      description: `Prepared creative deliverable for: "${prompt.slice(0, 80)}"`,
+      riskLevel: capability.riskLevel,
+      status: "draft",
+      payload: { prompt, assetType: capability.id },
+    };
+
+    return {
+      success: true,
+      summary: `🎨 I've prepared the creative production concept for **${capability.name}**.\n\n` +
+        `**Creative Brief**: "${prompt}"\n\n` +
+        `👉 You can preview, edit, or launch this in your Creative Studio.`,
+      data: { prompt, capabilityId: capability.id },
+      actionCard,
+      deepLinks: [
+        { label: "Creative Studio", href: `/admin/${context.storeSlug}/marketing` },
+        { label: "Media Library", href: `/admin/${context.storeSlug}/media` },
+      ],
+    };
+  }
+
+  private static async handleCheckBookings(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const wfCtx: WorkforceExecutionContext = {
+      companyId: context.companyId,
+      storeSlug: context.storeSlug,
+      userId: context.userId,
+      userRole: context.userRole,
+      level: AgentWorkforceLevel.STORE,
+      permissionLevel: AgentPermissionLevel.READ,
+    };
+
+    const toolRes = await WorkforceToolRegistry.executeTool("checkAppointmentAvailability", entities, wfCtx);
+    return {
+      success: toolRes.success,
+      summary: toolRes.summary || toolRes.error || "Appointment availability checked.",
+      data: toolRes.data,
+      error: toolRes.error,
+    };
+  }
+
+  private static async handleCreateBooking(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const wfCtx: WorkforceExecutionContext = {
+      companyId: context.companyId,
+      storeSlug: context.storeSlug,
+      userId: context.userId,
+      userRole: context.userRole,
+      level: AgentWorkforceLevel.STORE,
+      permissionLevel: AgentPermissionLevel.EXECUTE,
+    };
+
+    const toolRes = await WorkforceToolRegistry.executeTool("proposeAppointmentBooking", entities, wfCtx);
+    return {
+      success: toolRes.success,
+      summary: toolRes.summary || toolRes.error || "Appointment booking proposed.",
+      data: toolRes.data,
+      error: toolRes.error,
+    };
   }
 
   // =========================================================================

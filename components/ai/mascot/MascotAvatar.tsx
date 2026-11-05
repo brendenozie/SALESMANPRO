@@ -32,23 +32,31 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
   // Color schemes based on character or state
   const isListening = state === "listening";
   const isThinking = state === "thinking";
-  const isProcessing = state === "processing";
+  const isProcessing = state === "processing" || state === "working";
+  const isPlanning = state === "planning";
+  const isDelegating = state === "delegating";
   const isSuccess = state === "success";
   const isApproval = state === "needs_approval";
   const isSpeaking = state === "speaking";
+  const isGreeting = state === "greeting";
+  const isEscalation = state === "escalation";
   const isError = state === "error" || state === "warning";
 
   // Visor / Accent Color based on state
   const visorColor = isError
     ? "#EF4444" // Red
+    : isEscalation
+    ? "#F97316" // Orange
     : isApproval
     ? "#F59E0B" // Amber
     : isSuccess
     ? "#10B981" // Emerald
-    : isListening
+    : isDelegating || isListening
     ? "#8B5CF6" // Violet
-    : isThinking || isProcessing
+    : isThinking || isProcessing || isPlanning
     ? "#06B6D4" // Cyan
+    : isGreeting
+    ? "#34D399" // Mint Green
     : "#3B82F6"; // Electric Blue
 
   return (
@@ -66,23 +74,25 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
         />
       )}
 
-      {/* Thinking Orbiting Particle */}
-      {(isThinking || isProcessing) && (
+      {/* Thinking / Planning / Delegating Orbiting Particle */}
+      {(isThinking || isProcessing || isPlanning || isDelegating) && (
         <motion.div
           animate={{ rotate: 360 }}
-          transition={{ duration: 2.2, repeat: Infinity, ease: "linear" }}
+          transition={{ duration: isPlanning ? 1.5 : isDelegating ? 1.2 : 2.2, repeat: Infinity, ease: "linear" }}
           className="absolute inset-0 rounded-full border-2 border-dashed border-cyan-400/60 pointer-events-none"
         >
-          <div className="w-2.5 h-2.5 bg-cyan-400 rounded-full shadow-[0_0_8px_#22d3ee] -top-1 left-1/2 -translate-x-1/2 absolute" />
+          <div className={`w-2.5 h-2.5 ${isDelegating ? "bg-purple-400 shadow-[0_0_8px_#c084fc]" : "bg-cyan-400 shadow-[0_0_8px_#22d3ee]"} rounded-full -top-1 left-1/2 -translate-x-1/2 absolute`} />
         </motion.div>
       )}
 
       {/* Floating Bobbing Motion */}
       <motion.div
         animate={
-          state === "idle" || isSpeaking
+          isGreeting
+            ? { y: [0, -8, 0], scale: [1, 1.08, 1] }
+            : state === "idle" || isSpeaking
             ? { y: [0, -4, 0] }
-            : isProcessing
+            : isProcessing || isPlanning
             ? { y: [0, -2, 0], scale: [1, 1.03, 1] }
             : {}
         }

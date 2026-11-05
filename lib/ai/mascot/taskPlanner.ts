@@ -53,6 +53,35 @@ export class MascotTaskPlanner {
     }
 
     // 2. Intent matching logic across registered capabilities
+    // --- HIGHER-ORDER INTENT: Workforce Agent Delegation & Coordination ---
+    if (
+      promptLower.includes("delegate to") ||
+      promptLower.includes("coordinate with") ||
+      (promptLower.includes("delegate") && promptLower.includes("agent")) ||
+      (promptLower.includes("ask the") && (promptLower.includes("agent") || promptLower.includes("manager") || promptLower.includes("specialist"))) ||
+      (promptLower.includes("have the") && (promptLower.includes("agent") || promptLower.includes("specialist") || promptLower.includes("analyst")))
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "workforce:delegate_to_agent");
+      let targetAgent = "INVENTORY_MANAGER";
+      if (promptLower.includes("inventory")) targetAgent = "INVENTORY_MANAGER";
+      else if (promptLower.includes("support")) targetAgent = "SUPPORT_AGENT";
+      else if (promptLower.includes("sales")) targetAgent = "SALES_AGENT";
+      else if (promptLower.includes("finance") || promptLower.includes("financial")) targetAgent = "FINANCIAL_ANALYST";
+      else if (promptLower.includes("fulfilment") || promptLower.includes("dispatch")) targetAgent = "ORDER_FULFILMENT_AGENT";
+      else if (promptLower.includes("creative") || promptLower.includes("art")) targetAgent = "ART_DIRECTOR";
+
+      return {
+        intent: "delegate_to_agent",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { targetAgent, taskDescription: userPrompt },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: `Coordinate multi-agent task and delegate to specialized ${targetAgent}.`,
+      };
+    }
+
     // --- INTENT A: Check Inventory / Low Stock ---
     if (
       promptLower.includes("low stock") ||
@@ -498,6 +527,281 @@ export class MascotTaskPlanner {
         requiresApproval: cap.requiresApproval,
         creditCost: cap.creditCost,
         explanation: isReport ? "Generate student academic performance report card." : "Query student roster and academic records.",
+      };
+    }
+
+    // --- INTENT M: Proactive Store Alerts & Exception Scanning ---
+    if (
+      promptLower.includes("alert") ||
+      promptLower.includes("exception") ||
+      promptLower.includes("what should i know") ||
+      promptLower.includes("issues today") ||
+      promptLower.includes("store health")
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "system:query_store_alerts");
+      return {
+        intent: "query_store_alerts",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: {},
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Proactively audit store state for stockouts, order delays, grievances, and pending approvals.",
+      };
+    }
+
+    // --- INTENT N: Commerce Order Draft Creation ---
+    if (
+      promptLower.includes("order draft") ||
+      (promptLower.includes("create") && promptLower.includes("order") && (promptLower.includes("customer") || promptLower.includes("for")))
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "commerce:create_order_draft");
+      let customerName = "Customer";
+      const custMatch = userPrompt.match(/for\s+(?:customer\s+)?([A-Za-z\s]+?)(?:\s+with|\s+at|$)/i);
+      if (custMatch && custMatch[1]) {
+        customerName = custMatch[1].trim();
+      }
+
+      return {
+        intent: "create_order_draft",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: {
+          customerName,
+          customerEmail: "order@customer.com",
+          items: [{ productName: "Requested Item", quantity: 1, unitPrice: 1000 }],
+        },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: `Prepare durable draft customer order for ${customerName}.`,
+      };
+    }
+
+    // --- INTENT O: Track Order Shipment ---
+    if (
+      promptLower.includes("track") ||
+      promptLower.includes("where is") ||
+      promptLower.includes("shipment") ||
+      promptLower.includes("delivery status") ||
+      promptLower.includes("ord-")
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "commerce:track_fulfilment");
+      const ordMatch = userPrompt.match(/ORD-[A-Za-z0-9]+/i) || userPrompt.match(/#?([0-9a-f]{24})/i);
+      const orderId = ordMatch ? ordMatch[0] : "";
+
+      return {
+        intent: "track_fulfilment",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { orderId },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: `Retrieve real-time tracking details for order ${orderId || "specified"}.`,
+      };
+    }
+
+    // --- INTENT P: Register Customer Grievance / Complaint ---
+    if (
+      promptLower.includes("complaint") ||
+      promptLower.includes("grievance") ||
+      promptLower.includes("customer dispute") ||
+      promptLower.includes("dissatisfied")
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "customers:register_complaint");
+      return {
+        intent: "register_complaint",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: {
+          customerName: "Customer Inquirer",
+          issue: userPrompt,
+          priority: promptLower.includes("urgent") ? "HIGH" : "MEDIUM",
+        },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Record an authoritative customer complaint ticket in AIAgentEscalation.",
+      };
+    }
+
+    // --- INTENT Q: Workforce Agent Delegation & Coordination ---
+    if (
+      promptLower.includes("delegate to") ||
+      promptLower.includes("ask the") ||
+      promptLower.includes("have the") ||
+      promptLower.includes("coordinate with")
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "workforce:delegate_to_agent");
+      let targetAgent = "INVENTORY_MANAGER";
+      if (promptLower.includes("inventory")) targetAgent = "INVENTORY_MANAGER";
+      else if (promptLower.includes("support")) targetAgent = "SUPPORT_AGENT";
+      else if (promptLower.includes("sales")) targetAgent = "SALES_AGENT";
+      else if (promptLower.includes("finance") || promptLower.includes("financial")) targetAgent = "FINANCIAL_ANALYST";
+      else if (promptLower.includes("fulfilment") || promptLower.includes("dispatch")) targetAgent = "ORDER_FULFILMENT_AGENT";
+      else if (promptLower.includes("creative") || promptLower.includes("art")) targetAgent = "ART_DIRECTOR";
+
+      return {
+        intent: "delegate_to_agent",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { targetAgent, taskDescription: userPrompt },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: `Coordinate multi-agent task and delegate to specialized ${targetAgent}.`,
+      };
+    }
+
+    // --- INTENT R: Discover Workforce Directory ---
+    if (
+      promptLower.includes("which agents") ||
+      promptLower.includes("store agents") ||
+      promptLower.includes("workforce directory") ||
+      promptLower.includes("show agents") ||
+      promptLower.includes("available agents")
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "workforce:discover_agents");
+      return {
+        intent: "discover_agents",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: {},
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Query active specialized store agents in the AI Workforce catalog.",
+      };
+    }
+
+    // --- INTENT S: Creative Production (Image, Video, Campaign) ---
+    if (promptLower.includes("video") || promptLower.includes("reel") || promptLower.includes("tiktok")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "creative:generate_promotional_video");
+      return {
+        intent: "generate_promotional_video",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: userPrompt },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Compose promotional video concept and storyboard scenes.",
+      };
+    }
+
+    if (promptLower.includes("product photo") || promptLower.includes("product image") || promptLower.includes("graphic")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "creative:generate_product_image");
+      return {
+        intent: "generate_product_image",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: userPrompt },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Generate commercial product photography banner.",
+      };
+    }
+
+    if (promptLower.includes("campaign") && (promptLower.includes("create") || promptLower.includes("marketing") || promptLower.includes("plan"))) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "creative:create_marketing_campaign");
+      return {
+        intent: "create_marketing_campaign",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: userPrompt },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Develop end-to-end promotional marketing campaign.",
+      };
+    }
+
+    // --- INTENT T: Vertical Industry Specifics ---
+    if (promptLower.includes("menu") || promptLower.includes("dish") || promptLower.includes("vegetarian")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "restaurant:search_menu");
+      return {
+        intent: "search_menu",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { query: userPrompt },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Search restaurant menu items and dietary pricing.",
+      };
+    }
+
+    if (promptLower.includes("curriculum") || promptLower.includes("term date") || promptLower.includes("tuition")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "education:search_programs");
+      return {
+        intent: "search_programs",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { query: userPrompt },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Query academic programs, curricula, and fee schedules.",
+      };
+    }
+
+    if (promptLower.includes("clinic") || promptLower.includes("doctor") || promptLower.includes("consultation")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "clinic:search_services");
+      return {
+        intent: "search_services",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { query: userPrompt },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Search clinic services with medical safety fence.",
+      };
+    }
+
+    if (promptLower.includes("property") || promptLower.includes("house") || promptLower.includes("apartment") || promptLower.includes("realty")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "property:search_properties");
+      return {
+        intent: "search_properties",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { query: userPrompt },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Search real estate verified properties and MLS coordinates.",
+      };
+    }
+
+    // --- INTENT U: Bookings & Appointments ---
+    if (promptLower.includes("availability") || promptLower.includes("available slot")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "bookings:check_availability");
+      return {
+        intent: "check_availability",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { date: new Date().toISOString().split("T")[0] },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Check appointment calendar availability.",
+      };
+    }
+
+    if (promptLower.includes("book") || promptLower.includes("schedule appointment")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "bookings:create_booking");
+      return {
+        intent: "create_booking",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { serviceName: "Consultation", customerName: "Customer" },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Propose customer appointment booking.",
       };
     }
 

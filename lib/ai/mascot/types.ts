@@ -7,13 +7,18 @@
 
 export type MascotState =
   | "idle"
+  | "greeting"
   | "listening"
   | "thinking"
+  | "planning"
+  | "working"
+  | "delegating"
   | "processing"
   | "success"
   | "needs_approval"
   | "warning"
   | "error"
+  | "escalation"
   | "speaking"
   | "minimized"
   | "expanded"
@@ -27,6 +32,18 @@ export type MascotActionRiskLevel =
   | "EXTERNAL_COMMUNICATION"
   | "MARKETING"
   | "DESTRUCTIVE";
+
+/**
+ * 7-Level Risk Tier as mandated by the Universal AI Mascot Directive
+ */
+export type MascotRiskTier =
+  | "LEVEL_1_INFO"
+  | "LEVEL_2_READ"
+  | "LEVEL_3_GENERATION"
+  | "LEVEL_4_PREPARATION"
+  | "LEVEL_5_EXECUTION"
+  | "LEVEL_6_EXTERNAL_ACTION"
+  | "LEVEL_7_SENSITIVE_ACTION";
 
 export type MascotActionType = "READ" | "PREPARE" | "EXECUTE";
 
@@ -46,6 +63,12 @@ export type MascotModule =
   | "service"
   | "website"
   | "integrations"
+  | "creative"
+  | "commerce"
+  | "customers"
+  | "bookings"
+  | "workforce"
+  | "reporting"
   | "system";
 
 export interface MascotCapability {
@@ -56,6 +79,7 @@ export interface MascotCapability {
   description: string;
   actionType: MascotActionType;
   riskLevel: MascotActionRiskLevel;
+  riskTier?: MascotRiskTier;
   roles: string[]; // Allowed user roles (e.g. "ADMIN", "MANAGER", "AGENT", "STAFF", "TEACHER", "SUPER_ADMIN")
   storeCategories: string[]; // Supported store categories, ["*"] for all
   requiredPermissions: string[];
@@ -64,6 +88,8 @@ export interface MascotCapability {
   sensitive: boolean;
   suggestedPrompts: string[];
   canonicalEndpoint?: string;
+  delegatedAgentKey?: string; // Binds capability to specialized workforce agent
+  executionHandler?: "CANONICAL_ACTION" | "WORKFORCE_TOOL" | "WORKFORCE_AGENT";
 }
 
 export interface MascotContext {
@@ -147,4 +173,19 @@ export interface MascotExecutionResult {
   requiresApproval?: boolean;
   creditsConsumed?: number;
   error?: string;
+  delegatedAgent?: string;
+}
+
+export interface ProactiveAlert {
+  id: string;
+  category: "INVENTORY" | "ORDERS" | "GRIEVANCE" | "APPROVALS" | "PERFORMANCE" | "SYSTEM";
+  severity: "CRITICAL" | "HIGH" | "MEDIUM" | "INFO";
+  title: string;
+  message: string;
+  observation: string;
+  recommendation: string;
+  actionableCapabilityId?: string;
+  actionPayload?: Record<string, any>;
+  deepLink?: { label: string; href: string };
+  createdAt: string;
 }

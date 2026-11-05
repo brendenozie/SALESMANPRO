@@ -78,10 +78,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       success: true,
       reply: result.summary,
-      state: result.success ? "success" : "error",
+      state: result.requiresApproval
+        ? "needs_approval"
+        : result.delegatedAgent
+        ? "delegating"
+        : result.success
+        ? "success"
+        : "error",
       data: result.data,
       deepLinks: result.deepLinks,
       actionCard: result.actionCard || planned.actionCard,
+      delegatedAgent: result.delegatedAgent,
       suggestedActions,
       creditsConsumed: result.creditsConsumed || planned.creditCost,
       creditBalance: Math.max(0, context.aiCreditBalance - (result.creditsConsumed || planned.creditCost)),

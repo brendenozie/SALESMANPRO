@@ -8,7 +8,7 @@
  * authorized roles, store categories, or server-side tenant boundaries.
  */
 
-import { MascotCapability, MascotModule } from "./types";
+import { MascotCapability, MascotModule, MascotRiskTier } from "./types";
 
 export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
   // =========================================================================
@@ -896,6 +896,362 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     ],
     canonicalEndpoint: "/api/ai/mascot/approvals",
   },
+
+  // =========================================================================
+  // 12. COMMERCE & FULFILMENT
+  // =========================================================================
+  {
+    id: "commerce:create_order_draft",
+    module: "commerce",
+    capability: "create_order_draft",
+    name: "Create Customer Order Draft",
+    description: "Prepare and record an authoritative customer order draft with line items, prices, and stock checks.",
+    actionType: "EXECUTE",
+    riskLevel: "SAFE_WRITE",
+    riskTier: "LEVEL_4_PREPARATION",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "AGENT", "STAFF"],
+    storeCategories: ["*"],
+    requiredPermissions: ["orders:create"],
+    requiresApproval: false,
+    creditCost: 0.8,
+    sensitive: false,
+    delegatedAgentKey: "ORDER_FULFILMENT_AGENT",
+    executionHandler: "WORKFORCE_TOOL",
+    suggestedPrompts: [
+      "Create an order draft for customer John with 2 Nike Shoes",
+      "Draft a new order for 3 items at KES 4,500 each",
+    ],
+    canonicalEndpoint: "/api/orders",
+  },
+  {
+    id: "commerce:track_fulfilment",
+    module: "commerce",
+    capability: "track_fulfilment",
+    name: "Track Order Shipment",
+    description: "Retrieve real-time fulfillment, dispatch, and delivery tracking status for a customer order.",
+    actionType: "READ",
+    riskLevel: "SAFE_READ",
+    riskTier: "LEVEL_2_READ",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "AGENT", "STAFF"],
+    storeCategories: ["*"],
+    requiredPermissions: ["orders:read"],
+    requiresApproval: false,
+    creditCost: 0.2,
+    sensitive: false,
+    delegatedAgentKey: "ORDER_FULFILMENT_AGENT",
+    executionHandler: "WORKFORCE_TOOL",
+    suggestedPrompts: [
+      "Track order shipment for ORD-123456",
+      "Where is customer order #4021 right now?",
+    ],
+    canonicalEndpoint: "/api/orders",
+  },
+
+  // =========================================================================
+  // 13. CUSTOMERS & SUPPORT
+  // =========================================================================
+  {
+    id: "customers:register_complaint",
+    module: "customers",
+    capability: "register_complaint",
+    name: "Register Customer Grievance",
+    description: "Record an authoritative customer complaint ticket in AIAgentEscalation with unique tracking code.",
+    actionType: "EXECUTE",
+    riskLevel: "SAFE_WRITE",
+    riskTier: "LEVEL_5_EXECUTION",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "AGENT", "STAFF"],
+    storeCategories: ["*"],
+    requiredPermissions: ["support:write"],
+    requiresApproval: false,
+    creditCost: 0.5,
+    sensitive: false,
+    delegatedAgentKey: "SUPPORT_AGENT",
+    executionHandler: "WORKFORCE_TOOL",
+    suggestedPrompts: [
+      "Register customer complaint for delayed delivery",
+      "Log customer grievance regarding broken zipper on order",
+    ],
+    canonicalEndpoint: "/api/support",
+  },
+
+  // =========================================================================
+  // 14. VERTICAL INDUSTRY ADAPTATIONS
+  // =========================================================================
+  {
+    id: "restaurant:search_menu",
+    module: "restaurant",
+    capability: "search_menu",
+    name: "Search Restaurant Menu",
+    description: "Search restaurant dishes and menu items by dietary tags, category, and price.",
+    actionType: "READ",
+    riskLevel: "SAFE_READ",
+    riskTier: "LEVEL_2_READ",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "AGENT", "STAFF"],
+    storeCategories: ["restaurant", "food", "cafe", "dining", "bakery"],
+    requiredPermissions: ["restaurant:read"],
+    requiresApproval: false,
+    creditCost: 0.2,
+    sensitive: false,
+    delegatedAgentKey: "RESTAURANT_AGENT",
+    executionHandler: "WORKFORCE_TOOL",
+    suggestedPrompts: [
+      "Show our vegetarian dishes under KES 800",
+      "Search menu for spicy chicken wings",
+    ],
+  },
+  {
+    id: "education:search_programs",
+    module: "education",
+    capability: "search_programs",
+    name: "Search Academic Programs",
+    description: "Query school courses, academic curricula, tuition fees, and admission terms.",
+    actionType: "READ",
+    riskLevel: "SAFE_READ",
+    riskTier: "LEVEL_2_READ",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "TEACHER", "STAFF"],
+    storeCategories: ["school", "education", "academy", "college"],
+    requiredPermissions: ["education:read"],
+    requiresApproval: false,
+    creditCost: 0.2,
+    sensitive: false,
+    delegatedAgentKey: "SCHOOL_AGENT",
+    executionHandler: "WORKFORCE_TOOL",
+    suggestedPrompts: [
+      "What are the term dates and fees for Primary Grade 4?",
+      "Search academic programs in High School STEM",
+    ],
+  },
+  {
+    id: "clinic:search_services",
+    module: "service",
+    capability: "search_services",
+    name: "Search Healthcare & Clinic Services",
+    description: "Search medical specialties, consultation hours, and clinical services. Strictly enforces medical safety rules.",
+    actionType: "READ",
+    riskLevel: "SAFE_READ",
+    riskTier: "LEVEL_2_READ",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "DOCTOR", "NURSE", "STAFF"],
+    storeCategories: ["clinic", "healthcare", "medical", "pharmacy", "wellness"],
+    requiredPermissions: ["clinic:read"],
+    requiresApproval: false,
+    creditCost: 0.2,
+    sensitive: false,
+    delegatedAgentKey: "CLINIC_AGENT",
+    executionHandler: "WORKFORCE_TOOL",
+    suggestedPrompts: [
+      "What specialties and doctor hours are available?",
+      "Check dental consultation fee schedule",
+    ],
+  },
+  {
+    id: "property:search_properties",
+    module: "property",
+    capability: "search_properties",
+    name: "Search Real Estate Properties",
+    description: "Search verified properties, MLS coordinates, asking prices, and listing statuses.",
+    actionType: "READ",
+    riskLevel: "SAFE_READ",
+    riskTier: "LEVEL_2_READ",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "AGENT", "STAFF"],
+    storeCategories: ["property", "real estate", "realty", "housing"],
+    requiredPermissions: ["property:read"],
+    requiresApproval: false,
+    creditCost: 0.3,
+    sensitive: false,
+    delegatedAgentKey: "REAL_ESTATE_AGENT",
+    executionHandler: "WORKFORCE_TOOL",
+    suggestedPrompts: [
+      "Find 3-bedroom houses for sale under KES 15,000,000",
+      "Search residential rental apartments in Nairobi",
+    ],
+  },
+
+  // =========================================================================
+  // 15. WORKFORCE & AGENT COORDINATION
+  // =========================================================================
+  {
+    id: "workforce:delegate_to_agent",
+    module: "workforce",
+    capability: "delegate_to_agent",
+    name: "Delegate to Specialized Agent",
+    description: "Coordinate a store task by delegating to a specialized workforce employee with loop protection.",
+    actionType: "EXECUTE",
+    riskLevel: "SAFE_WRITE",
+    riskTier: "LEVEL_5_EXECUTION",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER"],
+    storeCategories: ["*"],
+    requiredPermissions: ["workforce:delegate"],
+    requiresApproval: false,
+    creditCost: 1.0,
+    sensitive: false,
+    executionHandler: "WORKFORCE_AGENT",
+    suggestedPrompts: [
+      "Ask the inventory agent to audit warehouse stock",
+      "Have the support agent draft an escalation response",
+      "Delegate to the financial analyst to summarize today's margins",
+    ],
+  },
+  {
+    id: "workforce:discover_agents",
+    module: "workforce",
+    capability: "discover_agents",
+    name: "Discover Store AI Agents",
+    description: "List all active, specialized AI agents available for this store and their responsibilities.",
+    actionType: "READ",
+    riskLevel: "SAFE_READ",
+    riskTier: "LEVEL_1_INFO",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "AGENT", "STAFF"],
+    storeCategories: ["*"],
+    requiredPermissions: ["workforce:read"],
+    requiresApproval: false,
+    creditCost: 0.1,
+    sensitive: false,
+    executionHandler: "CANONICAL_ACTION",
+    suggestedPrompts: [
+      "Which specialized agents are available in our store?",
+      "Show store workforce directory",
+    ],
+  },
+
+  // =========================================================================
+  // 16. CREATIVE PRODUCTION & STUDIO
+  // =========================================================================
+  {
+    id: "creative:generate_product_image",
+    module: "creative",
+    capability: "generate_product_image",
+    name: "Generate Product Photography",
+    description: "Generate commercial product photography, studio hero banners, or promotional graphics.",
+    actionType: "EXECUTE",
+    riskLevel: "SAFE_WRITE",
+    riskTier: "LEVEL_3_GENERATION",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER"],
+    storeCategories: ["*"],
+    requiredPermissions: ["creative:generate"],
+    requiresApproval: false,
+    creditCost: 3.0,
+    sensitive: false,
+    delegatedAgentKey: "ART_DIRECTOR",
+    suggestedPrompts: [
+      "Generate clean white-backdrop product photo for our leather bag",
+      "Create an Instagram banner for summer fashion sale",
+    ],
+  },
+  {
+    id: "creative:generate_promotional_video",
+    module: "creative",
+    capability: "generate_promotional_video",
+    name: "Generate Promotional Video",
+    description: "Compose storyboard, scene directions, and platform-ready promotional reel for products.",
+    actionType: "EXECUTE",
+    riskLevel: "SAFE_WRITE",
+    riskTier: "LEVEL_3_GENERATION",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER"],
+    storeCategories: ["*"],
+    requiredPermissions: ["creative:generate"],
+    requiresApproval: false,
+    creditCost: 5.0,
+    sensitive: false,
+    delegatedAgentKey: "VIDEO_PRODUCER",
+    suggestedPrompts: [
+      "Generate a 15-second promotional TikTok video concept for new sneaker",
+      "Create product showcase video script and scenes",
+    ],
+  },
+  {
+    id: "creative:create_marketing_campaign",
+    module: "creative",
+    capability: "create_marketing_campaign",
+    name: "Create Marketing Campaign",
+    description: "Develop an end-to-end promotional campaign with objectives, messaging, and asset plans.",
+    actionType: "EXECUTE",
+    riskLevel: "SAFE_WRITE",
+    riskTier: "LEVEL_3_GENERATION",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER"],
+    storeCategories: ["*"],
+    requiredPermissions: ["creative:generate"],
+    requiresApproval: false,
+    creditCost: 2.0,
+    sensitive: false,
+    delegatedAgentKey: "CAMPAIGN_STRATEGIST",
+    suggestedPrompts: [
+      "Create a weekend flash sale marketing campaign for slow-moving products",
+      "Plan product launch campaign with email and social distribution",
+    ],
+  },
+
+  // =========================================================================
+  // 17. BOOKINGS & APPOINTMENTS
+  // =========================================================================
+  {
+    id: "bookings:check_availability",
+    module: "bookings",
+    capability: "check_availability",
+    name: "Check Booking Availability",
+    description: "Check practitioner, service, or staff calendar slots and available appointment times.",
+    actionType: "READ",
+    riskLevel: "SAFE_READ",
+    riskTier: "LEVEL_2_READ",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "AGENT", "STAFF"],
+    storeCategories: ["service", "clinic", "property", "restaurant", "consulting"],
+    requiredPermissions: ["bookings:read"],
+    requiresApproval: false,
+    creditCost: 0.2,
+    sensitive: false,
+    delegatedAgentKey: "APPOINTMENT_COORDINATOR",
+    executionHandler: "WORKFORCE_TOOL",
+    suggestedPrompts: [
+      "Check available appointment slots for tomorrow afternoon",
+      "When is the next open viewing time for this property?",
+    ],
+  },
+  {
+    id: "bookings:create_booking",
+    module: "bookings",
+    capability: "create_booking",
+    name: "Create Appointment Booking",
+    description: "Propose and record a service appointment or viewing slot for a customer.",
+    actionType: "EXECUTE",
+    riskLevel: "SAFE_WRITE",
+    riskTier: "LEVEL_4_PREPARATION",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "AGENT", "STAFF"],
+    storeCategories: ["service", "clinic", "property", "restaurant", "consulting"],
+    requiredPermissions: ["bookings:create"],
+    requiresApproval: false,
+    creditCost: 0.8,
+    sensitive: false,
+    delegatedAgentKey: "APPOINTMENT_COORDINATOR",
+    executionHandler: "WORKFORCE_TOOL",
+    suggestedPrompts: [
+      "Book a dental consultation for patient Sarah at 3:00 PM on Friday",
+      "Schedule a property viewing for customer on Saturday",
+    ],
+  },
+
+  // =========================================================================
+  // 18. PROACTIVE STORE INTELLIGENCE
+  // =========================================================================
+  {
+    id: "system:query_store_alerts",
+    module: "system",
+    capability: "query_store_alerts",
+    name: "Query Proactive Store Alerts",
+    description: "Proactively inspect store state for low stock, unfulfilled orders, grievances, and pending approvals.",
+    actionType: "READ",
+    riskLevel: "SAFE_READ",
+    riskTier: "LEVEL_1_INFO",
+    roles: ["ADMIN", "SUPER_ADMIN", "MANAGER", "AGENT", "STAFF"],
+    storeCategories: ["*"],
+    requiredPermissions: ["system:read"],
+    requiresApproval: false,
+    creditCost: 0.1,
+    sensitive: false,
+    executionHandler: "CANONICAL_ACTION",
+    suggestedPrompts: [
+      "What operational alerts or issues should I know about today?",
+      "Check pending store exceptions and low stock",
+    ],
+  },
 ];
 
 export class MascotCapabilityRegistry {
@@ -971,5 +1327,29 @@ export class MascotCapabilityRegistry {
 
       return true;
     });
+  }
+
+  /**
+   * Resolves authoritative 7-Level Risk Tier as defined in Milestone 11.
+   */
+  public static getRiskTier(cap: MascotCapability): MascotRiskTier {
+    if (cap.riskTier) return cap.riskTier;
+    switch (cap.riskLevel) {
+      case "SAFE_READ":
+        return "LEVEL_2_READ";
+      case "SAFE_WRITE":
+        return cap.actionType === "PREPARE" ? "LEVEL_4_PREPARATION" : "LEVEL_5_EXECUTION";
+      case "SENSITIVE_WRITE":
+        return "LEVEL_5_EXECUTION";
+      case "MARKETING":
+        return "LEVEL_3_GENERATION";
+      case "EXTERNAL_COMMUNICATION":
+        return "LEVEL_6_EXTERNAL_ACTION";
+      case "FINANCIAL":
+      case "DESTRUCTIVE":
+        return "LEVEL_7_SENSITIVE_ACTION";
+      default:
+        return "LEVEL_1_INFO";
+    }
   }
 }

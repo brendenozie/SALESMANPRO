@@ -1720,10 +1720,10 @@ WorkforceToolRegistry.registerTool({
         paymentOption: "AT SHOP",
         items: {
           create: orderItemsPayload.map((it) => ({
-            productId: it.productId,
+            product: { connect: { id: it.productId } },
             quantity: it.quantity,
             price: it.price,
-            productName: it.productName,
+            totalPrice: it.price * it.quantity,
           })),
         },
       },
@@ -1818,18 +1818,23 @@ WorkforceToolRegistry.registerTool({
       customerName: string;
       customerContact?: string;
       orderReference?: string;
-      issueDescription: string;
-      urgency: string;
+      issueDescription?: string;
+      issue?: string;
+      urgency?: string;
+      priority?: string;
     };
+
+    const urgencyLevel = args.urgency || args.priority || "MEDIUM";
+    const description = (args.issueDescription || args.issue || "Customer service issue").slice(0, 120);
 
     const escalation = await prisma.aIAgentEscalation.create({
       data: {
         company: { connect: { id: context.companyId } },
         ...( (context as any).agentId ? { agent: { connect: { id: (context as any).agentId } } } : {} ),
-        reason: `Customer Grievance (${args.urgency}): ${args.issueDescription.slice(0, 120)}`,
+        reason: `Customer Grievance (${urgencyLevel}): ${description}`,
         customerPhone: args.customerContact || null,
         status: "OPEN",
-        priority: args.urgency,
+        priority: urgencyLevel,
       },
     });
 
@@ -1840,10 +1845,10 @@ WorkforceToolRegistry.registerTool({
       data: {
         ticketId: escalation.id,
         ticketNumber,
-        urgency: args.urgency,
+        urgency: urgencyLevel,
         status: "OPEN",
       },
-      summaryForAgent: `Customer complaint logged authoritatively under Ticket #${ticketNumber} (Urgency: ${args.urgency}). Store management has been notified. Inform the customer their issue is officially recorded and being prioritized.`,
+      summaryForAgent: `Customer complaint logged authoritatively under Ticket #${ticketNumber} (Urgency: ${urgencyLevel}). Store management has been notified. Inform the customer their issue is officially recorded and being prioritized.`,
     };
   },
 });

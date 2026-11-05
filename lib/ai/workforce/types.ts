@@ -98,6 +98,7 @@ export interface WorkforceExecutionContext {
   level: AgentWorkforceLevel;
   companyId?: string;       // Required for STORE level; optional for PLATFORM / MARKETPLACE
   companyName?: string;
+  storeSlug?: string;
   userId?: string;
   userRole?: string;
   userEmail?: string;
@@ -123,6 +124,7 @@ export interface WorkforceToolResult {
     proposedAction: Record<string, unknown>;
   };
   summaryForAgent?: string;
+  summary?: string;
 }
 
 export interface WorkforceTool {

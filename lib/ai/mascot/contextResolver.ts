@@ -216,11 +216,17 @@ export class MascotContextResolver {
       "staff",
       "website",
       "integrations",
+      "commerce",
+      "customers",
+      "workforce",
+      "creative",
+      "bookings",
+      "reporting",
       "system",
     ];
 
     if (c.includes("school") || c.includes("tutor") || c.includes("education") || c.includes("student")) {
-      return ["education", "finance", "messaging", "staff", "website", "system"];
+      return ["education", "finance", "messaging", "staff", "website", "workforce", "creative", "system"];
     }
 
     if (c.includes("restaurant") || c.includes("food") || c.includes("cake")) {
@@ -228,11 +234,11 @@ export class MascotContextResolver {
     }
 
     if (c.includes("property") || c.includes("real estate")) {
-      return ["property", "finance", "messaging", "marketing", "staff", "website", "system"];
+      return ["property", "finance", "messaging", "marketing", "staff", "website", "workforce", "creative", "bookings", "system"];
     }
 
     if (c.includes("service") || c.includes("booking") || c.includes("appointment")) {
-      return ["service", "finance", "messaging", "marketing", "staff", "website", "system"];
+      return ["service", "finance", "messaging", "marketing", "staff", "website", "workforce", "creative", "bookings", "system"];
     }
 
     // Default retail/e-commerce
