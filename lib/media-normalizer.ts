@@ -103,7 +103,7 @@ export function generateResponsiveVariants(rawUrl: string): MediaVariantUrls {
 }
 
 /**
- * Generates adaptive video delivery variants for supported CDNs (Cloudinary).
+ * Generates adaptive video delivery variants for supported CDNs (Cloudinary, CloudFront/S3).
  * Provides 480p low-bandwidth for 3G/Data Saver, 720p for standard 4G, and auto-generated poster.
  */
 export function generateVideoVariants(rawUrl: string): VideoVariantUrls {
@@ -118,7 +118,7 @@ export function generateVideoVariants(rawUrl: string): VideoVariantUrls {
 
   const clean = rawUrl.trim();
 
-  // Cloudinary video adaptive delivery
+  // 1. Cloudinary video adaptive delivery
   if (clean.includes("res.cloudinary.com") && clean.includes("/video/upload/")) {
     const uploadIndex = clean.indexOf("/video/upload/") + "/video/upload/".length;
     const prefix = clean.substring(0, uploadIndex);
@@ -135,11 +135,23 @@ export function generateVideoVariants(rawUrl: string): VideoVariantUrls {
     }
   }
 
+  // 2. CloudFront / S3 video delivery: ensure https protocol
+  let normalizedUrl = clean;
+  if (!normalizedUrl.startsWith("http://") && !normalizedUrl.startsWith("https://") && !normalizedUrl.startsWith("/")) {
+    normalizedUrl = `https://${normalizedUrl}`;
+  }
+
+  // Derive poster frame from matching image path if available
+  let autoPoster = "";
+  if (normalizedUrl.endsWith(".mp4") || normalizedUrl.endsWith(".webm") || normalizedUrl.endsWith(".m4v")) {
+    autoPoster = normalizedUrl.replace(/\.(mp4|webm|m4v)$/i, ".jpg");
+  }
+
   return {
-    low: clean,
-    feed: clean,
-    full: clean,
-    poster: "",
+    low: normalizedUrl,
+    feed: normalizedUrl,
+    full: normalizedUrl,
+    poster: autoPoster,
   };
 }
 

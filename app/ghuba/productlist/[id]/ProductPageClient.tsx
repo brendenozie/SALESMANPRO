@@ -47,6 +47,7 @@ import { UserIcon } from "@heroicons/react/24/outline";
 import { useStateContext } from "@/contexts/ContextProvider";
 import { MarketListingForm } from "@/types/typings";
 import GhubaProductCard from "@/components/site/layouts/GhubaLayout/body/components/GhubaProductCard";
+import { UnifiedReelPlayer } from "@/components/media/UnifiedReelPlayer";
 
 const ProductCommentsSection = dynamic(
   () => import("@/components/ghuba/comments/ProductCommentsSection"),
@@ -808,14 +809,15 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
               className="relative w-full h-full max-w-6xl flex items-center justify-center"
             >
               {gallery[currentImageIndex]?.type === "VIDEO" ? (
-                <div className="relative w-full h-full max-h-[85vh] flex items-center justify-center">
-                  <video
+                <div className="relative w-full h-full max-h-[85vh] flex items-center justify-center rounded-2xl overflow-hidden shadow-2xl">
+                  <UnifiedReelPlayer
                     src={gallery[currentImageIndex].url}
                     poster={gallery[currentImageIndex].posterUrl}
-                    controls
-                    autoPlay
-                    playsInline
-                    className="max-h-[85vh] max-w-full rounded-2xl shadow-2xl object-contain"
+                    isActive={true}
+                    isAdjacent={true}
+                    isMuted={false}
+                    loop={true}
+                    objectFit="contain"
                   />
                 </div>
               ) : (

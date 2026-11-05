@@ -58,6 +58,7 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
   const activeIndexRef = useRef<number>(0);
   const prefetchedUrlsRef = useRef<Set<string>>(new Set());
   const scrollRafRef = useRef<number | null>(null);
+  const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isRestoredFromSessionRef = useRef<boolean>(false);
 
   // 1. Initialize Data Saver preference and check network capability
@@ -300,33 +301,51 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
     }
   }, [activeIndex, items.length, hasMore, isLoadingMore, cursor, selectedType, fetchFeed]);
 
-  // 5. High-Performance Scroll Coordination:
-  // Decouples scroll event from heavy React re-renders using RAF and IntersectionObserver
+  // 5. High-Performance Snap Scroll Coordination:
+  // Decouples scroll gestures from premature video pauses.
+  // Updates active reel when snap scrolling settles to maintain audio & playback continuity.
+  const updateActiveSlide = useCallback(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const height = container.clientHeight;
+    if (height > 0) {
+      const computedIndex = Math.round(container.scrollTop / height);
+      if (
+        computedIndex >= 0 &&
+        computedIndex < items.length &&
+        computedIndex !== activeIndexRef.current
+      ) {
+        activeIndexRef.current = computedIndex;
+        setActiveIndex(computedIndex);
+      }
+    }
+  }, [items.length]);
+
   const handleContainerScroll = useCallback(() => {
     if (showGestureHint) setShowGestureHint(false);
 
-    if (scrollRafRef.current) return;
+    if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+    scrollTimeoutRef.current = setTimeout(updateActiveSlide, 65);
+  }, [showGestureHint, updateActiveSlide]);
 
-    scrollRafRef.current = requestAnimationFrame(() => {
-      scrollRafRef.current = null;
-      const container = containerRef.current;
-      if (!container) return;
-      const height = container.clientHeight;
-      if (height > 0) {
-        const computedIndex = Math.round(container.scrollTop / height);
-        if (
-          computedIndex >= 0 &&
-          computedIndex < items.length &&
-          computedIndex !== activeIndexRef.current
-        ) {
-          activeIndexRef.current = computedIndex;
-          setActiveIndex(computedIndex);
-        }
-      }
-    });
-  }, [items.length, showGestureHint]);
+  // Native scrollend listener for browser hardware snap settling
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
 
-  // Viewport IntersectionObserver — increments without tearing down all observers
+    const handleScrollEnd = () => {
+      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+      updateActiveSlide();
+    };
+
+    container.addEventListener("scrollend", handleScrollEnd);
+    return () => {
+      container.removeEventListener("scrollend", handleScrollEnd);
+      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+    };
+  }, [updateActiveSlide]);
+
+  // Viewport IntersectionObserver — threshold 0.70 ensures reel is dominantly visible
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -346,7 +365,7 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
         },
         {
           root: container,
-          threshold: 0.5,
+          threshold: 0.7,
         }
       );
     }
@@ -595,7 +614,7 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
                     <GhubaFeedItem
                       item={item}
                       isActive={idx === activeIndex}
-                      isAdjacent={Math.abs(idx - activeIndex) === 1}
+                      isAdjacent={Math.abs(idx - activeIndex) === 1 || idx === activeIndex + 2}
                       isMuted={isMuted}
                       isDataSaver={isDataSaver}
                       onToggleSound={handleToggleSound}

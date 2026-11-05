@@ -8,7 +8,7 @@
 
 import { GhubaFeedItem } from "./ghuba-feed-service";
 
-export const GHUBA_MEDIA_CACHE_NAME = "ghuba-reels-media-v1";
+export const GHUBA_MEDIA_CACHE_NAME = "ghuba-reels-media-v2";
 const MAX_CACHED_VIDEO_CLIPS = 5;
 
 // In-memory set of URLs currently in flight or cached
@@ -94,7 +94,7 @@ export async function cacheTrendingVideoClips(
           credentials: "omit",
         });
 
-        if (response.ok && (response.status === 200 || response.status === 206)) {
+        if (response.ok && response.status === 200) {
           await cache.put(url, response.clone());
           cachedUrlsSet.add(url);
           successfullyCached.push(url);

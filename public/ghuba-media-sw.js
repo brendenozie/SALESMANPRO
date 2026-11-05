@@ -1,71 +1,80 @@
 /**
  * public/ghuba-media-sw.js
  *
- * High-performance Media Cache Service Worker for Ghuba Reels.
- * Intercepts media requests (videos and high-res posters) and serves them from CacheStorage.
- * Supports HTTP 206 Partial Content (range requests) for seamless video scrubbing.
+ * High-performance Media Cache Service Worker for Ghuba Reels & Short-Form Video.
+ * Intercepts media requests, leverages CloudFront CDN edge streaming,
+ * supports HTTP 206 Partial Content (range requests) without memory exhaustion,
+ * and maintains resilient fallbacks.
  */
 
-const CACHE_NAME = "ghuba-reels-media-v1";
+const CACHE_NAME = "ghuba-reels-media-v2";
 
-self.addEventListener("install", (event) => {
+self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.map((key) => {
+            if (key !== CACHE_NAME) {
+              return caches.delete(key);
+            }
+          })
+        )
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
-// Helper: Handle range requests from CacheStorage for smooth video seeking/scrubbing
+// Helper: Handle range requests from CacheStorage safely
 async function handleRangeRequest(request, cachedResponse) {
   const rangeHeader = request.headers.get("Range");
   if (!rangeHeader) {
     return cachedResponse;
   }
 
-  const arrayBuffer = await cachedResponse.arrayBuffer();
-  const bytesMatch = rangeHeader.match(/bytes=(\d+)-(\d+)?/);
-  if (!bytesMatch) {
-    return cachedResponse;
-  }
+  try {
+    const arrayBuffer = await cachedResponse.arrayBuffer();
+    const bytesMatch = rangeHeader.match(/bytes=(\d+)-(\d+)?/);
+    if (!bytesMatch) {
+      return cachedResponse;
+    }
 
-  const start = parseInt(bytesMatch[1], 10);
-  const end = bytesMatch[2] ? parseInt(bytesMatch[2], 10) : arrayBuffer.byteLength - 1;
+    const start = parseInt(bytesMatch[1], 10);
+    const end = bytesMatch[2] ? parseInt(bytesMatch[2], 10) : arrayBuffer.byteLength - 1;
 
-  if (start >= arrayBuffer.byteLength || end >= arrayBuffer.byteLength) {
-    return new Response(null, {
-      status: 416,
-      statusText: "Range Not Satisfiable",
+    if (start >= arrayBuffer.byteLength || end >= arrayBuffer.byteLength) {
+      return new Response(null, {
+        status: 416,
+        statusText: "Range Not Satisfiable",
+        headers: {
+          "Content-Range": `bytes */${arrayBuffer.byteLength}`,
+        },
+      });
+    }
+
+    const slicedBuffer = arrayBuffer.slice(start, end + 1);
+    const contentType = cachedResponse.headers.get("Content-Type") || "video/mp4";
+
+    return new Response(slicedBuffer, {
+      status: 206,
+      statusText: "Partial Content",
       headers: {
-        "Content-Range": `bytes */${arrayBuffer.byteLength}`,
+        "Content-Range": `bytes ${start}-${end}/${arrayBuffer.byteLength}`,
+        "Accept-Ranges": "bytes",
+        "Content-Length": String(slicedBuffer.byteLength),
+        "Content-Type": contentType,
+        "Cache-Control": "public, max-age=31536000, immutable",
       },
     });
+  } catch (err) {
+    // If range processing encounters an issue, fallback directly to network
+    return fetch(request);
   }
-
-  const slicedBuffer = arrayBuffer.slice(start, end + 1);
-  const contentType = cachedResponse.headers.get("Content-Type") || "video/mp4";
-
-  return new Response(slicedBuffer, {
-    status: 206,
-    statusText: "Partial Content",
-    headers: {
-      "Content-Range": `bytes ${start}-${end}/${arrayBuffer.byteLength}`,
-      "Accept-Ranges": "bytes",
-      "Content-Length": String(slicedBuffer.byteLength),
-      "Content-Type": contentType,
-      "Cache-Control": "public, max-age=86400",
-    },
-  });
 }
 
 self.addEventListener("fetch", (event) => {
@@ -75,13 +84,14 @@ self.addEventListener("fetch", (event) => {
   // Intercept video assets or URLs marked for media caching
   const isVideo =
     request.destination === "video" ||
-    /\.(mp4|webm|m4v)(\?.*)?$/i.test(url) ||
+    /\.(mp4|webm|m4v|m3u8|ts)(\?.*)?$/i.test(url) ||
     url.includes("/video/upload/");
 
   if (request.method !== "GET" || !isVideo) {
     return;
   }
 
+  // Range requests from video elements: If not cached, stream directly from CloudFront CDN
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       // 1. Try cache match (ignore range header for cache key matching)
@@ -93,16 +103,15 @@ self.addEventListener("fetch", (event) => {
         return cachedResponse;
       }
 
-      // 2. Fetch from network with fallback
+      // 2. Fetch directly from CloudFront network edge
       try {
         const networkResponse = await fetch(request);
-        if (networkResponse && networkResponse.status === 200) {
-          // Clone full response into cache
-          cache.put(request, networkResponse.clone());
+        // Only cache full 200 responses (browsers throw TypeError if caching 206 partial responses)
+        if (networkResponse && networkResponse.status === 200 && !request.headers.has("Range")) {
+          cache.put(request, networkResponse.clone()).catch(() => {});
         }
         return networkResponse;
       } catch (err) {
-        // Return cached version if network fails
         if (cachedResponse) return cachedResponse;
         throw err;
       }
@@ -122,7 +131,7 @@ self.addEventListener("message", (event) => {
           const match = await cache.match(url);
           if (!match) {
             const resp = await fetch(url, { mode: "cors", credentials: "omit" });
-            if (resp.ok) {
+            if (resp.ok && resp.status === 200) {
               await cache.put(url, resp);
             }
           }

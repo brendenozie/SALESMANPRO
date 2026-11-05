@@ -260,7 +260,8 @@ export async function transcodeVideoToHLS(
     console.log(`[TRANSCODER] Uploading HLS artifacts to S3: ${s3Prefix}`);
     await uploadDirectoryToS3(outputDir, s3Prefix, bucket);
 
-    const baseCdnUrl = process.env.NEXT_PUBLIC_CDN_URL || `https://${bucket}.s3.amazonaws.com`;
+    const rawCdn = process.env.NEXT_PUBLIC_CDN_URL || `${bucket}.s3.amazonaws.com`;
+    const baseCdnUrl = rawCdn.startsWith("http://") || rawCdn.startsWith("https://") ? rawCdn : `https://${rawCdn}`;
     const masterPlaylistUrl = `${baseCdnUrl}/${s3Prefix}/master.m3u8`;
     const posterUrl = fs.existsSync(thumbnailPath) ? `${baseCdnUrl}/${s3Prefix}/poster.jpg` : undefined;
 

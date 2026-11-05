@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PlayIcon, ClockIcon, BoltIcon, TrophyIcon, XMarkIcon } from '@heroicons/react/24/solid';
+import { UnifiedReelPlayer } from "@/components/media/UnifiedReelPlayer";
 
 export function WorkoutVideoPreview() {
   const [isOpen, setIsOpen] = useState(false);
@@ -65,10 +66,16 @@ export function WorkoutVideoPreview() {
             <button onClick={() => setIsOpen(false)} className="absolute top-10 right-10 text-white">
               <XMarkIcon className="w-10 h-10" />
             </button>
-            <div className="w-full max-w-6xl aspect-video bg-zinc-900 rounded-3xl overflow-hidden shadow-2xl">
-              <div className="w-full h-full flex items-center justify-center text-zinc-700 font-black text-2xl uppercase tracking-[0.5em]">
-                Video Stream Loading...
-              </div>
+            <div className="w-full max-w-6xl aspect-video bg-zinc-900 rounded-3xl overflow-hidden shadow-2xl relative">
+              <UnifiedReelPlayer
+                src="https://dozi4r4ug9739.cloudfront.net/videos/1761653387768-original-c78aa3df3bf0f1c0a0af12ea2efcff03.mp4"
+                poster="https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1600"
+                isActive={isOpen}
+                isAdjacent={true}
+                isMuted={false}
+                loop={true}
+                objectFit="contain"
+              />
             </div>
           </motion.div>
         )}

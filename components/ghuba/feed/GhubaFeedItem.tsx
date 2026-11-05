@@ -8,6 +8,7 @@ import { GhubaFeedItem as GhubaFeedItemType } from "@/lib/ghuba-feed-service";
 import { GhubaFeedActions } from "./GhubaFeedActions";
 import { GhubaFeedCommerceBar } from "./GhubaFeedCommerceBar";
 import { DecodedFeedImage } from "./DecodedFeedImage";
+import { UnifiedReelPlayer } from "@/components/media/UnifiedReelPlayer";
 
 export interface GhubaFeedItemProps {
   item: GhubaFeedItemType;
@@ -36,7 +37,6 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
   onOpenQuickBuy,
   onUpdateEngagement,
 }) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
   const galleryContainerRef = useRef<HTMLDivElement>(null);
   const touchStartX = useRef<number>(0);
   const touchStartY = useRef<number>(0);
@@ -46,9 +46,6 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
 
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [showPlayIcon, setShowPlayIcon] = useState<boolean>(false);
-  const [videoError, setVideoError] = useState<boolean>(false);
-  const [hasRenderedFirstFrame, setHasRenderedFirstFrame] = useState<boolean>(false);
-  const [isBuffering, setIsBuffering] = useState<boolean>(false);
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
   const [showHeartBurst, setShowHeartBurst] = useState<boolean>(false);
   const [heartBurstPos, setHeartBurstPos] = useState({ x: 0, y: 0 });
@@ -63,14 +60,12 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
     ? videoDetails.variants.low
     : videoDetails?.variants?.feed || rawVideoSrc;
 
-  const hasVideo = item.media.primaryType === "VIDEO" && Boolean(videoSrc) && !videoError;
+  const hasVideo = item.media.primaryType === "VIDEO" && Boolean(videoSrc);
   const isGallery = !hasVideo && item.media.images.length > 1;
 
   // Reset slide state when leaving active viewport
   useEffect(() => {
     if (!isActive) {
-      setHasRenderedFirstFrame(false);
-      setIsBuffering(false);
       setActiveImageIndex(0);
     }
   }, [isActive]);
@@ -122,70 +117,6 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
     }
   }, [item.media.images.length]);
 
-  // Video lifecycle: Active plays, Adjacent stays warm & paused (no re-download on scroll back),
-  // Distant unloads to free GPU memory and decoder sessions.
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video || !hasVideo) return;
-
-    if (isActive) {
-      if (isDataSaver) {
-        // In Data Saver mode, do not auto-play to conserve mobile data
-        setIsPlaying(false);
-        return;
-      }
-
-      if (video.getAttribute("src") !== videoSrc) {
-        video.src = videoSrc;
-      }
-      video.currentTime = 0;
-      const playPromise = video.play();
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => setIsPlaying(true))
-          .catch((err) => {
-            console.warn("[GhubaFeed] Autoplay prevented:", err.message);
-            setIsPlaying(false);
-          });
-      }
-    } else if (isAdjacent) {
-      // Warm buffer: pause video but keep src attached so swiping back doesn't re-download
-      video.pause();
-      setIsPlaying(false);
-    } else {
-      // Cold buffer: unmount source to prevent memory accumulation in long sessions
-      video.pause();
-      setIsPlaying(false);
-      if (video.getAttribute("src")) {
-        video.removeAttribute("src");
-        video.load();
-      }
-    }
-
-    return () => {
-      if (video) {
-        video.pause();
-      }
-    };
-  }, [isActive, isAdjacent, hasVideo, videoSrc, isDataSaver]);
-
-  // Background playback prevention: Immediately pause when tab is minimized or device locked
-  useEffect(() => {
-    const handleVisibilityChange = () => {
-      const video = videoRef.current;
-      if (!video) return;
-      if (document.visibilityState === "hidden") {
-        video.pause();
-        setIsPlaying(false);
-      } else if (isActive && !isDataSaver && !videoError) {
-        video.play().then(() => setIsPlaying(true)).catch(() => {});
-      }
-    };
-
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [isActive, isDataSaver, videoError]);
-
   const flashPlayIndicator = useCallback(() => {
     setShowPlayIcon(true);
     setTimeout(() => setShowPlayIcon(false), 700);
@@ -195,9 +126,9 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
     const rect = e.currentTarget.getBoundingClientRect();
     setHeartBurstPos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
     setShowHeartBurst(true);
-    if (typeof navigator !== "undefined" && navigator.vibrate) {
+    if (typeof navigator !== "undefined" && (navigator as any).vibrate) {
       try {
-        navigator.vibrate([15]);
+        (navigator as any).vibrate([15]);
       } catch {}
     }
     setTimeout(() => setShowHeartBurst(false), 800);
@@ -214,24 +145,8 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
         return;
       }
       lastTapRef.current = now;
-
-      if (hasVideo && videoRef.current) {
-        if (videoRef.current.paused) {
-          if (!videoRef.current.getAttribute("src")) {
-            videoRef.current.src = videoSrc;
-          }
-          videoRef.current.play().then(() => {
-            setIsPlaying(true);
-            flashPlayIndicator();
-          });
-        } else {
-          videoRef.current.pause();
-          setIsPlaying(false);
-          flashPlayIndicator();
-        }
-      }
     },
-    [hasVideo, videoSrc, flashPlayIndicator, triggerHeartBurst]
+    [triggerHeartBurst]
   );
 
   const activeMediaUrl =
@@ -250,88 +165,18 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
       {/* MEDIA LAYER */}
       <div className="absolute inset-0 h-full w-full flex items-center justify-center">
         {hasVideo ? (
-          <div className="relative h-full w-full flex items-center justify-center">
-            {/* Ambient backdrop: blur-xl with contain: paint on active/adjacent, disabled on Data Saver */}
-            {!isDataSaver && (isActive || isAdjacent) && (
-              <div
-                className="absolute inset-0 bg-cover bg-center blur-xl opacity-35 scale-105 pointer-events-none"
-                style={{
-                  backgroundImage: `url(${item.media.thumbnail || item.media.poster})`,
-                  contain: "paint",
-                }}
-              />
-            )}
-            {/* Zero-Layout-Shift Poster Layer: Stays visible until the video has decoded its first frame */}
-            <div
-              className={`absolute inset-0 bg-contain bg-center transition-opacity duration-300 ease-in-out ${
-                isPlaying && hasRenderedFirstFrame ? "opacity-0 pointer-events-none" : "opacity-100 pointer-events-auto"
-              }`}
-              style={{
-                backgroundImage: `url(${item.media.poster || item.media.thumbnail})`,
-                backgroundRepeat: "no-repeat",
-                backgroundPosition: "center",
-              }}
-            />
-            <video
-              ref={videoRef}
-              poster={item.media.poster}
-              playsInline
-              loop
-              muted={isMuted}
-              preload={isActive ? "auto" : isAdjacent ? "metadata" : "none"}
-              onLoadedData={() => setHasRenderedFirstFrame(true)}
-              onTimeUpdate={() => {
-                if (!hasRenderedFirstFrame) setHasRenderedFirstFrame(true);
-              }}
-              onWaiting={() => setIsBuffering(true)}
-              onPlaying={() => {
-                setIsBuffering(false);
-                setIsPlaying(true);
-              }}
-              onError={() => {
-                if (videoRef.current?.getAttribute("src")) {
-                  setVideoError(true);
-                }
-                setIsBuffering(false);
-              }}
-              className="relative z-10 h-full w-full object-contain drop-shadow-2xl"
-            />
-
-            {/* Buffering Indicator on Constrained Mobile Networks */}
-            {isBuffering && isPlaying && (
-              <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none">
-                <div className="flex items-center gap-2 rounded-full bg-black/70 px-4 py-2 border border-white/20 backdrop-blur-md shadow-2xl">
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-amber-400 border-t-transparent" />
-                  <span className="text-xs font-semibold text-white/90">Loading video...</span>
-                </div>
-              </div>
-            )}
-
-            {/* Data Saver Mode: Explicit Play CTA */}
-            {isDataSaver && !isPlaying && (
-              <div className="absolute inset-0 z-20 flex items-center justify-center">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const video = videoRef.current;
-                    if (video) {
-                      if (!video.getAttribute("src")) video.src = videoSrc;
-                      video.play().then(() => {
-                        setIsPlaying(true);
-                        flashPlayIndicator();
-                      });
-                    }
-                  }}
-                  className="flex items-center gap-2 rounded-full bg-black/80 px-5 py-2.5 text-sm font-semibold text-white border border-amber-400/50 shadow-2xl hover:scale-105 active:scale-95 transition-transform"
-                >
-                  <span className="text-amber-400 text-base">⚡</span>
-                  <span>Tap to Watch Video</span>
-                  <span className="text-xs text-white/60">(Data Saver)</span>
-                </button>
-              </div>
-            )}
-          </div>
+          <UnifiedReelPlayer
+            src={videoSrc}
+            poster={item.media.poster || item.media.thumbnail}
+            isActive={isActive}
+            isAdjacent={isAdjacent}
+            isMuted={isMuted}
+            isDataSaver={isDataSaver}
+            loop={true}
+            objectFit="contain"
+            onDoubleTap={triggerHeartBurst}
+            onPlayStateChange={setIsPlaying}
+          />
         ) : isGallery ? (
           <div className="relative h-full w-full overflow-hidden">
             {/* Ambient background for gallery */}
@@ -568,7 +413,7 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
   );
 };
 
-// Strict memoization comparison: Prevents re-rendering 6 inactive buffer slides on every scroll step
+// Strict memoization comparison: Prevents re-rendering inactive buffer slides on every scroll step
 function areFeedItemPropsEqual(prev: GhubaFeedItemProps, next: GhubaFeedItemProps): boolean {
   return (
     prev.item.id === next.item.id &&
