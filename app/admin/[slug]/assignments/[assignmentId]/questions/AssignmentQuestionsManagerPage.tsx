@@ -152,7 +152,7 @@ export async function uploadFiles(
 
   const uploads = files.map(async (file) => {
     const res = await fetch(
-      `${apiBaseUrl}/upload-url?filename=${encodeURIComponent(file.name)}&type=${type}&contentType=${encodeURIComponent(file.type)}`
+      `${apiBaseUrl}/media/upload-session?filename=${encodeURIComponent(file.name)}&type=${type}&contentType=${encodeURIComponent(file.type)}`
     );
 
     if (!res.ok) throw new Error(`Failed to get signed URL`);

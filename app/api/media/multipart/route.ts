@@ -19,7 +19,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { verifyAuth } from "@/lib/verifyAuth";
-import { sanitizeFilename } from "@/app/api/upload-url/route";
+import { sanitizeMediaFilename as sanitizeFilename } from "@/lib/media/centralMediaService";
 import crypto from "crypto";
 
 const s3 = new S3Client({

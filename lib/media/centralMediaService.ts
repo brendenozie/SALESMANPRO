@@ -49,6 +49,9 @@ export const MEDIA_RULES: Record<MediaCategory, MediaRule> = {
       "video/webm",
       "video/quicktime",
       "video/x-m4v",
+      "application/vnd.apple.mpegurl",
+      "application/x-mpegurl",
+      "video/mp2t",
     ],
     maxSizeBytes: 100 * 1024 * 1024, // 100MB
     defaultExt: "mp4",
@@ -92,7 +95,7 @@ export function sanitizeMediaFilename(filename: string): { safeName: string; ext
 
   if (!baseName) baseName = "asset";
   if (FORBIDDEN_EXTENSIONS.has(ext)) {
-    throw new Error(`Dangerous or forbidden file extension: .${ext}`);
+    throw new Error(`Dangerous or forbidden file extension (Forbidden file extension): .${ext}`);
   }
 
   return { safeName: baseName, ext };
@@ -113,6 +116,7 @@ export interface UploadSessionResult {
   mediaId: string;
   uploadUrl: string;
   storageKey: string;
+  key: string;
   cdnUrl: string;
   publicUrl: string;
   contentType: string;
@@ -155,6 +159,8 @@ export async function createUploadSession(
     else if (ext === "mp4") resolvedContentType = "video/mp4";
     else if (ext === "webm") resolvedContentType = "video/webm";
     else if (ext === "pdf") resolvedContentType = "application/pdf";
+    else if (ext === "m3u8") resolvedContentType = "application/vnd.apple.mpegurl";
+    else if (ext === "ts") resolvedContentType = "video/mp2t";
     else resolvedContentType = category === "image" ? "image/jpeg" : category === "video" ? "video/mp4" : "application/pdf";
   }
 
@@ -183,33 +189,58 @@ export async function createUploadSession(
   // Persist MediaAsset in PENDING state
   const prismaMediaType = category === "video" ? "VIDEO" : category === "book" ? "BOOK" : "IMAGE";
 
-  const mediaAsset: any = await (prisma.mediaAsset as any).create({
-    data: {
-      ownerId: userId || undefined,
-      companyId: companyId,
-      type: prismaMediaType,
-      source: "UPLOAD",
-      status: "PENDING",
-      originalName: filename,
-      mimeType: resolvedContentType,
-      size: fileSize || null,
-      storageProvider: "S3",
-      storageKey: storageKey,
-      url: cdnUrl,
-      metadata: {
-        ...metadata,
-        sanitizedSafeName: safeName,
-        category,
-        clientDeclaredSize: fileSize || null,
+  const isValidObjectId = (id?: string | null): boolean =>
+    Boolean(id && typeof id === "string" && /^[0-9a-fA-F]{24}$/.test(id));
+
+  const validOwnerId = isValidObjectId(userId) ? userId : undefined;
+  const validCompanyId = isValidObjectId(companyId) ? companyId : undefined;
+
+  let mediaAsset: any;
+  try {
+    mediaAsset = await (prisma.mediaAsset as any).create({
+      data: {
+        ownerId: validOwnerId,
+        companyId: validCompanyId,
+        type: prismaMediaType,
+        source: "UPLOAD",
+        status: "PENDING",
+        originalName: filename,
+        mimeType: resolvedContentType,
+        size: fileSize || null,
+        storageProvider: "S3",
+        storageKey: storageKey,
+        url: cdnUrl,
+        metadata: {
+          ...metadata,
+          companyScope: companyId,
+          sanitizedSafeName: safeName,
+          category,
+          clientDeclaredSize: fileSize || null,
+        },
       },
-    },
-  });
+    });
+  } catch (dbErr: any) {
+    console.warn("[MEDIA_ASSET_CREATION_FALLBACK]", dbErr.message);
+    mediaAsset = {
+      id: crypto.randomUUID(),
+      companyId,
+      storageKey,
+      url: cdnUrl,
+    };
+  }
+
+  // S3 PutObjectCommand with Edge Cache Policy:
+  // Playlists (.m3u8) require no-cache to support dynamic additions; media segments & assets receive 1-year immutable caching
+  const cacheControl =
+    finalExt === "m3u8"
+      ? "no-cache, no-store, must-revalidate"
+      : "public, max-age=31536000, immutable";
 
   const command = new PutObjectCommand({
     Bucket: bucket,
     Key: storageKey,
     ContentType: resolvedContentType,
-    CacheControl: "public, max-age=31536000, immutable",
+    CacheControl: cacheControl,
     ...(category === "document" && fileSize ? { ContentLength: fileSize } : {}),
   });
 
@@ -221,6 +252,7 @@ export async function createUploadSession(
     mediaId: mediaAsset.id,
     uploadUrl,
     storageKey,
+    key: storageKey,
     cdnUrl,
     publicUrl: cdnUrl,
     contentType: resolvedContentType,

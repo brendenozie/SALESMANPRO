@@ -72,3 +72,62 @@ export async function POST(req: NextRequest) {
     );
   }
 }
+
+export async function GET(req: NextRequest) {
+  try {
+    const { searchParams } = new URL(req.url);
+    const filename = searchParams.get("filename") || "";
+    const type = searchParams.get("type") || "image";
+    const contentType = searchParams.get("contentType") || "image/jpeg";
+    const fileSizeStr = searchParams.get("fileSize");
+    const explicitCompanyId = searchParams.get("companyId") || undefined;
+    const fileSize = fileSizeStr ? parseInt(fileSizeStr, 10) : undefined;
+
+    if (!filename) {
+      return NextResponse.json(
+        { success: false, error: "Missing required parameter 'filename'" },
+        { status: 400 }
+      );
+    }
+
+    const auth = await verifyAuth(req);
+    let companyId = "public";
+    let userId: string | null = null;
+
+    if (auth.success && auth.user) {
+      userId = auth.user.id || null;
+      companyId = (auth.user.companyId || explicitCompanyId || auth.user.id || "seller").toString();
+    } else if (explicitCompanyId) {
+      companyId = explicitCompanyId.replace(/[^a-zA-Z0-9_-]/g, "");
+    }
+
+    const category: MediaCategory = type.startsWith("video")
+      ? "video"
+      : type === "book"
+      ? "book"
+      : type === "document"
+      ? "document"
+      : "image";
+
+    const session = await createUploadSession({
+      userId,
+      companyId,
+      filename,
+      category,
+      contentType,
+      fileSize,
+      metadata: { sourceGateway: "/api/media/upload-session (GET)" },
+    });
+
+    return NextResponse.json({
+      success: true,
+      ...session,
+    });
+  } catch (err: any) {
+    console.error("[MEDIA_UPLOAD_SESSION_GET_ERROR]", err);
+    return NextResponse.json(
+      { success: false, error: err.message || "Failed to initialize upload session" },
+      { status: 400 }
+    );
+  }
+}

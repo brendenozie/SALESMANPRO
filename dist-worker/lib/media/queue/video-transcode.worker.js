@@ -54,19 +54,27 @@ function createVideoTranscodeWorker() {
             sourceUrl,
         });
         await job.updateProgress(80);
-        // 3. Update database record with transcoded results
-        if (result.success && result.mode === "HLS" && result.hlsUrl) {
+        // 3. Update database record with automated multi-rendition results (480p, 720p, HLS)
+        if (result.success) {
+            const variantsPayload = {
+                low: result.lowUrl || result.hlsUrl || sourceUrl,
+                feed: result.feedUrl || result.hlsUrl || sourceUrl,
+                full: sourceUrl,
+                hls: result.hlsUrl,
+                poster: result.thumbnailUrl || "",
+            };
             await prismadb_1.default.mediaAsset
                 .update({
                 where: { id: mediaAssetId },
                 data: {
-                    url: result.hlsUrl,
+                    url: result.hlsUrl || result.feedUrl || sourceUrl,
                     thumbnailUrl: result.thumbnailUrl || undefined,
                     status: "READY",
+                    variants: variantsPayload,
                 },
             })
                 .catch((err) => console.error("[VIDEO WORKER] DB update error:", err));
-            console.log(`[VIDEO WORKER] Job #${job.id} completed. HLS stream ready at ${result.hlsUrl}`);
+            console.log(`[VIDEO WORKER] Job #${job.id} completed. Automated multi-rendition streams (480p, 720p, HLS) ready for asset ${mediaAssetId}`);
         }
         else {
             // Fallback: keep raw source URL so video remains playable

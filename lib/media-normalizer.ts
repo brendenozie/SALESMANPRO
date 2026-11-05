@@ -202,7 +202,7 @@ export function parseDetailedMediaList(
         const variants = generateVideoVariants(clean);
         videos.push({
           url: clean,
-          posterUrl: variants.poster || "",
+          posterUrl: "",
           variants,
           status: "READY",
         });

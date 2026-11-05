@@ -5,7 +5,7 @@
 
 export type UploadMediaType = "image" | "video" | "document";
 
-/** Size ceilings mirrored from app/api/upload-url/route.ts (server is authoritative). */
+/** Size ceilings mirrored from centralMediaService (server is authoritative). */
 export const UPLOAD_LIMITS: Record<UploadMediaType, { maxSizeBytes: number; accept: string[] }> = {
   image: {
     maxSizeBytes: 15 * 1024 * 1024,
@@ -52,7 +52,7 @@ export function validateUploadFile(
 }
 
 async function requestPresignedUrl(file: File, type: UploadMediaType, companyId?: string) {
-  const initRes = await fetch("/api/upload-url", {
+  const initRes = await fetch("/api/media/upload-session", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "include",

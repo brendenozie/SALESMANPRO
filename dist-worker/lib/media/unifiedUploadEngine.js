@@ -98,45 +98,16 @@ async function uploadSingleMedia(file, options = {}) {
             throw new Error("Upload aborted by user.");
         throw new Error(`Failed to contact upload authorization service: ${err.message}`);
     }
-    // Fallback to /api/upload-url if upload-session is not found
-    let uploadUrl;
-    let mediaId;
-    let key;
-    let cdnUrl;
-    let contentType;
-    if (sessionRes.ok) {
-        const sessionData = await sessionRes.json();
-        uploadUrl = sessionData.uploadUrl;
-        mediaId = sessionData.mediaId;
-        key = sessionData.storageKey || sessionData.key;
-        cdnUrl = sessionData.cdnUrl || sessionData.publicUrl;
-        contentType = sessionData.contentType || file.type;
+    if (!sessionRes.ok) {
+        const err = await sessionRes.json().catch(() => ({}));
+        throw new Error(err.error || `Upload authorization failed with status ${sessionRes.status}`);
     }
-    else {
-        // Legacy fallback
-        const legacyRes = await fetch("/api/upload-url", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal,
-            body: JSON.stringify({
-                filename: file.name,
-                type: category,
-                contentType: file.type || "application/octet-stream",
-                fileSize: file.size,
-                companyId,
-            }),
-        });
-        if (!legacyRes.ok) {
-            const err = await legacyRes.json().catch(() => ({}));
-            throw new Error(err.error || `Upload authorization failed with status ${legacyRes.status}`);
-        }
-        const legacyData = await legacyRes.json();
-        uploadUrl = legacyData.uploadUrl;
-        mediaId = legacyData.mediaId || crypto.randomUUID();
-        key = legacyData.key;
-        cdnUrl = legacyData.cdnUrl || legacyData.publicUrl;
-        contentType = legacyData.contentType || file.type;
-    }
+    const sessionData = await sessionRes.json();
+    const uploadUrl = sessionData.uploadUrl;
+    const mediaId = sessionData.mediaId;
+    const key = sessionData.storageKey || sessionData.key;
+    const cdnUrl = sessionData.cdnUrl || sessionData.publicUrl;
+    const contentType = sessionData.contentType || file.type;
     // 3. Direct S3 Upload via XMLHttpRequest for accurate progress
     onProgress?.({ percentage: 10, stage: "uploading", bytesUploaded: 0, totalBytes: file.size });
     await new Promise((resolve, reject) => {

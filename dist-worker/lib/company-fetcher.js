@@ -76,6 +76,7 @@ async function findCompanyFn(cleanIdentifier, strategy) {
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(cleanIdentifier);
     const strippedWww = cleanIdentifier.replace(/^www\./i, "");
     const withWww = `www.${strippedWww}`;
+    const isAutoStoreIntent = cleanIdentifier === "automotive-store" || cleanIdentifier.startsWith("automotive-store.");
     // Single unified database query instead of sequential roundtrips
     const company = await prismadb_1.default.company.findFirst({
         where: {
@@ -87,6 +88,7 @@ async function findCompanyFn(cleanIdentifier, strategy) {
                 { domain: withWww },
                 { domain: `https://${strippedWww}` },
                 { domain: `https://${withWww}` },
+                ...(isAutoStoreIntent ? [{ slug: "automotive" }] : []),
                 ...(isObjectId ? [{ id: cleanIdentifier }] : []),
             ],
         },
@@ -98,6 +100,14 @@ async function findCompanyFn(cleanIdentifier, strategy) {
     const latestSubscription = company.subscriptionCompanies?.[0] || null;
     return {
         ...company,
+        category: isAutoStoreIntent ? "ecommerce" : company.category,
+        variant: isAutoStoreIntent ? "accessories" : company.variant,
+        website: isAutoStoreIntent
+            ? {
+                ...(company.website || {}),
+                templateKey: "ecommerce-accessories@v1",
+            }
+            : company.website,
         subscription: latestSubscription
             ? {
                 isActive: latestSubscription.status === "ACTIVE" ||

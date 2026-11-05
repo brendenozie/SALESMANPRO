@@ -67,7 +67,7 @@ async function uploadFiles(
  */
 async function uploadSingleFile(file: File, type: string) {
   const res = await fetch(
-    `${API_BASE_URL}/upload-url?filename=${encodeURIComponent(file.name)}&type=${type}&contentType=${encodeURIComponent(file.type)}`
+    `${API_BASE_URL}/media/upload-session?filename=${encodeURIComponent(file.name)}&type=${type}&contentType=${encodeURIComponent(file.type)}`
   );
   if (!res.ok) throw new Error("Signed URL failed");
   const { uploadUrl, publicUrl, key } = await res.json();

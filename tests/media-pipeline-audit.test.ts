@@ -13,7 +13,7 @@
 
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { sanitizeFilename } from "../app/api/upload-url/route";
+import { sanitizeMediaFilename as sanitizeFilename } from "../lib/media/centralMediaService";
 import {
   optimizeListingImage,
   generateVideoPosterBuffer,

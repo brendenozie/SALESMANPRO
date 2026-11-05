@@ -132,7 +132,10 @@ function validateSelectedOptions(listing, selectedOptions) {
      * and manipulating the order.
      */
     if (!configuredOptions.length) {
-        throw new errors_1.InvalidOptionError(`The listing "${listing.name}" does not have configurable options.`);
+        for (const selected of selectedOptions) {
+            selected.extraPrice = 0;
+        }
+        return;
     }
     for (const selected of selectedOptions) {
         const category = selected.category.toLowerCase();
@@ -196,16 +199,19 @@ function calculateTierPrice(listing, quantity, defaultUnitPrice) {
     }
     return selectedPrice;
 }
-async function getListings(companyId, items) {
+async function getListings(companyId, items, isMarketplace) {
     const ids = [...new Set(items.map((item) => item.marketplaceListingId))];
+    const validObjectIds = ids.filter((id) => /^[0-9a-fA-F]{24}$/.test(id));
     const listings = await prismadb_1.default.marketplaceListings.findMany({
         where: {
-            id: {
-                in: ids,
-            },
+            OR: [
+                ...(validObjectIds.length > 0 ? [{ id: { in: validObjectIds } }] : []),
+                { productId: { in: ids } },
+            ],
         },
         select: {
             id: true,
+            productId: true,
             companyId: true,
             name: true,
             sellingPrice: true,
@@ -241,7 +247,7 @@ async function getListings(companyId, items) {
         if (!listing) {
             throw new errors_1.ListingNotFoundError(item.marketplaceListingId);
         }
-        if (listing.companyId && listing.companyId !== companyId) {
+        if (!isMarketplace && listing.companyId && listing.companyId !== companyId) {
             throw new errors_1.InvalidCompanyError();
         }
     }
@@ -253,18 +259,26 @@ async function getListings(companyId, items) {
         return listing;
     });
 }
-function validateListingAvailability(listing, quantity, mode) {
-    if (!listing.isAvailable) {
+function validateListingAvailability(listing, quantity, mode, isMarketplace) {
+    if (listing.listingMarketStatus &&
+        listing.listingMarketStatus !== "AVAILABLE" &&
+        listing.listingMarketStatus !== "ACTIVE") {
         throw new errors_1.ListingUnavailableError(listing.id);
     }
-    if (listing.listingMarketStatus !== "AVAILABLE" &&
-        listing.listingMarketStatus !== "ACTIVE") {
+    // If listing availability is toggled off:
+    // For standard stores, this strictly blocks checkout.
+    // For Ghuba Marketplace (isMarketplace: true), allow on-demand sourcing as long as the listing exists.
+    if (!listing.isAvailable && !isMarketplace) {
         throw new errors_1.ListingUnavailableError(listing.id);
     }
     if (mode === "PRODUCT" &&
         listing.quantity >= 0 &&
         quantity > listing.quantity) {
-        throw new errors_1.PricingError(`"${listing.name}" only has ${listing.quantity} units available.`, "INSUFFICIENT_STOCK", 409);
+        if (!isMarketplace) {
+            throw new errors_1.PricingError(`"${listing.name}" only has ${listing.quantity} units available.`, "INSUFFICIENT_STOCK", 409);
+        }
+        // For Ghuba on-demand marketplace sourcing, insufficient store stock does NOT block pricing or checkout.
+        // Ghuba Admin cross-sources or procures the item for the customer.
     }
 }
 async function getCompanyShippingSettings(companyId) {
@@ -346,8 +360,14 @@ async function calculateOrderPricing(request) {
         quantity: normalizeQuantity(item.quantity),
         selectedOptions: normalizeOptions(item.selectedOptions),
     }));
-    const listings = await getListings(request.companyId, normalizedItems);
-    const listingMap = new Map(listings.map((listing) => [listing.id, listing]));
+    const listings = await getListings(request.companyId, normalizedItems, request.isMarketplace);
+    const listingMap = new Map();
+    for (const listing of listings) {
+        listingMap.set(listing.id, listing);
+        if (listing.productId) {
+            listingMap.set(listing.productId, listing);
+        }
+    }
     const shippingSettings = await getCompanyShippingSettings(request.companyId);
     const resultItems = [];
     let subtotal = 0;
@@ -362,7 +382,7 @@ async function calculateOrderPricing(request) {
             throw new errors_1.ListingNotFoundError(item.marketplaceListingId);
         }
         const mode = derivePricingMode(listing);
-        validateListingAvailability(listing, item.quantity, mode);
+        validateListingAvailability(listing, item.quantity, mode, request.isMarketplace);
         validateSelectedOptions(listing, item.selectedOptions ?? []);
         const optionsTotal = calculateOptionsTotal(item.selectedOptions ?? []);
         let baseUnitPrice = calculateBaseUnitPrice(listing, mode);

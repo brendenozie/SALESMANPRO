@@ -62,8 +62,8 @@ export default function MediaUploadGateway({
     file: File,
     itemId: string
   ): Promise<{ url: string; key?: string; blurDataUrl?: string }> => {
-    // 1. Request presigned upload URL
-    const presignRes = await fetch("/api/upload-url", {
+    // 1. Request presigned upload session via Unified Media Engine
+    const presignRes = await fetch("/api/media/upload-session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -80,7 +80,9 @@ export default function MediaUploadGateway({
       throw new Error(err.error || `Upload authorization failed (${presignRes.status})`);
     }
 
-    const { uploadUrl, publicUrl, key } = await presignRes.json();
+    const { uploadUrl, publicUrl, cdnUrl, key, storageKey, mediaId } = await presignRes.json();
+    const finalUrl = cdnUrl || publicUrl;
+    const finalKey = storageKey || key;
 
     // 2. Direct-to-S3 Upload with Progress Tracking
     await new Promise<void>((resolve, reject) => {
@@ -109,30 +111,30 @@ export default function MediaUploadGateway({
       xhr.send(file);
     });
 
-    // 3. Optional Responsive WebP Processing
+    // 3. Storage Verification & Responsive Processing via Unified Media Engine
     let blurDataUrl: string | undefined;
-    if (processResponsiveVariants && mediaType === "image" && key) {
+    if (mediaId) {
       try {
         setItems((prev) =>
           prev.map((it) => (it.id === itemId ? { ...it, status: "processing", progress: 95 } : it))
         );
 
-        const procRes = await fetch("/api/media/process", {
+        const verifyRes = await fetch("/api/media/verify-upload", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ key, companyId }),
+          body: JSON.stringify({ mediaId, companyId }),
         });
 
-        if (procRes.ok) {
-          const procData = await procRes.json();
-          blurDataUrl = procData.variants?.blurDataUrl;
+        if (verifyRes.ok) {
+          const verifyData = await verifyRes.json();
+          blurDataUrl = verifyData.variants?.blurDataUrl || verifyData.media?.metadata?.blurDataUrl;
         }
       } catch (procErr) {
         console.warn("[MEDIA_PROCESS_NOTICE] Proceeding with original upload:", procErr);
       }
     }
 
-    return { url: publicUrl, key, blurDataUrl };
+    return { url: finalUrl, key: finalKey, blurDataUrl };
   };
 
   const handleFiles = useCallback(

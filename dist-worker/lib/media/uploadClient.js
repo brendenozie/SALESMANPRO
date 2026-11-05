@@ -5,7 +5,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.uploadMediaFileWithProgress = exports.uploadMediaFile = exports.validateUploadFile = exports.formatBytes = exports.UPLOAD_LIMITS = void 0;
-/** Size ceilings mirrored from app/api/upload-url/route.ts (server is authoritative). */
+/** Size ceilings mirrored from centralMediaService (server is authoritative). */
 exports.UPLOAD_LIMITS = {
     image: {
         maxSizeBytes: 15 * 1024 * 1024,
@@ -49,7 +49,7 @@ function validateUploadFile(file, type, opts = {}) {
 }
 exports.validateUploadFile = validateUploadFile;
 async function requestPresignedUrl(file, type, companyId) {
-    const initRes = await fetch("/api/upload-url", {
+    const initRes = await fetch("/api/media/upload-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",

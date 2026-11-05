@@ -9,7 +9,7 @@
  */
 
 import { validateUploadFile, formatBytes, UPLOAD_LIMITS } from "../lib/media/uploadClient";
-import { sanitizeFilename } from "../app/api/upload-url/route";
+import { sanitizeMediaFilename as sanitizeFilename } from "../lib/media/centralMediaService";
 
 function assert(condition: boolean, msg: string) {
   if (!condition) {

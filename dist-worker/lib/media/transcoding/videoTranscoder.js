@@ -104,6 +104,7 @@ async function uploadDirectoryToS3(localDir, s3Prefix, bucket) {
         else {
             const fileBuffer = fs_1.default.readFileSync(fullPath);
             let contentType = "application/octet-stream";
+            // Edge Cache Invalidation Policy: Playlists must revalidate immediately; media segments and assets receive 1-year immutable caching
             let cacheControl = "public, max-age=31536000, immutable";
             if (file.endsWith(".m3u8")) {
                 contentType = "application/vnd.apple.mpegurl";
@@ -111,9 +112,15 @@ async function uploadDirectoryToS3(localDir, s3Prefix, bucket) {
             }
             else if (file.endsWith(".ts")) {
                 contentType = "video/MP2T";
+                cacheControl = "public, max-age=31536000, immutable";
+            }
+            else if (file.endsWith(".mp4")) {
+                contentType = "video/mp4";
+                cacheControl = "public, max-age=31536000, immutable";
             }
             else if (file.endsWith(".jpg") || file.endsWith(".jpeg")) {
                 contentType = "image/jpeg";
+                cacheControl = "public, max-age=31536000, immutable";
             }
             await s3.send(new client_s3_1.PutObjectCommand({
                 Bucket: bucket,
@@ -139,17 +146,18 @@ async function transcodeVideoToHLS(input) {
         const rawInputPath = path_1.default.join(workDir, "source_video.mp4");
         const outputDir = path_1.default.join(workDir, "hls");
         fs_1.default.mkdirSync(outputDir, { recursive: true });
-        fs_1.default.mkdirSync(path_1.default.join(outputDir, "v360"), { recursive: true });
+        fs_1.default.mkdirSync(path_1.default.join(outputDir, "v480"), { recursive: true });
         fs_1.default.mkdirSync(path_1.default.join(outputDir, "v720"), { recursive: true });
         console.log(`[TRANSCODER] Downloading source video: ${sourceUrl}`);
         await downloadFile(sourceUrl, rawInputPath);
-        console.log(`[TRANSCODER] Starting multi-bitrate HLS encoding for asset ${mediaAssetId}...`);
+        console.log(`[TRANSCODER] Starting multi-bitrate HLS (480p & 720p) encoding for asset ${mediaAssetId}...`);
         // 1. Generate multi-bitrate HLS variants:
-        // v0: 360p @ 600k (mobile data-saver)
-        // v1: 720p @ 2000k (standard HD)
-        // -threads 2: bounds CPU usage so other services remain responsive
+        // v480: 480p @ 800k (mobile data-saver)
+        // v720: 720p @ 2000k (standard HD)
+        // Uses aspect-ratio-safe scale filter so portrait and landscape reels remain undistorted
+        // -threads 2: bounds CPU usage so main web server remains responsive
         // -preset veryfast: optimal balance of CPU efficiency vs compression
-        const ffmpegArgs = [
+        const ffmpegHlsArgs = [
             "-y",
             "-i", rawInputPath,
             "-preset", "veryfast",
@@ -157,18 +165,18 @@ async function transcodeVideoToHLS(input) {
             "-g", "48",
             "-keyint_min", "48",
             "-sc_threshold", "0",
-            // Variant 0: 360p
+            // Variant 0: 480p (Scale preserves portrait 9:16 or landscape 16:9)
             "-map", "0:v:0", "-map", "0:a:0?",
-            "-s:v:0", "640x360",
+            "-filter:v:0", "scale='if(gt(iw,ih),-2,480)':'if(gt(iw,ih),480,-2)'",
             "-c:v:0", "libx264",
-            "-b:v:0", "600k",
-            "-maxrate:v:0", "750k",
-            "-bufsize:v:0", "1200k",
+            "-b:v:0", "800k",
+            "-maxrate:v:0", "1000k",
+            "-bufsize:v:0", "1600k",
             "-c:a:0", "aac",
             "-b:a:0", "96k",
-            // Variant 1: 720p
+            // Variant 1: 720p (Scale preserves portrait 9:16 or landscape 16:9)
             "-map", "0:v:0", "-map", "0:a:0?",
-            "-s:v:1", "1280x720",
+            "-filter:v:1", "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)'",
             "-c:v:1", "libx264",
             "-b:v:1", "2000k",
             "-maxrate:v:1", "2500k",
@@ -181,27 +189,50 @@ async function transcodeVideoToHLS(input) {
             "-hls_playlist_type", "vod",
             "-hls_flags", "independent_segments",
             "-master_pl_name", "master.m3u8",
+            "-var_stream_map", "v:0,a:0 v:1,a:1",
             "-hls_segment_filename", path_1.default.join(outputDir, "v%v", "seg_%03d.ts"),
             path_1.default.join(outputDir, "v%v", "index.m3u8"),
         ];
         try {
-            await runFfmpeg(ffmpegBin || "ffmpeg", ffmpegArgs);
+            await runFfmpeg(ffmpegBin || "ffmpeg", ffmpegHlsArgs);
         }
         catch (ffmpegErr) {
-            console.warn(`[TRANSCODER WARNING] FFmpeg execution failed or not installed: ${ffmpegErr.message}`);
-            // Graceful fallback to raw MP4 passthrough mode
-            return {
-                success: true,
-                hlsUrl: sourceUrl,
-                mode: "PASSTHROUGH",
-            };
+            console.warn(`[TRANSCODER WARNING] FFmpeg HLS execution failed: ${ffmpegErr.message}`);
         }
-        // 2. Generate Poster Thumbnail at 2s mark
+        // 2. Generate Progressive MP4 Renditions with +faststart MOOV atom (for direct fallback and mobile Data Saver)
+        const mp4_480Path = path_1.default.join(outputDir, "480p.mp4");
+        const mp4_720Path = path_1.default.join(outputDir, "720p.mp4");
+        try {
+            // 480p progressive MP4
+            await runFfmpeg(ffmpegBin || "ffmpeg", [
+                "-y", "-i", rawInputPath,
+                "-vf", "scale='if(gt(iw,ih),-2,480)':'if(gt(iw,ih),480,-2)'",
+                "-c:v", "libx264", "-preset", "veryfast", "-b:v", "800k", "-maxrate", "1000k", "-bufsize", "1600k",
+                "-c:a", "aac", "-b:a", "96k",
+                "-movflags", "+faststart",
+                "-threads", "2",
+                mp4_480Path,
+            ]);
+            // 720p progressive MP4
+            await runFfmpeg(ffmpegBin || "ffmpeg", [
+                "-y", "-i", rawInputPath,
+                "-vf", "scale='if(gt(iw,ih),-2,720)':'if(gt(iw,ih),720,-2)'",
+                "-c:v", "libx264", "-preset", "veryfast", "-b:v", "2000k", "-maxrate", "2500k", "-bufsize", "4000k",
+                "-c:a", "aac", "-b:a", "128k",
+                "-movflags", "+faststart",
+                "-threads", "2",
+                mp4_720Path,
+            ]);
+        }
+        catch (mp4Err) {
+            console.warn("[TRANSCODER] Progressive MP4 generation notice:", mp4Err.message);
+        }
+        // 3. Generate High-Res Poster Thumbnail at 1s mark
         const thumbnailPath = path_1.default.join(outputDir, "poster.jpg");
         try {
             await runFfmpeg(ffmpegBin || "ffmpeg", [
                 "-y",
-                "-ss", "00:00:02",
+                "-ss", "00:00:01",
                 "-i", rawInputPath,
                 "-vframes", "1",
                 "-q:v", "2",
@@ -211,18 +242,25 @@ async function transcodeVideoToHLS(input) {
         catch (thumbErr) {
             console.warn("[TRANSCODER] Thumbnail generation skipped:", thumbErr);
         }
-        // 3. Upload Transcoded HLS directory to S3
+        // 4. Upload Transcoded artifacts to S3
         const s3Prefix = `hls/${companyId}/${mediaAssetId}`;
-        console.log(`[TRANSCODER] Uploading HLS artifacts to S3: ${s3Prefix}`);
+        console.log(`[TRANSCODER] Uploading multi-rendition video artifacts to S3: ${s3Prefix}`);
         await uploadDirectoryToS3(outputDir, s3Prefix, bucket);
-        const baseCdnUrl = process.env.NEXT_PUBLIC_CDN_URL || `https://${bucket}.s3.amazonaws.com`;
-        const masterPlaylistUrl = `${baseCdnUrl}/${s3Prefix}/master.m3u8`;
+        const rawCdn = process.env.NEXT_PUBLIC_CDN_URL || `${bucket}.s3.amazonaws.com`;
+        const baseCdnUrl = rawCdn.startsWith("http://") || rawCdn.startsWith("https://") ? rawCdn : `https://${rawCdn}`;
+        const masterPlaylistUrl = fs_1.default.existsSync(path_1.default.join(outputDir, "master.m3u8"))
+            ? `${baseCdnUrl}/${s3Prefix}/master.m3u8`
+            : undefined;
+        const lowUrl = fs_1.default.existsSync(mp4_480Path) ? `${baseCdnUrl}/${s3Prefix}/480p.mp4` : undefined;
+        const feedUrl = fs_1.default.existsSync(mp4_720Path) ? `${baseCdnUrl}/${s3Prefix}/720p.mp4` : undefined;
         const posterUrl = fs_1.default.existsSync(thumbnailPath) ? `${baseCdnUrl}/${s3Prefix}/poster.jpg` : undefined;
         return {
             success: true,
-            hlsUrl: masterPlaylistUrl,
+            hlsUrl: masterPlaylistUrl || sourceUrl,
+            lowUrl: lowUrl || sourceUrl,
+            feedUrl: feedUrl || sourceUrl,
             thumbnailUrl: posterUrl,
-            mode: "HLS",
+            mode: masterPlaylistUrl ? "HLS" : "PASSTHROUGH",
         };
     }
     catch (error) {

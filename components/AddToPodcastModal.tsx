@@ -22,16 +22,25 @@ export async function uploadFiles(
 
   const uploads = files.map(async (file) => {
     try {
-      const res = await fetch(
-        `${apiBaseUrl}/upload-url?filename=${encodeURIComponent(file.name)}&type=${type}&contentType=${encodeURIComponent(file.type)}`
-      );
+      const res = await fetch(`${apiBaseUrl}/media/upload-session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          filename: file.name,
+          type,
+          contentType: file.type || (type === "video" ? "video/mp4" : "image/jpeg"),
+          fileSize: file.size,
+        }),
+      });
 
       if (!res.ok) {
         const text = await res.text();
         throw new Error(`Failed to get signed URL: ${text}`);
       }
 
-      const { uploadUrl, publicUrl, key, contentType } = await res.json();
+      const { uploadUrl, publicUrl, cdnUrl, key, storageKey, mediaId, contentType } = await res.json();
+      const finalUrl = cdnUrl || publicUrl;
+      const finalKey = storageKey || key;
 
       await new Promise<void>((resolve, reject) => {
         const xhr = new XMLHttpRequest();
@@ -54,7 +63,15 @@ export async function uploadFiles(
         xhr.send(file);
       });
 
-      return { url: publicUrl, key, contentType };
+      if (mediaId) {
+        fetch(`${apiBaseUrl}/media/verify-upload`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ mediaId }),
+        }).catch(() => {});
+      }
+
+      return { url: finalUrl, key: finalKey, contentType: contentType || file.type };
     } catch (err) {
       console.error("❌ Upload error:", err);
       throw err;

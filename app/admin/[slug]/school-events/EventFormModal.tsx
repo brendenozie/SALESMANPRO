@@ -31,7 +31,7 @@ export async function uploadFiles(
     try {
       // ✅ Step 1: Request a signed upload URL from your API
       const res = await fetch(
-        `/upload-url?filename=${encodeURIComponent(file.name)}&type=${type}&contentType=${encodeURIComponent(file.type)}`
+        `/media/upload-session?filename=${encodeURIComponent(file.name)}&type=${type}&contentType=${encodeURIComponent(file.type)}`
       );
 
       if (!res.ok) {

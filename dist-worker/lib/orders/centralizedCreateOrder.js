@@ -26,7 +26,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createOrder = void 0;
+exports.createOrder = exports.resolvePaymentMethodType = void 0;
 const pricing_1 = require("@/lib/pricing");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const client_1 = require("@prisma/client");
@@ -73,6 +73,35 @@ function resolveOrderSource(source) {
 /* -------------------------------------------------------------------------- */
 /* MAIN SERVICE                                                               */
 /* -------------------------------------------------------------------------- */
+function resolvePaymentMethodType(paymentOption) {
+    const clean = (paymentOption || "").toLowerCase().trim();
+    if (clean === "pickupatshop" || clean === "pickup")
+        return client_1.PaymentMethodType.PICKUP;
+    if (clean === "cod")
+        return client_1.PaymentMethodType.COD;
+    if (clean === "mpesa" || clean === "m-pesa")
+        return client_1.PaymentMethodType.MPESA;
+    if (clean === "card")
+        return client_1.PaymentMethodType.CARD;
+    if (clean === "paystack")
+        return client_1.PaymentMethodType.PAYSTACK;
+    if (clean === "ghuba")
+        return client_1.PaymentMethodType.GHUBA;
+    if (clean === "stripe")
+        return client_1.PaymentMethodType.STRIPE;
+    if (clean === "paypal")
+        return client_1.PaymentMethodType.PAYPAL;
+    if (clean === "cash")
+        return client_1.PaymentMethodType.CASH;
+    if (clean === "split")
+        return client_1.PaymentMethodType.SPLIT;
+    if (clean === "loyalty")
+        return client_1.PaymentMethodType.LOYALTY;
+    if (clean === "credit")
+        return client_1.PaymentMethodType.CREDIT;
+    return client_1.PaymentMethodType.PENDING;
+}
+exports.resolvePaymentMethodType = resolvePaymentMethodType;
 async function createOrder(input) {
     // 1. Validation with Walk-in / Anonymous Customer Fallbacks
     const isWalkIn = Boolean(input.isWalkIn || !input.consumerId || input.customerType === "WALK_IN");
@@ -117,18 +146,47 @@ async function createOrder(input) {
     }
     // 3. Resolve Store Company ID (if missing)
     let resolvedCompanyId = companyId;
-    if (!resolvedCompanyId) {
-        const sampleListing = await prismadb_1.default.marketplaceListings.findUnique({
-            where: { id: input.items[0].marketplaceListingId },
-            select: { companyId: true },
-        });
-        if (sampleListing?.companyId) {
-            resolvedCompanyId = sampleListing.companyId;
+    if (!resolvedCompanyId && input.items?.length) {
+        for (const item of input.items) {
+            const candidateId = item.marketplaceListingId || item.productId;
+            if (!candidateId)
+                continue;
+            const isValidOid = /^[0-9a-fA-F]{24}$/.test(candidateId);
+            let sampleListing = isValidOid
+                ? await prismadb_1.default.marketplaceListings.findUnique({
+                    where: { id: candidateId },
+                    select: { companyId: true },
+                })
+                : null;
+            if (!sampleListing) {
+                sampleListing = await prismadb_1.default.marketplaceListings.findFirst({
+                    where: { productId: candidateId },
+                    select: { companyId: true },
+                });
+            }
+            if (sampleListing?.companyId) {
+                resolvedCompanyId = sampleListing.companyId;
+                break;
+            }
+            const sampleProduct = isValidOid
+                ? await prismadb_1.default.product.findUnique({
+                    where: { id: candidateId },
+                    select: { companyId: true },
+                })
+                : null;
+            if (sampleProduct?.companyId) {
+                resolvedCompanyId = sampleProduct.companyId;
+                break;
+            }
         }
     }
     if (!resolvedCompanyId) {
         throw new Error("Unable to resolve store company ID for this order.");
     }
+    const isMarketplaceOrder = Boolean(input.channel === "GHUBA" ||
+        input.channel === "REELS_QUICK_BUY" ||
+        input.metadata?.isMarketplace === true ||
+        input.metadata?.channel === "GHUBA");
     // 4. Calculate Pricing Authoritatively via calculateOrderPricing Engine
     const pricing = await (0, pricing_1.calculateOrderPricing)({
         companyId: resolvedCompanyId,
@@ -141,6 +199,7 @@ async function createOrder(input) {
         })),
         promoCode: input.promoCode ?? undefined,
         shippingMethod: input.shippingMethod ?? undefined,
+        isMarketplace: isMarketplaceOrder,
     });
     // 5. Compute Order Defaults & Statuses
     const trackingNumber = normalizeString(input.trackingNumber) ?? generateTrackingNumber();
@@ -156,6 +215,8 @@ async function createOrder(input) {
     // 6. DB Transaction (Order Creation + Inventory Decrement)
     const lowStockWarnings = [];
     const oversellDiscrepancies = [];
+    const marketplaceSourcedItems = [];
+    let requiresMarketplaceSourcing = false;
     let foundInsideTx = false;
     const isOfflineSync = Boolean(input.isOfflineSync ||
         (input.metadata &&
@@ -178,6 +239,32 @@ async function createOrder(input) {
                 return concurrentExisting;
             }
         }
+        // Pre-evaluate stock availability for On-Demand Marketplace Sourcing
+        const productItemIds = pricing.items
+            .filter((p) => p.pricingMode === "PRODUCT")
+            .map((p) => p.marketplaceListingId)
+            .filter((id) => /^[0-9a-fA-F]{24}$/.test(id));
+        const existingListings = productItemIds.length > 0
+            ? await tx.marketplaceListings.findMany({
+                where: { id: { in: productItemIds } },
+                select: { id: true, name: true, quantity: true, isAvailable: true, productId: true },
+            })
+            : [];
+        const listingStockMap = new Map(existingListings.map((l) => [l.id, l]));
+        if (isMarketplaceOrder) {
+            for (const pItem of pricing.items) {
+                const l = listingStockMap.get(pItem.marketplaceListingId);
+                if (l && (l.quantity < pItem.quantity || !l.isAvailable)) {
+                    marketplaceSourcedItems.push({
+                        listingId: l.id,
+                        name: l.name,
+                        requested: pItem.quantity,
+                        available: l.quantity,
+                    });
+                }
+            }
+            requiresMarketplaceSourcing = marketplaceSourcedItems.length > 0;
+        }
         const createdOrder = await tx.customerOrder.create({
             data: {
                 consumerId: consumerId ?? undefined,
@@ -187,11 +274,26 @@ async function createOrder(input) {
                 phone,
                 mpesaPhone,
                 paymentOption,
-                paymentMethod: paymentOption.toUpperCase(),
+                paymentMethod: resolvePaymentMethodType(paymentOption),
                 paymentStatus: computedPaymentStatus,
                 status: computedOrderStatus,
                 orderSource: resolvedSource,
-                channel: (input.channel || (input.posSessionId ? "POS" : "WEBSITE")),
+                channel: (input.channel === "GHUBA" || input.channel === "REELS_QUICK_BUY" ? "WEBSITE" : (input.channel || (input.posSessionId ? "POS" : "WEBSITE"))),
+                fulfillmentResponsibility: (requiresMarketplaceSourcing
+                    ? "GHUBA_MANAGED"
+                    : (input.fulfillmentResponsibility || "STORE_MANAGED")),
+                channelMetadata: {
+                    ...(input.metadata || {}),
+                    channel: input.channel || (input.posSessionId ? "POS" : "WEBSITE"),
+                    isMarketplace: isMarketplaceOrder,
+                    marketplace: isMarketplaceOrder ? "GHUBA" : undefined,
+                    ...(requiresMarketplaceSourcing
+                        ? {
+                            onDemandSourcing: true,
+                            sourcedItems: marketplaceSourcedItems,
+                        }
+                        : {}),
+                },
                 actorType: (input.actorType || (input.posSessionId ? "STAFF" : "CUSTOMER")),
                 trackingNumber,
                 shippingAddress: input.shippingAddress ?? undefined,
@@ -203,7 +305,7 @@ async function createOrder(input) {
                         ? "Processing"
                         : "Pending"),
                 deliveryFee: input.deliveryFee ?? pricing.shipping,
-                notes: input.notes ?? undefined,
+                notes: input.notes ?? (requiresMarketplaceSourcing ? "[Ghuba Central On-Demand Sourcing]" : undefined),
                 specialInstructions: input.specialInstructions ?? undefined,
                 giftMessage: input.giftMessage ?? undefined,
                 isGift: input.isGift ?? false,
@@ -237,6 +339,7 @@ async function createOrder(input) {
                 items: {
                     create: pricing.items.map((pItem) => {
                         const origItem = input.items.find((i) => i.marketplaceListingId === pItem.marketplaceListingId);
+                        const isSourced = isMarketplaceOrder && marketplaceSourcedItems.some((s) => s.listingId === pItem.marketplaceListingId);
                         return {
                             marketplaceListingId: pItem.marketplaceListingId,
                             quantity: pItem.quantity,
@@ -244,9 +347,11 @@ async function createOrder(input) {
                             totalPrice: pItem.total,
                             discount: pItem.discount,
                             tax: pItem.tax,
-                            serviceNotes: origItem?.serviceNotes ?? undefined,
+                            serviceNotes: origItem?.serviceNotes ?? (isSourced ? "Marketplace On-Demand Sourcing Required" : undefined),
                             course: origItem?.course ?? undefined,
                             kitchenStatus: origItem?.kitchenStatus ?? (input.tableId ? "SENT" : "PENDING"),
+                            storeConfirmationStatus: isSourced ? "AWAITING_SOURCING" : (input.tableId ? "ACCEPTED" : "PENDING"),
+                            fulfillmentStatus: isSourced ? "SOURCING_REQUIRED" : "PENDING",
                             selectedOptions: pItem.selectedOptions ??
                                 undefined,
                             date: origItem?.date ?? undefined,
@@ -279,15 +384,23 @@ async function createOrder(input) {
         // Stock Decrement Loop with Atomic Concurrency Check (POS -> MARKETPLACELISTINGS -> PRODUCTS -> STOCK)
         for (const pItem of pricing.items) {
             if (pItem.pricingMode === "PRODUCT") {
-                const currentListing = await tx.marketplaceListings.findUnique({
-                    where: { id: pItem.marketplaceListingId },
-                    select: { id: true, name: true, quantity: true, isAvailable: true, productId: true },
-                });
+                const isValidOid = /^[0-9a-fA-F]{24}$/.test(pItem.marketplaceListingId);
+                const currentListing = isValidOid
+                    ? await tx.marketplaceListings.findUnique({
+                        where: { id: pItem.marketplaceListingId },
+                        select: { id: true, name: true, quantity: true, isAvailable: true, productId: true },
+                    })
+                    : null;
                 if (!currentListing) {
-                    throw new Error(`Item "${pItem.name || pItem.marketplaceListingId}" is no longer available.`);
+                    throw new Error(`Item "${pItem.name || pItem.marketplaceListingId}" is not a valid marketplace listing or is no longer available. Please remove it from your cart to proceed.`);
                 }
                 if (currentListing.quantity < pItem.quantity) {
-                    if (!isOfflineSync || offlinePolicy === "STRICT") {
+                    if (isMarketplaceOrder) {
+                        // Ghuba On-Demand Marketplace Sourcing:
+                        // Insufficient local store stock does NOT block order placement on the marketplace.
+                        // Sourcing and fulfillment are centrally managed by Ghuba.
+                    }
+                    else if (!isOfflineSync || offlinePolicy === "STRICT") {
                         throw new Error(`Insufficient stock for "${currentListing.name}". Available: ${currentListing.quantity}, Requested: ${pItem.quantity}`);
                     }
                 }
@@ -311,7 +424,7 @@ async function createOrder(input) {
                             : {
                                 decrement: pItem.quantity,
                             },
-                        ...(remainingQty <= 0
+                        ...(remainingQty <= 0 && !isMarketplaceOrder
                             ? { isAvailable: false }
                             : {}),
                     },
@@ -482,6 +595,34 @@ async function createOrder(input) {
                     channels: ["IN_APP", "EMAIL", "PUSH_ANDROID", "PUSH_DESKTOP"],
                     idempotencyKey: `low_stock_${item.id}_${todayStr}`,
                 });
+            }
+            // 3. Ghuba On-Demand Marketplace Sourcing Audit & Super Admin Alert
+            if (requiresMarketplaceSourcing && marketplaceSourcedItems.length > 0) {
+                try {
+                    const { appendOrderAudit } = await Promise.resolve().then(() => __importStar(require("@/lib/orders/ghubaCoordinationService")));
+                    await appendOrderAudit(order.id, {
+                        actor: { id: "SYSTEM", name: "Ghuba Marketplace Sourcing", role: "SYSTEM" },
+                        action: "ON_DEMAND_SOURCING_TRIGGERED",
+                        newState: "GHUBA_MANAGED",
+                        description: `Order accepted under Ghuba On-Demand Marketplace Sourcing. ${marketplaceSourcedItems.length} item(s) low/out of stock: ${marketplaceSourcedItems.map((s) => `${s.name} (Requested: ${s.requested}, In-Store: ${s.available})`).join(", ")}. Fulfilment responsibility assigned to GHUBA_MANAGED for central procurement.`,
+                        metadata: { sourcedItems: marketplaceSourcedItems },
+                    });
+                    await notificationService_1.NotificationService.publishEvent({
+                        title: `📦 Marketplace Sourcing Needed: Order #${trackingNumber || order.id.slice(-6)}`,
+                        message: `Customer ordered ${marketplaceSourcedItems.map((s) => s.name).join(", ")} with 0/low store inventory. Central procurement required.`,
+                        eventType: "MARKETPLACE_SOURCING_REQUIRED",
+                        severity: "WARNING",
+                        actionUrl: `/admin/marketplace-gh/orders?orderId=${order.id}`,
+                        resourceType: "order",
+                        resourceId: order.id,
+                        recipientPolicy: { type: "SUPER_ADMINS" },
+                        channels: ["IN_APP", "PUSH_DESKTOP", "EMAIL"],
+                        idempotencyKey: `sourcing_${order.id}_${Date.now()}`,
+                    });
+                }
+                catch (sourcingErr) {
+                    console.warn("[centralizedCreateOrder] Sourcing notification warning:", sourcingErr);
+                }
             }
         }
         catch (notifErr) {

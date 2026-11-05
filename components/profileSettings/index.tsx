@@ -8,6 +8,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { useSession } from "next-auth/react";
 import axios from "axios";
+import { uploadMediaFile } from "@/lib/media/uploadClient";
 
 const ProfileSettings = () => {
   const [isEditing, setIsEditing] = useState(false);
@@ -76,25 +77,10 @@ const ProfileSettings = () => {
     setUploadingImage(true);
 
     try {
-      // 1. Request presigned upload URL from /api/upload-url
-      const presignRes = await axios.get("/api/upload-url", {
-        params: {
-          filename: file.name,
-          type: "image",
-          contentType: file.type,
-        },
-      });
+      // 1. Upload file directly to S3 via Unified Media Management Engine
+      const publicUrl = await uploadMediaFile(file, "image");
 
-      const { uploadUrl, publicUrl } = presignRes.data;
-
-      // 2. Upload file directly to S3
-      await axios.put(uploadUrl, file, {
-        headers: {
-          "Content-Type": file.type,
-        },
-      });
-
-      // 3. Update state and immediately persist avatar to profile
+      // 2. Update state and immediately persist avatar to profile
       setProfile((prev) => ({ ...prev, profilePicture: publicUrl }));
       await axios.put("/api/user/profile", {
         avatarUrl: publicUrl,
