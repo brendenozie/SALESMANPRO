@@ -1960,10 +1960,11 @@ WorkforceToolRegistry.registerTool({
   name: "searchClinicServices",
   description: "Searches available medical specialties, consultation fees, and doctor hours under strict medical privacy standards.",
   levelScope: [AgentWorkforceLevel.STORE],
-  permissionTier: AgentPermissionLevel.READ,
-  parameters: z.object({
-    specialtyQuery: z.string().optional(),
-  }),
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0.5,
+  parameters: {
+    specialtyQuery: "optional string",
+  },
   execute: async (rawArgs, context) => {
     if (!context.companyId) {
       return { success: false, error: "Store companyId context required." };
@@ -1997,19 +1998,20 @@ WorkforceToolRegistry.registerTool({
   name: "searchRealEstateProperties",
   description: "Searches verified real estate listings including location, bedrooms, pricing, amenities, and viewing availability.",
   levelScope: [AgentWorkforceLevel.STORE],
-  permissionTier: AgentPermissionLevel.READ,
-  parameters: z.object({
-    location: z.string().optional(),
-    propertyType: z.string().optional(), // "For Sale", "For Rent"
-    minBedrooms: z.number().int().optional(),
-    maxPrice: z.number().optional(),
-  }),
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0.5,
+  parameters: {
+    location: "optional string",
+    propertyType: "optional string (For Sale, For Rent)",
+    minBedrooms: "optional number",
+    maxPrice: "optional number",
+  },
   execute: async (rawArgs, context) => {
     if (!context.companyId) {
       return { success: false, error: "Store companyId context required." };
     }
 
-    const { location, propertyType, minBedrooms, maxPrice } = rawArgs as {
+    const { propertyType, minBedrooms, maxPrice } = rawArgs as {
       location?: string;
       propertyType?: string;
       minBedrooms?: number;
@@ -2061,17 +2063,12 @@ WorkforceToolRegistry.registerTool({
   name: "delegateToAgent",
   description: "Controlled agent-to-agent delegation: Passes an explicit subtask to another specialized store agent without creating loops.",
   levelScope: [AgentWorkforceLevel.STORE],
-  permissionTier: AgentPermissionLevel.EXECUTE,
-  parameters: z.object({
-    targetAgentKey: z.enum([
-      "INVENTORY_MANAGER",
-      "SUPPORT_AGENT",
-      "ORDER_FULFILMENT_AGENT",
-      "FINANCE_ASSISTANT",
-      "APPOINTMENT_AGENT",
-    ]),
-    subtaskBrief: z.string().min(5),
-  }),
+  permissionRequired: AgentPermissionLevel.EXECUTE,
+  costCredits: 0.5,
+  parameters: {
+    targetAgentKey: "string (INVENTORY_MANAGER, SUPPORT_AGENT, ORDER_FULFILMENT_AGENT, FINANCE_ASSISTANT, APPOINTMENT_AGENT)",
+    subtaskBrief: "string",
+  },
   execute: async (rawArgs, context) => {
     const { targetAgentKey, subtaskBrief } = rawArgs as {
       targetAgentKey: string;
@@ -2100,4 +2097,3 @@ WorkforceToolRegistry.registerTool({
 });
 
 
- 

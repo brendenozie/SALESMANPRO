@@ -68,7 +68,7 @@ async function runMasterAgentAudit() {
   console.log("\n--- 3. Testing Real Tool Execution & Registration ---");
   const orderDraftTool = WorkforceToolRegistry.getTool("createOrderDraft");
   assert(Boolean(orderDraftTool), "createOrderDraft tool registered in WorkforceToolRegistry");
-  assert(orderDraftTool?.permissionTier === AgentPermissionLevel.EXECUTE, "createOrderDraft requires EXECUTE permission");
+  assert(orderDraftTool?.permissionRequired === AgentPermissionLevel.EXECUTE, "createOrderDraft requires EXECUTE permission");
 
   const shipmentTool = WorkforceToolRegistry.getTool("trackOrderShipment");
   assert(Boolean(shipmentTool), "trackOrderShipment tool registered");
