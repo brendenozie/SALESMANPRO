@@ -32,8 +32,15 @@ export async function GET(
     else if (normalizedType === "STUDENT_FEE_RECEIPT" || normalizedType === "FEE_RECEIPT") docType = "STUDENT_FEE_RECEIPT";
     else if (normalizedType === "DELIVERY_NOTE") docType = "DELIVERY_NOTE";
     else if (normalizedType === "CREDIT_NOTE") docType = "CREDIT_NOTE";
-    else if (normalizedType === "PROFORMA_INVOICE") docType = "PROFORMA_INVOICE";
-    else if (normalizedType === "STATEMENT") docType = "STATEMENT";
+    else if (normalizedType === "DEBIT_NOTE") docType = "DEBIT_NOTE";
+    else if (normalizedType === "PROFORMA_INVOICE" || normalizedType === "PROFORMA") docType = "PROFORMA_INVOICE";
+    else if (normalizedType === "STATEMENT") {
+      // Account statements have no renderer yet — fail explicitly rather than 500 inside the engine.
+      return NextResponse.json(
+        { error: "Account statements are not yet supported by the document engine." },
+        { status: 501 }
+      );
+    }
     else if (
       normalizedType === "CLASS_BROADSHEET" ||
       normalizedType === "BROADSHEET" ||
@@ -56,7 +63,7 @@ export async function GET(
 
     if (isPreview) {
       resolvedCompanyId = requestedCompanyId || (session?.user as any)?.companyId || "sample-company";
-    } else if (docType === "INVOICE" || docType === "DELIVERY_NOTE" || docType === "CREDIT_NOTE" || docType === "PROFORMA_INVOICE") {
+    } else if (docType === "INVOICE" || docType === "DELIVERY_NOTE" || docType === "CREDIT_NOTE" || docType === "DEBIT_NOTE" || docType === "PROFORMA_INVOICE") {
       const inv = await prisma.invoice.findUnique({
         where: { id },
         select: { companyId: true, clientId: true, consumerId: true },

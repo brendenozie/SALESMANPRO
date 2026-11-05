@@ -87,6 +87,8 @@ export interface InvoiceDocumentData {
   notes?: string;
   terms?: string;
   footerText?: string;
+  /** Heading override for invoice-family sub-types (e.g. "CREDIT NOTE", "PROFORMA INVOICE"). Defaults to the template's own invoice title. */
+  documentTitle?: string;
 }
 
 export interface QuotationLineItem {

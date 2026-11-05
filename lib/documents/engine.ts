@@ -150,11 +150,19 @@ export async function generateDocument(
     documentNumber = data.invoiceNumber;
     companyName = data.company?.name || "Store";
 
-    // Handle Document Sub-types cleanly
+    // Handle Document Sub-types cleanly (distinct heading + footer per sub-type)
     if (type === "DELIVERY_NOTE") {
+      data.documentTitle = "DELIVERY NOTE";
       data.footerText = `Delivery Note & Dispatch Statement — ${data.company.name}`;
     } else if (type === "CREDIT_NOTE") {
+      data.documentTitle = "CREDIT NOTE";
       data.footerText = `Official Credit Note — ${data.company.name}`;
+    } else if (type === "DEBIT_NOTE") {
+      data.documentTitle = "DEBIT NOTE";
+      data.footerText = `Official Debit Note — ${data.company.name}`;
+    } else if (type === "PROFORMA_INVOICE") {
+      data.documentTitle = "PROFORMA INVOICE";
+      data.footerText = `Proforma Invoice — not a demand for payment — ${data.company.name}`;
     }
 
     if (activeTemplateId === "invoice-corporate" || activeTemplateId === "invoice-classic") {
@@ -342,6 +350,12 @@ export async function generateDocument(
       ? "PurchaseOrder"
       : type === "DELIVERY_NOTE"
       ? "DeliveryNote"
+      : type === "CREDIT_NOTE"
+      ? "CreditNote"
+      : type === "DEBIT_NOTE"
+      ? "DebitNote"
+      : type === "PROFORMA_INVOICE"
+      ? "ProformaInvoice"
       : type === "CLASS_BROADSHEET"
       ? "ClassBroadsheet"
       : type === "CLASS_TIMETABLE"

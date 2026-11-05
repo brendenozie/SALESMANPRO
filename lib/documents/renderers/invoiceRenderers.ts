@@ -59,7 +59,7 @@ export async function renderInvoiceCorporate(data: InvoiceDocumentData): Promise
   doc.setFont("helvetica", "bold");
   doc.setFontSize(22);
   doc.setTextColor(15, 23, 42);
-  doc.text("INVOICE", pageWidth - 14, 20, { align: "right" });
+  doc.text(data.documentTitle || "INVOICE", pageWidth - 14, 20, { align: "right" });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
@@ -264,7 +264,7 @@ export async function renderInvoiceMinimal(data: InvoiceDocumentData): Promise<j
   doc.setFont("helvetica", "bold");
   doc.setFontSize(20);
   doc.setTextColor(15, 23, 42);
-  doc.text("TAX INVOICE", pageWidth - 14, 19, { align: "right" });
+  doc.text(data.documentTitle || "TAX INVOICE", pageWidth - 14, 19, { align: "right" });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
@@ -471,7 +471,7 @@ export async function renderInvoiceExecutive(data: InvoiceDocumentData): Promise
   doc.setFont("times", "bold");
   doc.setFontSize(18);
   doc.setTextColor(15, 23, 42);
-  doc.text("COMMERCIAL TAX INVOICE", pageWidth - 14, 18, { align: "right" });
+  doc.text(data.documentTitle || "COMMERCIAL TAX INVOICE", pageWidth - 14, 18, { align: "right" });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9);
@@ -624,7 +624,7 @@ export async function renderInvoicePos(data: InvoiceDocumentData): Promise<jsPDF
   doc.setFont("courier", "bold");
   doc.setFontSize(14);
   doc.setTextColor(15, 23, 42);
-  doc.text(`TXN: ${data.invoiceNumber}`, pageWidth - 14, 19, { align: "right" });
+  doc.text(data.documentTitle ? `${data.documentTitle}: ${data.invoiceNumber}` : `TXN: ${data.invoiceNumber}`, pageWidth - 14, 19, { align: "right" });
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
@@ -741,7 +741,7 @@ export async function renderInvoiceCreative(data: InvoiceDocumentData): Promise<
   doc.setFont("helvetica", "bold");
   doc.setFontSize(20);
   doc.setTextColor(15, 23, 42);
-  doc.text("INVOICE", pageWidth - 14, 19, { align: "right" });
+  doc.text(data.documentTitle || "INVOICE", pageWidth - 14, 19, { align: "right" });
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
