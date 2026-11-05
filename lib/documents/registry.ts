@@ -13,6 +13,7 @@ import {
   StudentReportDocumentData,
   ClassBroadsheetDocumentData,
   ClassTimetableDocumentData,
+  StatementDocumentData,
 } from "./types";
 
 export const DOCUMENT_TEMPLATES: TemplateDefinition[] = [
@@ -396,6 +397,29 @@ export const DOCUMENT_TEMPLATES: TemplateDefinition[] = [
     colors: { primary: "#4338CA", accent: "#065F46", bgPreview: "#EEF2FF" },
     features: ["Day-by-day chronology", "Time period badges", "Room & educator details", "Portrait A4"],
   },
+  // ── STATEMENT OF ACCOUNT TEMPLATES ──
+  {
+    id: "statement-standard",
+    name: "Classic Account Statement",
+    documentType: "STATEMENT",
+    description: "Comprehensive customer statement of account featuring rolling ledger transactions, debit/credit audit columns, remittance instructions, and 30/60/90+ day aging buckets.",
+    category: "Commercial",
+    defaultPageSize: "A4",
+    badge: "Audited Ledger",
+    colors: { primary: "#1E3A8A", accent: "#2563EB", bgPreview: "#F8FAFC" },
+    features: ["Rolling balance column", "30/60/90+ aging matrix", "Bank remittance slip", "QR verification"],
+  },
+  {
+    id: "statement-modern",
+    name: "Contemporary Executive Statement",
+    documentType: "STATEMENT",
+    description: "Modern minimalist customer ledger statement with clean slate headers, prominent aging analysis KPI cards, and electronic settlement instructions.",
+    category: "Commercial",
+    defaultPageSize: "A4",
+    badge: "Modern Financial",
+    colors: { primary: "#0F172A", accent: "#4F46E5", bgPreview: "#F8FAFC" },
+    features: ["Visual aging summary cards", "Dual-party dossier", "Electronic payment QR", "Audited balance verification"],
+  },
 ];
 
 export function getTemplatesForType(type: DocumentType): TemplateDefinition[] {
@@ -424,6 +448,8 @@ export function getDefaultTemplateId(type: DocumentType): string {
       return "broadsheet-matrix";
     case "CLASS_TIMETABLE":
       return "timetable-grid";
+    case "STATEMENT":
+      return "statement-standard";
     default:
       return "invoice-classic";
   }
@@ -966,4 +992,115 @@ export const SAMPLE_CLASS_TIMETABLE_DATA: ClassTimetableDocumentData = {
   generatedAt: new Date().toISOString(),
   footerText: "Official Academic Timetable — St. Jude Premier Academy",
 };
+
+export const SAMPLE_STATEMENT_DATA: StatementDocumentData = {
+  documentType: "STATEMENT",
+  templateId: "statement-standard",
+  company: SAMPLE_COMPANY_BRANDING,
+  statementNumber: "SOA-2026-00412",
+  statementDate: "2026-05-01",
+  startDate: "2026-01-01",
+  endDate: "2026-04-30",
+  customer: {
+    name: "Horizon Enterprises Ltd",
+    email: "finance@horizon-ke.com",
+    phone: "+254 722 889 001",
+    billingAddress: "4th Floor, Delta Corner Tower, Westlands, Nairobi, Kenya",
+    accountId: "ACC-CL-00892",
+    taxId: "P051289456Z",
+  },
+  openingBalance: 145000,
+  invoicedTotal: 485000,
+  paidTotal: 390000,
+  closingBalance: 240000,
+  aging: {
+    current: 120000,
+    days30: 75000,
+    days60: 45000,
+    days90: 0,
+    days90Plus: 0,
+    totalDue: 240000,
+  },
+  transactions: [
+    {
+      date: "2026-01-01",
+      type: "OPENING_BALANCE",
+      reference: "BAL-FWD",
+      description: "Opening balance brought forward",
+      amount: 145000,
+      payment: 0,
+      balance: 145000,
+    },
+    {
+      date: "2026-01-15",
+      type: "PAYMENT",
+      reference: "PAY-008912",
+      description: "Direct bank transfer / wire settlement - Ref: FT260159",
+      amount: 0,
+      payment: 145000,
+      balance: 0,
+    },
+    {
+      date: "2026-02-05",
+      type: "INVOICE",
+      reference: "INV-001018",
+      description: "Cloud ERP Core & Inventory License (Q1 2026)",
+      dueDate: "2026-03-05",
+      amount: 195000,
+      payment: 0,
+      balance: 195000,
+    },
+    {
+      date: "2026-02-28",
+      type: "PAYMENT",
+      reference: "PAY-009144",
+      description: "M-Pesa Paybill settlement - Ref: QF829104",
+      amount: 0,
+      payment: 150000,
+      balance: 45000,
+    },
+    {
+      date: "2026-03-12",
+      type: "INVOICE",
+      reference: "INV-001032",
+      description: "POS Hardware Fleet Deployment & Scanner Provisioning",
+      dueDate: "2026-04-12",
+      amount: 170000,
+      payment: 0,
+      balance: 215000,
+    },
+    {
+      date: "2026-03-25",
+      type: "CREDIT_NOTE",
+      reference: "CRN-000042",
+      description: "Hardware return adjustment for 1x damaged thermal printer",
+      amount: 0,
+      payment: 15000,
+      balance: 200000,
+    },
+    {
+      date: "2026-04-10",
+      type: "PAYMENT",
+      reference: "PAY-009388",
+      description: "Cheque clearance - Stanbic Bank #004521",
+      amount: 0,
+      payment: 80000,
+      balance: 120000,
+    },
+    {
+      date: "2026-04-22",
+      type: "INVOICE",
+      reference: "INV-001042",
+      description: "Custom Integrations & WhatsApp Business API Gateway setup",
+      dueDate: "2026-05-22",
+      amount: 120000,
+      payment: 0,
+      balance: 240000,
+    },
+  ],
+  paymentInstructions: "Please remit payments via Bank Wire or M-Pesa Paybill using your Account ID (ACC-CL-00892) as the payment reference.",
+  notes: "Interest of 1.5% per month will be assessed on balances overdue past 60 days.",
+  footerText: "Official Statement of Account — SalesmanPro Financial Services",
+};
+
 

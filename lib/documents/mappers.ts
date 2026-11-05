@@ -16,6 +16,9 @@ import {
   ClassBroadsheetStudentRow,
   ClassTimetableDocumentData,
   ClassTimetableEntry,
+  StatementDocumentData,
+  StatementTransaction,
+  StatementAgingBuckets,
 } from "./types";
 import {
   generateReportCard,
@@ -1073,4 +1076,225 @@ export async function mapClassTimetableToDocumentData(
     footerText: `Official Academic Timetable — ${branding.name}`,
   };
 }
+
+/**
+ * Maps Customer Ledger, Invoices, and Payments into a Statement of Account Document
+ */
+export async function mapCustomerStatementToDocumentData(
+  customerId: string,
+  companyId: string,
+  templateId = "statement-standard",
+  startDateStr?: string,
+  endDateStr?: string
+): Promise<StatementDocumentData> {
+  const branding = await resolveCompanyBranding(companyId);
+
+  // 1. Resolve Customer Information (from Client or Consumer or Invoice)
+  let customerName = "Valued Customer";
+  let customerEmail: string | undefined;
+  let customerPhone: string | undefined;
+  let billingAddress: string | undefined;
+  let accountId: string | undefined = customerId;
+  let taxId: string | undefined;
+
+  // Try Client lookup
+  const client = await prisma.client.findFirst({
+    where: { id: customerId },
+    include: { user: true },
+  });
+
+  if (client?.user) {
+    customerName = client.user.name || "Client";
+    customerEmail = client.user.email || undefined;
+    customerPhone = client.user.phone || undefined;
+    accountId = `ACC-CL-${client.id.slice(-6).toUpperCase()}`;
+  } else {
+    // Try Consumer lookup
+    const consumer = await prisma.consumer.findFirst({
+      where: { id: customerId },
+    });
+    if (consumer) {
+      customerName = consumer.name || "Consumer";
+      customerEmail = consumer.email || undefined;
+      customerPhone = consumer.phone || undefined;
+      accountId = `ACC-CN-${consumer.id.slice(-6).toUpperCase()}`;
+    }
+  }
+
+  // 2. Resolve Invoices and Payments for this customer
+  const invoices = await prisma.invoice.findMany({
+    where: {
+      companyId,
+      OR: [{ clientId: customerId }, { consumerId: customerId }, { id: customerId }],
+    },
+    include: {
+      payments: {
+        orderBy: { createdAt: "asc" },
+      },
+    },
+    orderBy: { issueDate: "asc" },
+  });
+
+  // Fallback customer details from invoice if client profile was sparse
+  if (invoices.length > 0 && customerName === "Valued Customer") {
+    const firstInv = invoices[0];
+    customerName = firstInv.customerName || customerName;
+    customerEmail = firstInv.customerEmail || customerEmail;
+    customerPhone = firstInv.customerPhone || customerPhone;
+  }
+
+  // 3. Date Window Handling
+  const now = new Date();
+  const defaultStart = new Date(now.getFullYear(), now.getMonth() - 3, 1); // 3 months ago
+  const startDate = startDateStr ? new Date(startDateStr) : defaultStart;
+  const endDate = endDateStr ? new Date(endDateStr) : now;
+
+  let openingBalance = 0;
+  const rawTransactions: {
+    date: Date;
+    type: "INVOICE" | "PAYMENT" | "CREDIT_NOTE" | "DEBIT_NOTE" | "OPENING_BALANCE";
+    reference: string;
+    description: string;
+    dueDate?: string;
+    amount: number;
+    payment: number;
+  }[] = [];
+
+  let invoicedTotal = 0;
+  let paidTotal = 0;
+
+  // 4. Aging Buckets accumulator
+  const aging: StatementAgingBuckets = {
+    current: 0,
+    days30: 0,
+    days60: 0,
+    days90: 0,
+    days90Plus: 0,
+    totalDue: 0,
+  };
+
+  for (const inv of invoices) {
+    const invDate = new Date(inv.issueDate);
+    const dueDate = new Date(inv.dueDate);
+    const invTotal = Number(inv.amount || 0);
+
+    // If invoice is before statement start period, compute prior opening balance
+    if (invDate < startDate) {
+      const priorPaid = inv.payments
+        .filter((p) => new Date(p.createdAt) < startDate)
+        .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+      openingBalance += Math.max(0, invTotal - priorPaid);
+    } else if (invDate <= endDate) {
+      invoicedTotal += invTotal;
+      rawTransactions.push({
+        date: invDate,
+        type: "INVOICE",
+        reference: inv.invoiceNumber,
+        description: inv.notes || `Invoice ${inv.invoiceNumber}`,
+        dueDate: dueDate.toISOString(),
+        amount: invTotal,
+        payment: 0,
+      });
+    }
+
+    // Process payments within the range
+    for (const p of inv.payments) {
+      const payDate = new Date(p.createdAt);
+      if (payDate >= startDate && payDate <= endDate) {
+        const payAmount = Number(p.amount || 0);
+        paidTotal += payAmount;
+        rawTransactions.push({
+          date: payDate,
+          type: "PAYMENT",
+          reference: p.transactionId || `PAY-${p.id.slice(-6).toUpperCase()}`,
+          description: `Payment received for ${inv.invoiceNumber} (${p.paymentMethod || "Direct Settlement"})`,
+          amount: 0,
+          payment: payAmount,
+        });
+      }
+    }
+
+    // Aging analysis based on outstanding balance as of statement date
+    const unpaidBalance = Number(inv.amountDue || 0);
+    if (unpaidBalance > 0 && inv.status !== "PAID" && inv.status !== "CANCELLED") {
+      const daysOverdue = Math.floor((endDate.getTime() - dueDate.getTime()) / (1000 * 60 * 60 * 24));
+      aging.totalDue += unpaidBalance;
+
+      if (daysOverdue <= 0) {
+        aging.current += unpaidBalance;
+      } else if (daysOverdue <= 30) {
+        aging.days30 += unpaidBalance;
+      } else if (daysOverdue <= 60) {
+        aging.days60 += unpaidBalance;
+      } else if (daysOverdue <= 90) {
+        aging.days90 += unpaidBalance;
+      } else {
+        aging.days90Plus += unpaidBalance;
+      }
+    }
+  }
+
+  // Sort transactions chronologically
+  rawTransactions.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+  // Compute running balance
+  let currentRunningBalance = openingBalance;
+  const transactions: StatementTransaction[] = [];
+
+  if (openingBalance > 0 || rawTransactions.length === 0) {
+    transactions.push({
+      date: startDate.toISOString().split("T")[0],
+      type: "OPENING_BALANCE",
+      reference: "BAL-FWD",
+      description: "Balance brought forward",
+      amount: openingBalance,
+      payment: 0,
+      balance: openingBalance,
+    });
+  }
+
+  for (const t of rawTransactions) {
+    currentRunningBalance = currentRunningBalance + t.amount - t.payment;
+    transactions.push({
+      date: t.date.toISOString().split("T")[0],
+      type: t.type,
+      reference: t.reference,
+      description: t.description,
+      dueDate: t.dueDate ? t.dueDate.split("T")[0] : undefined,
+      amount: t.amount,
+      payment: t.payment,
+      balance: currentRunningBalance,
+    });
+  }
+
+  const closingBalance = currentRunningBalance;
+  const statementNumber = `SOA-${new Date().getFullYear()}-${customerId.slice(-6).toUpperCase()}`;
+
+  return {
+    documentType: "STATEMENT",
+    templateId,
+    company: branding,
+    statementNumber,
+    statementDate: endDate.toISOString().split("T")[0],
+    startDate: startDate.toISOString().split("T")[0],
+    endDate: endDate.toISOString().split("T")[0],
+    customer: {
+      name: customerName,
+      email: customerEmail,
+      phone: customerPhone,
+      billingAddress,
+      accountId,
+      taxId,
+    },
+    openingBalance,
+    invoicedTotal,
+    paidTotal,
+    closingBalance,
+    aging,
+    transactions,
+    paymentInstructions: `Please quote reference ${statementNumber} or Account ${accountId || ""} for all bank wire or M-Pesa remittances.`,
+    footerText: `Official Statement of Account — ${branding.name}`,
+  };
+}
+
 

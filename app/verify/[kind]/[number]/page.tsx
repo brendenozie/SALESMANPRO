@@ -21,6 +21,8 @@ const KIND_LABELS: Record<string, string> = {
   po: "Purchase Order",
   report: "Report Card",
   fee: "School Fee Document",
+  statement: "Statement of Account",
+  soa: "Statement of Account",
 };
 
 const TYPE_LABELS: Record<string, string> = {
@@ -38,6 +40,7 @@ const TYPE_LABELS: Record<string, string> = {
   STUDENT_FEE_RECEIPT: "Student Fee Receipt",
   CLASS_BROADSHEET: "Class Broadsheet",
   CLASS_TIMETABLE: "Class Timetable",
+  STATEMENT: "Statement of Account",
 };
 
 export default async function VerifyDocumentPage({

@@ -16,6 +16,7 @@ import {
   StudentReportDocumentData,
   ClassBroadsheetDocumentData,
   ClassTimetableDocumentData,
+  StatementDocumentData,
 } from "./types";
 import {
   getDefaultTemplateId,
@@ -26,6 +27,7 @@ import {
   SAMPLE_STUDENT_REPORT_DATA,
   SAMPLE_CLASS_BROADSHEET_DATA,
   SAMPLE_CLASS_TIMETABLE_DATA,
+  SAMPLE_STATEMENT_DATA,
 } from "./registry";
 import {
   mapInvoiceToDocumentData,
@@ -37,6 +39,7 @@ import {
   mapStudentFeePaymentToReceiptData,
   mapClassBroadsheetToDocumentData,
   mapClassTimetableToDocumentData,
+  mapCustomerStatementToDocumentData,
 } from "./mappers";
 import {
   renderInvoiceCorporate,
@@ -87,6 +90,10 @@ import {
   renderClassTimetableGrid,
   renderClassTimetableAgenda,
 } from "./renderers/timetableRenderers";
+import {
+  renderStatementStandard,
+  renderStatementModern,
+} from "./renderers/statementRenderers";
 
 /**
  * Resolves the tenant's configured template for a document type
@@ -324,6 +331,22 @@ export async function generateDocument(
     companyName = data.school?.name || "School";
 
     doc = isAgenda ? await renderClassTimetableAgenda(data) : await renderClassTimetableGrid(data);
+  } else if (type === "STATEMENT") {
+    const data: StatementDocumentData = isPreview
+      ? ((sampleData as StatementDocumentData) || {
+          ...SAMPLE_STATEMENT_DATA,
+          templateId: activeTemplateId,
+        })
+      : await mapCustomerStatementToDocumentData(sourceId, companyId, activeTemplateId);
+
+    documentNumber = data.statementNumber;
+    companyName = data.company?.name || "Store";
+
+    if (activeTemplateId === "statement-modern") {
+      doc = await renderStatementModern(data);
+    } else {
+      doc = await renderStatementStandard(data);
+    }
   } else {
     throw new Error(`Unsupported document type: ${type}`);
   }
@@ -360,6 +383,8 @@ export async function generateDocument(
       ? "ClassBroadsheet"
       : type === "CLASS_TIMETABLE"
       ? "ClassTimetable"
+      : type === "STATEMENT"
+      ? "StatementOfAccount"
       : type;
 
   const cleanStoreName = (companyName || "Store")
@@ -386,6 +411,40 @@ export async function generateDocument(
     } catch (logErr) {
       console.warn("Document audit log warning:", logErr);
     }
+
+    // 6. Automated WhatsApp / Email Dispatch (Non-blocking background trigger)
+    if (options.dispatchOnGenerate) {
+      const dispatch = options.dispatchOnGenerate;
+      const targetChannel =
+        dispatch.channels && dispatch.channels.length === 1
+          ? dispatch.channels[0]
+          : "BOTH";
+
+      // Fire asynchronous background dispatch without delaying PDF response
+      (async () => {
+        try {
+          const { shareDocuments } = await import("./sharing");
+          await shareDocuments({
+            companyId,
+            documentType: type,
+            channel: targetChannel as any,
+            templateId: activeTemplateId,
+            customMessage: dispatch.customMessage,
+            recipients: [
+              {
+                name: dispatch.recipientName || companyName,
+                email: dispatch.recipientEmail,
+                phone: dispatch.recipientPhone,
+                sourceEntityId: sourceId,
+              },
+            ],
+            userId,
+          });
+        } catch (dispatchErr) {
+          console.warn("[Document Engine] Background dispatch warning:", dispatchErr);
+        }
+      })();
+    }
   }
 
   return {
@@ -396,3 +455,14 @@ export async function generateDocument(
     templateId: activeTemplateId,
   };
 }
+
+/**
+ * Convenience helper to queue document dispatch directly
+ */
+export async function queueDocumentDispatch(
+  options: Parameters<typeof import("./sharing")["shareDocuments"]>[0]
+) {
+  const { shareDocuments } = await import("./sharing");
+  return shareDocuments(options);
+}
+

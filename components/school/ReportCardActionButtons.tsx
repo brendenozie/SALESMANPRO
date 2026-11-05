@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import toast from "react-hot-toast";
-import { HiPrinter } from "react-icons/hi2";
+import { HiPrinter, HiArrowDownTray } from "react-icons/hi2";
 import { FaWhatsapp } from "react-icons/fa";
 
 interface ReportCardActionButtonsProps {
@@ -12,6 +12,7 @@ interface ReportCardActionButtonsProps {
   admissionNumber?: string;
   companyId?: string;
   termId?: string;
+  classroomId?: string;
   className?: string;
   totalStudents?: number;
   isBatch?: boolean;
@@ -23,6 +24,7 @@ export default function ReportCardActionButtons({
   studentName,
   companyId,
   termId,
+  classroomId,
   totalStudents,
   isBatch = false,
 }: ReportCardActionButtonsProps) {
@@ -93,6 +95,20 @@ export default function ReportCardActionButtons({
           ? "WhatsApp All Parents"
           : "Send via WhatsApp"}
       </button>
+
+      {isBatch && classroomId && termId && (
+        <a
+          href={`/api/school/reports/bulk-zip?classroomId=${classroomId}&termId=${termId}${
+            companyId ? `&companyId=${companyId}` : ""
+          }`}
+          download
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition shadow-md shadow-indigo-900/30"
+          title="Download all student reports and class broadsheet in a single ZIP file"
+        >
+          <HiArrowDownTray className="w-4 h-4 text-white" />
+          Download Dossier (.zip)
+        </a>
+      )}
     </div>
   );
 }

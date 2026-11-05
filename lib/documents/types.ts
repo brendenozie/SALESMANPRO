@@ -388,6 +388,53 @@ export interface ClassTimetableDocumentData {
   footerText?: string;
 }
 
+export interface StatementTransaction {
+  date: string;
+  type: "INVOICE" | "PAYMENT" | "CREDIT_NOTE" | "DEBIT_NOTE" | "OPENING_BALANCE";
+  reference: string;
+  description: string;
+  dueDate?: string;
+  amount: number; // Charges / Debits
+  payment: number; // Credits / Payments received
+  balance: number; // Running customer balance
+}
+
+export interface StatementAgingBuckets {
+  current: number;
+  days30: number; // 1-30 days overdue
+  days60: number; // 31-60 days overdue
+  days90: number; // 61-90 days overdue
+  days90Plus: number; // 91+ days overdue
+  totalDue: number;
+}
+
+export interface StatementDocumentData {
+  documentType: "STATEMENT";
+  templateId: string;
+  company: CompanyBranding;
+  statementNumber: string;
+  statementDate: string;
+  startDate: string;
+  endDate: string;
+  customer: {
+    name: string;
+    email?: string;
+    phone?: string;
+    billingAddress?: string;
+    accountId?: string;
+    taxId?: string;
+  };
+  openingBalance: number;
+  invoicedTotal: number;
+  paidTotal: number;
+  closingBalance: number;
+  aging: StatementAgingBuckets;
+  transactions: StatementTransaction[];
+  paymentInstructions?: string;
+  notes?: string;
+  footerText?: string;
+}
+
 export type DocumentData =
   | InvoiceDocumentData
   | QuotationDocumentData
@@ -395,7 +442,8 @@ export type DocumentData =
   | ReceiptDocumentData
   | StudentReportDocumentData
   | ClassBroadsheetDocumentData
-  | ClassTimetableDocumentData;
+  | ClassTimetableDocumentData
+  | StatementDocumentData;
 
 export interface TemplateDefinition {
   id: string;
@@ -413,6 +461,14 @@ export interface TemplateDefinition {
   features: string[];
 }
 
+export interface DocumentDispatchOptions {
+  channels?: ("WHATSAPP" | "EMAIL")[];
+  recipientPhone?: string;
+  recipientEmail?: string;
+  recipientName?: string;
+  customMessage?: string;
+}
+
 export interface GenerateDocumentOptions {
   type: DocumentType;
   companyId: string;
@@ -423,6 +479,7 @@ export interface GenerateDocumentOptions {
   isPreview?: boolean;
   sampleData?: DocumentData;
   userId?: string;
+  dispatchOnGenerate?: DocumentDispatchOptions;
 }
 
 export interface GeneratedDocumentResult {

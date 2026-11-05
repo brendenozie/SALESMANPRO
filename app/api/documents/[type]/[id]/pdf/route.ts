@@ -34,12 +34,8 @@ export async function GET(
     else if (normalizedType === "CREDIT_NOTE") docType = "CREDIT_NOTE";
     else if (normalizedType === "DEBIT_NOTE") docType = "DEBIT_NOTE";
     else if (normalizedType === "PROFORMA_INVOICE" || normalizedType === "PROFORMA") docType = "PROFORMA_INVOICE";
-    else if (normalizedType === "STATEMENT") {
-      // Account statements have no renderer yet — fail explicitly rather than 500 inside the engine.
-      return NextResponse.json(
-        { error: "Account statements are not yet supported by the document engine." },
-        { status: 501 }
-      );
+    else if (normalizedType === "STATEMENT" || normalizedType === "STATEMENT_OF_ACCOUNT" || normalizedType === "SOA") {
+      docType = "STATEMENT";
     }
     else if (
       normalizedType === "CLASS_BROADSHEET" ||
@@ -123,6 +119,16 @@ export async function GET(
       });
       if (!classroom) return NextResponse.json({ error: "Classroom / stream not found" }, { status: 404 });
       resolvedCompanyId = classroom.companyId;
+    } else if (docType === "STATEMENT") {
+      if (requestedCompanyId) {
+        resolvedCompanyId = requestedCompanyId;
+      } else {
+        const client = await prisma.client.findFirst({
+          where: { id },
+          select: { companyId: true },
+        });
+        resolvedCompanyId = client?.companyId || (session?.user as any)?.companyId || null;
+      }
     } else if (docType === "CLASS_TIMETABLE") {
       const rawClassId = id.includes(":") ? id.replace("class:", "").split(":").pop()! : id;
       const classroom = await prisma.classroom.findUnique({

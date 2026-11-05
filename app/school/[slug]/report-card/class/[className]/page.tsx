@@ -76,6 +76,24 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
     );
   }
 
+  // Resolve Classroom & Term IDs for bulk exports
+  const [classroomRecord, termRecord] = await Promise.all([
+    prisma.classroom.findFirst({
+      where: {
+        companyId: company.id,
+        OR: [{ name: decodedClass }, { name: { contains: decodedClass } }],
+      },
+      select: { id: true },
+    }),
+    prisma.term.findFirst({
+      where: {
+        companyId: company.id,
+        name: { contains: termName },
+      },
+      select: { id: true },
+    }),
+  ]);
+
   // Generate CBC report cards for each student
   const reports = await Promise.all(
     students.map((student) =>
@@ -115,6 +133,8 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
           className={decodedClass}
           totalStudents={students.length}
           companyId={company.id}
+          classroomId={classroomRecord?.id}
+          termId={termRecord?.id}
         />
       </div>
 
