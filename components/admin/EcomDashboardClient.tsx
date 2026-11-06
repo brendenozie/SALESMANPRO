@@ -45,35 +45,109 @@ const CountUp = ({ to, format }: { to: number; format?: (val: number) => string;
     return <span ref={ref}>0</span>;
 };
 
-const SimpleBarChart = ({ data, currency }: { data: { name: string, total: number }[], currency: string }) => {
+const SimpleBarChart = ({ data, currency }: { data: { name: string; total: number }[]; currency: string }) => {
     if (!data || data.length === 0) {
         return (
-            <div className="w-full h-52 flex items-center justify-center p-4 bg-gray-100 dark:bg-slate-800/50 rounded-xl border border-gray-200 dark:border-slate-700/50">
-                <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
+            <div className="w-full h-56 flex flex-col items-center justify-center p-6 bg-slate-50 dark:bg-slate-800/40 rounded-2xl border border-dashed border-slate-200 dark:border-slate-700/60 text-center">
+                <span className="text-sm font-semibold text-slate-500 dark:text-slate-400">
                     No sales data available for this period.
+                </span>
+                <span className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                    Live daily sales will automatically reflect here as checkout and POS orders occur.
                 </span>
             </div>
         );
     }
-    const maxValue = Math.max(...data.map(d => d.total), 0);
+
+    const totalWeek = data.reduce((acc, curr) => acc + (curr.total || 0), 0);
+    const maxValue = Math.max(...data.map(d => d.total || 0), 0);
+    const avgDaily = data.length > 0 ? totalWeek / data.length : 0;
+    const activeDays = data.filter(d => (d.total || 0) > 0).length;
 
     return (
-        <div className="h-64 flex items-end justify-around space-x-1 sm:space-x-2 pt-4">
-            {data.map((item, index) => (
-                <div key={index} className="flex-1 flex flex-col items-center group relative">
-                    <motion.div
-                        className="w-full bg-cyan-500 hover:bg-cyan-400 dark:bg-cyan-500/80 dark:hover:bg-cyan-400 rounded-t-md transition-colors cursor-pointer"
-                        initial={{ height: 0 }}
-                        animate={{ height: `${maxValue > 0 ? (item.total / maxValue) * 100 : 0}%` }}
-                        transition={{ duration: 0.8, delay: index * 0.1, ease: "easeOut" }}
-                    >
-                        <div className="opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200 bg-gray-900 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold rounded py-1 px-2 absolute -top-8 left-1/2 -translate-x-1/2 whitespace-nowrap shadow-md">
-                            {formatCurrency(item.total, currency)}
-                        </div>
-                    </motion.div>
-                    <span className="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400 mt-2 truncate max-w-full">{item.name}</span>
+        <div className="w-full flex flex-col">
+            {/* Header Metrics */}
+            <div className="flex flex-wrap items-baseline justify-between gap-3 mb-5 pb-3 border-b border-slate-100 dark:border-slate-700/60">
+                <div>
+                    <span className="text-[11px] uppercase tracking-wider font-bold text-slate-400 dark:text-slate-500 block">
+                        7-Day Total Sales
+                    </span>
+                    <div className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                        {formatCurrency(totalWeek, currency)}
+                    </div>
                 </div>
-            ))}
+                <div className="text-right">
+                    <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ${
+                        totalWeek > 0 
+                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/60 dark:border-emerald-800/40" 
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400"
+                    }`}>
+                        {totalWeek > 0 ? `${activeDays} active day${activeDays !== 1 ? 's' : ''}` : "0 sales this week"}
+                    </span>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium mt-1">
+                        Daily Avg: <strong>{formatCurrency(avgDaily, currency)}</strong>
+                    </p>
+                </div>
+            </div>
+
+            {/* Visual Bar Columns with Tracks & Gridlines */}
+            <div className="relative h-56 sm:h-64 pt-6 pb-2 flex flex-col justify-end">
+                {/* Reference Guideline Grid */}
+                <div className="absolute inset-x-0 top-6 bottom-8 flex flex-col justify-between pointer-events-none opacity-40 dark:opacity-20 z-0">
+                    <div className="border-b border-dashed border-slate-300 dark:border-slate-700 w-full" />
+                    <div className="border-b border-dashed border-slate-300 dark:border-slate-700 w-full" />
+                    <div className="border-b border-slate-200 dark:border-slate-700 w-full" />
+                </div>
+
+                {/* Bars */}
+                <div className="h-full flex items-end justify-between gap-1.5 sm:gap-3 relative z-10">
+                    {data.map((item, index) => {
+                        const hasSales = (item.total || 0) > 0;
+                        const heightPercentage = maxValue > 0 ? Math.max(((item.total || 0) / maxValue) * 100, 8) : 0;
+
+                        return (
+                            <div key={index} className="flex-1 flex flex-col items-center h-full justify-end group relative">
+                                {/* Hover Tooltip positioned cleanly above each bar track */}
+                                <div className="opacity-0 group-hover:opacity-100 pointer-events-none transition-all duration-200 bg-slate-900/95 dark:bg-slate-100 text-white dark:text-slate-900 text-xs font-semibold rounded-lg py-1.5 px-2.5 absolute -top-10 left-1/2 -translate-x-1/2 whitespace-nowrap shadow-xl z-30 flex flex-col items-center">
+                                    <span className="text-[10px] text-slate-300 dark:text-slate-500 font-medium">{item.name}</span>
+                                    <span className="font-bold text-xs">{formatCurrency(item.total || 0, currency)}</span>
+                                </div>
+
+                                {/* Full-height Track */}
+                                <div className="w-full h-full max-w-[48px] rounded-xl bg-slate-100/80 dark:bg-slate-800/60 group-hover:bg-slate-200/60 dark:group-hover:bg-slate-750 transition-colors flex flex-col justify-end p-1 relative cursor-pointer">
+                                    {hasSales ? (
+                                        <motion.div
+                                            className="w-full bg-gradient-to-t from-cyan-600 to-cyan-400 dark:from-cyan-500 dark:to-cyan-300 rounded-lg transition-all group-hover:brightness-110 shadow-sm"
+                                            initial={{ height: 0 }}
+                                            animate={{ height: `${heightPercentage}%` }}
+                                            transition={{ duration: 0.6, delay: index * 0.08, ease: "easeOut" }}
+                                        />
+                                    ) : (
+                                        <div className="w-full h-1.5 bg-slate-200/90 dark:bg-slate-700/80 rounded-full group-hover:bg-slate-300 dark:group-hover:bg-slate-600 transition-colors" />
+                                    )}
+                                </div>
+
+                                {/* Day Name Label below */}
+                                <span className={`text-[11px] sm:text-xs font-semibold mt-2 truncate max-w-full transition-colors ${
+                                    hasSales 
+                                        ? "text-cyan-700 dark:text-cyan-400 font-bold" 
+                                        : "text-slate-500 dark:text-slate-400 group-hover:text-slate-700 dark:group-hover:text-slate-300"
+                                }`}>
+                                    {item.name}
+                                </span>
+                            </div>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {totalWeek === 0 && (
+                <div className="mt-3 text-center">
+                    <p className="text-xs text-slate-400 dark:text-slate-500">
+                        No sales recorded in the past 7 days. New orders will show here in real time.
+                    </p>
+                </div>
+            )}
         </div>
     );
 };

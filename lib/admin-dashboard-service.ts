@@ -59,6 +59,7 @@ export const ECOMMERCE_RETAIL_CATEGORIES = new Set([
   "cake store",
   "earphones store",
   "fashion shop",
+  "fashion",
   "flowers store",
   "furniture shop",
   "gaming store",
@@ -74,6 +75,13 @@ export const ECOMMERCE_RETAIL_CATEGORIES = new Set([
   "watch store",
   "directory & listings",
   "marketplace",
+  "vehicles",
+  "tech gadgets",
+  "gadgets",
+  "retail",
+  "store",
+  "general store",
+  "electronics",
 ]);
 
 export function isEcommerceRetailCategory(categoryKey: string): boolean {
@@ -125,16 +133,24 @@ export async function getEcommerceDashboardData(
   } catch {}
 
   try {
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(companyId);
+    let resolvedCompanyId = companyId;
     let companyName = cachedCompany?.name;
     let currency = cachedCompany?.currency;
     let storeSlug = cachedCompany?.slug;
 
-    if (!companyName || !currency || !storeSlug) {
-      const company = await prisma.company.findUnique({
-        where: { id: companyId },
+    if (!isObjectId || !companyName || !currency || !storeSlug) {
+      const company = await prisma.company.findFirst({
+        where: {
+          OR: [
+            ...(isObjectId ? [{ id: companyId }] : []),
+            { slug: companyId },
+          ],
+        },
         select: { id: true, currency: true, name: true, slug: true },
       });
       if (company) {
+        resolvedCompanyId = company.id;
         companyName = companyName || company.name || "Your Store";
         currency = currency || company.currency || "KES";
         storeSlug = storeSlug || company.slug || companyId;
@@ -175,88 +191,132 @@ export async function getEcommerceDashboardData(
       totalProductsCount,
       paymentSettings,
     ] = await Promise.all([
-      prisma.consumer.count({ where: { createdAt: { gte: todayStart }, companyId } }).catch(() => 0),
-      prisma.consumer.count({ where: { companyId } }).catch(() => 0),
-      prisma.inventoryItem.count({ where: { quantity: { lte: 5 }, companyId } }).catch(() => 0),
-      prisma.conversation.count({ where: { createdAt: { gte: todayStart }, companyId } }).catch(() => 0),
-      prisma.customerOrder.count({ where: { status: "PENDING", companyId } }).catch(() => 0),
-      prisma.request.count({ where: { status: "PENDING", companyId } }).catch(() => 0),
-      prisma.task.count({ where: { status: "PENDING", companyId } }).catch(() => 0),
+      prisma.consumer.count({ where: { createdAt: { gte: todayStart }, companyId: resolvedCompanyId } }).catch(() => 0),
+      prisma.consumer.count({ where: { companyId: resolvedCompanyId } }).catch(() => 0),
+      prisma.inventoryItem.count({ where: { quantity: { lte: 5 }, companyId: resolvedCompanyId } }).catch(() => 0),
+      prisma.conversation.count({ where: { createdAt: { gte: todayStart }, companyId: resolvedCompanyId } }).catch(() => 0),
+      prisma.customerOrder.count({ where: { status: "PENDING", companyId: resolvedCompanyId } }).catch(() => 0),
+      prisma.request.count({ where: { status: "PENDING", companyId: resolvedCompanyId } }).catch(() => 0),
+      prisma.task.count({ where: { status: "PENDING", companyId: resolvedCompanyId } }).catch(() => 0),
       prisma.task.count({
-        where: { companyId, dueDate: { lt: todayStart }, NOT: { status: "COMPLETED" } },
+        where: { companyId: resolvedCompanyId, dueDate: { lt: todayStart }, NOT: { status: "COMPLETED" } },
       }).catch(() => 0),
       prisma.task.findMany({
-        where: { companyId, status: "PENDING" },
+        where: { companyId: resolvedCompanyId, status: "PENDING" },
         orderBy: { dueDate: "asc" },
         take: 5,
         select: { id: true, taskName: true, dueDate: true },
       }).catch(() => []),
       prisma.customerOrder.findMany({
-        where: { companyId },
+        where: { companyId: resolvedCompanyId },
         orderBy: { createdAt: "desc" },
         take: 5,
         select: { id: true, name: true, status: true, totalFinalPrice: true, createdAt: true },
       }).catch(() => []),
       prisma.promotion.findMany({
-        where: { companyId, endsAt: { gte: now } },
+        where: { companyId: resolvedCompanyId, endsAt: { gte: now } },
         orderBy: { endsAt: "asc" },
         take: 5,
         select: { id: true, title: true, description: true, badgeText: true },
       }).catch(() => []),
       prisma.customerOrder.aggregate({
-        where: { createdAt: { gte: todayStart }, companyId, status: { notIn: ["CANCELLED", "FAILED"] } },
-        _sum: { totalFinalPrice: true },
+        where: { createdAt: { gte: todayStart }, companyId: resolvedCompanyId, status: { notIn: ["CANCELLED", "FAILED"] } },
+        _sum: { totalFinalPrice: true, totalPrice: true },
         _count: { id: true },
-      }).catch(() => ({ _sum: { totalFinalPrice: 0 }, _count: { id: 0 } })),
+      }).catch(() => ({ _sum: { totalFinalPrice: 0, totalPrice: 0 }, _count: { id: 0 } })),
       prisma.customerOrder.count({
-        where: { status: "COMPLETED", createdAt: { gte: todayStart }, companyId },
+        where: { status: "COMPLETED", createdAt: { gte: todayStart }, companyId: resolvedCompanyId },
       }).catch(() => 0),
       prisma.commission.aggregate({
-        where: { createdAt: { gte: todayStart }, companyId },
+        where: { createdAt: { gte: todayStart }, companyId: resolvedCompanyId },
         _sum: { commissionEarned: true },
       }).catch(() => ({ _sum: { commissionEarned: 0 } })),
       prisma.customerOrder.aggregate({
-        where: { createdAt: { gte: monthStart }, companyId, status: { notIn: ["CANCELLED", "FAILED"] } },
-        _sum: { totalFinalPrice: true },
-      }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
+        where: { createdAt: { gte: monthStart }, companyId: resolvedCompanyId, status: { notIn: ["CANCELLED", "FAILED"] } },
+        _sum: { totalFinalPrice: true, totalPrice: true },
+      }).catch(() => ({ _sum: { totalFinalPrice: 0, totalPrice: 0 } })),
       prisma.clientInventoryLog.groupBy({
         by: ["salesAgentId"],
-        where: { createdAt: { gte: monthStart }, salesAgent: { companyId } },
+        where: { createdAt: { gte: monthStart }, salesAgent: { companyId: resolvedCompanyId } },
         _sum: { totalPrice: true },
         orderBy: { _sum: { totalPrice: "desc" } },
         take: 1,
       }).catch(() => []),
-      Promise.all(
-        Array.from({ length: 7 }).map(async (_, i) => {
-          const date = new Date();
-          date.setDate(date.getDate() - i);
-          const dayStart = getStartOfDay(date);
-          const dayEnd = new Date(dayStart);
-          dayEnd.setHours(23, 59, 59, 999);
+      (async () => {
+        const daysMap = new Map<string, { name: string; total: number; dateStr: string }>();
+        const dayKeys: string[] = [];
 
-          const orderDay = await prisma.customerOrder.aggregate({
-            where: { createdAt: { gte: dayStart, lte: dayEnd }, companyId, status: { notIn: ["CANCELLED", "FAILED"] } },
-            _sum: { totalFinalPrice: true },
-          }).catch(() => ({ _sum: { totalFinalPrice: 0 } }));
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date();
+          d.setDate(d.getDate() - i);
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, "0");
+          const day = String(d.getDate()).padStart(2, "0");
+          const dateStr = `${y}-${m}-${day}`;
+          const name = d.toLocaleDateString("en-US", { weekday: "short" });
+          daysMap.set(dateStr, { name, total: 0, dateStr });
+          dayKeys.push(dateStr);
+        }
 
+        const sevenDaysAgoStart = getStartOfDay(new Date());
+        sevenDaysAgoStart.setDate(sevenDaysAgoStart.getDate() - 6);
+
+        const recentOrders = await prisma.customerOrder.findMany({
+          where: {
+            companyId: resolvedCompanyId,
+            createdAt: { gte: sevenDaysAgoStart },
+            status: { notIn: ["CANCELLED", "FAILED"] },
+          },
+          select: {
+            createdAt: true,
+            totalFinalPrice: true,
+            totalPrice: true,
+          },
+        }).catch(() => []);
+
+        for (const order of recentOrders) {
+          if (!order.createdAt) continue;
+          const od = new Date(order.createdAt);
+          const y = od.getFullYear();
+          const m = String(od.getMonth() + 1).padStart(2, "0");
+          const day = String(od.getDate()).padStart(2, "0");
+          const dateStr = `${y}-${m}-${day}`;
+          
+          const val = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
+          const entry = daysMap.get(dateStr);
+          if (entry) {
+            entry.total += val;
+          } else {
+            const weekday = od.toLocaleDateString("en-US", { weekday: "short" });
+            for (const item of daysMap.values()) {
+              if (item.name === weekday) {
+                item.total += val;
+                break;
+              }
+            }
+          }
+        }
+
+        return dayKeys.map((key) => {
+          const entry = daysMap.get(key)!;
           return {
-            name: date.toLocaleDateString("en-US", { weekday: "short" }),
-            total: orderDay._sum.totalFinalPrice || 0,
+            name: entry.name,
+            total: Math.round(entry.total * 100) / 100,
           };
-        })
-      ).then((data) => data.reverse()),
-      financeService.getIncomeStatement(companyId, { startDate: monthStart, endDate: now }).catch(() => null),
-      financeService.getAccountsReceivable(companyId).catch(() => null),
-      financeService.getAccountsPayable(companyId).catch(() => null),
-      prisma.inventoryItem.count({ where: { companyId } }).catch(() => 0),
-      prisma.paymentSettings.findFirst({ where: { company: { id: companyId } } }).catch(() => null),
+        });
+      })(),
+      financeService.getIncomeStatement(resolvedCompanyId, { startDate: monthStart, endDate: now }).catch(() => null),
+      financeService.getAccountsReceivable(resolvedCompanyId).catch(() => null),
+      financeService.getAccountsPayable(resolvedCompanyId).catch(() => null),
+      prisma.inventoryItem.count({ where: { companyId: resolvedCompanyId } }).catch(() => 0),
+      prisma.paymentSettings.findFirst({ where: { company: { id: resolvedCompanyId } } }).catch(() => null),
     ]);
 
-    const todaySales = customerOrderTodayAgg._sum.totalFinalPrice || 0;
+    const todaySales = customerOrderTodayAgg._sum.totalFinalPrice || customerOrderTodayAgg._sum.totalPrice || 0;
     const totalOrdersToday = customerOrderTodayAgg._count.id || 0;
     const averageOrderValueToday = totalOrdersToday > 0 ? todaySales / totalOrdersToday : 0;
     const commissionEarned = commissionAgg._sum.commissionEarned || 0;
-    const totalRevenueMonth = monthlyAggOrders._sum.totalFinalPrice || 0;
+    const totalRevenueMonth = monthlyAggOrders._sum.totalFinalPrice || monthlyAggOrders._sum.totalPrice || 0;
     const monthlyTargetProgress =
       monthlyTarget > 0 ? Math.min(100, (totalRevenueMonth / monthlyTarget) * 100) : 0;
 
@@ -306,8 +366,8 @@ export async function getEcommerceDashboardData(
     );
 
     const response: DashboardMetricData = {
-      slug: storeSlug || companyId,
-      companyId,
+      slug: storeSlug || resolvedCompanyId,
+      companyId: resolvedCompanyId,
       companyName: companyName || "Your Store",
       totalProducts: totalProductsCount || 0,
       hasPaymentConfig,
