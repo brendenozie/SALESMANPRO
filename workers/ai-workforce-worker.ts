@@ -18,6 +18,7 @@ import {
   monitorLowStockAndCatalogueHealth,
   reconcilePendingPayments,
 } from "@/lib/ai/workforce/scheduler";
+import { AgentTaskWatchdog } from "@/lib/ai/lifecycle/taskWatchdog";
 
 console.log("🚀 Starting SalesmanPro AI Workforce Background Worker...");
 
@@ -87,6 +88,9 @@ registerWorkforceSchedulers().catch((err) => {
   console.error("❌ [WORKFORCE_WORKER] Failed to register workforce schedulers:", err);
 });
 
+// Start the continuous Agent Task Lifecycle Watchdog monitor (runs every 5 mins)
+AgentTaskWatchdog.startWatchdogTimer();
+
 console.log("✅ SalesmanPro AI Workforce Worker running and listening for agent jobs.");
 
 // Top-level unhandled exception / rejection guard to prevent PM2 flapping
@@ -104,6 +108,7 @@ process.on("uncaughtException", (error: Error) => {
 const shutdown = async (signal: string) => {
   console.log(`\n🛑 Received ${signal}. Shutting down AI Workforce Worker gracefully...`);
   try {
+    AgentTaskWatchdog.stopWatchdogTimer();
     await worker.close();
     console.log("✅ AI Workforce Worker closed.");
     process.exit(0);

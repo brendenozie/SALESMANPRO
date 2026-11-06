@@ -13,7 +13,8 @@
  */
 
 import { Queue } from "bullmq";
-import { redisConnection, isRedisAvailable, isRedisQuotaExceeded, markRedisQuotaExceeded } from "@/lib/redis";
+import { bullmqRedisConnection, isRedisAvailable, isRedisQuotaExceeded, markRedisQuotaExceeded } from "@/lib/redis";
+import prisma from "@/server/db/prismadb";
 import { MascotTaskRecord } from "./taskTypes";
 import { MascotTaskOrchestrator } from "./taskOrchestrator";
 
@@ -95,7 +96,7 @@ let _mascotQueue: Queue<MascotJobData> | null = null;
 export function getMascotQueue(): Queue<MascotJobData> {
   if (!_mascotQueue) {
     _mascotQueue = new Queue<MascotJobData>(MASCOT_TASK_QUEUE_NAME, {
-      connection: redisConnection,
+      connection: bullmqRedisConnection,
       defaultJobOptions: {
         attempts: 3,
         backoff: {
@@ -129,6 +130,22 @@ export function getMascotQueueHealth(): MascotQueueHealth {
  */
 export async function enqueueMascotJob(task: MascotTaskRecord): Promise<{ queued: boolean; jobId: string; mode: "REDIS" | "IN_MEMORY" }> {
   const jobId = `mascot_${task.id}`;
+
+  // Persist queue identity and timestamps to MongoDB task record
+  prisma.aIAgentTask.update({
+    where: { id: task.id },
+    data: {
+      input: {
+        ...task.input,
+        queueJobId: jobId,
+        queueName: MASCOT_TASK_QUEUE_NAME,
+        timestamps: {
+          ...(task.input?.timestamps || {}),
+          queuedAt: new Date().toISOString(),
+        },
+      },
+    },
+  }).catch(() => {});
 
   // If Redis is marked quota exceeded or unavailable, immediately route to in-memory queue
   if (!isRedisAvailable()) {

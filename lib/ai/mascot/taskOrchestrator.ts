@@ -10,6 +10,7 @@
 import prisma from "@/server/db/prismadb";
 import { MascotTaskRecord, MascotSubtask } from "./taskTypes";
 import { MascotTaskService } from "./taskService";
+import { TaskControlService } from "@/lib/ai/lifecycle/taskControlService";
 
 export class MascotTaskOrchestrator {
   /**
@@ -17,6 +18,13 @@ export class MascotTaskOrchestrator {
    */
   public static async executeTask(task: MascotTaskRecord): Promise<void> {
     const { id: taskId, companyId, taskType, input } = task;
+
+    // Check if task is already halted before starting
+    const preCheck = TaskControlService.isTaskHalted(taskId);
+    if (preCheck.halted) {
+      console.log(`[MascotTaskOrchestrator] Task #${taskId} already halted (${preCheck.status}): ${preCheck.reason}. Aborting execution.`);
+      return;
+    }
 
     console.log(`[MascotTaskOrchestrator] Starting task #${taskId} (${taskType}) for company ${companyId}`);
 
@@ -66,6 +74,10 @@ export class MascotTaskOrchestrator {
           break;
       }
     } catch (err: any) {
+      if (err?.message?.includes("[TaskHalted]")) {
+        console.log(`[MascotTaskOrchestrator] Task #${taskId} execution halted safely by administrator or watchdog.`);
+        return;
+      }
       console.error(`[MascotTaskOrchestrator] Task #${taskId} failed with error:`, err?.message || err);
       await MascotTaskService.failTask(taskId, companyId, {
         message: err?.message || "Execution terminated unexpectedly",

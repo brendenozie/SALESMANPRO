@@ -1,13 +1,15 @@
 /**
  * app/api/ai/workforce/tasks/[id]/route.ts
  *
- * Inspect task details, complete step-by-step executions, tool calls, and cancellation.
+ * Inspect task details, complete step-by-step executions, tool calls,
+ * cancellation, pause, resume, and abort for workforce tasks.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
-import { AgentTaskStatus } from "@/lib/ai/workforce/types";
+import { TaskRepository } from "@/lib/ai/lifecycle/taskRepository";
+import { TaskControlService } from "@/lib/ai/lifecycle/taskControlService";
 
 export async function GET(
   req: NextRequest,
@@ -17,29 +19,28 @@ export async function GET(
     const auth = await resolveAIAuth(req);
     const { id } = await params;
 
-    const task = await prisma.aIAgentTask.findUnique({
-      where: { id },
-      include: {
-        agent: true,
-        executions: {
-          orderBy: { stepNumber: "asc" },
-        },
-        approvals: true,
-      },
+    const isSuperAdmin = auth.role === "SUPER_ADMIN";
+    const canonicalTask = await TaskRepository.resolveTask(id, {
+      companyId: auth.companyId,
+      isSuperAdmin,
     });
 
-    if (!task) {
-      return NextResponse.json({ success: false, error: "Task not found" }, { status: 404 });
+    if (!canonicalTask) {
+      return NextResponse.json({ success: false, error: "Task not found or access denied" }, { status: 404 });
     }
 
-    // Tenant boundary check
-    if (task.companyId && task.companyId !== auth.companyId && auth.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ success: false, error: "Unauthorized access to task." }, { status: 403 });
-    }
+    // Include executions for granular step inspection
+    const executions = await prisma.aIAgentExecution.findMany({
+      where: { taskId: canonicalTask.id },
+      orderBy: { stepNumber: "asc" },
+    });
 
     return NextResponse.json({
       success: true,
-      task,
+      task: {
+        ...canonicalTask,
+        executions,
+      },
     });
   } catch (error: any) {
     console.error("[WORKFORCE_TASK_GET_BY_ID_ERROR]", error);
@@ -57,37 +58,105 @@ export async function DELETE(
   try {
     const auth = await resolveAIAuth(req);
     const { id } = await params;
+    const { searchParams } = new URL(req.url);
+    const reason = searchParams.get("reason") || "Cancelled by user";
 
-    const task = await prisma.aIAgentTask.findUnique({
-      where: { id },
+    const isSuperAdmin = auth.role === "SUPER_ADMIN";
+    const result = await TaskControlService.cancelTask({
+      taskId: id,
+      actorId: auth.userId,
+      actorRole: auth.role,
+      companyId: auth.companyId,
+      isSuperAdmin,
+      reason,
     });
 
-    if (!task) {
-      return NextResponse.json({ success: false, error: "Task not found" }, { status: 404 });
+    if (!result.success) {
+      return NextResponse.json({ success: false, error: result.error }, { status: 400 });
     }
 
-    if (task.companyId && task.companyId !== auth.companyId && auth.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ success: false, error: "Unauthorized." }, { status: 403 });
-    }
-
-    if (task.status === AgentTaskStatus.RUNNING || task.status === AgentTaskStatus.QUEUED) {
-      const updated = await prisma.aIAgentTask.update({
-        where: { id },
-        data: {
-          status: AgentTaskStatus.CANCELLED,
-          failureReason: "Cancelled by user",
-          completedAt: new Date(),
-        },
-      });
-
-      return NextResponse.json({ success: true, task: updated });
-    }
-
-    return NextResponse.json({ success: false, error: `Cannot cancel task in status '${task.status}'` }, { status: 400 });
+    return NextResponse.json({ success: true, task: result.task, message: "Task cancelled successfully." });
   } catch (error: any) {
     console.error("[WORKFORCE_TASK_CANCEL_ERROR]", error);
     return NextResponse.json(
       { success: false, error: error.message || "Failed to cancel task" },
+      { status: error.statusCode || 500 },
+    );
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const auth = await resolveAIAuth(req);
+    const { id } = await params;
+    const body = await req.json().catch(() => ({}));
+    const { action, reason } = body;
+
+    const isSuperAdmin = auth.role === "SUPER_ADMIN";
+
+    let result;
+    switch (action?.toUpperCase()) {
+      case "PAUSE":
+        result = await TaskControlService.pauseTask({
+          taskId: id,
+          actorId: auth.userId,
+          actorRole: auth.role,
+          companyId: auth.companyId,
+          isSuperAdmin,
+          reason: reason || "Paused by operator",
+        });
+        break;
+
+      case "RESUME":
+        result = await TaskControlService.resumeTask({
+          taskId: id,
+          actorId: auth.userId,
+          actorRole: auth.role,
+          companyId: auth.companyId,
+          isSuperAdmin,
+        });
+        break;
+
+      case "ABORT":
+        result = await TaskControlService.abortTask({
+          taskId: id,
+          actorId: auth.userId,
+          actorRole: auth.role,
+          companyId: auth.companyId,
+          isSuperAdmin,
+          reason: reason || "Forcefully aborted by administrator",
+        });
+        break;
+
+      case "RETRY":
+        result = await TaskControlService.retryTask({
+          taskId: id,
+          actorId: auth.userId,
+          actorRole: auth.role,
+          companyId: auth.companyId,
+          isSuperAdmin,
+        });
+        break;
+
+      default:
+        return NextResponse.json(
+          { success: false, error: `Invalid action '${action}'. Supported actions: PAUSE, RESUME, ABORT, RETRY.` },
+          { status: 400 }
+        );
+    }
+
+    if (!result.success) {
+      return NextResponse.json({ success: false, error: result.error }, { status: 400 });
+    }
+
+    return NextResponse.json({ success: true, task: result.task });
+  } catch (error: any) {
+    console.error("[WORKFORCE_TASK_PATCH_ERROR]", error);
+    return NextResponse.json(
+      { success: false, error: error.message || "Failed to modify task state" },
       { status: error.statusCode || 500 },
     );
   }

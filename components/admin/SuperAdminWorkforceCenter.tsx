@@ -261,6 +261,40 @@ export default function SuperAdminWorkforceCenter() {
     }
   };
 
+  const handleTaskAction = async (taskId: string, action: string) => {
+    let reason = "Admin control action";
+    if (action === "ABORT") {
+      const promptReason = prompt("Enter reason for forceful termination:", "Immediate administrative abort");
+      if (!promptReason) return;
+      reason = promptReason;
+    } else if (action === "CANCEL") {
+      if (!confirm("Are you sure you want to cancel this task?")) return;
+    }
+
+    try {
+      let res;
+      if (action === "CANCEL") {
+        res = await fetch(`/api/ai/workforce/tasks/${taskId}?reason=${encodeURIComponent(reason)}`, {
+          method: "DELETE",
+        });
+      } else {
+        res = await fetch(`/api/ai/workforce/tasks/${taskId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, reason }),
+        });
+      }
+      const data = await res.json();
+      if (data.success) {
+        await fetchData();
+      } else {
+        alert(data.error || `Failed to ${action.toLowerCase()} task`);
+      }
+    } catch (err: any) {
+      alert(err?.message || `Failed to ${action.toLowerCase()} task`);
+    }
+  };
+
   useEffect(() => {
     fetchData();
   }, []);
@@ -743,6 +777,7 @@ export default function SuperAdminWorkforceCenter() {
                   <th className="py-3 px-4">Status</th>
                   <th className="py-3 px-4">Cost (Credits)</th>
                   <th className="py-3 px-4">Timestamp</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-slate-300">
@@ -762,6 +797,8 @@ export default function SuperAdminWorkforceCenter() {
                             ? "bg-emerald-500/10 text-emerald-400"
                             : t.status === "RUNNING"
                             ? "bg-blue-500/10 text-blue-400"
+                            : t.status === "PAUSED"
+                            ? "bg-amber-500/10 text-amber-400"
                             : "bg-rose-500/10 text-rose-400"
                         }`}
                       >
@@ -771,6 +808,58 @@ export default function SuperAdminWorkforceCenter() {
                     <td className="py-3 px-4">{t.creditsUsed} cr</td>
                     <td className="py-3 px-4 text-slate-400">
                       {new Date(t.createdAt).toLocaleTimeString()}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        {t.status === "RUNNING" && (
+                          <>
+                            <button
+                              onClick={() => handleTaskAction(t.id, "PAUSE")}
+                              className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
+                            >
+                              Pause
+                            </button>
+                            <button
+                              onClick={() => handleTaskAction(t.id, "ABORT")}
+                              className="px-2 py-0.5 rounded text-[10px] font-medium bg-rose-600/80 hover:bg-rose-600 text-white transition"
+                            >
+                              Abort
+                            </button>
+                          </>
+                        )}
+                        {t.status === "QUEUED" && (
+                          <>
+                            <button
+                              onClick={() => handleTaskAction(t.id, "CANCEL")}
+                              className="px-2 py-0.5 rounded text-[10px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              onClick={() => handleTaskAction(t.id, "ABORT")}
+                              className="px-2 py-0.5 rounded text-[10px] font-medium bg-rose-600/80 hover:bg-rose-600 text-white transition"
+                            >
+                              Abort
+                            </button>
+                          </>
+                        )}
+                        {t.status === "PAUSED" && (
+                          <button
+                            onClick={() => handleTaskAction(t.id, "RESUME")}
+                            className="px-2 py-0.5 rounded text-[10px] font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition"
+                          >
+                            Resume
+                          </button>
+                        )}
+                        {(t.status === "FAILED" || t.status === "EXPIRED") && (
+                          <button
+                            onClick={() => handleTaskAction(t.id, "RETRY")}
+                            className="px-2 py-0.5 rounded text-[10px] font-medium bg-indigo-600/80 hover:bg-indigo-600 text-white transition"
+                          >
+                            Retry
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

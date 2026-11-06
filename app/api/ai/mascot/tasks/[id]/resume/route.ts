@@ -25,7 +25,8 @@ export async function POST(
     const updatedTask = await MascotTaskService.resumeTask(
       taskId,
       context.userId,
-      context.companyId
+      context.companyId,
+      context.isSuperAdmin
     );
 
     return NextResponse.json({

@@ -17,6 +17,7 @@ export type MascotTaskState =
   | "PARTIALLY_COMPLETED"
   | "FAILED"
   | "CANCELLED"
+  | "ABORTED"
   | "EXPIRED";
 
 export type MascotTaskPriority = 1 | 2 | 3 | 4; // 1 = Low, 2 = Normal, 3 = High, 4 = Urgent

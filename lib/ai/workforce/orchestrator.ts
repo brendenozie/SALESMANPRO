@@ -17,6 +17,8 @@ import { WorkforceToolRegistry } from "./toolRegistry";
 import { WorkforceCreditPolicy } from "./creditPolicy";
 import { WorkforceMemoryManager } from "./memoryManager";
 import { PromptDefense } from "./promptDefense";
+import { TaskControlService } from "@/lib/ai/lifecycle/taskControlService";
+import { TaskRepository } from "@/lib/ai/lifecycle/taskRepository";
 import {
   AgentRunInput,
   AgentRunResult,
@@ -68,22 +70,37 @@ export class WorkforceOrchestrator {
       throw new AIPlatformError("AGENT_DISABLED", `Agent '${agentDef.name}' is currently disabled for this account.`, 400);
     }
 
-    // 2. Create durable AIAgentTask record
-    const task = await prisma.aIAgentTask.create({
-      data: {
-        agentId: agentRecord.id,
-        companyId: context.companyId || undefined,
-        userId: context.userId || undefined,
-        taskType: `RUN_${input.agentKey}`,
-        title: input.prompt.slice(0, 100),
-        priority: input.priority || 2,
-        status: AgentTaskStatus.RUNNING,
-        input: { prompt: input.prompt, contextOverrides: input.contextOverrides } as any,
-        startedAt: new Date(),
-      },
-    });
+    // 2. Resolve or create durable AIAgentTask record
+    let task: any;
+    if (context.taskId) {
+      task = await prisma.aIAgentTask.findUnique({ where: { id: context.taskId } });
+      if (task) {
+        task = await prisma.aIAgentTask.update({
+          where: { id: context.taskId },
+          data: {
+            status: AgentTaskStatus.RUNNING,
+            startedAt: new Date(),
+          },
+        });
+      }
+    }
 
-    context.taskId = task.id;
+    if (!task) {
+      task = await prisma.aIAgentTask.create({
+        data: {
+          agentId: agentRecord.id,
+          companyId: context.companyId || undefined,
+          userId: context.userId || undefined,
+          taskType: `RUN_${input.agentKey}`,
+          title: input.prompt.slice(0, 100),
+          priority: input.priority || 2,
+          status: AgentTaskStatus.RUNNING,
+          input: { prompt: input.prompt, contextOverrides: input.contextOverrides } as any,
+          startedAt: new Date(),
+        },
+      });
+      context.taskId = task.id;
+    }
 
     // 3. Reserve credit budget
     const estimatedBaseCredits = 2.0;
@@ -167,6 +184,21 @@ Workflow Instructions:
       let currentPrompt = quarantinedPrompt;
 
       while (currentStep <= maxSteps && !isFinished) {
+        // Cooperative execution fence: Check if task was paused, cancelled, aborted, or expired
+        const haltCheck = TaskControlService.isTaskHalted(task.id);
+        if (haltCheck.halted) {
+          console.log(`[WorkforceOrchestrator] Task #${task.id} halted (${haltCheck.status}): ${haltCheck.reason}`);
+          finalReply = `Execution stopped: ${haltCheck.reason}`;
+          status = (haltCheck.status as AgentTaskStatus) || AgentTaskStatus.CANCELLED;
+          isFinished = true;
+          break;
+        }
+
+        await TaskRepository.recordHeartbeat(task.id, {
+          percent: Math.min(95, Math.round((currentStep / maxSteps) * 100)),
+          currentStep: `Executing step ${currentStep} of ${maxSteps}`,
+        });
+
         const stepStartTime = Date.now();
 
         const response = await aiService.generateText(
@@ -375,7 +407,7 @@ Workflow Instructions:
   /**
    * Helper to ensure an AIAgent record exists in database.
    */
-  private async resolveAgentRecord(agentKey: AnyAgentKey, context: WorkforceExecutionContext) {
+  public async resolveAgentRecord(agentKey: AnyAgentKey, context: WorkforceExecutionContext) {
     const agentDef = WorkforceAgentRegistry.getAgent(agentKey)!;
 
     // Look for existing agent record for this store or platform

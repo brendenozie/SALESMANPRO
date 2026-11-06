@@ -26,7 +26,8 @@ export async function POST(
       taskId,
       context.userId,
       context.companyId,
-      reason
+      reason,
+      context.isSuperAdmin
     );
 
     return NextResponse.json({

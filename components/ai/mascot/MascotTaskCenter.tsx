@@ -127,7 +127,7 @@ export const MascotTaskCenter: React.FC<MascotTaskCenterProps> = ({
   };
 
   const handleCancel = async (taskId: string) => {
-    if (!confirm('Are you sure you want to abort this background task? Reserved credits will be refunded.')) {
+    if (!confirm('Are you sure you want to cancel this background task? Unused reserved credits will be refunded.')) {
       return;
     }
 
@@ -136,7 +136,7 @@ export const MascotTaskCenter: React.FC<MascotTaskCenterProps> = ({
       const res = await fetch(`/api/ai/mascot/tasks/${taskId}/cancel`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ companyId, reason: 'Cancelled by user' }),
+        body: JSON.stringify({ companyId, reason: 'Cancelled by operator' }),
       });
       const data = await res.json();
       if (data.success) {
@@ -148,6 +148,48 @@ export const MascotTaskCenter: React.FC<MascotTaskCenterProps> = ({
       alert(err?.message || 'Cancellation failed');
     } finally {
       setActionLoadingId(null);
+    }
+  };
+
+  const handleAbort = async (taskId: string) => {
+    const reason = prompt('Enter reason for forceful termination:', 'Terminated by administrator');
+    if (!reason) return;
+
+    setActionLoadingId(taskId);
+    try {
+      const res = await fetch(`/api/ai/mascot/tasks/${taskId}/abort`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companyId, reason }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        await fetchTasks();
+      } else {
+        alert(data.error || 'Abort failed');
+      }
+    } catch (err: any) {
+      alert(err?.message || 'Abort failed');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleReconcile = async () => {
+    try {
+      const res = await fetch('/api/ai/admin/tasks/reconcile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      const data = await res.json();
+      if (data.success) {
+        alert(`Watchdog sweep complete: Scanned ${data.telemetry?.scannedCount || 0}, expired ${data.telemetry?.expiredCount || 0}, reconciled ${data.telemetry?.reconciledCount || 0} tasks.`);
+        await fetchTasks();
+      } else {
+        alert(data.error || 'Reconciliation sweep failed');
+      }
+    } catch (err: any) {
+      alert(err?.message || 'Reconciliation sweep failed');
     }
   };
 
@@ -291,12 +333,49 @@ export const MascotTaskCenter: React.FC<MascotTaskCenterProps> = ({
             <StopIcon className="w-3 h-3" /> Cancelled
           </span>
         );
+      case 'ABORTED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800">
+            <StopIcon className="w-3.5 h-3.5" /> Aborted
+          </span>
+        );
+      case 'EXPIRED':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+            <ClockIcon className="w-3.5 h-3.5" /> Expired
+          </span>
+        );
       default:
         return (
           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300">
             {status}
           </span>
         );
+    }
+  };
+
+  const getHealthBadge = (health?: string) => {
+    switch (health) {
+      case 'STALE':
+        return (
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30">
+            Stale
+          </span>
+        );
+      case 'ORPHANED':
+        return (
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-500/20 text-purple-600 dark:text-purple-400 border border-purple-500/30">
+            Orphaned
+          </span>
+        );
+      case 'EXPIRED':
+        return (
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+            Expired
+          </span>
+        );
+      default:
+        return null;
     }
   };
 
@@ -318,14 +397,25 @@ export const MascotTaskCenter: React.FC<MascotTaskCenterProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={fetchTasks}
-            disabled={loading}
-            className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 dark:text-slate-400 transition"
-            title="Refresh tasks"
-          >
-            <ArrowPathIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleReconcile}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-700/80 text-xs font-semibold text-slate-700 dark:text-slate-300 transition"
+              title="Audit and reconcile stale tasks, clean orphaned jobs, and verify workers"
+            >
+              <ArrowPathIcon className="w-3.5 h-3.5" />
+              <span>Watchdog Sweep</span>
+            </button>
+            <button
+              onClick={fetchTasks}
+              disabled={loading}
+              className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 dark:text-slate-400 transition"
+              title="Refresh tasks"
+            >
+              <ArrowPathIcon className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </div>
         </div>
 
         {/* Tab Filters */}
@@ -419,6 +509,7 @@ export const MascotTaskCenter: React.FC<MascotTaskCenterProps> = ({
                         {task.title}
                       </span>
                       {getStatusBadge(task.status)}
+                      {getHealthBadge((task as any).health)}
                     </div>
                     <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                       <span>#{task.id.slice(-6)}</span>
@@ -610,7 +701,7 @@ export const MascotTaskCenter: React.FC<MascotTaskCenterProps> = ({
                     )}
 
                     {/* Action Controls */}
-                    <div className="flex items-center justify-end gap-2 pt-1">
+                    <div className="flex items-center justify-end gap-2 pt-1 flex-wrap">
                       {task.status === 'RUNNING' && (
                         <>
                           <button
@@ -623,6 +714,39 @@ export const MascotTaskCenter: React.FC<MascotTaskCenterProps> = ({
                           <button
                             onClick={() => handleCancel(task.id)}
                             disabled={isActionLoading}
+                            className="px-2.5 py-1 rounded text-xs border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            onClick={() => handleAbort(task.id)}
+                            disabled={isActionLoading}
+                            className="px-2.5 py-1 rounded text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white transition shadow-sm"
+                          >
+                            Abort
+                          </button>
+                        </>
+                      )}
+
+                      {task.status === 'QUEUED' && (
+                        <>
+                          <button
+                            onClick={() => handlePause(task.id)}
+                            disabled={isActionLoading}
+                            className="px-2.5 py-1 rounded text-xs border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                          >
+                            Pause
+                          </button>
+                          <button
+                            onClick={() => handleCancel(task.id)}
+                            disabled={isActionLoading}
+                            className="px-2.5 py-1 rounded text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            onClick={() => handleAbort(task.id)}
+                            disabled={isActionLoading}
                             className="px-2.5 py-1 rounded text-xs text-red-600 hover:bg-red-50 dark:hover:bg-red-950/50 transition"
                           >
                             Abort
@@ -631,13 +755,22 @@ export const MascotTaskCenter: React.FC<MascotTaskCenterProps> = ({
                       )}
 
                       {task.status === 'PAUSED' && (
-                        <button
-                          onClick={() => handleResume(task.id)}
-                          disabled={isActionLoading}
-                          className="px-2.5 py-1 rounded text-xs bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition"
-                        >
-                          Resume
-                        </button>
+                        <>
+                          <button
+                            onClick={() => handleResume(task.id)}
+                            disabled={isActionLoading}
+                            className="px-2.5 py-1 rounded text-xs bg-indigo-600 text-white font-medium hover:bg-indigo-700 transition"
+                          >
+                            Resume
+                          </button>
+                          <button
+                            onClick={() => handleCancel(task.id)}
+                            disabled={isActionLoading}
+                            className="px-2.5 py-1 rounded text-xs text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                          >
+                            Cancel
+                          </button>
+                        </>
                       )}
 
                       {['FAILED', 'EXPIRED', 'PARTIALLY_COMPLETED'].includes(task.status) && (
