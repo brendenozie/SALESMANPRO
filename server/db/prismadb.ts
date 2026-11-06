@@ -27,7 +27,6 @@ export type OfflinePrismaClient = PrismaClient & {
   accessEvent: any;
   visitorPass: any;
   deviceSyncJob: any;
-  mediaAsset: any;
   cloudAssetReference: any;
   cloudAssetAuditLog: any;
   cloudStoragePolicy: any;

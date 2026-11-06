@@ -591,8 +591,8 @@ export async function queryCloudAssetRegistry(params: QueryCloudAssetsParams) {
   const orderDir = sortOrder === "asc" ? "asc" : "desc";
 
   const [total, items] = await Promise.all([
-    prisma.mediaAsset.count({ where }),
-    prisma.mediaAsset.findMany({
+    (prisma.mediaAsset as any).count({ where }),
+    (prisma.mediaAsset as any).findMany({
       where,
       skip,
       take: safeLimit,
@@ -762,7 +762,7 @@ export async function synchronizeAndIndexCloudAssets(params: {
       opts.applicationModule
     );
 
-    const existing = await prisma.mediaAsset.findFirst({
+    const existing: any = await (prisma.mediaAsset as any).findFirst({
       where: { storageKey: cleanKey },
     });
 
@@ -1554,8 +1554,8 @@ export async function deleteCloudAssetsSafe(params: {
   }
 
   // Resolve target assets from DB or create transient descriptors for raw S3 keys
-  const dbAssets = assetIds.length
-    ? await prisma.mediaAsset.findMany({
+  const dbAssets: any[] = assetIds.length
+    ? await (prisma.mediaAsset as any).findMany({
         where: { id: { in: assetIds.filter((id) => /^[0-9a-fA-F]{24}$/.test(id)) } },
       })
     : [];
@@ -1563,7 +1563,7 @@ export async function deleteCloudAssetsSafe(params: {
   const foundKeys = new Set(dbAssets.map((a) => a.storageKey).filter(Boolean));
   for (const k of storageKeys) {
     if (k && !foundKeys.has(k)) {
-      const existingByKey = await prisma.mediaAsset.findFirst({ where: { storageKey: k } });
+      const existingByKey: any = await (prisma.mediaAsset as any).findFirst({ where: { storageKey: k } });
       if (existingByKey) {
         dbAssets.push(existingByKey);
         foundKeys.add(k);
@@ -1912,7 +1912,7 @@ export async function getCloudStorageAnalyticsAndHealth() {
 
   // Fetch all MediaAssets & DatabaseBackups for aggregation
   const [allAssets, allBackups, companies, failedJobsCount] = await Promise.all([
-    prisma.mediaAsset
+    (prisma.mediaAsset as any)
       .findMany({
         select: {
           id: true,
