@@ -195,6 +195,17 @@ export async function createUploadSession(
   const validOwnerId = isValidObjectId(userId) ? userId : undefined;
   const validCompanyId = isValidObjectId(companyId) ? companyId : undefined;
 
+  const storedFilename = storageKey.split("/").pop() || filename;
+  const inferredModule =
+    metadata?.applicationModule ||
+    (category === "video"
+      ? "REELS_VIDEO"
+      : category === "book"
+      ? "SCHOOL_LMS"
+      : category === "document"
+      ? "RECEIPTS_INVOICES"
+      : "PRODUCT_CATALOG");
+
   let mediaAsset: any;
   try {
     mediaAsset = await (prisma.mediaAsset as any).create({
@@ -205,10 +216,18 @@ export async function createUploadSession(
         source: "UPLOAD",
         status: "PENDING",
         originalName: filename,
+        storedFilename,
+        fileExtension: finalExt,
         mimeType: resolvedContentType,
         size: fileSize || null,
         storageProvider: "S3",
+        storageBucket: bucket,
         storageKey: storageKey,
+        category: category.toUpperCase(),
+        applicationModule: inferredModule,
+        entityType: metadata?.entityType || null,
+        entityId: metadata?.entityId || null,
+        tenantOrigin: metadata?.tenantOrigin || null,
         url: cdnUrl,
         metadata: {
           ...metadata,
@@ -412,6 +431,8 @@ export async function verifyAndProcessUpload(
       height: finalHeight,
       thumbnailUrl,
       variants: generatedVariants || undefined,
+      lastVerifiedAt: new Date(),
+      s3VersionId: (headRes as any).VersionId || null,
       metadata: {
         ...(mediaAsset.metadata as any || {}),
         blurDataUrl,

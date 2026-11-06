@@ -1123,6 +1123,12 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Cloud Asset Manager (S3)",
+        href: `/admin/${adminSlug}/marketplace-gh/cloud-storage`,
+        icon: ServerStackIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Listing Capacity & Upgrades",
         href: `/admin/${adminSlug}/marketplace-gh/capacity`,
         icon: CubeIcon,
@@ -4651,6 +4657,12 @@ export const getCategoryMenus = (
         label: "Marketplace Listings",
         href: `/admin/${adminSlug}/marketplace-gh`,
         icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Cloud Asset Manager (S3)",
+        href: `/admin/${adminSlug}/marketplace-gh/cloud-storage`,
+        icon: ServerStackIcon,
         minTier: "Ghuba Starter",
       },
       {

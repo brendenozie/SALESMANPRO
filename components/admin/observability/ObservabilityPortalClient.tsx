@@ -1081,6 +1081,27 @@ export default function ObservabilityPortalClient() {
         )}
 
         {/* 13. SYSTEM CHECKS & DIAGNOSTICS TAB */}
+        {activeTab === "storage" && (
+          <div className="space-y-6">
+            <div className="p-6 bg-white dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-black text-slate-900 dark:text-white">
+                  Centralized AWS S3 Cloud Asset Manager
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  Total Indexed Media Assets: <strong>{storageData?.media?.totalMediaAssets || 0}</strong> • Backups Storage: <strong>{formatBytes(storageData?.backups?.totalStorageBytes || 0)}</strong>
+                </p>
+              </div>
+              <Link
+                href="/super-admin/cloud-storage"
+                className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-2xl text-xs font-bold shadow-md transition-all"
+              >
+                Open Full S3 Cloud Asset Manager →
+              </Link>
+            </div>
+          </div>
+        )}
+
         {activeTab === "diagnostics" && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">

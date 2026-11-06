@@ -22,7 +22,10 @@ import {
   TruckIcon,
   BuildingStorefrontIcon,
   ArrowLeftIcon,
+  CloudIcon,
 } from "@heroicons/react/24/outline";
+import { evaluateGlobalStorageRole } from "@/lib/auth/cloudStorageAuth";
+import prisma from "@/server/db/prismadb";
 
 export const metadata = {
   title: "Super Admin Console | SalesmanPro",
@@ -31,6 +34,7 @@ export const metadata = {
 
 const navigation = [
   { name: "Overview", href: "/super-admin", icon: ChartBarIcon },
+  { name: "Cloud Asset Manager (S3)", href: "/super-admin/cloud-storage", icon: CloudIcon },
   { name: "Store Showcase Approvals", href: "/super-admin/stores", icon: BuildingStorefrontIcon },
   { name: "Riders & Deliveries", href: "/super-admin/deliveries", icon: TruckIcon },
   { name: "Mascot & Agents", href: "/super-admin/mascot", icon: SparklesIcon },
@@ -60,7 +64,21 @@ export default async function SuperAdminLayout({
   const user = session.user as any;
   const role = (user.role || "").toUpperCase();
 
-  if (role !== "SUPER_ADMIN" && role !== "ADMIN") {
+  let isAuthorizedRootOrGhuba = role === "SUPER_ADMIN" || role === "GHUBA_ADMIN";
+  if (!isAuthorizedRootOrGhuba) {
+    const dbUser = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { id: true, email: true, role: true, isActive: true },
+    });
+    if (dbUser) {
+      const effectiveRole = await evaluateGlobalStorageRole(dbUser);
+      if (effectiveRole === "SUPER_ADMIN" || effectiveRole === "GHUBA_ADMIN") {
+        isAuthorizedRootOrGhuba = true;
+      }
+    }
+  }
+
+  if (!isAuthorizedRootOrGhuba) {
     redirect("/unauthorized?reason=super_admin_required");
   }
 

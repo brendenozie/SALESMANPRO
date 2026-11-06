@@ -159,7 +159,11 @@ export default async function middleware(
       if (session.isActive === false) {
         return NextResponse.redirect(new URL("/unauthorized?reason=forbidden", request.url));
       }
-      if (pathname.startsWith("/super-admin") && session.role !== "SUPER_ADMIN") {
+      if (
+        pathname.startsWith("/super-admin") &&
+        session.role !== "SUPER_ADMIN" &&
+        session.role !== "GHUBA_ADMIN"
+      ) {
         return NextResponse.redirect(new URL("/unauthorized?reason=forbidden", request.url));
       }
       if (

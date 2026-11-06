@@ -45,6 +45,7 @@ enum ROLES {
   CLIENT
   ADMIN
   SUPER_ADMIN
+  GHUBA_ADMIN
   STUDENT
   EDUCATOR
   HEADTEACHER
@@ -8123,13 +8124,29 @@ model MediaAsset {
   approvalStatus MediaApprovalStatus @default(PENDING)
 
   storageProvider String?             @default("S3")
+  storageBucket   String?
   storageKey      String?
+  storedFilename  String?
+  fileExtension   String?
   checksum        String?
   variants        Json?
   processingError String?
   usageCount      Int                 @default(0)
   visibility      String              @default("PUBLIC")
+  category        String?
+  applicationModule String?
+  entityType      String?
+  entityId        String?
+  tenantOrigin    String?             // "GHUBA" | "SALESMANPRO" | "PLATFORM"
+  isOrphaned      Boolean             @default(false)
+  orphanReason    String?
+  lastVerifiedAt  DateTime?
   deletedAt       DateTime?
+  deletedBy       String?             @db.ObjectId
+  deleteReason    String?
+  quarantineKey   String?
+  retentionUntil  DateTime?
+  s3VersionId     String?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -8141,6 +8158,10 @@ model MediaAsset {
   activities       Activity[]       @relation("ActivityMedia")
   activityAttempts ActivityAttempt[] @relation("AttemptMedia")
 
+  // Cloud Asset Manager Relations
+  references       CloudAssetReference[]
+  auditLogs        CloudAssetAuditLog[]
+
   @@index([ownerId])
   @@index([companyId])
   @@index([type])
@@ -8148,6 +8169,91 @@ model MediaAsset {
   @@index([companyId, type])
   @@index([companyId, status])
   @@index([storageKey])
+  @@index([storageBucket, storageKey])
+  @@index([checksum])
+  @@index([applicationModule])
+  @@index([category])
+  @@index([deletedAt])
+  @@index([isOrphaned])
+}
+
+model CloudAssetReference {
+  id                String      @id @default(auto()) @map("_id") @db.ObjectId
+  mediaAssetId      String?     @db.ObjectId
+  mediaAsset        MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  storageBucket     String?
+  storageKey        String
+  url               String?
+  applicationModule String      // e.g., "GHUBA_MARKETPLACE", "PRODUCT_CATALOG", "STORE_BRANDING", "REELS_VIDEO", "SCHOOL_LMS", "REPORT_CARDS", "RECEIPTS_INVOICES", "RIDER_KYC", "USER_PROFILES", "AI_CONTENT", "DATABASE_BACKUPS"
+  entityType        String      // e.g., "marketplaceListings", "Product", "Company", "RiderProfile", "Expense", "Course"
+  entityId          String
+  entityField       String      // e.g., "images", "videos", "logoUrl", "bannerUrl", "receiptUrl"
+  entityLabel       String?     // Display name of the entity (e.g. product title or store name)
+  companyId         String?     @db.ObjectId
+  companyName       String?
+  tenantOrigin      String?     // "GHUBA" | "SALESMANPRO"
+  isCritical        Boolean     @default(false)
+  lastVerifiedAt    DateTime    @default(now())
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  @@unique([storageKey, entityType, entityId, entityField])
+  @@index([mediaAssetId])
+  @@index([storageKey])
+  @@index([entityType, entityId])
+  @@index([companyId])
+  @@index([applicationModule])
+}
+
+model CloudAssetAuditLog {
+  id               String      @id @default(auto()) @map("_id") @db.ObjectId
+  actorId          String      @db.ObjectId
+  actorEmail       String
+  actorName        String?
+  actorRole        String      // "SUPER_ADMIN" | "GHUBA_ADMIN"
+  action           String      // "VIEW" | "PREVIEW" | "DOWNLOAD" | "UPLOAD" | "RENAME" | "MOVE" | "COPY" | "REPLACE" | "SOFT_DELETE" | "BULK_SOFT_DELETE" | "RESTORE" | "PERMANENT_DELETE" | "BULK_PERMANENT_DELETE" | "SYNC_INDEX" | "GENERATE_LINK" | "REVOKE_LINK" | "CDN_INVALIDATE" | "POLICY_UPDATE"
+  mediaAssetId     String?     @db.ObjectId
+  mediaAsset       MediaAsset? @relation(fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  storageBucket    String?
+  storageKey       String?
+  targetKeys       String[]    @default([])
+  companyId        String?     @db.ObjectId
+  previousMetadata Json?
+  newMetadata      Json?
+  reason           String?
+  status           String      @default("SUCCESS") // "SUCCESS" | "FAILED" | "PARTIAL" | "BLOCKED"
+  failureReason    String?
+  correlationId    String?
+  ipAddress        String?
+  userAgent        String?
+  createdAt        DateTime    @default(now())
+
+  @@index([actorId])
+  @@index([actorRole])
+  @@index([action])
+  @@index([mediaAssetId])
+  @@index([storageKey])
+  @@index([companyId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model CloudStoragePolicy {
+  id                          String   @id @default(auto()) @map("_id") @db.ObjectId
+  key                         String   @unique @default("GLOBAL_STORAGE_POLICY")
+  recycleBinRetentionDays     Int      @default(30)
+  blockActiveReferenceDelete  Boolean  @default(true)
+  requireReasonForDelete      Boolean  @default(true)
+  requireReasonForReplace     Boolean  @default(true)
+  presignedUrlExpirySeconds   Int      @default(300)
+  maxUploadSizeMb             Int      @default(100)
+  enableAutoQuarantineCopy    Boolean  @default(true)
+  quarantinePrefix            String   @default("_quarantine/")
+  estimatedCostPerGbMonthUsd  Float    @default(0.023)
+  updatedBy                   String?  @db.ObjectId
+  updatedByEmail              String?
+  createdAt                   DateTime @default(now())
+  updatedAt                   DateTime @updatedAt
 }
 
 model MediaVersion {

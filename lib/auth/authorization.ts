@@ -7,6 +7,7 @@
 export const DASHBOARD_ROLES = new Set([
   "ADMIN",
   "SUPER_ADMIN",
+  "GHUBA_ADMIN",
   "STAFF",
   "STAFF_MEMBER",
   "CASHIER",
