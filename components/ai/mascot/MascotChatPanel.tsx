@@ -44,6 +44,7 @@ import {
   MascotContext,
   MascotMessage,
   MascotActionCard,
+  MascotSettings,
 } from "@/lib/ai/mascot/types";
 import { ExtractedDocumentData, DocumentActionDraft } from "@/lib/ai/mascot/documentTypes";
 
@@ -58,6 +59,8 @@ interface MascotChatPanelProps {
   onApproveTicket?: (approvalId: string, action: "APPROVE" | "REJECT") => Promise<void>;
   messages: MascotMessage[];
   loading: boolean;
+  settings?: MascotSettings;
+  voiceController?: any;
 }
 
 export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
@@ -71,6 +74,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
   onApproveTicket,
   messages = [],
   loading = false,
+  settings,
+  voiceController,
 }) => {
   const [inputText, setInputText] = useState("");
   const [isExpandedFull, setIsExpandedFull] = useState(false);
@@ -199,7 +204,17 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
     }
   }, [onSend]);
 
+  const activeVoiceState = voiceController?.voiceState || (isListening ? "capturing_speech" : state);
+  const isCurrentlyListening = activeVoiceState === "capturing_speech" || activeVoiceState === "listening" || isListening;
+  const isWakeWordActive = activeVoiceState === "listening_wake_word";
+  const isSpeakingNow = activeVoiceState === "speaking" || state === "speaking";
+
   const toggleVoiceInput = () => {
+    if (voiceController) {
+      voiceController.togglePushToTalk();
+      return;
+    }
+
     if (!recognitionRef.current) {
       alert("Speech recognition is not supported in this browser. Please use Chrome, Edge, or Safari.");
       return;
@@ -276,7 +291,7 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
             <MascotAvatar state={isListening ? "listening" : state} size="sm" />
             <div className="flex flex-col">
               <div className="flex items-center space-x-1.5">
-                <span className="font-bold text-xs sm:text-sm tracking-tight text-white">SalesmanPro Assistant</span>
+                <span className="font-bold text-xs sm:text-sm tracking-tight text-white">{settings?.name || "Selly"} Assistant</span>
                 <span className="text-[9px] sm:text-[10px] bg-indigo-500/30 text-indigo-300 font-semibold px-1.5 py-0.2 rounded-full border border-indigo-500/40">
                   AI
                 </span>
@@ -306,11 +321,14 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
 
             {/* Voice Mute Toggle */}
             <button
-              onClick={() => setVoiceMuted(!voiceMuted)}
-              title={voiceMuted ? "Unmute Voice Responses" : "Mute Voice Responses"}
+              onClick={() => {
+                if (voiceController) voiceController.toggleMute();
+                setVoiceMuted(!voiceMuted);
+              }}
+              title={voiceMuted || voiceController?.isMuted ? "Unmute Voice Responses" : "Mute Voice Responses"}
               className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
             >
-              {voiceMuted ? (
+              {voiceMuted || voiceController?.isMuted ? (
                 <SpeakerXMarkIcon className="w-4 h-4 text-slate-500" />
               ) : (
                 <SpeakerWaveIcon className="w-4 h-4 text-sky-400" />
@@ -572,19 +590,50 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
         onSubmit={handleFormSubmit}
         className="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 shrink-0"
       >
-        {isListening && (
-          <div className="mb-2 p-2 bg-purple-50 dark:bg-purple-950/40 rounded-xl border border-purple-200 dark:border-purple-800 flex items-center justify-between text-xs text-purple-700 dark:text-purple-300 animate-pulse">
+        {/* Speaking / Barge-In Interruption Banner */}
+        {isSpeakingNow && (
+          <div className="mb-2 p-2 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
             <span className="flex items-center space-x-1.5">
-              <span className="w-2 h-2 rounded-full bg-purple-500 animate-ping" />
-              <span>Listening... Speak your command clearly</span>
+              <SpeakerWaveIcon className="w-4 h-4 text-indigo-500 animate-bounce" />
+              <span>Speaking response...</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => voiceController?.stopSpeaking()}
+              className="text-[11px] font-bold bg-indigo-200/60 dark:bg-indigo-900/60 hover:bg-indigo-300 text-indigo-900 dark:text-indigo-100 px-2 py-0.5 rounded-lg transition"
+            >
+              Interrupt
+            </button>
+          </div>
+        )}
+
+        {/* Capturing Speech Banner */}
+        {isCurrentlyListening && (
+          <div className="mb-2 p-2 bg-pink-50 dark:bg-pink-950/40 rounded-xl border border-pink-200 dark:border-pink-800 flex items-center justify-between text-xs text-pink-700 dark:text-pink-300 animate-pulse">
+            <span className="flex items-center space-x-1.5">
+              <span className="w-2 h-2 rounded-full bg-pink-500 animate-ping" />
+              <span>Listening to your command... Speak clearly</span>
             </span>
             <button
               type="button"
               onClick={toggleVoiceInput}
-              className="text-[11px] font-bold text-purple-800 dark:text-purple-200 underline"
+              className="text-[11px] font-bold text-pink-800 dark:text-pink-200 underline"
             >
-              Stop
+              Done
             </button>
+          </div>
+        )}
+
+        {/* Wake-Word Standby Indicator */}
+        {!isCurrentlyListening && !isSpeakingNow && isWakeWordActive && (
+          <div className="mb-2 px-2.5 py-1 bg-purple-50/70 dark:bg-purple-950/30 rounded-lg border border-purple-200/50 dark:border-purple-800/50 flex items-center justify-between text-[11px] text-purple-700 dark:text-purple-300">
+            <span className="flex items-center gap-1.5">
+              <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
+              <span>Voice standby: say <strong>"{settings?.wakePhrases?.[0] || 'Hey Selly'}"</strong> or tap mic</span>
+            </span>
+            <span className="text-[10px] text-purple-500 dark:text-purple-400 uppercase font-semibold">
+              {settings?.language || "EN"}
+            </span>
           </div>
         )}
 
@@ -615,10 +664,12 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
           <button
             type="button"
             onClick={toggleVoiceInput}
-            title={isListening ? "Stop Listening" : "Tap to Speak"}
+            title={isCurrentlyListening ? "Stop Listening" : "Tap to Speak (Push-to-Talk)"}
             className={`p-2 rounded-xl transition-all ${
-              isListening
-                ? "bg-purple-600 text-white animate-pulse"
+              isCurrentlyListening
+                ? "bg-pink-600 text-white animate-pulse shadow-md shadow-pink-500/30"
+                : isWakeWordActive
+                ? "bg-purple-600/20 text-purple-600 dark:text-purple-300 border border-purple-500/40"
                 : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
             }`}
           >

@@ -21,6 +21,7 @@ import { WorkforceAgentRegistry } from "@/lib/ai/workforce/agentRegistry";
 import { AgentWorkforceLevel, AgentPermissionLevel, WorkforceExecutionContext } from "@/lib/ai/workforce/types";
 import { ProactiveIntelligenceService } from "./proactiveIntelligence";
 import { MascotCapabilityRegistry } from "./capabilityRegistry";
+import { TaskControlService } from "@/lib/ai/lifecycle/taskControlService";
 
 export class MascotActionEngine {
   /**
@@ -191,6 +192,22 @@ export class MascotActionEngine {
 
         case "tasks:query_active_tasks":
           result = await this.handleQueryActiveTasks(companyId, storeSlug);
+          break;
+
+        case "tasks:pause_task":
+          result = await this.handlePauseTask(context, entities);
+          break;
+
+        case "tasks:resume_task":
+          result = await this.handleResumeTask(context, entities);
+          break;
+
+        case "tasks:cancel_task":
+          result = await this.handleCancelTask(context, entities);
+          break;
+
+        case "tasks:query_failed_tasks":
+          result = await this.handleQueryFailedTasks(companyId, storeSlug);
           break;
 
         case "approvals:query_pending_approvals":
@@ -1437,6 +1454,217 @@ export class MascotActionEngine {
         summary: `Failed to query active tasks: ${err.message}`,
         error: err.message,
       };
+    }
+  }
+
+  private static async handlePauseTask(
+    context: MascotContext,
+    entities: Record<string, any>
+  ): Promise<MascotExecutionResult> {
+    try {
+      let targetTaskId = entities.taskId;
+      if (!targetTaskId) {
+        // Resolve most recently active task for this store
+        const latestRunning = await (prisma as any).aIAgentTask.findFirst({
+          where: { companyId: context.companyId, status: { in: ["RUNNING", "QUEUED"] } },
+          orderBy: { createdAt: "desc" },
+          select: { id: true, title: true },
+        });
+        if (!latestRunning) {
+          return {
+            success: false,
+            summary: "There are no currently running tasks to pause.",
+          };
+        }
+        targetTaskId = latestRunning.id;
+      }
+
+      const res = await TaskControlService.pauseTask({
+        taskId: targetTaskId,
+        actorId: context.userId,
+        actorType: "USER",
+        actorRole: context.userRole,
+        reason: "Paused via voice/chat assistant command",
+        companyId: context.companyId,
+        isSuperAdmin: context.isSuperAdmin,
+      });
+
+      if (!res.success) {
+        return {
+          success: false,
+          summary: `Could not pause task: ${res.error || "Unknown error"}`,
+          error: res.error,
+        };
+      }
+
+      return {
+        success: true,
+        summary: `Successfully **paused task** (${res.task?.title || targetTaskId}). Progress and context have been safely preserved.`,
+        data: { task: res.task },
+        deepLinks: [
+          { label: "View Task", href: `/admin/${context.storeSlug}/mascot/tasks` },
+        ],
+      };
+    } catch (err: any) {
+      return { success: false, summary: `Error pausing task: ${err.message}`, error: err.message };
+    }
+  }
+
+  private static async handleResumeTask(
+    context: MascotContext,
+    entities: Record<string, any>
+  ): Promise<MascotExecutionResult> {
+    try {
+      let targetTaskId = entities.taskId;
+      if (!targetTaskId) {
+        // Resolve most recently paused task
+        const latestPaused = await (prisma as any).aIAgentTask.findFirst({
+          where: { companyId: context.companyId, status: "PAUSED" },
+          orderBy: { updatedAt: "desc" },
+          select: { id: true, title: true },
+        });
+        if (!latestPaused) {
+          return {
+            success: false,
+            summary: "No paused tasks were found to resume for this store.",
+          };
+        }
+        targetTaskId = latestPaused.id;
+      }
+
+      const res = await TaskControlService.resumeTask({
+        taskId: targetTaskId,
+        actorId: context.userId,
+        actorType: "USER",
+        actorRole: context.userRole,
+        reason: "Resumed via voice/chat assistant command",
+        companyId: context.companyId,
+        isSuperAdmin: context.isSuperAdmin,
+      });
+
+      if (!res.success) {
+        return {
+          success: false,
+          summary: `Could not resume task: ${res.error || "Unknown error"}`,
+          error: res.error,
+        };
+      }
+
+      return {
+        success: true,
+        summary: `Successfully **resumed task** (${res.task?.title || targetTaskId}). Execution will continue from the saved checkpoint.`,
+        data: { task: res.task },
+        deepLinks: [
+          { label: "View Task Progress", href: `/admin/${context.storeSlug}/mascot/tasks` },
+        ],
+      };
+    } catch (err: any) {
+      return { success: false, summary: `Error resuming task: ${err.message}`, error: err.message };
+    }
+  }
+
+  private static async handleCancelTask(
+    context: MascotContext,
+    entities: Record<string, any>
+  ): Promise<MascotExecutionResult> {
+    try {
+      let targetTaskId = entities.taskId;
+      if (!targetTaskId) {
+        const latestActive = await (prisma as any).aIAgentTask.findFirst({
+          where: { companyId: context.companyId, status: { in: ["RUNNING", "QUEUED", "PAUSED", "WAITING_APPROVAL"] } },
+          orderBy: { createdAt: "desc" },
+          select: { id: true, title: true },
+        });
+        if (!latestActive) {
+          return {
+            success: false,
+            summary: "There are no active or paused tasks to cancel.",
+          };
+        }
+        targetTaskId = latestActive.id;
+      }
+
+      const res = await TaskControlService.cancelTask({
+        taskId: targetTaskId,
+        actorId: context.userId,
+        actorType: "USER",
+        actorRole: context.userRole,
+        reason: "Cancelled via voice/chat assistant command",
+        companyId: context.companyId,
+        isSuperAdmin: context.isSuperAdmin,
+      });
+
+      if (!res.success) {
+        return {
+          success: false,
+          summary: `Could not cancel task: ${res.error || "Unknown error"}`,
+          error: res.error,
+        };
+      }
+
+      return {
+        success: true,
+        summary: `The task **${res.task?.title || targetTaskId}** has been cancelled. Any unused AI credits have been refunded to your company balance.`,
+        data: { task: res.task },
+        deepLinks: [
+          { label: "Task History", href: `/admin/${context.storeSlug}/mascot/tasks` },
+        ],
+      };
+    } catch (err: any) {
+      return { success: false, summary: `Error cancelling task: ${err.message}`, error: err.message };
+    }
+  }
+
+  private static async handleQueryFailedTasks(
+    companyId: string,
+    storeSlug: string
+  ): Promise<MascotExecutionResult> {
+    try {
+      const failedTasks = await (prisma as any).aIAgentTask.findMany({
+        where: {
+          companyId,
+          status: { in: ["FAILED", "EXPIRED", "ABORTED"] },
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 5,
+        select: {
+          id: true,
+          title: true,
+          taskType: true,
+          status: true,
+          failureReason: true,
+          updatedAt: true,
+        },
+      });
+
+      if (failedTasks.length === 0) {
+        return {
+          success: true,
+          summary: "Great news! You have **no failed or expired tasks** recorded recently.",
+          deepLinks: [
+            { label: "Task History", href: `/admin/${storeSlug}/mascot/tasks` },
+          ],
+        };
+      }
+
+      let summary = `Here are recent tasks that encountered issues:\n\n`;
+      summary += failedTasks
+        .map((t: any) => {
+          const reason = t.failureReason ? `\n  Reason: _${t.failureReason}_` : "";
+          return `• **${t.title}** (${t.status})${reason}\n  Timestamp: ${new Date(t.updatedAt).toLocaleString()}`;
+        })
+        .join("\n\n");
+
+      return {
+        success: true,
+        summary,
+        data: { failedTasks },
+        deepLinks: [
+          { label: "Open Task Operations", href: `/admin/${storeSlug}/mascot/tasks` },
+        ],
+      };
+    } catch (err: any) {
+      return { success: false, summary: `Error retrieving failed tasks: ${err.message}`, error: err.message };
     }
   }
 

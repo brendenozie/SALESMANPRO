@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { MascotContextResolver } from "@/lib/ai/mascot/contextResolver";
 import { MascotTaskPlanner } from "@/lib/ai/mascot/taskPlanner";
 import { MascotActionEngine } from "@/lib/ai/mascot/actionEngine";
+import { MascotConversationMemory } from "@/lib/ai/mascot/conversationMemory";
 
 export async function POST(req: NextRequest) {
   try {
@@ -39,6 +40,14 @@ export async function POST(req: NextRequest) {
         state: "unavailable",
       });
     }
+
+    // Record user turn in Layer A Memory
+    MascotConversationMemory.recordTurn({
+      companyId: context.companyId,
+      userId: context.userId,
+      role: "user",
+      text: message,
+    });
 
     // 3. Plan task & parse intent within tenant permissions
     const planned = await MascotTaskPlanner.planTask(
@@ -73,6 +82,17 @@ export async function POST(req: NextRequest) {
       entities: planned.entities,
       context,
       approved: true, // Safe reads or safe writes do not require approval
+    });
+
+    // Record mascot response in Layer A Memory
+    MascotConversationMemory.recordTurn({
+      companyId: context.companyId,
+      userId: context.userId,
+      role: "mascot",
+      text: result.summary,
+      intent: planned.intent,
+      entities: planned.entities,
+      resultData: result.data,
     });
 
     return NextResponse.json({

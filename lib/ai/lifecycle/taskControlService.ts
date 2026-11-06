@@ -117,8 +117,9 @@ export class TaskControlService {
     actorRole?: string;
     companyId?: string;
     isSuperAdmin?: boolean;
+    reason?: string;
   }): Promise<{ success: boolean; task?: CanonicalTaskRecord; error?: string }> {
-    const { taskId, actorId, actorType = "USER", actorRole = "ADMIN", companyId, isSuperAdmin } = params;
+    const { taskId, actorId, actorType = "USER", actorRole = "ADMIN", companyId, isSuperAdmin, reason = "Resumed by administrator" } = params;
 
     const task = await TaskRepository.resolveTask(taskId, { companyId, isSuperAdmin });
     if (!task) {
@@ -308,8 +309,9 @@ export class TaskControlService {
     actorRole?: string;
     companyId?: string;
     isSuperAdmin?: boolean;
+    reason?: string;
   }): Promise<{ success: boolean; task?: CanonicalTaskRecord; error?: string }> {
-    const { taskId, actorId, actorType = "USER", actorRole = "ADMIN", companyId, isSuperAdmin } = params;
+    const { taskId, actorId, actorType = "USER", actorRole = "ADMIN", companyId, isSuperAdmin, reason = "Retried by administrator" } = params;
 
     const task = await TaskRepository.resolveTask(taskId, { companyId, isSuperAdmin });
     if (!task) {

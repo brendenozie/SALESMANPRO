@@ -11,14 +11,22 @@ import { MascotSettings, MascotModule } from "./types";
 
 export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
   enabled: true,
+  name: "Selly",
   character: "alex",
   size: "normal",
   defaultPosition: "bottom-right",
   animationLevel: "dynamic",
   voiceEnabled: true,
+  wakeWordEnabled: true,
+  wakePhrases: ["hey selly", "hi selly", "okay selly", "selly", "hey mascot"],
+  language: "en-US",
+  continuousListening: true,
+  autoListenFollowUp: true,
+  followUpTimeoutSec: 8,
+  interruptionEnabled: true,
   voiceType: "friendly",
   voiceSpeed: 1.0,
-  autoSpeak: false,
+  autoSpeak: true,
   moduleToggles: {
     products: true,
     inventory: true,
@@ -35,6 +43,12 @@ export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
     service: true,
     website: true,
     integrations: true,
+    creative: true,
+    commerce: true,
+    customers: true,
+    bookings: true,
+    workforce: true,
+    reporting: true,
     system: true,
   },
   roleRestrictions: {},
@@ -106,9 +120,25 @@ export class MascotSettingsService {
     }
 
     const current = await this.getSettings(companyId);
+    
+    // Dynamically derive wake phrases if mascot name is updated
+    let derivedWakePhrases = updates.wakePhrases || current.wakePhrases;
+    if (updates.name && (!updates.wakePhrases || updates.wakePhrases.length === 0)) {
+      const cleanName = updates.name.trim().toLowerCase();
+      derivedWakePhrases = [
+        `hey ${cleanName}`,
+        `hi ${cleanName}`,
+        `okay ${cleanName}`,
+        `ok ${cleanName}`,
+        cleanName,
+        "hey mascot",
+      ];
+    }
+
     const updated: MascotSettings = {
       ...current,
       ...updates,
+      wakePhrases: derivedWakePhrases,
       moduleToggles: {
         ...current.moduleToggles,
         ...(updates.moduleToggles || {}),

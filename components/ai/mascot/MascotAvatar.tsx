@@ -30,16 +30,20 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
   const pixelSize = size === "sm" ? 44 : size === "lg" ? 80 : 58;
 
   // Color schemes based on character or state
-  const isListening = state === "listening";
-  const isThinking = state === "thinking";
-  const isProcessing = state === "processing" || state === "working";
+  const isListeningWakeWord = state === "listening_wake_word";
+  const isWakeWordDetected = state === "wake_word_detected";
+  const isCapturingSpeech = state === "capturing_speech" || state === "listening";
+  const isListening = isListeningWakeWord || isCapturingSpeech || isWakeWordDetected;
+  const isThinking = state === "thinking" || state === "understanding" || state === "transcribing";
+  const isProcessing = state === "processing" || state === "working" || state === "executing";
   const isPlanning = state === "planning";
   const isDelegating = state === "delegating";
   const isSuccess = state === "success";
-  const isApproval = state === "needs_approval";
+  const isApproval = state === "needs_approval" || state === "waiting_approval";
   const isSpeaking = state === "speaking";
   const isGreeting = state === "greeting";
   const isEscalation = state === "escalation";
+  const isPaused = state === "paused";
   const isError = state === "error" || state === "warning";
 
   // Visor / Accent Color based on state
@@ -49,14 +53,20 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
     ? "#F97316" // Orange
     : isApproval
     ? "#F59E0B" // Amber
-    : isSuccess
+    : isWakeWordDetected || isSuccess
     ? "#10B981" // Emerald
+    : isCapturingSpeech
+    ? "#EC4899" // Pink
+    : isListeningWakeWord
+    ? "#8B5CF6" // Violet
     : isDelegating || isListening
     ? "#8B5CF6" // Violet
     : isThinking || isProcessing || isPlanning
     ? "#06B6D4" // Cyan
     : isGreeting
     ? "#34D399" // Mint Green
+    : isPaused
+    ? "#6B7280" // Gray
     : "#3B82F6"; // Electric Blue
 
   return (

@@ -1,0 +1,315 @@
+"use client";
+
+/**
+ * hooks/useMascotVoice.ts
+ *
+ * Full-featured Voice Controller for SalesmanPro AI Mascot.
+ * Handles:
+ * - Dynamic wake-word detection (e.g. "Hey Selly", "Hi Selly", "Okay Selly", or custom name).
+ * - Hands-free continuous multi-turn dialogue with auto-followup timeout.
+ * - Push-to-Talk alternative for noisy environments or manual operation.
+ * - Instant Barge-In interruption (cancels speech synthesis when user speaks or clicks).
+ * - Multilingual speech recognition & synthesis (English and Kiswahili).
+ * - 10-State voice state machine with microphone permission recovery.
+ */
+
+import { useState, useEffect, useRef, useCallback } from "react";
+import { MascotSettings } from "@/lib/ai/mascot/types";
+import {
+  VoiceState,
+  MascotVoiceEngine,
+  SUPPORTED_VOICE_LANGUAGES,
+} from "@/lib/ai/mascot/voiceService";
+
+export interface UseMascotVoiceOptions {
+  settings: MascotSettings;
+  onWakeWordDetected?: () => void;
+  onTranscriptReady?: (transcript: string, isVoice: boolean) => void;
+  onStateChange?: (state: VoiceState) => void;
+}
+
+export function useMascotVoice({
+  settings,
+  onWakeWordDetected,
+  onTranscriptReady,
+  onStateChange,
+}: UseMascotVoiceOptions) {
+  const [voiceState, setVoiceState] = useState<VoiceState>("idle");
+  const [isSupported, setIsSupported] = useState(false);
+  const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
+  const [isMuted, setIsMuted] = useState(false);
+  const [isContinuousListening, setIsContinuousListening] = useState(settings.continuousListening ?? true);
+  const [audioLevel, setAudioLevel] = useState(0);
+
+  const recognitionRef = useRef<any>(null);
+  const isSpeakingRef = useRef(false);
+  const followUpTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const activeSessionRef = useRef(false); // True while user is actively conversing hands-free
+
+  const updateState = useCallback(
+    (newState: VoiceState) => {
+      setVoiceState(newState);
+      if (onStateChange) onStateChange(newState);
+    },
+    [onStateChange]
+  );
+
+  // Check Web Speech API support
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const SpeechRecognition =
+        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+      setIsSupported(Boolean(SpeechRecognition));
+    }
+  }, []);
+
+  // Barge-In Interruption: Instantly stops speech synthesis
+  const stopSpeaking = useCallback(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+      isSpeakingRef.current = false;
+      updateState("idle");
+    }
+  }, [updateState]);
+
+  // Speech Synthesis (TTS) with language, speed, and pitch options
+  const speak = useCallback(
+    (text: string, onEndCallback?: () => void) => {
+      if (!settings.voiceEnabled || isMuted || typeof window === "undefined" || !("speechSynthesis" in window)) {
+        if (onEndCallback) onEndCallback();
+        return;
+      }
+
+      stopSpeaking();
+
+      const cleanedText = MascotVoiceEngine.cleanTextForSpeech(text);
+      if (!cleanedText) return;
+
+      const utterance = new SpeechSynthesisUtterance(cleanedText);
+      utterance.rate = settings.voiceSpeed || 1.0;
+      utterance.pitch = settings.voiceType === "friendly" ? 1.05 : 0.95;
+
+      const langConfig = SUPPORTED_VOICE_LANGUAGES[settings.language] || SUPPORTED_VOICE_LANGUAGES["en-US"];
+      utterance.lang = langConfig.code;
+
+      utterance.onstart = () => {
+        isSpeakingRef.current = true;
+        updateState("speaking");
+      };
+
+      utterance.onend = () => {
+        isSpeakingRef.current = false;
+        updateState("idle");
+
+        // Hands-Free Follow-Up Window: Auto-listen for follow-up without requiring wake word
+        if (settings.autoListenFollowUp && !isMuted) {
+          activeSessionRef.current = true;
+          startListeningForCommand();
+
+          if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
+          followUpTimerRef.current = setTimeout(() => {
+            activeSessionRef.current = false;
+            if (isContinuousListening && settings.wakeWordEnabled) {
+              startListeningForWakeWord();
+            } else {
+              stopListening();
+            }
+          }, (settings.followUpTimeoutSec || 8) * 1000);
+        } else if (isContinuousListening && settings.wakeWordEnabled) {
+          startListeningForWakeWord();
+        }
+
+        if (onEndCallback) onEndCallback();
+      };
+
+      utterance.onerror = () => {
+        isSpeakingRef.current = false;
+        updateState("idle");
+        if (onEndCallback) onEndCallback();
+      };
+
+      window.speechSynthesis.speak(utterance);
+    },
+    [settings, isMuted, stopSpeaking, updateState]
+  );
+
+  // Initialize Speech Recognition instance
+  const getRecognition = useCallback(() => {
+    if (typeof window === "undefined") return null;
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return null;
+
+    if (!recognitionRef.current) {
+      const recognition = new SpeechRecognition();
+      const langConfig = SUPPORTED_VOICE_LANGUAGES[settings.language] || SUPPORTED_VOICE_LANGUAGES["en-US"];
+      recognition.lang = langConfig.speechRecognitionLang;
+      recognition.interimResults = true;
+      recognition.continuous = true;
+      recognitionRef.current = recognition;
+    }
+
+    return recognitionRef.current;
+  }, [settings.language]);
+
+  // Starts continuous listening for wake word
+  const startListeningForWakeWord = useCallback(() => {
+    if (isMuted || !settings.wakeWordEnabled || isSpeakingRef.current) return;
+
+    const recognition = getRecognition();
+    if (!recognition) return;
+
+    try {
+      recognition.onstart = () => {
+        setPermissionGranted(true);
+        updateState("listening_wake_word");
+      };
+
+      recognition.onresult = (event: any) => {
+        // If user interrupts while speaking, barge in immediately
+        if (isSpeakingRef.current) {
+          stopSpeaking();
+        }
+
+        const lastResult = event.results[event.results.length - 1];
+        const transcript = lastResult[0].transcript;
+
+        if (lastResult.isFinal || transcript.length > 2) {
+          const match = MascotVoiceEngine.evaluateWakeWord(transcript, settings);
+          if (match.matched) {
+            updateState("wake_word_detected");
+            if (onWakeWordDetected) onWakeWordDetected();
+
+            // If user said "Hey Selly show me orders", immediately process the command
+            if (match.commandSnippet && match.commandSnippet.length > 2) {
+              updateState("understanding");
+              if (onTranscriptReady) onTranscriptReady(match.commandSnippet, true);
+            } else {
+              // Otherwise, switch to capturing the follow-up command
+              startListeningForCommand();
+            }
+          }
+        }
+      };
+
+      recognition.onerror = (err: any) => {
+        if (err.error === "not-allowed") {
+          setPermissionGranted(false);
+          updateState("error");
+        }
+      };
+
+      recognition.onend = () => {
+        // Re-start wake word listening loop if still enabled and idle
+        if (isContinuousListening && settings.wakeWordEnabled && !isSpeakingRef.current && !isMuted) {
+          try {
+            recognition.start();
+          } catch {
+            // Already started or busy
+          }
+        }
+      };
+
+      recognition.start();
+    } catch {
+      // recognition already running
+    }
+  }, [
+    isMuted,
+    settings,
+    getRecognition,
+    updateState,
+    onWakeWordDetected,
+    onTranscriptReady,
+    isContinuousListening,
+    stopSpeaking,
+  ]);
+
+  // Starts listening for active command (Push-to-Talk or after wake word)
+  const startListeningForCommand = useCallback(() => {
+    stopSpeaking();
+    const recognition = getRecognition();
+    if (!recognition) return;
+
+    updateState("capturing_speech");
+
+    try {
+      recognition.onresult = (event: any) => {
+        const lastResult = event.results[event.results.length - 1];
+        if (lastResult.isFinal) {
+          const transcript = lastResult[0].transcript.trim();
+          if (transcript) {
+            updateState("transcribing");
+            if (onTranscriptReady) {
+              onTranscriptReady(transcript, true);
+            }
+          }
+        }
+      };
+
+      recognition.onerror = () => {
+        updateState("idle");
+      };
+
+      try {
+        recognition.start();
+      } catch {
+        // Already active
+      }
+    } catch {
+      updateState("idle");
+    }
+  }, [stopSpeaking, getRecognition, updateState, onTranscriptReady]);
+
+  // Stops all speech recognition listening
+  const stopListening = useCallback(() => {
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // silent
+      }
+    }
+    if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
+    updateState("idle");
+  }, [updateState]);
+
+  // Toggle Push-To-Talk
+  const togglePushToTalk = useCallback(() => {
+    if (voiceState === "capturing_speech" || voiceState === "listening_wake_word") {
+      stopListening();
+    } else {
+      startListeningForCommand();
+    }
+  }, [voiceState, stopListening, startListeningForCommand]);
+
+  // Toggle Mute
+  const toggleMute = useCallback(() => {
+    setIsMuted((prev) => {
+      const next = !prev;
+      if (next) {
+        stopSpeaking();
+        stopListening();
+      } else if (settings.wakeWordEnabled && isContinuousListening) {
+        startListeningForWakeWord();
+      }
+      return next;
+    });
+  }, [stopSpeaking, stopListening, settings.wakeWordEnabled, isContinuousListening, startListeningForWakeWord]);
+
+  return {
+    voiceState,
+    isSupported,
+    permissionGranted,
+    isMuted,
+    audioLevel,
+    speak,
+    stopSpeaking,
+    startListeningForWakeWord,
+    startListeningForCommand,
+    stopListening,
+    togglePushToTalk,
+    toggleMute,
+  };
+}
+

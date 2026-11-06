@@ -8,6 +8,7 @@
 
 import { MascotContext, MascotCapability, MascotActionCard } from "./types";
 import { MascotCapabilityRegistry } from "./capabilityRegistry";
+import { MascotConversationMemory } from "./conversationMemory";
 
 export interface ParsedMascotIntent {
   intent: string;
@@ -30,7 +31,15 @@ export class MascotTaskPlanner {
     context: MascotContext,
     authorizedCaps: MascotCapability[],
   ): Promise<ParsedMascotIntent> {
-    const promptLower = (userPrompt || "").trim().toLowerCase();
+    // 0. Layer A Conversational Memory: Resolve pronouns and contextual entity references
+    const { resolvedPrompt, referencedEntity } = MascotConversationMemory.resolveContextualReferences({
+      companyId: context.companyId,
+      userId: context.userId,
+      userPrompt: userPrompt || "",
+    });
+
+    const activePrompt = resolvedPrompt || userPrompt || "";
+    const promptLower = activePrompt.trim().toLowerCase();
 
     // 1. Module Availability Guard:
     // If user asks for features that do not belong to their category (e.g. school asking for Ghuba)
@@ -339,9 +348,14 @@ export class MascotTaskPlanner {
     // --- INTENT: Active Agent Tasks Inquiry ---
     if (
       promptLower.includes("working on") ||
+      promptLower.includes("what are you doing") ||
+      promptLower.includes("what tasks are running") ||
+      promptLower.includes("what tasks are you") ||
       promptLower.includes("active task") ||
       promptLower.includes("what is the agent") ||
-      promptLower.includes("current task") ||
+      promptLower.includes("what is the current task") ||
+      promptLower.includes("show current task") ||
+      promptLower.includes("check current task") ||
       promptLower.includes("background job")
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "tasks:query_active_tasks");
@@ -349,11 +363,97 @@ export class MascotTaskPlanner {
         intent: "query_active_tasks",
         capabilityId: cap.id,
         capability: cap,
-        entities: {},
+        entities: { referencedEntity },
         actionType: "READ",
         requiresApproval: false,
         creditCost: cap.creditCost,
         explanation: "Inspect currently active background tasks and worker progress.",
+      };
+    }
+
+    // --- INTENT: Pause Task ---
+    if (
+      promptLower.includes("pause the task") ||
+      promptLower.includes("pause the report") ||
+      promptLower.includes("pause task") ||
+      promptLower.includes("pause current task")
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "tasks:pause_task");
+      const taskId = referencedEntity?.ids?.[0];
+      return {
+        intent: "pause_task",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { taskId, referencedEntity },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Pause active background agent task safely.",
+      };
+    }
+
+    // --- INTENT: Resume Task ---
+    if (
+      promptLower.includes("resume the task") ||
+      promptLower.includes("resume the previous task") ||
+      promptLower.includes("resume report") ||
+      promptLower.includes("resume task") ||
+      promptLower.includes("continue the task")
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "tasks:resume_task");
+      const taskId = referencedEntity?.ids?.[0];
+      return {
+        intent: "resume_task",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { taskId, referencedEntity },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Resume previously paused background agent task.",
+      };
+    }
+
+    // --- INTENT: Cancel / Stop Task ---
+    if (
+      promptLower.includes("stop the current task") ||
+      promptLower.includes("stop the task") ||
+      promptLower.includes("cancel the task") ||
+      promptLower.includes("stop task") ||
+      promptLower.includes("cancel task")
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "tasks:cancel_task");
+      const taskId = referencedEntity?.ids?.[0];
+      return {
+        intent: "cancel_task",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { taskId, referencedEntity },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Cancel background task and refund unused credits.",
+      };
+    }
+
+    // --- INTENT: Failed or Expired Tasks Inquiry ---
+    if (
+      promptLower.includes("why did the task fail") ||
+      promptLower.includes("why did a task fail") ||
+      promptLower.includes("which tasks failed") ||
+      promptLower.includes("failed task") ||
+      promptLower.includes("expired task")
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "tasks:query_failed_tasks");
+      return {
+        intent: "query_failed_tasks",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { referencedEntity },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Check failed or expired tasks and diagnose root causes.",
       };
     }
 

@@ -19,7 +19,11 @@ import {
   MascotContext,
   MascotMessage,
   MascotActionCard,
+  MascotSettings,
 } from "@/lib/ai/mascot/types";
+import { DEFAULT_MASCOT_SETTINGS } from "@/lib/ai/mascot/settingsService";
+import { useMascotVoice } from "@/hooks/useMascotVoice";
+import { MascotVoiceEngine } from "@/lib/ai/mascot/voiceService";
 
 export const SalesmanProMascot: React.FC = () => {
   const pathname = usePathname();
@@ -28,6 +32,7 @@ export const SalesmanProMascot: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(true);
   const [mascotState, setMascotState] = useState<MascotState>("idle");
+  const [settings, setSettings] = useState<MascotSettings>(DEFAULT_MASCOT_SETTINGS);
   const [context, setContext] = useState<MascotContext | null>(null);
   const [suggestedActions, setSuggestedActions] = useState<string[]>([]);
   const [messages, setMessages] = useState<MascotMessage[]>([]);
@@ -95,7 +100,7 @@ export const SalesmanProMascot: React.FC = () => {
     }
   };
 
-  // Fetch real-time mascot context & authorized capabilities
+  // Fetch real-time mascot context & authorized capabilities & settings
   const fetchContext = useCallback(async () => {
     try {
       const companyId = storeContext?.storeFormData?.id || undefined;
@@ -104,12 +109,21 @@ export const SalesmanProMascot: React.FC = () => {
           pathname || "",
         )}`,
       );
-      if (!res.ok) return;
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          setContext(data.context);
+          setSuggestedActions(data.suggestedActions || []);
+        }
+      }
 
-      const data = await res.json();
-      if (data.success) {
-        setContext(data.context);
-        setSuggestedActions(data.suggestedActions || []);
+      // Fetch dynamic mascot settings (name, wake word, language)
+      const sRes = await fetch(`/api/ai/mascot/settings?companyId=${companyId || ""}`).catch(() => null);
+      if (sRes?.ok) {
+        const sData = await sRes.json();
+        if (sData.success && sData.settings) {
+          setSettings(sData.settings);
+        }
       }
     } catch (err) {
       console.warn("[MASCOT_CONTEXT_FETCH_WARNING]", err);
@@ -121,28 +135,8 @@ export const SalesmanProMascot: React.FC = () => {
     fetchContext();
   }, [fetchContext]);
 
-  // Text-To-Speech helper
-  const speakText = (text: string) => {
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      try {
-        window.speechSynthesis.cancel(); // Stop any pending speech
-        // Clean markdown symbols for smooth audio
-        const clean = text.replace(/[*_#`~>\[\]\(\)]/g, "").replace(/\n+/g, ". ");
-        const utterance = new SpeechSynthesisUtterance(clean);
-        utterance.rate = 1.05;
-        utterance.pitch = 1.0;
-        utterance.onstart = () => setMascotState("speaking");
-        utterance.onend = () => setMascotState("idle");
-        utterance.onerror = () => setMascotState("idle");
-        window.speechSynthesis.speak(utterance);
-      } catch (err) {
-        setMascotState("idle");
-      }
-    }
-  };
-
   // Handle sending a chat message or voice query
-  const handleSendMessage = async (userText: string, isVoice = false) => {
+  const handleSendMessage = useCallback(async (userText: string, isVoice = false) => {
     const userMsg: MascotMessage = {
       id: `msg_${Date.now()}_u`,
       sender: "user",
@@ -186,9 +180,9 @@ export const SalesmanProMascot: React.FC = () => {
         setContext({ ...context, aiCreditBalance: data.creditBalance });
       }
 
-      // If voice enabled, speak the reply
-      if (isVoice && data.reply) {
-        speakText(data.reply);
+      // If voice enabled or query originated via voice, speak reply audibly
+      if ((isVoice || settings.autoSpeak) && data.reply && voice.speak) {
+        voice.speak(data.reply);
       }
     } catch (err: any) {
       setMascotState("error");
@@ -202,7 +196,35 @@ export const SalesmanProMascot: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [context, pathname, settings.autoSpeak]);
+
+  // Initialize Voice Controller with wake-word and hands-free loop
+  const voice = useMascotVoice({
+    settings,
+    onWakeWordDetected: () => {
+      setIsOpen(true);
+      setIsMinimized(false);
+      setMascotState("wake_word_detected");
+    },
+    onTranscriptReady: (transcript, isVoice) => {
+      handleSendMessage(transcript, isVoice);
+    },
+    onStateChange: (vs) => {
+      if (vs === "speaking") setMascotState("speaking");
+      else if (vs === "capturing_speech") setMascotState("capturing_speech");
+      else if (vs === "listening_wake_word") setMascotState("listening_wake_word");
+      else if (vs === "wake_word_detected") setMascotState("wake_word_detected");
+      else if (vs === "transcribing" || vs === "understanding") setMascotState("thinking");
+      else if (vs === "idle") setMascotState("idle");
+    },
+  });
+
+  // Start continuous wake-word listening loop on mount
+  useEffect(() => {
+    if (settings.enabled && settings.wakeWordEnabled && !voice.isMuted) {
+      voice.startListeningForWakeWord();
+    }
+  }, [settings.enabled, settings.wakeWordEnabled, voice.isMuted]);
 
   // Handle direct execution of confirmed action card
   const handleExecuteAction = async (card: MascotActionCard) => {
@@ -313,7 +335,7 @@ export const SalesmanProMascot: React.FC = () => {
             <motion.div
               drag={!isMobile}
               dragMomentum={false}
-              onDragEnd={(_, info) => {
+              onDragEnd={(_: any, info: any) => {
                 if (!isMobile) savePosition(info.point.x, info.point.y);
               }}
               className="pointer-events-auto shadow-2xl rounded-3xl w-full sm:w-auto"
@@ -332,6 +354,8 @@ export const SalesmanProMascot: React.FC = () => {
                 onApproveTicket={handleApproveTicket}
                 messages={messages}
                 loading={loading}
+                settings={settings}
+                voiceController={voice}
               />
             </motion.div>
           ) : (
@@ -344,7 +368,7 @@ export const SalesmanProMascot: React.FC = () => {
             whileTap={{ scale: 0.94 }}
             drag
             dragMomentum={false}
-            onDragEnd={(_, info) => savePosition(info.point.x, info.point.y)}
+            onDragEnd={(_: any, info: any) => savePosition(info.point.x, info.point.y)}
             onClick={() => {
               setIsOpen(true);
               setIsMinimized(false);
@@ -372,9 +396,9 @@ export const SalesmanProMascot: React.FC = () => {
               </span>
             )}
 
-            {/* Hover Tooltip */}
+            {/* Hover Tooltip with Wake-Word Cue */}
             <div className="absolute right-full mr-3 top-1/2 -translate-y-1/2 px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-lg border border-slate-800 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
-              SalesmanPro Assistant
+              {settings.name || "Selly"} • Say "{settings.wakePhrases?.[0] || 'Hey Selly'}"
             </div>
           </motion.div>
         )}

@@ -9,17 +9,25 @@ export type MascotState =
   | "idle"
   | "greeting"
   | "listening"
+  | "listening_wake_word"
+  | "wake_word_detected"
+  | "capturing_speech"
+  | "transcribing"
+  | "understanding"
   | "thinking"
   | "planning"
   | "working"
   | "delegating"
   | "processing"
+  | "executing"
   | "success"
   | "needs_approval"
+  | "waiting_approval"
   | "warning"
   | "error"
   | "escalation"
   | "speaking"
+  | "paused"
   | "minimized"
   | "expanded"
   | "unavailable";
@@ -112,11 +120,19 @@ export interface MascotContext {
 
 export interface MascotSettings {
   enabled: boolean;
+  name: string; // e.g. "Selly" or custom store mascot name
   character: "alex" | "byte" | "nova";
   size: "compact" | "normal" | "large";
   defaultPosition: "bottom-right" | "bottom-left" | "top-right";
   animationLevel: "subtle" | "dynamic" | "disabled";
   voiceEnabled: boolean;
+  wakeWordEnabled: boolean;
+  wakePhrases: string[]; // e.g. ["hey selly", "hi selly", "okay selly", "hey mascot", "selly"]
+  language: "en-US" | "en-KE" | "sw-KE" | string;
+  continuousListening: boolean;
+  autoListenFollowUp: boolean;
+  followUpTimeoutSec: number;
+  interruptionEnabled: boolean;
   voiceType: "professional" | "friendly" | "executive";
   voiceSpeed: number;
   autoSpeak: boolean;
