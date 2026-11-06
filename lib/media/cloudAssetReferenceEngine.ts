@@ -280,7 +280,7 @@ export async function inspectLiveAssetReferences(params: {
   // 1. Check Companies (Logos, Banners, Videos, Founder Image, Partner Logos)
   const companies = await prisma.company
     .findMany({
-      where: { deletedAt: null },
+      where: { OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] } as any,
       select: {
         id: true,
         name: true,

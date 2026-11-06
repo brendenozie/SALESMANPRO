@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
 
       const tenants = await prisma.company
         .findMany({
-          where: { deletedAt: null },
+          where: { OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] } as any,
           select: { id: true, name: true, slug: true, storeOrigin: true },
           orderBy: { name: "asc" },
           take: 300,

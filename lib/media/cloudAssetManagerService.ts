@@ -342,10 +342,10 @@ export async function browseS3PrefixLive(params: {
 
   // Fallback / Hybrid virtual prefix derivation from indexed MediaAssets when IAM user lacks s3:ListBucket
   if (!s3ListAuthorized) {
-    const sampleAssets = await prisma.mediaAsset
+    const sampleAssets = await (prisma.mediaAsset as any)
       .findMany({
         where: {
-          deletedAt: null,
+          OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }],
           storageKey: rawPrefix ? { startsWith: rawPrefix } : { not: null },
         },
         include: {
@@ -482,7 +482,6 @@ export async function queryCloudAssetRegistry(params: QueryCloudAssetsParams) {
   if (recycleBin) {
     where.OR = [{ deletedAt: { not: null } }, { status: { in: ["DELETING", "DELETED"] } }];
   } else {
-    where.deletedAt = null;
     if (status && status !== "ALL") {
       where.status = status;
     } else {
@@ -536,9 +535,9 @@ export async function queryCloudAssetRegistry(params: QueryCloudAssetsParams) {
 
   if (onlyDuplicates) {
     // Find checksums appearing more than once
-    const allWithChecksum = await prisma.mediaAsset
+    const allWithChecksum: any[] = await (prisma.mediaAsset as any)
       .findMany({
-        where: { checksum: { not: null }, deletedAt: null },
+        where: { checksum: { not: null }, status: { notIn: ["DELETING", "DELETED"] } },
         select: { checksum: true },
         take: 5000,
       })
@@ -697,7 +696,7 @@ export async function synchronizeAndIndexCloudAssets(params: {
   // Map of companyId -> company metadata
   const companies = await prisma.company
     .findMany({
-      where: { deletedAt: null },
+      where: { OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] } as any,
       select: {
         id: true,
         name: true,
@@ -1054,9 +1053,9 @@ export async function synchronizeAndIndexCloudAssets(params: {
     if (rc.mediaAssetId) refCountMap.set(rc.mediaAssetId, rc._count.id);
   }
 
-  const recentAssets = await prisma.mediaAsset
+  const recentAssets = await (prisma.mediaAsset as any)
     .findMany({
-      where: { deletedAt: null },
+      where: { status: { notIn: ["DELETING", "DELETED"] } },
       select: { id: true, usageCount: true },
       take: 1000,
     })
@@ -1952,7 +1951,7 @@ export async function getCloudStorageAnalyticsAndHealth() {
       .catch(() => []),
     prisma.company
       .findMany({
-        where: { deletedAt: null },
+        where: { OR: [{ deletedAt: null }, { deletedAt: { isSet: false } }] } as any,
         select: { id: true, name: true, slug: true, storeOrigin: true },
       })
       .catch(() => []),

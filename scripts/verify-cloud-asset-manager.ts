@@ -159,7 +159,6 @@ async function runAcceptanceSuite() {
 
     // 9. Create a controlled test asset + simulated product reference to test Reference Protection, Replacement, Soft Delete, Restore, and Permanent Delete
     const testCompany = await prisma.company.findFirst({
-      where: { deletedAt: null },
       select: { id: true, name: true },
     });
 
