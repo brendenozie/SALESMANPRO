@@ -14,7 +14,7 @@ import {
   ArrowTopRightOnSquareIcon,
 } from "@heroicons/react/24/outline";
 import { DocumentType } from "@/lib/documents/types";
-import { getTemplatesForType } from "@/lib/documents/registry";
+import { getTemplatesForType, getDefaultTemplateId } from "@/lib/documents/registry";
 import {
   detectPlatform,
   executeUnifiedPrint,
@@ -51,25 +51,21 @@ export default function DocumentPdfPreviewModal({
   onTemplateChange,
 }: DocumentPdfPreviewModalProps) {
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(
-    initialTemplateId ||
-      (documentType === "INVOICE"
-        ? "invoice-corporate"
-        : documentType === "STUDENT_FEE_INVOICE"
-        ? "fee-invoice-academic"
-        : documentType === "STUDENT_FEE_RECEIPT"
-        ? "fee-receipt-standard"
-        : documentType === "STUDENT_REPORT"
-        ? "student-report-classic"
-        : documentType === "CLASS_BROADSHEET"
-        ? "broadsheet-matrix"
-        : documentType === "CLASS_TIMETABLE"
-        ? "timetable-grid"
-        : documentType === "CERTIFICATE"
-        ? "certificate-classic"
-        : documentType === "QUOTATION"
-        ? "quotation-corporate"
-        : "receipt-standard")
+    initialTemplateId || getDefaultTemplateId(documentType)
   );
+
+  // Sync with active template configured in Document Settings
+  useEffect(() => {
+    if (!isOpen || initialTemplateId || !companyId) return;
+    fetch(`/api/documents/settings?companyId=${companyId}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (json.success && json.data?.settings?.[documentType]?.templateId) {
+          setSelectedTemplateId(json.data.settings[documentType].templateId);
+        }
+      })
+      .catch((err) => console.warn("Failed to load active template setting:", err));
+  }, [isOpen, companyId, documentType, initialTemplateId]);
   const [pdfBlobUrl, setPdfBlobUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);

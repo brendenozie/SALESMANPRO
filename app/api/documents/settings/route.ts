@@ -41,7 +41,7 @@ export async function GET(req: Request) {
       return formatResponse(false, null, "Company not found", 404);
     }
 
-    // Build configuration map with fallbacks
+    // Build configuration map with fallbacks for all system document types
     const documentTypes: DocumentType[] = [
       "INVOICE",
       "QUOTATION",
@@ -49,6 +49,16 @@ export async function GET(req: Request) {
       "SALES_RECEIPT",
       "PAYMENT_RECEIPT",
       "STUDENT_REPORT",
+      "STUDENT_FEE_INVOICE",
+      "STUDENT_FEE_RECEIPT",
+      "CLASS_BROADSHEET",
+      "CLASS_TIMETABLE",
+      "STATEMENT",
+      "CERTIFICATE",
+      "DELIVERY_NOTE",
+      "CREDIT_NOTE",
+      "DEBIT_NOTE",
+      "PROFORMA_INVOICE",
     ];
 
     const settingsMap: Record<string, any> = {};
