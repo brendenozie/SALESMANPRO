@@ -14,7 +14,7 @@ import { pdfProjectStorage } from "@/lib/pdf-editor/storage/project-storage";
 import { exportPDF } from "@/lib/pdf-editor/engine/exporter";
 
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -28,6 +28,21 @@ export async function GET(
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
+    const downloadVersionId = req.nextUrl.searchParams.get("versionId");
+    if (downloadVersionId && req.nextUrl.searchParams.get("download") === "true") {
+      const pdfBytes = await pdfProjectStorage.getVersionPdf(id, downloadVersionId);
+      if (!pdfBytes) {
+        return NextResponse.json({ error: "Version PDF binary not available" }, { status: 404 });
+      }
+      return new NextResponse(Buffer.from(pdfBytes), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="${project.name.replace(/[^a-zA-Z0-9_-]/g, "_")}_${downloadVersionId}.pdf"`,
+        },
+      });
+    }
+
     const originalVersion = {
       versionId: "original",
       versionNumber: 0,
@@ -39,6 +54,8 @@ export async function GET(
       operationCount: 0,
       revision: 0,
       sha256: project.originalPdfSha256,
+      pinned: true,
+      storageTier: "local",
     };
 
     return NextResponse.json({
@@ -84,12 +101,41 @@ export async function POST(
         createdBy: identity.userId,
         createdByName: body.authorName || "Authorized Editor",
         pdfBytes,
+        pinned: Boolean(body.pinned),
       });
 
       const updated = await pdfProjectStorage.getProject(id);
       return NextResponse.json({
         success: true,
         snapshot,
+        versions: updated?.versions || [],
+      });
+    }
+
+    if (action === "pin") {
+      const versionId = body.versionId;
+      if (!versionId) {
+        return NextResponse.json({ error: "versionId is required" }, { status: 400 });
+      }
+      const snapshot = await pdfProjectStorage.setVersionPinned(
+        id,
+        String(versionId),
+        Boolean(body.pinned)
+      );
+      const updated = await pdfProjectStorage.getProject(id);
+      return NextResponse.json({
+        success: true,
+        snapshot,
+        versions: updated?.versions || [],
+      });
+    }
+
+    if (action === "prune" || action === "maintenance") {
+      const result = await pdfProjectStorage.pruneProjectVersionBinaries(id);
+      const updated = await pdfProjectStorage.getProject(id);
+      return NextResponse.json({
+        success: true,
+        ...result,
         versions: updated?.versions || [],
       });
     }

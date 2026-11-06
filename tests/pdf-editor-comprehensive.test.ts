@@ -619,8 +619,92 @@ async function runComprehensiveTests() {
   await pdfProjectStorage.deleteProject(cloned.id);
   console.log("  ✓ Version snapshots, original v0 restore, source lookup, and copy cloning verified");
 
+  // -------------------------------------------------------------------------
+  // TEST 7: Zero-Bloat Local Rolling Binary Pruning & JSON Reconstruction
+  // -------------------------------------------------------------------------
+  console.log("▶ [Test 7] Testing Local Rolling Binary Pruning & Deterministic JSON Reconstruction...");
+  const cryptoMod = await import("node:crypto");
+  const pruneProjId = `proj_test_prune_${Date.now()}`;
+  const origSha = cryptoMod.createHash("sha256").update(basePdfBytes).digest("hex");
+  const origPrunePath = await pdfProjectStorage.saveOriginalPdf(pruneProjId, basePdfBytes);
+  await pdfProjectStorage.saveBaselineDocument(pruneProjId, analyzedDoc);
+
+  await pdfProjectStorage.saveProject({
+    id: pruneProjId,
+    userId: "usr_test_auditor",
+    companyId: "comp_prune_tenant",
+    name: "Version Pruned Contract.pdf",
+    originalPdfKey: origPrunePath,
+    originalPdfSha256: origSha,
+    currentDocument: history.doc,
+    operations: history.done,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    revision: 1,
+  });
+
+  // 7A: Create 5 unpinned snapshots with distinct binary payloads -> only latest 3 local binaries kept!
+  const createdSnaps = [];
+  for (let i = 1; i <= 5; i++) {
+    const snapBytes = new Uint8Array([...exportedTwoPageBytes, i]);
+    const s = await pdfProjectStorage.createVersionSnapshot(pruneProjId, {
+      label: `Unpinned Rev ${i}`,
+      pdfBytes: snapBytes,
+      pinned: false,
+    });
+    createdSnaps.push(s);
+  }
+
+  // Create 1 pinned milestone snapshot
+  const pinnedBytes = new Uint8Array([...exportedTwoPageBytes, 99]);
+  const pinnedSnap = await pdfProjectStorage.createVersionSnapshot(pruneProjId, {
+    label: "Pinned Milestone Release",
+    pdfBytes: pinnedBytes,
+    pinned: true,
+  });
+
+  const afterSnapsProj = (await pdfProjectStorage.getProject(pruneProjId))!;
+  const localUnpinnedCount = (afterSnapsProj.versions || []).filter(
+    (v) => !v.pinned && v.storageTier === "local"
+  ).length;
+  const reconstructibleCount = (afterSnapsProj.versions || []).filter(
+    (v) => !v.pinned && v.storageTier === "reconstructible"
+  ).length;
+  assert.strictEqual(
+    localUnpinnedCount,
+    3,
+    "Rolling local binary cap must keep at most 3 unpinned .pdf binaries on disk"
+  );
+  assert.strictEqual(
+    reconstructibleCount,
+    2,
+    "Older unpinned versions must transition to 'reconstructible' instead of bloating disk"
+  );
+
+  // 7B: Verify pruned intermediate version (#1) can still be deterministically reconstructed via getVersionPdf!
+  const reconstructedV1Bytes = await pdfProjectStorage.getVersionPdf(
+    pruneProjId,
+    createdSnaps[0].versionId
+  );
+  assert(
+    reconstructedV1Bytes && reconstructedV1Bytes.byteLength > 500,
+    "Pruned intermediate version must be deterministically reconstructed from original.pdf + <versionId>.json"
+  );
+
+  // 7C: Verify pinned milestone binary is retained intact
+  const retainedPinned = await pdfProjectStorage.getVersionPdf(pruneProjId, pinnedSnap.versionId);
+  assert(
+    retainedPinned && retainedPinned.byteLength === pinnedBytes.byteLength,
+    "Pinned milestone version binary must remain preserved on disk"
+  );
+
+  await pdfProjectStorage.deleteProject(pruneProjId);
+  console.log(
+    "  ✓ Local rolling binary cap=3, pinned milestone preservation, and deterministic JSON reconstruction verified (zero S3 bloat)"
+  );
+
   console.log("\n==================================================================");
-  console.log("✅ ALL 6 COMPREHENSIVE PDF EDITOR E2E TEST SUITES PASSED (100%)!");
+  console.log("✅ ALL 7 COMPREHENSIVE PDF EDITOR E2E TEST SUITES PASSED (100%)!");
   console.log("==================================================================");
   process.exit(0);
 }

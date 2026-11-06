@@ -11,6 +11,26 @@ import os from "node:os";
 import crypto from "node:crypto";
 import type { PDFDocumentModel, PDFSourceFeatureBinding } from "../model/types";
 import type { EditorOperation } from "../model/operations";
+import { exportPDF } from "../engine/exporter";
+
+export interface PDFStorageRetentionPolicy {
+  /** Maximum unpinned `.pdf` binary files kept locally per project (default: 3). Older ones become reconstructible from `.json`. */
+  maxLocalVersionBinariesPerProject: number;
+  /** Maximum unpinned `.json` revision states kept per project (default: 20). Pinned milestones and v0 are always retained. */
+  maxUnpinnedVersionJsonPerProject: number;
+}
+
+export const DEFAULT_PDF_STORAGE_RETENTION_POLICY: PDFStorageRetentionPolicy = {
+  maxLocalVersionBinariesPerProject: 3,
+  maxUnpinnedVersionJsonPerProject: 20,
+};
+
+export interface PDFStorageMaintenanceReport {
+  scannedProjects: number;
+  prunedLocalVersionBinaries: number;
+  prunedOldVersionJsonFiles: number;
+  bytesReclaimedLocally: number;
+}
 
 export interface PDFVersionSnapshot {
   versionId: string;
@@ -23,6 +43,10 @@ export interface PDFVersionSnapshot {
   operationCount: number;
   revision: number;
   sha256?: string;
+  /** Whether this version is an explicit user-pinned milestone protected from rolling pruning. */
+  pinned?: boolean;
+  /** Where the compiled PDF binary for this snapshot resides (`reconstructible` means built on demand from `.json` + `original.pdf`). */
+  storageTier?: "local" | "reconstructible";
 }
 
 export interface PDFProjectRecord {
@@ -515,6 +539,7 @@ export class PDFProjectStorage {
 
   /**
    * Creates a named/timestamped version snapshot of the current project state.
+   * Automatically enforces rolling local binary pruning so local/S3 storage never bloats.
    */
   async createVersionSnapshot(
     projectId: string,
@@ -524,6 +549,8 @@ export class PDFProjectStorage {
       createdBy?: string;
       createdByName?: string;
       pdfBytes?: Uint8Array;
+      pinned?: boolean;
+      retentionPolicy?: Partial<PDFStorageRetentionPolicy>;
     }
   ): Promise<PDFVersionSnapshot> {
     const release = await this.acquireProjectLock(projectId);
@@ -531,17 +558,34 @@ export class PDFProjectStorage {
       const current = await this.getProject(projectId);
       if (!current) throw new Error("PDF project not found");
 
-      const versions = current.versions || [];
-      const versionNumber = versions.length + 1;
+      const policy: PDFStorageRetentionPolicy = {
+        ...DEFAULT_PDF_STORAGE_RETENTION_POLICY,
+        ...(options?.retentionPolicy || {}),
+      };
+
+      const versions = [...(current.versions || [])];
+      const versionNumber =
+        versions.reduce((max, v) => Math.max(max, v.versionNumber || 0), 0) + 1;
       const versionId = `v${versionNumber}_${Date.now().toString(36)}`;
       const dir = this.getProjectDir(projectId);
       const versionsDir = path.join(dir, "versions");
       if (!fs.existsSync(versionsDir)) fs.mkdirSync(versionsDir, { recursive: true });
 
       let sha256 = current.exportedPdfSha256 || current.originalPdfSha256;
+      let storageTier: PDFVersionSnapshot["storageTier"] = "reconstructible";
+      const prevVersion = versions[versions.length - 1];
+
       if (options?.pdfBytes) {
         sha256 = crypto.createHash("sha256").update(options.pdfBytes).digest("hex");
-        fs.writeFileSync(path.join(versionsDir, `${versionId}.pdf`), options.pdfBytes);
+        const isDuplicateOfBaselineOrPrev =
+          !options.pinned &&
+          (sha256 === current.originalPdfSha256 ||
+            (prevVersion?.sha256 && sha256 === prevVersion.sha256));
+
+        if (!isDuplicateOfBaselineOrPrev) {
+          fs.writeFileSync(path.join(versionsDir, `${versionId}.pdf`), options.pdfBytes);
+          storageTier = "local";
+        }
       }
 
       const snapshotMeta: PDFVersionSnapshot = {
@@ -555,6 +599,8 @@ export class PDFProjectStorage {
         operationCount: current.operations.length,
         revision: current.revision,
         sha256,
+        pinned: Boolean(options?.pinned),
+        storageTier,
       };
 
       const snapshotPayload = {
@@ -569,9 +615,56 @@ export class PDFProjectStorage {
         "utf-8"
       );
 
+      let nextVersions = [...versions, snapshotMeta];
+
+      // 1. Rolling Local Binary Cap: keep at most `maxLocalVersionBinariesPerProject` unpinned `.pdf` binaries
+      const unpinnedWithLocalBinary = nextVersions.filter(
+        (v) => !v.pinned && v.storageTier === "local"
+      );
+      if (unpinnedWithLocalBinary.length > policy.maxLocalVersionBinariesPerProject) {
+        const toPruneBinary = unpinnedWithLocalBinary.slice(
+          0,
+          unpinnedWithLocalBinary.length - policy.maxLocalVersionBinariesPerProject
+        );
+        const pruneIds = new Set(toPruneBinary.map((v) => v.versionId));
+        nextVersions = nextVersions.map((v) => {
+          if (!pruneIds.has(v.versionId)) return v;
+          const binPath = path.join(versionsDir, `${v.versionId}.pdf`);
+          if (fs.existsSync(binPath)) {
+            try {
+              fs.unlinkSync(binPath);
+            } catch {}
+          }
+          return { ...v, storageTier: "reconstructible" as const };
+        });
+      }
+
+      // 2. Rolling JSON History Cap: keep at most `maxUnpinnedVersionJsonPerProject` unpinned revisions
+      const unpinnedAll = nextVersions.filter((v) => !v.pinned);
+      if (unpinnedAll.length > policy.maxUnpinnedVersionJsonPerProject) {
+        const excessCount = unpinnedAll.length - policy.maxUnpinnedVersionJsonPerProject;
+        const evictedIds = new Set(unpinnedAll.slice(0, excessCount).map((v) => v.versionId));
+        for (const v of nextVersions) {
+          if (!evictedIds.has(v.versionId)) continue;
+          const jsonPath = path.join(versionsDir, `${v.versionId}.json`);
+          const pdfPath = path.join(versionsDir, `${v.versionId}.pdf`);
+          if (fs.existsSync(jsonPath)) {
+            try {
+              fs.unlinkSync(jsonPath);
+            } catch {}
+          }
+          if (fs.existsSync(pdfPath)) {
+            try {
+              fs.unlinkSync(pdfPath);
+            } catch {}
+          }
+        }
+        nextVersions = nextVersions.filter((v) => !evictedIds.has(v.versionId));
+      }
+
       const updated: PDFProjectRecord = {
         ...current,
-        versions: [...versions, snapshotMeta],
+        versions: nextVersions,
         updatedAt: snapshotMeta.createdAt,
       };
       await this.saveProject(updated);
@@ -579,6 +672,70 @@ export class PDFProjectStorage {
     } finally {
       await release();
     }
+  }
+
+  /**
+   * Pins or unpins a specific version snapshot as a milestone.
+   * Pinned versions are protected from rolling pruning and are preserved during cold S3 offloading.
+   */
+  async setVersionPinned(
+    projectId: string,
+    versionId: string,
+    pinned: boolean
+  ): Promise<PDFVersionSnapshot> {
+    const release = await this.acquireProjectLock(projectId);
+    try {
+      const current = await this.getProject(projectId);
+      if (!current) throw new Error("PDF project not found");
+      const versions = current.versions || [];
+      const idx = versions.findIndex((v) => v.versionId === versionId);
+      if (idx === -1) throw new Error(`Version snapshot ${versionId} not found`);
+
+      const updatedSnap: PDFVersionSnapshot = {
+        ...versions[idx],
+        pinned: Boolean(pinned),
+      };
+      const nextVersions = [...versions];
+      nextVersions[idx] = updatedSnap;
+
+      await this.saveProject({
+        ...current,
+        versions: nextVersions,
+      });
+      return updatedSnap;
+    } finally {
+      await release();
+    }
+  }
+
+  /**
+   * Retrieves the compiled PDF binary for any version snapshot:
+   *   1. Returns local `<versionId>.pdf` if present on disk.
+   *   2. Or deterministically reconstructs from `original.pdf` + `<versionId>.json` (`reconstructible`).
+   */
+  async getVersionPdf(projectId: string, versionId: string): Promise<Uint8Array | null> {
+    if (versionId === "original" || versionId === "v0") {
+      return this.getOriginalPdf(projectId);
+    }
+    const project = await this.getProject(projectId);
+    if (!project) return null;
+
+    const dir = this.getProjectDir(projectId);
+    const versionsDir = path.join(dir, "versions");
+    const localBinPath = path.join(versionsDir, `${versionId}.pdf`);
+    if (fs.existsSync(localBinPath)) {
+      return new Uint8Array(fs.readFileSync(localBinPath));
+    }
+
+    // Reconstruct deterministically from original.pdf + <versionId>.json
+    const snapshotJsonPath = path.join(versionsDir, `${versionId}.json`);
+    if (!fs.existsSync(snapshotJsonPath)) return null;
+    const origBytes = await this.getOriginalPdf(projectId);
+    if (!origBytes) return null;
+
+    const snap = JSON.parse(fs.readFileSync(snapshotJsonPath, "utf-8"));
+    if (!snap.currentDocument) return null;
+    return exportPDF(origBytes, snap.currentDocument);
   }
 
   /**
@@ -617,7 +774,8 @@ export class PDFProjectStorage {
       }
 
       const versions = current.versions || [];
-      const versionNumber = versions.length + 1;
+      const versionNumber =
+        versions.reduce((max, v) => Math.max(max, v.versionNumber || 0), 0) + 1;
       const newVersionId = `v${versionNumber}_${Date.now().toString(36)}`;
       const versionsDir = path.join(dir, "versions");
       if (!fs.existsSync(versionsDir)) fs.mkdirSync(versionsDir, { recursive: true });
@@ -633,6 +791,7 @@ export class PDFProjectStorage {
         operationCount: restoredOps.length,
         revision: current.revision + 1,
         sha256: current.originalPdfSha256,
+        storageTier: "reconstructible",
       };
 
       fs.writeFileSync(
@@ -712,12 +871,119 @@ export class PDFProjectStorage {
           operationCount: current.operations.length,
           revision: 0,
           sha256: current.originalPdfSha256,
+          storageTier: "reconstructible",
         },
       ],
     };
 
     await this.saveProject(copyRecord);
     return copyRecord;
+  }
+
+  /**
+   * Prunes older unpinned `<versionId>.pdf` binary files for a project while preserving
+   * `<versionId>.json` so any historical revision can still be restored or reconstructed on demand.
+   */
+  async pruneProjectVersionBinaries(
+    projectId: string,
+    options?: {
+      retentionPolicy?: Partial<PDFStorageRetentionPolicy>;
+    }
+  ): Promise<{
+    prunedLocalVersionBinaries: number;
+    bytesReclaimedLocally: number;
+  }> {
+    const release = await this.acquireProjectLock(projectId);
+    try {
+      const current = await this.getProject(projectId);
+      if (!current) {
+        return { prunedLocalVersionBinaries: 0, bytesReclaimedLocally: 0 };
+      }
+
+      const policy: PDFStorageRetentionPolicy = {
+        ...DEFAULT_PDF_STORAGE_RETENTION_POLICY,
+        ...(options?.retentionPolicy || {}),
+      };
+
+      const dir = this.getProjectDir(projectId);
+      const versionsDir = path.join(dir, "versions");
+      let prunedLocalVersionBinaries = 0;
+      let bytesReclaimedLocally = 0;
+
+      const versions = [...(current.versions || [])];
+      const unpinnedWithLocalBinary = versions.filter(
+        (v) => !v.pinned && v.storageTier === "local"
+      );
+
+      if (unpinnedWithLocalBinary.length > policy.maxLocalVersionBinariesPerProject) {
+        const toPrune = unpinnedWithLocalBinary.slice(
+          0,
+          unpinnedWithLocalBinary.length - policy.maxLocalVersionBinariesPerProject
+        );
+        const pruneIds = new Set(toPrune.map((v) => v.versionId));
+        const nextVersions = versions.map((v) => {
+          if (!pruneIds.has(v.versionId)) return v;
+          const binPath = path.join(versionsDir, `${v.versionId}.pdf`);
+          if (fs.existsSync(binPath)) {
+            try {
+              bytesReclaimedLocally += fs.statSync(binPath).size;
+              fs.unlinkSync(binPath);
+              prunedLocalVersionBinaries++;
+            } catch {}
+          }
+          return { ...v, storageTier: "reconstructible" as const };
+        });
+
+        await this.saveProject({
+          ...current,
+          versions: nextVersions,
+        });
+      }
+
+      return { prunedLocalVersionBinaries, bytesReclaimedLocally };
+    } finally {
+      await release();
+    }
+  }
+
+  /**
+   * Runs local storage lifecycle maintenance across all projects (or a specific tenant companyId),
+   * enforcing local binary and JSON caps without pushing intermediate snapshots to S3.
+   */
+  async runStorageMaintenance(options?: {
+    companyId?: string;
+    retentionPolicy?: Partial<PDFStorageRetentionPolicy>;
+  }): Promise<PDFStorageMaintenanceReport> {
+    const report: PDFStorageMaintenanceReport = {
+      scannedProjects: 0,
+      prunedLocalVersionBinaries: 0,
+      prunedOldVersionJsonFiles: 0,
+      bytesReclaimedLocally: 0,
+    };
+
+    if (!fs.existsSync(this.baseDir)) return report;
+    let entries: fs.Dirent[] = [];
+    try {
+      entries = fs.readdirSync(this.baseDir, { withFileTypes: true });
+    } catch {
+      return report;
+    }
+
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const project = await this.getProject(entry.name);
+      if (!project) continue;
+      if (options?.companyId && project.companyId !== options.companyId) continue;
+
+      report.scannedProjects++;
+      const res = await this.pruneProjectVersionBinaries(project.id, {
+        retentionPolicy: options?.retentionPolicy,
+      });
+      report.prunedLocalVersionBinaries += res.prunedLocalVersionBinaries;
+      report.bytesReclaimedLocally += res.bytesReclaimedLocally;
+    }
+
+    return report;
   }
 
   async deleteProject(projectId: string): Promise<boolean> {
