@@ -2058,7 +2058,14 @@ export default function CreateStoreForm({
         ? `${apiBaseUrl}/stores/${initialData!.id}`
         : `${apiBaseUrl}/stores`;
 
-      const ps = payload.paymentSettings ?? defaultForm.paymentSettings;
+      const ps = payload.paymentSettings ?? defaultForm.paymentSettings ?? {
+        id: "",
+        isStripeEnabled: false,
+        isPaypalEnabled: false,
+        isMpesaEnabled: false,
+        isPaystackEnabled: false,
+        isGhubaEnabled: true,
+      };
       const hasCustomGateway = Boolean(
         ps.isStripeEnabled || ps.isPaypalEnabled || ps.isMpesaEnabled || ps.isPaystackEnabled
       );
