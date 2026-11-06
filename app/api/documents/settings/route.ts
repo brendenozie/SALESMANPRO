@@ -63,7 +63,7 @@ export async function GET(req: Request) {
 
     const settingsMap: Record<string, any> = {};
     for (const dt of documentTypes) {
-      const existing = company.documentTemplateSettings.find((s) => s.documentType === dt);
+      const existing = company.documentTemplateSettings.find((s) => (s.documentType as string) === (dt as string));
       settingsMap[dt] = {
         documentType: dt,
         templateId: existing?.templateId || getDefaultTemplateId(dt),
@@ -124,12 +124,12 @@ export async function POST(req: Request) {
       where: {
         companyId_documentType: {
           companyId: targetCompanyId,
-          documentType: documentType as DocumentType,
+          documentType: documentType as any,
         },
       },
       create: {
         companyId: targetCompanyId,
-        documentType: documentType as DocumentType,
+        documentType: documentType as any,
         templateId,
         pageSize,
         prefix: prefix || null,
