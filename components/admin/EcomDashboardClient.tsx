@@ -153,6 +153,9 @@ export interface DashboardData {
     slug: string;
     companyName: string;
     currency: string;
+    companyId?: string;
+    totalProducts?: number;
+    hasPaymentConfig?: boolean;
     todaySales: number;
     completedOrdersToday: number;
     averageOrderValueToday: number;
@@ -316,6 +319,9 @@ export default function EcomDashboardClient(rawProps: Partial<DashboardData>) {
         slug: rawProps.slug || '',
         companyName: rawProps.companyName || 'Your Store',
         currency: rawProps.currency || 'KES',
+        companyId: rawProps.companyId || rawProps.slug || '',
+        totalProducts: rawProps.totalProducts ?? 0,
+        hasPaymentConfig: rawProps.hasPaymentConfig ?? false,
         todaySales: rawProps.todaySales ?? 0,
         completedOrdersToday: rawProps.completedOrdersToday ?? 0,
         averageOrderValueToday: rawProps.averageOrderValueToday ?? 0,
@@ -390,7 +396,10 @@ export default function EcomDashboardClient(rawProps: Partial<DashboardData>) {
                 {/* Merchant Onboarding Launch Checklist */}
                 <MerchantOnboardingChecklist
                     slug={props.slug}
+                    companyId={props.companyId}
                     companyName={props.companyName}
+                    totalProducts={props.totalProducts}
+                    hasPaymentConfig={props.hasPaymentConfig}
                 />
 
                 <div className="flex flex-col xl:flex-row gap-6 lg:gap-8">

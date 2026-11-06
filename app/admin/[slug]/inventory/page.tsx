@@ -1,3 +1,4 @@
+import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import {
@@ -87,21 +88,23 @@ export default async function InventoryPage({
   const serializedAgents = JSON.parse(JSON.stringify(agentsData));
 
   return (
-    <AdminInventoryClient
-      companyId={company.id}
-      companyName={
-        (company as any).name ||
-        (company as any).companyName ||
-        "SalesmanPro Store"
-      }
-      slug={company.slug || slug}
-      productsData={serializedProducts}
-      initialProducts={serializedProducts}
-      categoriesData={serializedCategories}
-      initialCategories={serializedCategories}
-      agentsData={serializedAgents}
-      initialAgents={serializedAgents}
-      initialLoadWarning={loadWarning}
-    />
+    <Suspense fallback={<div className="p-8 text-center text-slate-400">Loading inventory workspace...</div>}>
+      <AdminInventoryClient
+        companyId={company.id}
+        companyName={
+          (company as any).name ||
+          (company as any).companyName ||
+          "SalesmanPro Store"
+        }
+        slug={company.slug || slug}
+        productsData={serializedProducts}
+        initialProducts={serializedProducts}
+        categoriesData={serializedCategories}
+        initialCategories={serializedCategories}
+        agentsData={serializedAgents}
+        initialAgents={serializedAgents}
+        initialLoadWarning={loadWarning}
+      />
+    </Suspense>
   );
 }

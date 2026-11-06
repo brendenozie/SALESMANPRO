@@ -29,6 +29,7 @@ interface OnboardingTask {
 
 interface MerchantOnboardingChecklistProps {
   slug: string;
+  companyId?: string;
   companyName: string;
   totalProducts?: number;
   hasPaymentConfig?: boolean;
@@ -36,6 +37,7 @@ interface MerchantOnboardingChecklistProps {
 
 export default function MerchantOnboardingChecklist({
   slug,
+  companyId,
   companyName,
   totalProducts = 0,
   hasPaymentConfig = false,
@@ -43,6 +45,8 @@ export default function MerchantOnboardingChecklist({
   const [isDismissed, setIsDismissed] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [completedTasks, setCompletedTasks] = useState<Record<string, boolean>>({});
+
+  const storeTargetId = companyId || slug;
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -83,7 +87,7 @@ export default function MerchantOnboardingChecklist({
       id: 'first_product',
       title: 'Add your first product or service',
       description: 'Upload product photos, set prices in KES, and manage inventory.',
-      href: `/admin/${slug}/inventory`,
+      href: `/admin/${slug}/inventory?action=add-product`,
       icon: PlusCircleIcon,
       isCompleted: totalProducts > 0 || completedTasks['first_product'],
     },
@@ -91,7 +95,7 @@ export default function MerchantOnboardingChecklist({
       id: 'mpesa_payments',
       title: 'Configure M-PESA Till, Paybill or Bank payments',
       description: 'Add your Safaricom Buy Goods Till or Bank details to collect payments instantly.',
-      href: `/stores/${slug}/edit`,
+      href: `/stores/${storeTargetId}/edit?step=payment`,
       icon: CreditCardIcon,
       isCompleted: hasPaymentConfig || completedTasks['mpesa_payments'],
     },
@@ -99,7 +103,7 @@ export default function MerchantOnboardingChecklist({
       id: 'brand_theme',
       title: 'Customize store branding & hero banners',
       description: 'Add your business logo, choose theme colors, and welcome your visitors.',
-      href: `/stores/${slug}/edit`,
+      href: `/stores/${storeTargetId}/edit?step=logourl`,
       icon: PaintBrushIcon,
       isCompleted: completedTasks['brand_theme'],
     },

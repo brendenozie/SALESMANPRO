@@ -11,7 +11,10 @@ const getStartOfDay = (date: Date) => {
 
 export interface DashboardMetricData {
   slug: string;
+  companyId?: string;
   companyName: string;
+  totalProducts?: number;
+  hasPaymentConfig?: boolean;
   currency: string;
   todaySales: number;
   completedOrdersToday: number;
@@ -83,12 +86,15 @@ export function isEcommerceRetailCategory(categoryKey: string): boolean {
  */
 export async function getEcommerceDashboardData(
   companyId: string,
-  cachedCompany?: { id: string; name?: string | null; currency?: string | null } | null
+  cachedCompany?: { id: string; name?: string | null; currency?: string | null; slug?: string | null } | null
 ): Promise<DashboardMetricData> {
   const fallbackResponse: DashboardMetricData = {
-    slug: companyId,
+    slug: cachedCompany?.slug || companyId,
+    companyId,
     companyName: cachedCompany?.name || "Your Store",
     currency: cachedCompany?.currency || "KES",
+    totalProducts: 0,
+    hasPaymentConfig: false,
     todaySales: 0,
     completedOrdersToday: 0,
     averageOrderValueToday: 0,
@@ -121,18 +127,21 @@ export async function getEcommerceDashboardData(
   try {
     let companyName = cachedCompany?.name;
     let currency = cachedCompany?.currency;
+    let storeSlug = cachedCompany?.slug;
 
-    if (!companyName || !currency) {
+    if (!companyName || !currency || !storeSlug) {
       const company = await prisma.company.findUnique({
         where: { id: companyId },
-        select: { id: true, currency: true, name: true },
+        select: { id: true, currency: true, name: true, slug: true },
       });
       if (company) {
-        companyName = company.name || "Your Store";
-        currency = company.currency || "KES";
+        companyName = companyName || company.name || "Your Store";
+        currency = currency || company.currency || "KES";
+        storeSlug = storeSlug || company.slug || companyId;
       } else {
-        companyName = "Your Store";
-        currency = "KES";
+        companyName = companyName || "Your Store";
+        currency = currency || "KES";
+        storeSlug = storeSlug || companyId;
       }
     }
 
@@ -163,6 +172,8 @@ export async function getEcommerceDashboardData(
       pnlData,
       arData,
       apData,
+      totalProductsCount,
+      paymentSettings,
     ] = await Promise.all([
       prisma.consumer.count({ where: { createdAt: { gte: todayStart }, companyId } }).catch(() => 0),
       prisma.consumer.count({ where: { companyId } }).catch(() => 0),
@@ -237,6 +248,8 @@ export async function getEcommerceDashboardData(
       financeService.getIncomeStatement(companyId, { startDate: monthStart, endDate: now }).catch(() => null),
       financeService.getAccountsReceivable(companyId).catch(() => null),
       financeService.getAccountsPayable(companyId).catch(() => null),
+      prisma.inventoryItem.count({ where: { companyId } }).catch(() => 0),
+      prisma.paymentSettings.findFirst({ where: { company: { id: companyId } } }).catch(() => null),
     ]);
 
     const todaySales = customerOrderTodayAgg._sum.totalFinalPrice || 0;
@@ -282,9 +295,22 @@ export async function getEcommerceDashboardData(
       badgeText: p.badgeText ?? null,
     }));
 
+    const hasPaymentConfig = Boolean(
+      paymentSettings && (
+        paymentSettings.isMpesaEnabled ||
+        paymentSettings.mpesaShortcode ||
+        paymentSettings.isStripeEnabled ||
+        paymentSettings.isPaystackEnabled ||
+        paymentSettings.isPaypalEnabled
+      )
+    );
+
     const response: DashboardMetricData = {
-      slug: companyId,
+      slug: storeSlug || companyId,
+      companyId,
       companyName: companyName || "Your Store",
+      totalProducts: totalProductsCount || 0,
+      hasPaymentConfig,
       currency: currency || "KES",
       todaySales: Math.round(todaySales * 100) / 100,
       completedOrdersToday,

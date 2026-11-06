@@ -10,7 +10,7 @@ import React, {
   useReducer,
   useRef,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   StoreForm,
   Handlers,
@@ -153,6 +153,7 @@ export default function CreateStoreForm({
 }: Props) {
 
   const router = useRouter();
+  const searchParams = useSearchParams();
 
   const { data: session, status } = useSession();
 
@@ -504,12 +505,16 @@ export default function CreateStoreForm({
       paymentSettings: prev.paymentSettings
         ? {
             ...prev.paymentSettings,
+            id: prev.paymentSettings.id || "",
             isGhubaEnabled: true,
           }
-        : {
+        : defaultForm.paymentSettings
+        ? {
             ...defaultForm.paymentSettings,
+            id: defaultForm.paymentSettings.id || "",
             isGhubaEnabled: true,
-          },
+          }
+        : null,
     }));
 
     setStepIndex(1);
@@ -655,15 +660,16 @@ export default function CreateStoreForm({
     // 1) always start with your store steps
     const list = [...storeCategorySelectionSteps];
 
-    if (form.hasWebsite) {
+    const hasWebsiteOrEdit = isEditMode || Boolean(form.hasWebsite);
+
+    if (hasWebsiteOrEdit) {
       list.push(...storeCategoryVariantSelectionSteps);
     }
 
     list.push(...storeProfileSteps);
 
-    // 2) if they've opted for a website, add payment steps...
-    if (form.hasWebsite) {
-      // 3) ...and, for certain categories, add pricing
+    // 2) if editing or opted for website, add pricing, website/branding, locations, and payment steps
+    if (hasWebsiteOrEdit) {
       const cat = form.category?.toLowerCase().trim() || "";
 
       if (SITE_CATEGORIES_WITH_PRICING.includes(cat)) {
@@ -680,7 +686,39 @@ export default function CreateStoreForm({
     }
 
     return list;
-  }, [setupMode, form.hasWebsite, form.category]);
+  }, [setupMode, form.hasWebsite, form.category, isEditMode]);
+
+  // Jump to specific step requested in URL query params (e.g. ?step=logourl or ?step=branding or ?step=payment)
+  useEffect(() => {
+    const rawStep = searchParams?.get("step")?.toLowerCase().trim();
+    if (!rawStep || allSteps.length === 0) return;
+
+    const stepAliasMap: Record<string, string> = {
+      logourl: "branding",
+      logo: "branding",
+      logos: "branding",
+      banner: "branding",
+      banners: "branding",
+      branding: "branding",
+      payments: "payment",
+      payment: "payment",
+      mpesa: "payment",
+      till: "payment",
+      paybill: "payment",
+      shipping: "shipping",
+      pricing: "pricingtiers",
+      tiers: "pricingtiers",
+      profile: "storeProfile",
+      social: "social",
+      policies: "content",
+    };
+
+    const targetKey = stepAliasMap[rawStep] || rawStep;
+    const targetIdx = allSteps.findIndex((s) => s.key === targetKey);
+    if (targetIdx !== -1) {
+      setStepIndex(targetIdx);
+    }
+  }, [searchParams, allSteps]);
 
   // Whenever form.promotions grows/shrinks, sync promotionSlideFiles length
 
@@ -1194,7 +1232,8 @@ export default function CreateStoreForm({
         paymentSettings: {
           ...prevForm.paymentSettings,
           ...updatedSettings,
-        } as typeof prevForm.paymentSettings,
+          id: updatedSettings?.id || prevForm.paymentSettings?.id || "",
+        } as StoreForm["paymentSettings"],
       }));
     },
     [] // No dependency needed if only using prevForm

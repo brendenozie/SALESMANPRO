@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   PlusIcon,
@@ -158,6 +158,14 @@ export default function AdminInventoryClient({
   const scanToastTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const router = useRouter();
+  const searchParams = useSearchParams();
+
+  useEffect(() => {
+    const action = searchParams?.get("action");
+    if (action === "add-product" || action === "add") {
+      setShowAddProductModal(true);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     setProductsList(productsData);

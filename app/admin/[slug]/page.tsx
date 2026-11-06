@@ -782,9 +782,12 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       }
 
       if (isLoading) return <LoadingDashboard />;
+      const cleanSlug = company?.slug || slug;
       return (
         <DashboardComponent
-          {...(dashboardCategoryData ? { ...dashboardCategoryData, slug: companyId } : { slug: companyId })}
+          {...(dashboardCategoryData
+            ? { ...dashboardCategoryData, slug: cleanSlug, companyId }
+            : { slug: cleanSlug, companyId })}
         />
       );
     }
