@@ -4,6 +4,29 @@
  *
  * BullMQ Worker implementation for processing AI image & video generation jobs.
  */
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || function (mod) {
+    if (mod && mod.__esModule) return mod;
+    var result = {};
+    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
+    __setModuleDefault(result, mod);
+    return result;
+};
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -13,7 +36,6 @@ const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const aiQueue_1 = require("./aiQueue");
-const videoProvider_1 = require("../providers/videoProvider");
 const imageProvider_1 = require("../providers/imageProvider");
 const modelRegistry_1 = require("../modelRegistry");
 const creditLedger_1 = require("../creditLedger");
@@ -37,40 +59,58 @@ function createAIJobWorker() {
         });
         try {
             if (capability === "VIDEO") {
-                await job.updateProgress(30);
-                // Generate or process video
-                // Simulate / call provider rendering
-                const duration = options?.durationSeconds || 5;
-                const dummyVideoUrl = `https://${process.env.NEXT_PUBLIC_CDN_URL || "cdn.salesmanpro.com"}/videos/ai_${jobId}.mp4`;
-                const dummyThumbUrl = `https://${process.env.NEXT_PUBLIC_CDN_URL || "cdn.salesmanpro.com"}/videos/ai_${jobId}_thumb.jpg`;
-                await job.updateProgress(70);
-                const { videoId, mediaAssetId } = await videoProvider_1.centralVideoProvider.completeVideoJob({
-                    jobId,
-                    videoUrl: dummyVideoUrl,
-                    thumbnailUrl: dummyThumbUrl,
-                    duration,
-                    title: options?.title || prompt.slice(0, 50),
+                await job.updateProgress(25);
+                // 1. Generate full professional video production plan & storyboard
+                const { videoProductionService } = await Promise.resolve().then(() => __importStar(require("@/lib/ai/production/videoProductionService")));
+                const videoPlan = await videoProductionService.planVideoProduction({
+                    userPrompt: prompt,
+                    productId: inputAssets?.productId,
+                    aspectRatio: options?.aspectRatio || "9:16",
+                    targetDuration: options?.durationSeconds || 15,
+                }, {
+                    companyId,
+                    userId,
+                    source: "WORKER",
                 });
-                // Finalize ledger charge
+                await job.updateProgress(65);
+                // 2. Accurately record production deliverables in AIGenerationJob
+                await prismadb_1.default.aIGenerationJob.update({
+                    where: { id: jobId },
+                    data: {
+                        status: "COMPLETED",
+                        progress: 100,
+                        completedAt: new Date(),
+                        outputAssets: {
+                            type: "VIDEO_PRODUCTION_PACKAGE",
+                            productionStatus: videoPlan.productionStatus,
+                            plan: videoPlan,
+                            scenes: videoPlan.scenes,
+                            voiceoverScript: videoPlan.voiceoverScript,
+                            captionCues: videoPlan.captionCues,
+                            audioDirection: videoPlan.audioDirection,
+                        },
+                    },
+                });
+                // 3. Finalize ledger charge authoritatively
                 await creditLedger_1.creditLedger.finalizeCharge({
                     companyId,
                     userId,
                     reservedAmount: dbJob.creditsReserved,
                     actualAmount: dbJob.creditsReserved,
-                    description: `Completed AI Video Generation (${dbJob.model})`,
+                    description: `Completed AI Video Production Planning (${dbJob.model})`,
                     referenceId: jobId,
                     usageData: {
                         capability: "VIDEO",
                         provider: dbJob.provider,
                         model: dbJob.model,
-                        inputUnits: duration,
+                        inputUnits: videoPlan.totalDurationSeconds,
                         outputUnits: 1,
                         source: "WORKER",
                         feature: action,
                     },
                 });
                 await job.updateProgress(100);
-                console.log(`[AI_WORKER_VIDEO_COMPLETED] Video ${videoId} created for job ${jobId}`);
+                console.log(`[AI_WORKER_VIDEO_COMPLETED] Production plan ${videoPlan.productionId} completed for job ${jobId}`);
             }
             else if (capability === "IMAGE") {
                 await job.updateProgress(40);

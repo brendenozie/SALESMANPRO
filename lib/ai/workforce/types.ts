@@ -110,6 +110,7 @@ export interface WorkforceExecutionContext {
   channel?: string;
   permissionLevel?: AgentPermissionLevel;
   estimatedCredits?: number;
+  metadata?: Record<string, unknown>;
 }
 
 export interface WorkforceToolResult {

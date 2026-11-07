@@ -16,10 +16,23 @@ const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const types_1 = require("./types");
 class WorkforceMemoryManager {
     /**
+     * Builds a user/role-isolated key when actor-specific isolation is requested,
+     * while keeping backward compatibility for tenant-wide store memories.
+     */
+    static formatScopedKey(key, context, isolateByActor = false) {
+        if (!isolateByActor || !context.userId)
+            return key;
+        const roleTag = context.metadata?.schoolRole || "USER";
+        if (key.startsWith(`actor:${context.userId}:`))
+            return key;
+        return `actor:${context.userId}:${roleTag}:${key}`;
+    }
+    /**
      * Records a memory item scoped strictly by tenant or platform domain.
      */
     static async recordMemory(params) {
-        const { context, scope, key, content, metadata, expiresInDays } = params;
+        const { context, scope, key, content, metadata, expiresInDays, isolateByActor } = params;
+        const effectiveKey = this.formatScopedKey(key, context, isolateByActor ?? Boolean(context.metadata?.schoolRole && context.metadata.schoolRole !== "SCHOOL_ADMIN"));
         // Strict multi-tenant check for Store level
         if (context.level === types_1.AgentWorkforceLevel.STORE && !context.companyId) {
             throw new Error("Cannot record store memory without a valid companyId.");
@@ -32,7 +45,7 @@ class WorkforceMemoryManager {
             where: {
                 companyId: context.level === types_1.AgentWorkforceLevel.STORE ? context.companyId : null,
                 scope,
-                key,
+                key: effectiveKey,
             },
         });
         if (existing) {
@@ -40,7 +53,7 @@ class WorkforceMemoryManager {
                 where: { id: existing.id },
                 data: {
                     content,
-                    metadata: metadata || undefined,
+                    metadata: { ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole } || undefined,
                     expiresAt,
                     updatedAt: new Date(),
                 },
@@ -50,24 +63,33 @@ class WorkforceMemoryManager {
             data: {
                 companyId: context.level === types_1.AgentWorkforceLevel.STORE ? context.companyId : undefined,
                 scope,
-                key,
+                key: effectiveKey,
                 content,
-                metadata: metadata || undefined,
+                metadata: { ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole } || undefined,
                 expiresAt,
             },
         });
     }
     /**
      * Retrieves relevant memory records for context injection.
+     * Enforces strict actor isolation for non-admin school roles (STUDENT, PARENT, TEACHER).
      */
     static async getMemories(params) {
-        const { context, scope, keys, limit = 5 } = params;
+        const { context, scope, keys, limit = 5, isolateByActor } = params;
+        const shouldIsolateActor = isolateByActor ?? Boolean(context.metadata?.schoolRole && context.metadata.schoolRole !== "SCHOOL_ADMIN");
+        const actorPrefix = shouldIsolateActor && context.userId
+            ? `actor:${context.userId}:${context.metadata?.schoolRole || "USER"}:`
+            : null;
+        const effectiveKeys = keys && keys.length > 0
+            ? keys.map((k) => (actorPrefix && !k.startsWith("actor:") ? `${actorPrefix}${k}` : k))
+            : undefined;
         return prismadb_1.default.aIAgentMemory.findMany({
             where: {
                 companyId: context.level === types_1.AgentWorkforceLevel.STORE ? context.companyId : null,
                 ...(scope ? { scope } : {}),
-                ...(keys && keys.length > 0 ? { key: { in: keys } } : {}),
+                ...(effectiveKeys ? { key: { in: effectiveKeys } } : actorPrefix ? { key: { startsWith: actorPrefix } } : {}),
                 OR: [
+                    { expiresAt: { isSet: false } },
                     { expiresAt: null },
                     { expiresAt: { gt: new Date() } },
                 ],

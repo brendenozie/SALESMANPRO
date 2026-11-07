@@ -8,21 +8,62 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MascotDocumentExtractor = void 0;
-const geminiProvider_1 = require("@/lib/ai/providers/geminiProvider");
+const superAdminService_1 = require("@/lib/ai/superAdminService");
+const creditLedger_1 = require("@/lib/ai/creditLedger");
 class MascotDocumentExtractor {
     /**
      * Primary entry point: Extracts structured fields from file (base64 or text) and classifies document.
      */
     static async extractFromDocument(params) {
-        const { fileBase64, mimeType = "image/jpeg", fileName, extractedRawText } = params;
+        const { fileBase64, mimeType = "image/jpeg", fileName, extractedRawText, companyId, userId, skipCreditAccounting, } = params;
         // 1. If we have Gemini available and base64 image/pdf data, invoke multimodal extraction
-        if (fileBase64 && geminiProvider_1.centralGeminiProvider.isConfigured()) {
+        const isKilled = await superAdminService_1.superAdminAIService.getGlobalKillSwitch().catch(() => false);
+        if (!isKilled && fileBase64) {
+            let reservedCredits = 0;
+            const shouldBill = Boolean(companyId && companyId !== "platform" && !skipCreditAccounting);
             try {
+                if (shouldBill && companyId) {
+                    reservedCredits = 2;
+                    await creditLedger_1.creditLedger.reserveCredits({
+                        companyId,
+                        userId,
+                        amount: reservedCredits,
+                        description: `Document Vision Extraction (${fileName})`,
+                    });
+                }
                 const aiExtracted = await this.extractWithGeminiVision(fileBase64, mimeType, fileName);
-                if (aiExtracted)
+                if (aiExtracted) {
+                    if (shouldBill && companyId && reservedCredits > 0) {
+                        await creditLedger_1.creditLedger.finalizeCharge({
+                            companyId,
+                            userId,
+                            reservedAmount: reservedCredits,
+                            actualAmount: 2,
+                            description: `Document Vision Extraction (${fileName})`,
+                            usageData: {
+                                capability: "TEXT",
+                                provider: "GEMINI",
+                                model: "gemini-2.0-flash",
+                                inputUnits: 500,
+                                outputUnits: 250,
+                                source: "WEB",
+                                feature: "document_vision_extract",
+                                executionTimeMs: 450,
+                            },
+                        });
+                    }
                     return aiExtracted;
+                }
             }
             catch (err) {
+                if (shouldBill && companyId && reservedCredits > 0) {
+                    await creditLedger_1.creditLedger.refundCredits({
+                        companyId,
+                        userId,
+                        amount: reservedCredits,
+                        description: `Refund Vision Extraction fallback (${fileName})`,
+                    }).catch(() => { });
+                }
                 console.warn("[MascotDocumentExtractor] Multimodal extraction fallback to heuristic parser:", err?.message || err);
             }
         }
@@ -33,7 +74,9 @@ class MascotDocumentExtractor {
      * Invokes Google Gemini Vision model with structured JSON schema and prompt injection defense.
      */
     static async extractWithGeminiVision(fileBase64, mimeType, fileName) {
-        const apiKey = process.env.GOOGLE_GENAI_API_KEY || process.env.GEMINI_API_KEY;
+        const apiKey = process.env.GOOGLE_GENAI_API_KEY ||
+            process.env.GEMINI_API_KEY ||
+            (await superAdminService_1.superAdminAIService.getDecryptedApiKey("GEMINI").catch(() => null));
         if (!apiKey)
             return null;
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;

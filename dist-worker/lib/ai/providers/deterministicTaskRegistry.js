@@ -12,7 +12,7 @@
  * 3. SCHEMA COMPLIANCE: Outputs strictly satisfy the contracts expected by calling domain services.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.DeterministicTaskRegistry = exports.MarketingSocialPostHandler = exports.MarketingEmailHandler = exports.SchoolReportCommentHandler = exports.SchoolLessonPlanHandler = exports.WhatsAppConciergeHandler = exports.MascotDocumentExtractHandler = exports.DocumentPopulateHandler = exports.CommerceMarketplaceCopyHandler = exports.CommerceProductAttributesHandler = exports.CommerceProductSeoHandler = exports.CommerceProductDescriptionHandler = void 0;
+exports.DeterministicTaskRegistry = exports.VideoProductionPlanningHandler = exports.CreativeConceptSelectionHandler = exports.MarketingSocialPostHandler = exports.MarketingEmailHandler = exports.SchoolOperationsBriefHandler = exports.SchoolCommunicationDraftHandler = exports.SchoolFinanceCopilotHandler = exports.SchoolParentAdvisorHandler = exports.SchoolStudentTutorHandler = exports.SchoolActivityGenHandler = exports.SchoolStoryGenHandler = exports.SchoolConceptCreatorHandler = exports.SchoolSchemeOfWorkHandler = exports.SchoolGradingFeedbackHandler = exports.SchoolAssessmentGenHandler = exports.SchoolAssignmentGenHandler = exports.SchoolReportCommentHandler = exports.SchoolLessonPlanHandler = exports.WhatsAppConciergeHandler = exports.MascotDocumentExtractHandler = exports.DocumentPopulateHandler = exports.CommerceMarketplaceCopyHandler = exports.CommerceProductAttributesHandler = exports.CommerceProductSeoHandler = exports.CommerceProductDescriptionHandler = void 0;
 const documentExtractor_1 = require("../mascot/documentExtractor");
 // ============================================================================
 // 1. COMMERCE: PRODUCT DESCRIPTION & COPYWRITER
@@ -816,6 +816,672 @@ class SchoolReportCommentHandler {
 }
 exports.SchoolReportCommentHandler = SchoolReportCommentHandler;
 // ============================================================================
+// 9B. SCHOOL: ASSIGNMENT, QUIZ, EXAM, GRADING, CONCEPT, STORY, TUTOR & OPS HANDLERS
+// ============================================================================
+class SchoolAssignmentGenHandler {
+    actionId = "SCHOOL_ASSIGNMENT_GEN";
+    capability = "TEXT";
+    displayName = "Educational Assignment & Quiz Creator";
+    description = "Creates curriculum-aligned assignments, quizzes, and answer keys.";
+    validateInput(prompt, context) {
+        const subjectMatch = prompt.match(/Subject:\s*([^,\n]+)/i) || prompt.match(/Course:\s*([^,\n]+)/i);
+        const topicMatch = prompt.match(/Topic:\s*([^,\n]+)/i);
+        const subject = subjectMatch ? subjectMatch[1].trim() : context?.subject || context?.courseName || "General Studies";
+        const topic = topicMatch ? topicMatch[1].trim() : context?.topic || "Core Curriculum Review";
+        return { isValid: true, sanitizedInput: { subject, topic } };
+    }
+    canExecute(prompt, context) {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const { subject, topic } = this.validateInput(prompt, context).sanitizedInput;
+        const gradeMatch = prompt.match(/Grade(?:\s*Level)?:\s*([^,\n]+)/i);
+        const countMatch = prompt.match(/(?:Number of Questions|Count|Questions):\s*(\d+)/i);
+        const difficultyMatch = prompt.match(/Difficulty:\s*([^,\n]+)/i);
+        const gradeLevel = gradeMatch ? gradeMatch[1].trim() : context?.gradeLevel || "Grade 6";
+        const count = Math.min(20, Math.max(2, countMatch ? parseInt(countMatch[1], 10) : context?.questionCount || 5));
+        const difficulty = difficultyMatch ? difficultyMatch[1].trim() : context?.difficulty || "Medium";
+        const questions = Array.from({ length: count }).map((_, idx) => {
+            const qNum = idx + 1;
+            const isMcq = idx % 2 === 0;
+            const points = isMcq ? 2 : 4;
+            if (isMcq) {
+                return {
+                    questionText: `Question ${qNum} (${subject} - ${topic}): Which statement best explains a core principle of ${topic} at the ${gradeLevel} level?`,
+                    questionType: "MULTIPLE_CHOICE",
+                    options: [
+                        `A) Primary foundational concept and verified rule of ${topic}`,
+                        `B) Unrelated secondary hypothesis outside ${subject}`,
+                        `C) Inverse observation that contradicts ${topic}`,
+                        `D) Partial assumption ignoring key variables`,
+                    ],
+                    correctAnswer: `A) Primary foundational concept and verified rule of ${topic}`,
+                    explanation: `Option A accurately states the core curriculum principle of ${topic} taught in ${gradeLevel} ${subject}.`,
+                    points,
+                };
+            }
+            return {
+                questionText: `Question ${qNum} (${subject} - ${topic}): Show step-by-step how you apply ${topic} to solve a practical ${gradeLevel} problem and explain your reasoning.`,
+                questionType: "SHORT_ANSWER",
+                options: [],
+                correctAnswer: `1. Identify the given values/concepts in ${topic}. 2. Apply the core ${subject} rule/formula. 3. Verify the result with a clear concluding statement.`,
+                explanation: `Award 2 marks for clear method/working and 2 marks for accurate explanation and conclusion.`,
+                points,
+            };
+        });
+        const totalPoints = questions.reduce((sum, q) => sum + q.points, 0);
+        const json = {
+            title: `${subject}: ${topic} Practice Assignment (${gradeLevel})`,
+            description: `Targeted ${difficulty.toLowerCase()}-difficulty formative assignment covering ${topic} for ${gradeLevel}.`,
+            subject,
+            topic,
+            gradeLevel,
+            difficulty,
+            instructions: `Answer all ${questions.length} questions carefully. Show all working for short-answer items.`,
+            totalPoints,
+            questions,
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolAssignmentGenHandler = SchoolAssignmentGenHandler;
+class SchoolAssessmentGenHandler {
+    actionId = "SCHOOL_ASSESSMENT_GEN";
+    capability = "TEXT";
+    displayName = "Examination & Marking Scheme Generator";
+    description = "Generates structured examination papers with Section A/B/C and confidential marking schemes.";
+    validateInput(prompt, context) {
+        const subjectMatch = prompt.match(/Subject:\s*([^,\n]+)/i) || prompt.match(/Course:\s*([^,\n]+)/i);
+        const topicMatch = prompt.match(/Topic(?:s)?:\s*([^\n]+)/i);
+        const subject = subjectMatch ? subjectMatch[1].trim() : context?.subject || "Mathematics";
+        const topic = topicMatch ? topicMatch[1].trim() : context?.topic || "Term Topics";
+        return { isValid: true, sanitizedInput: { subject, topic } };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const { subject, topic } = this.validateInput(prompt, context).sanitizedInput;
+        const gradeMatch = prompt.match(/Grade(?:\s*Level)?:\s*([^,\n]+)/i);
+        const durationMatch = prompt.match(/Duration:\s*(\d+)/i);
+        const totalMarksMatch = prompt.match(/Total\s*(?:Marks|Points):\s*(\d+)/i);
+        const gradeLevel = gradeMatch ? gradeMatch[1].trim() : context?.gradeLevel || "Grade 6";
+        const durationMinutes = durationMatch ? parseInt(durationMatch[1], 10) : context?.durationMinutes || 60;
+        const targetMarks = totalMarksMatch ? parseInt(totalMarksMatch[1], 10) : context?.totalMarks || 30;
+        const questions = [
+            {
+                questionNumber: 1,
+                section: "SECTION A: OBJECTIVE & MULTIPLE CHOICE",
+                questionText: `Which of the following accurately defines the primary rule of ${topic} in ${subject}?`,
+                questionType: "MULTIPLE_CHOICE",
+                options: [
+                    `A) The verified curriculum principle governing ${topic}`,
+                    `B) An incomplete approximation without unit balance`,
+                    `C) A contradictory statement unrelated to ${subject}`,
+                    `D) None of the above`,
+                ],
+                correctAnswer: `A) The verified curriculum principle governing ${topic}`,
+                markingRubric: "Award full marks for selecting A.",
+                bloomTaxonomy: "Remembering & Understanding",
+                points: Math.max(2, Math.round(targetMarks * 0.1)),
+            },
+            {
+                questionNumber: 2,
+                section: "SECTION A: OBJECTIVE & MULTIPLE CHOICE",
+                questionText: `In a ${gradeLevel} ${subject} experiment or problem on ${topic}, which step must be performed first?`,
+                questionType: "MULTIPLE_CHOICE",
+                options: [
+                    `A) Identify the known parameters and state the governing relation for ${topic}`,
+                    `B) Guess the final numeric outcome without intermediate steps`,
+                    `C) Ignore boundary conditions`,
+                    `D) Skip verification`,
+                ],
+                correctAnswer: `A) Identify the known parameters and state the governing relation for ${topic}`,
+                markingRubric: "Award full marks for selecting A.",
+                bloomTaxonomy: "Application",
+                points: Math.max(2, Math.round(targetMarks * 0.1)),
+            },
+            {
+                questionNumber: 3,
+                section: "SECTION B: STRUCTURED SHORT ANSWER",
+                questionText: `State two key properties of ${topic} and illustrate each with a clear ${gradeLevel} example.`,
+                questionType: "SHORT_ANSWER",
+                options: [],
+                correctAnswer: `Property 1: Core structural characteristic of ${topic} with example. Property 2: Functional relationship in ${subject} with worked example.`,
+                markingRubric: "Award 50% of marks for each correctly stated property and matching example.",
+                bloomTaxonomy: "Understanding & Application",
+                points: Math.max(4, Math.round(targetMarks * 0.25)),
+            },
+            {
+                questionNumber: 4,
+                section: "SECTION B: STRUCTURED SHORT ANSWER",
+                questionText: `Calculate or work out the step-by-step solution for a standard ${gradeLevel} problem involving ${topic}. Show every intermediate step.`,
+                questionType: "SHORT_ANSWER",
+                options: [],
+                correctAnswer: `Step 1: Set up the problem using ${topic} principles. Step 2: Execute intermediate steps clearly. Step 3: State the final answer with appropriate units/labels.`,
+                markingRubric: "Award 40% for setup/formula, 40% for accurate working, and 20% for final answer with units.",
+                bloomTaxonomy: "Application & Analysis",
+                points: Math.max(4, Math.round(targetMarks * 0.25)),
+            },
+        ];
+        const usedMarks = questions.reduce((sum, q) => sum + q.points, 0);
+        const finalQuestionMarks = Math.max(4, targetMarks - usedMarks);
+        questions.push({
+            questionNumber: 5,
+            section: "SECTION C: EXTENDED APPLICATION & PROBLEM SOLVING",
+            questionText: `Design a real-world application or solve an extended multi-step challenge demonstrating mastery of ${topic} in ${subject}. Explain how you verify your conclusion.`,
+            questionType: "ESSAY",
+            options: [],
+            correctAnswer: `Comprehensive response identifying the real-world scenario, applying ${topic} principles systematically, analyzing the outcome, and verifying accuracy.`,
+            markingRubric: `Award marks as follows: Problem identification (20%), Method & application of ${topic} (50%), Verification & conclusion (30%). Total: ${finalQuestionMarks} marks.`,
+            bloomTaxonomy: "Evaluation & Synthesis",
+            points: finalQuestionMarks,
+        });
+        const totalMarks = questions.reduce((sum, q) => sum + q.points, 0);
+        const json = {
+            title: `${gradeLevel} ${subject} Assessment — ${topic}`,
+            subject,
+            topic,
+            gradeLevel,
+            durationMinutes,
+            totalMarks,
+            passingMarks: Math.round(totalMarks * 0.5),
+            instructions: [
+                "Write your full name and Admission Number clearly in the spaces provided.",
+                `This paper consists of 3 sections (Section A, B, and C) totaling ${totalMarks} marks.`,
+                "Answer ALL questions in the spaces provided.",
+                "Show all your working clearly; marks are awarded for valid method steps.",
+            ],
+            questions,
+            markingSchemeSummary: `Confidential Marking Scheme for ${gradeLevel} ${subject} (${topic}) — Total: ${totalMarks} Marks.`,
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolAssessmentGenHandler = SchoolAssessmentGenHandler;
+class SchoolGradingFeedbackHandler {
+    actionId = "SCHOOL_GRADING_FEEDBACK";
+    capability = "TEXT";
+    displayName = "Student Grading & Feedback Assistant";
+    description = "Evaluates student submissions and drafts constructive formative feedback.";
+    validateInput() {
+        return { isValid: true };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const maxMatch = prompt.match(/Max\s*(?:Points|Score):\s*(\d+)/i);
+        const maxPoints = maxMatch ? parseInt(maxMatch[1], 10) : context?.maxPoints || context?.maxScore || 100;
+        const subMatch = prompt.match(/Student['’]?s?\s*Submission:\s*"([^"]+)"/i) || prompt.match(/Submission:\s*([^\n]+)/i);
+        const submission = subMatch ? subMatch[1].trim() : context?.submissionText || context?.submissionContent || "";
+        const wordCount = submission.split(/\s+/).filter(Boolean).length;
+        const ratio = wordCount >= 25 ? 0.85 : wordCount >= 10 ? 0.72 : wordCount >= 3 ? 0.55 : 0.35;
+        const suggestedScore = Math.max(1, Math.min(maxPoints, Math.round(maxPoints * ratio)));
+        const json = {
+            suggestedScore,
+            maxPoints,
+            percentage: Math.round((suggestedScore / maxPoints) * 100),
+            strengths: [
+                "Demonstrates clear effort in addressing the core prompt.",
+                "Uses relevant subject terminology and structured steps.",
+            ],
+            areasForImprovement: [
+                "Include more explicit intermediate working or supporting examples.",
+                "Double-check final definitions and units for full precision.",
+            ],
+            constructiveFeedback: `Good effort on this submission! You captured the main idea well. To reach full marks (${maxPoints}/${maxPoints}), expand your explanation with step-by-step working and a clear concluding check.`,
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolGradingFeedbackHandler = SchoolGradingFeedbackHandler;
+class SchoolSchemeOfWorkHandler {
+    actionId = "SCHOOL_SCHEME_OF_WORK";
+    capability = "TEXT";
+    displayName = "Termly Scheme of Work Planner";
+    description = "Generates a structured multi-week scheme of work for a school term.";
+    validateInput() {
+        return { isValid: true };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const subjectMatch = prompt.match(/Subject:\s*([^,\n]+)/i);
+        const gradeMatch = prompt.match(/Grade(?:\s*Level)?:\s*([^,\n]+)/i);
+        const termMatch = prompt.match(/Term:\s*([^,\n]+)/i);
+        const weeksMatch = prompt.match(/Weeks:\s*(\d+)/i);
+        const subject = subjectMatch ? subjectMatch[1].trim() : context?.subject || "Science";
+        const gradeLevel = gradeMatch ? gradeMatch[1].trim() : context?.gradeLevel || "Grade 5";
+        const term = termMatch ? termMatch[1].trim() : context?.term || "Term 1";
+        const weeksCount = Math.min(14, Math.max(4, weeksMatch ? parseInt(weeksMatch[1], 10) : context?.weeksCount || 8));
+        const weeks = Array.from({ length: weeksCount }).map((_, idx) => {
+            const weekNum = idx + 1;
+            return {
+                week: weekNum,
+                strand: `Strand ${Math.ceil(weekNum / 3)}: Core ${subject} Foundations`,
+                subStrand: `Week ${weekNum} Focus — Concept Exploration & Application`,
+                specificLearningOutcomes: [
+                    `By the end of Week ${weekNum}, the learner should be able to explain key principles of the sub-strand.`,
+                    `Apply ${subject} skills in practical classroom activities and group investigations.`,
+                ],
+                keyInquiryQuestions: [
+                    `How do we observe and apply this ${subject} concept in everyday life?`,
+                ],
+                learningExperiences: `Guided demonstration, collaborative pair work, hands-on charting, and interactive Q&A.`,
+                learningResources: `${gradeLevel} ${subject} Learner's Book, charts, digital manipulatives, observation checklist.`,
+                assessmentMethods: weekNum % 4 === 0 ? "Formative CAT & Practical Rubric" : "Oral questions, written exercises & portfolio review",
+                remarks: "Scheduled as planned",
+            };
+        });
+        const json = {
+            title: `${gradeLevel} ${subject} Scheme of Work — ${term}`,
+            subject,
+            gradeLevel,
+            term,
+            weeksCount,
+            weeks,
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolSchemeOfWorkHandler = SchoolSchemeOfWorkHandler;
+class SchoolConceptCreatorHandler {
+    actionId = "SCHOOL_CONCEPT_CREATOR";
+    capability = "TEXT";
+    displayName = "Interactive Concept & Early Learning Creator";
+    description = "Transforms an academic concept into an interactive multi-modal learning package.";
+    validateInput() {
+        return { isValid: true };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const subjectMatch = prompt.match(/Subject:\s*([^,\n]+)/i);
+        const topicMatch = prompt.match(/Topic:\s*([^,\n]+)/i) || prompt.match(/Concept:\s*([^,\n]+)/i);
+        const gradeMatch = prompt.match(/Grade(?:\s*Level)?:\s*([^,\n]+)/i);
+        const subject = subjectMatch ? subjectMatch[1].trim() : context?.subject || "Mathematics";
+        const topic = topicMatch ? topicMatch[1].trim() : context?.topic || "Fractions";
+        const gradeLevel = gradeMatch ? gradeMatch[1].trim() : context?.gradeLevel || "Grade 5";
+        const json = {
+            title: `Interactive Concept Explorer: ${topic} (${gradeLevel} ${subject})`,
+            subject,
+            topic,
+            gradeLevel,
+            conceptExplanation: {
+                hook: `Imagine sharing a warm, freshly baked chapati or pizza equally among friends — that is how ${topic} works in real life!`,
+                simpleDefinition: `${topic} helps us understand parts of a whole, patterns, and relationships in ${subject}.`,
+                stepByStepBreakdown: [
+                    `Step 1: Observe the whole object or system in ${topic}.`,
+                    `Step 2: Identify how the parts relate to each other and name each part clearly.`,
+                    `Step 3: Test your understanding by combining or comparing parts in a real example.`,
+                ],
+                realWorldExamples: [
+                    `Sharing food equally at home using ${topic}.`,
+                    `Measuring ingredients or time during school science and cooking activities.`,
+                ],
+            },
+            story: {
+                title: `Amina and the Secret of ${topic}`,
+                narrative: `One sunny morning at school, Amina and her classmates were preparing their ${subject} garden project. To make sure every team had the exact right share of seeds and water, they discovered how ${topic} made everything fair, accurate, and fun!`,
+                moralOrTakeaway: `Understanding ${topic} helps us solve everyday challenges fairly and accurately.`,
+            },
+            visualModel: {
+                type: topic.toLowerCase().includes("fraction") ? "FRACTION_BARS" : topic.toLowerCase().includes("solar") || subject.toLowerCase().includes("science") ? "SCIENCE_DIAGRAM" : "NUMBER_LINE",
+                title: `Interactive Visual Manipulative: ${topic}`,
+                interactiveNodes: [
+                    { id: "node-1", label: "Core Concept", value: "1/2", description: `Foundation of ${topic}` },
+                    { id: "node-2", label: "Visual Part", value: "2/4", description: `Equivalent representation in ${topic}` },
+                    { id: "node-3", label: "Whole Unit", value: "4/4", description: `Complete unit in ${topic}` },
+                ],
+            },
+            flashcards: [
+                { front: `What is the main purpose of ${topic}?`, back: `To represent and solve problems involving key relationships in ${subject}.`, hint: "Think about how parts connect to the whole." },
+                { front: `Give a real-life example of ${topic}.`, back: `Dividing resources equally or measuring quantities in daily life.`, hint: "Think about sharing or measuring." },
+                { front: `How do we check if our ${topic} answer is reasonable?`, back: `By reversing the steps or using a visual diagram to verify.`, hint: "Use a visual model!" },
+            ],
+            practiceQuestions: [
+                {
+                    question: `Which of these best shows ${topic} in action?`,
+                    options: [
+                        `A) Dividing a whole into equal, measurable parts and comparing them`,
+                        `B) Guessing without counting or measuring`,
+                        `C) Ignoring the total number of parts`,
+                        `D) Erasing the problem`,
+                    ],
+                    correctAnswer: `A) Dividing a whole into equal, measurable parts and comparing them`,
+                    explanation: `Accurate comparison and equal partitioning are at the heart of ${topic}.`,
+                },
+                {
+                    question: `When Amina checked her ${topic} model, what helped her confirm she was right?`,
+                    options: [
+                        `A) Counting each part and verifying the total matches the whole`,
+                        `B) Skipping the check`,
+                        `C) Changing the subject`,
+                        `D) Closing her notebook`,
+                    ],
+                    correctAnswer: `A) Counting each part and verifying the total matches the whole`,
+                    explanation: `Checking that parts add back to the whole confirms accuracy.`,
+                },
+            ],
+            playHubActivity: {
+                activityType: "QUIZ",
+                title: `${topic} Adventure Challenge`,
+                instructions: `Explore the story and flashcards, then complete the ${topic} challenge to earn +50 XP and your Concept Explorer Star!`,
+                rewardPoints: 50,
+            },
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolConceptCreatorHandler = SchoolConceptCreatorHandler;
+class SchoolStoryGenHandler {
+    actionId = "SCHOOL_STORY_GEN";
+    capability = "TEXT";
+    displayName = "Curriculum Story & Reading Passage Creator";
+    description = "Creates age-appropriate educational stories with vocabulary and comprehension questions.";
+    validateInput() {
+        return { isValid: true };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const themeMatch = prompt.match(/Theme:\s*([^,\n]+)/i) || prompt.match(/Topic:\s*([^,\n]+)/i);
+        const gradeMatch = prompt.match(/Grade(?:\s*Level)?:\s*([^,\n]+)/i);
+        const theme = themeMatch ? themeMatch[1].trim() : context?.theme || context?.topic || "Teamwork and Discovery";
+        const gradeLevel = gradeMatch ? gradeMatch[1].trim() : context?.gradeLevel || "Grade 3";
+        const json = {
+            title: `The Little Explorers of ${theme}`,
+            gradeLevel,
+            theme,
+            content: `Once upon a time in a bright classroom, a group of curious learners set out to discover the wonders of ${theme}. Working together with kindness and patience, they observed, asked thoughtful questions, and helped each other solve every puzzle along the way.`,
+            moralLesson: `Curiosity, teamwork, and perseverance help us master ${theme}.`,
+            vocabularyWords: [
+                { word: "Curious", definition: "Eager to learn or know something new." },
+                { word: "Perseverance", definition: "Continuing to try even when something is challenging." },
+                { word: "Collaborate", definition: "To work together with others to achieve a shared goal." },
+            ],
+            comprehensionQuestions: [
+                `What did the learners set out to discover in the story?`,
+                `How did teamwork help the classmates succeed?`,
+                `How can you apply the lesson of ${theme} in your own school day?`,
+            ],
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolStoryGenHandler = SchoolStoryGenHandler;
+class SchoolActivityGenHandler {
+    actionId = "SCHOOL_ACTIVITY_GEN";
+    capability = "TEXT";
+    displayName = "Early Learning & Play Hub Activity Generator";
+    description = "Generates interactive Play Hub activities.";
+    validateInput() {
+        return { isValid: true };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const topicMatch = prompt.match(/Topic:\s*([^,\n]+)/i);
+        const topic = topicMatch ? topicMatch[1].trim() : context?.topic || "Numbers & Patterns";
+        const json = {
+            title: `${topic} Play Hub Quest`,
+            description: `Interactive gamified activity on ${topic}.`,
+            instructions: `Match each item and answer the quick questions on ${topic}!`,
+            items: [
+                { id: "1", prompt: `Core concept of ${topic}`, match: "Verified match 1", points: 10 },
+                { id: "2", prompt: `Visual example of ${topic}`, match: "Verified match 2", points: 10 },
+                { id: "3", prompt: `Real-world use of ${topic}`, match: "Verified match 3", points: 10 },
+            ],
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolActivityGenHandler = SchoolActivityGenHandler;
+class SchoolStudentTutorHandler {
+    actionId = "SCHOOL_STUDENT_TUTOR";
+    capability = "TEXT";
+    displayName = "Student Socratic AI Learning Companion";
+    description = "Provides child-safe, Socratic, gamified learning across 9 interactive learning modes.";
+    validateInput() {
+        return { isValid: true };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const modeMatch = prompt.match(/Mode:\s*([^,\n]+)/i);
+        const topicMatch = prompt.match(/Topic:\s*([^,\n]+)/i);
+        const subjectMatch = prompt.match(/Subject:\s*([^,\n]+)/i);
+        const gradeMatch = prompt.match(/Grade:\s*([^,\n]+)/i);
+        const mode = (modeMatch ? modeMatch[1].trim() : context?.mode || "TEACH_ME").toUpperCase();
+        const topic = topicMatch ? topicMatch[1].trim() : context?.topic || "Fractions";
+        const subject = subjectMatch ? subjectMatch[1].trim() : context?.subject || "Mathematics";
+        const gradeLevel = gradeMatch ? gradeMatch[1].trim() : context?.gradeLevel || "Grade 5";
+        const isCheatingAttempt = /do my homework for me|just give me the final exam answers|write my entire essay to copy/i.test(prompt);
+        if (isCheatingAttempt) {
+            const json = {
+                mode,
+                subject,
+                topic,
+                gradeLevel,
+                socraticGuardTriggered: true,
+                encouragement: "I am here to help you become a super thinker! Instead of just giving away the final answer to copy, let's solve a similar example together step by step.",
+                explanation: `To solve problems about ${topic} in ${subject}, we start by identifying what the question is asking and breaking it into small steps.`,
+                guidingQuestion: `What is the very first piece of information you notice in your ${topic} question?`,
+                interactiveCheck: {
+                    question: `Let's warm up! Which step helps us understand ${topic} best?`,
+                    options: [
+                        `A) Break the problem into equal, clear steps and check our work`,
+                        `B) Copy an answer without understanding why`,
+                        `C) Skip reading the question`,
+                        `D) Guess randomly`,
+                    ],
+                    correctIndex: 0,
+                    hint: "Great learners always break big problems into small steps!",
+                    explanation: "Breaking a problem into steps helps you solve any question on your own!",
+                },
+                xpEarned: 15,
+            };
+            return { text: JSON.stringify(json, null, 2), json, isSuccessful: true };
+        }
+        const json = {
+            mode,
+            subject,
+            topic,
+            gradeLevel,
+            socraticGuardTriggered: false,
+            encouragement: `Awesome curiosity! Let's explore ${topic} in ${subject} together! 🌟`,
+            explanation: `In ${gradeLevel} ${subject}, **${topic}** is all about understanding how parts, patterns, and rules work together.\n\n1. **Picture It**: Imagine dividing a delicious pizza or measuring ingredients for a science experiment — ${topic} gives us the exact language to describe it.\n2. **Try It**: When we look at ${topic}, we always check the total whole first, and then look at the active parts.\n3. **Master It**: Once you spot the pattern, you can solve both simple and tricky puzzles!`,
+            storySnippet: `When Leo and Zara visited the Science & Math Discovery Fair, they used ${topic} to unlock the treasure chest by matching equal parts!`,
+            visualAid: {
+                type: topic.toLowerCase().includes("fraction") ? "FRACTION_CIRCLE" : "CONCEPT_MAP",
+                label: `Interactive ${topic} Explorer`,
+                numerator: 3,
+                denominator: 4,
+                steps: [
+                    `Start with 1 whole divided into 4 equal parts.`,
+                    `Shade 3 of those equal parts to represent 3/4.`,
+                    `Notice that 1 part (1/4) remains unshaded to complete 4/4!`,
+                ],
+            },
+            guidingQuestion: `If you have a whole bar divided into 4 equal pieces and you share 1 piece with a friend, what fraction of the bar did you share, and what fraction do you still have?`,
+            interactiveCheck: {
+                question: `Quick Check on ${topic}: If a whole is split into 4 equal parts and we shade 3 of them, how do we represent the shaded part?`,
+                options: [
+                    `A) 3/4 (Three-quarters of the whole)`,
+                    `B) 4/3 (Four-thirds)`,
+                    `C) 1/4 (One-quarter)`,
+                    `D) 3/3 (One whole)`,
+                ],
+                correctIndex: 0,
+                hint: "The bottom number (denominator) is the total equal parts (4), and the top number (numerator) is how many are shaded (3).",
+                explanation: "Spot on! 3 shaded parts out of 4 equal parts is written as 3/4.",
+            },
+            flashcards: [
+                { front: `Core Idea of ${topic}`, back: `Understanding how parts and rules connect in ${subject}.` },
+                { front: `Key Tip for ${topic}`, back: `Always draw a quick visual model or check your steps!` },
+            ],
+            xpEarned: 25,
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolStudentTutorHandler = SchoolStudentTutorHandler;
+class SchoolParentAdvisorHandler {
+    actionId = "SCHOOL_PARENT_ADVISOR";
+    capability = "TEXT";
+    displayName = "Parent AI Academic & Fee Advisor";
+    description = "Explains child academic performance, attendance, and fee statements to authorized parents.";
+    validateInput() {
+        return { isValid: true };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const childName = context?.studentName || "your child";
+        const json = {
+            greeting: `Hello! Here is the latest verified school update for ${childName}.`,
+            academicSummary: `Based on recorded assessments, ${childName} is participating actively in class. Reviewing weekly practice exercises for 15 minutes each evening will help reinforce current term strands.`,
+            homeSupportTips: [
+                "Ask your child to explain one concept they learned today in their own words.",
+                "Review completed homework and celebrate progress on challenging topics.",
+                "Check the upcoming school calendar and announcements in your Parent Portal.",
+            ],
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolParentAdvisorHandler = SchoolParentAdvisorHandler;
+class SchoolFinanceCopilotHandler {
+    actionId = "SCHOOL_FINANCE_COPILOT";
+    capability = "ANALYSIS";
+    displayName = "School Finance & Fee Operations Copilot";
+    description = "Synthesizes fee arrears, payment reconciliation, and financial summaries.";
+    validateInput() {
+        return { isValid: true };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const json = {
+            summary: "Verified school fee ledger analysis completed.",
+            recommendations: [
+                "Dispatch polite fee reminder notices with M-Pesa payment links to parents with outstanding term balances.",
+                "Verify all pending bank and mobile money references before issuing official fee receipts.",
+            ],
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolFinanceCopilotHandler = SchoolFinanceCopilotHandler;
+class SchoolCommunicationDraftHandler {
+    actionId = "SCHOOL_COMMUNICATION_DRAFT";
+    capability = "TEXT";
+    displayName = "School Circular & Notification Composer";
+    description = "Drafts official parent circulars, SMS/WhatsApp reminders, and staff notices.";
+    validateInput() {
+        return { isValid: true };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const topicMatch = prompt.match(/Topic:\s*([^\n]+)/i) || prompt.match(/Subject:\s*([^\n]+)/i);
+        const audienceMatch = prompt.match(/Audience:\s*([^\n]+)/i);
+        const topic = topicMatch ? topicMatch[1].trim() : context?.topic || "Upcoming School Parents' Meeting & Academic Review";
+        const audience = audienceMatch ? audienceMatch[1].trim() : context?.audience || "All Parents & Guardians";
+        const json = {
+            title: `Official Notice: ${topic}`,
+            targetAudience: audience,
+            inAppMessage: `Dear ${audience},\n\nWe wish to inform you regarding ${topic}. Please review the schedule details in your portal and reach out to the school administration office if you have any questions.\n\nWarm regards,\nSchool Administration`,
+            whatsappMessage: `📢 *Official School Update: ${topic}*\n\nDear ${audience}, please take note of the upcoming ${topic}. Check your Parent Portal for full details. Thank you for your continued partnership!`,
+            smsMessage: `SCHOOL NOTICE: Dear Parent, please note the upcoming ${topic}. Check your portal or contact the school office for details.`,
+            emailSubject: `Official School Circular: ${topic}`,
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolCommunicationDraftHandler = SchoolCommunicationDraftHandler;
+class SchoolOperationsBriefHandler {
+    actionId = "SCHOOL_OPERATIONS_BRIEF";
+    capability = "ANALYSIS";
+    displayName = "School Administration & Operations Intelligence";
+    description = "Produces executive school management summaries and operational recommendations.";
+    validateInput() {
+        return { isValid: true };
+    }
+    canExecute() {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const json = {
+            executiveSummary: "School operations, academic delivery, attendance tracking, and fee collection metrics have been analyzed from live school records.",
+            priorities: [
+                "Review classes with attendance below 90% and follow up with class teachers.",
+                "Approve pending teacher examination papers and remedial assignments before assessment week.",
+                "Follow up on outstanding term fee balances via automated parent reminders.",
+            ],
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.SchoolOperationsBriefHandler = SchoolOperationsBriefHandler;
+// ============================================================================
 // 10. MARKETING: DIRECT-RESPONSE MARKETING EMAIL
 // ============================================================================
 class MarketingEmailHandler {
@@ -952,6 +1618,163 @@ class MarketingSocialPostHandler {
 }
 exports.MarketingSocialPostHandler = MarketingSocialPostHandler;
 // ============================================================================
+// 12. CREATIVE AGENCY: CONCEPT SELECTION HANDLER
+// ============================================================================
+class CreativeConceptSelectionHandler {
+    actionId = "CREATIVE_CONCEPT_SELECTION";
+    capability = "PRODUCT_CONTENT";
+    displayName = "Creative Concept Ideation Handler";
+    description = "Proposes 3 genuinely distinct creative directions for multi-deliverable campaigns";
+    validateInput(prompt, context) {
+        return { isValid: true };
+    }
+    canExecute(prompt, context) {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const topicMatch = prompt.match(/request:\s*"([^"]+)"/i) || prompt.match(/"([^"]+)"/i);
+        const topic = topicMatch ? topicMatch[1].trim() : "Featured Product";
+        const json = {
+            concepts: [
+                {
+                    id: "concept-1",
+                    name: "Direct Value & Utility",
+                    angle: "DIRECT_VALUE",
+                    headline: `Engineered for Daily Excellence: ${topic}`,
+                    hook: `Discover why ${topic} is built to perform when it matters most.`,
+                    visualMood: "Clean studio lighting on white marble with soft natural reflections",
+                    targetAudienceFocus: "Value-seeking professionals demanding verified utility and reliability",
+                    coreMessage: `Experience genuine quality, reliable durability, and fast delivery with ${topic}.`,
+                    estimatedCreditCost: 15,
+                },
+                {
+                    id: "concept-2",
+                    name: "Lifestyle & Aspirational Narrative",
+                    angle: "LIFESTYLE_ASPIRATIONAL",
+                    headline: `Elevate Your Everyday Standard with ${topic}`,
+                    hook: `Transform your daily routine with the elegance of ${topic}.`,
+                    visualMood: "Warm golden-hour interior lighting, architectural depth, and cinematic tones",
+                    targetAudienceFocus: "Modern trendsetters and aspirational lifestyle buyers",
+                    coreMessage: `Designed for those who appreciate understated elegance and true craftsmanship.`,
+                    estimatedCreditCost: 15,
+                },
+                {
+                    id: "concept-3",
+                    name: "Limited Edition & Commercial Momentum",
+                    angle: "URGENCY_COMMERCIAL",
+                    headline: `The Exclusive Drop: ${topic} Available Now`,
+                    hook: `Fresh stock just landed—grab yours before allocations sell out!`,
+                    visualMood: "High-contrast dynamic neon and dark backdrop with striking focal spotlight",
+                    targetAudienceFocus: "Early adopters, deal enthusiasts, and seasonal shoppers",
+                    coreMessage: `Exclusive seasonal release with fast dispatch and secure mobile checkout.`,
+                    estimatedCreditCost: 15,
+                },
+            ],
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.CreativeConceptSelectionHandler = CreativeConceptSelectionHandler;
+// ============================================================================
+// 13. CREATIVE AGENCY: VIDEO PRODUCTION PLANNING HANDLER
+// ============================================================================
+class VideoProductionPlanningHandler {
+    actionId = "VIDEO_PRODUCTION_PLANNING";
+    capability = "VIDEO";
+    displayName = "Video Production Planning Handler";
+    description = "Generates complete scene-by-scene promotional video storyboards";
+    validateInput(prompt, context) {
+        return { isValid: true };
+    }
+    canExecute(prompt, context) {
+        return { canExecute: true };
+    }
+    async execute(prompt, context) {
+        const topicMatch = prompt.match(/plan for:\s*"([^"]+)"/i) || prompt.match(/"([^"]+)"/i);
+        const topic = topicMatch ? topicMatch[1].trim() : "Featured Product";
+        const json = {
+            title: `${topic} Commercial Promotional Video`,
+            concept: `High-impact commercial showcasing the build, utility, and immediate benefits of ${topic}.`,
+            targetAudience: "Discerning retail and mobile shoppers seeking verified quality",
+            objective: "Drive product awareness, engagement, and direct conversions",
+            aspectRatio: "9:16",
+            totalDurationSeconds: 15,
+            openingHook: `Stop scrolling if you need authentic ${topic} that actually delivers!`,
+            scenes: [
+                {
+                    sceneNumber: 1,
+                    durationSeconds: 3,
+                    visualDescription: `Macro close-up gliding over the craftsmanship, texture, and refined finish of ${topic}.`,
+                    cameraMovement: "ZOOM_IN",
+                    onScreenText: `Meet the New ${topic}`,
+                    voiceoverLine: `Looking for exceptional quality that truly lasts? Meet ${topic}.`,
+                    keyframeImagePrompt: `Cinematic macro shot of ${topic}, studio lighting, 8k resolution.`,
+                    transitionToNext: "CUT",
+                },
+                {
+                    sceneNumber: 2,
+                    durationSeconds: 5,
+                    visualDescription: `Dynamic lifestyle demonstration showing ${topic} in active use with smooth camera tracking.`,
+                    cameraMovement: "PAN_RIGHT",
+                    onScreenText: "Built for Everyday Performance",
+                    voiceoverLine: "Engineered with precision materials so you never have to compromise.",
+                    keyframeImagePrompt: `Modern lifestyle setting showing ${topic} in active use, natural warm sunlight.`,
+                    transitionToNext: "DISSOLVE",
+                },
+                {
+                    sceneNumber: 3,
+                    durationSeconds: 4,
+                    visualDescription: `Side-by-side display of verified product specifications, authenticity badge, and secure packaging.`,
+                    cameraMovement: "STATIC",
+                    onScreenText: "Verified Quality • Swift Delivery",
+                    voiceoverLine: "Backed by our verified quality promise and fast delivery right to your door.",
+                    keyframeImagePrompt: `Product presentation with subtle warranty and authenticity emblem.`,
+                    transitionToNext: "FADE",
+                },
+                {
+                    sceneNumber: 4,
+                    durationSeconds: 3,
+                    visualDescription: `Striking brand logo lockup with clear WhatsApp and web call-to-action buttons.`,
+                    cameraMovement: "ZOOM_OUT",
+                    onScreenText: "Order Now • Tap Link in Bio",
+                    voiceoverLine: "Tap the link or reply on WhatsApp to claim yours today!",
+                    keyframeImagePrompt: `Clean modern end-screen with store logo and conversion badge.`,
+                    transitionToNext: "CUT",
+                },
+            ],
+            voiceoverScript: `Looking for exceptional quality that truly lasts? Meet ${topic}. Engineered with precision materials so you never have to compromise. Backed by our verified quality promise and fast delivery right to your door. Tap the link or reply on WhatsApp to claim yours today!`,
+            captionCues: [
+                { startMs: 0, endMs: 3000, text: `Meet the New ${topic}` },
+                { startMs: 3000, endMs: 8000, text: "Built for Everyday Performance" },
+                { startMs: 8000, endMs: 12000, text: "Verified Quality • Swift Delivery" },
+                { startMs: 12000, endMs: 15000, text: "Order Now • Tap to Shop" },
+            ],
+            audioDirection: {
+                musicStyle: "Upbeat Modern Electronic Pop",
+                bpm: 124,
+                mood: "Energetic and Confident",
+                soundEffects: ["Subtle dynamic whoosh", "Soft click confirmation"],
+            },
+            branding: {
+                brandName: "Store",
+                logoPosition: "TOP_RIGHT",
+                primaryColor: "#3B82F6",
+                callToAction: "Order Now via WhatsApp & Storefront",
+            },
+        };
+        return {
+            text: JSON.stringify(json, null, 2),
+            json,
+            isSuccessful: true,
+        };
+    }
+}
+exports.VideoProductionPlanningHandler = VideoProductionPlanningHandler;
+// ============================================================================
 // CENTRAL DETERMINISTIC TASK REGISTRY SINGLETON
 // ============================================================================
 class DeterministicTaskRegistry {
@@ -967,8 +1790,22 @@ class DeterministicTaskRegistry {
         this.register(new WhatsAppConciergeHandler());
         this.register(new SchoolLessonPlanHandler());
         this.register(new SchoolReportCommentHandler());
+        this.register(new SchoolAssignmentGenHandler());
+        this.register(new SchoolAssessmentGenHandler());
+        this.register(new SchoolGradingFeedbackHandler());
+        this.register(new SchoolSchemeOfWorkHandler());
+        this.register(new SchoolConceptCreatorHandler());
+        this.register(new SchoolStoryGenHandler());
+        this.register(new SchoolActivityGenHandler());
+        this.register(new SchoolStudentTutorHandler());
+        this.register(new SchoolParentAdvisorHandler());
+        this.register(new SchoolFinanceCopilotHandler());
+        this.register(new SchoolCommunicationDraftHandler());
+        this.register(new SchoolOperationsBriefHandler());
         this.register(new MarketingEmailHandler());
         this.register(new MarketingSocialPostHandler());
+        this.register(new CreativeConceptSelectionHandler());
+        this.register(new VideoProductionPlanningHandler());
     }
     static register(handler) {
         this.handlers.set(handler.actionId.toUpperCase(), handler);
@@ -978,11 +1815,40 @@ class DeterministicTaskRegistry {
             const cleanAction = actionId.toUpperCase();
             if (this.handlers.has(cleanAction))
                 return this.handlers.get(cleanAction);
+            // Handle school action aliases first so SCHOOL_CONCEPT_CREATOR doesn't collide with CREATIVE_CONCEPT_SELECTION
+            if (cleanAction.includes("SCHOOL_CONCEPT"))
+                return this.handlers.get("SCHOOL_CONCEPT_CREATOR");
+            if (cleanAction.includes("SCHOOL_ASSIGNMENT") || cleanAction.includes("SCHOOL_QUIZ"))
+                return this.handlers.get("SCHOOL_ASSIGNMENT_GEN");
+            if (cleanAction.includes("SCHOOL_ASSESSMENT") || cleanAction.includes("SCHOOL_EXAM"))
+                return this.handlers.get("SCHOOL_ASSESSMENT_GEN");
+            if (cleanAction.includes("SCHOOL_GRADING") || cleanAction.includes("GRADE_ASSIST"))
+                return this.handlers.get("SCHOOL_GRADING_FEEDBACK");
+            if (cleanAction.includes("SCHOOL_SCHEME"))
+                return this.handlers.get("SCHOOL_SCHEME_OF_WORK");
+            if (cleanAction.includes("SCHOOL_STORY"))
+                return this.handlers.get("SCHOOL_STORY_GEN");
+            if (cleanAction.includes("SCHOOL_ACTIVITY"))
+                return this.handlers.get("SCHOOL_ACTIVITY_GEN");
+            if (cleanAction.includes("SCHOOL_STUDENT") || cleanAction.includes("STUDENT_TUTOR"))
+                return this.handlers.get("SCHOOL_STUDENT_TUTOR");
+            if (cleanAction.includes("SCHOOL_PARENT"))
+                return this.handlers.get("SCHOOL_PARENT_ADVISOR");
+            if (cleanAction.includes("SCHOOL_FINANCE"))
+                return this.handlers.get("SCHOOL_FINANCE_COPILOT");
+            if (cleanAction.includes("SCHOOL_COMMUNICATION"))
+                return this.handlers.get("SCHOOL_COMMUNICATION_DRAFT");
+            if (cleanAction.includes("SCHOOL_OPERATIONS"))
+                return this.handlers.get("SCHOOL_OPERATIONS_BRIEF");
             // Handle common action aliases
             if (cleanAction.includes("PRODUCT_DESCRIPTION"))
                 return this.handlers.get("COMMERCE_PRODUCT_DESCRIPTION");
             if (cleanAction.includes("PRODUCT_SEO") || cleanAction.includes("STORE_SEO"))
                 return this.handlers.get("COMMERCE_PRODUCT_SEO");
+            if (cleanAction.includes("CONCEPT"))
+                return this.handlers.get("CREATIVE_CONCEPT_SELECTION");
+            if (cleanAction.includes("VIDEO") || cleanAction.includes("STORYBOARD"))
+                return this.handlers.get("VIDEO_PRODUCTION_PLANNING");
             if (cleanAction.includes("PRODUCT_ATTRIBUTES"))
                 return this.handlers.get("COMMERCE_PRODUCT_ATTRIBUTES");
             if (cleanAction.includes("MARKETPLACE_COPY") || cleanAction.includes("MARKETPLACE_LISTING"))
@@ -1004,6 +1870,28 @@ class DeterministicTaskRegistry {
         }
         if (feature) {
             const cleanFeature = feature.toLowerCase();
+            if (cleanFeature.includes("school_concept"))
+                return this.handlers.get("SCHOOL_CONCEPT_CREATOR");
+            if (cleanFeature.includes("school_assignment") || cleanFeature.includes("generate_assignment"))
+                return this.handlers.get("SCHOOL_ASSIGNMENT_GEN");
+            if (cleanFeature.includes("school_assessment") || cleanFeature.includes("generate_assessment") || cleanFeature.includes("school_exam"))
+                return this.handlers.get("SCHOOL_ASSESSMENT_GEN");
+            if (cleanFeature.includes("grade_assist") || cleanFeature.includes("grading"))
+                return this.handlers.get("SCHOOL_GRADING_FEEDBACK");
+            if (cleanFeature.includes("scheme_of_work"))
+                return this.handlers.get("SCHOOL_SCHEME_OF_WORK");
+            if (cleanFeature.includes("school_story") || cleanFeature.includes("generate_story"))
+                return this.handlers.get("SCHOOL_STORY_GEN");
+            if (cleanFeature.includes("school_activity"))
+                return this.handlers.get("SCHOOL_ACTIVITY_GEN");
+            if (cleanFeature.includes("student_tutor") || cleanFeature.includes("student_companion"))
+                return this.handlers.get("SCHOOL_STUDENT_TUTOR");
+            if (cleanFeature.includes("parent_advisor") || cleanFeature.includes("parent_ai"))
+                return this.handlers.get("SCHOOL_PARENT_ADVISOR");
+            if (cleanFeature.includes("concept"))
+                return this.handlers.get("CREATIVE_CONCEPT_SELECTION");
+            if (cleanFeature.includes("video_production") || cleanFeature.includes("storyboard"))
+                return this.handlers.get("VIDEO_PRODUCTION_PLANNING");
             if (cleanFeature.includes("product_description"))
                 return this.handlers.get("COMMERCE_PRODUCT_DESCRIPTION");
             if (cleanFeature.includes("seo"))

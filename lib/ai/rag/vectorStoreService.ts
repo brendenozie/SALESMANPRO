@@ -316,30 +316,36 @@ export class VectorStoreService {
     const queryTokens = filter.query.toLowerCase().split(/\s+/).filter(Boolean);
 
     try {
-      const [courses, tasks] = await Promise.all([
+      const [courses, exams] = await Promise.all([
         prisma.course.findMany({
           where: {
             companyId: filter.companyId,
-            ...(filter.subject ? { name: { contains: filter.subject, mode: "insensitive" } } : {}),
+            ...(filter.subject ? { title: { contains: filter.subject, mode: "insensitive" } } : {}),
           },
           include: {
-            lessons: { take: 10 },
+            modules: {
+              include: {
+                lessons: { take: 10 },
+              },
+              take: 5,
+            },
+            assignments: { take: 10 },
           },
           take: 30,
         }),
-        prisma.schoolTask.findMany({
+        prisma.exam.findMany({
           where: {
             companyId: filter.companyId,
-            ...(filter.gradeLevel ? { gradeLevel: { contains: filter.gradeLevel, mode: "insensitive" } } : {}),
+            ...(filter.subject ? { title: { contains: filter.subject, mode: "insensitive" } } : {}),
           },
-          take: 30,
+          take: 20,
         }),
       ]);
 
       const results: VectorSearchResult[] = [];
 
       for (const course of courses) {
-        const text = `${course.name} ${course.description || ""} ${course.gradeLevel || ""}`.trim().toLowerCase();
+        const text = `${course.title} ${course.description || ""} ${course.code || ""}`.trim().toLowerCase();
         const vec = embeddingCache.get(text) || this.computeDeterministicVector(text, 768);
         const vectorScore = Math.max(0, this.cosineSimilarity(queryVector, vec));
         let tokenMatches = 0;
@@ -351,13 +357,14 @@ export class VectorStoreService {
           id: course.id,
           score: Math.round((vectorScore * 0.6 + lexicalScore * 0.4) * 1000) / 1000,
           entityType: "CURRICULUM_RESOURCE",
-          title: course.name,
-          content: `${course.name} (${course.gradeLevel || "General"}): ${course.description || ""}`,
-          metadata: { gradeLevel: course.gradeLevel, code: course.code },
+          title: course.title,
+          content: `${course.title} (${course.code}): ${course.description || ""}`,
+          metadata: { code: course.code },
         });
 
-        for (const lesson of course.lessons || []) {
-          const lText = `${lesson.title} ${lesson.content || ""} ${course.name}`.trim().toLowerCase();
+        const lessons = (course.modules || []).flatMap((m) => m.lessons || []);
+        for (const lesson of lessons) {
+          const lText = `${lesson.title} ${lesson.content || ""} ${course.title}`.trim().toLowerCase();
           const lVec = embeddingCache.get(lText) || this.computeDeterministicVector(lText, 768);
           const lVectorScore = Math.max(0, this.cosineSimilarity(queryVector, lVec));
           let lTokenMatches = 0;
@@ -370,30 +377,47 @@ export class VectorStoreService {
             score: Math.round((lVectorScore * 0.6 + lLexicalScore * 0.4) * 1000) / 1000,
             entityType: "LESSON_MATERIAL",
             title: lesson.title,
-            content: `${course.name} — ${lesson.title}: ${(lesson.content || "").slice(0, 300)}`,
-            metadata: { courseId: course.id, courseName: course.name, gradeLevel: course.gradeLevel },
+            content: `${course.title} — ${lesson.title}: ${(lesson.content || "").slice(0, 300)}`,
+            metadata: { courseId: course.id, courseTitle: course.title },
+          });
+        }
+
+        for (const assignment of course.assignments || []) {
+          const aText = `${assignment.title} ${assignment.description || ""} ${course.title}`.trim().toLowerCase();
+          const aVec = embeddingCache.get(aText) || this.computeDeterministicVector(aText, 768);
+          const aVectorScore = Math.max(0, this.cosineSimilarity(queryVector, aVec));
+          let aTokenMatches = 0;
+          for (const token of queryTokens) {
+            if (aText.includes(token)) aTokenMatches++;
+          }
+          const aLexicalScore = queryTokens.length > 0 ? aTokenMatches / queryTokens.length : 0;
+          results.push({
+            id: assignment.id,
+            score: Math.round((aVectorScore * 0.6 + aLexicalScore * 0.4) * 1000) / 1000,
+            entityType: "SCHEME_OF_WORK",
+            title: assignment.title,
+            content: `${course.title} Assignment: ${assignment.title} — ${(assignment.description || "").slice(0, 300)}`,
+            metadata: { courseId: course.id, courseTitle: course.title },
           });
         }
       }
 
-      for (const task of tasks) {
-        const tText = `${task.title} ${task.description || ""} ${task.type || ""} ${task.gradeLevel || ""}`
-          .trim()
-          .toLowerCase();
-        const tVec = embeddingCache.get(tText) || this.computeDeterministicVector(tText, 768);
-        const tVectorScore = Math.max(0, this.cosineSimilarity(queryVector, tVec));
-        let tTokenMatches = 0;
+      for (const exam of exams) {
+        const eText = `${exam.title} ${exam.description || ""} ${exam.type || ""}`.trim().toLowerCase();
+        const eVec = embeddingCache.get(eText) || this.computeDeterministicVector(eText, 768);
+        const eVectorScore = Math.max(0, this.cosineSimilarity(queryVector, eVec));
+        let eTokenMatches = 0;
         for (const token of queryTokens) {
-          if (tText.includes(token)) tTokenMatches++;
+          if (eText.includes(token)) eTokenMatches++;
         }
-        const tLexicalScore = queryTokens.length > 0 ? tTokenMatches / queryTokens.length : 0;
+        const eLexicalScore = queryTokens.length > 0 ? eTokenMatches / queryTokens.length : 0;
         results.push({
-          id: task.id,
-          score: Math.round((tVectorScore * 0.6 + tLexicalScore * 0.4) * 1000) / 1000,
+          id: exam.id,
+          score: Math.round((eVectorScore * 0.6 + eLexicalScore * 0.4) * 1000) / 1000,
           entityType: "SCHEME_OF_WORK",
-          title: task.title,
-          content: `${task.title} (${task.gradeLevel || "General"}): ${(task.description || "").slice(0, 300)}`,
-          metadata: { type: task.type, gradeLevel: task.gradeLevel },
+          title: exam.title,
+          content: `Exam: ${exam.title} — ${(exam.description || "").slice(0, 300)}`,
+          metadata: { examType: exam.type, courseId: exam.courseId },
         });
       }
 

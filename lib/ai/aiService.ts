@@ -421,7 +421,7 @@ export class CentralAIService {
   ): Promise<ReadableStream<Uint8Array>> {
     const result = await this.generateText(input, context);
     const encoder = new TextEncoder();
-    const content = result.content || "";
+    const content = result.text || "";
     const chunkSize = Math.max(24, Math.ceil(content.length / 16));
 
     return new ReadableStream<Uint8Array>({

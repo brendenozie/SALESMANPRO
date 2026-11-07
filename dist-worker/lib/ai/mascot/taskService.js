@@ -15,6 +15,7 @@ const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const creditLedger_1 = require("@/lib/ai/creditLedger");
 const taskNotificationService_1 = require("./taskNotificationService");
 const mascotQueue_1 = require("./mascotQueue");
+const taskControlService_1 = require("@/lib/ai/lifecycle/taskControlService");
 const MAX_CONCURRENT_TASKS_PER_COMPANY = 5;
 const DEFAULT_MAX_RETRIES = 3;
 function isValidObjectId(id) {
@@ -75,6 +76,16 @@ class MascotTaskService {
                 return "FAILED";
             case "CANCELLED":
                 return "CANCELLED";
+            case "ABORTED":
+                return "ABORTED";
+            case "PAUSED":
+                return "PAUSED";
+            case "EXPIRED":
+                return "EXPIRED";
+            case "RETRYING":
+                return "RETRYING";
+            case "PENDING":
+                return "PENDING";
             case "QUEUED":
             default:
                 return "QUEUED";
@@ -93,15 +104,21 @@ class MascotTaskService {
             case "PARTIALLY_COMPLETED":
                 return "COMPLETED";
             case "FAILED":
-            case "EXPIRED":
                 return "FAILED";
+            case "EXPIRED":
+                return "EXPIRED";
             case "CANCELLED":
                 return "CANCELLED";
+            case "ABORTED":
+                return "ABORTED";
+            case "PAUSED":
+                return "PAUSED";
+            case "RETRYING":
+                return "RETRYING";
             case "PENDING":
             case "VALIDATING":
+                return "PENDING";
             case "QUEUED":
-            case "PAUSED":
-            case "RETRYING":
             default:
                 return "QUEUED";
         }
@@ -247,21 +264,78 @@ class MascotTaskService {
      * Retrieves a task by ID strictly scoped to companyId.
      */
     static async getTaskById(taskId, companyId, isSuperAdmin = false) {
-        if (!isValidObjectId(taskId))
+        if (!taskId || typeof taskId !== "string")
             return null;
-        const task = await prismadb_1.default.aIAgentTask.findUnique({
-            where: { id: taskId },
-            include: {
-                approvals: {
-                    orderBy: { createdAt: "desc" },
-                    take: 1,
+        let cleanId = taskId.trim();
+        if (cleanId.startsWith("mascot_")) {
+            cleanId = cleanId.replace(/^mascot_/, "");
+        }
+        let task = null;
+        if (isValidObjectId(cleanId)) {
+            task = await prismadb_1.default.aIAgentTask.findUnique({
+                where: { id: cleanId },
+                include: {
+                    approvals: {
+                        orderBy: { createdAt: "desc" },
+                        take: 1,
+                    },
                 },
-            },
-        });
+            });
+        }
+        // Fallback: Check if taskId matches queueJobId or executionId in input JSON
+        if (!task) {
+            try {
+                task = await prismadb_1.default.aIAgentTask.findFirst({
+                    where: {
+                        OR: [
+                            { input: { path: ["queueJobId"], equals: taskId } },
+                            { input: { path: ["executionId"], equals: taskId } },
+                            { input: { path: ["jobId"], equals: taskId } },
+                        ],
+                    },
+                    include: {
+                        approvals: {
+                            orderBy: { createdAt: "desc" },
+                            take: 1,
+                        },
+                    },
+                });
+            }
+            catch {
+                try {
+                    const rawRecords = await prismadb_1.default.aIAgentTask.findRaw({
+                        filter: {
+                            $or: [
+                                { "input.queueJobId": taskId },
+                                { "input.executionId": taskId },
+                                { "input.jobId": taskId },
+                            ],
+                        },
+                    });
+                    if (Array.isArray(rawRecords) && rawRecords.length > 0) {
+                        const rawId = rawRecords[0]._id?.$oid || rawRecords[0]._id;
+                        if (rawId) {
+                            task = await prismadb_1.default.aIAgentTask.findUnique({
+                                where: { id: String(rawId) },
+                                include: {
+                                    approvals: {
+                                        orderBy: { createdAt: "desc" },
+                                        take: 1,
+                                    },
+                                },
+                            });
+                        }
+                    }
+                }
+                catch {
+                    // Non-fatal
+                }
+            }
+        }
         if (!task)
             return null;
-        // Strict tenant boundary check (unless platform SuperAdmin)
-        if (!isSuperAdmin && task.companyId && task.companyId !== companyId) {
+        // Strict tenant boundary check (unless platform SuperAdmin or unscoped request)
+        if (!isSuperAdmin && companyId && task.companyId && task.companyId !== companyId) {
             return null;
         }
         const inputData = task.input || {};
@@ -381,6 +455,11 @@ class MascotTaskService {
         const task = await this.getTaskById(taskId, companyId, true);
         if (!task)
             return;
+        // Cooperative halt check: halt worker immediately if pause/abort/cancel was requested
+        const haltCheck = taskControlService_1.TaskControlService.isTaskHalted(taskId);
+        if (haltCheck.halted) {
+            throw new Error(`[TaskHalted] Execution stopped: ${haltCheck.reason || haltCheck.status}`);
+        }
         const now = new Date();
         const nowIso = now.toISOString();
         const inputData = { ...task.input, ...(await this.getRawInput(taskId)) };
@@ -576,20 +655,22 @@ class MascotTaskService {
     /**
      * Cancels a running or queued task safely, refunding credits.
      */
-    static async cancelTask(taskId, userId, companyId, reason = "Cancelled by user") {
-        const task = await this.getTaskById(taskId, companyId);
+    static async cancelTask(taskId, userId, companyId, reason = "Cancelled by user", isSuperAdmin = false) {
+        const task = await this.getTaskById(taskId, companyId, isSuperAdmin);
         if (!task)
             throw new Error("Task not found");
-        if (["COMPLETED", "FAILED", "CANCELLED"].includes(task.status)) {
+        if (["COMPLETED", "FAILED", "CANCELLED", "ABORTED"].includes(task.status)) {
             throw new Error(`Task already terminated in status: ${task.status}`);
         }
+        // Fast cooperative halt signal for active workers
+        taskControlService_1.TaskControlService.signalHalt(task.id, "CANCELLED", reason);
         const nowIso = new Date().toISOString();
-        const inputData = await this.getRawInput(taskId);
+        const inputData = await this.getRawInput(task.id);
         // Refund reserved credits if unused
-        if (task.credits.reservationId && isValidObjectId(companyId)) {
+        if (task.credits.reservationId && isValidObjectId(task.companyId || companyId)) {
             try {
                 await creditLedger_1.creditLedger.refundCredits({
-                    companyId,
+                    companyId: task.companyId || companyId,
                     referenceId: task.credits.reservationId,
                     amount: task.credits.reserved,
                     description: `Task cancelled: ${reason}`,
@@ -609,28 +690,87 @@ class MascotTaskService {
             details: { reason },
         });
         await prismadb_1.default.aIAgentTask.update({
-            where: { id: taskId },
+            where: { id: task.id },
             data: {
                 status: "CANCELLED",
                 failureReason: reason,
+                completedAt: new Date(),
                 input: inputData,
             },
         });
-        const updated = (await this.getTaskById(taskId, companyId));
+        const updated = (await this.getTaskById(task.id, companyId, isSuperAdmin));
         await taskNotificationService_1.MascotTaskNotificationService.notifyTaskEvent(updated, "TASK_CANCELLED", { reason });
         return updated;
     }
     /**
-     * Pauses an ongoing task.
+     * Aborts a running task immediately with administrative termination.
      */
-    static async pauseTask(taskId, userId, companyId, reason = "Paused by user") {
-        const task = await this.getTaskById(taskId, companyId);
+    static async abortTask(taskId, userId, companyId, reason = "Forcefully aborted by administrator", isSuperAdmin = false) {
+        const task = await this.getTaskById(taskId, companyId, isSuperAdmin);
         if (!task)
             throw new Error("Task not found");
+        if (task.status === "ABORTED") {
+            return task; // Idempotent
+        }
+        // Fast cooperative halt signal for active workers
+        taskControlService_1.TaskControlService.signalHalt(task.id, "ABORTED", reason);
+        const nowIso = new Date().toISOString();
+        const inputData = await this.getRawInput(task.id);
+        // Settle actual credits and refund unused reservation
+        if (task.credits.reservationId && isValidObjectId(task.companyId || companyId)) {
+            try {
+                const unused = Math.max(0, task.credits.reserved - task.credits.consumed);
+                if (unused > 0) {
+                    await creditLedger_1.creditLedger.refundCredits({
+                        companyId: task.companyId || companyId,
+                        referenceId: task.credits.reservationId,
+                        amount: unused,
+                        description: `Unused credits refunded after abort: ${reason}`,
+                        metadata: { reason },
+                    });
+                }
+            }
+            catch (err) {
+                console.error("[MascotTaskService] Credit refund failed on abort:", err);
+            }
+        }
+        inputData.mascotState = "ABORTED";
+        inputData.auditTrail = inputData.auditTrail || [];
+        inputData.auditTrail.push({
+            timestamp: nowIso,
+            action: "ABORTED",
+            actorId: userId,
+            details: { reason },
+        });
+        await prismadb_1.default.aIAgentTask.update({
+            where: { id: task.id },
+            data: {
+                status: "ABORTED",
+                failureReason: `Aborted: ${reason}`,
+                completedAt: new Date(),
+                input: inputData,
+            },
+        });
+        const updated = (await this.getTaskById(task.id, companyId, isSuperAdmin));
+        await taskNotificationService_1.MascotTaskNotificationService.notifyTaskEvent(updated, "TASK_CANCELLED", { reason: `Aborted: ${reason}` });
+        return updated;
+    }
+    /**
+     * Pauses an ongoing task safely.
+     */
+    static async pauseTask(taskId, userId, companyId, reason = "Paused by user", isSuperAdmin = false) {
+        const task = await this.getTaskById(taskId, companyId, isSuperAdmin);
+        if (!task)
+            throw new Error("Task not found");
+        if (task.status === "PAUSED") {
+            return task; // Idempotent
+        }
         if (task.status !== "RUNNING" && task.status !== "QUEUED") {
             throw new Error(`Only RUNNING or QUEUED tasks can be paused.`);
         }
-        const inputData = await this.getRawInput(taskId);
+        // Signal cooperative halt for active workers
+        taskControlService_1.TaskControlService.signalHalt(task.id, "PAUSED", reason);
+        const inputData = await this.getRawInput(task.id);
         inputData.mascotState = "PAUSED";
         inputData.auditTrail = inputData.auditTrail || [];
         inputData.auditTrail.push({
@@ -640,24 +780,29 @@ class MascotTaskService {
             details: { reason },
         });
         await prismadb_1.default.aIAgentTask.update({
-            where: { id: taskId },
-            data: { input: inputData },
+            where: { id: task.id },
+            data: {
+                status: "PAUSED",
+                input: inputData,
+            },
         });
-        const updated = (await this.getTaskById(taskId, companyId));
+        const updated = (await this.getTaskById(task.id, companyId, isSuperAdmin));
         await taskNotificationService_1.MascotTaskNotificationService.notifyTaskEvent(updated, "TASK_PAUSED", { reason });
         return updated;
     }
     /**
      * Resumes a paused task.
      */
-    static async resumeTask(taskId, userId, companyId) {
-        const task = await this.getTaskById(taskId, companyId);
+    static async resumeTask(taskId, userId, companyId, isSuperAdmin = false) {
+        const task = await this.getTaskById(taskId, companyId, isSuperAdmin);
         if (!task)
             throw new Error("Task not found");
         if (task.status !== "PAUSED") {
             throw new Error(`Only PAUSED tasks can be resumed.`);
         }
-        const inputData = await this.getRawInput(taskId);
+        // Clear halt signal
+        taskControlService_1.TaskControlService.clearHalt(task.id);
+        const inputData = await this.getRawInput(task.id);
         inputData.mascotState = "QUEUED";
         inputData.auditTrail = inputData.auditTrail || [];
         inputData.auditTrail.push({
@@ -666,23 +811,24 @@ class MascotTaskService {
             actorId: userId,
         });
         await prismadb_1.default.aIAgentTask.update({
-            where: { id: taskId },
+            where: { id: task.id },
             data: { status: "QUEUED", input: inputData },
         });
-        const updated = (await this.getTaskById(taskId, companyId));
+        const updated = (await this.getTaskById(task.id, companyId, isSuperAdmin));
         await (0, mascotQueue_1.enqueueMascotJob)(updated);
         return updated;
     }
     /**
      * Retries an eligible failed or expired task.
      */
-    static async retryTask(taskId, userId, companyId) {
-        const task = await this.getTaskById(taskId, companyId);
+    static async retryTask(taskId, userId, companyId, isSuperAdmin = false) {
+        const task = await this.getTaskById(taskId, companyId, isSuperAdmin);
         if (!task)
             throw new Error("Task not found");
         if (!["FAILED", "EXPIRED", "PARTIALLY_COMPLETED"].includes(task.status)) {
             throw new Error(`Only failed, expired, or partial tasks can be retried.`);
         }
+        taskControlService_1.TaskControlService.clearHalt(task.id);
         const inputData = await this.getRawInput(taskId);
         const retryCount = (inputData.taskError?.retryCount || 0) + 1;
         if (retryCount > DEFAULT_MAX_RETRIES) {
@@ -716,6 +862,11 @@ class MascotTaskService {
         const task = await this.getTaskById(taskId, companyId, true);
         if (!task)
             return;
+        // Cooperative halt check: halt worker immediately if pause/abort/cancel was requested
+        const haltCheck = taskControlService_1.TaskControlService.isTaskHalted(taskId);
+        if (haltCheck.halted) {
+            throw new Error(`[TaskHalted] Execution stopped: ${haltCheck.reason || haltCheck.status}`);
+        }
         const finalCredits = result.creditsConsumed ?? task.credits.reserved;
         const now = new Date();
         const nowIso = now.toISOString();
@@ -812,6 +963,11 @@ class MascotTaskService {
         const task = await this.getTaskById(taskId, companyId, true);
         if (!task)
             return;
+        // Cooperative halt check: halt worker immediately if pause/abort/cancel was requested
+        const haltCheck = taskControlService_1.TaskControlService.isTaskHalted(taskId);
+        if (haltCheck.halted) {
+            throw new Error(`[TaskHalted] Execution stopped: ${haltCheck.reason || haltCheck.status}`);
+        }
         const inputData = await this.getRawInput(taskId);
         const category = error.category || this.classifyError(error.message);
         const currentRetries = inputData.taskError?.retryCount || 0;

@@ -27,13 +27,18 @@ var __importStar = (this && this.__importStar) || function (mod) {
     __setModuleDefault(result, mod);
     return result;
 };
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.enqueueWorkforceTask = exports.workforceQueue = exports.WORKFORCE_QUEUE_NAME = void 0;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
+const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
+const types_1 = require("./types");
 exports.WORKFORCE_QUEUE_NAME = "salesmanpro-ai-workforce";
 exports.workforceQueue = new bullmq_1.Queue(exports.WORKFORCE_QUEUE_NAME, {
-    connection: redis_1.redisConnection,
+    connection: redis_1.bullmqRedisConnection,
     defaultJobOptions: {
         attempts: 2,
         backoff: {
@@ -46,11 +51,60 @@ exports.workforceQueue = new bullmq_1.Queue(exports.WORKFORCE_QUEUE_NAME, {
 });
 async function enqueueWorkforceTask(input, context) {
     const fallbackJobId = `wf_${input.agentKey}_${Date.now()}`;
+    let taskId = context.taskId;
+    // Ensure an authoritative AIAgentTask database record is created in MongoDB immediately upon queuing
+    if (!taskId) {
+        try {
+            const { WorkforceOrchestrator } = await Promise.resolve().then(() => __importStar(require("./orchestrator")));
+            const orchestrator = new WorkforceOrchestrator();
+            const agentRecord = await orchestrator.resolveAgentRecord(input.agentKey, context);
+            const created = await prismadb_1.default.aIAgentTask.create({
+                data: {
+                    agentId: agentRecord.id,
+                    companyId: context.companyId || undefined,
+                    userId: context.userId || undefined,
+                    taskType: `RUN_${input.agentKey}`,
+                    title: input.prompt.slice(0, 100),
+                    priority: input.priority || 2,
+                    status: types_1.AgentTaskStatus.QUEUED,
+                    input: {
+                        prompt: input.prompt,
+                        contextOverrides: input.contextOverrides,
+                        queueJobId: fallbackJobId,
+                        queueName: exports.WORKFORCE_QUEUE_NAME,
+                        timestamps: {
+                            submittedAt: new Date().toISOString(),
+                            queuedAt: new Date().toISOString(),
+                        },
+                    },
+                },
+            });
+            taskId = created.id;
+            context.taskId = taskId;
+        }
+        catch (dbErr) {
+            console.warn("[WorkforceQueue] Pre-enqueue DB record creation warning:", dbErr?.message);
+        }
+    }
     try {
-        const job = await exports.workforceQueue.add(`task_${input.agentKey}_${Date.now()}`, { input, context }, {
+        const job = await exports.workforceQueue.add(`task_${input.agentKey}_${taskId || Date.now()}`, { taskId: taskId || fallbackJobId, input, context }, {
+            jobId: `wf_${taskId || Date.now()}`,
             priority: input.priority || 2,
         });
-        return { jobId: job.id || fallbackJobId, queued: true };
+        // Update queueJobId in DB
+        if (taskId && job.id) {
+            prismadb_1.default.aIAgentTask.update({
+                where: { id: taskId },
+                data: {
+                    input: {
+                        prompt: input.prompt,
+                        queueJobId: job.id,
+                        queueName: exports.WORKFORCE_QUEUE_NAME,
+                    },
+                },
+            }).catch(() => { });
+        }
+        return { taskId, jobId: job.id || fallbackJobId, queued: true };
     }
     catch (err) {
         console.warn(`[WorkforceQueue] Redis enqueue failed (${err?.message}). Running via asynchronous runner fallback.`);
@@ -64,7 +118,7 @@ async function enqueueWorkforceTask(input, context) {
                 console.error(`[WorkforceQueueFallback] Execution error for agent ${input.agentKey}:`, execErr);
             }
         });
-        return { jobId: fallbackJobId, queued: true, fallback: true };
+        return { taskId, jobId: fallbackJobId, queued: true, fallback: true };
     }
 }
 exports.enqueueWorkforceTask = enqueueWorkforceTask;

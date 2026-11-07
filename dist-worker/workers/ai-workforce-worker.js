@@ -14,6 +14,7 @@ const redis_1 = require("@/lib/redis");
 const queue_1 = require("@/lib/ai/workforce/queue");
 const orchestrator_1 = require("@/lib/ai/workforce/orchestrator");
 const scheduler_1 = require("@/lib/ai/workforce/scheduler");
+const taskWatchdog_1 = require("@/lib/ai/lifecycle/taskWatchdog");
 console.log("🚀 Starting SalesmanPro AI Workforce Background Worker...");
 const orchestrator = new orchestrator_1.WorkforceOrchestrator();
 function createWorkforceWorker() {
@@ -67,6 +68,8 @@ const worker = createWorkforceWorker();
 (0, scheduler_1.registerWorkforceSchedulers)().catch((err) => {
     console.error("❌ [WORKFORCE_WORKER] Failed to register workforce schedulers:", err);
 });
+// Start the continuous Agent Task Lifecycle Watchdog monitor (runs every 5 mins)
+taskWatchdog_1.AgentTaskWatchdog.startWatchdogTimer();
 console.log("✅ SalesmanPro AI Workforce Worker running and listening for agent jobs.");
 // Top-level unhandled exception / rejection guard to prevent PM2 flapping
 process.on("unhandledRejection", (reason) => {
@@ -81,6 +84,7 @@ process.on("uncaughtException", (error) => {
 const shutdown = async (signal) => {
     console.log(`\n🛑 Received ${signal}. Shutting down AI Workforce Worker gracefully...`);
     try {
+        taskWatchdog_1.AgentTaskWatchdog.stopWatchdogTimer();
         await worker.close();
         console.log("✅ AI Workforce Worker closed.");
         process.exit(0);

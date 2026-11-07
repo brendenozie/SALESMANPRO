@@ -14,12 +14,19 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.MascotTaskOrchestrator = void 0;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const taskService_1 = require("./taskService");
+const taskControlService_1 = require("@/lib/ai/lifecycle/taskControlService");
 class MascotTaskOrchestrator {
     /**
      * Executes a queued task according to its taskType and subtask plan.
      */
     static async executeTask(task) {
         const { id: taskId, companyId, taskType, input } = task;
+        // Check if task is already halted before starting
+        const preCheck = taskControlService_1.TaskControlService.isTaskHalted(taskId);
+        if (preCheck.halted) {
+            console.log(`[MascotTaskOrchestrator] Task #${taskId} already halted (${preCheck.status}): ${preCheck.reason}. Aborting execution.`);
+            return;
+        }
         console.log(`[MascotTaskOrchestrator] Starting task #${taskId} (${taskType}) for company ${companyId}`);
         // Update state to RUNNING
         await prismadb_1.default.aIAgentTask.update({
@@ -61,6 +68,10 @@ class MascotTaskOrchestrator {
             }
         }
         catch (err) {
+            if (err?.message?.includes("[TaskHalted]")) {
+                console.log(`[MascotTaskOrchestrator] Task #${taskId} execution halted safely by administrator or watchdog.`);
+                return;
+            }
             console.error(`[MascotTaskOrchestrator] Task #${taskId} failed with error:`, err?.message || err);
             await taskService_1.MascotTaskService.failTask(taskId, companyId, {
                 message: err?.message || "Execution terminated unexpectedly",

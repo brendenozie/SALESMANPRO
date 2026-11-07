@@ -22,6 +22,8 @@ const toolRegistry_1 = require("./toolRegistry");
 const creditPolicy_1 = require("./creditPolicy");
 const memoryManager_1 = require("./memoryManager");
 const promptDefense_1 = require("./promptDefense");
+const taskControlService_1 = require("@/lib/ai/lifecycle/taskControlService");
+const taskRepository_1 = require("@/lib/ai/lifecycle/taskRepository");
 const types_1 = require("./types");
 const types_2 = require("@/lib/ai/types");
 const capabilityPlan_1 = require("./capabilityPlan");
@@ -58,21 +60,36 @@ class WorkforceOrchestrator {
         if (!agentRecord.enabled) {
             throw new types_2.AIPlatformError("AGENT_DISABLED", `Agent '${agentDef.name}' is currently disabled for this account.`, 400);
         }
-        // 2. Create durable AIAgentTask record
-        const task = await prismadb_1.default.aIAgentTask.create({
-            data: {
-                agentId: agentRecord.id,
-                companyId: context.companyId || undefined,
-                userId: context.userId || undefined,
-                taskType: `RUN_${input.agentKey}`,
-                title: input.prompt.slice(0, 100),
-                priority: input.priority || 2,
-                status: types_1.AgentTaskStatus.RUNNING,
-                input: { prompt: input.prompt, contextOverrides: input.contextOverrides },
-                startedAt: new Date(),
-            },
-        });
-        context.taskId = task.id;
+        // 2. Resolve or create durable AIAgentTask record
+        let task;
+        if (context.taskId) {
+            task = await prismadb_1.default.aIAgentTask.findUnique({ where: { id: context.taskId } });
+            if (task) {
+                task = await prismadb_1.default.aIAgentTask.update({
+                    where: { id: context.taskId },
+                    data: {
+                        status: types_1.AgentTaskStatus.RUNNING,
+                        startedAt: new Date(),
+                    },
+                });
+            }
+        }
+        if (!task) {
+            task = await prismadb_1.default.aIAgentTask.create({
+                data: {
+                    agentId: agentRecord.id,
+                    companyId: context.companyId || undefined,
+                    userId: context.userId || undefined,
+                    taskType: `RUN_${input.agentKey}`,
+                    title: input.prompt.slice(0, 100),
+                    priority: input.priority || 2,
+                    status: types_1.AgentTaskStatus.RUNNING,
+                    input: { prompt: input.prompt, contextOverrides: input.contextOverrides },
+                    startedAt: new Date(),
+                },
+            });
+            context.taskId = task.id;
+        }
         // 3. Reserve credit budget
         const estimatedBaseCredits = 2.0;
         const { reservationId } = await creditPolicy_1.WorkforceCreditPolicy.reserveBudget(context, estimatedBaseCredits, `Agent Run: ${agentDef.name}`);
@@ -130,6 +147,19 @@ Workflow Instructions:
             const quarantinedPrompt = promptDefense_1.PromptDefense.wrapUntrustedData(input.prompt, "user_request");
             let currentPrompt = quarantinedPrompt;
             while (currentStep <= maxSteps && !isFinished) {
+                // Cooperative execution fence: Check if task was paused, cancelled, aborted, or expired
+                const haltCheck = taskControlService_1.TaskControlService.isTaskHalted(task.id);
+                if (haltCheck.halted) {
+                    console.log(`[WorkforceOrchestrator] Task #${task.id} halted (${haltCheck.status}): ${haltCheck.reason}`);
+                    finalReply = `Execution stopped: ${haltCheck.reason}`;
+                    status = haltCheck.status || types_1.AgentTaskStatus.CANCELLED;
+                    isFinished = true;
+                    break;
+                }
+                await taskRepository_1.TaskRepository.recordHeartbeat(task.id, {
+                    percent: Math.min(95, Math.round((currentStep / maxSteps) * 100)),
+                    currentStep: `Executing step ${currentStep} of ${maxSteps}`,
+                });
                 const stepStartTime = Date.now();
                 const response = await aiService_1.aiService.generateText({
                     prompt: currentPrompt,
@@ -143,6 +173,7 @@ Workflow Instructions:
                     source: context.source || "AGENT",
                     feature: `workforce_${input.agentKey.toLowerCase()}`,
                     actionId: "WORKFORCE_TASK",
+                    skipCreditAccounting: true,
                 });
                 totalCreditsConsumed += response.creditsConsumed;
                 const parsed = response.json;
@@ -256,6 +287,7 @@ Workflow Instructions:
             await creditPolicy_1.WorkforceCreditPolicy.settleBudget({
                 context,
                 reservationId,
+                reservedAmount: estimatedBaseCredits,
                 actualCredits: totalCreditsConsumed,
                 description: `Agent ${agentDef.name} Task: ${task.title.slice(0, 50)}`,
             });

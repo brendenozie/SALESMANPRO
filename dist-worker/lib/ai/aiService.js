@@ -31,7 +31,7 @@ class CentralAIService {
      * Unified Text Generation across all models and providers.
      */
     async generateText(input, context) {
-        const isFreeTier = Boolean(context.bypassCredits || context.isFirstStore);
+        const isFreeTier = Boolean(context.bypassCredits || context.isFirstStore || context.skipCreditAccounting);
         if (!isFreeTier && !context.companyId) {
             throw new types_1.AIPlatformError("TENANT_NOT_FOUND", "A valid tenant company ID is required", 400);
         }
@@ -55,7 +55,11 @@ class CentralAIService {
         const model = await modelRegistry_1.modelRegistry.resolveModel(routingDecision.selectedModelId);
         // 2. Prompt Injection Defense & Data Isolation
         const { sanitized: sanitizedPrompt } = promptGuard_1.PromptGuard.sanitizeInput(input.prompt);
-        const guardedSystemPrompt = promptGuard_1.PromptGuard.buildGuardedSystemPrompt(input.systemPrompt || "You are an intelligent, helpful enterprise commerce assistant for SalesmanPro.", { companyName: context.companyId });
+        const guardedSystemPrompt = promptGuard_1.PromptGuard.buildGuardedSystemPrompt(input.systemPrompt || "You are an intelligent, helpful enterprise commerce assistant for SalesmanPro.", {
+            companyName: context.companyId,
+            role: context.schoolRole,
+            safetyProfile: context.safetyProfile,
+        });
         const safeInput = {
             ...input,
             prompt: sanitizedPrompt,
@@ -221,6 +225,10 @@ class CentralAIService {
         if (!context.companyId) {
             throw new types_1.AIPlatformError("TENANT_NOT_FOUND", "A valid tenant company ID is required", 400);
         }
+        const isGlobalKilled = await superAdminService_1.superAdminAIService.getGlobalKillSwitch().catch(() => false);
+        if (isGlobalKilled) {
+            throw new types_1.AIPlatformError("AI_TEMPORARILY_UNAVAILABLE", "Platform AI generation is temporarily suspended by system administration.", 503);
+        }
         const model = modelRegistry_1.modelRegistry.getModel(input.modelId || "dall-e-3");
         if (!model.enabled) {
             throw new types_1.AIPlatformError("MODEL_DISABLED", `Model '${model.displayName}' is disabled`, 400);
@@ -286,6 +294,10 @@ class CentralAIService {
         if (!context.companyId) {
             throw new types_1.AIPlatformError("TENANT_NOT_FOUND", "A valid tenant company ID is required", 400);
         }
+        const isGlobalKilled = await superAdminService_1.superAdminAIService.getGlobalKillSwitch().catch(() => false);
+        if (isGlobalKilled) {
+            throw new types_1.AIPlatformError("AI_TEMPORARILY_UNAVAILABLE", "Platform AI generation is temporarily suspended by system administration.", 503);
+        }
         const model = modelRegistry_1.modelRegistry.getModel(input.modelId || "salesman-video-v1");
         if (!model.enabled) {
             throw new types_1.AIPlatformError("MODEL_DISABLED", `Video model '${model.displayName}' is disabled`, 400);
@@ -323,6 +335,39 @@ class CentralAIService {
                 throw error;
             throw new types_1.AIPlatformError("GENERATION_FAILED", error.message || "Failed to queue video generation job", 500, error);
         }
+    }
+    /**
+     * Unified SSE / ReadableStream Text Generation (P2.1).
+     * Streams text chunks progressively while preserving full PromptGuard, IntelligentRouter,
+     * and single-charge credit settlement guarantees.
+     */
+    async streamText(input, context) {
+        const result = await this.generateText(input, context);
+        const encoder = new TextEncoder();
+        const content = result.text || "";
+        const chunkSize = Math.max(24, Math.ceil(content.length / 16));
+        return new ReadableStream({
+            start(controller) {
+                for (let i = 0; i < content.length; i += chunkSize) {
+                    const slice = content.slice(i, i + chunkSize);
+                    const payload = JSON.stringify({
+                        type: "delta",
+                        delta: slice,
+                        model: result.model,
+                        provider: result.provider,
+                    });
+                    controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+                }
+                const donePayload = JSON.stringify({
+                    type: "done",
+                    creditsConsumed: result.creditsConsumed,
+                    model: result.model,
+                    provider: result.provider,
+                });
+                controller.enqueue(encoder.encode(`data: ${donePayload}\n\n`));
+                controller.close();
+            },
+        });
     }
     /**
      * Authoritatively resolves tenant credit cost according to hierarchy:

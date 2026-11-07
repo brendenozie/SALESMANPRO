@@ -25,8 +25,8 @@ function createMascotTaskWorker() {
             console.warn(`[MASCOT_WORKER] Task #${taskId} not found or deleted. Skipping.`);
             return { skipped: true };
         }
-        if (task.status === "CANCELLED" || task.status === "AWAITING_APPROVAL" || task.status === "PAUSED") {
-            console.log(`[MASCOT_WORKER] Task #${taskId} is in state ${task.status}. Aborting execution.`);
+        if (task.status === "CANCELLED" || task.status === "AWAITING_APPROVAL" || task.status === "PAUSED" || task.status === "ABORTED" || task.status === "EXPIRED") {
+            console.log(`[MASCOT_WORKER] Task #${taskId} is in terminal or non-runnable state (${task.status}). Aborting execution.`);
             if (task.status === "AWAITING_APPROVAL" || task.status === "PAUSED") {
                 notificationService_1.NotificationService.publishEvent({
                     title: `AI Action Approval Required: ${task.title || "Autonomous Task"}`,
