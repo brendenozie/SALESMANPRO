@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { Doughnut } from "react-chartjs-2";
 import {
   Chart as ChartJS,
@@ -25,6 +25,7 @@ import {
 } from "@heroicons/react/24/outline";
 import Modal from "@/components/Modal";
 import toast from "react-hot-toast";
+import { ucdr } from "@/lib/offline/unifiedClientDataRepository";
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -52,9 +53,28 @@ interface ClientProps {
 
 export default function ClientsClient({ initialClients, companyId }: ClientProps) {
   const [clients, setClients] = useState<Client[]>(initialClients);
+  const [isOfflineData, setIsOfflineData] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>("" );
   const [currentPage, setCurrentPage] = useState<number>(1);
   const itemsPerPage = 6;
+
+  useEffect(() => {
+    if (initialClients && initialClients.length > 0) {
+      setClients(initialClients);
+      setIsOfflineData(false);
+      if (companyId) {
+        ucdr.cacheCustomers(companyId, initialClients);
+      }
+    } else if (companyId) {
+      // Reopening or refreshing offline: retrieve from local IndexedDB
+      ucdr.getCachedCustomers(companyId).then((cached) => {
+        if (cached && cached.length > 0) {
+          setClients(cached as Client[]);
+          setIsOfflineData(true);
+        }
+      });
+    }
+  }, [companyId, initialClients]);
 
   // Add / Edit Modal States
   const [isAddModalOpen, setIsAddModalOpen] = useState<boolean>(false);
@@ -142,10 +162,67 @@ export default function ClientsClient({ initialClients, companyId }: ClientProps
         throw new Error(json.message || "Failed to create client");
       }
       setClients((prev) => [json.data, ...prev]);
+      if (companyId) {
+        ucdr.cacheCustomers(companyId, [json.data, ...clients]);
+      }
       toast.success("Client added successfully");
       setIsAddModalOpen(false);
     } catch (err: any) {
-      toast.error(err.message || "Failed to create client");
+      const isOffline =
+        (typeof navigator !== "undefined" && !navigator.onLine) ||
+        err.message?.includes("fetch") ||
+        err.name === "TypeError";
+
+      if (isOffline && companyId) {
+        const localClientId = `client_local_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const localClient: Client = {
+          id: localClientId,
+          name: formName.trim(),
+          email: formEmail.trim(),
+          phone: formPhone.trim(),
+          phoneNumber: formPhone.trim(),
+          totalSales: 0,
+          recentTransactionAmount: 0,
+          recentTransactionDate: null,
+          status: "new",
+        };
+
+        const updatedClients = [localClient, ...clients];
+        setClients(updatedClients);
+        await ucdr.cacheCustomers(companyId, updatedClients);
+
+        const opId = `op_cust_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const deviceId =
+          (typeof window !== "undefined" &&
+            localStorage.getItem("salesmanpro_pos_device_id")) ||
+          "CUSTOMERS_TERMINAL";
+
+        await ucdr.enqueueOperation({
+          id: opId,
+          idempotencyKey: `CUSTOMER:${localClientId}:${opId}`,
+          companyId,
+          deviceId,
+          entityType: "CUSTOMER",
+          operationType: "CREATE",
+          entityId: localClientId,
+          payload: {
+            id: localClientId,
+            name: formName.trim(),
+            email: formEmail.trim(),
+            phone: formPhone.trim(),
+            companyId,
+          },
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          status: "PENDING",
+          retryCount: 0,
+        });
+
+        toast.success("Client saved locally (Offline). Queued for sync when online.");
+        setIsAddModalOpen(false);
+      } else {
+        toast.error(err.message || "Failed to create client");
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -220,6 +297,11 @@ export default function ClientsClient({ initialClients, companyId }: ClientProps
                 <UsersIcon className="h-8 w-8 text-indigo-600 dark:text-indigo-400" />
               </span>
               Client <span className="text-indigo-600 dark:text-indigo-400">Portfolio</span>
+              {isOfflineData && (
+                <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 font-bold ml-2">
+                  Offline • Cached Local Records
+                </span>
+              )}
             </h1>
             <p className="text-slate-500 dark:text-slate-400 mt-2 font-medium">Manage and monitor customer lifecycle and lifetime value.</p>
           </div>
