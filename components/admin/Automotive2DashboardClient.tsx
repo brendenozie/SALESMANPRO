@@ -18,6 +18,7 @@ import {
 export interface Automotive2DashboardProps {
   slug: string;
   companyId?: string;
+  companyName?: string;
   metrics?: {
     totalVehiclesListed: number;
     availableInShowroom: number;
@@ -46,6 +47,7 @@ export interface Automotive2DashboardProps {
 
 export default function Automotive2DashboardClient({
   slug,
+  companyName,
   metrics = {
     totalVehiclesListed: 48,
     availableInShowroom: 42,
@@ -116,7 +118,7 @@ export default function Automotive2DashboardClient({
               <span className="text-xs text-blue-400">Automotive-2 Configuration</span>
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Vanguard Multi-Brand Dealership
+              {companyName || "Vanguard Multi-Brand Dealership"}
             </h1>
             <p className="text-slate-300 text-sm md:text-base max-w-2xl">
               Virtual showroom bookings, certified multi-brand vehicle inventory, vehicle loans, and fast customer test-drive dispatches.

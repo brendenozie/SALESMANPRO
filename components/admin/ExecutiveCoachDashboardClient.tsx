@@ -19,6 +19,7 @@ import {
 export interface ExecutiveCoachDashboardProps {
   slug: string;
   companyId?: string;
+  companyName?: string;
   metrics?: {
     activeExecutiveClients: number;
     coachingSessionsToday: number;
@@ -38,6 +39,7 @@ export interface ExecutiveCoachDashboardProps {
 
 export default function ExecutiveCoachDashboardClient({
   slug,
+  companyName,
   metrics = {
     activeExecutiveClients: 16,
     coachingSessionsToday: 3,
@@ -109,7 +111,7 @@ export default function ExecutiveCoachDashboardClient({
               </span>
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Flourish Leadership Executive Coaching
+              {companyName || "Flourish Leadership Executive Coaching"}
             </h1>
             <p className="text-slate-300 text-sm md:text-base max-w-2xl">
               Confidential executive practice: CEO alignment journeys, 360-degree leadership diagnostics, retainer contracts, and executive session logs.

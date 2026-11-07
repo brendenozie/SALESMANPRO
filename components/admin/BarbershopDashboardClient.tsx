@@ -19,6 +19,7 @@ import {
 export interface BarbershopDashboardProps {
   slug: string;
   companyId?: string;
+  companyName?: string;
   metrics?: {
     todayAppointments: number;
     confirmedToday: number;
@@ -44,6 +45,7 @@ export interface BarbershopDashboardProps {
 
 export default function BarbershopDashboardClient({
   slug,
+  companyName,
   metrics = {
     todayAppointments: 18,
     confirmedToday: 14,
@@ -118,7 +120,7 @@ export default function BarbershopDashboardClient({
               </span>
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Crown & Blade Artisan Barbershop
+              {companyName || "Crown & Blade Artisan Barbershop"}
             </h1>
             <p className="text-stone-300 text-sm md:text-base max-w-2xl">
               Real-time chair scheduling, queue status, walk-in intake, master stylist rotas, and executive grooming POS.

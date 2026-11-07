@@ -20,6 +20,7 @@ import {
 export interface PropertyManagementDashboardProps {
   slug: string;
   companyId?: string;
+  companyName?: string;
   metrics?: {
     managedProperties: number;
     totalBlocks: number;
@@ -50,6 +51,7 @@ export interface PropertyManagementDashboardProps {
 
 export default function PropertyManagementDashboardClient({
   slug,
+  companyName,
   metrics = {
     managedProperties: 8,
     totalBlocks: 14,
@@ -124,7 +126,7 @@ export default function PropertyManagementDashboardClient({
               </span>
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Haven Property Management Group
+              {companyName || "Haven Property Management Group"}
             </h1>
             <p className="text-slate-300 text-sm md:text-base max-w-2xl">
               End-to-end residential and commercial tenancy operations: lease management, rent rolls, tenant billing, work orders, and asset upkeep.

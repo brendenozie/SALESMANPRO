@@ -19,6 +19,8 @@ import {
 export interface SecurityDashboardProps {
   slug: string;
   companyId?: string;
+  companyName?: string;
+  variant?: string;
   metrics?: {
     activeGuardsOnDuty: number;
     monitoredAccessPoints: number;
@@ -45,6 +47,8 @@ export interface SecurityDashboardProps {
 
 export default function SecurityDashboardClient({
   slug,
+  companyName,
+  variant,
   metrics = {
     activeGuardsOnDuty: 14,
     monitoredAccessPoints: 12,
@@ -58,6 +62,7 @@ export default function SecurityDashboardClient({
   incidents = [],
 }: SecurityDashboardProps) {
   const effectiveSlug = slug || "security-services";
+  const isConsultingMode = (variant || "").toLowerCase().includes("consulting");
 
   const cards = [
     {
@@ -110,7 +115,9 @@ export default function SecurityDashboardClient({
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className="px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                Security Operations & Perimeter Command Center
+                {isConsultingMode
+                  ? "Enterprise Security Consulting & Risk Advisory Hub"
+                  : "Security Operations & Perimeter Command Center"}
               </span>
               <span className="flex items-center gap-1.5 text-xs text-emerald-400">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
@@ -118,10 +125,12 @@ export default function SecurityDashboardClient({
               </span>
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Vanguard Security Services
+              {companyName || "Vanguard Security Services"}
             </h1>
             <p className="text-slate-300 text-sm md:text-base max-w-2xl">
-              Perimeter monitoring, guard shift allocations, access point authorization logs, incident containment, and client contract management.
+              {isConsultingMode
+                ? "Security architecture audits, enterprise risk assessments, access control compliance, incident containment, and client advisory contracts."
+                : "Perimeter monitoring, guard shift allocations, access point authorization logs, incident containment, and client contract management."}
             </p>
           </div>
           <div className="flex flex-wrap gap-3">

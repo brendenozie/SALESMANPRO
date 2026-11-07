@@ -67,6 +67,7 @@ import {
 import { z } from 'zod';
 import StoreDriverDashboard from '@/components/admin/StoreDriverDashboard';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { resolveVerticalTaxonomy, CanonicalVerticalKey } from '@/lib/vertical-dashboard-resolver';
 
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -158,7 +159,7 @@ const dashboardComponents: Record<string, React.ComponentType<any>> = {
   'school': PrincipalDashboard,
   'schools': PrincipalDashboard,
   'education': PrincipalDashboard,
-  'educational & online courses': PrincipalDashboard,
+  'educational & online courses': EducationDashboardClient,
   'academy': PrincipalDashboard,
   'high school': PrincipalDashboard,
   'primary school': PrincipalDashboard,
@@ -495,16 +496,13 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
   }
 
   try {
+    const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);
+    const categoryKey = taxonomy.categoryKey;
 
-    const categoryKey = normalizeCategory(company?.category || userRole);
-
-    const isEducationCategory = [
-      'school', 'schools', 'education', 'educational & online courses', 'head teacher', 'school head',
-      'high school', 'primary school', 'academy', 'college', 'kindergarten', 'daycare'
-    ].includes(categoryKey);
+    const isPhysicalSchoolCategory = taxonomy.isPhysicalSchoolCategory;
 
     const isPrincipalLike =
-      isEducationCategory ||
+      isPhysicalSchoolCategory ||
       [
         'PRINCIPAL', 'HEAD_OF_SCHOOL', 'SCHOOL_HEAD', 'HEAD_TEACHER', 'HEADTEACHER',
         'EDUCATIONAL_ADMIN', 'EDUCATIONAL_LEADER', 'EDUCATIONAL_MANAGER',
@@ -656,10 +654,10 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       );
     }
 
-    // --- Educator Dashboards ---
+    // --- Educator & Physical School Principal Dashboards ---
     if (
       educatorRoles.includes(userRole) ||
-      (userRole === 'CONSUMER' && ['educational & online courses', 'head teacher', 'school head'].includes(categoryKey)) ||
+      (userRole === 'CONSUMER' && ['head teacher', 'school head'].includes(categoryKey)) ||
       isPrincipalLike
     ) {
       if (isPrincipalLike) {
@@ -798,39 +796,45 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       }
     }
 
-    // --- Business Category Dashboards & Differentiated Vertical Selection ---
-    let SelectedDashboardComponent = dashboardComponents[categoryKey];
+    // --- Business Category Dashboards & Canonical Vertical Selection ---
+    const verticalComponentMap: Record<CanonicalVerticalKey, React.ComponentType<any> | undefined> = {
+      'service-provider': ServiceProviderDashboard,
+      'blog-content': BlogDashboardClient,
+      'educational-online-courses': EducationDashboardClient,
+      'school-principal': PrincipalDashboard,
+      'nonprofit-community': NonprofitDashboardClient,
+      'restaurant-food-delivery': RestaurantDashboardClient,
+      'event-ticketing': EventDashboardClient,
+      'real-estate': RealEstateDashboardClient,
+      'property-management': PropertyManagementDashboardClient,
+      'healthcare-clinics': HealthcareDashboardClient,
+      'media-entertainment': MediaDashboardClient,
+      'finance-legal': FinanceDashboardClient,
+      'automotive': AutomotiveDashboardClient,
+      'automotive-2': Automotive2DashboardClient,
+      'automotive-store': AutomotiveStoreDashboardClient,
+      'travel-tourism': TravelDashboardClient,
+      'fitness-wellness': FitnessDashboardClient,
+      'booking': BookingAppointmentsDashboard,
+      'barbershop': BarbershopDashboardClient,
+      'drycleaning': DrycleaningDashboardClient,
+      'portfolio-personal-branding': PortfolioDashboardClient,
+      'company-portfolio': AurumCommoditiesDashboardClient,
+      'security-services': SecurityDashboardClient,
+      'logistics': LogisticsDashboard,
+      'delivery-logistics': LogisticsDashboard,
+      'executive-coach': ExecutiveCoachDashboardClient,
+      'public-speaking': PublicSpeakingDashboardClient,
+      'consultant-coach': CoachDashboardClient,
+      'saas': SaaSDashboardClient,
+      'ecommerce': EcomDashboardClient,
+      'uncategorized': undefined,
+    };
+
+    const SelectedDashboardComponent =
+      verticalComponentMap[taxonomy.verticalKey] || dashboardComponents[categoryKey];
 
     const cleanSlug = company?.slug || slug;
-    const variantLower = (company?.variant || '').toLowerCase();
-    const slugLower = cleanSlug.toLowerCase();
-    const isOwnerOrAdmin = ['SUPER_ADMIN', 'ADMIN', 'USER'].includes(userRole);
-
-    if (slugLower.includes('aurum') || variantLower.includes('aurum') || categoryKey === 'company portfolio') {
-      SelectedDashboardComponent = AurumCommoditiesDashboardClient;
-    } else if (slugLower === 'barbershop' || categoryKey === 'barbershop') {
-      SelectedDashboardComponent = BarbershopDashboardClient;
-    } else if (slugLower === 'property-management' || categoryKey === 'property management') {
-      SelectedDashboardComponent = PropertyManagementDashboardClient;
-    } else if (slugLower === 'drycleaning' || categoryKey === 'drycleaning') {
-      SelectedDashboardComponent = DrycleaningDashboardClient;
-    } else if (slugLower.startsWith('security-services') || categoryKey === 'security' || categoryKey === 'security services') {
-      SelectedDashboardComponent = SecurityDashboardClient;
-    } else if (slugLower === 'automotive-2' || variantLower.includes('car dealership 2') || variantLower.includes('2')) {
-      SelectedDashboardComponent = Automotive2DashboardClient;
-    } else if (slugLower === 'automotive-store' || categoryKey === 'automotive store') {
-      SelectedDashboardComponent = AutomotiveStoreDashboardClient;
-    } else if (slugLower === 'public-speaking' || categoryKey === 'public speaking') {
-      SelectedDashboardComponent = PublicSpeakingDashboardClient;
-    } else if (slugLower === 'executive-coach' || (categoryKey === 'consultant & coach' && variantLower.includes('executive'))) {
-      SelectedDashboardComponent = ExecutiveCoachDashboardClient;
-    } else if (slugLower === 'consultant-coach' || categoryKey === 'consultant & coach') {
-      SelectedDashboardComponent = CoachDashboardClient;
-    } else if (slugLower === 'logistics' || slugLower === 'delivery-logistics' || categoryKey === 'delivery & logistics' || categoryKey === 'logistics') {
-      SelectedDashboardComponent = LogisticsDashboard;
-    } else if (slugLower === 'educational-online-courses' && isOwnerOrAdmin) {
-      SelectedDashboardComponent = EducationDashboardClient;
-    }
 
     let dashboardCategoryData: any = null;
 
@@ -864,7 +868,10 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       } else if (SelectedDashboardComponent === RestaurantDashboardClient) {
         dashboardCategoryData = await getRestaurantDashboardData(companyId);
       } else if (SelectedDashboardComponent === LogisticsDashboard) {
-        dashboardCategoryData = await getLogisticsDashboardData(companyId);
+        dashboardCategoryData = await getLogisticsDashboardData(
+          companyId,
+          taxonomy.isLastMileDelivery ? 'delivery' : 'logistics'
+        );
       } else if (isEcommerceRetailCategory(categoryKey) || SelectedDashboardComponent === EcomDashboardClient) {
         dashboardCategoryData = await getEcommerceDashboardData(companyId, company);
       } else {
@@ -892,11 +899,22 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       }
 
       if (isLoading) return <LoadingDashboard />;
+
+      const commonProps = {
+        slug: cleanSlug,
+        companyId,
+        companyName: company?.name || undefined,
+        variant: company?.variant || undefined,
+        category: company?.category || undefined,
+        isCommoditiesMode: taxonomy.isCommoditiesDesk,
+        isLastMileDelivery: taxonomy.isLastMileDelivery,
+      };
+
       return (
         <SelectedDashboardComponent
           {...(dashboardCategoryData
-            ? { ...dashboardCategoryData, slug: cleanSlug, companyId }
-            : { slug: cleanSlug, companyId })}
+            ? { ...dashboardCategoryData, ...commonProps }
+            : commonProps)}
         />
       );
     }

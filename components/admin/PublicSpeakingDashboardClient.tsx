@@ -19,6 +19,7 @@ import {
 export interface PublicSpeakingDashboardProps {
   slug: string;
   companyId?: string;
+  companyName?: string;
   metrics?: {
     confirmedKeynotes: number;
     pendingProposals: number;
@@ -38,6 +39,7 @@ export interface PublicSpeakingDashboardProps {
 
 export default function PublicSpeakingDashboardClient({
   slug,
+  companyName,
   metrics = {
     confirmedKeynotes: 6,
     pendingProposals: 8,
@@ -106,7 +108,7 @@ export default function PublicSpeakingDashboardClient({
               <span className="text-xs text-amber-400">Public Speaking Architecture</span>
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Flourish Keynote & Public Speaking
+              {companyName || "Flourish Keynote & Public Speaking"}
             </h1>
             <p className="text-stone-300 text-sm md:text-base max-w-2xl">
               Stage booking pipeline, honorarium contracts, speaker technical riders, keynote media kits, and worldwide summit engagements.

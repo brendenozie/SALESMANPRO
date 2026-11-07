@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import dynamic from "next/dynamic";
 import { 
   TruckIcon, 
@@ -130,6 +131,14 @@ const mockData = {
 
 export default function LogisticsDashboard({ data: propData, ...rest }: { data?: any; [key: string]: any }) {
   const data = propData || (rest.logisticsStats ? rest : mockData);
+  const effectiveSlug = rest.slug || propData?.slug || 'logistics';
+  const companyName = rest.companyName || propData?.companyName;
+  const category = (rest.category || propData?.category || '').toLowerCase();
+  const variant = (rest.variant || propData?.variant || '').toLowerCase();
+  const isLastMileCourier =
+    rest.isLastMileDelivery !== undefined
+      ? Boolean(rest.isLastMileDelivery)
+      : category.includes('delivery') || variant.includes('delivery') || effectiveSlug.includes('delivery');
 
   // Chart mapping: Delivery Volume vs Success Rate
   const chartOptions: any = {
@@ -158,8 +167,19 @@ export default function LogisticsDashboard({ data: propData, ...rest }: { data?:
       {/* Header */}
       <div className="mb-8 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900 lg:text-3xl uppercase">Logistics Control Tower</h1>
-          <p className="text-slate-500 text-sm italic">Real-time fleet monitoring and supply chain analytics.</p>
+          <span className="inline-block px-3 py-1 mb-2 rounded-full text-xs font-bold uppercase tracking-wider bg-blue-100 text-blue-700">
+            {isLastMileCourier
+              ? 'Express Courier & Last-Mile Delivery Hub'
+              : 'Freight, Fleet & Supply Chain Control Tower'}
+          </span>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900 lg:text-3xl uppercase">
+            {companyName || (isLastMileCourier ? 'Express Delivery & Courier Dispatch' : 'Logistics Control Tower')}
+          </h1>
+          <p className="text-slate-500 text-sm italic">
+            {isLastMileCourier
+              ? 'Real-time rider dispatch, urban parcel routing, and same-day delivery SLA monitoring.'
+              : 'Real-time freight fleet monitoring, warehouse hub operations, and supply chain analytics.'}
+          </p>
         </div>
         <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-full border border-slate-200 shadow-sm text-sm font-semibold text-slate-600">
           <MapIcon className="h-5 w-5" /> All Regions Active • {today}
@@ -227,13 +247,24 @@ export default function LogisticsDashboard({ data: propData, ...rest }: { data?:
 
             <div className="bg-slate-900 rounded-3xl p-6 text-white">
               <h3 className="font-bold mb-4 flex items-center gap-2">
-                <RocketLaunchIcon className="h-5 w-5 text-blue-400" /> Logistics Actions
+                <RocketLaunchIcon className="h-5 w-5 text-blue-400" /> {isLastMileCourier ? 'Courier Dispatch Actions' : 'Logistics Actions'}
               </h3>
               <div className="grid grid-cols-2 gap-3">
-                {['Dispatch Fleet', 'Route Planner', 'Inventory', 'Fuel Reports', 'Driver Logs', 'Invoicing'].map(link => (
-                  <button key={link} className="p-3 bg-white/10 hover:bg-white/20 rounded-xl text-[10px] font-bold text-left transition-all border border-white/5 uppercase">
-                    {link}
-                  </button>
+                {[
+                  { label: isLastMileCourier ? 'Assign Courier' : 'Dispatch Fleet', href: `/admin/${effectiveSlug}/delivery` },
+                  { label: 'Fleet Vehicles', href: `/admin/${effectiveSlug}/transport-vehicles` },
+                  { label: 'Warehouse Stock', href: `/admin/${effectiveSlug}/inventory` },
+                  { label: 'Incident Reports', href: `/admin/${effectiveSlug}/transport-incidents` },
+                  { label: 'Drivers & Riders', href: `/admin/${effectiveSlug}/transport-drivers` },
+                  { label: 'Waybill Invoicing', href: `/admin/${effectiveSlug}/invoices` },
+                ].map((action) => (
+                  <Link
+                    key={action.label}
+                    href={action.href}
+                    className="p-3 bg-white/10 hover:bg-white/20 rounded-xl text-[10px] font-bold text-left transition-all border border-white/5 uppercase block"
+                  >
+                    {action.label}
+                  </Link>
                 ))}
               </div>
             </div>

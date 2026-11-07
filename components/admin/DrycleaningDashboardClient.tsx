@@ -19,6 +19,7 @@ import {
 export interface DrycleaningDashboardProps {
   slug: string;
   companyId?: string;
+  companyName?: string;
   metrics?: {
     newIntakeToday: number;
     inProcessing: number;
@@ -43,6 +44,7 @@ export interface DrycleaningDashboardProps {
 
 export default function DrycleaningDashboardClient({
   slug,
+  companyName,
   metrics = {
     newIntakeToday: 26,
     inProcessing: 38,
@@ -120,7 +122,7 @@ export default function DrycleaningDashboardClient({
               </span>
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Pristine Garment Care & Dry Cleaning
+              {companyName || "Pristine Garment Care & Dry Cleaning"}
             </h1>
             <p className="text-cyan-200 text-sm md:text-base max-w-2xl">
               Real-time garment intake, barcode rack tracking, delicate fabric wash cycles, steam press workflows, and home dispatch.

@@ -28,6 +28,7 @@ import { getCategoryMenus } from "@/constant/CATEGORY_MENUS";
 import { useStoreContext } from "@/contexts/StoreContext";
 import PricingSection from "@/app/stores/PricingSection";
 import NotificationBell from "@/components/notifications/NotificationBell";
+import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
 const SalesmanProMascot = dynamic(
   () => import("@/components/ai/mascot/SalesmanProMascot").then((mod) => mod.SalesmanProMascot),
@@ -356,20 +357,12 @@ export default function AdminLayout({
     (currentTier === "Ghuba Free" || currentTier === "Ghuba Trial");
 
   const categoryType = useMemo(() => {
-    const category =
-      storeFormData?.name === "Ghuba"
-        ? storeFormData?.name
-        : storeFormData?.category;
-    if (!category) return "Other";
+    if (storeFormData?.name === "Ghuba") return "Ghuba";
+    if (!storeFormData?.category && !storeFormData?.variant) return "Other";
 
-    if (category.toLowerCase() === "automotive") {
-      const v = (storeFormData?.variant || "").toLowerCase();
-      if (v.includes("2")) return "Car Dealership 2";
-      if (v && v !== "other") return capitalize(storeFormData?.variant || "Car Dealership");
-      return "Car Dealership";
-    }
-    return capitalize(category);
-  }, [storeFormData?.category, storeFormData?.variant, storeFormData?.name]);
+    const resolved = resolveVerticalTaxonomy(storeFormData, slug, userRole);
+    return resolved.menuCategoryType || capitalize(storeFormData?.category || "Other");
+  }, [storeFormData, slug, userRole]);
 
   const menus = useMemo(
     () => getCategoryMenus(slug, userRole, currentTier, isSubscriptionActive),

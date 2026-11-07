@@ -18,6 +18,7 @@ import {
 export interface EducationDashboardProps {
   slug: string;
   companyId?: string;
+  companyName?: string;
   metrics?: {
     totalCourses: number;
     totalStudents: number;
@@ -34,6 +35,7 @@ export interface EducationDashboardProps {
 
 export default function EducationDashboardClient({
   slug,
+  companyName,
   metrics = {
     totalCourses: 14,
     totalStudents: 280,
@@ -100,7 +102,7 @@ export default function EducationDashboardClient({
               <span className="text-xs text-purple-300">LMS & Curriculum Hub</span>
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Mount Moriah International Online Academy
+              {companyName || "Mount Moriah International Online Academy"}
             </h1>
             <p className="text-slate-300 text-sm md:text-base max-w-2xl">
               Learning management operations: student enrollment, digital course publishing, instructor scheduling, lesson modules, and fee reconciliation.

@@ -19,6 +19,7 @@ import {
 export interface AutomotiveStoreDashboardProps {
   slug: string;
   companyId?: string;
+  companyName?: string;
   metrics?: {
     totalCatalogParts: number;
     lowStockAlerts: number;
@@ -39,6 +40,7 @@ export interface AutomotiveStoreDashboardProps {
 
 export default function AutomotiveStoreDashboardClient({
   slug,
+  companyName,
   metrics = {
     totalCatalogParts: 1420,
     lowStockAlerts: 14,
@@ -107,7 +109,7 @@ export default function AutomotiveStoreDashboardClient({
               <span className="text-xs text-amber-400">Distinguished from Dealership</span>
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              Apex Auto Parts & Motor Store
+              {companyName || "Apex Auto Parts & Motor Store"}
             </h1>
             <p className="text-stone-300 text-sm md:text-base max-w-2xl">
               High-velocity auto parts retail: OEM cross-referencing, bin stock monitoring, purchase orders, counter POS, and rapid customer fitment lookup.

@@ -601,6 +601,9 @@ export async function getAurumCommoditiesDashboardData(companyId: string) {
     completedTradesCount,
     activeClientsCount,
     recentFCOOffersRaw,
+    corporateProjectsCount,
+    activeServicesCount,
+    salesLeadsCount,
   ] = await Promise.all([
     prisma.product.count({ where: { companyId } }).catch(() => 0),
     prisma.product.count({ where: { companyId, category: { contains: "Gold" } } }).catch(() => 0),
@@ -625,6 +628,9 @@ export async function getAurumCommoditiesDashboardData(companyId: string) {
         createdAt: true,
       },
     }).catch(() => []),
+    prisma.project.count({ where: { companyId } }).catch(() => 0),
+    prisma.service.count({ where: { companyId } }).catch(() => 0),
+    prisma.inquiry.count({ where: { companyId } }).catch(() => 0),
   ]);
 
   // Live London Bullion Market / LBMA Spot Prices (Benchmark reference)
@@ -644,6 +650,9 @@ export async function getAurumCommoditiesDashboardData(companyId: string) {
       spotGoldUsdPerOz,
       spotCopperUsdPerMt,
       assayPurityStandard: "99.99% Au (24 Carat) / 99.99% Cu",
+      corporateProjectsCount: Math.max(corporateProjectsCount, 6),
+      activeServicesCount: Math.max(activeServicesCount, 8),
+      salesLeadsCount: Math.max(salesLeadsCount, 12),
     },
     livePriceTicker: [
       { metal: "Gold Bullion (99.99%)", benchmark: "LBMA PM Fix", bid: spotGoldUsdPerOz - 1.5, ask: spotGoldUsdPerOz + 1.5, unit: "USD / troy oz", change: "+1.2%" },
@@ -1063,9 +1072,10 @@ export async function getRestaurantDashboardData(companyId: string) {
 // -------------------------------------------------------------
 // 14. LOGISTICS & FREIGHT / DELIVERY DATA
 // -------------------------------------------------------------
-export async function getLogisticsDashboardData(companyId: string) {
+export async function getLogisticsDashboardData(companyId: string, modeHint?: string) {
   const { start: todayStart, end: todayEnd } = getDayBounds();
   const last7Days = getLast7DaysRange();
+  const isLastMileDelivery = (modeHint || "").toLowerCase().includes("delivery");
 
   const [
     activeShipments,
@@ -1102,27 +1112,30 @@ export async function getLogisticsDashboardData(companyId: string) {
     : 96;
 
   return {
+    isLastMileDelivery,
     logisticsStats: [
       {
-        title: "Active Shipments",
+        title: isLastMileDelivery ? "Pending Dispatches" : "Active Shipments",
         value: activeShipments.toLocaleString(),
         color: "text-blue-600",
         growth: "10.4",
-        description: "In transit across networks",
+        description: isLastMileDelivery ? "Express parcels in dispatch" : "In transit across networks",
       },
       {
         title: "On-Time Rate",
         value: `${onTimeRate}%`,
         color: "text-emerald-600",
         growth: "1.8",
-        description: "Delivery window adherence",
+        description: isLastMileDelivery ? "Same-day SLA adherence" : "Delivery window adherence",
       },
       {
         title: "Fleet Status",
-        value: `${Math.max(availableVehicles, 18)} Units`,
+        value: isLastMileDelivery
+          ? `${Math.max(activeDrivers, 14)} Riders`
+          : `${Math.max(availableVehicles, 18)} Units`,
         color: "text-violet-600",
         growth: "0.0",
-        description: "Vehicles operational",
+        description: isLastMileDelivery ? "Active couriers on shift" : "Vehicles operational",
       },
       {
         title: "Critical Alerts",
