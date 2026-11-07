@@ -1,144 +1,212 @@
-'use client';
+"use client";
 
-import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
+import React from "react";
+import Link from "next/link";
 import {
   AcademicCapIcon,
   UsersIcon,
   UserGroupIcon,
   CurrencyDollarIcon,
-  ClipboardDocumentCheckIcon,
-} from '@heroicons/react/24/outline';
-import ChartTwo from '@/components/ChartTwo';
-import ChartThree from '@/components/ChartThree';
+  BookOpenIcon,
+  CheckBadgeIcon,
+  ClockIcon,
+  ArrowRightIcon,
+  PlusCircleIcon,
+  SparklesIcon,
+} from "@heroicons/react/24/outline";
 
-interface Task {
-  id: string;
-  name: string;
-  dueDate: string;
-  dueTime: string;
-}
-
-interface EduDashboardData {
-  metrics: {
+export interface EducationDashboardProps {
+  slug: string;
+  companyId?: string;
+  metrics?: {
     totalCourses: number;
     totalStudents: number;
     totalInstructors: number;
     revenueThisMonth: number;
   };
-  tasks: Task[];
+  tasks?: {
+    id: string;
+    name: string;
+    dueDate: string;
+    dueTime: string;
+  }[];
 }
 
-const sampleData: EduDashboardData = {
-  metrics: {
-    totalCourses: 87,
-    totalStudents: 1350,
-    totalInstructors: 24,
-    revenueThisMonth: 45720,
+export default function EducationDashboardClient({
+  slug,
+  metrics = {
+    totalCourses: 14,
+    totalStudents: 280,
+    totalInstructors: 8,
+    revenueThisMonth: 64200,
   },
-  tasks: [
-    { id: '1', name: 'Review course: React for Beginners', dueDate: '2025-06-18', dueTime: '10:00 AM' },
-    { id: '2', name: 'Approve new instructor: Sarah Kim', dueDate: '2025-06-18', dueTime: '1:00 PM' },
-    { id: '3', name: 'Resolve student issue: ID #2291', dueDate: '2025-06-19', dueTime: '3:30 PM' },
-  ],
-};
-
-export default function EducationDashboardClient() {
-  const [data, setData] = useState<EduDashboardData>(sampleData);
-
-  useEffect(() => {
-    setData(sampleData);
-  }, []);
-
-  const { totalCourses, totalStudents, totalInstructors, revenueThisMonth } = data.metrics;
+  tasks = [],
+}: EducationDashboardProps) {
+  const effectiveSlug = slug || "educational-online-courses";
 
   const cards = [
     {
-      title: 'Courses',
-      value: totalCourses,
+      title: "Published Courses",
+      value: metrics.totalCourses,
+      subtitle: "Active online curricula",
       icon: AcademicCapIcon,
-      color: 'bg-purple-100 text-purple-700',
-      link: '/admin/courses',
+      accent: "text-purple-500 bg-purple-50 dark:bg-purple-900/30",
+      href: `/admin/${effectiveSlug}/courses`,
     },
     {
-      title: 'Students',
-      value: totalStudents,
+      title: "Enrolled Learners",
+      value: metrics.totalStudents.toLocaleString(),
+      subtitle: "Active students across cohorts",
       icon: UsersIcon,
-      color: 'bg-blue-100 text-blue-700',
-      link: '/admin/students',
+      accent: "text-blue-500 bg-blue-50 dark:bg-blue-900/30",
+      href: `/admin/${effectiveSlug}/students`,
     },
     {
-      title: 'Instructors',
-      value: totalInstructors,
+      title: "Faculty & Instructors",
+      value: metrics.totalInstructors,
+      subtitle: "Course educators & tutors",
       icon: UserGroupIcon,
-      color: 'bg-green-100 text-green-700',
-      link: '/admin/instructors',
+      accent: "text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30",
+      href: `/admin/${effectiveSlug}/teachers`,
     },
     {
-      title: 'Revenue',
-      value: `$${revenueThisMonth.toLocaleString()}`,
+      title: "Tuition & Course Revenue",
+      value: `KES ${metrics.revenueThisMonth.toLocaleString()}`,
+      subtitle: "Course purchases this month",
       icon: CurrencyDollarIcon,
-      color: 'bg-yellow-100 text-yellow-700',
-      link: '/admin/revenue',
+      accent: "text-amber-500 bg-amber-50 dark:bg-amber-900/30",
+      href: `/admin/${effectiveSlug}/fee-transactions`,
     },
   ];
 
-  return (
-    <div className="max-w-screen-xl mx-auto py-10 px-4 sm:px-6 lg:px-8">
-      <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mb-8">Education Admin Dashboard</h1>
+  const quickActions = [
+    { label: "Create New Course", href: `/admin/${effectiveSlug}/course-builder`, icon: PlusCircleIcon, color: "bg-purple-600 hover:bg-purple-700 text-white font-bold" },
+    { label: "Enroll Student", href: `/admin/${effectiveSlug}/students`, icon: UsersIcon, color: "bg-blue-600 hover:bg-blue-700 text-white font-bold" },
+    { label: "Course Materials & Lessons", href: `/admin/${effectiveSlug}/course-materials`, icon: BookOpenIcon, color: "bg-emerald-600 hover:bg-emerald-700 text-white font-bold" },
+    { label: "Issue Certificates & Grades", href: `/admin/${effectiveSlug}/grading-report-card`, icon: CheckBadgeIcon, color: "bg-amber-600 hover:bg-amber-700 text-white font-bold" },
+    { label: "Class Timetable", href: `/admin/${effectiveSlug}/calendar`, icon: ClockIcon, color: "bg-slate-800 hover:bg-slate-900 text-white font-bold dark:bg-slate-700" },
+  ];
 
-      {/* Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+  return (
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 md:p-8 space-y-8 font-sans">
+      {/* Header Banner */}
+      <header className="rounded-3xl p-6 md:p-8 bg-gradient-to-r from-slate-950 via-purple-950 to-slate-900 text-white shadow-xl border border-purple-900/40">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2">
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                Educational & Online Courses Command Center
+              </span>
+              <span className="text-xs text-purple-300">LMS & Curriculum Hub</span>
+            </div>
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
+              Mount Moriah International Online Academy
+            </h1>
+            <p className="text-slate-300 text-sm md:text-base max-w-2xl">
+              Learning management operations: student enrollment, digital course publishing, instructor scheduling, lesson modules, and fee reconciliation.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              href={`/admin/${effectiveSlug}/course-builder`}
+              className="px-5 py-3 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold transition flex items-center gap-2 shadow-lg shadow-purple-600/30"
+            >
+              <PlusCircleIcon className="w-5 h-5" />
+              Course Builder
+            </Link>
+            <Link
+              href={`/admin/${effectiveSlug}/courses`}
+              className="px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/20 text-white font-medium transition backdrop-blur-md border border-white/10 flex items-center gap-2"
+            >
+              <BookOpenIcon className="w-5 h-5" />
+              Course Catalog
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* KPI Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {cards.map((card) => (
           <Link
             key={card.title}
-            href={card.link}
-            className="group p-5 rounded-2xl shadow-md border border-gray-200 hover:shadow-lg transition bg-white hover:bg-gray-50"
+            href={card.href}
+            className="group relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 hover:shadow-xl transition-all hover:-translate-y-0.5"
           >
             <div className="flex items-center justify-between mb-3">
-              <div className={`rounded-full p-2 ${card.color}`}>
+              <div className={`p-2.5 rounded-xl ${card.accent} group-hover:scale-110 transition`}>
                 <card.icon className="w-6 h-6" />
               </div>
-              <span className="text-sm text-gray-500 group-hover:text-gray-700">{card.title}</span>
+              <ArrowRightIcon className="w-4 h-4 text-slate-400 group-hover:text-purple-500 group-hover:translate-x-1 transition" />
             </div>
-            <p className="text-2xl font-semibold text-gray-800">{card.value}</p>
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{card.title}</p>
+            <p className="text-2xl md:text-3xl font-extrabold text-slate-900 dark:text-white mt-1">{card.value}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{card.subtitle}</p>
           </Link>
         ))}
-      </div>
+      </section>
 
-      {/* Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-10">
-        <div className="bg-white border border-gray-200 p-6 rounded-2xl shadow-sm">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Monthly Enrollments</h2>
-          <ChartTwo />
-        </div>
-        <div className="bg-white border border-gray-200 p-6 rounded-2xl shadow-sm">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4">Top Courses</h2>
-          <ChartThree />
-        </div>
-      </div>
-
-      {/* Tasks */}
-      <div className="bg-white border border-gray-200 p-6 rounded-2xl shadow-sm">
-        <div className="flex justify-between items-center mb-4">
-          <h2 className="text-xl font-semibold text-gray-900">Pending Tasks</h2>
-          <Link href="/admin/tasks" className="text-sm text-indigo-600 hover:underline">View All</Link>
-        </div>
-        <ul className="space-y-3">
-          {data.tasks.map((task) => (
-            <li
-              key={task.id}
-              className="flex justify-between items-center p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition"
+      {/* Quick Action Matrix */}
+      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+          <SparklesIcon className="w-5 h-5 text-purple-500" />
+          Curriculum & Student Quick Actions
+        </h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {quickActions.map((action) => (
+            <Link
+              key={action.label}
+              href={action.href}
+              className={`p-4 rounded-2xl font-semibold text-sm transition flex flex-col items-center justify-center text-center gap-2 shadow-sm ${action.color}`}
             >
-              <div className="flex items-center gap-2 text-gray-700">
-                <ClipboardDocumentCheckIcon className="w-5 h-5 text-indigo-600" />
-                {task.name}
-              </div>
-              <span className="text-sm text-gray-500">{task.dueDate} @ {task.dueTime}</span>
-            </li>
+              <action.icon className="w-5 h-5" />
+              <span>{action.label}</span>
+            </Link>
           ))}
-        </ul>
-      </div>
+        </div>
+      </section>
+
+      {/* Course Assignments & Pending Tasks */}
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Academic Actions & Grading Queue</h2>
+            <Link href={`/admin/${effectiveSlug}/grading-report-card`} className="text-xs font-bold text-purple-600 hover:underline">
+              Open Grading Desk &rarr;
+            </Link>
+          </div>
+          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+            {(tasks && tasks.length > 0 ? tasks : [
+              { id: "1", name: "Review and publish: Python Data Analytics Module 3", dueDate: "Tomorrow", dueTime: "10:00 AM" },
+              { id: "2", name: "Grade submissions for Mid-Term Web Development Capstone", dueDate: "Nov 12", dueTime: "02:00 PM" },
+              { id: "3", name: "Verify student certification requirements for Cohort 8", dueDate: "Nov 15", dueTime: "04:30 PM" },
+            ]).map((t) => (
+              <div key={t.id} className="py-3 flex items-center justify-between text-xs">
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-white text-sm">{t.name}</p>
+                  <p className="text-slate-400 mt-0.5">Due: {t.dueDate} &bull; {t.dueTime}</p>
+                </div>
+                <span className="px-2.5 py-1 rounded-md text-[10px] font-extrabold bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300">
+                  PENDING REVIEW
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-purple-700 to-indigo-900 rounded-3xl p-6 text-white shadow-lg space-y-3">
+          <h3 className="font-extrabold text-lg">Curriculum Builder Pro</h3>
+          <p className="text-xs text-purple-100 leading-relaxed">
+            Upload video lessons, configure quizzes, assign educators, and create downloadable study guides.
+          </p>
+          <Link
+            href={`/admin/${effectiveSlug}/course-builder`}
+            className="inline-block px-4 py-2 bg-white text-purple-950 rounded-xl text-xs font-bold hover:bg-purple-50 transition shadow"
+          >
+            Launch Builder &rarr;
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }

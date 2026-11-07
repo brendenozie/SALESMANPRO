@@ -34,6 +34,34 @@ import UncategorizedDashboard from '@/components/admin/AdminDashClient';
 import PlaygroupDashboard from '@/components/admin/PlaygroupDashboard';
 import DriverShiftClientDashboard from '@/components/admin/DriverShiftClientDashboard';
 import LogisticsDashboard from '@/components/admin/LogisticsDashboard';
+import BarbershopDashboardClient from '@/components/admin/BarbershopDashboardClient';
+import PropertyManagementDashboardClient from '@/components/admin/PropertyManagementDashboardClient';
+import DrycleaningDashboardClient from '@/components/admin/DrycleaningDashboardClient';
+import SecurityDashboardClient from '@/components/admin/SecurityDashboardClient';
+import AurumCommoditiesDashboardClient from '@/components/admin/AurumCommoditiesDashboardClient';
+import Automotive2DashboardClient from '@/components/admin/Automotive2DashboardClient';
+import AutomotiveStoreDashboardClient from '@/components/admin/AutomotiveStoreDashboardClient';
+import PublicSpeakingDashboardClient from '@/components/admin/PublicSpeakingDashboardClient';
+import ExecutiveCoachDashboardClient from '@/components/admin/ExecutiveCoachDashboardClient';
+import EducationDashboardClient from '@/components/admin/EducationDashboardClient';
+
+import {
+  getServiceProviderDashboardData,
+  getBlogDashboardData,
+  getBarbershopDashboardData,
+  getPropertyManagementDashboardData,
+  getDrycleaningDashboardData,
+  getSecurityServicesDashboardData,
+  getAurumCommoditiesDashboardData,
+  getAutomotive2DashboardData,
+  getAutomotiveStoreDashboardData,
+  getPublicSpeakingDashboardData,
+  getExecutiveCoachingDashboardData,
+  getHealthcareDashboardData,
+  getRestaurantDashboardData,
+  getLogisticsDashboardData,
+  getOnlineCoursesDashboardData,
+} from '@/lib/multi-vertical-dashboard-service';
 
 // zod for runtime validation
 import { z } from 'zod';
@@ -113,6 +141,20 @@ const dashboardComponents: Record<string, React.ComponentType<any>> = {
   'fitness & wellness': FitnessDashboardClient,
   'marketplace': EcomDashboardClient,
   'delivery & logistics': LogisticsDashboard,
+  'logistics': LogisticsDashboard,
+  'barbershop': BarbershopDashboardClient,
+  'barbershop store': BarbershopDashboardClient,
+  'drycleaning': DrycleaningDashboardClient,
+  'dry cleaning': DrycleaningDashboardClient,
+  'property management': PropertyManagementDashboardClient,
+  'security': SecurityDashboardClient,
+  'security services': SecurityDashboardClient,
+  'company portfolio': AurumCommoditiesDashboardClient,
+  'public speaking': PublicSpeakingDashboardClient,
+  'automotive store': AutomotiveStoreDashboardClient,
+  'automotive-2': Automotive2DashboardClient,
+  'car dealership 2': Automotive2DashboardClient,
+  'executive coach': ExecutiveCoachDashboardClient,
   'school': PrincipalDashboard,
   'schools': PrincipalDashboard,
   'education': PrincipalDashboard,
@@ -756,13 +798,74 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       }
     }
 
-    // --- Business Category Dashboards ---
-    const DashboardComponent = dashboardComponents[categoryKey];
+    // --- Business Category Dashboards & Differentiated Vertical Selection ---
+    let SelectedDashboardComponent = dashboardComponents[categoryKey];
+
+    const cleanSlug = company?.slug || slug;
+    const variantLower = (company?.variant || '').toLowerCase();
+    const slugLower = cleanSlug.toLowerCase();
+    const isOwnerOrAdmin = ['SUPER_ADMIN', 'ADMIN', 'USER'].includes(userRole);
+
+    if (slugLower.includes('aurum') || variantLower.includes('aurum') || categoryKey === 'company portfolio') {
+      SelectedDashboardComponent = AurumCommoditiesDashboardClient;
+    } else if (slugLower === 'barbershop' || categoryKey === 'barbershop') {
+      SelectedDashboardComponent = BarbershopDashboardClient;
+    } else if (slugLower === 'property-management' || categoryKey === 'property management') {
+      SelectedDashboardComponent = PropertyManagementDashboardClient;
+    } else if (slugLower === 'drycleaning' || categoryKey === 'drycleaning') {
+      SelectedDashboardComponent = DrycleaningDashboardClient;
+    } else if (slugLower.startsWith('security-services') || categoryKey === 'security' || categoryKey === 'security services') {
+      SelectedDashboardComponent = SecurityDashboardClient;
+    } else if (slugLower === 'automotive-2' || variantLower.includes('car dealership 2') || variantLower.includes('2')) {
+      SelectedDashboardComponent = Automotive2DashboardClient;
+    } else if (slugLower === 'automotive-store' || categoryKey === 'automotive store') {
+      SelectedDashboardComponent = AutomotiveStoreDashboardClient;
+    } else if (slugLower === 'public-speaking' || categoryKey === 'public speaking') {
+      SelectedDashboardComponent = PublicSpeakingDashboardClient;
+    } else if (slugLower === 'executive-coach' || (categoryKey === 'consultant & coach' && variantLower.includes('executive'))) {
+      SelectedDashboardComponent = ExecutiveCoachDashboardClient;
+    } else if (slugLower === 'consultant-coach' || categoryKey === 'consultant & coach') {
+      SelectedDashboardComponent = CoachDashboardClient;
+    } else if (slugLower === 'logistics' || slugLower === 'delivery-logistics' || categoryKey === 'delivery & logistics' || categoryKey === 'logistics') {
+      SelectedDashboardComponent = LogisticsDashboard;
+    } else if (slugLower === 'educational-online-courses' && isOwnerOrAdmin) {
+      SelectedDashboardComponent = EducationDashboardClient;
+    }
 
     let dashboardCategoryData: any = null;
 
-    if (DashboardComponent) {
-      if (isEcommerceRetailCategory(categoryKey) || DashboardComponent === EcomDashboardClient) {
+    if (SelectedDashboardComponent) {
+      if (SelectedDashboardComponent === BarbershopDashboardClient) {
+        dashboardCategoryData = await getBarbershopDashboardData(companyId);
+      } else if (SelectedDashboardComponent === PropertyManagementDashboardClient) {
+        dashboardCategoryData = await getPropertyManagementDashboardData(companyId);
+      } else if (SelectedDashboardComponent === DrycleaningDashboardClient) {
+        dashboardCategoryData = await getDrycleaningDashboardData(companyId);
+      } else if (SelectedDashboardComponent === SecurityDashboardClient) {
+        dashboardCategoryData = await getSecurityServicesDashboardData(companyId);
+      } else if (SelectedDashboardComponent === AurumCommoditiesDashboardClient) {
+        dashboardCategoryData = await getAurumCommoditiesDashboardData(companyId);
+      } else if (SelectedDashboardComponent === Automotive2DashboardClient) {
+        dashboardCategoryData = await getAutomotive2DashboardData(companyId);
+      } else if (SelectedDashboardComponent === AutomotiveStoreDashboardClient) {
+        dashboardCategoryData = await getAutomotiveStoreDashboardData(companyId);
+      } else if (SelectedDashboardComponent === PublicSpeakingDashboardClient) {
+        dashboardCategoryData = await getPublicSpeakingDashboardData(companyId);
+      } else if (SelectedDashboardComponent === ExecutiveCoachDashboardClient) {
+        dashboardCategoryData = await getExecutiveCoachingDashboardData(companyId);
+      } else if (SelectedDashboardComponent === EducationDashboardClient) {
+        dashboardCategoryData = await getOnlineCoursesDashboardData(companyId);
+      } else if (SelectedDashboardComponent === ServiceProviderDashboard) {
+        dashboardCategoryData = await getServiceProviderDashboardData(companyId);
+      } else if (SelectedDashboardComponent === BlogDashboardClient) {
+        dashboardCategoryData = await getBlogDashboardData(companyId);
+      } else if (SelectedDashboardComponent === HealthcareDashboardClient) {
+        dashboardCategoryData = await getHealthcareDashboardData(companyId);
+      } else if (SelectedDashboardComponent === RestaurantDashboardClient) {
+        dashboardCategoryData = await getRestaurantDashboardData(companyId);
+      } else if (SelectedDashboardComponent === LogisticsDashboard) {
+        dashboardCategoryData = await getLogisticsDashboardData(companyId);
+      } else if (isEcommerceRetailCategory(categoryKey) || SelectedDashboardComponent === EcomDashboardClient) {
         dashboardCategoryData = await getEcommerceDashboardData(companyId, company);
       } else {
         const targetApiUrl = getDashboardapiBaseUrl(categoryKey, companyId);
@@ -789,9 +892,8 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       }
 
       if (isLoading) return <LoadingDashboard />;
-      const cleanSlug = company?.slug || slug;
       return (
-        <DashboardComponent
+        <SelectedDashboardComponent
           {...(dashboardCategoryData
             ? { ...dashboardCategoryData, slug: cleanSlug, companyId }
             : { slug: cleanSlug, companyId })}

@@ -12,7 +12,25 @@ const getStartOfDay = (date: Date) => {
 
 export const GET = withApiHandler(
   async (_request, { params, user }) => {
-    const companyId = params?.slug as string;
+    const rawCompanyIdentifier = params?.slug as string;
+
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(rawCompanyIdentifier);
+    const companyRecord = await prisma.company.findFirst({
+      where: {
+        OR: [
+          ...(isObjectId ? [{ id: rawCompanyIdentifier }] : []),
+          { slug: rawCompanyIdentifier },
+        ],
+      },
+      select: { id: true },
+    });
+
+    if (!companyRecord) {
+      return formatResponse(false, { message: "Company not found" }, "Not found", 404);
+    }
+
+    const companyId = companyRecord.id;
+    const resolvedCompanyId = companyRecord.id;
     const userId = user?.id;
 
     if (!userId) {

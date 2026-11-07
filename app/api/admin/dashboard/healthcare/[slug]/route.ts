@@ -21,15 +21,23 @@ export const GET = withApiHandler(
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
     } catch (e) {}
 
-  const company = await prisma.company.findUnique({
-        where: { id: companyId },
+        const isObjectId = /^[0-9a-fA-F]{24}$/.test(companyId);
+      const company = await prisma.company.findFirst({
+        where: {
+          OR: [
+            ...(isObjectId ? [{ id: companyId }] : []),
+            { slug: companyId },
+          ],
+        },
         select: { id: true },
       });
 
       if (!company) {
         return formatResponse(false, { message: "Company not found" });
       }
-      // const companyId = company.id;
+
+      const resolvedCompanyId = company.id;
+      const companyId = resolvedCompanyId;
 
       const now = new Date();
       const todayStart = new Date(now.setHours(0, 0, 0, 0));
