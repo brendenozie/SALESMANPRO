@@ -81,6 +81,27 @@ namespace SalesmanProDesktop.Views
                 webView.CoreWebView2.PermissionRequested += (sender, args) => { args.State = Microsoft.Web.WebView2.Core.CoreWebView2PermissionState.Allow; };
 
                 webView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
+
+                webView.CoreWebView2.NavigationCompleted += (sender, args) =>
+                {
+                    if (!args.IsSuccess)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[WebView2] Navigation failed: {args.WebErrorStatus}. Evaluating offline fallback...");
+                        if (args.WebErrorStatus == CoreWebView2WebErrorStatus.CannotConnect ||
+                            args.WebErrorStatus == CoreWebView2WebErrorStatus.ConnectionReset ||
+                            args.WebErrorStatus == CoreWebView2WebErrorStatus.Disconnected ||
+                            args.WebErrorStatus == CoreWebView2WebErrorStatus.HostNameNotResolved ||
+                            args.WebErrorStatus == CoreWebView2WebErrorStatus.Timeout)
+                        {
+                            var currentSrc = webView.Source?.ToString() ?? "";
+                            if (!currentSrc.Contains("/offline"))
+                            {
+                                var offlineUrl = $"{_authService.BaseUrl.TrimEnd('/')}/offline";
+                                webView.CoreWebView2.Navigate(offlineUrl);
+                            }
+                        }
+                    }
+                };
             }
             catch (Exception ex)
             {

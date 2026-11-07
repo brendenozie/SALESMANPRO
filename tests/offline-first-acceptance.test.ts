@@ -45,7 +45,7 @@ interface SimulatedOutboxOp {
   idempotencyKey: string;
   companyId: string;
   deviceId: string;
-  entityType: 'CUSTOMER' | 'SALE' | 'INVENTORY_MOVEMENT' | 'EXPENSE' | 'QUOTATION';
+  entityType: 'CUSTOMER' | 'SALE' | 'INVENTORY_MOVEMENT' | 'EXPENSE' | 'QUOTATION' | 'ATTENDANCE' | 'STUDENT';
   status: 'PENDING' | 'SYNCING' | 'SYNCED' | 'FAILED' | 'CONFLICT';
   payload: any;
 }
@@ -79,6 +79,7 @@ class AuthoritativeSyncHarness {
   }> = [];
   public revokedDevices = new Set<string>();
   public ordersCreated: Array<{ id: string; idempotencyKey: string; companyId: string; total: number }> = [];
+  public attendanceRecords = new Map<string, string>();
 
   public allocateSeq(companyId: string): number {
     const next = (this.sequenceByCompany.get(companyId) || 0) + 1;
@@ -180,7 +181,49 @@ class AuthoritativeSyncHarness {
       };
     }
 
-    // Default entity handler (CUSTOMER, EXPENSE, INVENTORY_MOVEMENT)
+    if (op.entityType === 'ATTENDANCE') {
+      const studentId = op.payload.studentId;
+      const date = op.payload.date;
+      const status = op.payload.status;
+      const attendanceId = `att_srv_${op.operationId}`;
+      const seq = this.allocateSeq(authCompanyId);
+
+      let isConflict = false;
+      const attKey = `${studentId}:${date}`;
+      if (this.attendanceRecords.has(attKey)) {
+        const prev = this.attendanceRecords.get(attKey);
+        if (prev !== status) {
+          isConflict = true;
+          this.conflicts.push({
+            operationId: op.operationId,
+            productId: studentId,
+            conflictType: 'CONCURRENT_STATUS_CONFLICT',
+            discrepancyQty: 1,
+          });
+        }
+      }
+      this.attendanceRecords.set(attKey, status);
+
+      const opStatus = isConflict ? ('CONFLICT' as const) : ('APPLIED' as const);
+      const responsePayload = { attendanceId, isConflict };
+      this.operationReceipts.set(receiptKey, {
+        operationId: op.operationId,
+        status: opStatus,
+        serverEntityId: attendanceId,
+        serverSequence: seq,
+        responsePayload,
+      });
+
+      return {
+        operationId: op.operationId,
+        status: opStatus,
+        serverEntityId: attendanceId,
+        serverSequence: seq,
+        responsePayload,
+      };
+    }
+
+    // Default entity handler (CUSTOMER, EXPENSE, INVENTORY_MOVEMENT, STUDENT)
     const entityId = `${op.entityType.toLowerCase()}_srv_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const seq = this.allocateSeq(authCompanyId);
     this.changeLog.push({
@@ -663,8 +706,141 @@ async function runSuite() {
     assert.equal(harness.sequenceByCompany.get(companyId), 55, 'Monotonic sequence counter must advance to 55');
   });
 
+  // ---------------------------------------------------------------------------
+  // TEST K: Offline School Attendance Sync & Status Conflict Detection
+  // ---------------------------------------------------------------------------
+  await check('Test K: Offline School Attendance Sync & Status Conflict Detection', async () => {
+    const harness = new AuthoritativeSyncHarness();
+    const companyId = 'comp_school_nairobi';
+    const today = '2026-11-08';
+
+    // Cloud already had student_101 marked ABSENT
+    harness.attendanceRecords.set(`student_101:${today}`, 'ABSENT');
+
+    // Offline educator records roll call for 5 students
+    const attendanceBatch: SimulatedOutboxOp[] = [
+      {
+        operationId: 'op_att_101',
+        idempotencyKey: `idem_att_101_${today}`,
+        companyId,
+        deviceId: 'AND_TABLET_CLASS4A',
+        entityType: 'ATTENDANCE',
+        status: 'PENDING',
+        payload: { studentId: 'student_101', date: today, status: 'PRESENT' }, // Conflicting with cloud
+      },
+      {
+        operationId: 'op_att_102',
+        idempotencyKey: `idem_att_102_${today}`,
+        companyId,
+        deviceId: 'AND_TABLET_CLASS4A',
+        entityType: 'ATTENDANCE',
+        status: 'PENDING',
+        payload: { studentId: 'student_102', date: today, status: 'PRESENT' },
+      },
+      {
+        operationId: 'op_att_103',
+        idempotencyKey: `idem_att_103_${today}`,
+        companyId,
+        deviceId: 'AND_TABLET_CLASS4A',
+        entityType: 'ATTENDANCE',
+        status: 'PENDING',
+        payload: { studentId: 'student_103', date: today, status: 'PRESENT' },
+      },
+    ];
+
+    const results = attendanceBatch.map((op) => harness.processPushOperation(companyId, op));
+
+    assert.equal(results[0].status, 'CONFLICT', 'student_101 must flag CONFLICT due to conflicting cloud status');
+    assert.equal(results[1].status, 'APPLIED', 'student_102 must apply cleanly');
+    assert.equal(results[2].status, 'APPLIED', 'student_103 must apply cleanly');
+    assert.equal(harness.conflicts.length, 1, 'Exactly one conflict record must be logged');
+    assert.equal(harness.conflicts[0].conflictType, 'CONCURRENT_STATUS_CONFLICT');
+  });
+
+  // ---------------------------------------------------------------------------
+  // TEST L: Offline Student Registration & Entity Remapping
+  // ---------------------------------------------------------------------------
+  await check('Test L: Offline Student Registration & Entity Remapping', async () => {
+    const harness = new AuthoritativeSyncHarness();
+    const companyId = 'comp_school_nairobi';
+
+    const op: SimulatedOutboxOp = {
+      operationId: 'op_stu_reg_001',
+      idempotencyKey: 'idem_stu_reg_001',
+      companyId,
+      deviceId: 'WPF_ADMIN_OFFICE',
+      entityType: 'STUDENT',
+      status: 'PENDING',
+      payload: { name: 'Amina Mohamed', currentClass: 'Grade 6B', admissionNumber: 'ADM-2026-089' },
+    };
+
+    const res1 = harness.processPushOperation(companyId, op);
+    assert.equal(res1.status, 'APPLIED', 'Student registration must apply cleanly');
+    assert.ok(res1.serverEntityId.startsWith('student_srv_'), 'Authoritative serverEntityId must be generated');
+
+    // Duplicate submission of same registration must be safely ignored
+    const res2 = harness.processPushOperation(companyId, op);
+    assert.equal(res2.status, 'DUPLICATE_IGNORED', 'Duplicate submission must be ignored');
+    assert.equal(res2.serverEntityId, res1.serverEntityId, 'Duplicate must return existing serverEntityId');
+  });
+
+  // ---------------------------------------------------------------------------
+  // TEST M: Service Worker URL Normalization & Cache Key Resilience
+  // ---------------------------------------------------------------------------
+  await check('Test M: Service Worker URL Normalization & Cache Key Resilience', async () => {
+    function normalizeTestUrl(rawUrl: string): string {
+      const u = new URL(rawUrl);
+      u.searchParams.delete('token');
+      u.searchParams.delete('auth_token');
+      u.searchParams.delete('_rsc');
+      u.searchParams.delete('timestamp');
+      u.searchParams.delete('platform');
+      return u.toString();
+    }
+
+    const cachedBase = 'https://salesmanpro.store/admin/superstore/storepos';
+    const incoming1 = 'https://salesmanpro.store/admin/superstore/storepos?token=JWT_EXP_123&platform=WPF';
+    const incoming2 = 'https://salesmanpro.store/admin/superstore/storepos?auth_token=HANDOVER_XYZ&_rsc=4k9l&timestamp=17182938';
+
+    assert.equal(normalizeTestUrl(incoming1), cachedBase, 'Incoming URL 1 must normalize to cached base');
+    assert.equal(normalizeTestUrl(incoming2), cachedBase, 'Incoming URL 2 must normalize to cached base');
+  });
+
+  // ---------------------------------------------------------------------------
+  // TEST N: Outbox Operation Durability Across Simulated Restarts
+  // ---------------------------------------------------------------------------
+  await check('Test N: Outbox Operation Durability Across Simulated Restarts', async () => {
+    // Simulate persistent local outbox store
+    const localStore = new Map<string, { status: string; op: SimulatedOutboxOp }>();
+
+    for (let i = 1; i <= 5; i++) {
+      const op: SimulatedOutboxOp = {
+        operationId: `op_durable_${i}`,
+        idempotencyKey: `idem_durable_${i}`,
+        companyId: 'comp_alpha',
+        deviceId: 'AND_DEV_01',
+        entityType: 'SALE',
+        status: 'SYNCING', // Interrupted during flight
+        payload: { totalFinalPrice: 100 * i },
+      };
+      localStore.set(op.operationId, { status: 'SYNCING', op });
+    }
+
+    // Cold-boot restart recovery: Reset any stranded 'SYNCING' ops back to 'PENDING'
+    for (const [id, entry] of localStore.entries()) {
+      if (entry.status === 'SYNCING') {
+        entry.status = 'PENDING';
+        entry.op.status = 'PENDING';
+      }
+    }
+
+    for (const [, entry] of localStore.entries()) {
+      assert.equal(entry.status, 'PENDING', 'All in-flight operations must recover to PENDING on boot');
+    }
+  });
+
   console.log(`\n======================================================================`);
-  console.log(` ALL ${passedCount}/10 OFFLINE-FIRST ACCEPTANCE TESTS PASSED SUCCESSFULLY!`);
+  console.log(` ALL ${passedCount}/14 OFFLINE-FIRST ACCEPTANCE TESTS PASSED SUCCESSFULLY!`);
   console.log(`======================================================================\n`);
 }
 

@@ -358,6 +358,13 @@ fun MainWebViewScreen(
                                                 return
                                             }
 
+                                            // If offline and target page is not in HTTP cache, fall back to cached /offline launchpad
+                                            if (!isOnline && !failingUrl.contains("/offline")) {
+                                                view?.settings?.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                                                view?.loadUrl("$baseUrl/offline")
+                                                return
+                                            }
+
                                             // Only block the screen if online or if even the cached fallback is unavailable
                                             if (isOnline) {
                                                 hasError = true

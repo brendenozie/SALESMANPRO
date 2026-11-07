@@ -38,6 +38,7 @@ import POSCameraBarcodeScannerModal from "@/components/pos/POSCameraBarcodeScann
 import AddProductModal from "@/components/AddProductModal";
 import AddToProductMarketModal from "@/components/AddToProductMarketModal";
 import AssignProductModal from "@/components/AssignProductModal";
+import { ucdr } from "@/lib/offline/unifiedClientDataRepository";
 import RestockProductModal from "@/components/RestockProductModal";
 import ReturnProductModal from "@/components/ReturnProductModal";
 import QuickProductModal from "@/components/QuickProductModal";
@@ -150,6 +151,7 @@ export default function AdminInventoryClient({
   const [bulkMessage, setBulkMessage] = useState("");
 
   const [productsList, setProductsList] = useState<InventoryItem[]>(productsData);
+  const [isOfflineData, setIsOfflineData] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<ProductForm | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [showCameraScanner, setShowCameraScanner] = useState(false);
@@ -168,8 +170,20 @@ export default function AdminInventoryClient({
   }, [searchParams]);
 
   useEffect(() => {
-    setProductsList(productsData);
-  }, [productsData]);
+    if (productsData && productsData.length > 0) {
+      setProductsList(productsData);
+      setIsOfflineData(false);
+      ucdr.cacheInventory(companyId, productsData);
+    } else {
+      // Reopening or refreshing offline: retrieve from local IndexedDB
+      ucdr.getCachedInventory(companyId).then((cached) => {
+        if (cached && cached.length > 0) {
+          setProductsList(cached);
+          setIsOfflineData(true);
+        }
+      });
+    }
+  }, [companyId, productsData]);
 
   const refreshInventory = useCallback(async () => {
     try {
@@ -178,11 +192,18 @@ export default function AdminInventoryClient({
       );
       const json = await res.json();
       const freshItems = json?.data?.results || json?.results;
-      if (Array.isArray(freshItems)) {
+      if (Array.isArray(freshItems) && freshItems.length > 0) {
         setProductsList(freshItems);
+        setIsOfflineData(false);
+        ucdr.cacheInventory(companyId, freshItems);
       }
     } catch (err) {
-      console.error("Failed to fetch fresh inventory:", err);
+      console.warn("Network unreachable. Loading cached inventory records:", err);
+      const cached = await ucdr.getCachedInventory(companyId);
+      if (cached && cached.length > 0) {
+        setProductsList(cached);
+        setIsOfflineData(true);
+      }
     }
     router.refresh();
   }, [companyId, router]);
@@ -287,8 +308,48 @@ export default function AdminInventoryClient({
         `Updated ${field === "sellingPrice" ? "Price" : "Stock"} successfully`
       );
     } catch (err: any) {
-      setProductsList(previousList);
-      toast.error(err.message || "Failed to update");
+      const isOffline =
+        (typeof navigator !== "undefined" && !navigator.onLine) ||
+        err.message?.includes("fetch") ||
+        err.name === "TypeError";
+
+      if (isOffline) {
+        // Enqueue mutation in durable Outbox Queue
+        const opId = `op_inv_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const deviceId =
+          (typeof window !== "undefined" &&
+            localStorage.getItem("salesmanpro_pos_device_id")) ||
+          "INVENTORY_TERMINAL";
+
+        await ucdr.enqueueOperation({
+          id: opId,
+          idempotencyKey: `INVENTORY:${productId}:${opId}`,
+          companyId,
+          deviceId,
+          entityType: "INVENTORY_DELTA",
+          operationType: "UPDATE",
+          entityId: productId,
+          payload: {
+            productId,
+            [field]: value,
+            companyId,
+            delta: field === "companyStock" ? value : 0,
+          },
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          status: "PENDING",
+          retryCount: 0,
+        });
+
+        // Persist local inventory state immediately
+        await ucdr.cacheInventory(companyId, productsList);
+        toast.success(
+          `Saved locally (Offline). Change queued for automatic sync when online.`
+        );
+      } else {
+        setProductsList(previousList);
+        toast.error(err.message || "Failed to update");
+      }
     }
   };
 
@@ -494,6 +555,11 @@ export default function AdminInventoryClient({
             <h1 className="text-2xl font-black text-gray-900 dark:text-white flex items-center gap-2">
               <CubeIcon className="w-8 h-8 text-indigo-600" />
               Inventory Central
+              {isOfflineData && (
+                <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 font-bold ml-2">
+                  Offline • Cached Local Records
+                </span>
+              )}
             </h1>
           </div>
 

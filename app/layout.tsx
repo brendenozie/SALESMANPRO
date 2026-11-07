@@ -19,6 +19,8 @@ import NavigationProgressBar from "@/components/site/NavigationProgressBar";
 import { headers } from "next/headers";
 import { classifyHost } from "@/lib/auth/domain";
 import GhubaMarketplaceInstallBanner from "@/components/ghuba/GhubaMarketplaceInstallBanner";
+import ServiceWorkerRegistrar from "@/components/offline/ServiceWorkerRegistrar";
+import GlobalOfflineBanner from "@/components/offline/GlobalOfflineBanner";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -208,6 +210,7 @@ export default async function RootLayout({
       </head>
 
       <body>
+        <ServiceWorkerRegistrar />
         <ThemeProvider>
           <ClientSecurityGuard />
           <Providers session={session}>
@@ -218,6 +221,7 @@ export default async function RootLayout({
               <TokenSignIn />
             </Suspense>
             {isGhubaDomain && <GhubaMarketplaceInstallBanner />}
+            <GlobalOfflineBanner />
             <main>{children}</main>
           </Providers>
         </ThemeProvider>

@@ -742,6 +742,212 @@ export async function processSyncOperationsBatch(params: {
         });
 
         results.push(resObj);
+      } else if (
+        normalizedType === "ATTENDANCE" ||
+        normalizedType === "ATTENDANCE_RECORD"
+      ) {
+        const p = op.payload || {};
+        let studentId = p.studentId;
+        if (studentId && remappings.has(studentId)) {
+          studentId = remappings.get(studentId)!;
+        }
+
+        const recordedDate = p.date ? new Date(p.date) : new Date();
+        recordedDate.setHours(12, 0, 0, 0);
+        const startOfDay = new Date(recordedDate);
+        startOfDay.setHours(0, 0, 0, 0);
+        const endOfDay = new Date(recordedDate);
+        endOfDay.setHours(23, 59, 59, 999);
+
+        let educator = await prisma.educator.findFirst({
+          where: { companyId },
+          select: { id: true },
+        });
+        if (!educator) {
+          educator = await prisma.educator.create({
+            data: {
+              companyId,
+              loginCode: Math.floor(100000 + Math.random() * 900000).toString(),
+            },
+            select: { id: true },
+          });
+        }
+        const recordedById = educator.id;
+
+        const existingRecord = await prisma.attendanceRecord.findFirst({
+          where: {
+            studentId,
+            date: { gte: startOfDay, lte: endOfDay },
+          },
+        });
+
+        let attendanceRecordId = "";
+        let isStatusConflict = false;
+
+        if (existingRecord) {
+          attendanceRecordId = existingRecord.id;
+          if (existingRecord.status !== p.status && p.status) {
+            isStatusConflict = true;
+            await prisma.syncConflictRecord
+              .create({
+                data: {
+                  companyId,
+                  storeId: opStoreId,
+                  deviceId: opDeviceId,
+                  operationId,
+                  entityType: "ATTENDANCE",
+                  entityId: existingRecord.id,
+                  conflictType: "CONCURRENT_STATUS_CONFLICT",
+                  severity: "MEDIUM",
+                  status: "OPEN",
+                  clientPayload: p,
+                  details: `Conflicting attendance: cloud had ${existingRecord.status}, offline terminal submitted ${p.status}`,
+                },
+              })
+              .catch(() => null);
+          }
+
+          await prisma.attendanceRecord.update({
+            where: { id: existingRecord.id },
+            data: {
+              status: p.status || existingRecord.status,
+              reason: p.reason || existingRecord.reason,
+              recordedById,
+            },
+          });
+        } else if (studentId && /^[0-9a-fA-F]{24}$/.test(studentId)) {
+          const created = await prisma.attendanceRecord.create({
+            data: {
+              studentId,
+              recordedById,
+              date: recordedDate,
+              status: p.status || "PRESENT",
+              reason: p.reason || null,
+              classroomId: p.classroomId || null,
+              academicLevelId: p.academicLevelId || null,
+            },
+          });
+          attendanceRecordId = created.id;
+        } else {
+          attendanceRecordId = `att_${operationId}`;
+        }
+
+        if (localEntityId && attendanceRecordId) {
+          remappings.set(localEntityId, attendanceRecordId);
+        }
+
+        const changeEntry = await appendSyncChange({
+          companyId,
+          storeId: opStoreId,
+          entityType: "ATTENDANCE",
+          entityId: attendanceRecordId,
+          changeType: existingRecord ? "UPDATED" : "CREATED",
+          payload: {
+            attendanceRecordId,
+            studentId,
+            status: p.status,
+            date: recordedDate.toISOString(),
+          },
+          sourceDeviceId: opDeviceId,
+          sourceOperationId: operationId,
+          actorId: effectiveActorId,
+        });
+
+        const resObj: ProcessedSyncOperationResult = {
+          operationId,
+          idempotencyKey,
+          status: isStatusConflict ? "APPLIED_WITH_WARNING" : "SUCCESS",
+          serverEntityId: attendanceRecordId,
+          serverSequence: changeEntry.sequence,
+          remapping: localEntityId
+            ? { localId: localEntityId, serverId: attendanceRecordId }
+            : undefined,
+        };
+
+        await recordOperationReceipt({
+          companyId,
+          storeId: opStoreId,
+          deviceId: opDeviceId,
+          operationId,
+          idempotencyKey,
+          entityType: "ATTENDANCE",
+          entityLocalId: localEntityId,
+          serverEntityId: attendanceRecordId,
+          status: isStatusConflict ? "APPLIED_WITH_WARNING" : "APPLIED",
+          serverSequence: changeEntry.sequence,
+          responsePayload: resObj,
+        });
+
+        results.push(resObj);
+      } else if (
+        normalizedType === "STUDENT" ||
+        normalizedType === "STUDENT_CREATE"
+      ) {
+        const p = op.payload || {};
+        const loginCode =
+          p.loginCode ||
+          p.admissionNumber ||
+          `STU-${Math.floor(100000 + Math.random() * 900000)}`;
+
+        const student = await prisma.student.upsert({
+          where: { loginCode },
+          update: {
+            firstName: p.firstName,
+            lastName: p.lastName,
+            currentClass: p.currentClass || p.classroomId,
+          },
+          create: {
+            companyId,
+            loginCode,
+            firstName: p.firstName || "Student",
+            lastName: p.lastName || "",
+            admissionNumber: p.admissionNumber || loginCode,
+            currentClass: p.currentClass || p.classroomId || "Standard",
+          },
+        });
+
+        if (localEntityId) {
+          remappings.set(localEntityId, student.id);
+        }
+
+        const changeEntry = await appendSyncChange({
+          companyId,
+          storeId: opStoreId,
+          entityType: "STUDENT",
+          entityId: student.id,
+          changeType: "CREATED",
+          payload: student,
+          sourceDeviceId: opDeviceId,
+          sourceOperationId: operationId,
+          actorId: effectiveActorId,
+        });
+
+        const resObj: ProcessedSyncOperationResult = {
+          operationId,
+          idempotencyKey,
+          status: "SUCCESS",
+          serverEntityId: student.id,
+          serverSequence: changeEntry.sequence,
+          remapping: localEntityId
+            ? { localId: localEntityId, serverId: student.id }
+            : undefined,
+        };
+
+        await recordOperationReceipt({
+          companyId,
+          storeId: opStoreId,
+          deviceId: opDeviceId,
+          operationId,
+          idempotencyKey,
+          entityType: "STUDENT",
+          entityLocalId: localEntityId,
+          serverEntityId: student.id,
+          status: "APPLIED",
+          serverSequence: changeEntry.sequence,
+          responsePayload: resObj,
+        });
+
+        results.push(resObj);
       } else {
         results.push({
           operationId,

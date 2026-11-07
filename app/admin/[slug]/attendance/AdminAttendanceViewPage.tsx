@@ -17,6 +17,7 @@ import {
   ArrowPathIcon,
 } from "@heroicons/react/24/outline";
 import toast, { Toaster } from "react-hot-toast";
+import { ucdr } from "@/lib/offline/unifiedClientDataRepository";
 
 export interface StudentAttendanceItem {
   id: string;
@@ -64,8 +65,23 @@ export default function AdminAttendanceViewPage({
   const [isSaving, setIsSaving] = useState(false);
   const [isLoadingDate, setIsLoadingDate] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [isOfflineMode, setIsOfflineMode] = useState(false);
 
-  // Fetch data when date changes
+  // Cache initial records and load offline data on mount
+  React.useEffect(() => {
+    if (initialStudents && initialStudents.length > 0) {
+      ucdr.cacheStudents(companyId, initialStudents);
+    } else {
+      ucdr.getCachedStudents(companyId).then((cached) => {
+        if (cached && cached.length > 0) {
+          setStudents(cached as StudentAttendanceItem[]);
+          setIsOfflineMode(true);
+        }
+      });
+    }
+  }, [companyId, initialStudents]);
+
+  // Fetch data when date changes with offline fallback
   const handleDateChange = async (newDate: string) => {
     setSelectedDate(newDate);
     setIsLoadingDate(true);
@@ -78,12 +94,22 @@ export default function AdminAttendanceViewPage({
         if (json.data?.students) {
           setStudents(json.data.students);
           setHasUnsavedChanges(false);
+          setIsOfflineMode(false);
+          ucdr.cacheStudents(companyId, json.data.students);
         }
+      } else {
+        throw new Error("Server returned non-200");
+      }
+    } catch {
+      // Offline fallback: load cached student roster
+      const cached = await ucdr.getCachedStudents(companyId);
+      if (cached && cached.length > 0) {
+        setStudents(cached as StudentAttendanceItem[]);
+        setIsOfflineMode(true);
+        toast("Loaded cached student roster (Offline mode)", { icon: "ℹ️" });
       } else {
         toast.error("Failed to load attendance for selected date");
       }
-    } catch (err) {
-      toast.error("Error communicating with attendance server");
     } finally {
       setIsLoadingDate(false);
     }
@@ -148,12 +174,50 @@ export default function AdminAttendanceViewPage({
       if (res.ok) {
         toast.success(`Successfully saved ${toSave.length} attendance records!`);
         setHasUnsavedChanges(false);
+        setIsOfflineMode(false);
+        await ucdr.cacheAttendance(companyId, students);
       } else {
         const err = await res.json();
         toast.error(err.message || "Failed to save attendance.");
       }
-    } catch (e) {
-      toast.error("Network error saving attendance.");
+    } catch {
+      // Offline fallback: commit each attendance entry into durable outbox
+      const deviceId =
+        (typeof window !== "undefined" &&
+          localStorage.getItem("salesmanpro_pos_device_id")) ||
+        "ATTENDANCE_TERMINAL";
+
+      for (const rec of toSave) {
+        const opId = `op_att_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        await ucdr.enqueueOperation({
+          id: opId,
+          idempotencyKey: `ATTENDANCE:${rec.studentId}:${selectedDate}:${opId}`,
+          companyId,
+          deviceId,
+          entityType: "ATTENDANCE",
+          operationType: "CREATE",
+          entityId: rec.studentId,
+          payload: {
+            studentId: rec.studentId,
+            status: rec.status,
+            reason: rec.reason,
+            classroomId: rec.classroomId,
+            date: selectedDate,
+            companyId,
+          },
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          status: "PENDING",
+          retryCount: 0,
+        });
+      }
+
+      await ucdr.cacheAttendance(companyId, students);
+      setHasUnsavedChanges(false);
+      setIsOfflineMode(true);
+      toast.success(
+        `Saved locally (${toSave.length} records). Queued for automatic sync when online.`
+      );
     } finally {
       setIsSaving(false);
     }
@@ -227,8 +291,13 @@ export default function AdminAttendanceViewPage({
                 </span>
               )}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1">
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight mt-1 flex items-center gap-2">
               Student Attendance Register
+              {isOfflineMode && (
+                <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-500 font-bold">
+                  Offline • Local Register
+                </span>
+              )}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
               Record daily classroom roll-call, mark absences, and monitor live attendance rates.
