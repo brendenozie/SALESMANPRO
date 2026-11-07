@@ -32,6 +32,7 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
   const [cursor, setCursor] = useState<string | null>(initialCursor);
   const [hasMore, setHasMore] = useState<boolean>(true);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
+  const [isTabTransitioning, setIsTabTransitioning] = useState<boolean>(false);
 
   const [activeIndex, setActiveIndex] = useState<number>(0);
   const [isMuted, setIsMuted] = useState<boolean>(true);
@@ -60,6 +61,21 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
   const scrollRafRef = useRef<number | null>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const isRestoredFromSessionRef = useRef<boolean>(false);
+
+  // High-performance client-side tab cache: eliminates network delays and DOM thrashing on revisited tabs
+  const tabCacheRef = useRef<Map<string, { items: GhubaFeedItemType[]; cursor: string | null; hasMore: boolean }>>(new Map());
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  // Prime initial tab cache on mount
+  useEffect(() => {
+    if (initialItems && initialItems.length > 0) {
+      tabCacheRef.current.set("ALL", {
+        items: initialItems,
+        cursor: initialCursor,
+        hasMore: true,
+      });
+    }
+  }, [initialItems, initialCursor]);
 
   // 1. Initialize Data Saver preference and check network capability
   useEffect(() => {
@@ -235,12 +251,18 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
     }
   }, [items, isDataSaver]);
 
-  // 4. Feed Query Engine
+  // 4. Feed Query Engine with AbortController, In-Memory Tab Caching & Non-Destructive Loading
   const fetchFeed = useCallback(
     async (typeFilter: FeedListingType | null, nextCursor: string | null = null, append: boolean = false) => {
+      // Abort previous in-flight fetch before starting a new one
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       try {
         if (!append) {
-          setItems([]);
           inFlightCursorRef.current = null;
           activeIndexRef.current = 0;
           setActiveIndex(0);
@@ -254,24 +276,57 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
         const preferredCat = getTopPreferredCategory();
         if (preferredCat) params.set("preferredCategory", preferredCat);
 
-        const res = await fetch(`/api/ghuba/feed?${params.toString()}`);
+        const res = await fetch(`/api/ghuba/feed?${params.toString()}`, {
+          signal: controller.signal,
+        });
         if (!res.ok) throw new Error("Feed fetch failed");
 
         const data = await res.json();
         const newItems: GhubaFeedItemType[] = data.items || [];
+        const nextCur = data.nextCursor || null;
+        const more = Boolean(data.hasMore && newItems.length > 0);
 
         setItems((prev) => {
-          if (!append) return newItems;
-          const seen = new Set(prev.map((it) => it.id || it.listingId));
-          const unique = newItems.filter((it) => !seen.has(it.id || it.listingId));
-          return [...prev, ...unique];
+          const finalItems = append
+            ? (() => {
+                const seen = new Set(prev.map((it) => it.id || it.listingId));
+                const unique = newItems.filter((it) => !seen.has(it.id || it.listingId));
+                return [...prev, ...unique];
+              })()
+            : newItems;
+
+          // Cache in memory for instant 0ms tab switching on revisit
+          const cacheKey = typeFilter || "ALL";
+          tabCacheRef.current.set(cacheKey, {
+            items: finalItems,
+            cursor: nextCur,
+            hasMore: more,
+          });
+
+          return finalItems;
         });
-        setCursor(data.nextCursor || null);
-        setHasMore(Boolean(data.hasMore && newItems.length > 0));
+
+        setCursor(nextCur);
+        setHasMore(more);
         inFlightCursorRef.current = null;
+        setIsTabTransitioning(false);
+
+        // Ensure container scroll position starts cleanly at 0 for fresh category
+        if (!append && containerRef.current) {
+          requestAnimationFrame(() => {
+            if (containerRef.current) {
+              containerRef.current.scrollTop = 0;
+            }
+          });
+        }
       } catch (err: any) {
+        if (err.name === "AbortError") {
+          // Request was cancelled cleanly due to another tab click
+          return;
+        }
         console.error("[GhubaFeed] Feed fetch error:", err);
         inFlightCursorRef.current = null;
+        setIsTabTransitioning(false);
         toast.error("Could not load marketplace feed");
       }
     },
@@ -399,6 +454,9 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
       if (scrollRafRef.current) {
         cancelAnimationFrame(scrollRafRef.current);
       }
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
     };
   }, []);
 
@@ -500,15 +558,48 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
 
   const handleTypeSelect = useCallback(
     (type: FeedListingType | null) => {
+      if (type === selectedType) return;
+
+      // Cancel any active network request from previous tab
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+        abortControllerRef.current = null;
+      }
+
       setSelectedType(type);
       activeIndexRef.current = 0;
       setActiveIndex(0);
+
+      // Immediately reset scroll position to top
+      if (containerRef.current) {
+        containerRef.current.scrollTop = 0;
+      }
+
       try {
         sessionStorage.removeItem(SESSION_STORAGE_KEY);
       } catch {}
-      fetchFeed(type);
+
+      const cacheKey = type || "ALL";
+      const cached = tabCacheRef.current.get(cacheKey);
+
+      if (cached && cached.items.length > 0) {
+        // Instant 0ms tab switch from in-memory cache without blanking or refetching
+        setItems(cached.items);
+        setCursor(cached.cursor);
+        setHasMore(cached.hasMore);
+        setIsTabTransitioning(false);
+        requestAnimationFrame(() => {
+          if (containerRef.current) {
+            containerRef.current.scrollTop = 0;
+          }
+        });
+      } else {
+        // Cold fetch: smoothly fetch with top loading indicator while preserving layout
+        setIsTabTransitioning(true);
+        fetchFeed(type);
+      }
     },
-    [fetchFeed]
+    [selectedType, fetchFeed]
   );
 
   const handleUpdateEngagement = useCallback((listingId: string, updates: Partial<GhubaFeedItemType>) => {
@@ -569,6 +660,13 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
         isDataSaver={isDataSaver}
         onToggleDataSaver={handleToggleDataSaver}
       />
+
+      {/* Top Non-Destructive Tab Loading Progress Bar */}
+      {isTabTransitioning && (
+        <div className="absolute top-0 left-0 right-0 z-40 h-0.5 overflow-hidden bg-white/10 pointer-events-none">
+          <div className="h-full w-full bg-gradient-to-r from-amber-400 via-emerald-400 to-amber-400 animate-pulse" />
+        </div>
+      )}
 
       {/* Full-Height Vertical Paged Feed Container */}
       <div

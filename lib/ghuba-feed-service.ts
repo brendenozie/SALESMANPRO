@@ -63,6 +63,7 @@ export interface GhubaFeedItem {
     slug?: string;
     logoUrl?: string;
     isVerified: boolean;
+    phone?: string;
   };
   media: GhubaFeedMedia;
   engagement: {
@@ -270,6 +271,7 @@ const listingSelectFields = {
   bedrooms: true,
   duration: true,
   locationName: true,
+  contact: true,
   companyId: true,
   createdAt: true,
   company: {
@@ -278,6 +280,7 @@ const listingSelectFields = {
       name: true,
       slug: true,
       logoUrl: true,
+      contactPhone: true,
     },
   },
   productCategory: {
@@ -787,6 +790,7 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
         slug: raw.company?.slug || undefined,
         logoUrl: raw.company?.logoUrl || undefined,
         isVerified: true,
+        phone: raw.contact || raw.company?.contactPhone || undefined,
       },
       media,
       engagement: {
@@ -822,7 +826,7 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
         include: {
           location: { select: { name: true } },
           category: { select: { name: true } },
-          agent: { select: { id: true, name: true, image: true, email: true } },
+          agent: { select: { id: true, name: true, image: true, email: true, phone: true } },
         },
       });
 
@@ -859,6 +863,7 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
               name: sellerName,
               logoUrl: p.agent?.image || undefined,
               isVerified: true,
+              phone: p.agent?.phone || undefined,
             },
             media: resolveFeedMedia([], p.photos && p.photos.length > 0 ? p.photos : []),
             engagement: {

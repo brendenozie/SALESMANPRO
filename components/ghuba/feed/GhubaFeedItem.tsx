@@ -402,6 +402,7 @@ const GhubaFeedItemBase: React.FC<GhubaFeedItemProps> = ({
           isDataSaver={isDataSaver}
           onToggleSound={onToggleSound}
           onOpenComments={onOpenComments}
+          onOpenEnquiry={onOpenEnquiry}
           onUpdateEngagement={onUpdateEngagement}
         />
       </div>

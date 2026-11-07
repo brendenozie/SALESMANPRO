@@ -13,7 +13,7 @@ import {
   AiOutlineBook,
   AiOutlineSound,
 } from "react-icons/ai";
-import { IoVolumeMuteOutline } from "react-icons/io5";
+import { IoVolumeMuteOutline, IoLogoWhatsapp } from "react-icons/io5";
 import { HiEllipsisHorizontal, HiCheckBadge } from "react-icons/hi2";
 import { GhubaFeedItem } from "@/lib/ghuba-feed-service";
 
@@ -23,6 +23,7 @@ interface GhubaFeedActionsProps {
   isDataSaver?: boolean;
   onToggleSound: () => void;
   onOpenComments: (item: GhubaFeedItem) => void;
+  onOpenEnquiry?: (item: GhubaFeedItem) => void;
   onUpdateEngagement?: (listingId: string, updates: Partial<GhubaFeedItem>) => void;
 }
 
@@ -32,6 +33,7 @@ export const GhubaFeedActions: React.FC<GhubaFeedActionsProps> = ({
   isDataSaver = false,
   onToggleSound,
   onOpenComments,
+  onOpenEnquiry,
   onUpdateEngagement,
 }) => {
   const [liked, setLiked] = useState(item.viewerState.liked);
@@ -157,6 +159,45 @@ export const GhubaFeedActions: React.FC<GhubaFeedActionsProps> = ({
     }
   };
 
+  const handleWhatsApp = (e: React.MouseEvent) => {
+    e.stopPropagation();
+
+    // Sanitize and format phone number for WhatsApp
+    const rawPhone = item.seller?.phone || "";
+    const cleanDigits = rawPhone.replace(/\D/g, "");
+
+    let targetPhone = "";
+    if (cleanDigits.length > 0) {
+      if (cleanDigits.startsWith("0") && cleanDigits.length === 10) {
+        // Kenyan standard mobile: 07xx / 01xx -> 2547xx / 2541xx
+        targetPhone = `254${cleanDigits.slice(1)}`;
+      } else if (cleanDigits.startsWith("254") || cleanDigits.length >= 11) {
+        targetPhone = cleanDigits;
+      } else if (cleanDigits.length === 9) {
+        targetPhone = `254${cleanDigits}`;
+      } else {
+        targetPhone = cleanDigits;
+      }
+    }
+
+    const reelPath = `/ghuba/feed?item=${encodeURIComponent(item.id || item.listingId)}`;
+    const reelUrl = typeof window !== "undefined" ? `${window.location.origin}${reelPath}` : reelPath;
+    const msg = `Hi ${item.seller.name}, I found your listing "${item.title}" on Ghuba Marketplace (${reelUrl}). Is it still available?`;
+
+    if (targetPhone) {
+      const waUrl = `https://wa.me/${targetPhone}?text=${encodeURIComponent(msg)}`;
+      window.open(waUrl, "_blank", "noopener,noreferrer");
+    } else {
+      // Graceful fallback: If seller has no phone number attached, open in-app Enquiry modal
+      if (onOpenEnquiry) {
+        toast("Opening seller contact...", { icon: "💬" });
+        onOpenEnquiry(item);
+      } else {
+        toast.error("Seller direct WhatsApp is currently unavailable for this listing.");
+      }
+    }
+  };
+
   const actionButtonClass = `flex h-11 w-11 items-center justify-center rounded-full ${
     isDataSaver ? "bg-black/75" : "bg-black/50 backdrop-blur-md"
   } border border-white/15 text-white shadow-lg transition-colors hover:bg-black/70 active:scale-95`;
@@ -249,7 +290,21 @@ export const GhubaFeedActions: React.FC<GhubaFeedActionsProps> = ({
         <span className="text-[11px] font-bold drop-shadow-md tracking-wide">Share</span>
       </div>
 
-      {/* 6. Sound Toggle */}
+      {/* 6. WhatsApp Direct Seller Contact */}
+      <div className="flex flex-col items-center gap-1">
+        <button
+          type="button"
+          onClick={handleWhatsApp}
+          aria-label={`Chat with ${item.seller.name} on WhatsApp`}
+          title={`WhatsApp ${item.seller.name}`}
+          className="flex h-11 w-11 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_0_12px_rgba(37,211,102,0.6)] border border-[#25D366]/50 hover:bg-[#20ba5a] active:scale-95 transition-all"
+        >
+          <IoLogoWhatsapp className="h-6 w-6" />
+        </button>
+        <span className="text-[10px] font-bold drop-shadow-md tracking-tight text-white/95">WhatsApp</span>
+      </div>
+
+      {/* 7. Sound Toggle */}
       {item.media.primaryType === "VIDEO" && (
         <div className="flex flex-col items-center gap-1 mt-1">
           <button
