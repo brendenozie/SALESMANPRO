@@ -276,8 +276,15 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
           category: listing.category,
         },
         ...list.filter((i: any) => i.id !== listing.id),
-      ].slice(0, 10);
+      ].slice(0, 15);
       localStorage.setItem("ghuba:recently_viewed", JSON.stringify(updated));
+
+      // Asynchronous non-blocking cloud sync for cross-device persistence
+      fetch("/api/user/recently-viewed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ listingId: listing.id }),
+      }).catch(() => {});
     } catch {
       // Ignore storage failures
     }

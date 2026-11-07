@@ -62,6 +62,14 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
   const itemType = useMemo(() => resolveProductType(product), [product]);
   const displayTitle = itemType === "AUTO" && product.make ? `${product.make} ${product.model}` : product.name || product.title;
 
+  const viewCountDisplay = useMemo(() => {
+    const rawViews = product.views ?? product.viewsCount ?? product.viewCount ?? product.uniqueViews;
+    if (typeof rawViews !== "number" || rawViews <= 0) return null;
+    if (rawViews >= 1_000_000) return `${(rawViews / 1_000_000).toFixed(1)}M`;
+    if (rawViews >= 1_000) return `${(rawViews / 1_000).toFixed(1)}k`;
+    return `${rawViews}`;
+  }, [product.views, product.viewsCount, product.viewCount, product.uniqueViews]);
+
   const handleToggleSave = async (e: React.MouseEvent) => {
     e.stopPropagation();
     const nextSaved = !isSaved;
@@ -384,6 +392,16 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
                     {(product.finalPrice || product.sellingPrice || 0).toLocaleString()}
                   </span>
                 </div>
+
+                {viewCountDisplay && (
+                  <div
+                    className="flex items-center gap-1 text-[10px] sm:text-[11px] font-bold text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800/80 px-2 py-0.5 rounded-full border border-zinc-200/60 dark:border-zinc-700/60 shrink-0"
+                    title={`${viewCountDisplay} views`}
+                  >
+                    <span className="text-[11px]">👁️</span>
+                    <span>{viewCountDisplay}</span>
+                  </div>
+                )}
               </div>
 
               {/* Action Buttons Grid - Optimized for Mobile & Desktop Screen Fits */}

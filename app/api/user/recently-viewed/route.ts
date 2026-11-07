@@ -1,0 +1,164 @@
+/**
+ * app/api/user/recently-viewed/route.ts
+ *
+ * Lightweight, authenticated cross-device synchronization endpoint for Recently Viewed items.
+ * GET    - Retrieves user's recently viewed listings across devices.
+ * POST   - Records an item view for cross-device persistence.
+ * DELETE - Clears recently viewed history for the authenticated user.
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+import { getAuthSession } from "@/lib/auth";
+import prisma from "@/server/db/prismadb";
+import { extractListingId } from "@/lib/ghuba-slug";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+  try {
+    const session = await getAuthSession();
+    const userId = (session?.user as any)?.id;
+
+    if (!userId) {
+      return NextResponse.json({ items: [] }, { status: 200 });
+    }
+
+    // Query latest 20 view activities for user
+    const recentActivities = await prisma.userActivity.findMany({
+      where: {
+        userId,
+        activityType: "PRODUCT_VIEW",
+        marketplaceListingId: { not: null },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+      select: {
+        marketplaceListingId: true,
+        createdAt: true,
+        marketplaceListings: {
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            sellingPrice: true,
+            finalPrice: true,
+            discount: true,
+            images: true,
+            category: true,
+            subCategoryName: true,
+            brand: true,
+            make: true,
+            model: true,
+            bedrooms: true,
+            duration: true,
+            locationName: true,
+            companyId: true,
+            status: true,
+            isAvailable: true,
+            company: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                logoUrl: true,
+                contactPhone: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    const seenIds = new Set<string>();
+    const items: any[] = [];
+
+    for (const act of recentActivities) {
+      const listing = act.marketplaceListings;
+      if (!listing || !listing.id || seenIds.has(listing.id)) continue;
+      if (listing.status !== "ACTIVE" || listing.isAvailable === false) continue;
+
+      seenIds.add(listing.id);
+      items.push({
+        ...listing,
+        id: listing.id,
+        title: listing.name,
+        name: listing.name,
+        finalPrice: listing.finalPrice || listing.sellingPrice || 0,
+        sellingPrice: listing.sellingPrice || 0,
+        images: Array.isArray(listing.images) ? listing.images : [],
+        viewedAt: act.createdAt,
+      });
+
+      if (items.length >= 15) break;
+    }
+
+    return NextResponse.json({ items }, { status: 200 });
+  } catch (err: any) {
+    console.error("[RECENTLY_VIEWED_GET_ERROR]", err);
+    return NextResponse.json({ error: "Failed to fetch recently viewed", items: [] }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const session = await getAuthSession();
+    const userId = (session?.user as any)?.id;
+
+    if (!userId) {
+      // Unauthenticated client views are maintained in localStorage
+      return NextResponse.json({ success: true, persistedLocally: true }, { status: 200 });
+    }
+
+    const body = await request.json();
+    const rawListingId = body?.listingId;
+    if (!rawListingId || typeof rawListingId !== "string") {
+      return NextResponse.json({ error: "listingId is required" }, { status: 400 });
+    }
+
+    const resolvedId = extractListingId(rawListingId);
+    if (!resolvedId || !/^[0-9a-fA-F]{24}$/.test(resolvedId)) {
+      return NextResponse.json({ error: "Invalid listingId" }, { status: 400 });
+    }
+
+    // Record view asynchronously in UserActivity
+    await prisma.userActivity.create({
+      data: {
+        userId,
+        activityType: "PRODUCT_VIEW",
+        marketplaceListingId: resolvedId,
+        details: {
+          clientTimestamp: Date.now(),
+        },
+      },
+    });
+
+    return NextResponse.json({ success: true }, { status: 201 });
+  } catch (err: any) {
+    console.warn("[RECENTLY_VIEWED_POST_ERROR]", err?.message);
+    return NextResponse.json({ success: false, error: "Failed to persist view" }, { status: 500 });
+  }
+}
+
+export async function DELETE() {
+  try {
+    const session = await getAuthSession();
+    const userId = (session?.user as any)?.id;
+
+    if (!userId) {
+      return NextResponse.json({ success: true }, { status: 200 });
+    }
+
+    await prisma.userActivity.deleteMany({
+      where: {
+        userId,
+        activityType: "PRODUCT_VIEW",
+      },
+    });
+
+    return NextResponse.json({ success: true }, { status: 200 });
+  } catch (err: any) {
+    console.error("[RECENTLY_VIEWED_DELETE_ERROR]", err);
+    return NextResponse.json({ error: "Failed to clear history" }, { status: 500 });
+  }
+}
+

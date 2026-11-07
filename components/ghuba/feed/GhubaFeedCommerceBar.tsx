@@ -120,6 +120,18 @@ export const GhubaFeedCommerceBar: React.FC<GhubaFeedCommerceBarProps> = ({
           {item.location && (
             <span className="text-[11px] text-white/60">📍 {item.location}</span>
           )}
+
+          {typeof item.engagement?.viewsCount === "number" && item.engagement.viewsCount > 0 && (
+            <span className="rounded-full bg-black/40 border border-white/10 px-2 py-0.5 text-[11px] font-medium text-white/80 backdrop-blur-sm flex items-center gap-1">
+              <span>👁️</span>
+              <span>
+                {item.engagement.viewsCount >= 1000
+                  ? `${(item.engagement.viewsCount / 1000).toFixed(1)}k`
+                  : item.engagement.viewsCount}{" "}
+                views
+              </span>
+            </span>
+          )}
         </div>
 
         {/* 2. Listing Title */}

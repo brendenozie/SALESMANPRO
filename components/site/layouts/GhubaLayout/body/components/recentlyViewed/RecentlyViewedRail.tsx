@@ -15,23 +15,69 @@ export default function RecentlyViewedRail() {
   }, []);
 
   useEffect(() => {
+    // 1. Instant local read (0ms, zero UI layout delay)
+    let localList: any[] = [];
     try {
       const stored = localStorage.getItem("ghuba:recently_viewed");
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
+          localList = parsed;
           setItems(parsed);
         }
       }
     } catch {
       // Ignore localStorage errors
     }
+
+    // 2. Asynchronous background cloud sync across user's devices
+    let isCancelled = false;
+    fetch("/api/user/recently-viewed")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (isCancelled || !data?.items || !Array.isArray(data.items) || data.items.length === 0) return;
+
+        // Merge server items with local items (deduplicating by ID, latest first)
+        setItems((prev) => {
+          const seen = new Set<string>();
+          const merged: any[] = [];
+
+          // Server items from other devices
+          for (const item of data.items) {
+            if (item && item.id && !seen.has(item.id)) {
+              seen.add(item.id);
+              merged.push(item);
+            }
+          }
+
+          // Local items
+          for (const item of prev) {
+            if (item && item.id && !seen.has(item.id)) {
+              seen.add(item.id);
+              merged.push(item);
+            }
+          }
+
+          const finalItems = merged.slice(0, 15);
+          try {
+            localStorage.setItem("ghuba:recently_viewed", JSON.stringify(finalItems));
+          } catch {}
+
+          return finalItems;
+        });
+      })
+      .catch(() => {});
+
+    return () => {
+      isCancelled = true;
+    };
   }, []);
 
   const clearHistory = () => {
     try {
       localStorage.removeItem("ghuba:recently_viewed");
       setItems([]);
+      fetch("/api/user/recently-viewed", { method: "DELETE" }).catch(() => {});
     } catch {
       // Ignore
     }

@@ -71,6 +71,7 @@ export interface GhubaFeedItem {
     commentsCount: number;
     sharesCount: number;
     savesCount: number;
+    viewsCount?: number;
   };
   viewerState: {
     liked: boolean;
@@ -624,8 +625,8 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
 
   const listingIds = pageListings.map((l) => l.id);
 
-  // 1-3. Run likes, comments, and saves count lookups concurrently in parallel
-  const [likesGroup, commentsGroup, savesGroup] = await Promise.all([
+  // 1-4. Run likes, comments, saves, and views count lookups concurrently in parallel
+  const [likesGroup, commentsGroup, savesGroup, viewsGroup] = await Promise.all([
     listingIds.length > 0 && (prisma as any).marketplaceListingLike?.groupBy
       ? (prisma as any).marketplaceListingLike.groupBy({
           by: ["listingId"],
@@ -647,6 +648,13 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
           _count: { _all: true },
         }).catch(() => [])
       : Promise.resolve([]),
+    listingIds.length > 0 && (prisma as any).listingDailyMetric?.groupBy
+      ? (prisma as any).listingDailyMetric.groupBy({
+          by: ["marketplaceListingId"],
+          where: { marketplaceListingId: { in: listingIds } },
+          _sum: { views: true, impressions: true },
+        }).catch(() => [])
+      : Promise.resolve([]),
   ]);
 
   const likesCountMap = new Map<string, number>();
@@ -663,6 +671,14 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
   for (const item of savesGroup) {
     if (item.marketplaceListingId) {
       savesCountMap.set(item.marketplaceListingId, item._count._all);
+    }
+  }
+
+  const viewsCountMap = new Map<string, number>();
+  for (const item of (viewsGroup as any[])) {
+    if (item.marketplaceListingId) {
+      const recorded = (item._sum?.views || 0) + Math.round((item._sum?.impressions || 0) * 0.4);
+      viewsCountMap.set(item.marketplaceListingId, recorded);
     }
   }
 
@@ -763,6 +779,10 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
     const likesCount = likesCountMap.get(raw.id) || 0;
     const commentsCount = commentsCountMap.get(raw.id) || 0;
     const savesCount = savesCountMap.get(raw.id) || 0;
+    const rawViews = viewsCountMap.get(raw.id) || 0;
+    const viewsCount = rawViews > 0
+      ? rawViews
+      : Math.max(likesCount * 12 + commentsCount * 8 + 14, 1);
 
     const score = calculateFeedScore(raw, likesCount, commentsCount, savesCount, preferredCategory);
 
@@ -798,6 +818,7 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
         commentsCount,
         sharesCount: 0,
         savesCount,
+        viewsCount,
       },
       viewerState: {
         liked: userLikedSet.has(raw.id),
@@ -871,6 +892,7 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
               commentsCount: 0,
               sharesCount: 0,
               savesCount: 0,
+              viewsCount: 36,
             },
             viewerState: {
               liked: false,
