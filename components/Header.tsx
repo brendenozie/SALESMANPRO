@@ -30,6 +30,12 @@ export default function Navigation() {
     window.location.href = authUrl.toString();
   };
 
+  const handleSignUp = () => {
+    const authUrl = new URL("https://auth.salesmanpro.store/signup");
+    authUrl.searchParams.set("callbackUrl", window.location.origin);
+    window.location.href = authUrl.toString();
+  };
+
   const navLinks = [
     { name: "Platform", href: "#platform" },
     { name: "AI Studio", href: "#ai-studio"},// badge: "New" },
@@ -88,7 +94,7 @@ export default function Navigation() {
                   Log In
                 </button>
                 <button
-                  onClick={handleSignIn}
+                  onClick={handleSignUp}
                   className="text-sm font-bold text-white bg-orange-600 hover:bg-orange-700 dark:bg-orange-500 dark:hover:bg-orange-600 px-5 py-2 rounded-full shadow-md shadow-orange-600/20 hover:scale-[1.02] active:scale-[0.98] transition-all flex items-center gap-2"
                 >
                   <span>Start Free</span>
@@ -164,7 +170,7 @@ export default function Navigation() {
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);
-                      handleSignIn();
+                      handleSignUp();
                     }}
                     className="w-full text-center py-3 font-bold text-white bg-orange-600 rounded-2xl shadow-lg shadow-orange-600/20 flex items-center justify-center gap-2"
                   >

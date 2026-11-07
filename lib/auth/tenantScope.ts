@@ -124,8 +124,8 @@ export async function resolveAuthorizedCompany(
       if (!company) {
         return {
           authorized: false,
-          error: "Company tenant not found",
-          status: 404,
+          error: isObjId ? "Company tenant not found" : "Invalid company identifier or format",
+          status: isObjId ? 404 : 400,
         };
       }
 

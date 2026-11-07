@@ -13,12 +13,40 @@ import {
 import MainLayout from '@/components/MainLayout';
 
 const ContactUs = () => {
+  const [formData, setFormData] = useState({
+    name: "",
+    email: "",
+    inquiryType: "General Inquiry",
+    message: "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
-    // Add your logic here
+    setLoading(true);
+    setError(null);
+
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to send message. Please try again.");
+      }
+
+      setSubmitted(true);
+      setFormData({ name: "", email: "", inquiryType: "General Inquiry", message: "" });
+    } catch (err: any) {
+      setError(err.message || "An unexpected error occurred. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (    
@@ -54,21 +82,34 @@ const ContactUs = () => {
                   >
                     {!submitted ? (
                       <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
+                        {error && (
+                          <div className="p-4 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-sm font-semibold rounded-2xl">
+                            {error}
+                          </div>
+                        )}
                         <div className="grid md:grid-cols-2 gap-6">
                           <div className="space-y-2">
-                            <label className="text-sm font-bold text-slate-700 dark:text-slate-300 ml-1">Full Name</label>
+                            <label htmlFor="contact-name" className="text-sm font-bold text-slate-700 dark:text-slate-300 ml-1">Full Name</label>
                             <input 
+                              id="contact-name"
+                              name="name"
                               required
                               type="text" 
+                              value={formData.name}
+                              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                               placeholder="Jane Doe" 
                               className="w-full px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 ring-orange-500/50 focus:border-orange-500 transition-all dark:text-white"
                             />
                           </div>
                           <div className="space-y-2">
-                            <label className="text-sm font-bold text-slate-700 dark:text-slate-300 ml-1">Work Email</label>
+                            <label htmlFor="contact-email" className="text-sm font-bold text-slate-700 dark:text-slate-300 ml-1">Work Email</label>
                             <input 
+                              id="contact-email"
+                              name="email"
                               required
                               type="email" 
+                              value={formData.email}
+                              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                               placeholder="jane@company.com" 
                               className="w-full px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 ring-orange-500/50 focus:border-orange-500 transition-all dark:text-white"
                             />
@@ -76,8 +117,14 @@ const ContactUs = () => {
                         </div>
 
                         <div className="space-y-2">
-                          <label className="text-sm font-bold text-slate-700 dark:text-slate-300 ml-1">Inquiry Type</label>
-                          <select className="w-full px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 ring-orange-500/50 transition-all dark:text-white appearance-none">
+                          <label htmlFor="contact-inquiry-type" className="text-sm font-bold text-slate-700 dark:text-slate-300 ml-1">Inquiry Type</label>
+                          <select 
+                            id="contact-inquiry-type"
+                            name="inquiryType"
+                            value={formData.inquiryType}
+                            onChange={(e) => setFormData({ ...formData, inquiryType: e.target.value })}
+                            className="w-full px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 ring-orange-500/50 transition-all dark:text-white appearance-none"
+                          >
                             <option>General Inquiry</option>
                             <option>Technical Support</option>
                             <option>Partnership & Sales</option>
@@ -86,10 +133,14 @@ const ContactUs = () => {
                         </div>
 
                         <div className="space-y-2">
-                          <label className="text-sm font-bold text-slate-700 dark:text-slate-300 ml-1">Message</label>
+                          <label htmlFor="contact-message" className="text-sm font-bold text-slate-700 dark:text-slate-300 ml-1">Message</label>
                           <textarea 
+                            id="contact-message"
+                            name="message"
                             required
                             rows={5} 
+                            value={formData.message}
+                            onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                             placeholder="Tell us about your project..." 
                             className="w-full px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-100 dark:border-slate-700 rounded-2xl outline-none focus:ring-2 ring-orange-500/50 focus:border-orange-500 transition-all dark:text-white resize-none"
                           />
@@ -97,9 +148,10 @@ const ContactUs = () => {
 
                         <button 
                           type="submit"
-                          className="group w-full py-5 bg-slate-900 dark:bg-white dark:text-slate-900 text-white font-black rounded-2xl shadow-xl hover:bg-orange-600 dark:hover:bg-orange-600 dark:hover:text-white transition-all flex items-center justify-center gap-3"
+                          disabled={loading}
+                          className="group w-full py-5 bg-slate-900 dark:bg-white dark:text-slate-900 text-white font-black rounded-2xl shadow-xl hover:bg-orange-600 dark:hover:bg-orange-600 dark:hover:text-white transition-all flex items-center justify-center gap-3 disabled:opacity-50"
                         >
-                          Send Message
+                          {loading ? "Sending..." : "Send Message"}
                           <PaperAirplaneIcon className="w-5 h-5 group-hover:translate-x-1 group-hover:-translate-y-1 transition-transform" />
                         </button>
                       </form>

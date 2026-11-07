@@ -362,7 +362,12 @@ export default function GhubaCheckoutClient() {
           paymentStatus: isPaid ? "PAID" : formData.paymentMethod === "cod" ? "PENDING_CASH" : "PENDING",
           paymentOption: formData.paymentMethod,
           isPaid: isPaid,
-          trackingUrl: typeof window !== "undefined" ? `${window.location.origin}/ghuba/orderTracking?orderId=${resolvedTracking}` : undefined,
+          trackingUrl:
+            typeof window !== "undefined"
+              ? window.location.host.includes("ghuba")
+                ? `${window.location.origin}/ghuba/orderTracking?orderId=${resolvedTracking}`
+                : `${window.location.origin}/track?orderId=${resolvedTracking}`
+              : undefined,
         };
 
         setPlacedOrderSummary(receiptSnapshot);

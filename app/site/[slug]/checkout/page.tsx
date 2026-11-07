@@ -1,10 +1,23 @@
 import { Metadata } from "next";
 import GhubaCheckoutClient from "@/components/ghuba/checkout/GhubaCheckoutClient";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import { isGhubaMarketplace } from "@/lib/ghuba-helpers";
 
-export const metadata: Metadata = {
-  title: "Secure Checkout | Ghuba",
-  description: "Complete your order securely with flexible payment options.",
-};
+interface CheckoutPageProps {
+  params: Promise<{ slug: string }>;
+}
+
+export async function generateMetadata({ params }: CheckoutPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  const company = await findCompanyCached(slug, "lean");
+  const isGhuba = isGhubaMarketplace(slug, company);
+  const storeName = isGhuba ? "Ghuba" : (company?.name || "Store");
+
+  return {
+    title: `Secure Checkout | ${storeName}`,
+    description: `Complete your order securely with flexible payment options at ${storeName}.`,
+  };
+}
 
 export default function SiteSlugCheckoutPage() {
   return (

@@ -1,19 +1,12 @@
 import React, { PropsWithChildren } from "react";
-import Head from "next/head";
 import Header from "./Header";
 import Footer from "./Footer";
-import { Toaster } from "react-hot-toast"; // Assuming you're using react-hot-toast for notifications
+import { Toaster } from "react-hot-toast";
 import Script from "next/script";
 
 const MainLayout = (props: PropsWithChildren) => {
   return (
-    <div className="bg-gray-50 text-gray-900 flex flex-col min-h-screen">
-      <Head>
-        <title>SalesmanPro - Your Management Solution</title>
-        <meta name="description" content="SalesmanPro is the ultimate platform for professionals to streamline their workflow, boost productivity, and close deals faster." />
-        <link rel="icon" href="/favicon.ico" />
-      </Head>
-
+    <div className="bg-gray-50 dark:bg-slate-950 text-gray-900 dark:text-slate-100 flex flex-col min-h-screen transition-colors duration-200">
       {/* Header */}
       <Header />
 
