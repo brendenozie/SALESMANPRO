@@ -48,7 +48,10 @@ export interface AIExecutionContext {
   stage?: "INTENT_CLASSIFICATION" | "TOOL_SELECTION" | "CONTENT_GENERATION" | "DATA_SYNTHESIS" | "VALIDATION_FORMAT";
   routingModeOverride?: "COST_FIRST" | "BALANCED" | "QUALITY_FIRST" | "PRIORITY_FIRST" | "PINNED" | "AUTOMATIC";
   bypassCredits?: boolean;
+  skipCreditAccounting?: boolean;
   isFirstStore?: boolean;
+  schoolRole?: "SCHOOL_ADMIN" | "TEACHER" | "FINANCE" | "STUDENT" | "PARENT" | "STAFF";
+  safetyProfile?: "BUSINESS_ERP" | "MARKETPLACE" | "SCHOOL_ADMIN" | "SCHOOL_TEACHER" | "SCHOOL_FINANCE" | "SCHOOL_STUDENT_SOCRATIC" | "SCHOOL_PARENT";
 }
 
 export interface AITextGenerationInput {

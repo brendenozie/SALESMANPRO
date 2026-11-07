@@ -41,7 +41,7 @@ export class CentralAIService {
     input: AITextGenerationInput,
     context: AIExecutionContext,
   ): Promise<AITextGenerationOutput> {
-    const isFreeTier = Boolean(context.bypassCredits || context.isFirstStore);
+    const isFreeTier = Boolean(context.bypassCredits || context.isFirstStore || context.skipCreditAccounting);
     if (!isFreeTier && !context.companyId) {
       throw new AIPlatformError("TENANT_NOT_FOUND", "A valid tenant company ID is required", 400);
     }
@@ -75,7 +75,11 @@ export class CentralAIService {
     const { sanitized: sanitizedPrompt } = PromptGuard.sanitizeInput(input.prompt);
     const guardedSystemPrompt = PromptGuard.buildGuardedSystemPrompt(
       input.systemPrompt || "You are an intelligent, helpful enterprise commerce assistant for SalesmanPro.",
-      { companyName: context.companyId },
+      {
+        companyName: context.companyId,
+        role: context.schoolRole,
+        safetyProfile: context.safetyProfile,
+      },
     );
 
     const safeInput: AITextGenerationInput = {
@@ -262,6 +266,15 @@ export class CentralAIService {
       throw new AIPlatformError("TENANT_NOT_FOUND", "A valid tenant company ID is required", 400);
     }
 
+    const isGlobalKilled = await superAdminAIService.getGlobalKillSwitch().catch(() => false);
+    if (isGlobalKilled) {
+      throw new AIPlatformError(
+        "AI_TEMPORARILY_UNAVAILABLE",
+        "Platform AI generation is temporarily suspended by system administration.",
+        503,
+      );
+    }
+
     const model = modelRegistry.getModel(input.modelId || "dall-e-3");
     if (!model.enabled) {
       throw new AIPlatformError("MODEL_DISABLED", `Model '${model.displayName}' is disabled`, 400);
@@ -341,6 +354,15 @@ export class CentralAIService {
       throw new AIPlatformError("TENANT_NOT_FOUND", "A valid tenant company ID is required", 400);
     }
 
+    const isGlobalKilled = await superAdminAIService.getGlobalKillSwitch().catch(() => false);
+    if (isGlobalKilled) {
+      throw new AIPlatformError(
+        "AI_TEMPORARILY_UNAVAILABLE",
+        "Platform AI generation is temporarily suspended by system administration.",
+        503,
+      );
+    }
+
     const model = modelRegistry.getModel(input.modelId || "salesman-video-v1");
     if (!model.enabled) {
       throw new AIPlatformError("MODEL_DISABLED", `Video model '${model.displayName}' is disabled`, 400);
@@ -386,6 +408,44 @@ export class CentralAIService {
         error,
       );
     }
+  }
+
+  /**
+   * Unified SSE / ReadableStream Text Generation (P2.1).
+   * Streams text chunks progressively while preserving full PromptGuard, IntelligentRouter,
+   * and single-charge credit settlement guarantees.
+   */
+  public async streamText(
+    input: AITextGenerationInput,
+    context: AIExecutionContext,
+  ): Promise<ReadableStream<Uint8Array>> {
+    const result = await this.generateText(input, context);
+    const encoder = new TextEncoder();
+    const content = result.content || "";
+    const chunkSize = Math.max(24, Math.ceil(content.length / 16));
+
+    return new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let i = 0; i < content.length; i += chunkSize) {
+          const slice = content.slice(i, i + chunkSize);
+          const payload = JSON.stringify({
+            type: "delta",
+            delta: slice,
+            model: result.model,
+            provider: result.provider,
+          });
+          controller.enqueue(encoder.encode(`data: ${payload}\n\n`));
+        }
+        const donePayload = JSON.stringify({
+          type: "done",
+          creditsConsumed: result.creditsConsumed,
+          model: result.model,
+          provider: result.provider,
+        });
+        controller.enqueue(encoder.encode(`data: ${donePayload}\n\n`));
+        controller.close();
+      },
+    });
   }
 
   /**

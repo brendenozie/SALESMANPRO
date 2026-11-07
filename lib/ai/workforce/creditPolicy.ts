@@ -80,15 +80,17 @@ export class WorkforceCreditPolicy {
   public static async settleBudget(params: {
     context: WorkforceExecutionContext;
     reservationId?: string;
+    reservedAmount?: number;
     actualCredits: number;
     description: string;
   }) {
     if (params.context.level === AgentWorkforceLevel.STORE && params.context.companyId) {
       if (params.reservationId) {
+        const reservedAmount = params.reservedAmount ?? params.context.estimatedCredits ?? 2.0;
         await creditLedger.finalizeCharge({
           companyId: params.context.companyId,
           userId: params.context.userId,
-          reservedAmount: params.actualCredits,
+          reservedAmount,
           actualAmount: params.actualCredits,
           description: params.description,
           referenceId: params.reservationId,

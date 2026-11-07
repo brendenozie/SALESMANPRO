@@ -18,6 +18,7 @@ import {
   ClassTimetableDocumentData,
   StatementDocumentData,
   CertificateDocumentData,
+  AcademicPedagogicalDocumentData,
 } from "./types";
 import {
   getDefaultTemplateId,
@@ -101,6 +102,12 @@ import {
   renderCertificateClassic,
   renderCertificateModern,
 } from "./renderers/certificateRenderers";
+import {
+  renderSchoolLessonPlan,
+  renderSchoolSchemeOfWork,
+  renderSchoolExamOrWorksheet,
+  renderSchoolOfficialLetter,
+} from "./renderers/schoolAcademicRenderers";
 
 /**
  * Applies permitted source field overrides onto mapped document data prior to PDF rendering.
@@ -454,6 +461,191 @@ export async function generateDocument(
     } else {
       doc = await renderCertificateClassic(data);
     }
+  } else if (
+    type === "LESSON_PLAN" ||
+    type === "SCHEME_OF_WORK" ||
+    type === "EXAM_PAPER" ||
+    type === "MARKING_SCHEME" ||
+    type === "WORKSHEET" ||
+    type === "OFFICIAL_LETTER"
+  ) {
+  // Load live school branding from Company
+    const companyRecord =
+      companyId && /^[0-9a-fA-F]{24}$/.test(companyId)
+        ? await prisma.company.findUnique({
+            where: { id: companyId },
+            include: { HeadTeacher: { include: { user: true }, take: 1 } },
+          })
+        : null;
+
+    const schoolBranding = {
+      name: companyRecord?.name || (sampleData as any)?.school?.name || "Premier Academy",
+      tagline: companyRecord?.slogan || (sampleData as any)?.school?.motto || "Excellence in Education",
+      motto: companyRecord?.slogan || (sampleData as any)?.school?.motto || "Excellence in Education",
+      logoUrl: companyRecord?.logoUrl || undefined,
+      address: [companyRecord?.address, companyRecord?.city, companyRecord?.country].filter(Boolean).join(", ") || "Nairobi, Kenya",
+      contactEmail: companyRecord?.contactEmail || undefined,
+      contactPhone: companyRecord?.contactPhone || undefined,
+      website: companyRecord?.website || undefined,
+      registrationNumber: undefined,
+      principalName: companyRecord?.HeadTeacher?.[0]?.user?.name || "School Principal",
+      currency: "KES",
+      primaryColor: companyRecord?.primaryColor || "#1E3A8A",
+    };
+
+    let baseAcademicData: AcademicPedagogicalDocumentData = {
+      documentType: type,
+      templateId: activeTemplateId,
+      documentNumber: `${type.slice(0, 3)}-${Date.now().toString().slice(-6)}`,
+      school: schoolBranding,
+      title: (sampleData as any)?.title || `${type.replace(/_/g, " ")} Document`,
+      issueDate: new Date().toISOString().split("T")[0],
+      ...((sampleData as any) || {}),
+      ...(sourceOverrides || {}),
+    };
+    baseAcademicData.school = { ...schoolBranding, ...((sampleData as any)?.school || {}) };
+
+    // If sourceId references a persisted database entity (Exam, CourseAssignment, Lesson, Announcement), hydrate automatically
+    if (sourceId && /^[0-9a-fA-F]{24}$/.test(sourceId) && !sampleData) {
+      if (type === "EXAM_PAPER" || type === "MARKING_SCHEME") {
+        const exam = await prisma.exam.findUnique({
+          where: { id: sourceId },
+          include: {
+            course: true,
+            academicLevel: true,
+            questions: true,
+          },
+        });
+        if (exam) {
+          baseAcademicData = {
+            ...baseAcademicData,
+            documentNumber: `EXM-${exam.id.slice(-6).toUpperCase()}`,
+            title: exam.title,
+            subject: exam.course?.title || "Subject",
+            gradeLevel: exam.academicLevel?.name || "Class",
+            term: "Current Term",
+            durationMinutes: exam.durationMinutes || 60,
+            totalMarks: exam.totalPoints || exam.questions.reduce((s, q) => s + q.points, 0),
+            instructions: [
+              "Write your Name and Admission Number clearly in the spaces provided.",
+              `Answer ALL ${exam.questions.length} questions carefully.`,
+              "Show all working clearly in the spaces provided.",
+            ],
+            questions: exam.questions.map((q, idx) => ({
+              questionNumber: idx + 1,
+              questionText: q.questionText,
+              questionType: q.questionType,
+              options: Array.isArray(q.options) ? (q.options as string[]) : [],
+              correctAnswer: q.correctAnswer,
+              markingRubric: `Award ${q.points} marks for verified working and correct response.`,
+              points: q.points,
+            })),
+          };
+        }
+      } else if (type === "WORKSHEET") {
+        const assignment = await prisma.courseAssignment.findUnique({
+          where: { id: sourceId },
+          include: {
+            course: { include: { academicLevels: { include: { academicLevel: true } } } },
+            courseAssignmentQuestions: true,
+          },
+        });
+        if (assignment) {
+          baseAcademicData = {
+            ...baseAcademicData,
+            documentNumber: `WKS-${assignment.id.slice(-6).toUpperCase()}`,
+            title: assignment.title,
+            subject: assignment.course?.title || "Subject",
+            gradeLevel: assignment.course?.academicLevels?.[0]?.academicLevel?.name || "Class",
+            totalMarks:
+              assignment.maxGrade ||
+              assignment.courseAssignmentQuestions.reduce((s, q) => s + q.points, 0),
+            instructions: [assignment.description || "Complete all practice questions below."],
+            questions: assignment.courseAssignmentQuestions.map((q, idx) => ({
+              questionNumber: idx + 1,
+              questionText: q.questionText,
+              questionType: q.questionType,
+              options: Array.isArray(q.options) ? (q.options as string[]) : [],
+              correctAnswer: q.correctAnswer || undefined,
+              points: q.points,
+            })),
+          };
+        }
+      } else if (type === "LESSON_PLAN") {
+        const lesson = await prisma.lesson.findUnique({
+          where: { id: sourceId },
+          include: {
+            module: {
+              include: {
+                course: {
+                  include: {
+                    academicLevels: { include: { academicLevel: true } },
+                    CourseEducatorAssignment: { include: { educator: { include: { user: true } } } },
+                  },
+                },
+              },
+            },
+          },
+        });
+        if (lesson) {
+          let parsedContent: any = {};
+          try {
+            parsedContent = JSON.parse(lesson.content || "{}");
+          } catch {
+            parsedContent = { introduction: lesson.content || lesson.description };
+          }
+          const eduName =
+            lesson.module?.course?.CourseEducatorAssignment?.[0]?.educator?.user?.name;
+          baseAcademicData = {
+            ...baseAcademicData,
+            documentNumber: `LP-${lesson.id.slice(-6).toUpperCase()}`,
+            title: lesson.title,
+            topic: parsedContent.topic || lesson.title,
+            subject: lesson.module?.course?.title || parsedContent.subject || "Subject",
+            gradeLevel:
+              lesson.module?.course?.academicLevels?.[0]?.academicLevel?.name ||
+              parsedContent.gradeLevel ||
+              "Class",
+            educatorName: eduName || parsedContent.educatorName || "Subject Teacher",
+            durationMinutes: lesson.duration || parsedContent.duration || 40,
+            objectives: parsedContent.objectives || [lesson.description || "Master core lesson concepts."],
+            introduction: parsedContent.introduction || lesson.description || "",
+            mainContent: parsedContent.mainContent || [],
+            materials: parsedContent.materials || [],
+            assessment: parsedContent.assessment || "",
+            homework: parsedContent.homework || "",
+            teacherNotes: parsedContent.teacherNotes || "",
+          };
+        }
+      } else if (type === "OFFICIAL_LETTER") {
+        const announcement = await prisma.announcement.findUnique({
+          where: { id: sourceId },
+        });
+        if (announcement) {
+          baseAcademicData = {
+            ...baseAcademicData,
+            documentNumber: `CIR-${announcement.id.slice(-6).toUpperCase()}`,
+            title: announcement.title,
+            recipientGroup: announcement.audience || "All Parents, Guardians & School Community",
+            salutation: "Dear Parents, Guardians, and Staff,",
+            bodyParagraphs: (announcement.content || "").split(/\n\n+/),
+          };
+        }
+      }
+    }
+
+    documentNumber = baseAcademicData.documentNumber;
+    companyName = baseAcademicData.school.name;
+
+    if (type === "LESSON_PLAN") {
+      doc = await renderSchoolLessonPlan(baseAcademicData);
+    } else if (type === "SCHEME_OF_WORK") {
+      doc = await renderSchoolSchemeOfWork(baseAcademicData);
+    } else if (type === "EXAM_PAPER" || type === "MARKING_SCHEME" || type === "WORKSHEET") {
+      doc = await renderSchoolExamOrWorksheet(baseAcademicData);
+    } else {
+      doc = await renderSchoolOfficialLetter(baseAcademicData);
+    }
   } else {
     throw new Error(`Unsupported document type: ${type}`);
   }
@@ -492,6 +684,18 @@ export async function generateDocument(
       ? "ClassTimetable"
       : type === "STATEMENT"
       ? "StatementOfAccount"
+      : type === "LESSON_PLAN"
+      ? "LessonPlan"
+      : type === "SCHEME_OF_WORK"
+      ? "SchemeOfWork"
+      : type === "EXAM_PAPER"
+      ? "ExaminationPaper"
+      : type === "MARKING_SCHEME"
+      ? "MarkingScheme"
+      : type === "WORKSHEET"
+      ? "Worksheet"
+      : type === "OFFICIAL_LETTER"
+      ? "OfficialCircular"
       : type;
 
   const cleanStoreName = (companyName || "Store")

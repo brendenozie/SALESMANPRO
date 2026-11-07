@@ -15,7 +15,15 @@ import { superAdminAIService } from "../superAdminService";
 export interface VectorSearchResult<T = any> {
   id: string;
   score: number;
-  entityType: "PRODUCT" | "BRAND_GUIDELINE" | "STORE_POLICY" | "FAQ";
+  entityType:
+    | "PRODUCT"
+    | "BRAND_GUIDELINE"
+    | "STORE_POLICY"
+    | "FAQ"
+    | "CURRICULUM_RESOURCE"
+    | "SCHEME_OF_WORK"
+    | "SCHOOL_POLICY"
+    | "LESSON_MATERIAL";
   title: string;
   content: string;
   metadata: T;
@@ -197,8 +205,12 @@ export class VectorStoreService {
       const scoredResults: VectorSearchResult[] = [];
 
       for (const item of candidates) {
-        const itemText = `${item.name} ${item.description || ""} ${item.category || ""} ${(item.tags || []).join(" ")}`.toLowerCase();
-        const itemVector = await this.generateEmbedding(itemText);
+        const itemText = `${item.name} ${item.description || ""} ${item.category || ""} ${(item.tags || []).join(" ")}`
+          .trim()
+          .toLowerCase();
+        // Avoid N+1 external HTTP embedding calls in read loops: use cached embedding or fast deterministic vector
+        const itemVector =
+          embeddingCache.get(itemText) || this.computeDeterministicVector(itemText, 768);
         const vectorScore = Math.max(0, this.cosineSimilarity(queryVector, itemVector));
 
         let tokenMatches = 0;
@@ -284,6 +296,110 @@ export class VectorStoreService {
       results.sort((a, b) => b.score - a.score);
       return results.slice(0, limit);
     } catch (err) {
+      return [];
+    }
+  }
+
+  /**
+   * Semantic Vector & Lexical Search across School Curriculum Resources, Courses, and Lessons (P1.3).
+   * Eliminates N+1 HTTP embedding loops by using cached embeddings or fast deterministic vectors.
+   */
+  public async searchSchoolKnowledge(filter: {
+    companyId: string;
+    query: string;
+    subject?: string;
+    gradeLevel?: string;
+    limit?: number;
+  }): Promise<VectorSearchResult[]> {
+    const limit = filter.limit || 6;
+    const queryVector = await this.generateEmbedding(filter.query);
+    const queryTokens = filter.query.toLowerCase().split(/\s+/).filter(Boolean);
+
+    try {
+      const [courses, tasks] = await Promise.all([
+        prisma.course.findMany({
+          where: {
+            companyId: filter.companyId,
+            ...(filter.subject ? { name: { contains: filter.subject, mode: "insensitive" } } : {}),
+          },
+          include: {
+            lessons: { take: 10 },
+          },
+          take: 30,
+        }),
+        prisma.schoolTask.findMany({
+          where: {
+            companyId: filter.companyId,
+            ...(filter.gradeLevel ? { gradeLevel: { contains: filter.gradeLevel, mode: "insensitive" } } : {}),
+          },
+          take: 30,
+        }),
+      ]);
+
+      const results: VectorSearchResult[] = [];
+
+      for (const course of courses) {
+        const text = `${course.name} ${course.description || ""} ${course.gradeLevel || ""}`.trim().toLowerCase();
+        const vec = embeddingCache.get(text) || this.computeDeterministicVector(text, 768);
+        const vectorScore = Math.max(0, this.cosineSimilarity(queryVector, vec));
+        let tokenMatches = 0;
+        for (const token of queryTokens) {
+          if (text.includes(token)) tokenMatches++;
+        }
+        const lexicalScore = queryTokens.length > 0 ? tokenMatches / queryTokens.length : 0;
+        results.push({
+          id: course.id,
+          score: Math.round((vectorScore * 0.6 + lexicalScore * 0.4) * 1000) / 1000,
+          entityType: "CURRICULUM_RESOURCE",
+          title: course.name,
+          content: `${course.name} (${course.gradeLevel || "General"}): ${course.description || ""}`,
+          metadata: { gradeLevel: course.gradeLevel, code: course.code },
+        });
+
+        for (const lesson of course.lessons || []) {
+          const lText = `${lesson.title} ${lesson.content || ""} ${course.name}`.trim().toLowerCase();
+          const lVec = embeddingCache.get(lText) || this.computeDeterministicVector(lText, 768);
+          const lVectorScore = Math.max(0, this.cosineSimilarity(queryVector, lVec));
+          let lTokenMatches = 0;
+          for (const token of queryTokens) {
+            if (lText.includes(token)) lTokenMatches++;
+          }
+          const lLexicalScore = queryTokens.length > 0 ? lTokenMatches / queryTokens.length : 0;
+          results.push({
+            id: lesson.id,
+            score: Math.round((lVectorScore * 0.6 + lLexicalScore * 0.4) * 1000) / 1000,
+            entityType: "LESSON_MATERIAL",
+            title: lesson.title,
+            content: `${course.name} — ${lesson.title}: ${(lesson.content || "").slice(0, 300)}`,
+            metadata: { courseId: course.id, courseName: course.name, gradeLevel: course.gradeLevel },
+          });
+        }
+      }
+
+      for (const task of tasks) {
+        const tText = `${task.title} ${task.description || ""} ${task.type || ""} ${task.gradeLevel || ""}`
+          .trim()
+          .toLowerCase();
+        const tVec = embeddingCache.get(tText) || this.computeDeterministicVector(tText, 768);
+        const tVectorScore = Math.max(0, this.cosineSimilarity(queryVector, tVec));
+        let tTokenMatches = 0;
+        for (const token of queryTokens) {
+          if (tText.includes(token)) tTokenMatches++;
+        }
+        const tLexicalScore = queryTokens.length > 0 ? tTokenMatches / queryTokens.length : 0;
+        results.push({
+          id: task.id,
+          score: Math.round((tVectorScore * 0.6 + tLexicalScore * 0.4) * 1000) / 1000,
+          entityType: "SCHEME_OF_WORK",
+          title: task.title,
+          content: `${task.title} (${task.gradeLevel || "General"}): ${(task.description || "").slice(0, 300)}`,
+          metadata: { type: task.type, gradeLevel: task.gradeLevel },
+        });
+      }
+
+      results.sort((a, b) => b.score - a.score);
+      return results.slice(0, limit);
+    } catch {
       return [];
     }
   }

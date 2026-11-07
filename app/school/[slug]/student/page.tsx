@@ -152,7 +152,7 @@ export default async function SchoolStudentPortalPage({ params, searchParams }: 
   }
 
   // 3. Fetch comprehensive student data
-  const [attendanceRecords, grades, enrolledCourses, feeRecords] = await Promise.all([
+  const [attendanceRecords, grades, enrolledCourses, feeRecords, publishedExams] = await Promise.all([
     prisma.attendanceRecord.findMany({
       where: { studentId: student.id },
       orderBy: { date: "desc" },
@@ -161,7 +161,7 @@ export default async function SchoolStudentPortalPage({ params, searchParams }: 
     prisma.grade.findMany({
       where: { studentId: student.id },
       orderBy: { createdAt: "desc" },
-      take: 20,
+      take: 25,
       include: {
         course: { select: { title: true, code: true } },
       },
@@ -175,9 +175,23 @@ export default async function SchoolStudentPortalPage({ params, searchParams }: 
             title: true,
             code: true,
             description: true,
+            modules: {
+              orderBy: { order: "asc" },
+              include: {
+                lessons: {
+                  where: { isPublished: true },
+                  orderBy: { order: "asc" },
+                },
+              },
+            },
             assignments: {
-              take: 5,
+              take: 10,
               orderBy: { id: "desc" },
+              include: {
+                courseAssignmentQuestions: {
+                  orderBy: { order: "asc" },
+                },
+              },
             },
           },
         },
@@ -188,6 +202,17 @@ export default async function SchoolStudentPortalPage({ params, searchParams }: 
       orderBy: { id: "desc" },
       take: 1,
     }),
+    prisma.exam
+      .findMany({
+        where: { companyId: company.id, isPublished: true },
+        include: {
+          course: { select: { id: true, title: true, code: true } },
+          questions: { orderBy: { order: "asc" } },
+        },
+        orderBy: { id: "desc" },
+        take: 10,
+      })
+      .catch(() => []),
   ]);
 
   // Attendance metrics
@@ -280,7 +305,51 @@ export default async function SchoolStudentPortalPage({ params, searchParams }: 
       id: ec.course.id,
       title: ec.course.title,
       code: ec.course.code,
-      assignments: ec.course.assignments || [],
+      description: ec.course.description,
+      lessons: (ec.course.modules || []).flatMap((m: any) =>
+        (m.lessons || []).map((l: any) => ({
+          id: l.id,
+          title: l.title,
+          description: l.description,
+          duration: l.duration,
+          objectives: l.objectives || [],
+          content: l.content,
+          moduleTitle: m.title,
+        })),
+      ),
+      assignments: (ec.course.assignments || []).map((a: any) => ({
+        id: a.id,
+        title: a.title,
+        description: a.description,
+        dueDate: a.dueDate,
+        totalPoints: a.totalPoints,
+        questions: (a.courseAssignmentQuestions || []).map((q: any) => ({
+          id: q.id,
+          questionText: q.questionText,
+          questionType: q.questionType,
+          options: q.options || [],
+          correctAnswer: q.correctAnswer,
+          points: q.points || 1,
+        })),
+      })),
+    })),
+    exams: (publishedExams || []).map((ex: any) => ({
+      id: ex.id,
+      title: ex.title,
+      description: ex.description,
+      durationMinutes: ex.durationMinutes,
+      totalMarks: ex.totalMarks,
+      courseId: ex.courseId,
+      courseTitle: ex.course?.title || "General Assessment",
+      courseCode: ex.course?.code || "EXAM",
+      questions: (ex.questions || []).map((q: any) => ({
+        id: q.id,
+        questionText: q.questionText,
+        questionType: q.questionType,
+        options: q.options || [],
+        correctAnswer: q.correctAnswer,
+        points: q.points || 1,
+      })),
     })),
   };
 

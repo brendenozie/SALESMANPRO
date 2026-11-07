@@ -18,31 +18,48 @@ import { formatResponse } from "@/lib/formatResponse";
 import { schoolAIService, GradingFeedbackInput } from "@/lib/school/schoolAIService";
 import { v4 as uuidv4 } from "uuid";
 import { enforceAiStudioAccess } from "@/lib/subscriptions/enforce-limits";
+import {
+  resolveSchoolActorContext,
+  assertSchoolRole,
+  SchoolAuthorizationError,
+} from "@/lib/school/schoolAuthContext";
 
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
     const body = await request.json();
-    const {
-      submissionText,
-      questionText,
-      maxPoints,
-      rubric,
-      subject,
-      gradeLevel,
-      companyId,
-    } = body;
+    const submissionText = body.submissionText || body.submissionContent;
+    const questionText = body.questionText || body.assignmentTitle || "Assignment Evaluation";
+    const maxPoints = body.maxPoints || body.maxScore || 100;
+    const rubric = body.rubric;
+    const subject = body.subject || body.assignmentTitle || "General Studies";
+    const gradeLevel = body.gradeLevel || "General";
+    const companyId = body.companyId || context.user?.companyId;
 
-    if (!submissionText || !questionText || !maxPoints || !subject || !companyId) {
+    if (!submissionText || !companyId) {
       return formatResponse(
         false,
         null,
-        "submissionText, questionText, maxPoints, subject, and companyId are required",
+        "submissionText (or submissionContent) and companyId are required",
         400
       );
     }
 
     const userId = context.user?.id;
     if (!userId) return formatResponse(false, null, "Authentication required", 401);
+
+    try {
+      const actor = await resolveSchoolActorContext({
+        companyId,
+        userId,
+        userEmail: context.user?.email,
+      });
+      assertSchoolRole(actor, ["SCHOOL_ADMIN", "TEACHER"], "use grading assistant");
+    } catch (err: any) {
+      if (err instanceof SchoolAuthorizationError) {
+        return formatResponse(false, null, err.message, err.statusCode);
+      }
+      throw err;
+    }
 
     const aiCheck = await enforceAiStudioAccess(companyId);
     if (!aiCheck.allowed) {
@@ -69,6 +86,7 @@ export const POST = withApiHandler(
       true,
       {
         ...draft,
+        feedback: draft,
         isDraft: true,
         warning: "This is an AI suggestion only. Teacher must review and approve before saving the grade.",
       },

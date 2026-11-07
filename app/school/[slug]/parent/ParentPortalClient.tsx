@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import TimetableScheduleView from "@/components/school/TimetableScheduleView";
 import MpesaStkPushModal from "@/components/school/MpesaStkPushModal";
+import ParentAIAssistant from "@/components/school/ai/ParentAIAssistant";
 import {
   HiAcademicCap,
   HiBanknotes,
@@ -20,6 +21,7 @@ import {
   HiPhone,
   HiEnvelope,
   HiPrinter,
+  HiSparkles,
 } from "react-icons/hi2";
 
 export interface ParentPortalData {
@@ -97,7 +99,7 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
 
   const [selectedChildIndex, setSelectedChildIndex] = useState(0);
   const [isMpesaModalOpen, setIsMpesaModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"fees" | "attendance" | "grades" | "subjects" | "timetable">("fees");
+  const [activeTab, setActiveTab] = useState<"fees" | "attendance" | "grades" | "subjects" | "timetable" | "ai-advisor">("fees");
 
   const currentChild = children[selectedChildIndex] || children[0];
   const currency = school.currency || "KES";
@@ -327,7 +329,35 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
             <HiClock className="w-4 h-4" />
             Timetable
           </button>
+          <button
+            onClick={() => setActiveTab("ai-advisor")}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
+              activeTab === "ai-advisor"
+                ? "bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-900/30"
+                : "text-emerald-300 hover:text-white"
+            }`}
+          >
+            <HiSparkles className="w-4 h-4" />
+            AI Parent Advisor
+          </button>
         </div>
+
+        {/* AI Parent Advisor Tab */}
+        {activeTab === "ai-advisor" && (
+          <ParentAIAssistant
+            slug={school.slug}
+            companyId={school.id}
+            parentId={initialData.parent.id}
+            loginCode={initialData.parent.loginCode}
+            childrenList={children.map((c) => ({
+              id: c.id,
+              firstName: c.firstName,
+              lastName: c.lastName,
+              admissionNumber: c.admissionNumber,
+              gradeLevel: c.academicLevel || c.currentClass,
+            }))}
+          />
+        )}
 
         {/* Tab 1: Fees & Direct Pay */}
         {activeTab === "fees" && (

@@ -20,7 +20,13 @@ export type DocumentType =
   | "PAYSLIP"
   | "CERTIFICATE"
   | "CLASS_BROADSHEET"
-  | "CLASS_TIMETABLE";
+  | "CLASS_TIMETABLE"
+  | "LESSON_PLAN"
+  | "SCHEME_OF_WORK"
+  | "EXAM_PAPER"
+  | "MARKING_SCHEME"
+  | "WORKSHEET"
+  | "OFFICIAL_LETTER";
 
 export type PageSize = "A4" | "LETTER" | "THERMAL_80MM" | "THERMAL_58MM";
 
@@ -466,6 +472,83 @@ export interface CertificateDocumentData {
   footerText?: string;
 }
 
+export interface AcademicPedagogicalDocumentData {
+  documentType:
+    | "LESSON_PLAN"
+    | "SCHEME_OF_WORK"
+    | "EXAM_PAPER"
+    | "MARKING_SCHEME"
+    | "WORKSHEET"
+    | "OFFICIAL_LETTER";
+  templateId: string;
+  documentNumber: string;
+  school: CompanyBranding & {
+    motto?: string;
+    principalName?: string;
+  };
+  title: string;
+  subtitle?: string;
+  subject?: string;
+  gradeLevel?: string;
+  term?: string;
+  educatorName?: string;
+  durationMinutes?: number;
+  totalMarks?: number;
+  issueDate: string;
+  // Lesson Plan fields
+  topic?: string;
+  objectives?: string[];
+  introduction?: string;
+  mainContent?: Array<{
+    section: string;
+    duration?: number;
+    content: string;
+    teacherActivity?: string;
+    studentActivity?: string;
+  }>;
+  materials?: string[];
+  assessment?: string;
+  homework?: string;
+  teacherNotes?: string;
+  // Scheme of Work fields
+  weeks?: Array<{
+    week: number;
+    strand: string;
+    subStrand: string;
+    specificLearningOutcomes: string[];
+    keyInquiryQuestions?: string[];
+    learningExperiences: string;
+    learningResources: string;
+    assessmentMethods: string;
+    remarks?: string;
+  }>;
+  // Exam / Worksheet / Marking Scheme fields
+  instructions?: string[];
+  questions?: Array<{
+    questionNumber?: number;
+    section?: string;
+    questionText: string;
+    questionType: string;
+    options?: string[];
+    correctAnswer?: string;
+    markingRubric?: string;
+    explanation?: string;
+    points: number;
+  }>;
+  // Official Letter / Circular / Report fields
+  recipientGroup?: string;
+  salutation?: string;
+  bodyParagraphs?: string[];
+  sections?: Array<{
+    heading: string;
+    body: string;
+    bullets?: string[];
+  }>;
+  signatoryName?: string;
+  signatoryTitle?: string;
+  footerText?: string;
+}
+
 export type DocumentData =
   | InvoiceDocumentData
   | QuotationDocumentData
@@ -475,7 +558,8 @@ export type DocumentData =
   | ClassBroadsheetDocumentData
   | ClassTimetableDocumentData
   | StatementDocumentData
-  | CertificateDocumentData;
+  | CertificateDocumentData
+  | AcademicPedagogicalDocumentData;
 
 export interface TemplateDefinition {
   id: string;

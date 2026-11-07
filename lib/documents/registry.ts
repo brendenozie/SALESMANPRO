@@ -444,6 +444,73 @@ export const DOCUMENT_TEMPLATES: TemplateDefinition[] = [
     colors: { primary: "#0F766E", accent: "#0EA5E9", bgPreview: "#F0FDFA" },
     features: ["Modern geometric frame", "Digital verification QR", "Recipient dossier badge", "Authorized seal"],
   },
+  // ── ACADEMIC & ADMINISTRATIVE AI DOCUMENT TEMPLATES ──
+  {
+    id: "lesson-plan-official",
+    name: "Official Pedagogical Lesson Plan",
+    documentType: "LESSON_PLAN",
+    description: "Curriculum-aligned lesson plan with timing blocks, learning outcomes, teacher/student activities, resources, and HOD sign-off.",
+    category: "School",
+    defaultPageSize: "A4",
+    badge: "Pedagogy",
+    colors: { primary: "#1E3A8A", accent: "#C5A059", bgPreview: "#EFF6FF" },
+    features: ["Timing breakdown", "Specific learning outcomes", "Differentiation notes", "HOD sign-off"],
+  },
+  {
+    id: "scheme-of-work-matrix",
+    name: "Termly Scheme of Work (Landscape)",
+    documentType: "SCHEME_OF_WORK",
+    description: "Landscape week-by-week termly scheme of work matrix with strands, sub-strands, learning experiences, resources, and assessment methods.",
+    category: "School",
+    defaultPageSize: "A4",
+    badge: "Term Matrix",
+    colors: { primary: "#1E3A8A", accent: "#059669", bgPreview: "#F0FDF4" },
+    features: ["Landscape matrix", "Strands & sub-strands", "Resources & assessments", "Term coverage"],
+  },
+  {
+    id: "exam-paper-official",
+    name: "Official Examination Question Paper",
+    documentType: "EXAM_PAPER",
+    description: "Printable examination paper with school crest, candidate name/admission box, instructions, Section A/B/C questions, and mark allocations.",
+    category: "School",
+    defaultPageSize: "A4",
+    badge: "Exam Paper",
+    colors: { primary: "#0F172A", accent: "#1E3A8A", bgPreview: "#F8FAFC" },
+    features: ["Candidate particulars box", "Section headers", "Mark allocations", "Writing lines"],
+  },
+  {
+    id: "marking-scheme-confidential",
+    name: "Confidential Teacher Marking Scheme",
+    documentType: "MARKING_SCHEME",
+    description: "Confidential marking scheme and grading rubric accompanying school examinations and assessments.",
+    category: "School",
+    defaultPageSize: "A4",
+    badge: "Confidential",
+    colors: { primary: "#166534", accent: "#15803D", bgPreview: "#F0FDF4" },
+    features: ["Verified model answers", "Point-by-point rubric", "Bloom taxonomy tags", "Total marks check"],
+  },
+  {
+    id: "worksheet-practice",
+    name: "Student Practice Worksheet & Revision Guide",
+    documentType: "WORKSHEET",
+    description: "Structured student practice worksheet and remedial exercise sheet with guided writing spaces.",
+    category: "School",
+    defaultPageSize: "A4",
+    badge: "Worksheet",
+    colors: { primary: "#4338CA", accent: "#6366F1", bgPreview: "#EEF2FF" },
+    features: ["Guided exercises", "Student header box", "Clear point values", "Printable A4"],
+  },
+  {
+    id: "official-school-letter",
+    name: "Official School Circular & Executive Report",
+    documentType: "OFFICIAL_LETTER",
+    description: "Official school letterhead circular for parent notifications, meeting agendas, admission letters, and executive management reports.",
+    category: "School",
+    defaultPageSize: "A4",
+    badge: "Official Letter",
+    colors: { primary: "#1E3A8A", accent: "#C5A059", bgPreview: "#EFF6FF" },
+    features: ["Official school crest", "Reference number", "Structured sections", "Principal signature"],
+  },
 ];
 
 export function getTemplatesForType(type: DocumentType): TemplateDefinition[] {
@@ -476,6 +543,18 @@ export function getDefaultTemplateId(type: DocumentType): string {
       return "statement-standard";
     case "CERTIFICATE":
       return "certificate-classic";
+    case "LESSON_PLAN":
+      return "lesson-plan-official";
+    case "SCHEME_OF_WORK":
+      return "scheme-of-work-matrix";
+    case "EXAM_PAPER":
+      return "exam-paper-official";
+    case "MARKING_SCHEME":
+      return "marking-scheme-confidential";
+    case "WORKSHEET":
+      return "worksheet-practice";
+    case "OFFICIAL_LETTER":
+      return "official-school-letter";
     default:
       return "invoice-classic";
   }

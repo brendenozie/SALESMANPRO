@@ -71,6 +71,37 @@ export class WorkforceToolRegistry {
       };
     }
 
+    // 2b. Role-based access check if tool defines allowedRoles (P1.1)
+    if (
+      Array.isArray(tool.allowedRoles) &&
+      tool.allowedRoles.length > 0 &&
+      context.userRole &&
+      !context.isSuperAdmin
+    ) {
+      const normalizedRole = String(context.userRole).toUpperCase();
+      if (!tool.allowedRoles.map((r) => r.toUpperCase()).includes(normalizedRole)) {
+        return {
+          success: false,
+          error: `Role '${context.userRole}' is not permitted to invoke tool '${toolName}'. Allowed roles: ${tool.allowedRoles.join(", ")}`,
+        };
+      }
+    }
+
+    // 2c. Zod runtime input schema validation if tool defines inputSchema (P1.1)
+    let validatedArgs = rawArgs || {};
+    if (tool.inputSchema && typeof tool.inputSchema.safeParse === "function") {
+      const parsed = tool.inputSchema.safeParse(validatedArgs);
+      if (!parsed.success) {
+        return {
+          success: false,
+          error: `Invalid input arguments for tool '${toolName}': ${parsed.error.issues
+            .map((i: any) => `${i.path.join(".")}: ${i.message}`)
+            .join("; ")}`,
+        };
+      }
+      validatedArgs = parsed.data;
+    }
+
     // 3. Approval gate: If tool requires approval, create an approval request
     if (tool.requiresApproval) {
       return {
@@ -80,7 +111,7 @@ export class WorkforceToolRegistry {
           actionType: tool.name,
           title: `Approval Required: ${tool.description}`,
           description: `Agent requested execution of ${tool.name}`,
-          proposedAction: rawArgs,
+          proposedAction: validatedArgs,
         },
         summaryForAgent: `Action '${toolName}' requires human authorization before executing. An approval ticket has been submitted to the inbox.`,
       };
@@ -88,7 +119,7 @@ export class WorkforceToolRegistry {
 
     // 4. Safe execution
     try {
-      return await tool.execute(rawArgs, context);
+      return await tool.execute(validatedArgs, context);
     } catch (err: any) {
       console.error(`[WORKFORCE_TOOL_ERROR: ${toolName}]`, err);
       return {

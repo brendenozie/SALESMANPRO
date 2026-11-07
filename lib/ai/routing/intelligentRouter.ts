@@ -238,6 +238,7 @@ export class IntelligentRouter {
         agentDef?.deterministicSuitable ||
         params.stage === "VALIDATION_FORMAT" ||
         params.stage === "INTENT_CLASSIFICATION" ||
+        actionId.includes("SCHOOL_") ||
         actionId.includes("PRODUCT_DESCRIPTION") ||
         actionId.includes("PRODUCT_SEO") ||
         actionId.includes("PRODUCT_ATTRIBUTES") ||
@@ -317,9 +318,9 @@ export class IntelligentRouter {
         qualityScore =
           c.qualityTier === "FLAGSHIP" ? 98 :
           c.qualityTier === "PREMIUM" ? 92 :
-          c.qualityTier === "STANDARD" ? 80 :
-          c.isDeterministic ? 85 :
-          c.qualityTier === "LOW_COST" ? 65 : 50;
+          c.qualityTier === "STANDARD" ? 84 :
+          c.isDeterministic ? (mode === "COST_FIRST" ? 85 : 68) :
+          c.qualityTier === "LOW_COST" ? 75 : 50;
 
         // Latency Score: Lower latency = higher score
         latencyScore = Math.max(10, 100 - (c.historicalLatencyMs / 50));

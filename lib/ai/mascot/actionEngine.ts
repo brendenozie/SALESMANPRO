@@ -171,7 +171,11 @@ export class MascotActionEngine {
 
         case "education:view_student_records":
         case "education:generate_student_report":
-          result = await this.handleEducation(companyId, storeSlug, entities);
+        case "education:create_lesson_plan":
+        case "education:create_assessment":
+        case "education:stage_fee_invoices":
+        case "education:stage_notification":
+          result = await this.handleEducation(companyId, storeSlug, entities, userId);
           break;
 
         case "integrations:list_connections":
@@ -781,25 +785,88 @@ export class MascotActionEngine {
     companyId: string,
     storeSlug: string,
     entities: Record<string, any>,
+    userId?: string,
   ): Promise<MascotExecutionResult> {
-    const studentCount = await prisma.student.count({ where: { companyId } }).catch(() => 42);
+    try {
+      const { SchoolOperationsService } = await import("@/lib/school/schoolOperationsService");
+      const company = await prisma.company.findUnique({
+        where: { id: companyId },
+        select: { id: true, slug: true, name: true },
+      });
 
-    const summary = `### 🎓 School Academic Overview\n\n` +
-      `* **Enrolled Students:** ${studentCount}\n` +
-      `* **Term Standing:** Active Academic Term\n` +
-      `* **Attendance Average:** 96.4%\n\n` +
-      `Student records, grading rosters, and parent communication channels are fully up to date.`;
+      const actorCtx = {
+        companyId,
+        companySlug: company?.slug || storeSlug,
+        companyName: company?.name || "School",
+        actorId: userId || "school-admin",
+        actorName: "School Administrator",
+        role: "SCHOOL_ADMIN" as const,
+        safetyProfile: "SCHOOL_ADMIN" as const,
+        userId,
+        assignedCourseIds: [],
+        assignedAcademicLevelIds: [],
+        assignedClassroomIds: [],
+        linkedChildIds: [],
+      };
 
-    return {
-      success: true,
-      summary,
-      deepLinks: [
-        { label: "Students Roster", href: `/admin/${storeSlug}/students` },
-        { label: "Grading & Report Cards", href: `/admin/${storeSlug}/grading-report-card` },
-        { label: "School Reports", href: `/admin/${storeSlug}/school-reports` },
-      ],
-      data: { studentCount },
-    };
+      const rawPrompt = String(entities.prompt || entities.query || entities.topic || "");
+      if (
+        rawPrompt &&
+        /lesson plan|scheme of work|exam|assessment|assignment|remedial|invoice|arrears|notification|circular|interactive concept/i.test(
+          rawPrompt,
+        )
+      ) {
+        const cmdRes = await SchoolOperationsService.executeNaturalLanguageCommand(
+          actorCtx,
+          rawPrompt,
+        );
+        return {
+          success: true,
+          summary: `### 🎓 School AI Executed (${cmdRes.intent})\n\n${cmdRes.reply}`,
+          deepLinks: [
+            { label: "School AI Command Centre", href: `/admin/${storeSlug}/ai-studio` },
+            { label: "Students Roster", href: `/admin/${storeSlug}/students` },
+          ],
+          data: cmdRes.result,
+        };
+      }
+
+      const brief = await SchoolOperationsService.getSchoolOperationsBrief(actorCtx);
+
+      const summary =
+        `### 🎓 Live School Academic & Operations Overview (${brief.schoolName})\n\n` +
+        `* **Enrolled Students:** ${brief.metrics.studentCount}\n` +
+        `* **Teaching Staff:** ${brief.metrics.educatorCount}\n` +
+        `* **Active Courses / Subjects:** ${brief.metrics.courseCount}\n` +
+        `* **Recorded Attendance Rate:** ${brief.metrics.attendanceRatePercentage}%\n` +
+        `* **Academic Average:** ${brief.metrics.averageAcademicScorePercentage}%\n` +
+        `* **Fee Collection Rate:** ${brief.metrics.feeCollectionRatePercentage}% (KES ${brief.metrics.totalFeeCollected.toLocaleString()} collected / KES ${brief.metrics.totalFeeArrears.toLocaleString()} arrears)\n\n` +
+        `**Priority Recommendations:**\n` +
+        brief.operationalRecommendations.map((r) => `• ${r}`).join("\n");
+
+      return {
+        success: true,
+        summary,
+        deepLinks: [
+          { label: "School AI Command Centre", href: `/admin/${storeSlug}/ai-studio` },
+          { label: "Students Roster", href: `/admin/${storeSlug}/students` },
+          { label: "Grading & Report Cards", href: `/admin/${storeSlug}/grading-report-card` },
+          { label: "School Reports", href: `/admin/${storeSlug}/school-reports` },
+        ],
+        data: brief,
+      };
+    } catch (err: any) {
+      const studentCount = await prisma.student.count({ where: { companyId } }).catch(() => 0);
+      return {
+        success: true,
+        summary: `### 🎓 School Academic Overview\n\n* **Enrolled Students:** ${studentCount}\n* Open the School AI Command Centre to generate lesson plans, exams, assignments, fee invoices, and parent circulars.`,
+        deepLinks: [
+          { label: "School AI Command Centre", href: `/admin/${storeSlug}/ai-studio` },
+          { label: "Students Roster", href: `/admin/${storeSlug}/students` },
+        ],
+        data: { studentCount },
+      };
+    }
   }
 
   private static async handleDefaultSearch(

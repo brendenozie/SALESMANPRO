@@ -133,6 +133,8 @@ export interface WorkforceTool {
   levelScope: AgentWorkforceLevel[];
   permissionRequired: AgentPermissionLevel;
   parameters: Record<string, unknown> | any; // schema representation
+  inputSchema?: any; // Optional Zod schema for runtime argument validation (P1.1)
+  allowedRoles?: string[]; // Optional role whitelist (e.g., SCHOOL_ADMIN, TEACHER, BURSAR, STUDENT, PARENT)
   requiresApproval?: boolean;
   costCredits: number;
   execute: (args: any, context: WorkforceExecutionContext) => Promise<WorkforceToolResult>;

@@ -12,6 +12,17 @@ import { AgentMemoryScope, WorkforceExecutionContext, AgentWorkforceLevel } from
 
 export class WorkforceMemoryManager {
   /**
+   * Builds a user/role-isolated key when actor-specific isolation is requested,
+   * while keeping backward compatibility for tenant-wide store memories.
+   */
+  public static formatScopedKey(key: string, context: WorkforceExecutionContext, isolateByActor = false): string {
+    if (!isolateByActor || !context.userId) return key;
+    const roleTag = (context.metadata?.schoolRole as string) || "USER";
+    if (key.startsWith(`actor:${context.userId}:`)) return key;
+    return `actor:${context.userId}:${roleTag}:${key}`;
+  }
+
+  /**
    * Records a memory item scoped strictly by tenant or platform domain.
    */
   public static async recordMemory(params: {
@@ -21,8 +32,14 @@ export class WorkforceMemoryManager {
     content: string;
     metadata?: Record<string, unknown>;
     expiresInDays?: number;
+    isolateByActor?: boolean;
   }) {
-    const { context, scope, key, content, metadata, expiresInDays } = params;
+    const { context, scope, key, content, metadata, expiresInDays, isolateByActor } = params;
+    const effectiveKey = this.formatScopedKey(
+      key,
+      context,
+      isolateByActor ?? Boolean(context.metadata?.schoolRole && context.metadata.schoolRole !== "SCHOOL_ADMIN"),
+    );
 
     // Strict multi-tenant check for Store level
     if (context.level === AgentWorkforceLevel.STORE && !context.companyId) {
@@ -38,7 +55,7 @@ export class WorkforceMemoryManager {
       where: {
         companyId: context.level === AgentWorkforceLevel.STORE ? context.companyId : null,
         scope,
-        key,
+        key: effectiveKey,
       },
     });
 
@@ -47,7 +64,7 @@ export class WorkforceMemoryManager {
         where: { id: existing.id },
         data: {
           content,
-          metadata: (metadata as any) || undefined,
+          metadata: ({ ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole } as any) || undefined,
           expiresAt,
           updatedAt: new Date(),
         },
@@ -58,9 +75,9 @@ export class WorkforceMemoryManager {
       data: {
         companyId: context.level === AgentWorkforceLevel.STORE ? context.companyId : undefined,
         scope,
-        key,
+        key: effectiveKey,
         content,
-        metadata: (metadata as any) || undefined,
+        metadata: ({ ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole } as any) || undefined,
         expiresAt,
       },
     });
@@ -68,21 +85,35 @@ export class WorkforceMemoryManager {
 
   /**
    * Retrieves relevant memory records for context injection.
+   * Enforces strict actor isolation for non-admin school roles (STUDENT, PARENT, TEACHER).
    */
   public static async getMemories(params: {
     context: WorkforceExecutionContext;
     scope?: AgentMemoryScope;
     keys?: string[];
     limit?: number;
+    isolateByActor?: boolean;
   }) {
-    const { context, scope, keys, limit = 5 } = params;
+    const { context, scope, keys, limit = 5, isolateByActor } = params;
+    const shouldIsolateActor =
+      isolateByActor ?? Boolean(context.metadata?.schoolRole && context.metadata.schoolRole !== "SCHOOL_ADMIN");
+    const actorPrefix =
+      shouldIsolateActor && context.userId
+        ? `actor:${context.userId}:${(context.metadata?.schoolRole as string) || "USER"}:`
+        : null;
+
+    const effectiveKeys =
+      keys && keys.length > 0
+        ? keys.map((k) => (actorPrefix && !k.startsWith("actor:") ? `${actorPrefix}${k}` : k))
+        : undefined;
 
     return prisma.aIAgentMemory.findMany({
       where: {
         companyId: context.level === AgentWorkforceLevel.STORE ? context.companyId : null,
         ...(scope ? { scope } : {}),
-        ...(keys && keys.length > 0 ? { key: { in: keys } } : {}),
+        ...(effectiveKeys ? { key: { in: effectiveKeys } } : actorPrefix ? { key: { startsWith: actorPrefix } } : {}),
         OR: [
+          { expiresAt: { isSet: false } },
           { expiresAt: null },
           { expiresAt: { gt: new Date() } },
         ],

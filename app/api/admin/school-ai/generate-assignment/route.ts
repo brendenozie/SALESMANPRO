@@ -11,33 +11,50 @@ import { formatResponse } from "@/lib/formatResponse";
 import { schoolAIService, AssignmentGenerationInput } from "@/lib/school/schoolAIService";
 import { v4 as uuidv4 } from "uuid";
 import { enforceAiStudioAccess } from "@/lib/subscriptions/enforce-limits";
+import {
+  resolveSchoolActorContext,
+  assertSchoolRole,
+  SchoolAuthorizationError,
+} from "@/lib/school/schoolAuthContext";
 
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
     const body = await request.json();
-    const {
-      subject,
-      topic,
-      gradeLevel,
-      questionCount,
-      questionTypes,
-      difficulty,
-      instructions,
-      rubric,
-      companyId,
-    } = body;
+    const subject = body.subject || body.courseName || "General Studies";
+    const topic = body.topic;
+    const gradeLevel = body.gradeLevel || "Grade 6";
+    const questionCount = body.questionCount || (body.totalPoints ? Math.max(3, Math.min(15, Math.round(Number(body.totalPoints) / 10))) : 5);
+    const questionTypes = body.questionTypes || (body.type === "Essay" ? ["essay"] : ["mcq", "short_answer"]);
+    const difficulty = body.difficulty || "medium";
+    const instructions = body.instructions;
+    const rubric = body.rubric;
+    const companyId = body.companyId || context.user?.companyId;
 
-    if (!subject || !topic || !gradeLevel || !questionCount || !questionTypes || !companyId) {
+    if (!subject || !topic || !companyId) {
       return formatResponse(
         false,
         null,
-        "subject, topic, gradeLevel, questionCount, questionTypes, and companyId are required",
+        "subject (or courseName), topic, and companyId are required",
         400
       );
     }
 
     const userId = context.user?.id;
     if (!userId) return formatResponse(false, null, "Authentication required", 401);
+
+    try {
+      const actor = await resolveSchoolActorContext({
+        companyId,
+        userId,
+        userEmail: context.user?.email,
+      });
+      assertSchoolRole(actor, ["SCHOOL_ADMIN", "TEACHER"], "generate assignments");
+    } catch (err: any) {
+      if (err instanceof SchoolAuthorizationError) {
+        return formatResponse(false, null, err.message, err.statusCode);
+      }
+      throw err;
+    }
 
     // --- Subscription Enforcement: AI Studio requires Ghuba Starter+ ---
     const aiCheck = await enforceAiStudioAccess(companyId);
@@ -50,7 +67,7 @@ export const POST = withApiHandler(
       gradeLevel,
       questionCount: Math.min(Number(questionCount), 30),
       questionTypes,
-      difficulty: difficulty ?? "medium",
+      difficulty: (String(difficulty).toLowerCase() as any) ?? "medium",
       instructions,
       rubric: Boolean(rubric),
     };
@@ -64,7 +81,7 @@ export const POST = withApiHandler(
 
     return formatResponse(
       true,
-      { draft, isDraft: true },
+      { draft, assignment: draft, isDraft: true },
       "Assignment draft generated. Please review before publishing to students.",
       200
     );

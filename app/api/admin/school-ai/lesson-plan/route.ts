@@ -12,6 +12,11 @@ import { formatResponse } from "@/lib/formatResponse";
 import { schoolAIService, LessonPlanInput } from "@/lib/school/schoolAIService";
 import { v4 as uuidv4 } from "uuid";
 import { enforceAiStudioAccess } from "@/lib/subscriptions/enforce-limits";
+import {
+  resolveSchoolActorContext,
+  assertSchoolRole,
+  SchoolAuthorizationError,
+} from "@/lib/school/schoolAuthContext";
 
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
@@ -39,6 +44,20 @@ export const POST = withApiHandler(
 
     const userId = context.user?.id;
     if (!userId) return formatResponse(false, null, "Authentication required", 401);
+
+    try {
+      const actor = await resolveSchoolActorContext({
+        companyId,
+        userId,
+        userEmail: context.user?.email,
+      });
+      assertSchoolRole(actor, ["SCHOOL_ADMIN", "TEACHER"], "generate lesson plans");
+    } catch (err: any) {
+      if (err instanceof SchoolAuthorizationError) {
+        return formatResponse(false, null, err.message, err.statusCode);
+      }
+      throw err;
+    }
 
     const aiCheck = await enforceAiStudioAccess(companyId);
     if (!aiCheck.allowed) {

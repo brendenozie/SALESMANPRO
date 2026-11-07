@@ -139,6 +139,18 @@ export default function AdminActivitiesClient({
   // Templates Library Modal
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
 
+  // Teacher / Headteacher AI Playgroup Studio State
+  const [showAiPlaygroupModal, setShowAiPlaygroupModal] = useState(false);
+  const [aiPlaygroupTheme, setAiPlaygroupTheme] = useState('Safari Animals, Counting & Kindness');
+  const [aiPlaygroupCategory, setAiPlaygroupCategory] = useState<
+    'weekly-pack' | 'story-time' | 'puzzle-play' | 'drawing' | 'sing-along' | 'make-friends'
+  >('weekly-pack');
+  const [aiPlaygroupAgeGroup, setAiPlaygroupAgeGroup] = useState('EARLY_YEARS');
+  const [aiPlaygroupClassId, setAiPlaygroupClassId] = useState<string>(classrooms[0]?.id || '');
+  const [isGeneratingPlaygroup, setIsGeneratingPlaygroup] = useState(false);
+  const [generatedPlaygroupResult, setGeneratedPlaygroupResult] = useState<any | null>(null);
+  const [generatingPraiseId, setGeneratingPraiseId] = useState<string | null>(null);
+
   // Assignment Modal State
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assigningActivity, setAssigningActivity] = useState<ActivityItem | null>(null);
@@ -730,6 +742,150 @@ export default function AdminActivitiesClient({
     }
   };
 
+  // AI Teacher / Headteacher Praise Generator for Pupil Submissions
+  const handleAiGeneratePraise = async (sub: any) => {
+    const studentName =
+      `${sub.student?.firstName || ''} ${sub.student?.lastName || ''}`.trim() || 'Little Explorer';
+    const activityTitle =
+      sub.activityAssignment?.activity?.title ||
+      sub.data?.promptTitle ||
+      sub.data?.puzzleTitle ||
+      'Playgroup Activity';
+    const starsEarned = sub.data?.starsEarned || 3;
+
+    setGeneratingPraiseId(sub.id);
+    try {
+      const res = await fetch('/api/school/ai/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'GENERATE_PLAYGROUP_PRAISE',
+          companyId,
+          slug: schoolSlug,
+          studentName,
+          activityTitle,
+          starsEarned,
+        }),
+      });
+      const json = await res.json();
+      if (json.success && json.result?.praiseNote) {
+        setTeacherFeedbackNotes((prev) => ({
+          ...prev,
+          [sub.id]: json.result.praiseNote,
+        }));
+        setSuccessMessage(`AI drafted praise for ${studentName}! ✨`);
+        setTimeout(() => setSuccessMessage(null), 3000);
+      }
+    } catch {
+      // Fallback
+    } finally {
+      setGeneratingPraiseId(null);
+    }
+  };
+
+  // AI Teacher / Headteacher Playgroup Activity Generator (Publish Pack or Populate Studio Form)
+  const handleAiGeneratePlaygroupSuite = async (mode: 'publish' | 'populate_studio') => {
+    if (!aiPlaygroupTheme.trim()) {
+      setError('Please enter a Playgroup theme or topic.');
+      return;
+    }
+
+    setIsGeneratingPlaygroup(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/school/ai/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'CREATE_PLAYGROUP_ACTIVITY',
+          companyId,
+          slug: schoolSlug,
+          theme: aiPlaygroupTheme.trim(),
+          activityCategory: aiPlaygroupCategory,
+          ageGroup: aiPlaygroupAgeGroup,
+          classroomId: aiPlaygroupClassId || undefined,
+          saveToDatabase: mode === 'publish',
+          assignToTarget: mode === 'publish' && Boolean(aiPlaygroupClassId),
+        }),
+      });
+      const json = await res.json();
+      if (!json.success || !json.result) {
+        setError(json.error || 'Failed to generate Playgroup activity pack.');
+        return;
+      }
+
+      const result = json.result;
+      const pack = result.generatedPack;
+      setGeneratedPlaygroupResult(result);
+
+      if (mode === 'populate_studio' && pack) {
+        const targetSlug =
+          aiPlaygroupCategory === 'weekly-pack' ? 'story-time' : aiPlaygroupCategory;
+        const matchingType = types.find((t) => t.slug === targetSlug) || types[0];
+        setFormTypeId(matchingType?.id || '');
+        setFormAgeGroup(aiPlaygroupAgeGroup);
+        setFormDuration('15');
+        setFormPoints('15');
+        setFormIsPublished(true);
+
+        if (targetSlug === 'story-time' && pack.storyTime) {
+          setFormTitle(pack.storyTime.title);
+          setFormDescription(pack.storyTime.description);
+          setFormInstructions(pack.storyTime.instructions);
+          setFormStoryPages(pack.storyTime.pages || []);
+          setFormStoryQuestion(pack.storyTime.comprehensionQuestion || '');
+          setFormStoryOptions(pack.storyTime.comprehensionOptions || []);
+          setFormStoryAnswerIndex(pack.storyTime.comprehensionAnswerIndex || 0);
+        } else if (targetSlug === 'puzzle-play' && pack.puzzlePlay) {
+          setFormTitle(pack.puzzlePlay.title);
+          setFormDescription(pack.puzzlePlay.description);
+          setFormInstructions(pack.puzzlePlay.instructions);
+          setFormMatchPairs(pack.puzzlePlay.pairs || []);
+        } else if (targetSlug === 'drawing' && pack.drawing) {
+          setFormTitle(pack.drawing.title);
+          setFormDescription(pack.drawing.description);
+          setFormInstructions(pack.drawing.instructions);
+          setFormDrawingMode(pack.drawing.mode || 'tracing');
+          setFormDrawingTemplateChar(pack.drawing.templateChar || 'A');
+          setFormDrawingPrompts(pack.drawing.prompts || []);
+        } else if (targetSlug === 'sing-along' && pack.singAlong) {
+          setFormTitle(pack.singAlong.title);
+          setFormDescription(pack.singAlong.description);
+          setFormInstructions(pack.singAlong.instructions);
+          const lines = Array.isArray(pack.singAlong.lyrics)
+            ? pack.singAlong.lyrics
+            : String(pack.singAlong.lyrics || '').split('\n');
+          setFormLyricsText(lines.join('\n'));
+          setFormTimedLyrics(lines.map((l: string, idx: number) => ({ time: idx * 4, text: l })));
+        } else if (targetSlug === 'make-friends' && pack.makeFriends) {
+          setFormTitle(pack.makeFriends.title);
+          setFormDescription(pack.makeFriends.description);
+          setFormInstructions(pack.makeFriends.instructions);
+          setFormFriendScenarioTitle(pack.makeFriends.scenarioTitle);
+          setFormFriendScenarioText(pack.makeFriends.scenarioText);
+          setFormFriendScenarioIcon(pack.makeFriends.scenarioIcon || '🤝');
+          setFormFriendOptions(pack.makeFriends.options || []);
+          setFormFriendReflection(pack.makeFriends.reflection || '');
+        }
+
+        setShowAiPlaygroupModal(false);
+        setShowModal(true);
+        setSuccessMessage(`AI populated the studio editor for "${aiPlaygroupTheme}"! Review and save below. ✨`);
+        setTimeout(() => setSuccessMessage(null), 4000);
+      } else {
+        setSuccessMessage(
+          `Generated and published ${result.savedActivitiesCount || 1} Playgroup activity module(s) + Headteacher Facilitation Guide! 🎉`
+        );
+        setTimeout(() => setSuccessMessage(null), 4500);
+        await refreshActivities();
+      }
+    } catch (err: any) {
+      setError(err.message || 'AI generation failed');
+    } finally {
+      setIsGeneratingPlaygroup(false);
+    }
+  };
+
   const getActivityPlayUrl = (act: ActivityItem) => {
     const typeSlug = act.activityType?.slug || 'drawing';
     const content = (act as any).content;
@@ -780,6 +936,16 @@ export default function AdminActivitiesClient({
             Pupil Play Hub
             <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5 opacity-60" />
           </Link>
+          <button
+            onClick={() => {
+              setGeneratedPlaygroupResult(null);
+              setShowAiPlaygroupModal(true);
+            }}
+            className="flex items-center justify-center gap-2 bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white px-4 py-2.5 rounded-xl text-sm font-black shadow-md transition active:scale-95"
+          >
+            <SparklesIcon className="h-4 w-4" />
+            AI Playgroup Generator
+          </button>
           <button
             onClick={() => setShowTemplatesModal(true)}
             className="flex items-center justify-center gap-2 bg-amber-500 hover:bg-amber-600 text-slate-950 px-4 py-2.5 rounded-xl text-sm font-black shadow-md transition active:scale-95"
@@ -1077,14 +1243,29 @@ export default function AdminActivitiesClient({
 
                     {/* Teacher Feedback / Praise Note */}
                     <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
-                        Teacher Praise & Feedback:
-                      </label>
+                      <div className="flex items-center justify-between">
+                        <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block">
+                          Teacher / Headteacher Praise & Feedback:
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => handleAiGeneratePraise(sub)}
+                          disabled={generatingPraiseId === sub.id}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-fuchsia-600 hover:text-fuchsia-700 dark:text-fuchsia-400"
+                        >
+                          <SparklesIcon className="h-3.5 w-3.5" />
+                          {generatingPraiseId === sub.id ? 'Drafting...' : 'AI Praise ✨'}
+                        </button>
+                      </div>
                       <div className="flex items-center gap-2">
                         <input
                           type="text"
                           placeholder="e.g. Wonderful creative colors, well done!"
-                          defaultValue={sub.teacherNote || ''}
+                          value={
+                            teacherFeedbackNotes[sub.id] !== undefined
+                              ? teacherFeedbackNotes[sub.id]
+                              : sub.teacherNote || ''
+                          }
                           onChange={(e) =>
                             setTeacherFeedbackNotes((prev) => ({ ...prev, [sub.id]: e.target.value }))
                           }
@@ -1104,6 +1285,228 @@ export default function AdminActivitiesClient({
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* MODAL 1B: AI PLAYGROUP & EARLY LEARNING GENERATOR (TEACHER & HEADTEACHER) */}
+      {showAiPlaygroupModal && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 w-full max-w-4xl shadow-2xl border border-slate-200 dark:border-slate-800 max-h-[92vh] overflow-y-auto space-y-6">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4">
+              <div>
+                <span className="inline-block px-3 py-0.5 rounded-full bg-fuchsia-100 dark:bg-fuchsia-950 text-fuchsia-700 dark:text-fuchsia-300 text-[10px] font-black uppercase tracking-wider mb-1">
+                  Teacher & Headteacher Early Years AI
+                </span>
+                <h2 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
+                  <SparklesIcon className="h-6 w-6 text-fuchsia-600" />
+                  AI Playgroup & Early Learning Activity Studio
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Generate single interactive Playgroup activities or a complete 5-Activity Weekly Curriculum Pack with a Teacher & Headteacher Circle-Time Facilitation Guide.
+                </p>
+              </div>
+              <button
+                onClick={() => setShowAiPlaygroupModal(false)}
+                className="text-slate-400 hover:text-slate-600 text-xl font-bold"
+              >
+                ✕
+              </button>
+            </div>
+
+            {/* Theme Presets */}
+            <div className="space-y-2">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+                Weekly Theme or Playgroup Topic *
+              </label>
+              <input
+                type="text"
+                value={aiPlaygroupTheme}
+                onChange={(e) => setAiPlaygroupTheme(e.target.value)}
+                placeholder="e.g. Safari Animals & Counting, Sharing Toys & Kindness, Rainbow Colors..."
+                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-bold text-slate-900 dark:text-white"
+              />
+              <div className="flex flex-wrap gap-2 pt-1">
+                {[
+                  'Safari Animals & Counting 🦁',
+                  'Sharing Toys & Kindness 🤝',
+                  'Rainbow Colors & Shapes 🌈',
+                  'Healthy Fruits & Handwashing 🍎',
+                  'Sounds, Vowels & Rhymes 🎵',
+                ].map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setAiPlaygroupTheme(preset)}
+                    className="px-3 py-1 rounded-full bg-slate-100 hover:bg-indigo-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-bold transition border border-slate-200 dark:border-slate-700"
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Generation Scope / Activity Type
+                </label>
+                <select
+                  value={aiPlaygroupCategory}
+                  onChange={(e: any) => setAiPlaygroupCategory(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  <option value="weekly-pack">👑 Full Weekly Pack (All 5 Playgroup Activities)</option>
+                  <option value="story-time">📚 Story Time Read-Along & Quiz</option>
+                  <option value="puzzle-play">🧩 Word-to-Picture Matching Puzzle</option>
+                  <option value="drawing">🖍️ Creative Drawing & Letter Tracing</option>
+                  <option value="sing-along">🎵 Sing-Along Classroom Rhyme</option>
+                  <option value="make-friends">🤝 Make Friends & Kindness Scenario</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Target Age Group / Level
+                </label>
+                <select
+                  value={aiPlaygroupAgeGroup}
+                  onChange={(e) => setAiPlaygroupAgeGroup(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  <option value="EARLY_YEARS">Playgroup & Nursery (Ages 3-5)</option>
+                  <option value="PRE_PRIMARY_1">Pre-Primary 1 (PP1 / Ages 4-6)</option>
+                  <option value="PRE_PRIMARY_2">Pre-Primary 2 (PP2 / Ages 5-7)</option>
+                  <option value="LOWER_PRIMARY">Lower Primary (Grade 1-3)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
+                  Auto-Assign to Classroom (Optional)
+                </label>
+                <select
+                  value={aiPlaygroupClassId}
+                  onChange={(e) => setAiPlaygroupClassId(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+                >
+                  <option value="">Save to Catalog Only (No Auto-Assign)</option>
+                  {classrooms.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      Assign to {c.name} 🏫
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              {aiPlaygroupCategory !== 'weekly-pack' && (
+                <button
+                  type="button"
+                  disabled={isGeneratingPlaygroup}
+                  onClick={() => handleAiGeneratePlaygroupSuite('populate_studio')}
+                  className="px-4 py-2.5 rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-xs font-bold transition"
+                >
+                  {isGeneratingPlaygroup ? 'Generating...' : '✨ Open in Studio Editor First (Draft)'}
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={isGeneratingPlaygroup}
+                onClick={() => handleAiGeneratePlaygroupSuite('publish')}
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white text-xs font-black shadow-lg transition active:scale-95"
+              >
+                {isGeneratingPlaygroup
+                  ? 'Generating Playgroup Activities...'
+                  : aiPlaygroupCategory === 'weekly-pack'
+                  ? '🚀 Generate & Publish All 5 Playgroup Activities + Headteacher Guide'
+                  : '🚀 Generate & Publish Activity to Pupil Play Hub'}
+              </button>
+            </div>
+
+            {/* Display Generated Teacher & Headteacher Facilitation Guide + Created Activities */}
+            {generatedPlaygroupResult?.generatedPack && (
+              <div className="bg-slate-50 dark:bg-slate-800/60 rounded-2xl p-5 border border-indigo-200 dark:border-indigo-800 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="text-[10px] font-black uppercase tracking-wider text-emerald-600">
+                      ✓ Published to Pupil Play Hub ({generatedPlaygroupResult.savedActivitiesCount || 1} Module(s))
+                    </span>
+                    <h3 className="text-base font-black text-slate-900 dark:text-white">
+                      {generatedPlaygroupResult.generatedPack.packTitle}
+                    </h3>
+                  </div>
+                  <Link
+                    href={`/admin/${schoolSlug}/play`}
+                    target="_blank"
+                    className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+                  >
+                    Open Pupil Play Hub ➔
+                  </Link>
+                </div>
+
+                {/* Teacher & Headteacher Facilitation & Supervision Guide */}
+                {generatedPlaygroupResult.generatedPack.teacherFacilitationGuide && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                    <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                      <h4 className="text-xs font-black text-indigo-700 dark:text-indigo-300 uppercase">
+                        👩‍🏫 Teacher Circle-Time Opener & Materials
+                      </h4>
+                      <p className="text-xs text-slate-700 dark:text-slate-300">
+                        {generatedPlaygroupResult.generatedPack.teacherFacilitationGuide.circleTimeOpener}
+                      </p>
+                      <div className="text-[11px] text-slate-500 pt-1">
+                        <strong>Hands-On Materials:</strong>{' '}
+                        {(
+                          generatedPlaygroupResult.generatedPack.teacherFacilitationGuide
+                            .sensoryAndHandsOnMaterials || []
+                        ).join(' • ')}
+                      </div>
+                    </div>
+
+                    <div className="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
+                      <h4 className="text-xs font-black text-fuchsia-700 dark:text-fuchsia-300 uppercase">
+                        👑 Headteacher Quality & Competency Observation Checklist
+                      </h4>
+                      <ul className="space-y-1 text-xs text-slate-700 dark:text-slate-300 list-disc pl-4">
+                        {(
+                          generatedPlaygroupResult.generatedPack.teacherFacilitationGuide
+                            .headteacherObservationChecklist || []
+                        ).map((item: string, i: number) => (
+                          <li key={i}>{item}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
+                {/* List of Published Activities */}
+                {Array.isArray(generatedPlaygroupResult.savedActivities) &&
+                  generatedPlaygroupResult.savedActivities.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 pt-2">
+                      {generatedPlaygroupResult.savedActivities.map((act: any) => (
+                        <Link
+                          key={act.id}
+                          href={`/admin/${schoolSlug}/play/${act.categorySlug}/${act.slug}`}
+                          target="_blank"
+                          className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:border-indigo-500 transition flex flex-col justify-between"
+                        >
+                          <span className="text-[10px] font-bold uppercase text-indigo-600">
+                            {act.categorySlug}
+                          </span>
+                          <span className="text-xs font-bold text-slate-900 dark:text-white line-clamp-2 mt-1">
+                            {act.title}
+                          </span>
+                          <span className="text-[10px] text-emerald-600 font-bold mt-2">
+                            Launch Play ➔
+                          </span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -1324,6 +1727,32 @@ export default function AdminActivitiesClient({
             </div>
 
             <form onSubmit={handleSave} className="space-y-6">
+              {/* Inline AI Auto-Fill Banner inside Activity Creation Studio */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-fuchsia-50 via-indigo-50 to-purple-50 dark:from-slate-800 dark:to-indigo-950/50 border border-fuchsia-200 dark:border-indigo-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs font-black text-indigo-950 dark:text-white flex items-center gap-1.5">
+                    <SparklesIcon className="h-4 w-4 text-fuchsia-600" />
+                    AI Teacher / Headteacher Content Co-Author
+                  </div>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                    Enter a theme (or use the title below) and let AI auto-populate story pages, word-image puzzles, lyrics, or kindness scenarios!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isGeneratingPlaygroup}
+                  onClick={() => {
+                    const slug = currentSelectedTypeObj?.slug as any;
+                    if (slug) setAiPlaygroupCategory(slug);
+                    if (formTitle.trim()) setAiPlaygroupTheme(formTitle.trim());
+                    handleAiGeneratePlaygroupSuite('populate_studio');
+                  }}
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white text-xs font-black shadow-sm whitespace-nowrap transition"
+                >
+                  {isGeneratingPlaygroup ? 'Generating with AI...' : '✨ Auto-Fill with AI'}
+                </button>
+              </div>
+
               {/* Core Information Section */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="sm:col-span-2">

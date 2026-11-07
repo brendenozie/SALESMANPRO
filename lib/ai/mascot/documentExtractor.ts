@@ -7,6 +7,8 @@
  */
 
 import { centralGeminiProvider } from "@/lib/ai/providers/geminiProvider";
+import { superAdminAIService } from "@/lib/ai/superAdminService";
+import { creditLedger } from "@/lib/ai/creditLedger";
 import { ExtractedDocumentData, ExtractedLineItem, MascotDocumentType } from "./documentTypes";
 
 export class MascotDocumentExtractor {
@@ -19,15 +21,68 @@ export class MascotDocumentExtractor {
     mimeType?: string;
     fileName: string;
     extractedRawText?: string;
+    companyId?: string;
+    userId?: string;
+    skipCreditAccounting?: boolean;
   }): Promise<ExtractedDocumentData> {
-    const { fileBase64, mimeType = "image/jpeg", fileName, extractedRawText } = params;
+    const {
+      fileBase64,
+      mimeType = "image/jpeg",
+      fileName,
+      extractedRawText,
+      companyId,
+      userId,
+      skipCreditAccounting,
+    } = params;
 
     // 1. If we have Gemini available and base64 image/pdf data, invoke multimodal extraction
-    if (fileBase64 && centralGeminiProvider.isConfigured()) {
+    const isKilled = await superAdminAIService.getGlobalKillSwitch().catch(() => false);
+    if (!isKilled && fileBase64) {
+      let reservedCredits = 0;
+      const shouldBill = Boolean(companyId && companyId !== "platform" && !skipCreditAccounting);
       try {
+        if (shouldBill && companyId) {
+          reservedCredits = 2;
+          await creditLedger.reserveCredits({
+            companyId,
+            userId,
+            amount: reservedCredits,
+            description: `Document Vision Extraction (${fileName})`,
+          });
+        }
+
         const aiExtracted = await this.extractWithGeminiVision(fileBase64, mimeType, fileName);
-        if (aiExtracted) return aiExtracted;
+        if (aiExtracted) {
+          if (shouldBill && companyId && reservedCredits > 0) {
+            await creditLedger.finalizeCharge({
+              companyId,
+              userId,
+              reservedAmount: reservedCredits,
+              actualAmount: 2,
+              description: `Document Vision Extraction (${fileName})`,
+              usageData: {
+                capability: "TEXT",
+                provider: "GEMINI",
+                model: "gemini-2.0-flash",
+                inputUnits: 500,
+                outputUnits: 250,
+                source: "WEB",
+                feature: "document_vision_extract",
+                executionTimeMs: 450,
+              },
+            });
+          }
+          return aiExtracted;
+        }
       } catch (err: any) {
+        if (shouldBill && companyId && reservedCredits > 0) {
+          await creditLedger.refundCredits({
+            companyId,
+            userId,
+            amount: reservedCredits,
+            description: `Refund Vision Extraction fallback (${fileName})`,
+          }).catch(() => {});
+        }
         console.warn("[MascotDocumentExtractor] Multimodal extraction fallback to heuristic parser:", err?.message || err);
       }
     }
@@ -44,7 +99,10 @@ export class MascotDocumentExtractor {
     mimeType: string,
     fileName: string
   ): Promise<ExtractedDocumentData | null> {
-    const apiKey = process.env.GOOGLE_GENAI_API_KEY || process.env.GEMINI_API_KEY;
+    const apiKey =
+      process.env.GOOGLE_GENAI_API_KEY ||
+      process.env.GEMINI_API_KEY ||
+      (await superAdminAIService.getDecryptedApiKey("GEMINI").catch(() => null));
     if (!apiKey) return null;
 
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`;

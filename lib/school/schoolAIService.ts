@@ -174,9 +174,13 @@ export class SchoolAIService {
   ): AIExecutionContext {
     let resolvedAction = actionId;
     if (!resolvedAction) {
-      if (feature.includes("lesson")) resolvedAction = "SCHOOL_LESSON_PLAN";
-      else if (feature.includes("assignment") || feature.includes("homework")) resolvedAction = "SCHOOL_ASSIGNMENT";
-      else resolvedAction = "SCHOOL_QUIZ";
+      if (feature.includes("lesson")) resolvedAction = "SCHOOL_LESSON_PLAN_GEN";
+      else if (feature.includes("assignment") || feature.includes("homework")) resolvedAction = "SCHOOL_ASSIGNMENT_GEN";
+      else if (feature.includes("grade")) resolvedAction = "SCHOOL_GRADING_FEEDBACK";
+      else if (feature.includes("report")) resolvedAction = "SCHOOL_REPORT_COMMENT";
+      else if (feature.includes("story")) resolvedAction = "SCHOOL_STORY_GEN";
+      else if (feature.includes("activity")) resolvedAction = "SCHOOL_ACTIVITY_GEN";
+      else resolvedAction = "SCHOOL_ASSESSMENT_GEN";
     }
 
     return {

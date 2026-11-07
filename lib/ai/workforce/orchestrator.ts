@@ -215,6 +215,7 @@ Workflow Instructions:
             source: (context.source as any) || "AGENT",
             feature: `workforce_${input.agentKey.toLowerCase()}`,
             actionId: "WORKFORCE_TASK",
+            skipCreditAccounting: true,
           },
         );
 
@@ -341,6 +342,7 @@ Workflow Instructions:
       await WorkforceCreditPolicy.settleBudget({
         context,
         reservationId,
+        reservedAmount: estimatedBaseCredits,
         actualCredits: totalCreditsConsumed,
         description: `Agent ${agentDef.name} Task: ${task.title.slice(0, 50)}`,
       });
