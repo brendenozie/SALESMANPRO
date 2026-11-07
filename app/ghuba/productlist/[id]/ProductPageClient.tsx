@@ -266,6 +266,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
       const list = stored ? JSON.parse(stored) : [];
       const updated = [
         {
+          ...listing,
           id: listing.id,
           name: displayTitle,
           title: displayTitle,
