@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import Image from "next/image";
 import { useSession } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -246,6 +246,78 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
   const [likedItems, setLikedItems] = useState<Record<string, boolean>>({});
   const [justAddedToCart, setJustAddedToCart] = useState(false);
   const { trackProductView, trackAddToCart: trackCartAction, trackWhatsAppClick } = useProductTelemetry();
+
+  // Infinite Discovery / Similar Listings State
+  const [similarItems, setSimilarItems] = useState<any[]>(related);
+  const [similarCursor, setSimilarCursor] = useState<string | null>(null);
+  const [hasMoreSimilar, setHasMoreSimilar] = useState<boolean>(true);
+  const [isLoadingSimilar, setIsLoadingSimilar] = useState<boolean>(false);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const inFlightCursorRef = useRef<string | null>(null);
+
+  // Progressive infinite loader for mobile & desktop discovery
+  const loadMoreSimilar = useCallback(async () => {
+    if (isLoadingSimilar || !hasMoreSimilar) return;
+    if (inFlightCursorRef.current === similarCursor && similarCursor !== null) return;
+
+    inFlightCursorRef.current = similarCursor;
+    setIsLoadingSimilar(true);
+
+    try {
+      const params = new URLSearchParams();
+      params.set("excludeId", listing.id);
+      if (listing.productCategoryId) params.set("categoryId", listing.productCategoryId);
+      else if (listing.category) params.set("category", listing.category);
+      if (similarCursor) params.set("cursor", similarCursor);
+      params.set("limit", "8");
+
+      const res = await fetch(`/api/ghuba/listings/similar?${params.toString()}`);
+      if (!res.ok) throw new Error("Failed to load similar listings");
+
+      const data = await res.json();
+      const newItems: any[] = data.items || [];
+
+      setSimilarItems((prev) => {
+        const seen = new Set(prev.map((i) => i.id || i._id));
+        const unique = newItems.filter((i) => !seen.has(i.id || i._id));
+        return [...prev, ...unique];
+      });
+
+      setSimilarCursor(data.nextCursor || null);
+      setHasMoreSimilar(Boolean(data.hasMore && newItems.length > 0));
+    } catch (err) {
+      console.warn("[SimilarListings] Load error:", err);
+    } finally {
+      setIsLoadingSimilar(false);
+      inFlightCursorRef.current = null;
+    }
+  }, [isLoadingSimilar, hasMoreSimilar, similarCursor, listing.id, listing.productCategoryId, listing.category]);
+
+  // Observer sentinel triggers next batch 350px before user reaches bottom
+  useEffect(() => {
+    if (!hasMoreSimilar) return;
+    const node = sentinelRef.current;
+    if (!node) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          loadMoreSimilar();
+        }
+      },
+      { rootMargin: "350px" }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loadMoreSimilar, hasMoreSimilar]);
+
+  // If no similar items were pre-rendered on SSR, automatically trigger discovery on mount
+  useEffect(() => {
+    if (similarItems.length === 0 && hasMoreSimilar && !isLoadingSimilar) {
+      loadMoreSimilar();
+    }
+  }, [similarItems.length, hasMoreSimilar, isLoadingSimilar, loadMoreSimilar]);
 
   useEffect(() => {
     trackProductView(
@@ -1123,21 +1195,53 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
           <ProductCommentsSection listingId={listing.id} />
         </div>
 
-        {/* Related Items View */}
-        {related.length > 0 && (
-          <section className="mt-24">
-            <h2 className="text-3xl font-black text-slate-900 dark:text-white mb-8">Related Listings</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {related.slice(0, 4).map((item) => (
-                <GhubaProductCard
-                  key={item._id || item.id}
-                  product={item}
-                  toggleLike={toggleLike}
-                  likedItems={likedItems}
-                  addToCart={addToCart}
-                />
-              ))}
+        {/* Infinite Discovery / Similar Listings Section */}
+        {(similarItems.length > 0 || isLoadingSimilar || hasMoreSimilar) && (
+          <section className="mt-20 sm:mt-24 pb-24 lg:pb-12">
+            <div className="flex items-center justify-between mb-6 sm:mb-8">
+              <div>
+                <span className="text-amber-500 font-extrabold text-[11px] sm:text-xs uppercase tracking-widest block mb-1">
+                  Discover More
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
+                  Similar &amp; Recommended Listings
+                </h2>
+              </div>
             </div>
+
+            {/* Responsive 2-Column Mobile Grid, 3-Col Tablet, 4-Col Desktop */}
+            {similarItems.length > 0 && (
+              <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-6">
+                {similarItems.map((item, idx) => (
+                  <div key={item._id || item.id || idx} className="h-full">
+                    <GhubaProductCard
+                      product={item}
+                      toggleLike={toggleLike}
+                      likedItems={likedItems}
+                      addToCart={addToCart}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Observer Sentinel */}
+            <div ref={sentinelRef} className="h-4 w-full" />
+
+            {/* Seamless Loading Spinner */}
+            {isLoadingSimilar && (
+              <div className="flex items-center justify-center py-8 gap-2 text-slate-500 dark:text-zinc-400 text-xs font-bold">
+                <div className="w-4 h-4 rounded-full border-2 border-amber-500 border-t-transparent animate-spin" />
+                <span>Discovering more listings...</span>
+              </div>
+            )}
+
+            {/* Caught-Up Indicator */}
+            {!hasMoreSimilar && similarItems.length > 0 && (
+              <div className="py-10 text-center text-xs font-bold text-slate-400 dark:text-zinc-500">
+                <span>✨ You&apos;ve explored all recommendations</span>
+              </div>
+            )}
           </section>
         )}
       </main>
