@@ -358,10 +358,14 @@ fun MainWebViewScreen(
                                                 return
                                             }
 
-                                            // If offline and target page is not in HTTP cache, fall back to cached /offline launchpad
+                                            // If offline, render self-contained offline recovery page in-memory
+                                            // Prevents Chromium's net::ERR_INTERNET_DISCONNECTED from ever displaying
                                             if (!isOnline && !failingUrl.contains("/offline")) {
                                                 view?.settings?.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
-                                                view?.loadUrl("$baseUrl/offline")
+                                                val offlineHtml = getEmbeddedAndroidOfflineHtml(baseUrl)
+                                                view?.loadDataWithBaseURL(baseUrl, offlineHtml, "text/html", "UTF-8", null)
+                                                isLoading = false
+                                                isRefreshing = false
                                                 return
                                             }
 
@@ -517,4 +521,138 @@ fun ConnectionErrorView(
             Text("RETRY", color = Color.White, fontWeight = FontWeight.Bold)
         }
     }
+}
+
+private fun getEmbeddedAndroidOfflineHtml(baseUrl: String): String {
+    return """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+          <title>SalesmanPro Mobile — Offline Mode</title>
+          <style>
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+              background: #090d16;
+              color: #f8fafc;
+              min-height: 100vh;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
+              padding: 20px;
+              text-align: center;
+            }
+            .card {
+              background: #0f172a;
+              border: 1px solid #1e293b;
+              border-radius: 24px;
+              max-width: 420px;
+              width: 100%;
+              padding: 32px 20px;
+              box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+            }
+            .badge {
+              display: inline-flex;
+              align-items: center;
+              gap: 6px;
+              background: rgba(239, 68, 68, 0.15);
+              border: 1px solid rgba(239, 68, 68, 0.3);
+              color: #f87171;
+              font-size: 11px;
+              font-weight: 700;
+              padding: 4px 10px;
+              border-radius: 9999px;
+              margin-bottom: 16px;
+              text-transform: uppercase;
+              letter-spacing: 0.05em;
+            }
+            .badge-dot {
+              width: 7px;
+              height: 7px;
+              border-radius: 50%;
+              background: #ef4444;
+            }
+            .icon-wrap {
+              width: 64px;
+              height: 64px;
+              border-radius: 18px;
+              background: rgba(245, 158, 11, 0.12);
+              border: 1px solid rgba(245, 158, 11, 0.25);
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              margin: 0 auto 16px;
+            }
+            .icon-wrap svg { width: 32px; height: 32px; stroke: #f59e0b; }
+            h1 { font-size: 20px; font-weight: 800; color: #fff; margin-bottom: 8px; }
+            p { color: #94a3b8; font-size: 13px; line-height: 1.5; margin-bottom: 20px; }
+            .btn {
+              display: flex;
+              align-items: center;
+              justify-content: center;
+              width: 100%;
+              padding: 14px 20px;
+              border-radius: 12px;
+              font-size: 14px;
+              font-weight: 700;
+              cursor: pointer;
+              text-decoration: none;
+              border: none;
+              margin-bottom: 10px;
+            }
+            .btn-p { background: #f59e0b; color: #000; }
+            .btn-s { background: #1e293b; color: #f8fafc; border: 1px solid #334155; }
+            .footer-status { margin-top: 16px; font-size: 11px; color: #64748b; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="badge">
+              <span class="badge-dot"></span>
+              <span>Terminal Disconnected</span>
+            </div>
+
+            <div class="icon-wrap">
+              <svg fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+              </svg>
+            </div>
+
+            <h1>No Internet Connection</h1>
+            <p>
+              Mobile terminal is offline. You can retry the connection or switch directly to the local offline workspace.
+            </p>
+
+            <button class="btn btn-p" id="btn-retry" onclick="retry()">
+              <span>Retry Connection</span>
+            </button>
+
+            <a class="btn btn-s" href="/offline">
+              <span>Open Offline Terminal</span>
+            </a>
+
+            <div class="footer-status" id="status-line">
+              Auto-reconnecting as soon as network is detected...
+            </div>
+          </div>
+
+          <script>
+            function retry() {
+              const btn = document.getElementById('btn-retry');
+              btn.innerText = 'Checking network...';
+              window.location.reload();
+            }
+
+            window.addEventListener('online', function() {
+              const s = document.getElementById('status-line');
+              if (s) { s.innerText = '🟢 Connection restored! Reloading...'; s.style.color = '#10b981'; }
+              setTimeout(function() { window.location.reload(); }, 400);
+            });
+          </script>
+        </body>
+        </html>
+    """.trimIndent()
 }

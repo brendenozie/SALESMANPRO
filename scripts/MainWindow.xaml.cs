@@ -25,6 +25,7 @@ namespace SalesmanProDesktop.Views
 
         private PrinterConnection? _selectedConfigPrinter;
         private bool _isStaffPinTab = false;
+        private string? _lastAttemptedUrl;
 
         public MainWindow()
         {
@@ -82,23 +83,27 @@ namespace SalesmanProDesktop.Views
 
                 webView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
 
+                webView.CoreWebView2.NavigationStarting += (sender, args) =>
+                {
+                    if (!string.IsNullOrEmpty(args.Uri) && !args.Uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _lastAttemptedUrl = args.Uri;
+                    }
+                };
+
                 webView.CoreWebView2.NavigationCompleted += (sender, args) =>
                 {
                     if (!args.IsSuccess)
                     {
-                        System.Diagnostics.Debug.WriteLine($"[WebView2] Navigation failed: {args.WebErrorStatus}. Evaluating offline fallback...");
+                        System.Diagnostics.Debug.WriteLine($"[WebView2] Navigation failed: {args.WebErrorStatus}. Rendering custom offline recovery page...");
                         if (args.WebErrorStatus == CoreWebView2WebErrorStatus.CannotConnect ||
                             args.WebErrorStatus == CoreWebView2WebErrorStatus.ConnectionReset ||
                             args.WebErrorStatus == CoreWebView2WebErrorStatus.Disconnected ||
                             args.WebErrorStatus == CoreWebView2WebErrorStatus.HostNameNotResolved ||
                             args.WebErrorStatus == CoreWebView2WebErrorStatus.Timeout)
                         {
-                            var currentSrc = webView.Source?.ToString() ?? "";
-                            if (!currentSrc.Contains("/offline"))
-                            {
-                                var offlineUrl = $"{_authService.BaseUrl.TrimEnd('/')}/offline";
-                                webView.CoreWebView2.Navigate(offlineUrl);
-                            }
+                            var target = !string.IsNullOrEmpty(_lastAttemptedUrl) ? _lastAttemptedUrl : _authService.BaseUrl;
+                            webView.CoreWebView2.NavigateToString(GetEmbeddedOfflineHtml(target));
                         }
                     }
                 };
@@ -218,6 +223,26 @@ namespace SalesmanProDesktop.Views
                 var root = doc.RootElement;
 
                 string? msgType = root.TryGetProperty("type", out var t) ? t.GetString() : null;
+
+                if (msgType == "NAVIGATE_RETRY" || msgType == "RELOAD")
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        var target = !string.IsNullOrEmpty(_lastAttemptedUrl) ? _lastAttemptedUrl : _authService.BaseUrl;
+                        webView.CoreWebView2?.Navigate(target);
+                    });
+                    return;
+                }
+
+                if (msgType == "NAVIGATE_OFFLINE")
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        var offlineUrl = $"{_authService.BaseUrl.TrimEnd('/')}/offline";
+                        webView.CoreWebView2?.Navigate(offlineUrl);
+                    });
+                    return;
+                }
 
                 if (msgType == "DISCOVER_PRINTERS" || msgType == "GET_PAIRED_DEVICES" || msgType == "ENUM_SPOOLER" || msgType == "DISCOVER_USB")
                 {
@@ -859,6 +884,157 @@ namespace SalesmanProDesktop.Views
                 PaperWidth = (PaperWidthCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "80mm",
                 Purpose = (PrinterPurposeCombo.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "RECEIPT"
             };
+        }
+
+        private string GetEmbeddedOfflineHtml(string targetUrl)
+        {
+            return $@"<!DOCTYPE html>
+<html lang=""en"">
+<head>
+  <meta charset=""utf-8"">
+  <meta name=""viewport"" content=""width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"">
+  <title>SalesmanPro Desktop — Offline Mode</title>
+  <style>
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    body {{
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #090d16;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }}
+    .card {{
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 24px;
+      max-width: 480px;
+      width: 100%;
+      padding: 36px 28px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+    }}
+    .badge {{
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(239, 68, 68, 0.15);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+      color: #f87171;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 9999px;
+      margin-bottom: 16px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }}
+    .badge-dot {{
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }}
+    @keyframes pulse {{ 0%, 100% {{ opacity: 1; }} 50% {{ opacity: 0.4; }} }}
+    .icon-wrap {{
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 0 auto 20px;
+    }}
+    .icon-wrap svg {{ width: 36px; height: 36px; stroke: #f59e0b; }}
+    h1 {{ font-size: 24px; font-weight: 800; color: #fff; margin-bottom: 8px; }}
+    p {{ color: #94a3b8; font-size: 14px; line-height: 1.5; margin-bottom: 24px; }}
+    .btn {{
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 14px 24px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      border: none;
+      margin-bottom: 12px;
+      transition: all 0.2s ease;
+    }}
+    .btn-p {{ background: #f59e0b; color: #000; }}
+    .btn-p:hover {{ background: #d97706; }}
+    .btn-s {{ background: #1e293b; color: #f8fafc; border: 1px solid #334155; }}
+    .btn-s:hover {{ background: #334155; }}
+    .footer-status {{ margin-top: 20px; font-size: 12px; color: #64748b; }}
+  </style>
+</head>
+<body>
+  <div class=""card"">
+    <div class=""badge"">
+      <span class=""badge-dot""></span>
+      <span>Terminal Disconnected</span>
+    </div>
+
+    <div class=""icon-wrap"">
+      <svg fill=""none"" viewBox=""0 0 24 24"" stroke-width=""2"" stroke=""currentColor"">
+        <path stroke-linecap=""round"" stroke-linejoin=""round"" d=""M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"" />
+      </svg>
+    </div>
+
+    <h1>No Internet Connection</h1>
+    <p>
+      The desktop application cannot reach the server right now. Your locally cached data and pending outbox operations remain completely safe.
+    </p>
+
+    <button class=""btn btn-p"" id=""btn-retry"" onclick=""retry()"">
+      <span>Retry Connection</span>
+    </button>
+
+    <button class=""btn btn-s"" onclick=""openOffline()"">
+      <span>Open Offline Terminal</span>
+    </button>
+
+    <div class=""footer-status"" id=""status-line"">
+      Auto-reconnecting as soon as network is detected...
+    </div>
+  </div>
+
+  <script>
+    function retry() {{
+      const btn = document.getElementById('btn-retry');
+      btn.innerText = 'Reconnecting...';
+      try {{
+        window.chrome.webview.postMessage(JSON.stringify({{ type: 'NAVIGATE_RETRY' }}));
+      }} catch {{
+        window.location.reload();
+      }}
+    }}
+
+    function openOffline() {{
+      try {{
+        window.chrome.webview.postMessage(JSON.stringify({{ type: 'NAVIGATE_OFFLINE' }}));
+      }} catch {{
+        window.location.href = '/offline';
+      }}
+    }}
+
+    window.addEventListener('online', function() {{
+      const s = document.getElementById('status-line');
+      if (s) {{ s.innerText = '🟢 Connection restored! Reloading...'; s.style.color = '#10b981'; }}
+      setTimeout(retry, 500);
+    }});
+  </script>
+</body>
+</html>"";
         }
     }
 }

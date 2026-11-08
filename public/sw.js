@@ -1,19 +1,22 @@
 /**
  * public/sw.js
  *
- * SalesmanPro Unified Offline-First Service Worker & Web Push Handler (V4)
+ * SalesmanPro Unified Offline-First Service Worker & Web Push Handler (V5)
  * - Guarantees that Android WebView, Windows Desktop WebView2, and web browsers
  *   can cold-boot, refresh, and navigate supported application workspaces without internet.
- * - Handles Next.js 15 React Server Component (RSC) streaming requests (_rsc query & RSC headers).
- * - Implements resilient precaching with graceful single-asset degradation.
- * - Normalized caching strips ephemeral tokens (?token=, ?auth_token=, ?_rsc=) so previously
- *   visited pages resolve instantly on refresh.
- * - Graceful fallback to /offline application shell when an uncached route is refreshed offline.
+ * - Handles Next.js 15 React Server Component (RSC) streaming requests (_rsc query & RSC headers)
+ *   in a dedicated RSC_CACHE to completely prevent flight-stream leakage into HTML navigations.
+ * - Prevents Next.js flight parser crash ("Application error: a client-side exception has occurred")
+ *   by returning 504 Gateway Timeout for uncached offline RSC requests, prompting the browser
+ *   to gracefully fall back to full window navigation.
+ * - Ensures HTML navigations strictly receive text/html responses and never expose raw JSON.
+ * - Provides graceful fallback to /offline or /offline.html with an interactive "Retry Connection" button.
  */
 
-const SHELL_CACHE = "salesmanpro-shell-v4";
-const STATIC_CACHE = "salesmanpro-static-v4";
-const PRECACHE_URLS = ["/", "/offline"];
+const SHELL_CACHE = "salesmanpro-shell-v5";
+const RSC_CACHE = "salesmanpro-rsc-v5";
+const STATIC_CACHE = "salesmanpro-static-v5";
+const PRECACHE_URLS = ["/", "/offline", "/offline.html"];
 
 // Install: Precache essential shell routes with per-item fault tolerance
 self.addEventListener("install", (event) => {
@@ -35,7 +38,7 @@ self.addEventListener("install", (event) => {
 
 // Activate: Prune legacy cache namespaces and take immediate control
 self.addEventListener("activate", (event) => {
-  const allowedCaches = [SHELL_CACHE, STATIC_CACHE];
+  const allowedCaches = [SHELL_CACHE, RSC_CACHE, STATIC_CACHE];
   event.waitUntil(
     caches
       .keys()
@@ -110,7 +113,7 @@ self.addEventListener("fetch", (event) => {
           if (response && response.status === 200) {
             const clone1 = response.clone();
             const clone2 = response.clone();
-            caches.open(SHELL_CACHE).then((c) => {
+            caches.open(RSC_CACHE).then((c) => {
               c.put(request, clone1);
               c.put(normalizedKey, clone2);
             });
@@ -118,16 +121,21 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(async () => {
-          const cache = await caches.open(SHELL_CACHE);
+          const cache = await caches.open(RSC_CACHE);
           const exact = await cache.match(request);
           if (exact) return exact;
           const normalized = await cache.match(normalizedKey);
           if (normalized) return normalized;
 
-          // If offline and RSC is not in cache, return an empty text/x-component payload so router does not crash
-          return new Response("", {
-            status: 200,
-            headers: { "Content-Type": "text/x-component" },
+          // Crucial: Return 504 Gateway Timeout instead of a 200 with empty body.
+          // In Next.js App Router, an empty 200 payload causes the React Flight client parser to crash
+          // with "Application error: a client-side exception has occurred".
+          // A 504 prompts the Next.js router to trigger a full browser navigation fallback,
+          // allowing the HTML navigation handler below to serve the cached page or /offline launchpad cleanly.
+          return new Response("Offline RSC Payload Unavailable", {
+            status: 504,
+            statusText: "Gateway Timeout (Offline)",
+            headers: { "Content-Type": "text/plain" },
           });
         })
     );
@@ -141,7 +149,11 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.status === 200) {
+          if (
+            response &&
+            response.status === 200 &&
+            response.headers.get("content-type")?.includes("text/html")
+          ) {
             const clone1 = response.clone();
             const clone2 = response.clone();
             caches.open(SHELL_CACHE).then((cache) => {
@@ -154,13 +166,16 @@ self.addEventListener("fetch", (event) => {
         .catch(async () => {
           const cache = await caches.open(SHELL_CACHE);
 
-          // Attempt 1: Exact match
-          const exactMatch = await cache.match(request);
-          if (exactMatch) return exactMatch;
+          const isHtml = (res) =>
+            Boolean(res && res.headers.get("content-type")?.includes("text/html"));
 
-          // Attempt 2: Normalized key (without token, query parameters)
+          // Attempt 1: Exact match in SHELL_CACHE (must be text/html)
+          const exactMatch = await cache.match(request);
+          if (isHtml(exactMatch)) return exactMatch;
+
+          // Attempt 2: Normalized key in SHELL_CACHE (must be text/html)
           const normalizedMatch = await cache.match(normalizedKey);
-          if (normalizedMatch) return normalizedMatch;
+          if (isHtml(normalizedMatch)) return normalizedMatch;
 
           // Attempt 3: Strip path slug to match base admin layout if available
           const pathname = url.pathname;
@@ -169,16 +184,21 @@ self.addEventListener("fetch", (event) => {
             if (segments.length >= 2) {
               const baseRoute = `/admin/${segments[1]}/storepos`;
               const posMatch = await cache.match(baseRoute);
-              if (posMatch) return posMatch;
+              if (isHtml(posMatch)) return posMatch;
             }
           }
 
-          // Attempt 4: Resilient fallback to local offline workspace shell
+          // Attempt 4: Offline application shell (/offline)
           const offlineFallback = await cache.match("/offline");
-          if (offlineFallback) return offlineFallback;
+          if (isHtml(offlineFallback)) return offlineFallback;
 
+          // Attempt 5: Static offline fallback (/offline.html)
+          const staticOffline = await cache.match("/offline.html");
+          if (isHtml(staticOffline)) return staticOffline;
+
+          // Attempt 6: Built-in self-contained offline recovery page with Retry button
           return new Response(
-            `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Offline Workspace</title></head><body style="font-family:sans-serif;background:#090d16;color:#fff;padding:40px;text-align:center;"><h1>SalesmanPro Offline</h1><p>Terminal disconnected. Please reopen a previously loaded workspace.</p><a href="/offline" style="color:#f59e0b;font-weight:bold;">Open Offline Launchpad</a></body></html>`,
+            `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SalesmanPro Offline</title><style>body{font-family:sans-serif;background:#090d16;color:#f8fafc;padding:32px;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;text-align:center;}.box{background:#0f172a;border:1px solid #1e293b;border-radius:20px;max-width:440px;padding:32px 24px;box-shadow:0 20px 40px rgba(0,0,0,0.5);}h1{font-size:22px;margin:0 0 8px;color:#fff;}p{color:#94a3b8;font-size:14px;line-height:1.5;margin-bottom:20px;}.btn{display:block;width:100%;padding:12px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer;border:none;margin-bottom:10px;text-decoration:none;}.btn-p{background:#f59e0b;color:#000;}.btn-s{background:#1e293b;color:#fff;border:1px solid #334155;}</style></head><body><div class="box"><h1>No Internet Connection</h1><p>Terminal disconnected. You can retry your connection or open the local offline workspace.</p><button class="btn btn-p" onclick="window.location.reload()">Retry Connection</button><a href="/offline" class="btn btn-s">Open Offline Terminal</a></div><script>window.addEventListener("online",function(){window.location.reload();});</script></body></html>`,
             {
               status: 200,
               headers: { "Content-Type": "text/html; charset=utf-8" },

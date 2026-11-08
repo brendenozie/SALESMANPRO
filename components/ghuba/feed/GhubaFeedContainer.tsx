@@ -267,6 +267,19 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
           activeIndexRef.current = 0;
           setActiveIndex(0);
         }
+
+        const isOffline = typeof navigator !== "undefined" && !navigator.onLine;
+        if (isOffline) {
+          // Do not attempt to ping the network if disconnected
+          setIsTabTransitioning(false);
+          inFlightCursorRef.current = nextCursor || "offline_halted";
+          setHasMore(false);
+          toast.error("Marketplace is offline. Showing saved reels.", {
+            id: "ghuba-feed-offline",
+          });
+          return;
+        }
+
         const params = new URLSearchParams();
         params.set("limit", "12");
         if (typeFilter) params.set("type", typeFilter);
@@ -324,10 +337,17 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
           // Request was cancelled cleanly due to another tab click
           return;
         }
-        console.error("[GhubaFeed] Feed fetch error:", err);
-        inFlightCursorRef.current = null;
+        console.warn("[GhubaFeed] Feed fetch error (likely offline):", err);
+        // Halt pagination on failure to prevent infinite toast/fetch loop
+        inFlightCursorRef.current = nextCursor || "fetch_failed";
+        setHasMore(false);
         setIsTabTransitioning(false);
-        toast.error("Could not load marketplace feed");
+        toast.error(
+          typeof navigator !== "undefined" && !navigator.onLine
+            ? "Marketplace is offline. Showing saved reels."
+            : "Could not load marketplace feed",
+          { id: "ghuba-feed-offline" }
+        );
       }
     },
     [getTopPreferredCategory]
@@ -355,6 +375,19 @@ export const GhubaFeedContainer: React.FC<GhubaFeedContainerProps> = ({
       });
     }
   }, [activeIndex, items.length, hasMore, isLoadingMore, cursor, selectedType, fetchFeed]);
+
+  // Network recovery listener: re-enable pagination smoothly when connection returns
+  useEffect(() => {
+    const handleOnline = () => {
+      setHasMore(true);
+      inFlightCursorRef.current = null;
+      toast.success("Online! Resuming marketplace reels...", { id: "ghuba-feed-offline" });
+      fetchFeed(selectedType, cursor || undefined, true);
+    };
+
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [fetchFeed, selectedType, cursor]);
 
   // 5. High-Performance Snap Scroll Coordination:
   // Decouples scroll gestures from premature video pauses.
