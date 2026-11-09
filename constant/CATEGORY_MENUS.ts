@@ -183,12 +183,12 @@ const commonEcommerce = (
       icon: GlobeAltIcon,
       minTier: "Ghuba Starter",
     },
-    {
-      label: "Media Library",
-      href: `/admin/${adminSlug}/media-library`,
-      icon: PhotoIcon,
-      minTier: "Ghuba Starter",
-    },
+    // {
+    //   label: "Media Library",
+    //   href: `/admin/${adminSlug}/media-library`,
+    //   icon: PhotoIcon,
+    //   minTier: "Ghuba Starter",
+    // },
     {
       label: "POS",
       icon: ClipboardDocumentListIcon,
@@ -1216,9 +1216,45 @@ export const getCategoryMenus = (
       },
       {
         label: "POS",
-        href: `/admin/${adminSlug}/service-pos`,
         icon: ClipboardDocumentListIcon,
         minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
       },
       {
         label: "Categories",
@@ -1232,12 +1268,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Calendar",
         href: `/admin/${adminSlug}/calendar`,
@@ -1434,11 +1470,47 @@ export const getCategoryMenus = (
         icon: HomeIcon,
       },
       {
-        label: "POS",
-        href: `/admin/${adminSlug}/service-pos`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Basic",
-      },
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/service-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -1451,12 +1523,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Calendar",
         href: `/admin/${adminSlug}/calendar`,
@@ -1604,12 +1676,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Locations",
         href: `/admin/${adminSlug}/locations`,
@@ -1761,11 +1833,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "POS",
-        href: `/admin/${adminSlug}/health-pos`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Basic",
-      },
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/health-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -1778,12 +1886,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Patients",
         href: `/admin/${adminSlug}/health-patients`,
@@ -1951,11 +2059,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "POS",
-        href: `/admin/${adminSlug}/service-pos`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Basic",
-      },
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/service-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -1968,12 +2112,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Calendar",
         href: `/admin/${adminSlug}/calendar`,
@@ -2172,11 +2316,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "POS",
-        href: `/admin/${adminSlug}/service-pos`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Basic",
-      },
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/service-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -2189,12 +2369,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Calendar",
         href: `/admin/${adminSlug}/calendar`,
@@ -2393,11 +2573,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "POS",
-        href: `/admin/${adminSlug}/service-pos`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Basic",
-      },
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/service-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -2410,12 +2626,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Calendar",
         href: `/admin/${adminSlug}/calendar`,
@@ -2655,12 +2871,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Podcast",
         icon: PlayCircleIcon,
@@ -3421,12 +3637,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Projects",
         href: `/admin/${adminSlug}/projects`,
@@ -3638,12 +3854,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Services",
         href: `/admin/${adminSlug}/services`,
@@ -3847,18 +4063,54 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "POS",
-        href: `/admin/${adminSlug}/pos`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Basic",
-      },
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Products",
         icon: ClipboardDocumentListIcon,
@@ -4056,12 +4308,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Manage Events",
         href: `/admin/${adminSlug}/manage-events`,
@@ -4105,11 +4357,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "POS",
-        href: `/admin/${adminSlug}/company-pos`,
-        icon: CreditCardIcon,
-        minTier: "Ghuba Growth",
-      },
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/company-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Users",
         icon: UsersIcon,
@@ -4764,12 +5052,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Content Library", // Renamed for clarity
         href: `/admin/${adminSlug}/media-content`, // Unified content management
@@ -4942,12 +5230,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Services",
         href: `/admin/${adminSlug}/services`,
@@ -5126,12 +5414,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Vehicles",
         href: `/admin/${adminSlug}/vehicles`,
@@ -5288,12 +5576,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Vehicles",
         href: `/admin/${adminSlug}/vehicles`,
@@ -5450,12 +5738,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Vehicles",
         href: `/admin/${adminSlug}/vehicles`,
@@ -5612,12 +5900,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Destinations",
         href: `/admin/${adminSlug}/travel-destinations`,
@@ -5932,12 +6220,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Properties",
         href: `/admin/${adminSlug}/properties`,
@@ -6176,11 +6464,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       }, // Overview of gym activity
       {
-        label: "POS & Sales",
-        href: `/admin/${adminSlug}/fitness-pos`,
-        icon: CurrencyDollarIcon,
-        minTier: "Ghuba Starter",
-      }, // Point of Sale and transaction management
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/fitness-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -6193,12 +6517,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Programs",
         href: `/admin/${adminSlug}/fitness-listings`,
@@ -6467,12 +6791,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Programs & Courses",
         icon: BookOpenIcon, // Icon for a book or learning
@@ -6660,12 +6984,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Programs & Courses",
         icon: BookOpenIcon, // Icon for a book or learning
@@ -6920,12 +7244,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Clients",
         href: `/admin/${adminSlug}/consumers`,
@@ -7115,12 +7439,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Services",
         icon: ClipboardDocumentListIcon,
@@ -7386,12 +7710,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Clients",
         href: `/admin/${adminSlug}/consumers`,
@@ -8553,11 +8877,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "Service POS",
-        href: `/admin/${adminSlug}/service-pos`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Basic",
-      },
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/service-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -8570,12 +8930,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Security Services",
         href: `/admin/${adminSlug}/services`,
@@ -8699,11 +9059,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "POS Checkout",
-        href: `/admin/${adminSlug}/service-pos`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Basic",
-      },
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/service-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -8716,12 +9112,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Appointments & Bookings",
         href: `/admin/${adminSlug}/appointments`,
@@ -8781,11 +9177,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "POS Counter",
-        href: `/admin/${adminSlug}/service-pos`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Basic",
-      },
+      label: "POS",
+      icon: ClipboardDocumentListIcon,
+      minTier: "Ghuba Basic",
+      subItems: [
+        {
+          label: "Store POS Register",
+          href: `/admin/${adminSlug}/service-pos`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Display (CFD)",
+          href: `/pos/cfd`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Hardware Settings",
+          href: `/admin/${adminSlug}/settings/pos-hardware`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Kitchen Display (KDS)",
+          href: `/admin/${adminSlug}/pos/kds`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Loyalty Programme",
+          href: `/admin/${adminSlug}/loyalty`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Customer Credit Accounts",
+          href: `/admin/${adminSlug}/credit-accounts`,
+          minTier: "Ghuba Basic",
+        },
+        {
+          label: "Devices & Sync",
+          href: `/admin/${adminSlug}/settings/devices-sync`,
+          minTier: "Ghuba Basic",
+        },
+      ],
+    },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -8798,12 +9230,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Media Library",
-        href: `/admin/${adminSlug}/media-library`,
-        icon: PhotoIcon,
-        minTier: "Ghuba Starter",
-      },
+      // {
+      //   label: "Media Library",
+      //   href: `/admin/${adminSlug}/media-library`,
+      //   icon: PhotoIcon,
+      //   minTier: "Ghuba Starter",
+      // },
       {
         label: "Garment Orders",
         href: `/admin/${adminSlug}/orders`,
