@@ -1,6 +1,6 @@
 import { getToken } from "next-auth/jwt";
 import { NextFetchEvent, NextRequest, NextResponse } from "next/server";
-import { AUTH_HOST, AUTH_HOSTS, classifyHost } from "@/lib/auth/domain";
+import { AUTH_HOST, AUTH_HOSTS, classifyHost, isLocalNetworkHost } from "@/lib/auth/domain";
 import { canAccessDashboard } from "@/lib/auth/authorization";
 import { attachAuthContextFromRequest } from "@/lib/auth/context";
 import { getTrustedHost, getTrustedProtocol } from "@/lib/requestIdentity";
@@ -73,7 +73,10 @@ export default async function middleware(
   const fullHost = request.headers.get("host") || host;
   const proto = getTrustedProtocol(request);
   const isLocalHost =
-    host === "localhost" || host === "127.0.0.1" || fullHost.endsWith(":3000");
+    isLocalNetworkHost(host) ||
+    fullHost.endsWith(":3000") ||
+    fullHost.includes("localhost") ||
+    fullHost.includes("127.0.0.1");
 
   if (pathname.startsWith("/signin") || pathname.startsWith("/signup")) {
     const res = NextResponse.next();
@@ -142,11 +145,14 @@ export default async function middleware(
       if (isLocalHost && pathname.includes("/website-builder")) {
         return NextResponse.next();
       }
+      if (isLocalHost) {
+        const localSignInUrl = new URL("/signin", request.url);
+        localSignInUrl.searchParams.set("callbackUrl", request.url);
+        return NextResponse.redirect(localSignInUrl);
+      }
       const authHost = AUTH_HOST || "auth.salesmanpro.store";
       const authUrl = new URL(`https://${authHost}/signin`);
-      const canonicalCallbackUrl = isLocalHost
-        ? request.url
-        : `${proto}://${host}${pathname}${url.search}`;
+      const canonicalCallbackUrl = `${proto}://${host}${pathname}${url.search}`;
       authUrl.searchParams.set("callbackUrl", canonicalCallbackUrl);
       return NextResponse.redirect(authUrl);
     }

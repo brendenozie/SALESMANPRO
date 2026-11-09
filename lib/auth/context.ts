@@ -109,7 +109,16 @@ export async function isAllowedReturnUrl(raw: string | null | undefined): Promis
   }
 
   if (process.env.NODE_ENV === "production" && url.protocol !== "https:") {
-    if (normalizeHost(url.hostname) !== "localhost" && normalizeHost(url.hostname) !== "127.0.0.1") {
+    const h = normalizeHost(url.hostname);
+    const isLocal =
+      h === "localhost" ||
+      h === "127.0.0.1" ||
+      h.startsWith("192.168.") ||
+      h.startsWith("10.") ||
+      h.endsWith(".local") ||
+      h.endsWith(".home") ||
+      h.endsWith(".lan");
+    if (!isLocal) {
       return false;
     }
   }

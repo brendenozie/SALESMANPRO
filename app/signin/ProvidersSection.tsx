@@ -212,10 +212,16 @@ export default function SignInClient({ providers }: { providers: Provider[] }) {
       const isDirectOAuthHost =
         typeof window !== "undefined" &&
         (window.location.hostname === "auth.salesmanpro.store" ||
+          window.location.hostname === "auth.salesmanpro.site" ||
           window.location.hostname === "ghuba.shop" ||
           window.location.hostname === "www.ghuba.shop" ||
           window.location.hostname === "localhost" ||
-          window.location.hostname === "127.0.0.1");
+          window.location.hostname === "127.0.0.1" ||
+          window.location.hostname.startsWith("192.168.") ||
+          window.location.hostname.startsWith("10.") ||
+          window.location.hostname.endsWith(".local") ||
+          window.location.hostname.endsWith(".home") ||
+          window.location.port === "3000");
 
       if (!isDirectOAuthHost) {
         const centralOAuthUrl = new URL(`https://auth.salesmanpro.store/api/auth/signin/${providerId}`);

@@ -60,11 +60,31 @@ export function hostFromUrl(value: string | null | undefined): string {
   }
 }
 
+export function isLocalNetworkHost(input: string | null | undefined): boolean {
+  if (!input) return false;
+  const h = normalizeHost(input);
+  return (
+    h === "localhost" ||
+    h === "127.0.0.1" ||
+    h === "::1" ||
+    h.startsWith("192.168.") ||
+    h.startsWith("10.") ||
+    /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(h) ||
+    h.endsWith(".local") ||
+    h.endsWith(".lan") ||
+    h.endsWith(".home")
+  );
+}
+
 export function classifyHost(
   rawHost: string | null | undefined,
 ): ClassifiedHost {
   const host = normalizeHost(rawHost);
   if (!host) return { host: "", kind: "unknown", slug: null };
+
+  if (isLocalNetworkHost(host)) {
+    return { host, kind: "hub", slug: null };
+  }
 
   if (AUTH_HOSTS.has(host) || host === AUTH_HOST) {
     return { host, kind: "auth", slug: null };
@@ -110,6 +130,7 @@ export function isStorefrontSignupKind(kind: SignupOriginKind): boolean {
 }
 
 export function isStaticallyAllowedReturnHost(host: string): boolean {
+  if (isLocalNetworkHost(host)) return true;
   const classified = classifyHost(host);
   if (!classified.host) return false;
   if (classified.kind === "auth") return false;
