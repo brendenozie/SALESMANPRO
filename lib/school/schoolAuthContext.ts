@@ -21,6 +21,13 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { AIPlatformError } from "@/lib/ai/types";
 
+export class SchoolAuthorizationError extends AIPlatformError {
+  constructor(message: string, statusCode = 403, details?: unknown) {
+    super("UNAUTHORIZED", message, statusCode, details);
+    this.name = "SchoolAuthorizationError";
+  }
+}
+
 export type SchoolActorRole =
   | "SCHOOL_ADMIN"
   | "TEACHER"

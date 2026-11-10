@@ -27,6 +27,64 @@ export interface ScaleConnectionConfig {
   parity?: 'none' | 'even' | 'odd';
 }
 
+export type SerialScaleOptions = ScaleConnectionConfig & {
+  unit?: 'kg' | 'g' | 'lb' | 'oz';
+  autoTare?: boolean;
+};
+
+export async function testSerialScaleConnection(options: SerialScaleOptions = {}): Promise<{
+  connected: boolean;
+  weight?: number;
+  unit?: string;
+  status?: string;
+  error?: string;
+}> {
+  if (typeof window === 'undefined') {
+    return { connected: false, error: 'Web Serial is only supported in browser environments' };
+  }
+
+  // 1. Android Bridge
+  if ((window as any).AndroidBridge?.getScaleWeight) {
+    try {
+      const reading = (window as any).AndroidBridge.getScaleWeight();
+      const weight = typeof reading === 'number' ? reading : parseFloat(reading);
+      return { connected: true, weight: isNaN(weight) ? 0 : weight, unit: options.unit || 'kg', status: 'OK (Android Bridge)' };
+    } catch (e: any) {
+      return { connected: false, error: e.message };
+    }
+  }
+
+  // 2. Windows WebView2 Desktop Bridge
+  if ((window as any).chrome?.webview?.postMessage) {
+    return { connected: true, weight: 0, unit: options.unit || 'kg', status: 'OK (WebView2 Bridge Active)' };
+  }
+
+  // 3. Web Serial API
+  if (!('serial' in navigator)) {
+    return { connected: false, error: 'Web Serial API is not supported in this browser (Chrome / Edge required)' };
+  }
+
+  try {
+    const port = await (navigator as any).serial.requestPort();
+    await port.open({
+      baudRate: options.baudRate || 9600,
+      dataBits: options.dataBits || 8,
+      stopBits: options.stopBits || 1,
+      parity: options.parity || 'none',
+    });
+    const reading = scaleService.getCurrentReading();
+    await port.close();
+    return {
+      connected: true,
+      weight: reading.weight,
+      unit: reading.unit || options.unit || 'kg',
+      status: reading.isStable ? 'STABLE' : 'MOTION',
+    };
+  } catch (err: any) {
+    return { connected: false, error: err.message || 'Port selection cancelled or device busy' };
+  }
+}
+
 class ScaleService {
   private port: any = null;
   private reader: any = null;

@@ -1,2 +1,2 @@
-export { default, generateMetadata, revalidate } from "../ecommerce/products/page";
+export { default, revalidate } from "../ecommerce/products/page";
 
