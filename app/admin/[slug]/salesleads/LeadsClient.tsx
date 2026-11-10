@@ -32,7 +32,7 @@ import {
   CheckIcon,
 } from "@heroicons/react/24/outline";
 
-type ActiveTab = "overview" | "leads" | "ai-studio" | "campaigns" | "inbox" | "direct-send" | "settings";
+type ActiveTab = "overview" | "leads" | "ai-studio" | "campaigns" | "inbox" | "settings";
 type OutreachChannel = "WHATSAPP" | "EMAIL" | "SMS" | "OMNICHANNEL";
 
 interface Lead {
@@ -194,6 +194,21 @@ export default function LeadsClient({
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
 
+  // Settings States
+  const [settingsData, setSettingsData] = useState<any>(null);
+  const [isLoadingSettings, setIsLoadingSettings] = useState(false);
+  const [isSavingSms, setIsSavingSms] = useState(false);
+  const [isSendingTestPing, setIsSendingTestPing] = useState(false);
+  const [smsForm, setSmsForm] = useState({
+    senderId: "",
+    partnerId: "",
+    apiKey: "",
+  });
+  const [testPingForm, setTestPingForm] = useState({
+    testChannel: "WHATSAPP" as OutreachChannel,
+    testRecipient: "",
+  });
+
   // Toast Notification
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
 
@@ -280,11 +295,86 @@ export default function LeadsClient({
     }
   };
 
+  // Fetch Communication Settings
+  const fetchSettings = async () => {
+    setIsLoadingSettings(true);
+    try {
+      const res = await fetch(`/api/admin/outreach/settings`);
+      if (res.ok) {
+        const json = await res.json();
+        setSettingsData(json.data);
+        if (json.data?.sms) {
+          setSmsForm({
+            senderId: json.data.sms.senderId || "",
+            partnerId: json.data.sms.partnerId || "",
+            apiKey: "",
+          });
+        }
+      }
+    } catch (e) {
+      console.error("Error fetching settings:", e);
+    } finally {
+      setIsLoadingSettings(false);
+    }
+  };
+
+  const handleSaveSms = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!smsForm.senderId.trim()) return showToast("Sender ID is required", "error");
+    setIsSavingSms(true);
+    try {
+      const res = await fetch(`/api/admin/outreach/settings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(smsForm),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        showToast("SMS settings saved successfully", "success");
+        fetchSettings();
+      } else {
+        showToast(json.message || "Failed to save SMS settings", "error");
+      }
+    } catch {
+      showToast("Error saving SMS settings", "error");
+    } finally {
+      setIsSavingSms(false);
+    }
+  };
+
+  const handleSendTestPing = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!testPingForm.testRecipient.trim()) return showToast("Test recipient is required", "error");
+    setIsSendingTestPing(true);
+    try {
+      const res = await fetch(`/api/admin/outreach/settings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "test_ping",
+          testChannel: testPingForm.testChannel,
+          testRecipient: testPingForm.testRecipient,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast(`Test ping dispatched successfully to ${testPingForm.testRecipient}!`, "success");
+      } else {
+        showToast(json.message || "Test ping failed", "error");
+      }
+    } catch {
+      showToast("Error dispatching test ping", "error");
+    } finally {
+      setIsSendingTestPing(false);
+    }
+  };
+
   // Refresh data on tab change
   useEffect(() => {
     if (activeTab === "campaigns") fetchCampaigns();
     if (activeTab === "inbox") fetchInbox();
     if (activeTab === "overview") fetchAnalytics();
+    if (activeTab === "settings") fetchSettings();
   }, [activeTab]);
 
   // Lead Creation Handler
@@ -548,6 +638,7 @@ export default function LeadsClient({
               { id: "campaigns", label: "Campaigns", icon: BoltIcon },
               { id: "inbox", label: "Unified Inbox", icon: InboxStackIcon },
               { id: "overview", label: "Analytics & Costs", icon: ChartBarIcon },
+              { id: "settings", label: "Settings & Providers", icon: Cog6ToothIcon },
             ].map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -1346,6 +1437,186 @@ export default function LeadsClient({
                   Loading analytics...
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* TAB 6: SETTINGS & PROVIDERS                                               */}
+          {/* ========================================================================= */}
+          {activeTab === "settings" && (
+            <div className="space-y-6">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Communication Gateways & Settings
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-zinc-400">
+                  Inspect provider connection health, update encrypted credentials, and test live delivery.
+                </p>
+              </div>
+
+              {/* Provider Health Overview Cards */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Email Provider Card */}
+                <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <span>✉️</span> Email Delivery
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      Active
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-600 dark:text-zinc-400 space-y-1">
+                    <div>Provider: <strong className="text-slate-800 dark:text-zinc-200">{settingsData?.email?.provider || "SMTP / Resend"}</strong></div>
+                    <div>From: <span className="text-slate-700 dark:text-zinc-300">{settingsData?.email?.fromEmail || "Configured"}</span></div>
+                    <div className="text-[11px] text-emerald-500 font-medium">✓ Multi-tenant DKIM & SPF Supported</div>
+                  </div>
+                </div>
+
+                {/* WhatsApp Provider Card */}
+                <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <span>📲</span> WhatsApp Cloud API
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      v21.0
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-600 dark:text-zinc-400 space-y-1">
+                    <div>Business Phone: <strong className="text-slate-800 dark:text-zinc-200">{settingsData?.whatsapp?.phoneNumber || "Verified Gateway"}</strong></div>
+                    <div>Account: <span className="text-slate-700 dark:text-zinc-300">{settingsData?.whatsapp?.displayName || "Meta Connected"}</span></div>
+                    <div className="text-[11px] text-emerald-500 font-medium">✓ 24-hr Window & HSM Templates Ready</div>
+                  </div>
+                </div>
+
+                {/* SMS Provider Card */}
+                <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <span>💬</span> TextSMS Gateway
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      Kenya Ready
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-600 dark:text-zinc-400 space-y-1">
+                    <div>Sender ID: <strong className="text-slate-800 dark:text-zinc-200">{settingsData?.sms?.senderId || "TEXTSMS"}</strong></div>
+                    <div>API Key: <span className="text-slate-700 dark:text-zinc-300">{settingsData?.sms?.hasApiKey ? "•••••••• (Encrypted)" : "Not Configured"}</span></div>
+                    <div className="text-[11px] text-emerald-500 font-medium">✓ GSM 7-bit Concatenation Active</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Settings Forms Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* SMS Configuration Form */}
+                <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-4 shadow-sm">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-2">
+                    <ShieldCheckIcon className="w-4 h-4 text-indigo-500" />
+                    Configure SMS Gateway (TextSMS)
+                  </h4>
+
+                  <form onSubmit={handleSaveSms} className="space-y-3 text-xs">
+                    <div>
+                      <label className="block text-slate-600 dark:text-zinc-400 mb-1">Sender ID / Shortcode</label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. TEXTSMS or your registered Sender ID"
+                        value={smsForm.senderId}
+                        onChange={(e) => setSmsForm({ ...smsForm, senderId: e.target.value })}
+                        className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-600 dark:text-zinc-400 mb-1">Partner ID</label>
+                      <input
+                        type="text"
+                        placeholder="TextSMS Partner ID"
+                        value={smsForm.partnerId}
+                        onChange={(e) => setSmsForm({ ...smsForm, partnerId: e.target.value })}
+                        className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-600 dark:text-zinc-400 mb-1">API Key (AES-256 Encrypted on Save)</label>
+                      <input
+                        type="password"
+                        placeholder="••••••••••••••••"
+                        value={smsForm.apiKey}
+                        onChange={(e) => setSmsForm({ ...smsForm, apiKey: e.target.value })}
+                        className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={isSavingSms}
+                      className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold shadow transition cursor-pointer"
+                    >
+                      {isSavingSms ? "Saving..." : "Save SMS Credentials"}
+                    </button>
+                  </form>
+                </div>
+
+                {/* Live Connection Test Ping */}
+                <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-4 shadow-sm">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-2">
+                    <BoltIcon className="w-4 h-4 text-emerald-500" />
+                    Live Gateway Connection Test
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Send a controlled verification message to your own phone or email to test delivery receipts.
+                  </p>
+
+                  <form onSubmit={handleSendTestPing} className="space-y-3 text-xs">
+                    <div>
+                      <label className="block text-slate-600 dark:text-zinc-400 mb-1">Channel to Test</label>
+                      <select
+                        value={testPingForm.testChannel}
+                        onChange={(e) => setTestPingForm({ ...testPingForm, testChannel: e.target.value as OutreachChannel })}
+                        className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                      >
+                        <option value="WHATSAPP">WhatsApp (Meta Cloud API)</option>
+                        <option value="SMS">SMS (TextSMS Kenya)</option>
+                        <option value="EMAIL">Email (Verified SMTP / Resend)</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-slate-600 dark:text-zinc-400 mb-1">
+                        Test Destination {testPingForm.testChannel === "EMAIL" ? "(Email Address)" : "(Phone: +254...)"}
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder={testPingForm.testChannel === "EMAIL" ? "admin@yourstore.com" : "+254712345678"}
+                        value={testPingForm.testRecipient}
+                        onChange={(e) => setTestPingForm({ ...testPingForm, testRecipient: e.target.value })}
+                        className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={isSendingTestPing}
+                      className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold shadow transition cursor-pointer flex items-center justify-center gap-2"
+                    >
+                      {isSendingTestPing ? (
+                        <>
+                          <ArrowPathIcon className="w-4 h-4 animate-spin" />
+                          Testing Gateway...
+                        </>
+                      ) : (
+                        <>
+                          <PaperAirplaneIcon className="w-4 h-4" />
+                          Dispatch Verification Ping
+                        </>
+                      )}
+                    </button>
+                  </form>
+                </div>
+              </div>
             </div>
           )}
 

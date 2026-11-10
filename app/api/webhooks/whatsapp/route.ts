@@ -18,6 +18,7 @@ import { enqueueWhatsAppEvent } from "@/lib/whatsapp/queue/queue";
 import { decryptWhatsAppAppSecret } from "@/lib/whatsapp/credentials";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import prisma from "@/server/db/prismadb";
 
 function createCorrelationId() {
   return crypto.randomUUID();
@@ -200,6 +201,35 @@ export async function POST(req: NextRequest) {
           }).catch((err) => {
             console.warn("[whatsappWebhook] Customer message notification error:", err?.message || err);
           });
+
+          // Track outreach reply attribution if this customer received an outreach message
+          try {
+            const recentOutreach = await prisma.outreachMessageLog.findFirst({
+              where: {
+                companyId: account.companyId,
+                recipient: { contains: normalized.phoneNumber.slice(-9) },
+                direction: "OUTBOUND",
+                channel: "WHATSAPP",
+              },
+              orderBy: { createdAt: "desc" },
+            });
+
+            if (recentOutreach && !recentOutreach.repliedAt) {
+              await prisma.outreachMessageLog.update({
+                where: { id: recentOutreach.id },
+                data: { status: "REPLIED", repliedAt: new Date() },
+              });
+
+              if (recentOutreach.campaignId) {
+                await prisma.outreachCampaign.update({
+                  where: { id: recentOutreach.campaignId },
+                  data: { replyCount: { increment: 1 } },
+                });
+              }
+            }
+          } catch (err: any) {
+            console.warn("[whatsappWebhook] Outreach reply tracking notice:", err?.message);
+          }
         }
 
         for (const status of value?.statuses ?? []) {
@@ -225,6 +255,41 @@ export async function POST(req: NextRequest) {
             errorCode: error?.code ? String(error.code) : null,
             errorMessage: error?.message ?? error?.title ?? null,
           });
+
+          // Sync status with OutreachMessageLog and campaign counters
+          try {
+            const outreachLog = await prisma.outreachMessageLog.findFirst({
+              where: { providerMessageId: status.id },
+            });
+
+            if (outreachLog) {
+              await prisma.outreachMessageLog.update({
+                where: { id: outreachLog.id },
+                data: {
+                  status: mappedStatus as any,
+                  deliveredAt: mappedStatus === "DELIVERED" || mappedStatus === "READ" ? new Date() : undefined,
+                  readAt: mappedStatus === "READ" ? new Date() : undefined,
+                  errorMessage: error?.message ?? error?.title ?? undefined,
+                },
+              });
+
+              if (outreachLog.campaignId) {
+                if (mappedStatus === "DELIVERED") {
+                  await prisma.outreachCampaign.update({
+                    where: { id: outreachLog.campaignId },
+                    data: { deliveredCount: { increment: 1 } },
+                  });
+                } else if (mappedStatus === "FAILED") {
+                  await prisma.outreachCampaign.update({
+                    where: { id: outreachLog.campaignId },
+                    data: { failedCount: { increment: 1 } },
+                  });
+                }
+              }
+            }
+          } catch (err: any) {
+            console.warn("[whatsappWebhook] Outreach status sync notice:", err?.message);
+          }
         }
       }
     }

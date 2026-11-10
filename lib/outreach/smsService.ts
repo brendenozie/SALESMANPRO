@@ -211,3 +211,15 @@ export class SmsService {
   }
 }
 
+/**
+ * Convenience helper for phone normalization with safe fallback.
+ */
+export function normalizeKenyanPhoneNumber(phone: string): string {
+  try {
+    return SmsService.normalizePhoneNumber(phone);
+  } catch {
+    return phone.trim().replace(/[^\d+]/g, "");
+  }
+}
+
+

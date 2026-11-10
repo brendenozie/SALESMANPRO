@@ -10,6 +10,7 @@ import prisma from "@/server/db/prismadb";
 import { CommunicationService } from "./communicationService";
 import { AudienceResolver } from "./audienceResolver";
 import { OutreachChannel, OutreachCampaignStatus } from "./types";
+import { enqueueCampaignJob } from "./queue/outreachQueue";
 
 export interface CreateCampaignInput {
   companyId: string;
@@ -156,7 +157,20 @@ export class CampaignService {
       return;
     }
 
-    // Mark as PROCESSING
+    // Attempt to delegate to BullMQ persistent queue if Redis is online
+    const enqueued = await enqueueCampaignJob({ campaignId, companyId });
+    if (enqueued) {
+      await prisma.outreachCampaign.update({
+        where: { id: campaignId },
+        data: {
+          status: "PROCESSING",
+          startedAt: campaign.startedAt || new Date(),
+        },
+      });
+      return { success: true, enqueued: true };
+    }
+
+    // Fallback: execute inline server-side loop
     await prisma.outreachCampaign.update({
       where: { id: campaignId },
       data: {
