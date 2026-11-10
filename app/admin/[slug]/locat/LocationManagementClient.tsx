@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import Link from 'next/link';
 import { LocationFormModal } from './LocationForm';
 import { DeleteConfirmModal } from './DeleteForm';
 import { PlusIcon } from '@heroicons/react/24/solid';
 import {
   BuildingLibraryIcon,
+  BuildingStorefrontIcon,
   ChevronDoubleDownIcon,
   ChevronDoubleUpIcon,
   GlobeAltIcon,
@@ -14,6 +16,8 @@ import {
   PlusCircleIcon,
   SquaresPlusIcon,
   TrashIcon,
+  ArrowRightIcon,
+  SparklesIcon,
 } from '@heroicons/react/24/outline';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -34,6 +38,7 @@ export interface Location {
 
 interface LocationManagementClientProps {
   companyId: string;
+  slug?: string;
 }
 
 // --- Helper Function to Build the Tree ---
@@ -58,7 +63,7 @@ const buildLocationTree = (locationsInput: Location[] | any): Location[] => {
   return tree;
 };
 
-export default function LocationManagementClient({ companyId }: LocationManagementClientProps) {
+export default function LocationManagementClient({ companyId, slug = "ghuba" }: LocationManagementClientProps) {
   const [locations, setLocations] = useState<Location[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -128,8 +133,8 @@ export default function LocationManagementClient({ companyId }: LocationManageme
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 p-4 sm:p-6 lg:p-8">
-      <div className="max-w-7xl mx-auto">
-        <DashboardHeader count={locations.length} onAddNew={() => handleOpenCreateModal()} />
+      <div className="max-w-7xl mx-auto space-y-6">
+        <DashboardHeader slug={slug} count={locations.length} onAddNew={() => handleOpenCreateModal()} />
 
         {error && (
           <div className="bg-red-100 border-l-4 border-red-500 text-red-700 p-4 rounded-md shadow my-4" role="alert">
@@ -138,9 +143,9 @@ export default function LocationManagementClient({ companyId }: LocationManageme
           </div>
         )}
 
-        <main className="mt-6 bg-white p-6 rounded-xl shadow-lg border border-slate-200">
+        <main className="bg-white p-6 rounded-2xl shadow-sm border border-slate-200">
           {loading ? (
-            <div className="text-center py-12 text-slate-500">Loading Locations...</div>
+            <div className="text-center py-12 text-slate-500 font-medium">Loading Geographic Hierarchy...</div>
           ) : locationTree.length === 0 ? (
             <EmptyState onAddNew={() => handleOpenCreateModal()} />
           ) : (
@@ -177,20 +182,47 @@ export default function LocationManagementClient({ companyId }: LocationManageme
   );
 }
 
-function DashboardHeader({ count, onAddNew }: { count: number; onAddNew: () => void }) {
+function DashboardHeader({ count, onAddNew, slug }: { count: number; onAddNew: () => void; slug: string }) {
   return (
-    <header className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-      <div>
-        <h1 className="text-3xl font-bold text-slate-900">Location Management</h1>
-        <p className="text-slate-500 mt-1">{count} locations in the database</p>
+    <header className="space-y-4">
+      {/* Super Admin Architectural Context Banner */}
+      <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 p-6 md:p-8 rounded-[2rem] text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md text-blue-200 text-xs font-bold uppercase tracking-wider mb-2">
+            <SparklesIcon className="w-4 h-4 text-amber-300" />
+            Super Admin Platform Geo-Taxonomy
+          </div>
+          <h1 className="text-2xl md:text-3xl font-black tracking-tight">Master Geographic Hierarchy</h1>
+          <p className="text-blue-200 text-sm mt-1 max-w-2xl font-medium">
+            Define global territorial zones (Countries, Counties/Regions, Cities, Sub-Counties, Wards). These standardize delivery matrices, shipping fees, and marketplace search across all merchants.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={`/admin/${slug}/company-locations`}
+            className="flex items-center gap-2 px-4 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-xl text-xs font-bold transition shadow-sm"
+          >
+            <BuildingStorefrontIcon className="w-4 h-4 text-amber-300" />
+            <span>Store Outlets & POS Registers</span>
+            <ArrowRightIcon className="w-3.5 h-3.5" />
+          </Link>
+
+          <button
+            onClick={onAddNew}
+            className="flex items-center gap-2 px-5 py-3 bg-blue-500 hover:bg-blue-400 text-white font-bold rounded-xl shadow-lg transition-all"
+          >
+            <PlusIcon className="w-5 h-5 stroke-[3]" />
+            Add Master Zone
+          </button>
+        </div>
       </div>
-      <button
-        onClick={onAddNew}
-        className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition-all duration-200 ease-in-out transform hover:-translate-y-0.5"
-      >
-        <PlusIcon className="w-6 h-6" />
-        Add New Location
-      </button>
+
+      <div className="flex items-center justify-between px-2">
+        <p className="text-slate-500 text-xs font-semibold uppercase tracking-wider">
+          {count} Master Geographic Nodes Defined
+        </p>
+      </div>
     </header>
   );
 }

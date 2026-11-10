@@ -23,5 +23,5 @@ export default async function LocationManagementPage({ params }: PageProps) {
     return <div>Company not found</div>;
   }
 
-  return <LocationManagementClient companyId={company.id} />;
+  return <LocationManagementClient companyId={company.id} slug={slug} />;
 }

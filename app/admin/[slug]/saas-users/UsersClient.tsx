@@ -32,13 +32,14 @@ interface UserItem {
   name: string | null;
   email: string;
   role: 'ADMIN' | 'USER' | 'AGENT' | 'CONSUMER' | 'STAFF' | 'WRITER' | 'FRESHMAN' | 'SOPHOMORE' | 'SENIOR' | 'JUNIOR' | 'PARENT' | 'HEADTEACHER' | 'EDUCATOR' | 'STUDENT' | 'CLIENT';
-  // 'plan' and 'status' are now strings from the Subscription model.
   plan: string | null;
   status: 'ACTIVE' | 'CANCELLED' | 'EXPIRED' | 'TRIALING' | null;
   emailVerified: boolean | null;
   lastLogin: string | null;
   createdAt: string;
   profilePicture: string | null;
+  companyId?: string | null;
+  companyName?: string | null;
 }
 
 // Define Plan type for the modal dropdown
@@ -52,6 +53,7 @@ const loader = ({ src, width, quality }: { src: string; width: number; quality?:
 
 interface UsersClientProps {
   companyId: string;
+  slug?: string;
   users: UserItem[];
   totalItems: number;
   totalPages: number;
@@ -75,6 +77,7 @@ const modalVariants = {
 // =========================================================================
 export default function UsersClient({
   companyId,
+  slug,
   users: initialUsers,
   totalItems: initialTotalItems,
   totalPages: initialTotalPages,
@@ -114,8 +117,9 @@ export default function UsersClient({
     if (filterPlan) newSearchParams.set("plan", filterPlan);
     if (filterRole) newSearchParams.set("role", filterRole);
     
-    router.push(`/admin/${companyId}/saas-users?${newSearchParams.toString()}`);
-  }, [router, companyId, currentPage, searchTerm, filterStatus, filterPlan, filterRole]);
+    const targetSlug = slug || companyId;
+    router.push(`/admin/${targetSlug}/saas-users?${newSearchParams.toString()}`);
+  }, [router, companyId, slug, currentPage, searchTerm, filterStatus, filterPlan, filterRole]);
 
   // Handler for page change
   const handlePageChange = (newPage: number) => {
@@ -392,7 +396,14 @@ export default function UsersClient({
                             )}
                           </div>
                           <div className="ml-4">
-                            <div className="text-sm font-medium text-gray-900 dark:text-gray-100">{user.name}</div>
+                            <div className="text-sm font-medium text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                              <span>{user.name}</span>
+                              {user.companyName && (
+                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                  {user.companyName}
+                                </span>
+                              )}
+                            </div>
                             <div className="text-sm text-gray-500 dark:text-gray-400">{user.email}</div>
                           </div>
                         </div>

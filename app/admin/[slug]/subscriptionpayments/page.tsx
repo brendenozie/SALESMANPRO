@@ -1,49 +1,48 @@
-// app/admin/[adminSlug]/subscriptions/page.tsx
 import React from "react";
 import SubscriptionPaymentsClient from "./SubscriptionPaymentsClient";
-import { cookies } from "next/headers";
-
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+import prisma from "@/server/db/prismadb";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
+export const dynamic = "force-dynamic";
+
 export default async function SubscriptionPaymentsPage({ params }: PageProps) {
-  let paymentsData = [];
-  const cookieHeader = (await cookies()).toString();
+  const { slug } = await params;
+  const session = await getAuthSession();
 
-    const { slug } = await params;
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
+  if (!company) {
+    return <div className="p-8 text-center text-slate-500 font-semibold">Store not found</div>;
+  }
+
+  let paymentsData: any[] = [];
   try {
-    // Fetch all subscriptions globally for the admin
-    const res = await fetch(`${apiBaseUrl}/admin/subscriptions-payments`, {
-      headers: { "Content-Type": "application/json", Cookie: cookieHeader },
-      cache: 'no-store'
+    const rawSubs = await prisma.subscriptionCompany.findMany({
+      include: {
+        user: { select: { id: true, name: true, email: true } },
+        company: { select: { id: true, name: true, slug: true } },
+        plan: {
+          select: {
+            id: true,
+            name: true,
+            priceMonthly: true,
+            currency: true,
+          },
+        },
+        payments: {
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+      },
+      orderBy: { createdAt: "desc" },
     });
-
-    if (res.ok) {
-      const json = await res.json();
-      // console.log("[SubscriptionPaymentsPage] Fetched data:", json);
-      paymentsData = json.data || [];
-    }
+    paymentsData = JSON.parse(JSON.stringify(rawSubs));
   } catch (err: any) {
     console.error("[SubscriptionPaymentsPage] Error:", err.message);
   }

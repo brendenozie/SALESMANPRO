@@ -1,32 +1,40 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import prisma from "@/server/db/prismadb"; // Adjust path as needed
+import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-
 async function fetchCategories(req: Request) {
-  // NOTE: Authentication and `try/catch` are handled by `withApiHandler`.
-
   const { searchParams } = new URL(req.url);
 
-  // Pagination params
-  // Using a default of 20, which aligns with the original intent of 20 per page.
-  const limit = parseInt(searchParams.get("limit") || "20", 10);
+  const limitParam = searchParams.get("limit") || "100";
+  const limit = limitParam === "all" ? 1000 : parseInt(limitParam, 10);
   const page = parseInt(searchParams.get("page") || "1", 10);
+  const scope = searchParams.get("scope"); // 'all' | 'global' | 'store'
+  const search = searchParams.get("search") || "";
 
-  // Calculate skip for pagination: page 1 skips 0, page 2 skips 20 (if limit is 20)
-  const skip = (page - 1) * limit;
-
-  // --- Validation ---
   if (isNaN(limit) || limit <= 0 || isNaN(page) || page <= 0) {
-    // Return a standardized 400 response via formatResponse
     return formatResponse(false, null, "'limit' and 'page' must be positive integers.", 400);
   }
 
-  // --- Data Fetching ---
-  
-  const cacheKey = buildTenantCacheKey('unscoped', "get-all-categories", { limit, page });
-  // adminSlug || 
+  const skip = (page - 1) * limit;
+
+  // Build where clause
+  const where: any = {};
+  if (scope === "global") {
+    where.companyId = null;
+  } else if (scope === "store") {
+    where.companyId = { not: null };
+  }
+
+  if (search.trim()) {
+    where.OR = [
+      { name: { contains: search, mode: "insensitive" } },
+      { slug: { contains: search, mode: "insensitive" } },
+      { description: { contains: search, mode: "insensitive" } },
+    ];
+  }
+
+  const cacheKey = buildTenantCacheKey("unscoped", "get-all-categories", { limit, page, scope, search });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -34,53 +42,50 @@ async function fetchCategories(req: Request) {
   } catch (e) {}
 
   const [totalCount, results] = await prisma.$transaction([
-    // 1. Get total count
-    prisma.productCategory.count(),
-
-    // 2. Get paginated results
+    prisma.productCategory.count({ where }),
     prisma.productCategory.findMany({
-      skip: skip,
+      where,
+      skip,
       take: limit,
-      orderBy: { name: "asc" } // Adding a consistent order by field
+      include: {
+        Company: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+          },
+        },
+        _count: {
+          select: {
+            Product: true,
+          },
+        },
+      },
+      orderBy: { name: "asc" },
     }),
   ]);
 
-
-  // Calculate pagination metadata
   const totalPages = Math.ceil(totalCount / limit);
-  // Using 0 to denote no next/previous page, consistent with original logic structure
   const nextPage = page < totalPages ? page + 1 : 0;
   const prevPage = page > 1 ? page - 1 : 0;
 
-  
-  try {
-    if (totalCount) {
-      await cacheSet(cacheKey, {
-          InfoResponse: {
-            count: totalCount,
-            next: nextPage,
-            pages: totalPages,
-            prev: prevPage
-          },
-          results: results,
-        }, 60);
-    }
-  } catch (e) {}
-
-  // --- Success Response ---
-  // Return the raw data structure. `withApiHandler` will wrap this in a 200 OK NextResponse.
-  return formatResponse(true, {
+  const responseData = {
     InfoResponse: {
       count: totalCount,
       next: nextPage,
       pages: totalPages,
-      prev: prevPage
+      prev: prevPage,
     },
-    results: results,
-  }, 'Sales agents fetched successfully', 200);
+    results,
+  };
 
-              
+  try {
+    if (totalCount) {
+      await cacheSet(cacheKey, responseData, 60);
+    }
+  } catch (e) {}
+
+  return formatResponse(true, responseData, "Product categories fetched successfully", 200);
 }
 
-// Wrap the core logic with the API handler for robust behavior.
 export const GET = withApiHandler(fetchCategories);

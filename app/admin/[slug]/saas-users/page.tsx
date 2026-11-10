@@ -1,56 +1,50 @@
-// app/admin/[slug]/users/page.tsx
 import React from "react";
 import UsersClient from "./UsersClient";
-import { PrismaClient } from "@prisma/client";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import prisma from "@/server/db/prismadb";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
 
-const prisma = new PrismaClient();
-
-// Updated UserItem interface to reflect the new data structure from the query
 interface UserItem {
   id: string;
   name: string | null;
   email: string;
   role: 'ADMIN' | 'USER' | 'AGENT' | 'CONSUMER' | 'STAFF' | 'WRITER' | 'FRESHMAN' | 'SOPHOMORE' | 'SENIOR' | 'JUNIOR' | 'PARENT' | 'HEADTEACHER' | 'EDUCATOR' | 'STUDENT' | 'CLIENT';
-  // 'plan' and 'status' are now strings from the Subscription model.
   plan: string | null;
   status: 'ACTIVE' | 'CANCELLED' | 'EXPIRED' | 'TRIALING' | null;
   emailVerified: boolean | null;
   lastLogin: string | null;
   createdAt: string;
   profilePicture: string | null;
+  companyId?: string | null;
+  companyName?: string | null;
 }
 
 interface PageProps {
-  params: Promise<{ slug: string }>; // companyId
+  params: Promise<{ slug: string }>;
   searchParams: Promise<{
     page?: string;
     limit?: string;
     search?: string;
     status?: string;
     plan?: string;
+    role?: string;
   }>;
 }
 
-export default async function UsersPage({ params, searchParams }: PageProps) {
+export const dynamic = "force-dynamic";
 
-  const { slug }  = await params;
-    
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+export default async function UsersPage({ params, searchParams }: PageProps) {
+  const { slug } = await params;
+  const session = await getAuthSession();
+
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
+
+  if (!company) {
+    return <div className="p-8 text-center text-slate-500 font-semibold">Store not found</div>;
+  }
+
+  const companyId = company.id;
 
   const {
     page: pageStr,
@@ -58,36 +52,39 @@ export default async function UsersPage({ params, searchParams }: PageProps) {
     search: searchTerm = "",
     status: filterStatus,
     plan: filterPlan,
+    role: filterRole,
   } = await searchParams;
 
   const page = parseInt(pageStr || "1", 10);
-  const limit = parseInt(limitStr || "10", 10);
-
+  const limit = parseInt(limitStr || "15", 10);
   const skip = (page - 1) * limit;
 
   // Build the WHERE clause for the Prisma query
-  const where: any = {
-    // companyId: companyId,
-    // search by name or email
-    OR: [
-      { name: { contains: searchTerm, mode: "insensitive" } },
-      { email: { contains: searchTerm, mode: "insensitive" } },
-    ],
-  };
+  const where: any = {};
 
-  // NEW: Adjust filter logic to target the nested Subscription model
+  if (searchTerm.trim()) {
+    where.OR = [
+      { name: { contains: searchTerm.trim(), mode: "insensitive" } },
+      { email: { contains: searchTerm.trim(), mode: "insensitive" } },
+    ];
+  }
+
+  if (filterRole) {
+    where.role = filterRole;
+  }
+
   if (filterStatus) {
     where.subscription = {
-      status: filterStatus
+      status: filterStatus,
     };
   }
-  // NEW: Adjust filter logic to target the nested Plan model
+
   if (filterPlan) {
     where.subscription = {
-      ...where.subscription, // Merge with existing subscription filters if any
+      ...(where.subscription || {}),
       plan: {
-        name: filterPlan
-      }
+        name: filterPlan,
+      },
     };
   }
 
@@ -97,13 +94,19 @@ export default async function UsersPage({ params, searchParams }: PageProps) {
         where,
         skip,
         take: limit,
-        // NEW: Include the Subscription and nested Plan model
         include: {
           Subscription: {
             include: {
-              plan: true
-            }
-          }
+              plan: true,
+            },
+          },
+          Company: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+            },
+          },
         },
         orderBy: {
           createdAt: "desc",
@@ -114,18 +117,17 @@ export default async function UsersPage({ params, searchParams }: PageProps) {
 
     const totalPages = Math.ceil(totalItems / limit);
 
-    // Map the Prisma model to your UserItem interface
-    const formattedUsers: UserItem[] = usersData.map(user => ({
+    const formattedUsers: UserItem[] = usersData.map((user: any) => ({
       id: user.id,
-      companyId: user.companyId!,
+      companyId: user.companyId || null,
+      companyName: user.Company?.name || null,
       name: user.name || "N/A",
-      email: user.email!,
-      // NEW: Get plan and status from the first subscription object (if any)
-      plan: user.Subscription?.[0]?.plan?.name || "N/A",
-      status: (user.Subscription?.[0]?.status as UserItem['status']) || null,
+      email: user.email || "",
+      plan: user.Subscription?.[0]?.plan?.name || "Free Trial",
+      status: (user.Subscription?.[0]?.status as UserItem["status"]) || null,
       lastLogin: user.lastLogin?.toISOString() || null,
       createdAt: user.createdAt?.toISOString() || "",
-      role: user.role as UserItem['role'],
+      role: user.role as UserItem["role"],
       emailVerified: Boolean(user.emailVerified),
       profilePicture: user.profilePicture,
     }));
@@ -133,6 +135,7 @@ export default async function UsersPage({ params, searchParams }: PageProps) {
     return (
       <UsersClient
         companyId={companyId}
+        slug={slug}
         users={formattedUsers}
         totalItems={totalItems}
         totalPages={totalPages}
@@ -141,11 +144,11 @@ export default async function UsersPage({ params, searchParams }: PageProps) {
       />
     );
   } catch (err: any) {
-    console.error("[UsersPage] Error fetching data:", err.message);
-    // You can return an error state or an empty list
+    console.error("[UsersPage] Error fetching users:", err.message);
     return (
       <UsersClient
         companyId={companyId}
+        slug={slug}
         users={[]}
         totalItems={0}
         totalPages={0}

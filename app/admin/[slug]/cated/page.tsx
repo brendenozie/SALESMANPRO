@@ -54,6 +54,9 @@ interface Category {
   localization: any;
   attributes: any;
   subcategories: Subcategory[];
+  companyId?: string | null;
+  Company?: { id: string; name: string; slug: string } | null;
+  _count?: { Product: number };
 }
 
 // --- Helper Functions ---
@@ -127,6 +130,7 @@ async function uploadFile(files: File[], type: "image" | "video" | "book") {
 export default function CategoryManager() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [filter, setFilter] = useState("");
+  const [scopeFilter, setScopeFilter] = useState<"ALL" | "GLOBAL" | "STORE">("ALL");
   const [selected, setSelected] = useState<Category | null>(null);
   const [isFormOpen, setFormOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("general");
@@ -144,15 +148,19 @@ export default function CategoryManager() {
   const [formData, setFormData] = useState<Partial<Category>>(initialFormState);
 
   useEffect(() => {
-    fetch(`${apiBaseUrl}/admin/get-all-categories?limit=100`)
+    fetch(`${apiBaseUrl}/admin/get-all-categories?limit=500`)
       .then((res) => res.json())
       .then((data) => setCategories(data.data?.results || []))
       .catch((err) => console.error("Fetch error:", err));
   }, []);
 
-  const filteredCategories = categories?.filter((c) =>
-    c.name.toLowerCase().includes(filter.toLowerCase()) || c.slug.toLowerCase().includes(filter.toLowerCase())
-  );
+  const filteredCategories = categories?.filter((c) => {
+    const matchesSearch = c.name.toLowerCase().includes(filter.toLowerCase()) || c.slug.toLowerCase().includes(filter.toLowerCase());
+    if (!matchesSearch) return false;
+    if (scopeFilter === "GLOBAL") return !c.companyId;
+    if (scopeFilter === "STORE") return Boolean(c.companyId);
+    return true;
+  });
 
   const openForm = (cat: Category | null = null) => {
     setFormData(cat ? { ...cat } : initialFormState);
@@ -246,9 +254,37 @@ export default function CategoryManager() {
     <div className="flex h-screen bg-gray-50 font-sans text-gray-900">
       {/* --- Sidebar --- */}
       <div className="w-1/3 border-r border-gray-200 p-6 overflow-y-auto bg-white flex flex-col">
-        <div className="mb-6">
-          <h1 className="text-2xl font-bold text-gray-900">Category Manager</h1>
-          <p className="text-xs text-gray-500 mt-1">Organize your store hierarchy and SEO.</p>
+        <div className="mb-4">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase tracking-wider mb-2">
+            👑 Super Admin Catalog Matrix
+          </div>
+          <h1 className="text-xl font-black text-gray-900">Product Categories</h1>
+          <p className="text-xs text-gray-500 mt-0.5">Manage global platform & store-level categories.</p>
+        </div>
+
+        {/* Scope selector */}
+        <div className="flex gap-1.5 mb-4 p-1 bg-gray-100 rounded-xl">
+          <button 
+            type="button"
+            onClick={() => setScopeFilter("ALL")}
+            className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition ${scopeFilter === "ALL" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
+          >
+            All ({categories.length})
+          </button>
+          <button 
+            type="button"
+            onClick={() => setScopeFilter("GLOBAL")}
+            className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition ${scopeFilter === "GLOBAL" ? "bg-white text-indigo-600 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
+          >
+            Global
+          </button>
+          <button 
+            type="button"
+            onClick={() => setScopeFilter("STORE")}
+            className={`flex-1 py-1.5 text-xs font-bold rounded-lg transition ${scopeFilter === "STORE" ? "bg-white text-amber-600 shadow-sm" : "text-gray-500 hover:text-gray-700"}`}
+          >
+            Store
+          </button>
         </div>
 
         <div className="flex gap-2 mb-6">
@@ -280,8 +316,23 @@ export default function CategoryManager() {
                 {cat.thumbnail ? <img src={cat.thumbnail} className="h-full w-full object-cover" /> : <PhotoIcon className="h-full w-full p-2 text-gray-300" />}
               </div>
               <div className="flex-1 min-w-0">
-                <h3 className="font-semibold text-sm truncate">{cat.name}</h3>
-                <p className="text-[10px] text-gray-400 truncate uppercase tracking-wider">{cat.slug}</p>
+                <div className="flex items-center gap-1.5">
+                  <h3 className="font-semibold text-sm truncate">{cat.name}</h3>
+                  {cat.Company ? (
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 bg-amber-50 text-amber-700 rounded border border-amber-200 truncate max-w-[80px]">
+                      {cat.Company.name}
+                    </span>
+                  ) : (
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 bg-indigo-50 text-indigo-700 rounded border border-indigo-200">
+                      Global
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2 text-[10px] text-gray-400 mt-0.5">
+                  <span className="uppercase tracking-wider">{cat.slug}</span>
+                  <span>•</span>
+                  <span>{cat._count?.Product ?? cat.productCount ?? 0} prods</span>
+                </div>
               </div>
               <ChevronRightIcon className="h-4 w-4 text-gray-300" />
             </div>

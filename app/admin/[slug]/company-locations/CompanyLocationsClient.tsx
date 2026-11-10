@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
 import CompanyLocationForm from './CompanyLocationForm';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -34,6 +35,7 @@ export interface CompanyLocation {
 
 interface CompanyLocationsClientProps {
   companyId: string;
+  slug?: string;
 }
 
 interface ModalProps {
@@ -64,7 +66,7 @@ const Modal = ({ isOpen, onClose, title, children }: ModalProps) => {
   );
 };
 
-export default function CompanyLocationsClient({ companyId }: CompanyLocationsClientProps) {
+export default function CompanyLocationsClient({ companyId, slug }: CompanyLocationsClientProps) {
   const [companyLocations, setCompanyLocations] = useState<CompanyLocation[]>([]);
   const [availableLocations, setAvailableLocations] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -307,9 +309,27 @@ export default function CompanyLocationsClient({ companyId }: CompanyLocationsCl
 
   return (
     <div className="min-h-screen bg-gray-100 p-4 sm:p-6 lg:p-8 font-sans">
-      <div className="max-w-7xl mx-auto bg-white p-6 rounded-lg shadow-xl">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2">Company Location Management</h1>
-        <p className="text-gray-600 mb-6 border-b pb-4">Managing locations</p>
+      <div className="max-w-7xl mx-auto bg-white p-6 rounded-2xl shadow-xl">
+        {/* Architectural Context Header */}
+        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 p-6 md:p-8 rounded-2xl text-white mb-6 shadow-md flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-indigo-200 text-xs font-bold uppercase tracking-wider mb-2">
+              🏪 Tenant Physical Outlets & Branches
+            </div>
+            <h1 className="text-2xl md:text-3xl font-black">Store Physical Outlets & POS Registers</h1>
+            <p className="text-indigo-200 text-sm mt-1 max-w-2xl font-medium">
+              Manage this store's real-world branches, stock pickup desks, and register points. Each branch links to a Master Platform Location.
+            </p>
+          </div>
+          {slug && (
+            <Link
+              href={`/admin/${slug}/locat`}
+              className="self-start md:self-auto px-4 py-3 bg-white/10 hover:bg-white/20 border border-white/20 text-white rounded-xl text-xs font-bold transition flex items-center gap-2"
+            >
+              <span>🌍 Master Platform Geo-Taxonomy →</span>
+            </Link>
+          )}
+        </div>
 
         {error && (
           <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-md mb-4" role="alert">

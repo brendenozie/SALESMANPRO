@@ -26,6 +26,6 @@ export default async function CompanyLocationsPage({ params }: PageProps) {
     );
   }
 
-  // Pass the resolved company ID down to the interactive client component
-  return <CompanyLocationsClient companyId={company.id} />;
+  // Pass the resolved company ID and slug down to the interactive client component
+  return <CompanyLocationsClient companyId={company.id} slug={resolvedParams?.slug || company.slug || ''} />;
 }

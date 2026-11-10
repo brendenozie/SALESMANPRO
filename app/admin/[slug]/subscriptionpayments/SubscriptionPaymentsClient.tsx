@@ -11,6 +11,7 @@ import toast, { Toaster } from 'react-hot-toast';
 export default function SubscriptionPaymentsClient({ paymentsData }: { paymentsData: any[] }) {
   const [subscriptions, setSubscriptions] = useState(paymentsData);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'AWAITING_CONFIRMATION' | 'CANCELLED'>('ALL');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
 
@@ -26,20 +27,25 @@ export default function SubscriptionPaymentsClient({ paymentsData }: { paymentsD
         sub.payments?.[0]?.gatewayRef?.toLowerCase().includes(searchStr);
 
       const matchesDate = (!startDate || date >= startDate) && (!endDate || date <= endDate);
+
+      const matchesStatus = 
+        statusFilter === 'ALL' ||
+        sub.status === statusFilter ||
+        (statusFilter === 'AWAITING_CONFIRMATION' && (sub.status === 'AWAITING_CONFIRMATION' || sub.status === 'PENDING'));
       
-      return matchesSearch && matchesDate;
+      return matchesSearch && matchesDate && matchesStatus;
     });
-  }, [subscriptions, searchTerm, startDate, endDate]);
+  }, [subscriptions, searchTerm, statusFilter, startDate, endDate]);
 
   const stats = useMemo(() => {
-    const active = filteredData.filter(s => s.status === 'ACTIVE');
+    const active = subscriptions.filter(s => s.status === 'ACTIVE');
     return {
-      revenue: active.reduce((sum, s) => sum + s.amountPaid, 0),
+      revenue: active.reduce((sum, s) => sum + (s.amountPaid || s.plan?.priceMonthly || 0), 0),
       count: active.length,
-      pending: filteredData.filter(s => s.status === 'AWAITING_CONFIRMATION').length,
+      pending: subscriptions.filter(s => s.status === 'AWAITING_CONFIRMATION' || s.status === 'PENDING').length,
       currency: "KES"
     };
-  }, [filteredData]);
+  }, [subscriptions]);
 
   const handleApprove = async (subId: string) => {
     const toastId = toast.loading("Activating subscription...");
@@ -112,15 +118,38 @@ const handleReject = async (subId: string) => {
 
       {/* --- Toolbar --- */}
       <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-sm flex flex-wrap items-center gap-4 mb-6">
-        <div className="relative flex-1 min-w-[300px]">
+        <div className="relative flex-1 min-w-[280px]">
           <MagnifyingGlassCircleIcon className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
           <input
             type="text"
             placeholder="Search by Company, Email, or M-Pesa Ref..."
-            className="w-full pl-12 pr-4 py-3 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none"
+            className="w-full pl-12 pr-4 py-3 bg-slate-50 border-none rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm font-medium"
             onChange={e => setSearchTerm(e.target.value)}
           />
         </div>
+
+        {/* Quick status tabs */}
+        <div className="flex items-center gap-1 bg-slate-50 p-1.5 rounded-2xl">
+          {[
+            { id: 'ALL', label: 'All' },
+            { id: 'ACTIVE', label: 'Active' },
+            { id: 'AWAITING_CONFIRMATION', label: 'Pending' },
+            { id: 'CANCELLED', label: 'Cancelled' }
+          ].map(tab => (
+            <button
+              key={tab.id}
+              onClick={() => setStatusFilter(tab.id as any)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+                statusFilter === tab.id
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
         <div className="flex items-center gap-2 bg-slate-50 p-2 rounded-2xl">
           <CalendarDateRangeIcon className="h-5 w-5 text-slate-400" />
           <input type="date" className="bg-transparent text-sm font-semibold outline-none" onChange={e => setStartDate(e.target.value)} />

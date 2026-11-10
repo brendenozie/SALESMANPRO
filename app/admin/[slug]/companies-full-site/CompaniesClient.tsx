@@ -5,25 +5,43 @@ import {
   BuildingOfficeIcon, UserGroupIcon, 
   CreditCardIcon, XMarkIcon, CalendarDaysIcon,
   ClockIcon, MagnifyingGlassIcon, DocumentDuplicateIcon,
-  SparklesIcon
+  SparklesIcon, ArrowTopRightOnSquareIcon
 } from '@heroicons/react/24/outline';
 import toast, { Toaster } from 'react-hot-toast';
 
 export default function CompaniesClient({ initialCompanies }: { initialCompanies: any[] }) {
   const [companies, setCompanies] = useState(initialCompanies);
   const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
   
   // Modals state
   const [selectedCompany, setSelectedCompany] = useState<any>(null); // For Subscriptions
   const [cloningCompany, setCloningCompany] = useState<any>(null);   // For Cloning
   const [isUpdating, setIsUpdating] = useState(false);
   
+  const metrics = useMemo(() => {
+    const total = companies.length;
+    const active = companies.filter(c => c.subscriptionCompanies?.[0]?.status === 'ACTIVE').length;
+    const totalUsers = companies.reduce((sum, c) => sum + (c._count?.User || 0), 0);
+    const totalProducts = companies.reduce((sum, c) => sum + (c._count?.Product || 0), 0);
+    return { total, active, totalUsers, totalProducts };
+  }, [companies]);
+
   const filteredCompanies = useMemo(() => {
-    return companies.filter(c => 
-      c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.slug.toLowerCase().includes(searchTerm.toLowerCase())
-    );
-  }, [companies, searchTerm]);
+    return companies.filter(c => {
+      const matchesSearch = 
+        c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        c.slug.toLowerCase().includes(searchTerm.toLowerCase());
+      
+      const isActive = c.subscriptionCompanies?.[0]?.status === 'ACTIVE';
+      const matchesStatus = 
+        statusFilter === 'ALL' ||
+        (statusFilter === 'ACTIVE' && isActive) ||
+        (statusFilter === 'INACTIVE' && !isActive);
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [companies, searchTerm, statusFilter]);
 
   // Subscription States
   const [durationMode, setDurationMode] = useState<'fixed' | 'custom'>('fixed');
@@ -123,18 +141,59 @@ export default function CompaniesClient({ initialCompanies }: { initialCompanies
       {/* --- Header --- */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
         <div>
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-black uppercase tracking-wider mb-2">
+            👑 Super Admin Tenant Hub
+          </div>
           <h1 className="text-3xl font-black text-slate-900 tracking-tight">Company Directory</h1>
-          <p className="text-slate-500 font-medium">Platform-wide organization management.</p>
+          <p className="text-slate-500 font-medium">Platform-wide organization & store management across all tenants.</p>
         </div>
 
-        <div className="relative w-full md:w-96">
-          <MagnifyingGlassIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-          <input 
-            type="text" 
-            placeholder="Search companies..."
-            className="w-full pl-12 pr-4 py-3 bg-white border border-slate-200 rounded-2xl outline-none shadow-sm transition-all focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
-            onChange={(e) => setSearchTerm(e.target.value)}
-          />
+        <div className="flex flex-col sm:flex-row items-center gap-3">
+          <div className="relative w-full sm:w-80">
+            <MagnifyingGlassIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+            <input 
+              type="text" 
+              placeholder="Search companies..."
+              className="w-full pl-12 pr-4 py-3 bg-white border border-slate-200 rounded-2xl outline-none shadow-sm transition-all focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm font-medium"
+              onChange={(e) => setSearchTerm(e.target.value)}
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 bg-white p-1 rounded-2xl border border-slate-200 shadow-sm">
+            {(['ALL', 'ACTIVE', 'INACTIVE'] as const).map(tab => (
+              <button
+                key={tab}
+                onClick={() => setStatusFilter(tab)}
+                className={`px-3 py-2 rounded-xl text-xs font-black transition ${
+                  statusFilter === tab 
+                    ? 'bg-slate-900 text-white shadow-sm' 
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* --- KPI Cards --- */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
+          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Companies</p>
+          <p className="text-2xl md:text-3xl font-black text-slate-800 mt-1">{metrics.total}</p>
+        </div>
+        <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
+          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Active Plans</p>
+          <p className="text-2xl md:text-3xl font-black text-emerald-600 mt-1">{metrics.active}</p>
+        </div>
+        <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
+          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Members</p>
+          <p className="text-2xl md:text-3xl font-black text-indigo-600 mt-1">{metrics.totalUsers}</p>
+        </div>
+        <div className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm">
+          <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Catalog Products</p>
+          <p className="text-2xl md:text-3xl font-black text-amber-600 mt-1">{metrics.totalProducts}</p>
         </div>
       </div>
 
@@ -180,6 +239,15 @@ export default function CompaniesClient({ initialCompanies }: { initialCompanies
                 </td>
                 <td className="px-8 py-6 text-right">
                   <div className="flex items-center justify-end gap-2">
+                    <a 
+                      href={`/admin/${company.slug}/dashboard`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="p-2 text-slate-400 bg-white border border-slate-200 rounded-xl hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50 transition shadow-sm"
+                      title="Open Store Dashboard"
+                    >
+                      <ArrowTopRightOnSquareIcon className="w-5 h-5" />
+                    </a>
                     <button 
                       onClick={() => setCloningCompany(company)}
                       className="p-2 text-slate-400 bg-white border border-slate-200 rounded-xl hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50 transition shadow-sm"
