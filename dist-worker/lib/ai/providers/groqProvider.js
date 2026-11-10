@@ -13,6 +13,7 @@ exports.centralGroqProvider = exports.CentralGroqProvider = void 0;
 const groq_sdk_1 = __importDefault(require("groq-sdk"));
 const superAdminService_1 = require("../superAdminService");
 const types_1 = require("../types");
+const PROVIDER_TIMEOUT_MS = 45_000;
 class CentralGroqProvider {
     name = "GROQ";
     async getClient() {
@@ -21,7 +22,7 @@ class CentralGroqProvider {
         if (!apiKey) {
             throw new types_1.AIPlatformError("PROVIDER_ERROR", "Groq API key is not configured in Super Admin or server environment", 500);
         }
-        return new groq_sdk_1.default({ apiKey });
+        return new groq_sdk_1.default({ apiKey, timeout: PROVIDER_TIMEOUT_MS });
     }
     isConfigured() {
         return Boolean(process.env.GROQ_API_KEY);
@@ -55,14 +56,19 @@ class CentralGroqProvider {
             content: input.prompt,
         });
         const targetModel = model.id || process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
         try {
-            const response = await groq.chat.completions.create({
-                model: targetModel,
-                messages,
-                temperature: input.temperature ?? 0.3,
-                max_tokens: input.maxTokens ?? 2048,
-                response_format: input.jsonSchema ? { type: "json_object" } : undefined,
-            });
+            const response = await Promise.race([
+                groq.chat.completions.create({
+                    model: targetModel,
+                    messages,
+                    temperature: input.temperature ?? 0.3,
+                    max_tokens: input.maxTokens ?? 2048,
+                    response_format: input.jsonSchema ? { type: "json_object" } : undefined,
+                }),
+                new Promise((_, reject) => controller.signal.addEventListener("abort", () => reject(new Error(`Groq request timed out after ${PROVIDER_TIMEOUT_MS}ms`)))),
+            ]);
             const choice = response.choices[0];
             const rawText = choice?.message?.content ?? "";
             let json;
@@ -95,6 +101,9 @@ class CentralGroqProvider {
         catch (error) {
             console.error("[GROQ_PROVIDER_ERROR]", error);
             throw new types_1.AIPlatformError("GENERATION_FAILED", error.message || "Groq generation failed", 502, error);
+        }
+        finally {
+            clearTimeout(timeoutId);
         }
     }
 }

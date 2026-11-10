@@ -36,6 +36,7 @@ const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const aiQueue_1 = require("./aiQueue");
+const videoProvider_1 = require("../providers/videoProvider");
 const imageProvider_1 = require("../providers/imageProvider");
 const modelRegistry_1 = require("../modelRegistry");
 const creditLedger_1 = require("../creditLedger");
@@ -60,45 +61,84 @@ function createAIJobWorker() {
         try {
             if (capability === "VIDEO") {
                 await job.updateProgress(25);
-                // 1. Generate full professional video production plan & storyboard
+                // 1. Generate full professional video production plan & storyboard (and playable render if available)
                 const { videoProductionService } = await Promise.resolve().then(() => __importStar(require("@/lib/ai/production/videoProductionService")));
-                const videoPlan = await videoProductionService.planVideoProduction({
+                const videoInput = {
                     userPrompt: prompt,
                     productId: inputAssets?.productId,
                     aspectRatio: options?.aspectRatio || "9:16",
                     targetDuration: options?.durationSeconds || 15,
-                }, {
+                };
+                const videoContext = {
                     companyId,
                     userId,
                     source: "WORKER",
-                });
+                    skipCreditAccounting: true,
+                };
+                const videoPlan = typeof videoProductionService.renderPlayableVideo === "function"
+                    ? await videoProductionService.renderPlayableVideo(videoInput, videoContext)
+                    : await videoProductionService.planVideoProduction(videoInput, videoContext);
                 await job.updateProgress(65);
-                // 2. Accurately record production deliverables in AIGenerationJob
-                await prismadb_1.default.aIGenerationJob.update({
-                    where: { id: jobId },
-                    data: {
-                        status: "COMPLETED",
-                        progress: 100,
-                        completedAt: new Date(),
-                        outputAssets: {
-                            type: "VIDEO_PRODUCTION_PACKAGE",
-                            productionStatus: videoPlan.productionStatus,
-                            plan: videoPlan,
-                            scenes: videoPlan.scenes,
-                            voiceoverScript: videoPlan.voiceoverScript,
-                            captionCues: videoPlan.captionCues,
-                            audioDirection: videoPlan.audioDirection,
+                // 2. Accurately record production deliverables in AIGenerationJob (and MediaAsset/Video if playable URL rendered)
+                if (videoPlan?.videoUrl) {
+                    await videoProvider_1.centralVideoProvider
+                        .completeVideoJob({
+                        jobId,
+                        videoUrl: videoPlan.videoUrl,
+                        thumbnailUrl: videoPlan.thumbnailUrl,
+                        duration: videoPlan.totalDurationSeconds || options?.durationSeconds || 15,
+                        title: options?.title || undefined,
+                    })
+                        .catch(async () => {
+                        await prismadb_1.default.aIGenerationJob.update({
+                            where: { id: jobId },
+                            data: {
+                                status: "COMPLETED",
+                                progress: 100,
+                                completedAt: new Date(),
+                                outputAssets: {
+                                    type: "VIDEO_PRODUCTION_PACKAGE",
+                                    videoUrl: videoPlan.videoUrl,
+                                    thumbnailUrl: videoPlan.thumbnailUrl,
+                                    productionStatus: videoPlan.productionStatus,
+                                    plan: videoPlan,
+                                    scenes: videoPlan.scenes,
+                                    voiceoverScript: videoPlan.voiceoverScript,
+                                    captionCues: videoPlan.captionCues,
+                                    audioDirection: videoPlan.audioDirection,
+                                },
+                            },
+                        });
+                    });
+                }
+                else {
+                    await prismadb_1.default.aIGenerationJob.update({
+                        where: { id: jobId },
+                        data: {
+                            status: "COMPLETED",
+                            progress: 100,
+                            completedAt: new Date(),
+                            outputAssets: {
+                                type: "VIDEO_PRODUCTION_PACKAGE",
+                                productionStatus: videoPlan.productionStatus,
+                                plan: videoPlan,
+                                scenes: videoPlan.scenes,
+                                voiceoverScript: videoPlan.voiceoverScript,
+                                captionCues: videoPlan.captionCues,
+                                audioDirection: videoPlan.audioDirection,
+                            },
                         },
-                    },
-                });
+                    });
+                }
                 // 3. Finalize ledger charge authoritatively
                 await creditLedger_1.creditLedger.finalizeCharge({
                     companyId,
                     userId,
                     reservedAmount: dbJob.creditsReserved,
                     actualAmount: dbJob.creditsReserved,
-                    description: `Completed AI Video Production Planning (${dbJob.model})`,
+                    description: `Completed AI Video Production (${dbJob.model})`,
                     referenceId: jobId,
+                    idempotencyKey: `fin_job_${jobId}`,
                     usageData: {
                         capability: "VIDEO",
                         provider: dbJob.provider,
@@ -144,6 +184,7 @@ function createAIJobWorker() {
                     actualAmount: imageResult.creditsConsumed,
                     description: `Completed AI Image Generation (${dbJob.model})`,
                     referenceId: jobId,
+                    idempotencyKey: `fin_job_${jobId}`,
                     usageData: {
                         capability: "IMAGE",
                         provider: dbJob.provider,
@@ -160,21 +201,28 @@ function createAIJobWorker() {
         }
         catch (error) {
             console.error(`[AI_WORKER_JOB_ERROR] Job ${jobId} failed:`, error);
-            await prismadb_1.default.aIGenerationJob.update({
-                where: { id: jobId },
-                data: {
-                    status: "FAILED",
-                    error: error.message || "Worker processing error",
-                },
-            });
-            // Refund reserved credits
-            await creditLedger_1.creditLedger.refundCredits({
-                companyId,
-                userId,
-                amount: dbJob.creditsReserved,
-                description: `Refund for failed AI generation job ${jobId}: ${error.message || "Error"}`,
-                referenceId: jobId,
-            });
+            const maxAttempts = job.opts?.attempts ?? 1;
+            const isFinalAttempt = (job.attemptsMade ?? 0) + 1 >= maxAttempts;
+            if (isFinalAttempt) {
+                await prismadb_1.default.aIGenerationJob.update({
+                    where: { id: jobId },
+                    data: {
+                        status: "FAILED",
+                        error: error.message || "Worker processing error",
+                        creditsReserved: 0,
+                    },
+                });
+                if (dbJob.creditsReserved > 0) {
+                    await creditLedger_1.creditLedger.refundCredits({
+                        companyId,
+                        userId,
+                        amount: dbJob.creditsReserved,
+                        description: `Refund for failed AI generation job ${jobId}: ${error.message || "Error"}`,
+                        referenceId: jobId,
+                        idempotencyKey: `refund_job_${jobId}`,
+                    });
+                }
+            }
             throw error;
         }
     }, {

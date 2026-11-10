@@ -15,8 +15,8 @@ class CentralVideoProvider {
     /**
      * Dispatches a video generation job (asynchronous by design).
      */
-    async createVideoJob(model, input, context) {
-        const creditsReserved = model.videoCreditCost ?? 50;
+    async createVideoJob(model, input, context, reservedCreditsOverride) {
+        const creditsReserved = reservedCreditsOverride ?? model.videoCreditCost ?? 50;
         // 1. Create central AIGenerationJob
         const job = await prismadb_1.default.aIGenerationJob.create({
             data: {

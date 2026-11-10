@@ -64,12 +64,15 @@ class CentralGeminiProvider {
         if (input.jsonSchema) {
             generationConfig.responseMimeType = "application/json";
         }
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 45_000);
         try {
             let response = await fetch(endpoint, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                 },
+                signal: controller.signal,
                 body: JSON.stringify({
                     contents,
                     systemInstruction,
@@ -85,6 +88,7 @@ class CentralGeminiProvider {
                     const fallbackRes = await fetch(fallbackEndpoint, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
+                        signal: controller.signal,
                         body: JSON.stringify({ contents, systemInstruction, generationConfig }),
                     });
                     if (fallbackRes.ok) {
@@ -131,6 +135,9 @@ class CentralGeminiProvider {
         catch (error) {
             console.error("[GEMINI_PROVIDER_ERROR]", error);
             throw new types_1.AIPlatformError("GENERATION_FAILED", error.message || "Gemini generation failed", 502, error);
+        }
+        finally {
+            clearTimeout(timeoutId);
         }
     }
 }

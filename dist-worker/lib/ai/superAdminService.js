@@ -439,7 +439,9 @@ class SuperAdminAIService {
         const totalCreditsPurchased = creditTransactions._sum.amount || 0;
         const totalProviderCostUsd = totalUsage._sum.estimatedCost || 0;
         const failureRate = totalJobs > 0 ? (failedJobs / totalJobs) * 100 : 0;
-        const deterministicCalls = arguments ? (await prismadb_1.default.aIUsage.count({ where: { createdAt: { gte: since }, model: "salesmanpro-deterministic-v1" } }).catch(() => 0)) : 0;
+        const deterministicCalls = await prismadb_1.default.aIUsage
+            .count({ where: { createdAt: { gte: since }, model: "salesmanpro-deterministic-v1" } })
+            .catch(() => 0);
         const deterministicRate = totalCalls > 0 ? Number(((deterministicCalls / totalCalls) * 100).toFixed(1)) : 0;
         // Estimate empirical cost savings vs baseline (e.g. GPT-4o for all calls)
         const baselineEstimate = providerPricing_1.ProviderPricingCalculator.calculateCostUsd(providerPricing_1.BASELINE_BENCHMARK_MODEL, Math.ceil(totalTokens * 0.4), Math.ceil(totalTokens * 0.6));
@@ -541,18 +543,19 @@ class SuperAdminAIService {
      * Seed standard recommended providers & models if database is empty.
      */
     async seedStandardProvidersAndModels() {
-        // 0. Custom Autonomous Provider (Zero API Cost)
-        await prismadb_1.default.platformAIProvider.upsert({
+        // Disable legacy deterministic engine if it exists in DB
+        await prismadb_1.default.platformAIProvider
+            .updateMany({
             where: { provider: "CUSTOM" },
-            create: {
-                provider: "CUSTOM",
-                name: "SalesmanPro Autonomous Engine (Zero Cost)",
-                enabled: true,
-                supportedCapabilities: ["TEXT", "ANALYSIS", "PRODUCT_CONTENT", "MARKETPLACE_CONTENT", "WHATSAPP", "SOCIAL_MARKETING"],
-                connectionStatus: "ACTIVE",
-            },
-            update: { enabled: true },
-        });
+            data: { enabled: false },
+        })
+            .catch(() => null);
+        await prismadb_1.default.platformAIModel
+            .updateMany({
+            where: { modelId: "salesmanpro-deterministic-v1" },
+            data: { enabled: false, isDefault: false },
+        })
+            .catch(() => null);
         // 1. OpenAI
         await prismadb_1.default.platformAIProvider.upsert({
             where: { provider: "OPENAI" },
@@ -588,17 +591,6 @@ class SuperAdminAIService {
         });
         // Seed/upsert essential platform models
         const standardModels = [
-            {
-                modelId: "salesmanpro-deterministic-v1",
-                provider: "CUSTOM",
-                displayName: "SalesmanPro Autonomous Engine (Zero Cost)",
-                capability: "TEXT",
-                contextWindow: 64000,
-                maxTokens: 4096,
-                inputCreditCost: 0,
-                outputCreditCost: 0,
-                isDefault: false,
-            },
             {
                 modelId: "gemini-2.0-flash",
                 provider: "GEMINI",
@@ -666,25 +658,26 @@ class SuperAdminAIService {
             },
         ];
         for (const m of standardModels) {
+            const modelDef = m;
             await prismadb_1.default.platformAIModel.upsert({
-                where: { modelId: m.modelId },
+                where: { modelId: modelDef.modelId },
                 create: {
-                    modelId: m.modelId,
-                    provider: m.provider,
-                    displayName: m.displayName,
-                    capability: m.capability,
-                    contextWindow: m.contextWindow,
-                    maxTokens: m.maxTokens,
-                    supportsVision: m.supportsVision ?? false,
-                    isDefault: m.isDefault ?? false,
-                    inputCreditCost: m.inputCreditCost ?? 1,
-                    outputCreditCost: m.outputCreditCost ?? 2,
+                    modelId: modelDef.modelId,
+                    provider: modelDef.provider,
+                    displayName: modelDef.displayName,
+                    capability: modelDef.capability,
+                    contextWindow: modelDef.contextWindow,
+                    maxTokens: modelDef.maxTokens,
+                    supportsVision: modelDef.supportsVision ?? false,
+                    isDefault: modelDef.isDefault ?? false,
+                    inputCreditCost: modelDef.inputCreditCost ?? 1,
+                    outputCreditCost: modelDef.outputCreditCost ?? 2,
                     enabled: true,
                 },
                 update: {
-                    displayName: m.displayName,
-                    provider: m.provider,
-                    capability: m.capability,
+                    displayName: modelDef.displayName,
+                    provider: modelDef.provider,
+                    capability: modelDef.capability,
                 },
             });
         }

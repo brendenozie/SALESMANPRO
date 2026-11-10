@@ -1231,14 +1231,14 @@ WorkforceToolRegistry.registerTool({
     execute: async (args, context) => {
         const listing = await prismadb_1.default.marketplaceListings.findUnique({
             where: { id: args.listingId },
-            select: { id: true, name: true, sellingPrice: true, images: true, category: true },
+            select: { id: true, name: true, sellingPrice: true, images: true, category: true, companyId: true },
         });
-        if (!listing) {
-            return { success: false, error: "Marketplace listing not found." };
+        if (!listing || (context.level === types_1.AgentWorkforceLevel.STORE && listing.companyId !== context.companyId)) {
+            return { success: false, error: "Marketplace listing not found or unauthorized." };
         }
         const { AIAdManager } = await Promise.resolve().then(() => __importStar(require("@/lib/ads/aiAdManager")));
         const result = await AIAdManager.generateCampaignFromProduct({
-            companyId: context.companyId,
+            companyId: context.companyId || listing.companyId || undefined,
             listingId: args.listingId,
             goal: "Promote listing in Ghuba Search and Category Top results",
             totalBudgetKES: args.budgetKES,
@@ -1277,8 +1277,8 @@ WorkforceToolRegistry.registerTool({
             where: { id: args.campaignId },
             include: { creatives: true },
         });
-        if (!campaign) {
-            return { success: false, error: "Campaign not found." };
+        if (!campaign || (context.level === types_1.AgentWorkforceLevel.STORE && campaign.companyId !== context.companyId)) {
+            return { success: false, error: "Campaign not found or unauthorized." };
         }
         const metrics = campaign.metrics || {};
         const ctr = metrics.ctr || 0;
@@ -1443,7 +1443,14 @@ WorkforceToolRegistry.registerTool({
     parameters: {
         connectionId: "string",
     },
-    execute: async (args) => {
+    execute: async (args, context) => {
+        const connection = await prismadb_1.default.marketingConnection.findUnique({
+            where: { id: args.connectionId },
+            select: { id: true, companyId: true },
+        });
+        if (!connection || (context.level === types_1.AgentWorkforceLevel.STORE && connection.companyId !== context.companyId)) {
+            return { success: false, error: "Marketing connection not found or unauthorized." };
+        }
         const { MarketingIntelligenceService } = await Promise.resolve().then(() => __importStar(require("@/lib/marketing/marketingIntelligenceService")));
         const result = await MarketingIntelligenceService.syncConnection(args.connectionId);
         return {
@@ -1862,6 +1869,7 @@ WorkforceToolRegistry.registerTool({
         // Query Property model
         const properties = await prismadb_1.default.property.findMany({
             where: {
+                ...(context.companyId ? { companyId: context.companyId } : {}),
                 status: "AVAILABLE",
                 ...(propertyType ? { type: propertyType } : {}),
                 ...(minBedrooms ? { bedrooms: { gte: minBedrooms } } : {}),

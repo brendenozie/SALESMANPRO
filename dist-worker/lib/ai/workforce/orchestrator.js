@@ -31,7 +31,7 @@ class WorkforceOrchestrator {
     /**
      * Executes an autonomous or assisted agent task with complete auditability.
      */
-    async execute(input, context) {
+    async execute(input, context, existingTaskId) {
         const startTime = Date.now();
         const agentDef = agentRegistry_1.WorkforceAgentRegistry.getAgent(input.agentKey);
         if (!agentDef) {
@@ -60,18 +60,35 @@ class WorkforceOrchestrator {
         if (!agentRecord.enabled) {
             throw new types_2.AIPlatformError("AGENT_DISABLED", `Agent '${agentDef.name}' is currently disabled for this account.`, 400);
         }
-        // 2. Resolve or create durable AIAgentTask record
+        // 2. Resolve or create durable AIAgentTask record (avoid creating duplicate task rows when queued)
         let task;
-        if (context.taskId) {
-            task = await prismadb_1.default.aIAgentTask.findUnique({ where: { id: context.taskId } });
+        const resolvedTaskId = existingTaskId || input.taskId || context.taskId;
+        if (resolvedTaskId && /^[0-9a-fA-F]{24}$/.test(resolvedTaskId)) {
+            task = await prismadb_1.default.aIAgentTask.findUnique({ where: { id: resolvedTaskId } });
             if (task) {
+                const preHaltCheck = await taskControlService_1.TaskControlService.checkTaskHaltedInDB(task.id);
+                if (preHaltCheck.halted) {
+                    return {
+                        taskId: task.id,
+                        agentKey: input.agentKey,
+                        status: preHaltCheck.status || types_1.AgentTaskStatus.CANCELLED,
+                        reply: `Execution stopped before start: ${preHaltCheck.reason || preHaltCheck.status}`,
+                        toolCallsExecuted: [],
+                        creditsConsumed: 0,
+                        creditsUsed: 0,
+                        stepsExecuted: 0,
+                        latencyMs: Date.now() - startTime,
+                        requiresApproval: false,
+                    };
+                }
                 task = await prismadb_1.default.aIAgentTask.update({
-                    where: { id: context.taskId },
+                    where: { id: resolvedTaskId },
                     data: {
                         status: types_1.AgentTaskStatus.RUNNING,
                         startedAt: new Date(),
                     },
                 });
+                context.taskId = task.id;
             }
         }
         if (!task) {
@@ -147,8 +164,8 @@ Workflow Instructions:
             const quarantinedPrompt = promptDefense_1.PromptDefense.wrapUntrustedData(input.prompt, "user_request");
             let currentPrompt = quarantinedPrompt;
             while (currentStep <= maxSteps && !isFinished) {
-                // Cooperative execution fence: Check if task was paused, cancelled, aborted, or expired
-                const haltCheck = taskControlService_1.TaskControlService.isTaskHalted(task.id);
+                // Cooperative execution fence: Check if task was paused, cancelled, aborted, or expired (in-memory & DB)
+                const haltCheck = await taskControlService_1.TaskControlService.checkTaskHaltedInDB(task.id);
                 if (haltCheck.halted) {
                     console.log(`[WorkforceOrchestrator] Task #${task.id} halted (${haltCheck.status}): ${haltCheck.reason}`);
                     finalReply = `Execution stopped: ${haltCheck.reason}`;
@@ -291,17 +308,24 @@ Workflow Instructions:
                 actualCredits: totalCreditsConsumed,
                 description: `Agent ${agentDef.name} Task: ${task.title.slice(0, 50)}`,
             });
-            // 9. Update task record to COMPLETED or WAITING_APPROVAL
-            await prismadb_1.default.aIAgentTask.update({
-                where: { id: task.id },
-                data: {
-                    status,
-                    output: { reply: finalReply, approvalId, escalationId },
-                    toolCalls: toolCallsExecuted,
-                    creditsUsed: totalCreditsConsumed,
-                    completedAt: new Date(),
-                },
-            });
+            // Re-verify task has not been paused/cancelled/aborted in DB before writing COMPLETED
+            const finalHaltCheck = await taskControlService_1.TaskControlService.checkTaskHaltedInDB(task.id);
+            if (finalHaltCheck.halted) {
+                status = finalHaltCheck.status || status;
+            }
+            else {
+                // 9. Update task record to COMPLETED or WAITING_APPROVAL
+                await prismadb_1.default.aIAgentTask.update({
+                    where: { id: task.id },
+                    data: {
+                        status,
+                        output: { reply: finalReply, approvalId, escalationId },
+                        toolCalls: toolCallsExecuted,
+                        creditsUsed: totalCreditsConsumed,
+                        completedAt: new Date(),
+                    },
+                });
+            }
             // Update agent activity timestamp
             await prismadb_1.default.aIAgent.update({
                 where: { id: agentRecord.id },

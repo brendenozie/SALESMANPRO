@@ -20,6 +20,7 @@ const taskControlService_1 = require("./taskControlService");
 const taskLifecycle_1 = require("./taskLifecycle");
 const notificationService_1 = require("@/lib/notifications/notificationService");
 const mascotQueue_1 = require("@/lib/ai/mascot/mascotQueue");
+const creditLedger_1 = require("@/lib/ai/creditLedger");
 class AgentTaskWatchdog {
     static isRunning = false;
     static timer = null;
@@ -116,6 +117,27 @@ class AgentTaskWatchdog {
                     if (silentMinutes > 10) {
                         console.warn(`⚠️ [AgentTaskWatchdog] Task #${canonical.id} running without heartbeat for ${silentMinutes.toFixed(1)}m. Marking FAILED.`);
                         heartbeatFailuresCount++;
+                        // Release/refund any remaining reserved credits before marking FAILED / TIMED_OUT
+                        try {
+                            if (typeof taskRepository_1.TaskRepository.releaseRemainingReservedCredits === "function") {
+                                await taskRepository_1.TaskRepository.releaseRemainingReservedCredits(canonical.id, `Worker stopped reporting heartbeats after ${silentMinutes.toFixed(1)} minutes.`);
+                            }
+                            else if (canonical.credits?.reservationId && canonical.companyId) {
+                                const unused = Math.max(0, (canonical.credits.reserved || 0) - (canonical.credits.consumed || 0));
+                                if (unused > 0) {
+                                    await creditLedger_1.creditLedger.refundCredits({
+                                        companyId: canonical.companyId,
+                                        referenceId: canonical.credits.reservationId,
+                                        amount: unused,
+                                        description: `Watchdog refunded unused credits after worker heartbeat timeout on task #${canonical.id}`,
+                                        metadata: { taskId: canonical.id, reason: "HEARTBEAT_TIMEOUT" },
+                                    });
+                                }
+                            }
+                        }
+                        catch (refundErr) {
+                            console.warn(`[AgentTaskWatchdog] Failed to release reserved credits for stale task #${canonical.id}:`, refundErr?.message);
+                        }
                         await taskRepository_1.TaskRepository.transitionStatus({
                             taskId: canonical.id,
                             newStatus: "FAILED",
@@ -198,6 +220,15 @@ class AgentTaskWatchdog {
             };
         }
         return this.lastTelemetry;
+    }
+    /**
+     * Alias helpers for targeted stale task sweeping and reconciliation.
+     */
+    static async sweepStaleRunningTasks() {
+        return this.sweep();
+    }
+    static async reconcileStuckTasks() {
+        return this.sweep();
     }
     /**
      * Starts the recurring background watchdog timer (runs every 5 minutes).

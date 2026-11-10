@@ -7,14 +7,28 @@
  * with multi-tenant authorization, BullMQ queue management, cooperative cancellation
  * signals, and authoritative AI credit ledger settlements.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.TaskControlService = void 0;
+const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const taskRepository_1 = require("./taskRepository");
 const creditLedger_1 = require("@/lib/ai/creditLedger");
 const notificationService_1 = require("@/lib/notifications/notificationService");
 const mascotQueue_1 = require("@/lib/ai/mascot/mascotQueue");
 // In-memory set of halted task IDs for rapid sub-millisecond worker checking
 const haltedTaskTokens = new Map();
+const HALTED_DB_STATUSES = new Set([
+    "PAUSED",
+    "PAUSE_REQUESTED",
+    "CANCELLED",
+    "CANCEL_REQUESTED",
+    "ABORTED",
+    "ABORT_REQUESTED",
+    "TIMED_OUT",
+    "EXPIRED",
+]);
 class TaskControlService {
     /**
      * Fast, low-latency cooperative check for workers to verify if they should halt immediately.
@@ -23,6 +37,44 @@ class TaskControlService {
         const memorySignal = haltedTaskTokens.get(taskId);
         if (memorySignal) {
             return { halted: true, status: memorySignal.status, reason: memorySignal.reason };
+        }
+        return { halted: false };
+    }
+    /**
+     * Cross-process authoritative database check for background workers to verify whether a task
+     * has been paused, cancelled, aborted, timed out, or expired from another process (e.g., web API).
+     */
+    static async checkTaskHaltedInDB(taskId) {
+        const mem = this.isTaskHalted(taskId);
+        if (mem.halted) {
+            return mem;
+        }
+        if (!taskId || !/^[0-9a-fA-F]{24}$/.test(taskId)) {
+            return { halted: false };
+        }
+        try {
+            const task = await prismadb_1.default.aIAgentTask.findUnique({
+                where: { id: taskId },
+                select: { status: true, failureReason: true, input: true },
+            });
+            if (!task) {
+                return { halted: false };
+            }
+            const rawInput = task.input || {};
+            const effectiveStatus = String(rawInput.mascotState || task.status || "");
+            if (HALTED_DB_STATUSES.has(String(task.status)) || HALTED_DB_STATUSES.has(effectiveStatus)) {
+                const resolvedStatus = (HALTED_DB_STATUSES.has(String(task.status)) ? task.status : effectiveStatus);
+                const reason = task.failureReason ||
+                    rawInput.pauseReason ||
+                    rawInput.cancellationReason ||
+                    rawInput.abortReason ||
+                    `Task status is ${resolvedStatus}`;
+                this.signalHalt(taskId, resolvedStatus, reason);
+                return { halted: true, status: resolvedStatus, reason };
+            }
+        }
+        catch {
+            // Non-fatal DB read error
         }
         return { halted: false };
     }
@@ -284,11 +336,17 @@ class TaskControlService {
     /**
      * EXPIRE: Marks a stale task as EXPIRED and refunds any unused credit reservations.
      */
-    static async expireTask(params) {
+    static async expireTask(params, scope) {
         const { taskId, reason, actorType = "SCHEDULER" } = params;
-        const task = await taskRepository_1.TaskRepository.resolveTask(taskId, { isSuperAdmin: true });
+        const effectiveScope = {
+            companyId: scope?.companyId ?? params.companyId,
+            isSuperAdmin: scope?.isSuperAdmin ??
+                params.isSuperAdmin ??
+                (actorType === "SCHEDULER" && !scope?.companyId && !params.companyId),
+        };
+        const task = await taskRepository_1.TaskRepository.resolveTask(taskId, effectiveScope);
         if (!task)
-            return { success: false, error: `Task not found: ${taskId}` };
+            return { success: false, error: `Task not found or access denied: ${taskId}` };
         if (task.status === "EXPIRED")
             return { success: true, task };
         this.signalHalt(task.id, "EXPIRED", reason);

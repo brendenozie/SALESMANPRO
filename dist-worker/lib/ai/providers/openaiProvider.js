@@ -13,6 +13,7 @@ exports.centralOpenAIProvider = exports.CentralOpenAIProvider = void 0;
 const openai_1 = __importDefault(require("openai"));
 const superAdminService_1 = require("../superAdminService");
 const types_1 = require("../types");
+const PROVIDER_TIMEOUT_MS = 45_000;
 class CentralOpenAIProvider {
     name = "OPENAI";
     async getClient() {
@@ -21,7 +22,7 @@ class CentralOpenAIProvider {
         if (!apiKey) {
             throw new types_1.AIPlatformError("PROVIDER_ERROR", "OpenAI API key is not configured in Super Admin or server environment", 500);
         }
-        return new openai_1.default({ apiKey });
+        return new openai_1.default({ apiKey, timeout: PROVIDER_TIMEOUT_MS });
     }
     isConfigured() {
         return Boolean(process.env.OPENAI_API_KEY);
@@ -55,14 +56,19 @@ class CentralOpenAIProvider {
             content: input.prompt,
         });
         const targetModel = model.id || process.env.OPENAI_MODEL || "gpt-4o-mini";
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
         try {
-            const response = await openai.chat.completions.create({
-                model: targetModel,
-                messages,
-                temperature: input.temperature ?? 0.7,
-                max_tokens: input.maxTokens ?? 2048,
-                response_format: input.jsonSchema ? { type: "json_object" } : undefined,
-            });
+            const response = await Promise.race([
+                openai.chat.completions.create({
+                    model: targetModel,
+                    messages,
+                    temperature: input.temperature ?? 0.7,
+                    max_tokens: input.maxTokens ?? 2048,
+                    response_format: input.jsonSchema ? { type: "json_object" } : undefined,
+                }),
+                new Promise((_, reject) => controller.signal.addEventListener("abort", () => reject(new Error(`OpenAI request timed out after ${PROVIDER_TIMEOUT_MS}ms`)))),
+            ]);
             const choice = response.choices[0];
             const rawText = choice?.message?.content ?? "";
             let json;
@@ -95,6 +101,9 @@ class CentralOpenAIProvider {
         catch (error) {
             console.error("[OPENAI_PROVIDER_ERROR]", error);
             throw new types_1.AIPlatformError("GENERATION_FAILED", error.message || "OpenAI generation failed", 502, error);
+        }
+        finally {
+            clearTimeout(timeoutId);
         }
     }
     async generateImage(model, input) {

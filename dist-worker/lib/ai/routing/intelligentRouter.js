@@ -22,12 +22,12 @@ class IntelligentRouter {
         version: 1,
         routingMode: "BALANCED",
         globalKillSwitch: false,
-        deterministicAllowedGlobally: true,
+        deterministicAllowedGlobally: false,
         maxProviderCostPerCallUsd: 0.10,
         monthlySpendLimitUsd: 500.0,
         dailySpendLimitUsd: 25.0,
         providerSpendingCaps: {},
-        defaultFallbackModelId: "salesmanpro-deterministic-v1",
+        defaultFallbackModelId: "llama-3.3-70b-versatile",
         circuitBreakerErrorRateThreshold: 0.3,
         circuitBreakerCooldownMs: 60_000,
         updatedAt: new Date().toISOString(),
@@ -120,14 +120,14 @@ class IntelligentRouter {
                 where: { serviceKey: "PLATFORM_ROUTING_POLICY" },
                 update: {
                     metadata: updated,
-                    primaryModelId: updated.defaultPinnedModelId || "salesmanpro-deterministic-v1",
+                    primaryModelId: updated.defaultPinnedModelId || "gemini-2.0-flash",
                     updatedAt: new Date(),
                 },
                 create: {
                     serviceKey: "PLATFORM_ROUTING_POLICY",
                     displayName: "Global Intelligent Routing Policy",
                     capability: "TEXT",
-                    primaryModelId: updated.defaultPinnedModelId || "salesmanpro-deterministic-v1",
+                    primaryModelId: updated.defaultPinnedModelId || "gemini-2.0-flash",
                     metadata: updated,
                 },
             });
@@ -157,17 +157,45 @@ class IntelligentRouter {
         const agentDef = params.agentKey
             ? agentTaskRegistry_1.AgentTaskRegistry.getAgent(params.agentKey)
             : agentTaskRegistry_1.AgentTaskRegistry.findAgentForAction(actionId, params.feature);
-        // 1. Resolve Super Admin Service Config (Pinned or Assigned)
-        let dbConfig = await prismadb_1.default.platformAIServiceConfig.findFirst({
-            where: {
-                OR: [
-                    { serviceKey: actionId },
-                    ...(params.feature ? [{ serviceKey: params.feature }] : []),
-                    { capability },
-                ],
-                enabled: true,
-            },
-        }).catch(() => null);
+        // 1. Resolve Super Admin Service Config (Pinned or Assigned) with strict specificity ranking:
+        //    (1) exact serviceKey === actionId, (2) exact serviceKey === params.feature, (3) capability === capability
+        let dbConfig = null;
+        try {
+            if (typeof prismadb_1.default.platformAIServiceConfig?.findMany === "function") {
+                const matchingConfigs = await prismadb_1.default.platformAIServiceConfig.findMany({
+                    where: {
+                        OR: [
+                            { serviceKey: actionId },
+                            ...(params.feature ? [{ serviceKey: params.feature }] : []),
+                            { capability },
+                        ],
+                        enabled: true,
+                    },
+                });
+                const validConfigs = (matchingConfigs || []).filter((cfg) => cfg.serviceKey !== "__GLOBAL_KILL_SWITCH__" &&
+                    cfg.serviceKey !== "PLATFORM_ROUTING_POLICY");
+                dbConfig =
+                    validConfigs.find((cfg) => cfg.serviceKey === actionId) ||
+                        (params.feature ? validConfigs.find((cfg) => cfg.serviceKey === params.feature) : null) ||
+                        validConfigs.find((cfg) => cfg.capability === capability) ||
+                        null;
+            }
+            else if (typeof prismadb_1.default.platformAIServiceConfig?.findFirst === "function") {
+                dbConfig = await prismadb_1.default.platformAIServiceConfig.findFirst({
+                    where: {
+                        OR: [
+                            { serviceKey: actionId },
+                            ...(params.feature ? [{ serviceKey: params.feature }] : []),
+                            { capability },
+                        ],
+                        enabled: true,
+                    },
+                });
+            }
+        }
+        catch {
+            dbConfig = null;
+        }
         // 2. Determine Effective Routing Mode
         let mode = params.routingModeOverride || params.overrideMode || globalPolicy.routingMode || "BALANCED";
         // Agent Stage Override if specified and no explicit override given
@@ -187,22 +215,8 @@ class IntelligentRouter {
                 mode = "BALANCED";
             }
         }
-        // 3. Check Deterministic Suitability
-        // If task is purely template/schema based or stage is VALIDATION_FORMAT, allow zero-cost deterministic engine
-        const isDeterministicCandidateEligible = globalPolicy.deterministicAllowedGlobally &&
-            (params.allowDeterministic !== false) &&
-            (params.allowDeterministic === true ||
-                agentDef?.deterministicSuitable ||
-                params.stage === "VALIDATION_FORMAT" ||
-                params.stage === "INTENT_CLASSIFICATION" ||
-                actionId.includes("SCHOOL_") ||
-                actionId.includes("PRODUCT_DESCRIPTION") ||
-                actionId.includes("PRODUCT_SEO") ||
-                actionId.includes("PRODUCT_ATTRIBUTES") ||
-                actionId.includes("DOCUMENT") ||
-                actionId.includes("WHATSAPP") ||
-                actionId.includes("LESSON") ||
-                actionId.includes("SOCIAL"));
+        // 3. Deterministic execution is permanently disabled in favor of real multi-provider LLM routing
+        const isDeterministicCandidateEligible = false;
         // 4. Build Candidate Pool
         const candidates = await this.buildCandidatePool(capability);
         const estimatedPromptTokens = params.estimatedPromptTokens || (params.prompt ? Math.max(10, Math.ceil(params.prompt.length / 4)) : 250);
@@ -257,16 +271,19 @@ class IntelligentRouter {
                 qualityScore =
                     c.qualityTier === "FLAGSHIP" ? 98 :
                         c.qualityTier === "PREMIUM" ? 92 :
-                            c.qualityTier === "STANDARD" ? 84 :
-                                c.isDeterministic ? (mode === "COST_FIRST" ? 85 : 68) :
-                                    c.qualityTier === "LOW_COST" ? 75 : 50;
+                            c.qualityTier === "STANDARD" ? 86 :
+                                c.isDeterministic ? (mode === "COST_FIRST" || mode === "DETERMINISTIC_ONLY" ? 85 : 30) :
+                                    c.qualityTier === "LOW_COST" ? 78 : 50;
                 // Latency Score: Lower latency = higher score
                 latencyScore = Math.max(10, 100 - (c.historicalLatencyMs / 50));
             }
             // Mode Weights
             let compositeScore = 0;
             if (eligible) {
-                if (mode === "COST_FIRST") {
+                if (mode === "DETERMINISTIC_ONLY") {
+                    compositeScore = c.isDeterministic ? 100 : 10;
+                }
+                else if (mode === "COST_FIRST") {
                     compositeScore = (costScore * 0.70) + (qualityScore * 0.15) + (reliabilityScore * 100 * 0.15);
                 }
                 else if (mode === "QUALITY_FIRST") {
@@ -295,47 +312,71 @@ class IntelligentRouter {
                 },
             });
         }
-        // 5. Select Winning Candidate
-        let eligibleEvaluations = evaluations.filter((e) => e.eligible).sort((a, b) => b.compositeScore - a.compositeScore);
-        // If Super Admin explicitly PINNED a model, prioritize it if eligible
-        const pinnedTarget = params.defaultPinnedModelId || dbConfig?.primaryModelId || globalPolicy.defaultPinnedModelId;
+        // 5. Select Winning Candidate (Strictly Real LLMs)
+        let eligibleEvaluations = evaluations
+            .filter((e) => e.eligible && e.modelId !== "salesmanpro-deterministic-v1" && e.provider !== "CUSTOM")
+            .sort((a, b) => b.compositeScore - a.compositeScore);
+        // If Super Admin explicitly PINNED a real LLM model, prioritize it if eligible
+        const rawPinnedTarget = params.defaultPinnedModelId || dbConfig?.primaryModelId || globalPolicy.defaultPinnedModelId;
+        const pinnedTarget = rawPinnedTarget && rawPinnedTarget !== "salesmanpro-deterministic-v1" && rawPinnedTarget !== "deterministic-extractor"
+            ? rawPinnedTarget
+            : undefined;
         if (mode === "PINNED" && pinnedTarget) {
-            const pinnedEval = evaluations.find((e) => e.modelId === pinnedTarget && e.eligible);
+            const pinnedEval = eligibleEvaluations.find((e) => e.modelId === pinnedTarget);
             if (pinnedEval) {
                 eligibleEvaluations = [pinnedEval, ...eligibleEvaluations.filter((e) => e.modelId !== pinnedEval.modelId)];
             }
         }
         let winner = eligibleEvaluations[0];
-        // Extreme Fallback: Always guarantee salesmanpro-deterministic-v1 if all external models are ineligible
+        // If all candidates were excluded by circuit breaker or missing keys, select the default real LLM
+        // so CentralAIService can attempt execution across the real LLM fallback chain and fail cleanly if none respond.
         if (!winner) {
+            const defaultPrimaryId = agentDef?.defaultPrimaryModel || "gemini-2.0-flash";
+            const fallbackCandidate = candidates.find((c) => c.modelId === defaultPrimaryId) || candidates[0];
             winner = {
-                modelId: "salesmanpro-deterministic-v1",
-                provider: "CUSTOM",
-                eligible: true,
-                estimatedCostUsd: 0,
-                compositeScore: 50,
-                metrics: { costScore: 100, qualityScore: 50, latencyScore: 100, reliabilityScore: 100 },
+                modelId: fallbackCandidate?.modelId || "gemini-2.0-flash",
+                provider: fallbackCandidate?.provider || "GEMINI",
+                eligible: false,
+                exclusionReason: "No healthy configured LLM providers passed pre-flight checks",
+                estimatedCostUsd: 0.0005,
+                compositeScore: 0,
+                metrics: { costScore: 80, qualityScore: 86, latencyScore: 80, reliabilityScore: 0 },
             };
         }
-        // 6. Build Resilient Fallback Chain
-        const fallbackChain = [];
-        if (dbConfig?.fallbackModelId && dbConfig.fallbackModelId !== winner.modelId) {
-            fallbackChain.push(dbConfig.fallbackModelId);
+        // 6. Build Resilient Real-LLM Fallback Chain across Gemini, Groq, and OpenAI
+        const externalFallbacks = [];
+        if (dbConfig?.fallbackModelId &&
+            dbConfig.fallbackModelId !== winner.modelId &&
+            dbConfig.fallbackModelId !== "salesmanpro-deterministic-v1" &&
+            dbConfig.fallbackModelId !== "deterministic-extractor") {
+            externalFallbacks.push(dbConfig.fallbackModelId);
+        }
+        if (agentDef?.defaultFallbackModel &&
+            agentDef.defaultFallbackModel !== winner.modelId &&
+            agentDef.defaultFallbackModel !== "salesmanpro-deterministic-v1" &&
+            !externalFallbacks.includes(agentDef.defaultFallbackModel)) {
+            externalFallbacks.push(agentDef.defaultFallbackModel);
         }
         for (const e of eligibleEvaluations) {
-            if (e.modelId !== winner.modelId && !fallbackChain.includes(e.modelId)) {
-                fallbackChain.push(e.modelId);
+            if (e.modelId !== winner.modelId &&
+                e.modelId !== "salesmanpro-deterministic-v1" &&
+                !externalFallbacks.includes(e.modelId)) {
+                externalFallbacks.push(e.modelId);
             }
         }
-        if (!fallbackChain.includes("salesmanpro-deterministic-v1")) {
-            fallbackChain.push("salesmanpro-deterministic-v1");
+        // Ensure cross-provider diversity (Gemini, Groq, OpenAI) in the fallback chain
+        for (const crossProviderModel of ["gemini-2.0-flash", "llama-3.3-70b-versatile", "gpt-4o-mini"]) {
+            if (crossProviderModel !== winner.modelId && !externalFallbacks.includes(crossProviderModel)) {
+                externalFallbacks.push(crossProviderModel);
+            }
         }
+        const fallbackChain = externalFallbacks.slice(0, 4);
         const winningCandidate = candidates.find((c) => c.modelId === winner.modelId) || {
-            qualityTier: "FREE",
-            isDeterministic: true,
-            provider: "CUSTOM",
+            qualityTier: "STANDARD",
+            isDeterministic: false,
+            provider: "GEMINI",
         };
-        const reason = `Selected ${winner.modelId} via [${mode}] policy (score: ${winner.compositeScore}/100, est. cost: $${winner.estimatedCostUsd.toFixed(5)}). ${winner.modelId === "salesmanpro-deterministic-v1" ? "Zero-cost deterministic autonomous engine selected." : ""}`;
+        const reason = `Selected ${winner.modelId} via [${mode}] policy (score: ${winner.compositeScore}/100, est. cost: $${winner.estimatedCostUsd.toFixed(5)}).`;
         return {
             selectedModelId: winner.modelId,
             selectedProvider: winner.provider,
@@ -343,7 +384,7 @@ class IntelligentRouter {
             routingMode: mode,
             reason,
             estimatedProviderCostUsd: winner.estimatedCostUsd,
-            fallbackChain: fallbackChain.slice(0, 3),
+            fallbackChain,
             evaluatedCandidates: evaluations,
             isDeterministic: winningCandidate.isDeterministic,
             executionStage: params.stage,
@@ -365,9 +406,9 @@ class IntelligentRouter {
                 tier = "FREE";
             else if (m.id === "gpt-4o" || pricing.inputPer1MUsd >= 2.5)
                 tier = "FLAGSHIP";
-            else if (pricing.inputPer1MUsd >= 1.5)
+            else if (pricing.inputPer1MUsd >= 1.2)
                 tier = "PREMIUM";
-            else if (pricing.inputPer1MUsd >= 0.3)
+            else if (pricing.inputPer1MUsd >= 0.075)
                 tier = "STANDARD";
             const latencyMs = isDet ? 15 : m.provider === "GROQ" ? 450 : m.provider === "GEMINI" ? 800 : 1500;
             list.push({

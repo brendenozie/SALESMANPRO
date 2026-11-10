@@ -455,8 +455,8 @@ class MascotTaskService {
         const task = await this.getTaskById(taskId, companyId, true);
         if (!task)
             return;
-        // Cooperative halt check: halt worker immediately if pause/abort/cancel was requested
-        const haltCheck = taskControlService_1.TaskControlService.isTaskHalted(taskId);
+        // Cooperative halt check: halt worker immediately if pause/abort/cancel was requested (in-memory or cross-process DB)
+        const haltCheck = await taskControlService_1.TaskControlService.checkTaskHaltedInDB(taskId);
         if (haltCheck.halted) {
             throw new Error(`[TaskHalted] Execution stopped: ${haltCheck.reason || haltCheck.status}`);
         }
@@ -862,8 +862,8 @@ class MascotTaskService {
         const task = await this.getTaskById(taskId, companyId, true);
         if (!task)
             return;
-        // Cooperative halt check: halt worker immediately if pause/abort/cancel was requested
-        const haltCheck = taskControlService_1.TaskControlService.isTaskHalted(taskId);
+        // Cooperative halt check: halt worker immediately if pause/abort/cancel was requested (in-memory or cross-process DB)
+        const haltCheck = await taskControlService_1.TaskControlService.checkTaskHaltedInDB(taskId);
         if (haltCheck.halted) {
             throw new Error(`[TaskHalted] Execution stopped: ${haltCheck.reason || haltCheck.status}`);
         }
@@ -963,8 +963,8 @@ class MascotTaskService {
         const task = await this.getTaskById(taskId, companyId, true);
         if (!task)
             return;
-        // Cooperative halt check: halt worker immediately if pause/abort/cancel was requested
-        const haltCheck = taskControlService_1.TaskControlService.isTaskHalted(taskId);
+        // Cooperative halt check: halt worker immediately if pause/abort/cancel was requested (in-memory or cross-process DB)
+        const haltCheck = await taskControlService_1.TaskControlService.checkTaskHaltedInDB(taskId);
         if (haltCheck.halted) {
             throw new Error(`[TaskHalted] Execution stopped: ${haltCheck.reason || haltCheck.status}`);
         }

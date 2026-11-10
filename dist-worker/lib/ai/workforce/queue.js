@@ -87,7 +87,7 @@ async function enqueueWorkforceTask(input, context) {
         }
     }
     try {
-        const job = await exports.workforceQueue.add(`task_${input.agentKey}_${taskId || Date.now()}`, { taskId: taskId || fallbackJobId, input, context }, {
+        const job = await exports.workforceQueue.add(`task_${input.agentKey}_${taskId || Date.now()}`, { taskId: taskId || fallbackJobId, existingTaskId: taskId, input, context }, {
             jobId: `wf_${taskId || Date.now()}`,
             priority: input.priority || 2,
         });
@@ -112,7 +112,7 @@ async function enqueueWorkforceTask(input, context) {
             try {
                 const { WorkforceOrchestrator } = await Promise.resolve().then(() => __importStar(require("./orchestrator")));
                 const orchestrator = new WorkforceOrchestrator();
-                await orchestrator.execute(input, context);
+                await orchestrator.execute(input, context, taskId);
             }
             catch (execErr) {
                 console.error(`[WorkforceQueueFallback] Execution error for agent ${input.agentKey}:`, execErr);

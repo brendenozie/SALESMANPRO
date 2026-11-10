@@ -340,6 +340,7 @@ Return a strictly valid JSON object with this exact shape:
                 capability: "SOCIAL_MARKETING",
                 feature: "campaign_generation",
                 source: "WEB",
+                skipCreditAccounting: true,
             });
             let parsed;
             try {

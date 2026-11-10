@@ -16,7 +16,6 @@ const creditLedger_1 = require("./creditLedger");
 const openaiProvider_1 = require("./providers/openaiProvider");
 const groqProvider_1 = require("./providers/groqProvider");
 const geminiProvider_1 = require("./providers/geminiProvider");
-const deterministicProvider_1 = require("./providers/deterministicProvider");
 const imageProvider_1 = require("./providers/imageProvider");
 const videoProvider_1 = require("./providers/videoProvider");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
@@ -31,7 +30,11 @@ class CentralAIService {
      * Unified Text Generation across all models and providers.
      */
     async generateText(input, context) {
-        const isFreeTier = Boolean(context.bypassCredits || context.isFirstStore || context.skipCreditAccounting);
+        const isAgentFollowUpStep = context.actionId === "AGENT_TASK_EXECUTION" && context.stage === "FINAL_SYNTHESIS";
+        const isFreeTier = Boolean(context.bypassCredits ||
+            context.isFirstStore ||
+            context.skipCreditAccounting ||
+            isAgentFollowUpStep);
         if (!isFreeTier && !context.companyId) {
             throw new types_1.AIPlatformError("TENANT_NOT_FOUND", "A valid tenant company ID is required", 400);
         }
@@ -72,12 +75,13 @@ class CentralAIService {
         };
         // 3. Authoritatively resolve tenant credit cost & reserve
         let estimatedCost = 0;
+        let reservationId;
         if (!isFreeTier) {
             estimatedCost = await this.resolveTenantCreditCost(context.actionId, model, {
                 promptTokens: Math.ceil(safeInput.prompt.length / 4) + (safeInput.systemPrompt ? Math.ceil(safeInput.systemPrompt.length / 4) : 0),
                 completionTokens: safeInput.maxTokens ?? 1000,
             });
-            await creditLedger_1.creditLedger.reserveCredits({
+            const reservation = await creditLedger_1.creditLedger.reserveCredits({
                 companyId: context.companyId,
                 userId: context.userId,
                 amount: estimatedCost,
@@ -93,6 +97,7 @@ class CentralAIService {
                     routingReason: routingDecision.reason,
                 },
             });
+            reservationId = reservation?.reservationId;
         }
         // 4. Resilient Provider Execution with Controlled Fallback
         let output = null;
@@ -115,9 +120,6 @@ class CentralAIService {
                     if (ready)
                         res = await openaiProvider_1.centralOpenAIProvider.generateText(targetModel, safeInput);
                 }
-                else if (targetModel.provider === "CUSTOM" || targetModel.id === "salesmanpro-deterministic-v1") {
-                    res = await deterministicProvider_1.deterministicAIProvider.generateText(targetModel, safeInput);
-                }
                 if (res) {
                     intelligentRouter_1.IntelligentRouter.recordProviderSuccess(targetModel.provider);
                     return res;
@@ -132,11 +134,11 @@ class CentralAIService {
         try {
             // Step A: Attempt winning model resolved by router
             output = await tryExecute(model);
-            // Step B: Iterate through ordered fallback chain if primary fails
+            // Step B: Iterate through ordered real-LLM fallback chain (Gemini -> Groq -> OpenAI) if primary fails
             if (!output && routingDecision.fallbackChain.length > 0) {
                 fallbackOccurred = true;
                 for (const fallbackModelId of routingDecision.fallbackChain) {
-                    if (fallbackModelId === model.id)
+                    if (fallbackModelId === model.id || fallbackModelId === "salesmanpro-deterministic-v1")
                         continue;
                     const fallbackModel = await modelRegistry_1.modelRegistry.resolveModel(fallbackModelId);
                     output = await tryExecute(fallbackModel);
@@ -144,11 +146,10 @@ class CentralAIService {
                         break;
                 }
             }
-            // Step C: Guarantee zero-cost deterministic fallback if still unfulfilled
+            // Step C: If all configured real LLM providers failed or are unconfigured, throw an explicit error
+            // so the catch block automatically refunds 100% of reserved tenant credits.
             if (!output) {
-                fallbackOccurred = true;
-                const deterministicModel = modelRegistry_1.modelRegistry.getModel("salesmanpro-deterministic-v1");
-                output = await deterministicProvider_1.deterministicAIProvider.generateText(deterministicModel, safeInput);
+                throw new types_1.AIPlatformError("AI_PROVIDER_UNAVAILABLE", "All configured AI language models (Gemini, Groq, OpenAI) are currently unreachable or unconfigured. Your AI credits were not charged.", 503);
             }
             // 5. Sanitize output against XSS/scripts
             output.text = promptGuard_1.PromptGuard.sanitizeOutput(output.text);
@@ -157,13 +158,24 @@ class CentralAIService {
             // 7. Finalize actual tenant credit charge and persist detailed usage record
             const resolvedOutputModel = output.model === model.id ? model : await modelRegistry_1.modelRegistry.resolveModel(output.model);
             let actualCost = 0;
+            const usageMetadata = {
+                routingMode: routingDecision.routingMode,
+                routingReason: routingDecision.reason,
+                stage: context.stage,
+                agentKey: context.agentKey,
+                fallbackOccurred,
+                initialSelectedModel: routingDecision.selectedModelId,
+            };
             if (!isFreeTier) {
                 actualCost = await this.resolveTenantCreditCost(context.actionId, resolvedOutputModel, {
                     promptTokens: output.promptTokens,
                     completionTokens: output.completionTokens,
                 });
-                // If the execution reported failure or missing fields, tenant is charged 0 credits and reserved credits refunded
-                if (output.isSuccessful === false) {
+                // If deterministic fallback or failed execution occurred, charge 0 credits and release reservation
+                if (output.isSuccessful === false ||
+                    output.isFallback === true ||
+                    output.model === "salesmanpro-deterministic-v1" ||
+                    output.provider === "CUSTOM") {
                     actualCost = 0;
                 }
                 await creditLedger_1.creditLedger.finalizeCharge({
@@ -171,8 +183,9 @@ class CentralAIService {
                     userId: context.userId,
                     reservedAmount: estimatedCost,
                     actualAmount: actualCost,
-                    description: `AI Text Generation (${model.displayName})`,
+                    description: `AI Text Generation (${resolvedOutputModel.displayName || model.displayName})`,
                     idempotencyKey: context.idempotencyKey,
+                    reservationId,
                     usageData: {
                         capability: context.capability ?? "TEXT",
                         provider: output.provider,
@@ -184,16 +197,36 @@ class CentralAIService {
                         feature: context.feature ?? context.actionId ?? "general_text",
                         executionTimeMs: output.executionTimeMs,
                         estimatedCost: providerCostUsd,
-                        metadata: {
-                            routingMode: routingDecision.routingMode,
-                            routingReason: routingDecision.reason,
-                            stage: context.stage,
-                            agentKey: context.agentKey,
-                            fallbackOccurred,
-                            initialSelectedModel: routingDecision.selectedModelId,
-                        },
+                        metadata: usageMetadata,
                     },
                 });
+            }
+            else if (context.companyId && typeof prismadb_1.default.aIUsage?.create === "function") {
+                // Record telemetry even when credit accounting is skipped by a parent orchestrator
+                await prismadb_1.default.aIUsage
+                    .create({
+                    data: {
+                        companyId: context.companyId,
+                        userId: context.userId,
+                        capability: context.capability ?? "TEXT",
+                        provider: output.provider,
+                        model: output.model,
+                        promptTokens: output.promptTokens ?? 0,
+                        completionTokens: output.completionTokens ?? 0,
+                        totalTokens: output.totalTokens ?? 0,
+                        inputUnits: 0,
+                        outputUnits: 0,
+                        creditsCost: 0,
+                        estimatedCost: providerCostUsd,
+                        source: context.source ?? "WEB",
+                        feature: context.feature ?? context.actionId ?? "general_text",
+                        status: output.isSuccessful === false ? "FAILED" : "SUCCESS",
+                        executionTimeMs: output.executionTimeMs,
+                        metadata: usageMetadata,
+                        idempotencyKey: context.idempotencyKey,
+                    },
+                })
+                    .catch(() => null);
             }
             return {
                 ...output,
@@ -209,6 +242,7 @@ class CentralAIService {
                     companyId: context.companyId,
                     userId: context.userId,
                     amount: estimatedCost,
+                    reservationId,
                     description: `Refund for failed AI text generation: ${error.message || "Unknown error"}`,
                     idempotencyKey: context.idempotencyKey ? `refund_${context.idempotencyKey}` : undefined,
                 }).catch(() => { });
@@ -237,7 +271,7 @@ class CentralAIService {
             imageCount: input.quantity ?? 1,
             quality: input.quality,
         });
-        await creditLedger_1.creditLedger.reserveCredits({
+        const reservation = await creditLedger_1.creditLedger.reserveCredits({
             companyId: context.companyId,
             userId: context.userId,
             amount: estimatedCost,
@@ -261,6 +295,7 @@ class CentralAIService {
                 actualAmount: output.creditsConsumed,
                 description: `AI Image Generation (${model.displayName})`,
                 idempotencyKey: context.idempotencyKey,
+                reservationId: reservation?.reservationId,
                 usageData: {
                     capability: "IMAGE",
                     provider: output.provider,
@@ -279,6 +314,7 @@ class CentralAIService {
                 companyId: context.companyId,
                 userId: context.userId,
                 amount: estimatedCost,
+                reservationId: reservation?.reservationId,
                 description: `Refund for failed image generation: ${error.message || "Error"}`,
                 idempotencyKey: context.idempotencyKey ? `refund_${context.idempotencyKey}` : undefined,
             });
@@ -305,7 +341,7 @@ class CentralAIService {
         const estimatedCost = modelRegistry_1.modelRegistry.calculateEstimatedCreditCost(model, {
             videoDurationSeconds: input.durationSeconds ?? 5,
         });
-        await creditLedger_1.creditLedger.reserveCredits({
+        const reservation = await creditLedger_1.creditLedger.reserveCredits({
             companyId: context.companyId,
             userId: context.userId,
             amount: estimatedCost,
@@ -321,7 +357,7 @@ class CentralAIService {
                 companyId: context.companyId,
                 userId: context.userId,
                 idempotencyKey: context.idempotencyKey,
-            });
+            }, estimatedCost);
             return output;
         }
         catch (error) {
@@ -329,7 +365,9 @@ class CentralAIService {
                 companyId: context.companyId,
                 userId: context.userId,
                 amount: estimatedCost,
+                reservationId: reservation?.reservationId,
                 description: `Refund for failed video job setup: ${error.message || "Error"}`,
+                idempotencyKey: context.idempotencyKey ? `refund_${context.idempotencyKey}` : undefined,
             });
             if (error instanceof types_1.AIPlatformError)
                 throw error;
@@ -371,11 +409,15 @@ class CentralAIService {
     }
     /**
      * Authoritatively resolves tenant credit cost according to hierarchy:
+     * 0. Deterministic / Custom local fallback models always cost 0 credits
      * 1. Super Admin DB override (PlatformAIServiceConfig.creditCost)
      * 2. Action Registry defaultCreditCost
      * 3. Model Registry token-based estimation fallback
      */
     async resolveTenantCreditCost(actionId, model, tokens) {
+        if (model.id === "salesmanpro-deterministic-v1" || model.provider === "CUSTOM") {
+            return 0;
+        }
         if (actionId) {
             try {
                 const config = await prismadb_1.default.platformAIServiceConfig.findUnique({

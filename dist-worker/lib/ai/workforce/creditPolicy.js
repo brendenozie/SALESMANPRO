@@ -36,6 +36,7 @@ class WorkforceCreditPolicy {
         if (balance < estimatedCredits) {
             throw new types_2.AIPlatformError("INSUFFICIENT_CREDITS", `Insufficient AI credits. Store balance is ${balance.toFixed(1)} credits, but ${estimatedCredits} are required. Please top up in AI Settings.`, 402);
         }
+        context.estimatedCredits = estimatedCredits;
         const reservation = await creditLedger_1.creditLedger.reserveCredits({
             companyId: context.companyId,
             userId: context.userId,
@@ -66,6 +67,7 @@ class WorkforceCreditPolicy {
                     actualAmount: params.actualCredits,
                     description: params.description,
                     referenceId: params.reservationId,
+                    reservationId: params.reservationId,
                     usageData: {
                         capability: "AGENT",
                         provider: "WORKFORCE",
@@ -92,9 +94,11 @@ class WorkforceCreditPolicy {
             await creditLedger_1.creditLedger.refundCredits({
                 companyId: params.context.companyId,
                 userId: params.context.userId,
-                amount: params.context.estimatedCredits || 1,
+                amount: params.context.estimatedCredits ?? 2.0,
                 description: params.reason,
                 referenceId: params.reservationId,
+                reservationId: params.reservationId,
+                idempotencyKey: `refund_${params.reservationId}`,
             });
         }
     }

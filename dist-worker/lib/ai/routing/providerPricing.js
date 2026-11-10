@@ -24,9 +24,21 @@ exports.MODEL_PRICING_TABLE = {
         outputPer1MUsd: 0.08,
     },
     // Google Gemini API (Official Google DeepMind / Cloud pricing)
+    "gemini-3.8-flash": {
+        inputPer1MUsd: 0.10,
+        outputPer1MUsd: 0.40,
+    },
+    "gemini-2.5-flash": {
+        inputPer1MUsd: 0.10,
+        outputPer1MUsd: 0.40,
+    },
     "gemini-2.0-flash": {
         inputPer1MUsd: 0.10,
         outputPer1MUsd: 0.40,
+    },
+    "gemini-1.5-flash": {
+        inputPer1MUsd: 0.075,
+        outputPer1MUsd: 0.30,
     },
     "gemini-1.5-pro": {
         inputPer1MUsd: 1.25,
