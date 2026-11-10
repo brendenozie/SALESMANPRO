@@ -11,7 +11,6 @@ import { creditLedger } from "./creditLedger";
 import { centralOpenAIProvider } from "./providers/openaiProvider";
 import { centralGroqProvider } from "./providers/groqProvider";
 import { centralGeminiProvider } from "./providers/geminiProvider";
-import { deterministicAIProvider } from "./providers/deterministicProvider";
 import { centralImageProvider } from "./providers/imageProvider";
 import { centralVideoProvider } from "./providers/videoProvider";
 import prisma from "@/server/db/prismadb";
@@ -144,8 +143,6 @@ export class CentralAIService {
         } else if (targetModel.provider === "OPENAI") {
           const ready = (await centralOpenAIProvider.isReady?.()) || centralOpenAIProvider.isConfigured();
           if (ready) res = await centralOpenAIProvider.generateText(targetModel, safeInput);
-        } else if (targetModel.provider === "CUSTOM" || targetModel.id === "salesmanpro-deterministic-v1") {
-          res = await deterministicAIProvider.generateText(targetModel, safeInput);
         }
 
         if (res) {
@@ -163,22 +160,25 @@ export class CentralAIService {
       // Step A: Attempt winning model resolved by router
       output = await tryExecute(model);
 
-      // Step B: Iterate through ordered fallback chain if primary fails
+      // Step B: Iterate through ordered real-LLM fallback chain (Gemini -> Groq -> OpenAI) if primary fails
       if (!output && routingDecision.fallbackChain.length > 0) {
         fallbackOccurred = true;
         for (const fallbackModelId of routingDecision.fallbackChain) {
-          if (fallbackModelId === model.id) continue;
+          if (fallbackModelId === model.id || fallbackModelId === "salesmanpro-deterministic-v1") continue;
           const fallbackModel = await modelRegistry.resolveModel(fallbackModelId);
           output = await tryExecute(fallbackModel);
           if (output) break;
         }
       }
 
-      // Step C: Guarantee zero-cost deterministic fallback if still unfulfilled
+      // Step C: If all configured real LLM providers failed or are unconfigured, throw an explicit error
+      // so the catch block automatically refunds 100% of reserved tenant credits.
       if (!output) {
-        fallbackOccurred = true;
-        const deterministicModel = modelRegistry.getModel("salesmanpro-deterministic-v1");
-        output = await deterministicAIProvider.generateText(deterministicModel, safeInput);
+        throw new AIPlatformError(
+          "AI_PROVIDER_UNAVAILABLE",
+          "All configured AI language models (Gemini, Groq, OpenAI) are currently unreachable or unconfigured. Your AI credits were not charged.",
+          503,
+        );
       }
 
       // 5. Sanitize output against XSS/scripts

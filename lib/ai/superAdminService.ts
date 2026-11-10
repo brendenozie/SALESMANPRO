@@ -654,18 +654,19 @@ class SuperAdminAIService {
    * Seed standard recommended providers & models if database is empty.
    */
   async seedStandardProvidersAndModels() {
-    // 0. Custom Autonomous Provider (Zero API Cost)
-    await prisma.platformAIProvider.upsert({
-      where: { provider: "CUSTOM" },
-      create: {
-        provider: "CUSTOM",
-        name: "SalesmanPro Autonomous Engine (Zero Cost)",
-        enabled: true,
-        supportedCapabilities: ["TEXT", "ANALYSIS", "PRODUCT_CONTENT", "MARKETPLACE_CONTENT", "WHATSAPP", "SOCIAL_MARKETING"],
-        connectionStatus: "ACTIVE",
-      },
-      update: { enabled: true },
-    });
+    // Disable legacy deterministic engine if it exists in DB
+    await prisma.platformAIProvider
+      .updateMany({
+        where: { provider: "CUSTOM" },
+        data: { enabled: false },
+      })
+      .catch(() => null);
+    await prisma.platformAIModel
+      .updateMany({
+        where: { modelId: "salesmanpro-deterministic-v1" },
+        data: { enabled: false, isDefault: false },
+      })
+      .catch(() => null);
 
     // 1. OpenAI
     await prisma.platformAIProvider.upsert({
@@ -705,17 +706,6 @@ class SuperAdminAIService {
 
     // Seed/upsert essential platform models
     const standardModels = [
-      {
-        modelId: "salesmanpro-deterministic-v1",
-        provider: "CUSTOM",
-        displayName: "SalesmanPro Autonomous Engine (Zero Cost)",
-        capability: "TEXT" as AICapability,
-        contextWindow: 64000,
-        maxTokens: 4096,
-        inputCreditCost: 0,
-        outputCreditCost: 0,
-        isDefault: false,
-      },
       {
         modelId: "gemini-2.0-flash",
         provider: "GEMINI",

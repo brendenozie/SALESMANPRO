@@ -200,24 +200,7 @@ export const MODEL_CATALOG: AIModelMetadata[] = [
     minimumCredits: 40,
   },
 
-  // --- ZERO-COST DETERMINISTIC & FREE-TIER MODELS ---
-  {
-    id: "salesmanpro-deterministic-v1",
-    provider: "CUSTOM",
-    capability: "TEXT",
-    displayName: "SalesmanPro Autonomous Engine (Zero API Cost)",
-    description: "Built-in intelligent rule engine for instant zero-marginal-cost generation and reliable offline operation.",
-    enabled: true,
-    isDefault: false,
-    inputCreditCost: 0,
-    outputCreditCost: 0,
-    minimumCredits: 0,
-    maxTokens: 4096,
-    contextWindow: 64000,
-    supportsVision: false,
-    supportsStreaming: false,
-    supportsJsonSchema: true,
-  },
+  // --- ECONOMICAL / HIGH-SPEED MODELS ---
   {
     id: "gemini-1.5-flash",
     provider: "GEMINI",
@@ -264,12 +247,12 @@ export class ModelRegistry {
   }
 
   public async resolveModel(modelId?: string): Promise<AIModelMetadata> {
-    if (modelId) {
+    if (modelId && modelId !== "salesmanpro-deterministic-v1" && modelId !== "deterministic-extractor") {
       try {
         const dbModel = await prisma.platformAIModel.findUnique({
           where: { modelId },
         });
-        if (dbModel) {
+        if (dbModel && dbModel.provider !== "CUSTOM" && dbModel.modelId !== "salesmanpro-deterministic-v1") {
           const resolved: AIModelMetadata = {
             id: dbModel.modelId,
             provider: dbModel.provider as AIProviderName,

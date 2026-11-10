@@ -971,14 +971,12 @@ export default function SuperAdminAIControlCenter() {
                   </div>
                 </div>
 
-                {/* Zero-Cost Resilience Notice */}
+                {/* Multi-Provider LLM Failover Notice */}
                 <div className="p-3.5 mb-6 rounded-xl bg-indigo-950/30 border border-indigo-800/40 flex items-start gap-3">
                   <BoltIcon className="w-5 h-5 text-indigo-400 shrink-0 mt-0.5" />
                   <div className="text-xs text-indigo-200">
-                    <span className="font-semibold text-white">Zero-Cost Autonomous AI Resilience: </span>
-                    When external APIs are missing, suspended, or rate-limited, actions configured with or falling back to{" "}
-                    <code className="px-1.5 py-0.5 rounded bg-indigo-900/60 font-mono text-indigo-300">salesmanpro-deterministic-v1</code>{" "}
-                    execute automatically via the internal heuristics engine with 100% operational uptime and $0.00 provider fees.
+                    <span className="font-semibold text-white">Multi-Provider LLM Failover: </span>
+                    All AI actions route exclusively through real language models (Google Gemini, Groq LPU, and OpenAI). If a primary provider experiences downtime or rate-limiting, requests automatically fail over to the configured secondary LLM, or refund 100% of reserved credits if all providers are unreachable.
                   </div>
                 </div>
 
@@ -989,9 +987,6 @@ export default function SuperAdminAIControlCenter() {
                   ).map((policy) => {
                     const isSaving = savingActionId === policy.actionId;
                     const isSaved = saveSuccessActionId === policy.actionId;
-                    const isZeroCost =
-                      policy.primaryModelId === "salesmanpro-deterministic-v1" ||
-                      policy.fallbackModelId === "salesmanpro-deterministic-v1";
 
                     return (
                       <div
@@ -1009,11 +1004,6 @@ export default function SuperAdminAIControlCenter() {
                               <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-slate-900 text-slate-300 border border-slate-800">
                                 {policy.domain}
                               </span>
-                              {isZeroCost && (
-                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                                  Zero-Cost Enabled
-                                </span>
-                              )}
                             </div>
                             <p className="text-[11px] font-mono text-indigo-400 mt-0.5">{policy.actionId}</p>
                           </div>
@@ -1057,14 +1047,13 @@ export default function SuperAdminAIControlCenter() {
                               }
                               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
                             >
-                              <option value="salesmanpro-deterministic-v1">
-                                salesmanpro-deterministic-v1 (Zero-Cost Internal Engine)
-                              </option>
-                              {models.map((m) => (
-                                <option key={`pri-${m.id}`} value={m.modelId}>
-                                  {m.name} ({m.modelId})
-                                </option>
-                              ))}
+                              {models
+                                .filter((m) => m.modelId !== "salesmanpro-deterministic-v1")
+                                .map((m) => (
+                                  <option key={`pri-${m.id}`} value={m.modelId}>
+                                    {m.name} ({m.modelId})
+                                  </option>
+                                ))}
                             </select>
                           </div>
 
@@ -1086,14 +1075,13 @@ export default function SuperAdminAIControlCenter() {
                               }
                               className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-white font-mono text-xs focus:outline-none focus:border-indigo-500"
                             >
-                              <option value="salesmanpro-deterministic-v1">
-                                salesmanpro-deterministic-v1 (Zero-Cost Internal Engine)
-                              </option>
-                              {models.map((m) => (
-                                <option key={`fb-${m.id}`} value={m.modelId}>
-                                  {m.name} ({m.modelId})
-                                </option>
-                              ))}
+                              {models
+                                .filter((m) => m.modelId !== "salesmanpro-deterministic-v1")
+                                .map((m) => (
+                                  <option key={`fb-${m.id}`} value={m.modelId}>
+                                    {m.name} ({m.modelId})
+                                  </option>
+                                ))}
                             </select>
                           </div>
 
