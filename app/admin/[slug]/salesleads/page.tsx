@@ -71,6 +71,7 @@ export default async function LeadsPage({ params }: LeadsPageProps) {
       initialLeads={Array.isArray(initialLeads) ? initialLeads : []}
       initialPagination={initialPagination}
       companyId={companyId || ""}
+      slug={company.slug || slug}
     />
   );
 }

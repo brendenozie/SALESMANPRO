@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import {
   SparklesIcon,
   ChatBubbleLeftRightIcon,
@@ -31,6 +32,7 @@ import {
   ShieldCheckIcon,
   CurrencyDollarIcon,
   CheckIcon,
+  ArrowUpTrayIcon,
 } from "@heroicons/react/24/outline";
 
 type ActiveTab = "overview" | "leads" | "ai-studio" | "campaigns" | "inbox" | "settings";
@@ -114,11 +116,16 @@ export default function LeadsClient({
   initialLeads = [],
   initialPagination = { total: 0, page: 1, limit: 10, totalPages: 1 },
   companyId,
+  slug: propSlug,
 }: {
   initialLeads: Lead[];
   initialPagination?: PaginationMeta;
   companyId: string;
+  slug?: string;
 }) {
+  const params = useParams();
+  const slug = (params?.slug as string) || propSlug || "";
+
   // Theme & Navigation States
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [activeTab, setActiveTab] = useState<ActiveTab>("leads");
@@ -547,7 +554,7 @@ export default function LeadsClient({
     });
   };
 
-  // Manual WhatsApp Fallback Link (Clearly distinguished from API send)
+  // Manual WhatsApp Fallback Link
   const openManualWhatsAppHandoff = (lead: Lead) => {
     const cleanPhone = lead.phone.replace(/\D/g, "");
     const msg = `Hello ${lead.name || "there"}! 👋 Hope biashara is good today. Let us know how we can assist you!`;
@@ -611,7 +618,6 @@ export default function LeadsClient({
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
-              {/* AI Credit Wallet Link */}
               <Link
                 href={`/admin/${slug}/ai-settings`}
                 title="Manage & Top Up Store AI Credits"
@@ -622,7 +628,6 @@ export default function LeadsClient({
                 <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-extrabold">+ Refill</span>
               </Link>
 
-              {/* Theme Toggle */}
               <button
                 onClick={toggleTheme}
                 className="p-2 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-white transition-all cursor-pointer"
@@ -630,6 +635,16 @@ export default function LeadsClient({
               >
                 {theme === "dark" ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
               </button>
+
+              {/* Bulk Import Leads Button */}
+              <Link
+                href={`/admin/${slug}/salesleads/imports`}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-zinc-900 hover:bg-slate-200 dark:hover:bg-zinc-850 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-semibold shadow-sm transition-all"
+                title="Bulk Import Leads from CSV or JSON"
+              >
+                <ArrowUpTrayIcon className="w-4 h-4 text-indigo-500" />
+                <span className="hidden sm:inline">Import Leads</span>
+              </Link>
 
               {/* Add Lead Quick Button */}
               <button
@@ -730,12 +745,9 @@ export default function LeadsClient({
         {/* Main Content Area */}
         <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
 
-          {/* ========================================================================= */}
-          {/* TAB 1: LEADS CRM                                                          */}
-          {/* ========================================================================= */}
+          {/* TAB 1: LEADS CRM */}
           {activeTab === "leads" && (
             <div className="space-y-5">
-              {/* Stage Filter Tabs & Search */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
                   {stages.map((st) => (
@@ -783,7 +795,6 @@ export default function LeadsClient({
                 </form>
               </div>
 
-              {/* Leads Table */}
               <div className="bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800/80 rounded-2xl overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
@@ -859,7 +870,6 @@ export default function LeadsClient({
                             </td>
                             <td className="py-3.5 px-4 text-right">
                               <div className="flex items-center justify-end gap-1.5">
-                                {/* Direct Send Button */}
                                 <button
                                   onClick={() => openDirectSendForLead(lead)}
                                   className="px-2.5 py-1.5 rounded-xl bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-medium transition cursor-pointer flex items-center gap-1"
@@ -869,7 +879,6 @@ export default function LeadsClient({
                                   <span>Send</span>
                                 </button>
 
-                                {/* WhatsApp Web Manual Handoff Option */}
                                 <button
                                   onClick={() => openManualWhatsAppHandoff(lead)}
                                   className="p-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 transition cursor-pointer"
@@ -878,7 +887,6 @@ export default function LeadsClient({
                                   <ChatBubbleLeftRightIcon className="w-3.5 h-3.5" />
                                 </button>
 
-                                {/* Convert to Consumer Profile */}
                                 {lead.stage !== "paid" && (
                                   <button
                                     onClick={() => {
@@ -906,7 +914,6 @@ export default function LeadsClient({
                   </table>
                 </div>
 
-                {/* Pagination */}
                 <div className="p-4 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
                   <span>
                     Showing {leads.length} of {pagination.total} leads (Page {pagination.page} of {pagination.totalPages || 1})
@@ -932,12 +939,9 @@ export default function LeadsClient({
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* TAB 2: AI CAMPAIGN STUDIO                                                 */}
-          {/* ========================================================================= */}
+          {/* TAB 2: AI CAMPAIGN STUDIO */}
           {activeTab === "ai-studio" && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Studio Prompt Form */}
               <div className="lg:col-span-5 space-y-4">
                 <div className="bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
                   <div className="flex items-center gap-2">
@@ -1025,7 +1029,6 @@ export default function LeadsClient({
                 </div>
               </div>
 
-              {/* Studio Output Preview */}
               <div className="lg:col-span-7">
                 <div className="bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
                   <div className="flex items-center justify-between">
@@ -1130,9 +1133,7 @@ export default function LeadsClient({
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* TAB 3: CAMPAIGNS                                                          */}
-          {/* ========================================================================= */}
+          {/* TAB 3: CAMPAIGNS */}
           {activeTab === "campaigns" && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -1262,9 +1263,7 @@ export default function LeadsClient({
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* TAB 4: UNIFIED INBOX                                                      */}
-          {/* ========================================================================= */}
+          {/* TAB 4: UNIFIED INBOX */}
           {activeTab === "inbox" && (
             <div className="space-y-4">
               <div className="flex items-center justify-between">
@@ -1358,9 +1357,7 @@ export default function LeadsClient({
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* TAB 5: ANALYTICS & COSTS                                                  */}
-          {/* ========================================================================= */}
+          {/* TAB 5: ANALYTICS & COSTS */}
           {activeTab === "overview" && (
             <div className="space-y-6">
               {analytics ? (
@@ -1452,9 +1449,7 @@ export default function LeadsClient({
             </div>
           )}
 
-          {/* ========================================================================= */}
-          {/* TAB 6: SETTINGS & PROVIDERS                                               */}
-          {/* ========================================================================= */}
+          {/* TAB 6: SETTINGS & PROVIDERS */}
           {activeTab === "settings" && (
             <div className="space-y-6">
               <div>
@@ -1466,9 +1461,7 @@ export default function LeadsClient({
                 </p>
               </div>
 
-              {/* Provider Health Overview Cards */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Email Provider Card */}
                 <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -1485,7 +1478,6 @@ export default function LeadsClient({
                   </div>
                 </div>
 
-                {/* WhatsApp Provider Card */}
                 <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -1502,7 +1494,6 @@ export default function LeadsClient({
                   </div>
                 </div>
 
-                {/* SMS Provider Card */}
                 <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-3 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
@@ -1520,9 +1511,7 @@ export default function LeadsClient({
                 </div>
               </div>
 
-              {/* Settings Forms Grid */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* SMS Configuration Form */}
                 <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-4 shadow-sm">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-2">
                     <ShieldCheckIcon className="w-4 h-4 text-indigo-500" />
@@ -1571,7 +1560,6 @@ export default function LeadsClient({
                   </form>
                 </div>
 
-                {/* Live Connection Test Ping */}
                 <div className="p-5 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-4 shadow-sm">
                   <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-zinc-400 flex items-center gap-2">
                     <BoltIcon className="w-4 h-4 text-emerald-500" />

@@ -1,28 +1,32 @@
-import ImportLeadsClient from "./ImportLeadsClient";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import { notFound, redirect } from "next/navigation";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import LeadImportsClient from "./LeadImportsClient";
 
-interface LeadsPageProps {
-  params: { slug: string };
+interface PageProps {
+  params: Promise<{ slug: string }>;
 }
 
-export default async function ImportLeadsPage({ params }: LeadsPageProps) {
-  
-    const { slug } = await params;
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
-  return <ImportLeadsClient companyId={params.slug} />;
+export default async function LeadImportsPage({ params }: PageProps) {
+  const { slug } = await params;
+  const session = await getAuthSession();
+
+  if (!(session?.user as any)?.id) {
+    redirect(`/auth/signin?callbackUrl=/admin/${slug}/salesleads/imports`);
+  }
+
+  const identifier = slug || (session?.user as any)?.id;
+  const company = await findCompanyCached(identifier, "page");
+
+  if (!company) {
+    notFound();
+  }
+
+  return (
+    <LeadImportsClient
+      companyId={company.id}
+      storeSlug={company.slug || slug}
+      storeName={company.name || "Store"}
+    />
+  );
 }
