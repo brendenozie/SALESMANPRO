@@ -421,6 +421,67 @@ export const AUTHORITATIVE_PLANS: AuthoritativePlan[] = [
       },
     ],
   },
+  {
+    id: "69179f5258ce6ab63d0b780a",
+    name: "Ghuba Growth",
+    displayName: "Growth & Scale OS",
+    tagline: "High-volume commerce, automated omnichannel marketing, and unlimited expansion.",
+    description: "Built for rapidly scaling businesses, multi-branch franchises, and enterprise organizations needing top-tier quotas, unlimited agents, and priority execution.",
+    priceMonthly: 15999,
+    priceAnnually: 159990,
+    currency: "KES",
+    isPopular: false,
+    trialDays: 14,
+    tierWeight: 4,
+    limits: {
+      staffUsers: -1, // Unlimited
+      salesAgents: -1, // Unlimited
+      products: -1, // Unlimited
+      customers: -1, // Unlimited
+      monthlyAiCredits: 5000,
+      locations: -1, // Unlimited
+      invoicesReceipts: -1, // Unlimited
+      marketplaceListings: -1, // Unlimited
+      services: -1, // Unlimited
+      customDomain: true,
+      sslCertificate: true,
+      bulkProductEdit: true,
+      multiCounterPos: true,
+      whatsAppAi: true,
+      industryModules: [
+        "all",
+        "ecommerce",
+        "retail",
+        "school",
+        "realestate",
+        "travel",
+        "fitness",
+        "delivery",
+        "media",
+        "services",
+        "healthcare",
+      ],
+    },
+    highlightFeatures: [
+      "Everything in Ghuba Pro",
+      "Unlimited Staff & POS Counters",
+      "Full Industry Modules & Dispatch Fleet",
+      "5,000 Monthly AI Generation Credits",
+      "Highest Tier Priority Support & SLA",
+    ],
+    featureGroups: [
+      {
+        category: "Enterprise Quotas & Scalability",
+        items: [
+          "Unlimited Staff, Sales Agents & Drivers",
+          "Unlimited POS Counters across all branches",
+          "Full Logistics Dispatch & Fleet Management",
+          "5,000 AI Credits per Month",
+          "Priority API Access & High-volume Webhook Streams",
+        ],
+      },
+    ],
+  },
 ];
 
 /**
@@ -431,7 +492,7 @@ export const TIER_WEIGHTS: Record<string, number> = {
   "ghuba basic": 1,
   "ghuba starter": 2,
   "ghuba pro": 3,
-  "ghuba growth": 3,
+  "ghuba growth": 4,
 
   // Display name aliases
   "starter store": 1,
@@ -442,18 +503,20 @@ export const TIER_WEIGHTS: Record<string, number> = {
   "standard": 1,
 
   "business pro": 2,
-  "pro": 2,
   "salesmanpro starter": 2,
   "business os": 2,
-  "salesmanpro pro": 2,
-  "growth": 2,
 
+  "pro": 3,
+  "salesmanpro pro": 3,
   "enterprise os": 3,
   "enterprise": 3,
   "salesmanpro enterprise": 3,
-  "salesmanpro growth": 3,
   "salesmanpro enterprise os": 3,
   "ghuba enterprise": 3,
+
+  "growth": 4,
+  "salesmanpro growth": 4,
+  "growth & scale os": 4,
 
   // Free / Trial
   "ghuba free": 99,

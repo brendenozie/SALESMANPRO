@@ -63,23 +63,11 @@ import {
   ShareIcon,
   PrinterIcon,
 } from "@heroicons/react/24/outline";
+import { getTierWeight } from "@/lib/subscriptions/subscription-plans";
 
 // Define hierarchy of tiers with weights for comparison
 // 1. Define hierarchy ONLY for paid/tiered plans (Lowest to Highest)
-// Free and Trial are handled separately as all-access passes.
-const TIER_WEIGHTS: Record<string, number> = {
-  "Ghuba Basic": 1,
-  "Ghuba Starter": 2,
-  "Ghuba Pro": 3,
-  "Ghuba Growth": 3,
-  "Starter Store": 1,
-  "SalesmanPro Basic": 1,
-  "Business Pro": 2,
-  "SalesmanPro Starter": 2,
-  "Enterprise OS": 3,
-  "SalesmanPro Pro": 3,
-  "SalesmanPro Enterprise OS": 3,
-};
+// Delegated to authoritative getTierWeight from lib/subscriptions/subscription-plans
 
 // 2. Centralized Evaluation Function
 // Helper to filter items based on Tier and Access Level
@@ -105,6 +93,22 @@ export interface MenuItem {
   requiredTier?: string;
 }
 
+/**
+ * Checks whether a given menu item or subitem is a core dashboard link
+ * that must ALWAYS be accessible regardless of plan or access tier.
+ */
+function isDashboardItem(item: { label?: string; href?: string }): boolean {
+  const normLabel = (item.label || "").toLowerCase().trim();
+  const href = item.href || "";
+
+  // The primary root admin dashboard /admin/${adminSlug} is ALWAYS accessible
+  if (normLabel === "dashboard") return true;
+  if (href.endsWith("/dashboard")) return true;
+  if (/^\/admin\/[^/]+$/.test(href)) return true; // Matches /admin/:slug directly
+
+  return false;
+}
+
 // Centralized Evaluation Function
 const evaluateMenuItemsAccess = (
   items: MenuItem[],
@@ -116,17 +120,20 @@ const evaluateMenuItemsAccess = (
     isSubscriptionActive &&
     (currentTier === "Ghuba Free" || currentTier === "Ghuba Trial");
 
-  const currentWeight = TIER_WEIGHTS[currentTier] ?? 0;
+  const currentWeight = getTierWeight(currentTier);
 
   return items.map((item) => {
+    // Dashboards are ALWAYS accessible irregardless of plan, access, or subscription status
+    const isItemDashboard = isDashboardItem(item);
+
     let itemLocked = false;
     const requiredTier = item.minTier ?? "Ghuba Basic";
 
-    if (!hasUnlimitedAccess) {
+    if (!isItemDashboard && !hasUnlimitedAccess) {
       if (!isSubscriptionActive) {
         itemLocked = true;
       } else if (item.minTier) {
-        const requiredWeight = TIER_WEIGHTS[item.minTier] ?? 0;
+        const requiredWeight = getTierWeight(item.minTier);
         if (currentWeight < requiredWeight) {
           itemLocked = true;
         }
@@ -134,14 +141,15 @@ const evaluateMenuItemsAccess = (
     }
 
     const updatedSubItems = item.subItems?.map((sub) => {
+      const isSubDashboard = isDashboardItem(sub);
       let subLocked = false;
       const subRequiredTier = sub.minTier ?? "Ghuba Basic";
 
-      if (!hasUnlimitedAccess) {
+      if (!isSubDashboard && !hasUnlimitedAccess) {
         if (!isSubscriptionActive) {
           subLocked = true;
         } else if (sub.minTier) {
-          const requiredWeight = TIER_WEIGHTS[sub.minTier] ?? 0;
+          const requiredWeight = getTierWeight(sub.minTier);
           if (currentWeight < requiredWeight) {
             subLocked = true;
           }
@@ -1662,7 +1670,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -1830,7 +1838,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
       label: "POS",
@@ -2056,7 +2064,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
       label: "POS",
@@ -2313,7 +2321,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
       label: "POS",
@@ -2570,7 +2578,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
       label: "POS",
@@ -2833,7 +2841,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Blogs",
@@ -3021,7 +3029,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Website Builder",
@@ -3623,7 +3631,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -3840,7 +3848,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -4049,7 +4057,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -4300,7 +4308,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Website Builder",
@@ -4706,7 +4714,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -4845,7 +4853,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "AI Workforce",
@@ -5038,7 +5046,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -5216,7 +5224,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -5400,7 +5408,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -5562,7 +5570,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -5724,7 +5732,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -5886,7 +5894,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -6206,7 +6214,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       }, // Overall view of key metrics
       {
         label: "Categories",
@@ -6461,7 +6469,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       }, // Overview of gym activity
       {
       label: "POS",
@@ -6783,7 +6791,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       }, // Overview of key metrics
       {
         label: "Website Builder",
@@ -6976,7 +6984,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       }, // Overview of key metrics
       {
         label: "Website Builder",
@@ -7230,7 +7238,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       }, // Overview of key metrics
       {
         label: "Categories",
@@ -7425,7 +7433,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       }, // Overview of key metrics
       {
         label: "Categories",
@@ -7696,7 +7704,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -7855,7 +7863,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
 
       // Trips & Routes
@@ -8874,7 +8882,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
       label: "POS",
@@ -9056,7 +9064,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
       label: "POS",
@@ -9174,7 +9182,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-        minTier: "Ghuba Starter",
+      // minTier removed: dashboard always accessible
       },
       {
       label: "POS",
@@ -9297,7 +9305,7 @@ export const getCategoryMenus = (
         label: "Notifications",
         href: `/admin/${adminSlug}/notifications`,
         icon: BellIcon,
-        minTier: "Ghuba Basic",
+      // minTier removed: dashboard always accessible
       },
       {
         label: "Settings",

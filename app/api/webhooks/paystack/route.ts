@@ -7,6 +7,7 @@ import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 import { decryptSecret } from "@/lib/payments/decrypt";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 
 export async function POST(req: Request) {
   try {
@@ -246,6 +247,7 @@ export async function POST(req: Request) {
             });
           });
 
+          await revalidateCompanyCache(sub.companyId);
           console.log(`✅ [PAYSTACK_WEBHOOK] Subscription activated for company ${sub.companyId}.`);
           return NextResponse.json({ ok: true, type: "SUBSCRIPTION" });
         }

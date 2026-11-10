@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { signOut, useSession } from "next-auth/react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -286,6 +286,7 @@ export default function AdminLayout({
   const { data: session } = useSession();
   const { storeFormData, userRole, userId } = useStoreContext();
   const pathname = usePathname();
+  const router = useRouter();
 
   // Layout State
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -344,6 +345,7 @@ export default function AdminLayout({
     setIsPricingModalOpen(false);
     setIsCollapsed(true);
     mutate(``);
+    router.refresh();
   };
 
   const companyId: string = storeFormData?.id || "";
@@ -375,6 +377,15 @@ export default function AdminLayout({
   );
 
   useEffect(() => {
+    // Check if the current route is a core dashboard route
+    // All admin dashboards are ALWAYS accessible irregardless of plan or access tier
+    const isRootAdminDashboard = pathname === `/admin/${slug}`;
+    const isNamedDashboard = pathname.endsWith("/dashboard");
+    if (isRootAdminDashboard || isNamedDashboard) {
+      setIsCurrentRouteLocked(false);
+      return;
+    }
+
     let locked = false;
     let requiredTier: string | null = null;
 

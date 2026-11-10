@@ -12,6 +12,7 @@
 
 import prisma from "@/server/db/prismadb";
 import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import { completeCapacityPurchase } from "@/lib/marketplace/listingCapacityService";
 import { MetaWhatsAppClient } from "../metaClient";
@@ -389,6 +390,9 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
           where: { id: sub.companyId },
           data: { hasWebsite: true },
         });
+
+        // Purge tenant cache immediately so plan upgrade reflects
+        await revalidateCompanyCache(sub.companyId);
       });
 
       return {
