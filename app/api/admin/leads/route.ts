@@ -86,6 +86,7 @@ async function createLead(req: Request) {
     email,
     businessType,
     stage,
+    preferredChannel,
     createdAt,
     firstName,
     lastName,
@@ -101,7 +102,7 @@ async function createLead(req: Request) {
     );
   }
 
-  // 2. Sanitize Phone Number (remove spaces, hyphens, keep valid digits/plus)
+  // 2. Sanitize Phone Number
   const sanitizedPhone = phone.trim().replace(/[^\d+]/g, "");
 
   // 3. Resolve Name formatting
@@ -123,21 +124,37 @@ async function createLead(req: Request) {
   if (email) updateData.email = email.toLowerCase().trim();
   if (businessType) updateData.businessType = businessType;
   if (stage) updateData.stage = stage;
+  if (preferredChannel) (updateData as any).preferredChannel = preferredChannel;
 
-  // 6. Execute Upsert
-  const lead = await prisma.lead.upsert({
+  // 6. Tenant-safe Find & Update or Create
+  const existingLead = await prisma.lead.findUnique({
     where: { phone: sanitizedPhone },
-    update: updateData, // Updates existing lead with any newly provided non-empty fields
-    create: {
-      phone: sanitizedPhone,
-      name: resolvedName || null,
-      email: email ? email.toLowerCase().trim() : null,
-      businessType: businessType || null,
-      stage: stage || "cold",
-      companyId,
-      createdAt: leadDate,
-    },
   });
+
+  let lead;
+  if (existingLead) {
+    if (existingLead.companyId === companyId) {
+      lead = await prisma.lead.update({
+        where: { id: existingLead.id },
+        data: updateData as any,
+      });
+    } else {
+      lead = existingLead;
+    }
+  } else {
+    lead = await prisma.lead.create({
+      data: {
+        phone: sanitizedPhone,
+        name: resolvedName || null,
+        email: email ? email.toLowerCase().trim() : null,
+        businessType: businessType || null,
+        stage: stage || "cold",
+        preferredChannel: preferredChannel || "WHATSAPP",
+        companyId,
+        createdAt: leadDate,
+      } as any,
+    });
+  }
 
   // 7. Clear all lead cache keys for this company
   try {

@@ -1,41 +1,52 @@
 "use client";
 
+import { useState, useRef, useEffect } from "react";
 import {
+  SparklesIcon,
+  ChatBubbleLeftRightIcon,
+  EnvelopeIcon,
+  DevicePhoneMobileIcon,
+  PaperAirplaneIcon,
+  UserGroupIcon,
+  CheckCircleIcon,
+  ExclamationCircleIcon,
+  ClockIcon,
   PauseIcon,
   PlayIcon,
-  CheckCircleIcon,
-  PaperAirplaneIcon,
-  DevicePhoneMobileIcon,
-  ClockIcon,
-  SparklesIcon,
-  BeakerIcon,
-  UserGroupIcon,
-  SpeakerWaveIcon,
-  CheckIcon,
-  QueueListIcon,
-  UserPlusIcon,
-  ArrowRightOnRectangleIcon,
   XMarkIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  PlusIcon,
   ArrowPathIcon,
   MagnifyingGlassIcon,
+  SunIcon,
+  MoonIcon,
+  FunnelIcon,
+  ArrowRightOnRectangleIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
+  ChartBarIcon,
+  Cog6ToothIcon,
+  InboxStackIcon,
+  BoltIcon,
+  ShieldCheckIcon,
+  CurrencyDollarIcon,
+  CheckIcon,
 } from "@heroicons/react/24/outline";
-import { useState, useRef, useEffect } from "react";
 
-type ScriptVersion = "A" | "B" | "C" | "D";
-const SCRIPT_VERSIONS: ScriptVersion[] = ["A", "B", "C", "D"];
+type ActiveTab = "overview" | "leads" | "ai-studio" | "campaigns" | "inbox" | "direct-send" | "settings";
+type OutreachChannel = "WHATSAPP" | "EMAIL" | "SMS" | "OMNICHANNEL";
 
 interface Lead {
   id: string;
   name?: string;
-  businessName?: string;
   phone: string;
   email?: string;
   businessType?: string;
   stage: string;
-  automationStatus?: "sent" | "pending" | "failed";
-  scriptVersion?: ScriptVersion;
+  preferredChannel?: OutreachChannel;
+  consentStatus?: string;
+  automationStatus?: string;
+  lastMessageAt?: string;
+  notes?: string;
 }
 
 interface PaginationMeta {
@@ -43,6 +54,59 @@ interface PaginationMeta {
   page: number;
   limit: number;
   totalPages: number;
+}
+
+interface Campaign {
+  id: string;
+  name: string;
+  objective: string;
+  channel: OutreachChannel;
+  status: string;
+  contentSubject?: string;
+  contentBody: string;
+  totalRecipients: number;
+  sentCount: number;
+  deliveredCount: number;
+  failedCount: number;
+  repliedCount: number;
+  aiCreditsUsed: number;
+  estimatedCommCost: number;
+  createdAt: string;
+}
+
+interface MessageLog {
+  id: string;
+  recipient: string;
+  recipientName?: string;
+  channel: string;
+  direction: string;
+  status: string;
+  provider: string;
+  contentSubject?: string;
+  contentBody: string;
+  costEstimate: number;
+  createdAt: string;
+  sentAt?: string;
+  lead?: { id: string; name?: string; phone: string; stage: string };
+  campaign?: { id: string; name: string };
+}
+
+interface AnalyticsData {
+  totalMessages: number;
+  sentCount: number;
+  deliveredCount: number;
+  readCount: number;
+  repliedCount: number;
+  failedCount: number;
+  deliveryRate: number;
+  replyRate: number;
+  totalCostEstimate: number;
+  aiCreditsConsumed: number;
+  byChannel: {
+    email: { sent: number; delivered: number; failed: number };
+    whatsapp: { sent: number; delivered: number; read: number; failed: number };
+    sms: { sent: number; delivered: number; failed: number };
+  };
 }
 
 export default function LeadsClient({
@@ -54,31 +118,19 @@ export default function LeadsClient({
   initialPagination?: PaginationMeta;
   companyId: string;
 }) {
-  // Core Data States
+  // Theme & Navigation States
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [activeTab, setActiveTab] = useState<ActiveTab>("leads");
+
+  // Leads CRM States
   const [leads, setLeads] = useState<Lead[]>(initialLeads);
   const [pagination, setPagination] = useState<PaginationMeta>(initialPagination);
   const [selectedLeads, setSelectedLeads] = useState<string[]>([]);
-  const [activeStage, setActiveStage] = useState("cold");
-  const [activeScript, setActiveScript] = useState<ScriptVersion>("A");
+  const [activeStage, setActiveStage] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoadingLeads, setIsLoadingLeads] = useState(false);
 
-  // Automation Engine States
-  const [isAutoRunning, setIsAutoRunning] = useState(false);
-  const [isCoolingDown, setIsCoolingDown] = useState(false);
-  const [isSmartPausing, setIsSmartPausing] = useState(false);
-  const [currentAction, setCurrentAction] = useState<string>("Engine Ready");
-  const [timeLeft, setTimeLeft] = useState(0);
-  const [dailyCount, setDailyCount] = useState(0);
-  const [batchCount, setBatchCount] = useState(0);
-  const [currentProcessingId, setCurrentProcessingId] = useState<string | null>(null);
-  const [maxCooldown, setMaxCooldown] = useState(1);
-
-  // Pagination States
-  const [currentPage, setCurrentPage] = useState(initialPagination.page || 1);
-  const [pageSize, setPageSize] = useState(initialPagination.limit || 10);
-
-  // Modal States
+  // Add Lead Modal
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [isSubmittingLead, setIsSubmittingLead] = useState(false);
   const [newLeadForm, setNewLeadForm] = useState({
@@ -86,8 +138,10 @@ export default function LeadsClient({
     phone: "",
     email: "",
     businessType: "",
+    preferredChannel: "WHATSAPP" as OutreachChannel,
   });
 
+  // Convert Lead Modal
   const [convertingLead, setConvertingLead] = useState<Lead | null>(null);
   const [isSubmittingConvert, setIsSubmittingConvert] = useState(false);
   const [convertForm, setConvertForm] = useState({
@@ -98,35 +152,64 @@ export default function LeadsClient({
     notes: "",
   });
 
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const isAutoRunningRef = useRef(false);
+  // AI Campaign Studio States
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [aiChannel, setAiChannel] = useState<OutreachChannel>("WHATSAPP");
+  const [aiAudience, setAiAudience] = useState("cold leads");
+  const [aiTone, setAiTone] = useState("Friendly & Persuasive");
+  const [isGeneratingAi, setIsGeneratingAi] = useState(false);
+  const [generatedCopy, setGeneratedCopy] = useState<any>(null);
+  const [smsAnalysis, setSmsAnalysis] = useState<any>(null);
 
-  const DAILY_MAX = 50;
-  const BATCH_SIZE = 10;
-  const SMART_PAUSE_DURATION = 900; // 15 mins
+  // Direct Send / Quick Composer Modal & State
+  const [directSendModal, setDirectSendModal] = useState<{
+    open: boolean;
+    lead?: Lead;
+    channel: OutreachChannel;
+    recipient: string;
+    recipientName: string;
+    subject: string;
+    body: string;
+  }>({
+    open: false,
+    channel: "WHATSAPP",
+    recipient: "",
+    recipientName: "",
+    subject: "",
+    body: "",
+  });
+  const [isSendingDirect, setIsSendingDirect] = useState(false);
 
-  const scripts: Record<ScriptVersion, string> = {
-    A: "Sasa! 👋 Hope biashara is good today. Quick question, how are you interacting with customer orders, manually? in the DMs? I help local businesses set up instant, affordable websites in under an hour so customers can view your catalog and order directly. Mind if I send a quick 10-second demo video?",
-    B: "Hi there 👋 Hope uko poa! Quick one, do you already have a website for your work? I build clean, super affordable sites for businesses and have them live in less than 60 minutes. Would you be opposed to checking out a quick sample link?",
-    C: "Hey! 👋 Hope business is moving well. I’m helping local hustles get simple, professional websites up and running super fast (under an hour) for a very friendly budget. Is getting a website something you've been looking to do for your business recently?",
-    D: "Sasa 👋 Hope day iko sawa! Quick one, if you don't have a website yet, I can build and launch one for your business today in less than an hour, without breaking the bank. Can I drop a quick 15-second screen recording showing how it works?",
+  // Campaigns State
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [isLoadingCampaigns, setIsLoadingCampaigns] = useState(false);
+  const [isCreatingCampaign, setIsCreatingCampaign] = useState(false);
+
+  // Inbox & History State
+  const [inboxLogs, setInboxLogs] = useState<MessageLog[]>([]);
+  const [isLoadingInbox, setIsLoadingInbox] = useState(false);
+  const [inboxChannelFilter, setInboxChannelFilter] = useState("ALL");
+
+  // Analytics State
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
+
+  // Toast Notification
+  const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
+
+  const showToast = (message: string, type: "success" | "error" | "info" = "info") => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 4000);
   };
 
-  const stages = [
-    { id: "cold", label: "Discovery", icon: UserGroupIcon },
-    { id: "replied", label: "Engaged", icon: SparklesIcon },
-    { id: "interested", label: "Warm", icon: BeakerIcon },
-    { id: "paid", label: "Converted", icon: CheckCircleIcon },
-  ];
+  // Toggle Theme
+  const toggleTheme = () => {
+    setTheme((prev) => (prev === "dark" ? "light" : "dark"));
+  };
 
-  // Fetch leads from server API
-  const fetchLeads = async (
-    page = currentPage,
-    limit = pageSize,
-    stage = activeStage,
-    search = searchQuery
-  ) => {
-    setIsLoading(true);
+  // Fetch Leads from API
+  const fetchLeads = async (page = pagination.page, limit = pagination.limit, stage = activeStage, search = searchQuery) => {
+    setIsLoadingLeads(true);
     try {
       const params = new URLSearchParams({
         companyId,
@@ -134,237 +217,109 @@ export default function LeadsClient({
         page: page.toString(),
         limit: limit.toString(),
       });
-      if (search.trim()) {
-        params.append("search", search.trim());
-      }
+      if (search.trim()) params.append("search", search.trim());
 
       const res = await fetch(`/api/admin/leads?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
         setLeads(json.data?.leads || []);
-        if (json.data?.pagination) {
-          setPagination(json.data.pagination);
-        }
+        if (json.data?.pagination) setPagination(json.data.pagination);
       }
-    } catch (error) {
-      console.error("Error fetching leads:", error);
+    } catch (e) {
+      console.error("Error fetching leads:", e);
     } finally {
-      setIsLoading(false);
+      setIsLoadingLeads(false);
     }
   };
 
-  // Stage Switch Handler
-  const handleStageChange = (stageId: string) => {
-    setActiveStage(stageId);
-    setCurrentPage(1);
-    setSelectedLeads([]);
-    fetchLeads(1, pageSize, stageId, searchQuery);
-  };
-
-  // Pagination Handlers
-  const handlePageChange = (newPage: number) => {
-    if (newPage < 1 || newPage > pagination.totalPages) return;
-    setCurrentPage(newPage);
-    setSelectedLeads([]);
-    fetchLeads(newPage, pageSize, activeStage, searchQuery);
-  };
-
-  const handlePageSizeChange = (newSize: number) => {
-    setPageSize(newSize);
-    setCurrentPage(1);
-    setSelectedLeads([]);
-    fetchLeads(1, newSize, activeStage, searchQuery);
-  };
-
-  // Search Submit Handler
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setCurrentPage(1);
-    setSelectedLeads([]);
-    fetchLeads(1, pageSize, activeStage, searchQuery);
-  };
-
-  const formatMessage = (template: string, lead: Lead) => {
-    const bName = lead.businessName || lead.name || "your business";
-    return template.replace(/{{businessName}}/g, bName);
-  };
-
-  const playNotification = () => {
-    const audio = new Audio(
-      "https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"
-    );
-    audio.volume = 0.5;
-    audio.play().catch(() => {});
-  };
-
-  const waitWithCountdown = (seconds: number) => {
-    return new Promise((resolve) => {
-      setTimeLeft(seconds);
-      setMaxCooldown(seconds);
-
-      if (timerRef.current) clearInterval(timerRef.current);
-
-      timerRef.current = setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            if (timerRef.current) clearInterval(timerRef.current);
-            resolve(true);
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-    });
-  };
-
-  const startEngine = async () => {
-    const queue =
-      selectedLeads.length > 0
-        ? leads.filter((l) => selectedLeads.includes(l.id))
-        : leads.filter((l) => l.automationStatus !== "sent");
-
-    if (queue.length === 0) {
-      return alert("No valid leads left in queue to process!");
-    }
-
-    setIsAutoRunning(true);
-    isAutoRunningRef.current = true;
-
-    let scriptIndex = SCRIPT_VERSIONS.indexOf(activeScript);
-    if (scriptIndex === -1) scriptIndex = 0;
-
-    for (const lead of queue) {
-      if (!isAutoRunningRef.current || dailyCount >= DAILY_MAX) break;
-
-      const currentVersion = SCRIPT_VERSIONS[scriptIndex];
-      setActiveScript(currentVersion);
-
-      if (batchCount > 0 && batchCount % BATCH_SIZE === 0) {
-        setIsSmartPausing(true);
-        setCurrentAction("Human Break Simulation");
-        await waitWithCountdown(SMART_PAUSE_DURATION);
-        if (!isAutoRunningRef.current) break;
-        playNotification();
-        setIsSmartPausing(false);
-        setBatchCount(0);
-      }
-
-      setCurrentProcessingId(lead.id);
-      setCurrentAction(
-        `Messaging ${lead.businessName || lead.name || lead.phone} (V-${currentVersion})...`
-      );
-
-      const success = await sendWhatsApp(lead.id, currentVersion);
-
-      if (success) {
-        setDailyCount((prev) => prev + 1);
-        setBatchCount((prev) => prev + 1);
-        scriptIndex = (scriptIndex + 1) % SCRIPT_VERSIONS.length;
-
-        setIsCoolingDown(true);
-        setCurrentAction("Cooldown Interval");
-        const cooldown = Math.floor(Math.random() * (90 - 45 + 1) + 45);
-        await waitWithCountdown(cooldown);
-        if (!isAutoRunningRef.current) break;
-        setIsCoolingDown(false);
-      }
-    }
-
-    stopEngine();
-  };
-
-  const stopEngine = () => {
-    isAutoRunningRef.current = false;
-    setIsAutoRunning(false);
-    setIsCoolingDown(false);
-    setIsSmartPausing(false);
-    setCurrentProcessingId(null);
-    setCurrentAction("Engine Ready");
-    if (timerRef.current) clearInterval(timerRef.current);
-  };
-
-  const sendWhatsApp = async (leadId: string, version: ScriptVersion) => {
-    const lead = leads.find((l) => l.id === leadId);
-    if (!lead) return false;
-
-    const message = scripts[version];
-    const personalizedMessage = formatMessage(message, lead);
-    const cleanPhone = lead.phone.replace(/\D/g, "");
-
-    const waUrl = `https://api.whatsapp.com/send/?phone=${cleanPhone}&text=${encodeURIComponent(
-      personalizedMessage
-    )}&type=phone_number&app_absent=0`;
-    window.open(waUrl, "_blank");
-
+  // Fetch Campaigns from API
+  const fetchCampaigns = async () => {
+    setIsLoadingCampaigns(true);
     try {
-      const res = await fetch("/api/admin/leads/update-status", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ leadId, scriptVersion: version }),
-      });
+      const res = await fetch(`/api/admin/outreach/campaigns`);
       if (res.ok) {
-        setLeads((prev) =>
-          prev.map((l) =>
-            l.id === leadId
-              ? { ...l, automationStatus: "sent", scriptVersion: version }
-              : l
-          )
-        );
-        return true;
+        const json = await res.json();
+        setCampaigns(json.data?.campaigns || []);
       }
-    } catch (err) {
-      return false;
+    } catch (e) {
+      console.error("Error fetching campaigns:", e);
+    } finally {
+      setIsLoadingCampaigns(false);
     }
-    return false;
   };
 
-  // Create Lead Handler
+  // Fetch Inbox Logs from API
+  const fetchInbox = async (channel = inboxChannelFilter) => {
+    setIsLoadingInbox(true);
+    try {
+      const res = await fetch(`/api/admin/outreach/inbox?channel=${channel}`);
+      if (res.ok) {
+        const json = await res.json();
+        setInboxLogs(json.data?.logs || []);
+      }
+    } catch (e) {
+      console.error("Error fetching inbox:", e);
+    } finally {
+      setIsLoadingInbox(false);
+    }
+  };
+
+  // Fetch Analytics from API
+  const fetchAnalytics = async () => {
+    setIsLoadingAnalytics(true);
+    try {
+      const res = await fetch(`/api/admin/outreach/analytics`);
+      if (res.ok) {
+        const json = await res.json();
+        setAnalytics(json.data);
+      }
+    } catch (e) {
+      console.error("Error fetching analytics:", e);
+    } finally {
+      setIsLoadingAnalytics(false);
+    }
+  };
+
+  // Refresh data on tab change
+  useEffect(() => {
+    if (activeTab === "campaigns") fetchCampaigns();
+    if (activeTab === "inbox") fetchInbox();
+    if (activeTab === "overview") fetchAnalytics();
+  }, [activeTab]);
+
+  // Lead Creation Handler
   const handleCreateLead = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newLeadForm.phone) return alert("Phone number is required");
+    if (!newLeadForm.phone) return showToast("Phone number is required", "error");
 
     setIsSubmittingLead(true);
     try {
       const res = await fetch("/api/admin/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...newLeadForm,
-          companyId,
-        }),
+        body: JSON.stringify({ ...newLeadForm, companyId }),
       });
-
       const data = await res.json();
       if (res.ok && data.data) {
         setIsAddLeadOpen(false);
-        setNewLeadForm({ name: "", phone: "", email: "", businessType: "" });
-        fetchLeads(currentPage, pageSize, activeStage, searchQuery);
+        setNewLeadForm({ name: "", phone: "", email: "", businessType: "", preferredChannel: "WHATSAPP" });
+        showToast("Lead created successfully", "success");
+        fetchLeads(1);
       } else {
-        alert(data.message || "Failed to add lead");
+        showToast(data.message || "Failed to add lead", "error");
       }
-    } catch (error) {
-      alert("Error adding lead");
+    } catch {
+      showToast("Error creating lead", "error");
     } finally {
       setIsSubmittingLead(false);
     }
   };
 
-  // Convert Modal Handlers
-  const openConvertModal = (lead: Lead) => {
-    setConvertingLead(lead);
-    setConvertForm({
-      name: lead.name || lead.businessName || "",
-      email: lead.email || "",
-      phone: lead.phone || "",
-      password: "",
-      notes: `Converted from lead (${lead.phone})`,
-    });
-  };
-
+  // Convert Lead Handler
   const handleConvertLead = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!convertingLead || !convertForm.email) {
-      return alert("Email address is required for consumer account creation");
+      return showToast("Email address is required for customer onboarding", "error");
     }
 
     setIsSubmittingConvert(true);
@@ -378,664 +333,1241 @@ export default function LeadsClient({
           ...convertForm,
         }),
       });
-
       const data = await res.json();
       if (res.ok && data.data) {
         setConvertingLead(null);
-        alert("Lead successfully onboarded into Consumer Profile!");
-        fetchLeads(currentPage, pageSize, activeStage, searchQuery);
+        showToast("Lead successfully converted to Customer profile!", "success");
+        fetchLeads();
       } else {
-        alert(data.message || "Failed to convert lead");
+        showToast(data.message || "Conversion failed", "error");
       }
-    } catch (error) {
-      alert("Error converting lead to consumer profile");
+    } catch {
+      showToast("Error onboarding lead", "error");
     } finally {
       setIsSubmittingConvert(false);
     }
   };
 
-  const toggleSelectAll = () => {
-    if (selectedLeads.length === leads.length) {
-      setSelectedLeads([]);
-    } else {
-      setSelectedLeads(leads.map((l) => l.id));
+  // AI Generation Handler
+  const handleGenerateAiCopy = async (customPrompt?: string) => {
+    const promptToUse = customPrompt || aiPrompt;
+    if (!promptToUse.trim()) return showToast("Please enter an objective or prompt", "error");
+
+    setIsGeneratingAi(true);
+    try {
+      const res = await fetch("/api/admin/outreach/ai-generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt: promptToUse,
+          channel: aiChannel,
+          targetAudience: aiAudience,
+          tone: aiTone,
+        }),
+      });
+
+      const json = await res.json();
+      if (res.ok && json.data) {
+        setGeneratedCopy(json.data.content);
+        setSmsAnalysis(json.data.smsAnalysis);
+        showToast("AI outreach copy prepared!", "success");
+      } else {
+        showToast(json.message || "AI generation failed", "error");
+      }
+    } catch {
+      showToast("Error calling AI copywriter", "error");
+    } finally {
+      setIsGeneratingAi(false);
     }
   };
 
-  const pendingLeadsCount = leads.filter(
-    (l) => l.automationStatus !== "sent"
-  ).length;
+  // Direct Message Send Handler
+  const handleSendDirectMessage = async () => {
+    if (!directSendModal.recipient || !directSendModal.body) {
+      return showToast("Recipient and message content are required", "error");
+    }
 
-  const startIndex = (pagination.page - 1) * pagination.limit;
-  const endIndex = Math.min(startIndex + leads.length, pagination.total);
+    setIsSendingDirect(true);
+    try {
+      const res = await fetch("/api/admin/outreach/send-direct", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          leadId: directSendModal.lead?.id,
+          recipient: directSendModal.recipient,
+          recipientName: directSendModal.recipientName,
+          channel: directSendModal.channel,
+          contentSubject: directSendModal.subject,
+          contentBody: directSendModal.body,
+        }),
+      });
+
+      const json = await res.json();
+      if (res.ok && json.success) {
+        showToast(`Message dispatched via ${json.data.provider} (${json.data.status})`, "success");
+        setDirectSendModal((prev) => ({ ...prev, open: false }));
+        fetchLeads();
+      } else {
+        showToast(json.message || "Failed to dispatch message", "error");
+      }
+    } catch {
+      showToast("Error sending message", "error");
+    } finally {
+      setIsSendingDirect(false);
+    }
+  };
+
+  // Campaign Action Handler (Execute, Pause, Resume, Cancel)
+  const handleCampaignAction = async (campaignId: string, action: string) => {
+    try {
+      const res = await fetch(`/api/admin/outreach/campaigns/${campaignId}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        showToast(`Campaign ${action} applied`, "success");
+        fetchCampaigns();
+      } else {
+        showToast(json.message || "Action failed", "error");
+      }
+    } catch {
+      showToast("Error applying campaign action", "error");
+    }
+  };
+
+  // Open Direct Send Modal for a Lead
+  const openDirectSendForLead = (lead: Lead, channel?: OutreachChannel) => {
+    const ch = channel || lead.preferredChannel || "WHATSAPP";
+    const recipient = ch === "EMAIL" ? (lead.email || lead.phone) : lead.phone;
+    const body = ch === "SMS"
+      ? `Hi ${lead.name || "there"}, thank you for connecting with us! Visit our store or reply to this SMS with any questions. Reply STOP to opt out.`
+      : `Hello ${lead.name || "there"}! 👋 Hope your day is going great. How can we assist your business today?`;
+
+    setDirectSendModal({
+      open: true,
+      lead,
+      channel: ch,
+      recipient,
+      recipientName: lead.name || "",
+      subject: `Update from our store`,
+      body,
+    });
+  };
+
+  // Manual WhatsApp Fallback Link (Clearly distinguished from API send)
+  const openManualWhatsAppHandoff = (lead: Lead) => {
+    const cleanPhone = lead.phone.replace(/\D/g, "");
+    const msg = `Hello ${lead.name || "there"}! 👋 Hope biashara is good today. Let us know how we can assist you!`;
+    const url = `https://api.whatsapp.com/send/?phone=${cleanPhone}&text=${encodeURIComponent(msg)}`;
+    window.open(url, "_blank");
+    showToast("Opened WhatsApp conversation in new tab (Manual handoff)", "info");
+  };
+
+  const stages = [
+    { id: "all", label: "All Contacts", icon: UserGroupIcon },
+    { id: "cold", label: "Discovery (Cold)", icon: ClockIcon },
+    { id: "replied", label: "Engaged", icon: SparklesIcon },
+    { id: "interested", label: "Warm Leads", icon: BoltIcon },
+    { id: "paid", label: "Converted Customers", icon: CheckCircleIcon },
+  ];
 
   return (
-    <div className="min-h-screen bg-[#09090b] text-zinc-400 font-sans pb-28">
-      {/* Header Bar */}
-      <nav className="border-b border-zinc-800/80 bg-[#09090b]/90 backdrop-blur-md sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <span className="text-white font-bold tracking-tight text-base sm:text-lg">
-              WhatsApp Outreach Engine
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setIsAddLeadOpen(true)}
-              className="flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/20 transition-all cursor-pointer"
+    <div className={theme === "dark" ? "dark" : ""}>
+      <div className="min-h-screen bg-slate-50 dark:bg-[#09090b] text-slate-800 dark:text-zinc-200 font-sans pb-32 transition-colors duration-200">
+        
+        {/* Toast Notification */}
+        {toast && (
+          <div className="fixed bottom-6 right-6 z-50 animate-bounce">
+            <div
+              className={`flex items-center gap-3 px-4 py-3 rounded-2xl shadow-xl text-sm font-medium border ${
+                toast.type === "success"
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-400"
+                  : toast.type === "error"
+                  ? "bg-rose-500/10 border-rose-500/30 text-rose-400"
+                  : "bg-indigo-500/10 border-indigo-500/30 text-indigo-400"
+              }`}
             >
-              <UserPlusIcon className="w-4 h-4" />
-              <span>Add Lead</span>
-            </button>
-
-            <button
-              onClick={() => fetchLeads()}
-              disabled={isLoading}
-              className="p-2 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition-all cursor-pointer"
-              title="Refresh Data"
-            >
-              <ArrowPathIcon
-                className={`w-4 h-4 ${isLoading ? "animate-spin text-indigo-400" : ""}`}
-              />
-            </button>
-
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900 border border-zinc-800 text-[11px] font-semibold">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  isAutoRunning ? "bg-emerald-500 animate-pulse" : "bg-zinc-600"
-                }`}
-              />
-              <SpeakerWaveIcon
-                className={`w-3.5 h-3.5 ${
-                  isAutoRunning ? "text-emerald-400" : "text-zinc-500"
-                }`}
-              />
-              <span className="hidden sm:inline text-zinc-300">
-                {isAutoRunning ? "Engine Active" : "Engine Ready"}
-              </span>
+              <span>{toast.message}</span>
+              <button onClick={() => setToast(null)} className="opacity-70 hover:opacity-100">
+                <XMarkIcon className="w-4 h-4" />
+              </button>
             </div>
           </div>
-        </div>
-      </nav>
+        )}
 
-      {/* Main Layout Container */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col lg:flex-row gap-6">
-        {/* Desktop Sidebar */}
-        <aside className="w-64 flex-shrink-0 hidden lg:flex flex-col gap-6 sticky top-22 h-[calc(100vh-120px)]">
-          <div className="bg-zinc-900/40 border border-zinc-800/60 rounded-2xl p-3 space-y-1">
-            <p className="px-3 py-2 text-[10px] font-black uppercase tracking-wider text-zinc-500">
-              Pipeline Stages
-            </p>
-            {stages.map((stage) => {
-              const isActive = activeStage === stage.id;
+        {/* Top Header */}
+        <header className="border-b border-slate-200 dark:border-zinc-800/80 bg-white/80 dark:bg-[#09090b]/90 backdrop-blur-md sticky top-0 z-30">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-600/25">
+                <SparklesIcon className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h1 className="text-slate-900 dark:text-white font-bold tracking-tight text-base sm:text-lg">
+                    AI Engagement Centre
+                  </h1>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
+                    Selly Mascot Active
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-zinc-400 hidden sm:block">
+                  Omnichannel Outreach • AI Personalization • Customer Engagement
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 sm:gap-3">
+              {/* Theme Toggle */}
+              <button
+                onClick={toggleTheme}
+                className="p-2 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-white transition-all cursor-pointer"
+                title="Toggle Theme"
+              >
+                {theme === "dark" ? <SunIcon className="w-4 h-4" /> : <MoonIcon className="w-4 h-4" />}
+              </button>
+
+              {/* Add Lead Quick Button */}
+              <button
+                onClick={() => setIsAddLeadOpen(true)}
+                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-md shadow-indigo-600/20 transition-all cursor-pointer"
+              >
+                <PlusIcon className="w-4 h-4" />
+                <span className="hidden sm:inline">Add Lead</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Navigation Bar */}
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 flex overflow-x-auto gap-1 border-t border-slate-100 dark:border-zinc-800/40 py-2 scrollbar-none">
+            {[
+              { id: "leads", label: "Leads CRM", icon: UserGroupIcon },
+              { id: "ai-studio", label: "AI Campaign Studio", icon: SparklesIcon },
+              { id: "campaigns", label: "Campaigns", icon: BoltIcon },
+              { id: "inbox", label: "Unified Inbox", icon: InboxStackIcon },
+              { id: "overview", label: "Analytics & Costs", icon: ChartBarIcon },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
               return (
                 <button
-                  key={stage.id}
-                  onClick={() => handleStageChange(stage.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all cursor-pointer ${
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id as ActiveTab)}
+                  className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-medium whitespace-nowrap transition-all cursor-pointer ${
                     isActive
-                      ? "bg-indigo-600/10 text-indigo-400 border border-indigo-500/20 font-medium"
-                      : "hover:bg-zinc-800/50 text-zinc-400 hover:text-zinc-200"
+                      ? "bg-indigo-600 text-white shadow-sm"
+                      : "text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-900"
                   }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <stage.icon className="w-4 h-4" />
-                    <span className="text-sm font-medium">{stage.label}</span>
-                  </div>
+                  <Icon className="w-4 h-4" />
+                  <span>{tab.label}</span>
                 </button>
               );
             })}
           </div>
+        </header>
 
-          {/* Daily Quota Progress Card */}
-          <div className="bg-zinc-900/40 border border-zinc-800/60 rounded-2xl p-5 mt-auto">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-xs font-semibold text-zinc-400">
-                Daily Messaging Limit
-              </span>
-              <span className="text-xs font-mono font-bold text-white">
-                {dailyCount} / {DAILY_MAX}
-              </span>
+        {/* Mascot Quick Action Banner */}
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
+          <div className="rounded-2xl bg-gradient-to-r from-indigo-950/50 via-slate-900 to-indigo-950/30 border border-indigo-500/20 p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-lg shadow-indigo-950/20">
+            <div className="flex items-center gap-3.5">
+              <div className="relative">
+                <div className="w-11 h-11 rounded-2xl bg-indigo-600/30 border border-indigo-400/40 flex items-center justify-center text-xl shadow-inner">
+                  🤖
+                </div>
+                <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-500 border-2 border-slate-900"></span>
+              </div>
+              <div>
+                <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                  Selly AI Assistant
+                  <span className="text-[10px] text-zinc-400 font-normal">• Authoritative Outreach Engine</span>
+                </h2>
+                <p className="text-xs text-zinc-300">
+                  Ready to draft campaigns, personalize WhatsApp & SMS copy, and verify provider delivery.
+                </p>
+              </div>
             </div>
-            <div className="w-full bg-zinc-950 rounded-full h-2 overflow-hidden border border-zinc-800">
-              <div
-                className="bg-indigo-500 h-full transition-all duration-500"
-                style={{
-                  width: `${Math.min((dailyCount / DAILY_MAX) * 100, 100)}%`,
+
+            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+              <button
+                onClick={() => {
+                  setActiveTab("ai-studio");
+                  setAiChannel("WHATSAPP");
+                  handleGenerateAiCopy("Prepare a friendly WhatsApp follow-up for leads who haven't responded yet.");
                 }}
-              />
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-200 border border-white/10 text-xs font-medium transition cursor-pointer flex items-center gap-1.5"
+              >
+                <span>💬 Draft WhatsApp Follow-up</span>
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab("ai-studio");
+                  setAiChannel("SMS");
+                  handleGenerateAiCopy("Write a high-converting SMS announcement for our weekend special offer.");
+                }}
+                className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-zinc-200 border border-white/10 text-xs font-medium transition cursor-pointer flex items-center gap-1.5"
+              >
+                <span>📱 Draft SMS Promo</span>
+              </button>
+              <button
+                onClick={() => {
+                  setActiveTab("overview");
+                  fetchAnalytics();
+                }}
+                className="px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 text-xs font-medium transition cursor-pointer flex items-center gap-1.5"
+              >
+                <span>📊 Delivery Stats</span>
+              </button>
             </div>
           </div>
-        </aside>
+        </section>
 
-        {/* Mobile Horizontal Stage Bar */}
-        <div className="lg:hidden overflow-x-auto flex gap-2 pb-2 scrollbar-none sticky top-16 bg-[#09090b]/95 backdrop-blur-md z-20 py-2 -mx-4 px-4 border-b border-zinc-800/80">
-          {stages.map((stage) => {
-            const isActive = activeStage === stage.id;
-            return (
-              <button
-                key={stage.id}
-                onClick={() => handleStageChange(stage.id)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
-                  isActive
-                    ? "bg-indigo-600 text-white"
-                    : "bg-zinc-900 border border-zinc-800 text-zinc-400"
-                }`}
-              >
-                <stage.icon className="w-4 h-4" />
-                <span>{stage.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        {/* Main Content Area */}
+        <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
 
-        {/* Main Lead Table Section */}
-        <section className="flex-1 bg-zinc-900/20 border border-zinc-800/60 rounded-2xl sm:rounded-3xl overflow-hidden flex flex-col justify-between">
-          <div>
-            {/* Top Filter & Toolbar Bar */}
-            <div className="p-4 sm:p-5 border-b border-zinc-800/60 bg-zinc-900/40 flex flex-col md:flex-row gap-4 justify-between items-start md:items-center">
-              <div className="flex items-center gap-3">
-                <button
-                  onClick={toggleSelectAll}
-                  className="p-2 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-700 text-zinc-400 hover:text-white transition-all cursor-pointer"
-                  title="Select All Current Page Leads"
+          {/* ========================================================================= */}
+          {/* TAB 1: LEADS CRM                                                          */}
+          {/* ========================================================================= */}
+          {activeTab === "leads" && (
+            <div className="space-y-5">
+              {/* Stage Filter Tabs & Search */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-1 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+                  {stages.map((st) => (
+                    <button
+                      key={st.id}
+                      onClick={() => {
+                        setActiveStage(st.id);
+                        fetchLeads(1, pagination.limit, st.id, searchQuery);
+                      }}
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium transition-all cursor-pointer whitespace-nowrap ${
+                        activeStage === st.id
+                          ? "bg-slate-900 dark:bg-white text-white dark:text-zinc-900 shadow-sm"
+                          : "bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
+                      }`}
+                    >
+                      <st.icon className="w-3.5 h-3.5" />
+                      <span>{st.label}</span>
+                    </button>
+                  ))}
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    fetchLeads(1, pagination.limit, activeStage, searchQuery);
+                  }}
+                  className="flex items-center gap-2"
                 >
-                  <QueueListIcon className="w-4 h-4" />
-                </button>
-                <div>
-                  <h2 className="text-base font-bold text-white capitalize">
-                    {activeStage} Leads
-                  </h2>
-                  <p className="text-xs text-zinc-500">
-                    {pendingLeadsCount} unsent in current view
-                  </p>
+                  <div className="relative w-full sm:w-64">
+                    <MagnifyingGlassIcon className="w-4 h-4 absolute left-3 top-2.5 text-slate-400 dark:text-zinc-500" />
+                    <input
+                      type="text"
+                      placeholder="Search name, phone, email..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      className="w-full pl-9 pr-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-xs text-slate-900 dark:text-zinc-200 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    className="p-2 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-800 transition"
+                  >
+                    <FunnelIcon className="w-4 h-4" />
+                  </button>
+                </form>
+              </div>
+
+              {/* Leads Table */}
+              <div className="bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800/80 rounded-2xl overflow-hidden shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400 font-semibold uppercase tracking-wider text-[11px]">
+                      <tr>
+                        <th className="py-3.5 px-4">Contact / Lead</th>
+                        <th className="py-3.5 px-4">Channel & Status</th>
+                        <th className="py-3.5 px-4">Stage</th>
+                        <th className="py-3.5 px-4">Consent</th>
+                        <th className="py-3.5 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60">
+                      {isLoadingLeads ? (
+                        <tr>
+                          <td colSpan={5} className="py-12 text-center text-slate-400 dark:text-zinc-500">
+                            <ArrowPathIcon className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-500" />
+                            Loading leads...
+                          </td>
+                        </tr>
+                      ) : leads.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-12 text-center text-slate-400 dark:text-zinc-500">
+                            No leads found for this stage or filter.
+                          </td>
+                        </tr>
+                      ) : (
+                        leads.map((lead) => (
+                          <tr key={lead.id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/30 transition">
+                            <td className="py-3.5 px-4">
+                              <div className="font-semibold text-slate-900 dark:text-zinc-100">
+                                {lead.name || "Unnamed Lead"}
+                              </div>
+                              <div className="text-[11px] text-slate-500 dark:text-zinc-400 flex items-center gap-2 mt-0.5">
+                                <span>📞 {lead.phone}</span>
+                                {lead.email && <span>• ✉️ {lead.email}</span>}
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <div className="flex items-center gap-2">
+                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider ${
+                                  lead.preferredChannel === "SMS"
+                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
+                                    : lead.preferredChannel === "EMAIL"
+                                    ? "bg-sky-500/10 text-sky-600 dark:text-sky-400 border border-sky-500/20"
+                                    : "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                                }`}>
+                                  {lead.preferredChannel || "WHATSAPP"}
+                                </span>
+                                <span className="text-[10px] text-slate-400 dark:text-zinc-500">
+                                  {lead.automationStatus === "sent" ? "Delivered" : "Pending"}
+                                </span>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className={`px-2 py-0.5 rounded-md text-[11px] font-medium capitalize ${
+                                lead.stage === "paid"
+                                  ? "bg-emerald-500/10 text-emerald-500"
+                                  : lead.stage === "interested"
+                                  ? "bg-indigo-500/10 text-indigo-400"
+                                  : lead.stage === "replied"
+                                  ? "bg-amber-500/10 text-amber-400"
+                                  : "bg-slate-100 dark:bg-zinc-800 text-slate-500 dark:text-zinc-400"
+                              }`}>
+                                {lead.stage}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4">
+                              <span className="flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
+                                <ShieldCheckIcon className="w-3.5 h-3.5" />
+                                {lead.consentStatus || "Opted-In"}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-4 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {/* Direct Send Button */}
+                                <button
+                                  onClick={() => openDirectSendForLead(lead)}
+                                  className="px-2.5 py-1.5 rounded-xl bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-medium transition cursor-pointer flex items-center gap-1"
+                                  title="Send Message via API"
+                                >
+                                  <PaperAirplaneIcon className="w-3.5 h-3.5" />
+                                  <span>Send</span>
+                                </button>
+
+                                {/* WhatsApp Web Manual Handoff Option */}
+                                <button
+                                  onClick={() => openManualWhatsAppHandoff(lead)}
+                                  className="p-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 transition cursor-pointer"
+                                  title="Manual WhatsApp Web Handoff"
+                                >
+                                  <ChatBubbleLeftRightIcon className="w-3.5 h-3.5" />
+                                </button>
+
+                                {/* Convert to Consumer Profile */}
+                                {lead.stage !== "paid" && (
+                                  <button
+                                    onClick={() => {
+                                      setConvertingLead(lead);
+                                      setConvertForm({
+                                        name: lead.name || "",
+                                        email: lead.email || "",
+                                        phone: lead.phone || "",
+                                        password: "",
+                                        notes: `Onboarded from Lead (${lead.phone})`,
+                                      });
+                                    }}
+                                    className="p-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-600 dark:text-zinc-300 transition cursor-pointer"
+                                    title="Convert to Consumer Account"
+                                  >
+                                    <ArrowRightOnRectangleIcon className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination */}
+                <div className="p-4 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+                  <span>
+                    Showing {leads.length} of {pagination.total} leads (Page {pagination.page} of {pagination.totalPages || 1})
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      disabled={pagination.page <= 1}
+                      onClick={() => fetchLeads(pagination.page - 1)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    >
+                      <ChevronLeftIcon className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      disabled={pagination.page >= pagination.totalPages}
+                      onClick={() => fetchLeads(pagination.page + 1)}
+                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-zinc-800 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    >
+                      <ChevronRightIcon className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* TAB 2: AI CAMPAIGN STUDIO                                                 */}
+          {/* ========================================================================= */}
+          {activeTab === "ai-studio" && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Studio Prompt Form */}
+              <div className="lg:col-span-5 space-y-4">
+                <div className="bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
+                  <div className="flex items-center gap-2">
+                    <SparklesIcon className="w-5 h-5 text-indigo-500" />
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      AI Campaign Generator
+                    </h3>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1.5">
+                      Campaign Objective
+                    </label>
+                    <textarea
+                      rows={3}
+                      value={aiPrompt}
+                      onChange={(e) => setAiPrompt(e.target.value)}
+                      placeholder="e.g. Introduce SalesmanPro websites to local retail shops with a 15-second demo video..."
+                      className="w-full p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs text-slate-900 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                        Channel
+                      </label>
+                      <select
+                        value={aiChannel}
+                        onChange={(e) => setAiChannel(e.target.value as OutreachChannel)}
+                        className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      >
+                        <option value="WHATSAPP">WhatsApp</option>
+                        <option value="SMS">SMS (Text)</option>
+                        <option value="EMAIL">Email</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                        Target Audience
+                      </label>
+                      <select
+                        value={aiAudience}
+                        onChange={(e) => setAiAudience(e.target.value)}
+                        className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                      >
+                        <option value="cold leads">Cold / Discovery Leads</option>
+                        <option value="warm leads">Warm / Interested Leads</option>
+                        <option value="all customers">Existing Customers</option>
+                        <option value="inactive leads">Inactive Contacts</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-slate-700 dark:text-zinc-300 mb-1">
+                      Tone of Voice
+                    </label>
+                    <input
+                      type="text"
+                      value={aiTone}
+                      onChange={(e) => setAiTone(e.target.value)}
+                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs text-slate-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+
+                  <button
+                    disabled={isGeneratingAi}
+                    onClick={() => handleGenerateAiCopy()}
+                    className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shadow-md shadow-indigo-600/20 transition cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    {isGeneratingAi ? (
+                      <>
+                        <ArrowPathIcon className="w-4 h-4 animate-spin" />
+                        Generating Tailored Content...
+                      </>
+                    ) : (
+                      <>
+                        <SparklesIcon className="w-4 h-4" />
+                        Generate Campaign Copy
+                      </>
+                    )}
+                  </button>
                 </div>
               </div>
 
-              {/* Search Bar & Script Selector */}
-              <div className="flex flex-col sm:flex-row items-center gap-3 w-full md:w-auto">
-                <form
-                  onSubmit={handleSearchSubmit}
-                  className="relative w-full sm:w-60"
-                >
-                  <MagnifyingGlassIcon className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500" />
-                  <input
-                    type="text"
-                    placeholder="Search name or phone..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl pl-9 pr-3 py-1.5 text-xs text-white focus:outline-none focus:border-indigo-500"
-                  />
-                </form>
+              {/* Studio Output Preview */}
+              <div className="lg:col-span-7">
+                <div className="bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 shadow-sm space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                      <span>Live Channel Preview</span>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                        {aiChannel}
+                      </span>
+                    </h3>
 
-                {/* Script Variant Selector */}
-                <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800/80 w-full sm:w-auto justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 px-2">
-                    Script:
-                  </span>
-                  {SCRIPT_VERSIONS.map((v) => (
+                    {smsAnalysis && aiChannel === "SMS" && (
+                      <div className="text-[11px] text-slate-500 dark:text-zinc-400 flex items-center gap-2">
+                        <span>Characters: {smsAnalysis.characterCount}</span>
+                        <span>•</span>
+                        <span>Segments: {smsAnalysis.segmentCount}</span>
+                        <span>•</span>
+                        <span className="text-emerald-500 font-semibold">~KES {smsAnalysis.estimatedCostKes.toFixed(2)}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  {generatedCopy ? (
+                    <div className="space-y-4">
+                      {generatedCopy.subject && (
+                        <div className="p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs">
+                          <span className="text-slate-400 dark:text-zinc-500 font-semibold uppercase text-[10px] block mb-1">
+                            Subject Line
+                          </span>
+                          <span className="text-slate-900 dark:text-white font-medium">
+                            {generatedCopy.subject}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-xs space-y-2 whitespace-pre-wrap font-sans text-slate-800 dark:text-zinc-200">
+                        {generatedCopy.body}
+                      </div>
+
+                      {generatedCopy.channelRecommendations && (
+                        <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs">
+                          💡 <strong>Recommendation:</strong> {generatedCopy.channelRecommendations}
+                        </div>
+                      )}
+
+                      <div className="flex items-center gap-3 pt-2">
+                        <button
+                          disabled={isCreatingCampaign}
+                          onClick={async () => {
+                            setIsCreatingCampaign(true);
+                            try {
+                              const res = await fetch("/api/admin/outreach/campaigns", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  name: generatedCopy.subject || `${aiChannel} Campaign (${new Date().toLocaleDateString()})`,
+                                  channel: aiChannel,
+                                  contentSubject: generatedCopy.subject,
+                                  contentBody: generatedCopy.body,
+                                  audienceFilter: { stage: aiAudience.includes("cold") ? "cold" : "all" },
+                                }),
+                              });
+                              if (res.ok) {
+                                showToast("Campaign created in Draft status!", "success");
+                                setActiveTab("campaigns");
+                                fetchCampaigns();
+                              }
+                            } catch {
+                              showToast("Error saving campaign", "error");
+                            } finally {
+                              setIsCreatingCampaign(false);
+                            }
+                          }}
+                          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow transition cursor-pointer"
+                        >
+                          Save as Campaign
+                        </button>
+
+                        <button
+                          onClick={() => {
+                            setDirectSendModal({
+                              open: true,
+                              channel: aiChannel,
+                              recipient: "",
+                              recipientName: "",
+                              subject: generatedCopy.subject || "",
+                              body: generatedCopy.body || "",
+                            });
+                          }}
+                          className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs font-medium transition cursor-pointer"
+                        >
+                          Send as Direct Message
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="p-12 text-center text-slate-400 dark:text-zinc-500 text-xs border border-dashed border-slate-200 dark:border-zinc-800 rounded-xl">
+                      Enter an objective on the left and click "Generate Campaign Copy" to preview tailored content.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* TAB 3: CAMPAIGNS                                                          */}
+          {/* ========================================================================= */}
+          {activeTab === "campaigns" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Marketing & Outreach Campaigns
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Durable server-side queue execution with pause, resume, and cancellation.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setActiveTab("ai-studio")}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-semibold shadow hover:bg-indigo-500 transition cursor-pointer flex items-center gap-1.5"
+                >
+                  <PlusIcon className="w-4 h-4" />
+                  <span>New Campaign</span>
+                </button>
+              </div>
+
+              <div className="bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="bg-slate-50 dark:bg-zinc-900 border-b border-slate-200 dark:border-zinc-800 text-slate-500 dark:text-zinc-400 font-semibold uppercase text-[11px]">
+                      <tr>
+                        <th className="py-3 px-4">Campaign Name</th>
+                        <th className="py-3 px-4">Channel</th>
+                        <th className="py-3 px-4">Status</th>
+                        <th className="py-3 px-4">Delivery Progress</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/60">
+                      {isLoadingCampaigns ? (
+                        <tr>
+                          <td colSpan={5} className="py-8 text-center text-slate-400">
+                            Loading campaigns...
+                          </td>
+                        </tr>
+                      ) : campaigns.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="py-8 text-center text-slate-400 dark:text-zinc-500">
+                            No campaigns created yet. Use AI Studio to draft one!
+                          </td>
+                        </tr>
+                      ) : (
+                        campaigns.map((camp) => (
+                          <tr key={camp.id} className="hover:bg-slate-50/60 dark:hover:bg-zinc-800/30 transition">
+                            <td className="py-3 px-4 font-semibold text-slate-900 dark:text-zinc-100">
+                              {camp.name}
+                              <div className="text-[11px] font-normal text-slate-400 dark:text-zinc-500 line-clamp-1">
+                                {camp.contentBody}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                                {camp.channel}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4">
+                              <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                                camp.status === "COMPLETED"
+                                  ? "bg-emerald-500/10 text-emerald-400"
+                                  : camp.status === "PROCESSING"
+                                  ? "bg-indigo-500/10 text-indigo-400 animate-pulse"
+                                  : camp.status === "PAUSED"
+                                  ? "bg-amber-500/10 text-amber-400"
+                                  : "bg-slate-100 dark:bg-zinc-800 text-slate-400"
+                              }`}>
+                                {camp.status}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-2 text-xs">
+                                <span>{camp.sentCount} / {camp.totalRecipients} sent</span>
+                                {camp.failedCount > 0 && (
+                                  <span className="text-rose-400">({camp.failedCount} failed)</span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                {camp.status === "DRAFT" && (
+                                  <button
+                                    onClick={() => handleCampaignAction(camp.id, "approve")}
+                                    className="px-2.5 py-1 rounded-lg bg-emerald-600/10 hover:bg-emerald-600/20 text-emerald-400 border border-emerald-500/20 font-medium transition cursor-pointer"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                                {(camp.status === "APPROVED" || camp.status === "PAUSED") && (
+                                  <button
+                                    onClick={() => handleCampaignAction(camp.id, camp.status === "PAUSED" ? "resume" : "execute")}
+                                    className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium transition cursor-pointer flex items-center gap-1"
+                                  >
+                                    <PlayIcon className="w-3 h-3" />
+                                    <span>{camp.status === "PAUSED" ? "Resume" : "Execute"}</span>
+                                  </button>
+                                )}
+                                {camp.status === "PROCESSING" && (
+                                  <button
+                                    onClick={() => handleCampaignAction(camp.id, "pause")}
+                                    className="px-2.5 py-1 rounded-lg bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 border border-amber-500/30 font-medium transition cursor-pointer flex items-center gap-1"
+                                  >
+                                    <PauseIcon className="w-3 h-3" />
+                                    <span>Pause</span>
+                                  </button>
+                                )}
+                                {camp.status !== "COMPLETED" && camp.status !== "CANCELLED" && (
+                                  <button
+                                    onClick={() => handleCampaignAction(camp.id, "cancel")}
+                                    className="p-1 rounded-lg text-rose-400 hover:bg-rose-500/10 transition cursor-pointer"
+                                    title="Cancel Campaign"
+                                  >
+                                    <XMarkIcon className="w-4 h-4" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* TAB 4: UNIFIED INBOX                                                      */}
+          {/* ========================================================================= */}
+          {activeTab === "inbox" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Unified Communication Inbox
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400">
+                    Real-time message history and verified provider delivery logs.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1 bg-white dark:bg-zinc-900 p-1 rounded-xl border border-slate-200 dark:border-zinc-800 text-xs">
+                  {["ALL", "WHATSAPP", "SMS", "EMAIL"].map((ch) => (
                     <button
-                      key={v}
-                      onClick={() => setActiveScript(v)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        activeScript === v
-                          ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
-                          : "text-zinc-500 hover:text-zinc-300"
+                      key={ch}
+                      onClick={() => {
+                        setInboxChannelFilter(ch);
+                        fetchInbox(ch);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                        inboxChannelFilter === ch
+                          ? "bg-indigo-600 text-white font-semibold"
+                          : "text-slate-500 dark:text-zinc-400 hover:text-slate-900 dark:hover:text-white"
                       }`}
                     >
-                      V-{v}
+                      {ch}
                     </button>
                   ))}
                 </div>
               </div>
-            </div>
 
-            {/* Script Template Preview Box */}
-            <div className="p-3.5 bg-indigo-950/20 border-b border-indigo-900/20 px-5 flex items-start gap-3">
-              <SparklesIcon className="w-4 h-4 text-indigo-400 mt-0.5 flex-shrink-0" />
-              <p className="text-xs text-indigo-200/80 italic leading-relaxed line-clamp-2">
-                "{scripts[activeScript]}"
-              </p>
-            </div>
-
-            {/* Selected Leads Banner */}
-            {selectedLeads.length > 0 && (
-              <div className="bg-indigo-900/30 border-b border-indigo-800/50 px-5 py-2.5 flex items-center justify-between text-xs text-indigo-200">
-                <span>
-                  <strong>{selectedLeads.length}</strong> lead(s) selected
-                </span>
-                <button
-                  onClick={() => setSelectedLeads([])}
-                  className="text-xs underline text-indigo-300 hover:text-white cursor-pointer"
-                >
-                  Clear Selection
-                </button>
-              </div>
-            )}
-
-            {/* Leads List Body */}
-            <div className="divide-y divide-zinc-800/40 overflow-y-auto max-h-[calc(100vh-380px)]">
-              {isLoading ? (
-                <div className="p-12 text-center text-zinc-500">
-                  <ArrowPathIcon className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-400" />
-                  <p className="text-xs">Loading leads...</p>
-                </div>
-              ) : leads.length === 0 ? (
-                <div className="p-12 text-center text-zinc-600">
-                  <p className="text-sm">No leads found in this pipeline stage.</p>
-                </div>
-              ) : (
-                leads.map((lead) => {
-                  const isProcessing = currentProcessingId === lead.id;
-                  const isSelected = selectedLeads.includes(lead.id);
-
-                  return (
-                    <div
-                      key={lead.id}
-                      className={`p-4 sm:p-5 flex items-center justify-between gap-4 transition-all ${
-                        isProcessing
-                          ? "bg-indigo-500/10 border-l-4 border-l-indigo-500"
-                          : isSelected
-                          ? "bg-zinc-800/30"
-                          : "hover:bg-zinc-900/30 border-l-4 border-l-transparent"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={() =>
-                            setSelectedLeads((prev) =>
-                              prev.includes(lead.id)
-                                ? prev.filter((i) => i !== lead.id)
-                                : [...prev, lead.id]
-                            )
-                          }
-                          className="w-4 h-4 rounded border-zinc-700 bg-zinc-950 text-indigo-600 focus:ring-0 focus:ring-offset-0 cursor-pointer"
-                        />
-                        <div className="truncate">
-                          <h4
-                            className={`text-sm font-semibold truncate ${
-                              isProcessing ? "text-indigo-300" : "text-zinc-200"
-                            }`}
-                          >
-                            {lead.businessName || lead.name || "Unnamed Business"}
-                          </h4>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-mono text-zinc-500">
-                              {lead.phone}
-                            </span>
-                            {lead.email && (
-                              <span className="text-[11px] text-zinc-500 truncate max-w-[140px]">
-                                • {lead.email}
-                              </span>
-                            )}
+              <div className="bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-sm divide-y divide-slate-100 dark:divide-zinc-800/60">
+                {isLoadingInbox ? (
+                  <div className="p-12 text-center text-slate-400">Loading inbox...</div>
+                ) : inboxLogs.length === 0 ? (
+                  <div className="p-12 text-center text-slate-400 dark:text-zinc-500 text-xs">
+                    No communication logs found for this filter.
+                  </div>
+                ) : (
+                  inboxLogs.map((log) => (
+                    <div key={log.id} className="p-4 hover:bg-slate-50/60 dark:hover:bg-zinc-800/30 transition flex items-start justify-between gap-4">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                            log.channel === "SMS"
+                              ? "bg-amber-500/10 text-amber-500 border border-amber-500/20"
+                              : log.channel === "EMAIL"
+                              ? "bg-sky-500/10 text-sky-500 border border-sky-500/20"
+                              : "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20"
+                          }`}>
+                            {log.channel}
+                          </span>
+                          <span className="text-xs font-semibold text-slate-900 dark:text-zinc-100">
+                            {log.recipientName || log.recipient}
+                          </span>
+                          <span className="text-[10px] text-slate-400 dark:text-zinc-500">
+                            via {log.provider} • {new Date(log.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                        </div>
+                        {log.contentSubject && (
+                          <div className="text-xs font-medium text-slate-800 dark:text-zinc-300">
+                            {log.contentSubject}
                           </div>
+                        )}
+                        <div className="text-xs text-slate-600 dark:text-zinc-400 line-clamp-2">
+                          {log.contentBody}
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        {isProcessing && (isCoolingDown || isSmartPausing) && (
-                          <div className="flex items-center gap-1.5 px-2.5 py-1 bg-zinc-950 border border-zinc-800 rounded-full">
-                            <ClockIcon className="w-3 h-3 text-indigo-400 animate-spin" />
-                            <span className="text-[10px] font-mono text-indigo-300 font-bold">
-                              {timeLeft}s
-                            </span>
+                      <div className="text-right whitespace-nowrap">
+                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${
+                          log.status === "DELIVERED" || log.status === "READ"
+                            ? "bg-emerald-500/10 text-emerald-400"
+                            : log.status === "FAILED"
+                            ? "bg-rose-500/10 text-rose-400"
+                            : "bg-indigo-500/10 text-indigo-400"
+                        }`}>
+                          {log.status}
+                        </span>
+                        {log.costEstimate > 0 && (
+                          <div className="text-[10px] text-slate-400 dark:text-zinc-500 mt-1">
+                            ~KES {log.costEstimate.toFixed(2)}
                           </div>
                         )}
-
-                        {lead.automationStatus === "sent" && (
-                          <div className="flex items-center gap-1 text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded-md">
-                            <CheckIcon className="w-3 h-3" />
-                            <span>V-{lead.scriptVersion || activeScript}</span>
-                          </div>
-                        )}
-
-                        {/* Convert Lead Button */}
-                        {lead.stage !== "paid" && (
-                          <button
-                            onClick={() => openConvertModal(lead)}
-                            className="px-2.5 py-1.5 rounded-xl text-xs font-semibold text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 transition-all flex items-center gap-1 cursor-pointer"
-                            title="Convert to Consumer Profile"
-                          >
-                            <ArrowRightOnRectangleIcon className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">Convert</span>
-                          </button>
-                        )}
-
-                        <button
-                          disabled={isAutoRunning}
-                          onClick={() => sendWhatsApp(lead.id, activeScript)}
-                          className="p-2 rounded-xl text-zinc-300 bg-zinc-800/80 hover:bg-indigo-600 hover:text-white disabled:opacity-30 transition-all border border-zinc-700/50 cursor-pointer"
-                          title="Send Direct WhatsApp Message"
-                        >
-                          <DevicePhoneMobileIcon className="w-4 h-4" />
-                        </button>
                       </div>
                     </div>
-                  );
-                })
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* ========================================================================= */}
+          {/* TAB 5: ANALYTICS & COSTS                                                  */}
+          {/* ========================================================================= */}
+          {activeTab === "overview" && (
+            <div className="space-y-6">
+              {analytics ? (
+                <>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                    <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800">
+                      <div className="text-xs text-slate-400 dark:text-zinc-500 font-medium">Delivery Rate</div>
+                      <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                        {analytics.deliveryRate}%
+                      </div>
+                      <div className="text-[11px] text-emerald-500 mt-0.5">
+                        {analytics.deliveredCount} of {analytics.sentCount} confirmed
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800">
+                      <div className="text-xs text-slate-400 dark:text-zinc-500 font-medium">Customer Replies</div>
+                      <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                        {analytics.replyRate}%
+                      </div>
+                      <div className="text-[11px] text-indigo-400 mt-0.5">
+                        {analytics.repliedCount} responses received
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800">
+                      <div className="text-xs text-slate-400 dark:text-zinc-500 font-medium">Gateway Spend</div>
+                      <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                        KES {analytics.totalCostEstimate.toFixed(2)}
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">
+                        SMS & WhatsApp fees
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800">
+                      <div className="text-xs text-slate-400 dark:text-zinc-500 font-medium">AI Credits Used</div>
+                      <div className="text-xl font-bold text-slate-900 dark:text-white mt-1">
+                        {analytics.aiCreditsConsumed.toFixed(1)}
+                      </div>
+                      <div className="text-[11px] text-indigo-400 mt-0.5">
+                        Content & optimization
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
+                        <span className="text-emerald-500">📲</span> WhatsApp Business
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-zinc-400">
+                        <div>Sent: {analytics.byChannel.whatsapp.sent}</div>
+                        <div>Delivered: {analytics.byChannel.whatsapp.delivered}</div>
+                        <div>Read: {analytics.byChannel.whatsapp.read}</div>
+                        <div>Failed: {analytics.byChannel.whatsapp.failed}</div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
+                        <span className="text-amber-500">💬</span> TextSMS Gateway
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-zinc-400">
+                        <div>Sent: {analytics.byChannel.sms.sent}</div>
+                        <div>Delivered: {analytics.byChannel.sms.delivered}</div>
+                        <div>Failed: {analytics.byChannel.sms.failed}</div>
+                      </div>
+                    </div>
+
+                    <div className="p-4 rounded-2xl bg-white dark:bg-zinc-900/60 border border-slate-200 dark:border-zinc-800 space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
+                        <span className="text-sky-500">✉️</span> Email Services
+                      </div>
+                      <div className="text-xs text-slate-600 dark:text-zinc-400">
+                        <div>Sent: {analytics.byChannel.email.sent}</div>
+                        <div>Delivered: {analytics.byChannel.email.delivered}</div>
+                        <div>Failed: {analytics.byChannel.email.failed}</div>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="p-12 text-center text-slate-400">
+                  <ArrowPathIcon className="w-5 h-5 animate-spin mx-auto mb-2" />
+                  Loading analytics...
+                </div>
               )}
             </div>
-          </div>
+          )}
 
-          {/* Pagination Controls Footer */}
-          {pagination.total > 0 && (
-            <div className="p-4 border-t border-zinc-800/60 bg-zinc-900/50 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="flex items-center gap-4 text-xs text-zinc-400">
-                <span>
-                  Showing <strong className="text-white">{startIndex + 1}</strong> to{" "}
-                  <strong className="text-white">{endIndex}</strong> of{" "}
-                  <strong className="text-white">{pagination.total}</strong> leads
-                </span>
+        </main>
 
-                <div className="flex items-center gap-2">
-                  <span className="hidden md:inline text-zinc-500">Per page:</span>
+        {/* Modal: Add Lead */}
+        {isAddLeadOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Add New Lead</h3>
+                <button onClick={() => setIsAddLeadOpen(false)} className="text-slate-400 hover:text-white">
+                  <XMarkIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleCreateLead} className="space-y-3 text-xs">
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-400 mb-1">Full Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={newLeadForm.name}
+                    onChange={(e) => setNewLeadForm({ ...newLeadForm, name: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-400 mb-1">Phone Number (Kenyan or Int'l)</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="+2547XXXXXXXX"
+                    value={newLeadForm.phone}
+                    onChange={(e) => setNewLeadForm({ ...newLeadForm, phone: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-400 mb-1">Email (Optional)</label>
+                  <input
+                    type="email"
+                    value={newLeadForm.email}
+                    onChange={(e) => setNewLeadForm({ ...newLeadForm, email: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-400 mb-1">Preferred Channel</label>
                   <select
-                    value={pageSize}
-                    onChange={(e) => handlePageSizeChange(Number(e.target.value))}
-                    className="bg-zinc-950 border border-zinc-800 rounded-lg px-2 py-1 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500 cursor-pointer"
+                    value={newLeadForm.preferredChannel}
+                    onChange={(e) => setNewLeadForm({ ...newLeadForm, preferredChannel: e.target.value as OutreachChannel })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
                   >
-                    <option value={5}>5</option>
-                    <option value={10}>10</option>
-                    <option value={20}>20</option>
-                    <option value={50}>50</option>
-                    <option value={100}>100</option>
-                    <option value={200}>200</option>
+                    <option value="WHATSAPP">WhatsApp</option>
+                    <option value="SMS">SMS</option>
+                    <option value="EMAIL">Email</option>
                   </select>
                 </div>
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={isSubmittingLead}
+                    className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold transition"
+                  >
+                    {isSubmittingLead ? "Creating..." : "Save Lead"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Direct Send Composer */}
+        {directSendModal.open && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl p-6 w-full max-w-lg shadow-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <span>Send Direct Message</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+                    {directSendModal.channel}
+                  </span>
+                </h3>
+                <button
+                  onClick={() => setDirectSendModal((prev) => ({ ...prev, open: false }))}
+                  className="text-slate-400 hover:text-white"
+                >
+                  <XMarkIcon className="w-5 h-5" />
+                </button>
               </div>
 
-              <div className="flex items-center gap-2">
-                <button
-                  disabled={currentPage === 1}
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  className="p-1.5 rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white hover:border-zinc-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
-                  title="Previous Page"
-                >
-                  <ChevronLeftIcon className="w-4 h-4" />
-                </button>
-
-                <div className="text-xs font-mono font-medium px-2 text-zinc-300">
-                  Page {pagination.page} of {pagination.totalPages}
+              <div className="space-y-3 text-xs">
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-400 mb-1">Channel</label>
+                  <select
+                    value={directSendModal.channel}
+                    onChange={(e) =>
+                      setDirectSendModal((prev) => ({
+                        ...prev,
+                        channel: e.target.value as OutreachChannel,
+                      }))
+                    }
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                  >
+                    <option value="WHATSAPP">WhatsApp (Meta Cloud API)</option>
+                    <option value="SMS">SMS (TextSMS Gateway)</option>
+                    <option value="EMAIL">Email</option>
+                  </select>
                 </div>
 
-                <button
-                  disabled={currentPage >= pagination.totalPages}
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  className="p-1.5 rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-white hover:border-zinc-700 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
-                  title="Next Page"
-                >
-                  <ChevronRightIcon className="w-4 h-4" />
-                </button>
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-400 mb-1">
+                    Recipient {directSendModal.channel === "EMAIL" ? "(Email Address)" : "(Phone Number)"}
+                  </label>
+                  <input
+                    type="text"
+                    value={directSendModal.recipient}
+                    onChange={(e) => setDirectSendModal((prev) => ({ ...prev, recipient: e.target.value }))}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                {directSendModal.channel === "EMAIL" && (
+                  <div>
+                    <label className="block text-slate-600 dark:text-zinc-400 mb-1">Email Subject</label>
+                    <input
+                      type="text"
+                      value={directSendModal.subject}
+                      onChange={(e) => setDirectSendModal((prev) => ({ ...prev, subject: e.target.value }))}
+                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                    />
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-400 mb-1">Message Content</label>
+                  <textarea
+                    rows={4}
+                    value={directSendModal.body}
+                    onChange={(e) => setDirectSendModal((prev) => ({ ...prev, body: e.target.value }))}
+                    className="w-full p-3 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <button
+                    onClick={() => setDirectSendModal((prev) => ({ ...prev, open: false }))}
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-zinc-800 text-slate-600 dark:text-zinc-300 font-medium hover:bg-slate-100 dark:hover:bg-zinc-800"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    disabled={isSendingDirect}
+                    onClick={handleSendDirectMessage}
+                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold flex items-center gap-1.5 shadow"
+                  >
+                    {isSendingDirect ? <ArrowPathIcon className="w-4 h-4 animate-spin" /> : <PaperAirplaneIcon className="w-4 h-4" />}
+                    <span>Dispatch Message</span>
+                  </button>
+                </div>
               </div>
             </div>
-          )}
-        </section>
-      </main>
-
-      {/* Floating Engine Controller Bar */}
-      <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl bg-zinc-900/90 border border-zinc-700/80 rounded-2xl shadow-2xl backdrop-blur-lg p-3 sm:p-4 flex items-center justify-between gap-4">
-        <div className="flex items-center gap-3 min-w-0">
-          <div
-            className={`p-2.5 rounded-xl ${
-              isAutoRunning
-                ? "bg-indigo-600/20 text-indigo-400 animate-pulse"
-                : "bg-zinc-800 text-zinc-400"
-            }`}
-          >
-            {isAutoRunning ? (
-              <PaperAirplaneIcon className="w-5 h-5" />
-            ) : (
-              <PlayIcon className="w-5 h-5" />
-            )}
           </div>
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-white truncate">{currentAction}</p>
-            <p className="text-[11px] text-zinc-400 truncate">
-              {selectedLeads.length > 0
-                ? `Targeting ${selectedLeads.length} selected lead(s)`
-                : `Targeting stage queue (${pendingLeadsCount} unsent)`}
-            </p>
-          </div>
-        </div>
+        )}
 
-        <div className="flex items-center gap-2 flex-shrink-0">
-          {isAutoRunning ? (
-            <button
-              onClick={stopEngine}
-              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <PauseIcon className="w-4 h-4" />
-              <span>Pause Engine</span>
-            </button>
-          ) : (
-            <button
-              onClick={startEngine}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-1.5 cursor-pointer"
-            >
-              <PlayIcon className="w-4 h-4" />
-              <span>Start Automation</span>
-            </button>
-          )}
-        </div>
+        {/* Modal: Convert to Consumer Profile */}
+        {convertingLead && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+            <div className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl p-6 w-full max-w-md shadow-2xl space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">Convert Lead to Customer</h3>
+                <button onClick={() => setConvertingLead(null)} className="text-slate-400 hover:text-white">
+                  <XMarkIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleConvertLead} className="space-y-3 text-xs">
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-400 mb-1">Customer Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={convertForm.name}
+                    onChange={(e) => setConvertForm({ ...convertForm, name: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-400 mb-1">Account Email (Required)</label>
+                  <input
+                    type="email"
+                    required
+                    value={convertForm.email}
+                    onChange={(e) => setConvertForm({ ...convertForm, email: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 dark:text-zinc-400 mb-1">Phone</label>
+                  <input
+                    type="text"
+                    value={convertForm.phone}
+                    onChange={(e) => setConvertForm({ ...convertForm, phone: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div className="pt-2">
+                  <button
+                    type="submit"
+                    disabled={isSubmittingConvert}
+                    className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold transition"
+                  >
+                    {isSubmittingConvert ? "Converting..." : "Confirm Onboarding"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
       </div>
-
-      {/* Add Lead Modal */}
-      {isAddLeadOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <UserPlusIcon className="w-5 h-5 text-indigo-400" /> Add New Lead
-              </h3>
-              <button
-                onClick={() => setIsAddLeadOpen(false)}
-                className="text-zinc-500 hover:text-white cursor-pointer"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleCreateLead} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Phone Number *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="+254712345678"
-                  value={newLeadForm.phone}
-                  onChange={(e) =>
-                    setNewLeadForm({ ...newLeadForm, phone: e.target.value })
-                  }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Name / Business Name
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Jane Doe"
-                  value={newLeadForm.name}
-                  onChange={(e) =>
-                    setNewLeadForm({ ...newLeadForm, name: e.target.value })
-                  }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  placeholder="jane@example.com"
-                  value={newLeadForm.email}
-                  onChange={(e) =>
-                    setNewLeadForm({ ...newLeadForm, email: e.target.value })
-                  }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Business Type
-                </label>
-                <input
-                  type="text"
-                  placeholder="e.g. Retail Boutique"
-                  value={newLeadForm.businessType}
-                  onChange={(e) =>
-                    setNewLeadForm({
-                      ...newLeadForm,
-                      businessType: e.target.value,
-                    })
-                  }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-indigo-500"
-                />
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsAddLeadOpen(false)}
-                  className="flex-1 py-2.5 rounded-xl border border-zinc-800 text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingLead}
-                  className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white shadow-md shadow-indigo-600/20 disabled:opacity-50 transition-all cursor-pointer"
-                >
-                  {isSubmittingLead ? "Saving..." : "Save Lead"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Convert Lead Modal */}
-      {convertingLead && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-              <h3 className="text-lg font-bold text-white flex items-center gap-2">
-                <ArrowRightOnRectangleIcon className="w-5 h-5 text-amber-400" />
-                Convert Lead to Consumer
-              </h3>
-              <button
-                onClick={() => setConvertingLead(null)}
-                className="text-zinc-500 hover:text-white cursor-pointer"
-              >
-                <XMarkIcon className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleConvertLead} className="space-y-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={convertForm.name}
-                  onChange={(e) =>
-                    setConvertForm({ ...convertForm, name: e.target.value })
-                  }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Email Address * (Used for User Login)
-                </label>
-                <input
-                  type="email"
-                  required
-                  placeholder="consumer@example.com"
-                  value={convertForm.email}
-                  onChange={(e) =>
-                    setConvertForm({ ...convertForm, email: e.target.value })
-                  }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Phone Number
-                </label>
-                <input
-                  type="text"
-                  value={convertForm.phone}
-                  onChange={(e) =>
-                    setConvertForm({ ...convertForm, phone: e.target.value })
-                  }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Account Password (Optional)
-                </label>
-                <input
-                  type="password"
-                  placeholder="••••••••"
-                  value={convertForm.password}
-                  onChange={(e) =>
-                    setConvertForm({ ...convertForm, password: e.target.value })
-                  }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1">
-                  Conversion Notes
-                </label>
-                <textarea
-                  rows={2}
-                  value={convertForm.notes}
-                  onChange={(e) =>
-                    setConvertForm({ ...convertForm, notes: e.target.value })
-                  }
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:border-amber-500 resize-none"
-                />
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setConvertingLead(null)}
-                  className="flex-1 py-2.5 rounded-xl border border-zinc-800 text-xs font-semibold text-zinc-400 hover:text-white hover:bg-zinc-800 transition-all cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={isSubmittingConvert}
-                  className="flex-1 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-xs font-semibold text-white shadow-md shadow-amber-600/20 disabled:opacity-50 transition-all cursor-pointer"
-                >
-                  {isSubmittingConvert ? "Converting..." : "Complete Conversion"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

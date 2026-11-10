@@ -30,6 +30,9 @@ export type OfflinePrismaClient = PrismaClient & {
   cloudAssetReference: any;
   cloudAssetAuditLog: any;
   cloudStoragePolicy: any;
+  outreachCampaign: any;
+  outreachMessageLog: any;
+  smsConfiguration: any;
 };
 
 export const client: OfflinePrismaClient = (globalThis.prisma ||

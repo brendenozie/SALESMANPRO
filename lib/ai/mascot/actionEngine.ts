@@ -24,6 +24,8 @@ import { MascotCapabilityRegistry } from "./capabilityRegistry";
 import { TaskControlService } from "@/lib/ai/lifecycle/taskControlService";
 import { aiService } from "@/lib/ai/aiService";
 import { MascotConversationMemory } from "./conversationMemory";
+import { CommunicationService } from "@/lib/outreach/communicationService";
+import { CampaignService } from "@/lib/outreach/campaignService";
 
 export class MascotActionEngine {
   /**
@@ -160,6 +162,14 @@ export class MascotActionEngine {
         case "messaging:draft_whatsapp_message":
         case "messaging:send_whatsapp_message":
           result = await this.handleWhatsAppMessage(companyId, storeSlug, entities, capability.requiresApproval && approved);
+          break;
+
+        case "outreach:query_delivery_stats":
+          result = await this.handleOutreachStats(companyId, storeSlug);
+          break;
+
+        case "outreach:prepare_campaign":
+          result = await this.handlePrepareOutreachCampaign(companyId, storeSlug, entities);
           break;
 
         case "marketing:create_social_post":
@@ -736,6 +746,68 @@ export class MascotActionEngine {
         { label: "Manage WhatsApp Templates", href: `/admin/${storeSlug}/whatsapp-templates` },
       ],
       data: { draftText },
+    };
+  }
+
+  private static async handleOutreachStats(
+    companyId: string,
+    storeSlug: string,
+  ): Promise<MascotExecutionResult> {
+    const analytics = await CommunicationService.getAnalytics(companyId);
+
+    const summary = `### 📊 Communication & Outreach Performance
+- **Total Messages Attempted**: ${analytics.totalMessages}
+- **Successfully Delivered**: ${analytics.deliveredCount} (${analytics.deliveryRate}% delivery rate)
+- **Customer Replies**: ${analytics.repliedCount} (${analytics.replyRate}% reply rate)
+- **Failed Messages**: ${analytics.failedCount}
+- **Estimated Gateway Spend**: KES ${analytics.totalCostEstimate.toFixed(2)}
+- **AI Credits Consumed**: ${analytics.aiCreditsConsumed.toFixed(1)} Credits
+
+**By Channel**:
+- ✉️ **Email**: ${analytics.byChannel.email.sent} sent, ${analytics.byChannel.email.delivered} delivered
+- 📲 **WhatsApp**: ${analytics.byChannel.whatsapp.sent} sent, ${analytics.byChannel.whatsapp.delivered} delivered, ${analytics.byChannel.whatsapp.read} read
+- 💬 **SMS**: ${analytics.byChannel.sms.sent} sent, ${analytics.byChannel.sms.delivered} delivered`;
+
+    return {
+      success: true,
+      summary,
+      deepLinks: [
+        { label: "Open Engagement Centre", href: `/admin/${storeSlug}/salesleads` },
+      ],
+      data: analytics,
+    };
+  }
+
+  private static async handlePrepareOutreachCampaign(
+    companyId: string,
+    storeSlug: string,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const channel = (entities.channel || "WHATSAPP").toUpperCase();
+    const name = entities.name || entities.campaignName || `Follow-up Campaign (${new Date().toLocaleDateString()})`;
+    const body = entities.content || entities.message || `Hello {{name}}! Hope your week is going great. We have an exclusive update for you from our store. Would you like to hear more?`;
+
+    const campaign = await CampaignService.createCampaign({
+      companyId,
+      name,
+      channel: channel as any,
+      contentBody: body,
+      audienceFilter: { stage: entities.stage || "cold" },
+    });
+
+    return {
+      success: true,
+      summary: `### 🎯 Outreach Campaign Prepared
+Campaign **"${campaign.name}"** has been created in **DRAFT** status!
+- **Channel**: ${campaign.channel}
+- **Target Audience Size**: ${campaign.totalRecipients} recipients
+- **Status**: Ready for review & authorization
+
+> "${campaign.contentBody.slice(0, 140)}..."`,
+      deepLinks: [
+        { label: "Review Campaign", href: `/admin/${storeSlug}/salesleads?tab=campaigns` },
+      ],
+      data: campaign,
     };
   }
 
