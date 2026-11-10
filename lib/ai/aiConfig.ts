@@ -12,7 +12,7 @@ export const WELCOME_AI_CREDITS: number = (() => {
     const parsed = parseFloat(envVal);
     if (!isNaN(parsed) && parsed > 0) return parsed;
   }
-  return 50; // Modest trial allowance (~25 descriptions or 2-3 marketing visuals)
+  return 100; // Generous trial allowance (~50 descriptions, 10 WhatsApp concierge replies, or 2 invoice OCRs)
 })();
 
 // Abuse prevention: maximum number of welcome credit grants allowable per user account

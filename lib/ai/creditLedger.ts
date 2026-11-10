@@ -105,6 +105,7 @@ export const DEFAULT_AI_PACKAGES: Array<{
 export class AICreditLedger {
   /**
    * Authoritative check of a tenant company's credit balance.
+   * Auto-provisions introductory welcome credits if the store has 0 balance and has not claimed them yet.
    */
   public async getBalance(companyId: string): Promise<number> {
     if (!companyId || !/^[a-f\d]{24}$/i.test(companyId)) return 0;
@@ -114,7 +115,30 @@ export class AICreditLedger {
       select: { aiCreditBalance: true },
     });
 
-    return company?.aiCreditBalance ?? 0;
+    const currentBalance = company?.aiCreditBalance ?? 0;
+
+    // Automatic onboarding: if store has 0 credits and has never claimed welcome credits, provision them now
+    if (company && currentBalance <= 0) {
+      const idempotencyKey = `welcome_credit_${companyId}`;
+      const existingGrant = await prisma.aICreditTransaction
+        .findUnique({
+          where: { idempotencyKey },
+        })
+        .catch(() => null);
+
+      if (!existingGrant) {
+        try {
+          const grant = await this.grantWelcomeCredits({ companyId, amount: WELCOME_AI_CREDITS });
+          if (grant && grant.granted) {
+            return grant.balance;
+          }
+        } catch (grantErr) {
+          console.error(`[CREDIT_LEDGER_AUTO_WELCOME_ERR] for company ${companyId}:`, grantErr);
+        }
+      }
+    }
+
+    return currentBalance;
   }
 
   /**

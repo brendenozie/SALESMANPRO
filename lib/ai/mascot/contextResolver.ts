@@ -145,8 +145,10 @@ export class MascotContextResolver {
     const storeName = company?.name || (isSuperAdmin ? "SalesmanPro Platform" : "Store");
     const storeSlug = company?.slug || (isSuperAdmin ? "platform" : "store");
 
-    // 5. Query Real-Time Credit Balance
-    const aiCreditBalance = targetCompanyId ? await creditLedger.getBalance(targetCompanyId) : 0;
+    // 5. Query Real-Time Credit Balance (with enterprise allocation for Super Admin platform scope)
+    const aiCreditBalance = targetCompanyId
+      ? await creditLedger.getBalance(targetCompanyId)
+      : (isSuperAdmin ? 999999 : 0);
 
     // 6. Fetch Mascot Store Settings
     const settings = targetCompanyId
