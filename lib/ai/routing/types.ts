@@ -22,7 +22,8 @@ export type AIAgentExecutionStage =
   | "TOOL_SELECTION"        // Autonomous tool-calling step
   | "CONTENT_GENERATION"   // Heavy creative or reasoning generation
   | "DATA_SYNTHESIS"       // Document parsing or arithmetic transformation
-  | "VALIDATION_FORMAT";   // Strict JSON schema validation and sanitization
+  | "VALIDATION_FORMAT"    // Strict JSON schema validation and sanitization
+  | "FINAL_SYNTHESIS";     // Multi-agent final consensus or synthesis stage
 
 export interface ModelPricing {
   inputPer1MUsd: number;

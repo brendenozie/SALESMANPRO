@@ -45,7 +45,13 @@ export interface AIExecutionContext {
   idempotencyKey?: string;
   ipAddress?: string;
   agentKey?: string;
-  stage?: "INTENT_CLASSIFICATION" | "TOOL_SELECTION" | "CONTENT_GENERATION" | "DATA_SYNTHESIS" | "VALIDATION_FORMAT";
+  stage?:
+    | "INTENT_CLASSIFICATION"
+    | "TOOL_SELECTION"
+    | "CONTENT_GENERATION"
+    | "DATA_SYNTHESIS"
+    | "VALIDATION_FORMAT"
+    | "FINAL_SYNTHESIS";
   routingModeOverride?: "COST_FIRST" | "BALANCED" | "QUALITY_FIRST" | "PRIORITY_FIRST" | "PINNED" | "AUTOMATIC";
   bypassCredits?: boolean;
   skipCreditAccounting?: boolean;
@@ -78,6 +84,7 @@ export interface AITextGenerationOutput {
   providerCostUsd?: number;
   routingDecision?: any;
   isSuccessful?: boolean;
+  isFallback?: boolean;
   error?: string;
 }
 
@@ -199,6 +206,7 @@ export type AIErrorCode =
   | "RATE_LIMITED"
   | "GENERATION_FAILED"
   | "PROVIDER_ERROR"
+  | "AI_PROVIDER_UNAVAILABLE"
   | "AI_TEMPORARILY_UNAVAILABLE"
   | "AI_KILLED"
   | "STORAGE_FAILED"
