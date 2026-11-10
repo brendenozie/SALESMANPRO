@@ -5,6 +5,7 @@
  * Provides caching, optimistic updates, background polling, and mutation handlers.
  */
 
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { aiClient } from "@/lib/api/aiClient";
 import {
@@ -12,6 +13,18 @@ import {
   AIImageGenerationInput,
   AIVideoGenerationInput,
 } from "@/lib/ai/types";
+
+export const AI_CREDITS_UPDATED_EVENT = "salesmanpro:credits:updated";
+
+export function notifyAICreditsUpdated(newBalance?: number) {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent(AI_CREDITS_UPDATED_EVENT, {
+        detail: { newBalance },
+      }),
+    );
+  }
+}
 
 export const AI_QUERY_KEYS = {
   models: (capability?: string) => ["ai", "models", capability ?? "all"],
@@ -37,6 +50,28 @@ export function useAIModels(capability?: string) {
 }
 
 export function useAICredits() {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handleCreditsUpdated = (event: Event) => {
+      const customEvent = event as CustomEvent<{ newBalance?: number }>;
+      if (typeof customEvent.detail?.newBalance === "number") {
+        queryClient.setQueryData(AI_QUERY_KEYS.credits(), (prev: any) =>
+          prev ? { ...prev, balance: customEvent.detail.newBalance } : prev,
+        );
+      }
+      queryClient.invalidateQueries({ queryKey: AI_QUERY_KEYS.credits() });
+      queryClient.invalidateQueries({ queryKey: ["ai", "transactions"] });
+    };
+
+    window.addEventListener(AI_CREDITS_UPDATED_EVENT, handleCreditsUpdated);
+    return () => {
+      window.removeEventListener(AI_CREDITS_UPDATED_EVENT, handleCreditsUpdated);
+    };
+  }, [queryClient]);
+
   return useQuery({
     queryKey: AI_QUERY_KEYS.credits(),
     queryFn: () => aiClient.getCredits(),
@@ -93,6 +128,7 @@ export function useGenerateText() {
       aiClient.generateText(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AI_QUERY_KEYS.credits() });
+      notifyAICreditsUpdated();
     },
   });
 }
@@ -104,6 +140,7 @@ export function useGenerateImage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AI_QUERY_KEYS.credits() });
       queryClient.invalidateQueries({ queryKey: ["ai", "generations"] });
+      notifyAICreditsUpdated();
     },
   });
 }
@@ -115,6 +152,7 @@ export function useGenerateVideo() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AI_QUERY_KEYS.credits() });
       queryClient.invalidateQueries({ queryKey: ["ai", "generations"] });
+      notifyAICreditsUpdated();
     },
   });
 }
@@ -126,6 +164,7 @@ export function useProductAI() {
       aiClient.productAI(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AI_QUERY_KEYS.credits() });
+      notifyAICreditsUpdated();
     },
   });
 }
@@ -137,6 +176,7 @@ export function useMarketplaceAI() {
       aiClient.marketplaceAI(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AI_QUERY_KEYS.credits() });
+      notifyAICreditsUpdated();
     },
   });
 }
@@ -149,6 +189,7 @@ export function useBuyAICredits() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AI_QUERY_KEYS.credits() });
       queryClient.invalidateQueries({ queryKey: ["ai", "transactions"] });
+      notifyAICreditsUpdated();
     },
   });
 }
@@ -164,6 +205,7 @@ export function useAIAgent() {
     }) => aiClient.runAgent(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AI_QUERY_KEYS.credits() });
+      notifyAICreditsUpdated();
     },
   });
 }
@@ -175,6 +217,7 @@ export function useCancelAIGenerationJob() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: AI_QUERY_KEYS.credits() });
       queryClient.invalidateQueries({ queryKey: ["ai", "generations"] });
+      notifyAICreditsUpdated();
     },
   });
 }

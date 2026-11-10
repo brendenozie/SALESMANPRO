@@ -15,6 +15,8 @@ import {
   AIPlatformError,
 } from "../types";
 
+const PROVIDER_TIMEOUT_MS = 45_000;
+
 export class CentralGroqProvider implements IAIProvider {
   public name = "GROQ" as const;
 
@@ -28,7 +30,7 @@ export class CentralGroqProvider implements IAIProvider {
         500,
       );
     }
-    return new Groq({ apiKey });
+    return new Groq({ apiKey, timeout: PROVIDER_TIMEOUT_MS });
   }
 
   public isConfigured(): boolean {
@@ -72,15 +74,24 @@ export class CentralGroqProvider implements IAIProvider {
     });
 
     const targetModel = model.id || process.env.GROQ_MODEL || "llama-3.3-70b-versatile";
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
 
     try {
-      const response = await groq.chat.completions.create({
-        model: targetModel,
-        messages,
-        temperature: input.temperature ?? 0.3,
-        max_tokens: input.maxTokens ?? 2048,
-        response_format: input.jsonSchema ? { type: "json_object" } : undefined,
-      });
+      const response = await Promise.race([
+        groq.chat.completions.create({
+          model: targetModel,
+          messages,
+          temperature: input.temperature ?? 0.3,
+          max_tokens: input.maxTokens ?? 2048,
+          response_format: input.jsonSchema ? { type: "json_object" } : undefined,
+        }),
+        new Promise<never>((_, reject) =>
+          controller.signal.addEventListener("abort", () =>
+            reject(new Error(`Groq request timed out after ${PROVIDER_TIMEOUT_MS}ms`)),
+          ),
+        ),
+      ]);
 
       const choice = response.choices[0];
       const rawText = choice?.message?.content ?? "";
@@ -121,6 +132,8 @@ export class CentralGroqProvider implements IAIProvider {
         502,
         error,
       );
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 }

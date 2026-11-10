@@ -26,6 +26,7 @@ import {
 import dynamic from "next/dynamic";
 import { getCategoryMenus } from "@/constant/CATEGORY_MENUS";
 import { useStoreContext } from "@/contexts/StoreContext";
+import { MascotProvider } from "@/contexts/MascotContext";
 import PricingSection from "@/app/stores/PricingSection";
 import NotificationBell from "@/components/notifications/NotificationBell";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
@@ -549,19 +550,12 @@ export default function AdminLayout({
     );
   };
 
-  if (shouldHideNav) {
-    return (
-      <main className="w-screen h-screen overflow-auto bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
-        {children}
-      </main>
-    );
-  }
-
-  if (
+  const isRestrictedDriverOrJunior =
     userRole === "JUNIOR" ||
     userRole === "SCHOOL_DRIVER" ||
-    userRole === "STORE_DRIVER"
-  ) {
+    userRole === "STORE_DRIVER";
+
+  if (isRestrictedDriverOrJunior) {
     return (
       <main className="flex-1 overflow-auto bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
         {children}
@@ -570,8 +564,14 @@ export default function AdminLayout({
   }
 
   return (
-    <>
-      <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden text-slate-800 dark:text-slate-100 transition-colors duration-300 font-sans">
+    <MascotProvider companyId={companyId}>
+      {shouldHideNav ? (
+        <main className="w-screen h-screen overflow-auto bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-300">
+          {children}
+        </main>
+      ) : (
+        <>
+          <div className="flex h-screen bg-slate-50 dark:bg-slate-950 overflow-hidden text-slate-800 dark:text-slate-100 transition-colors duration-300 font-sans">
         {/* Mobile Backdrop */}
         <AnimatePresence>
           {mobileOpen && (
@@ -912,20 +912,22 @@ export default function AdminLayout({
         </div>
       </div>
 
-      <PricingModal
-        isOpen={isPricingModalOpen}
-        onClose={() => setIsPricingModalOpen(false)}
-        companyId={selectedCompanyId}
-        email={session?.user?.email || ""}
-        category={selectedCategory}
-        currentTier={currentTier}
-        requiredTier={requiredPlan || ""}
-        featureName={pathname}
-        onSubscriptionSuccess={handleSubscriptionSuccess}
-        isSubscriptionActive={isSubscriptionActive}
-      />
+          <PricingModal
+            isOpen={isPricingModalOpen}
+            onClose={() => setIsPricingModalOpen(false)}
+            companyId={selectedCompanyId}
+            email={session?.user?.email || ""}
+            category={selectedCategory}
+            currentTier={currentTier}
+            requiredTier={requiredPlan || ""}
+            featureName={pathname}
+            onSubscriptionSuccess={handleSubscriptionSuccess}
+            isSubscriptionActive={isSubscriptionActive}
+          />
+        </>
+      )}
 
-      <SalesmanProMascot />
-    </>
+      <SalesmanProMascot companyId={companyId} />
+    </MascotProvider>
   );
 }

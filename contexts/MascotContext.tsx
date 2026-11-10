@@ -1,0 +1,738 @@
+"use client";
+
+/**
+ * contexts/MascotContext.tsx
+ *
+ * Persistent Application-Level State & Session Provider for SalesmanPro AI Mascot.
+ * Preserves conversation threads, messages, draft input, panel open/minimized state,
+ * active agent selection, and credit balances across:
+ * - Minimizing / closing and reopening the chat panel
+ * - Navigating across dashboard routes (including POS, Website Builder, Super Admin, Agent portal)
+ * - Browser page reloads (F5) via write-through sessionStorage + DB reconciliation
+ */
+
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+} from "react";
+import { usePathname } from "next/navigation";
+import { useStoreContext } from "@/contexts/StoreContext";
+import {
+  MascotState,
+  MascotContext as MascotContextData,
+  MascotMessage,
+  MascotActionCard,
+  MascotSettings,
+} from "@/lib/ai/mascot/types";
+import { DEFAULT_MASCOT_SETTINGS } from "@/lib/ai/mascot/settingsService";
+
+export interface MascotConversationSummary {
+  conversationId: string;
+  title: string;
+  agentKey: string;
+  status: "ACTIVE" | "ARCHIVED";
+  createdAt: string;
+  updatedAt: string;
+  lastActivityAt: string;
+  messageCount: number;
+  lastMessagePreview?: string;
+}
+
+export interface MascotSessionContextValue {
+  companyId: string;
+  conversationId: string | null;
+  conversations: MascotConversationSummary[];
+  messages: MascotMessage[];
+  setMessages: React.Dispatch<React.SetStateAction<MascotMessage[]>>;
+  isOpen: boolean;
+  setIsOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  isMinimized: boolean;
+  setIsMinimized: React.Dispatch<React.SetStateAction<boolean>>;
+  inputText: string;
+  setInputText: React.Dispatch<React.SetStateAction<string>>;
+  panelTab: "CHAT" | "TASKS";
+  setPanelTab: React.Dispatch<React.SetStateAction<"CHAT" | "TASKS">>;
+  isExpandedFull: boolean;
+  setIsExpandedFull: React.Dispatch<React.SetStateAction<boolean>>;
+  selectedAgentKey: string;
+  setSelectedAgentKey: React.Dispatch<React.SetStateAction<string>>;
+  creditBalance: number;
+  updateCreditBalance: (balance: number) => void;
+  mascotState: MascotState;
+  setMascotState: React.Dispatch<React.SetStateAction<MascotState>>;
+  context: MascotContextData | null;
+  settings: MascotSettings;
+  suggestedActions: string[];
+  loading: boolean;
+  unreadCount: number;
+  setUnreadCount: React.Dispatch<React.SetStateAction<number>>;
+  activeTaskCount: number;
+  sendMessage: (
+    userText: string,
+    isVoice?: boolean,
+    onSpeakReply?: (reply: string) => void,
+  ) => Promise<void>;
+  executeActionCard: (card: MascotActionCard) => Promise<void>;
+  approveTicket: (approvalId: string, action: "APPROVE" | "REJECT") => Promise<void>;
+  startNewConversation: (title?: string) => Promise<void>;
+  switchConversation: (targetConversationId: string) => Promise<void>;
+  archiveConversation: (targetConversationId?: string) => Promise<void>;
+  refreshConversations: () => Promise<void>;
+}
+
+const MascotSessionContext = createContext<MascotSessionContextValue | null>(null);
+
+interface MascotProviderProps {
+  companyId?: string;
+  children: React.ReactNode;
+}
+
+const getStorageKey = (companyId?: string) =>
+  `salesmanpro_mascot_session_${companyId || "platform"}`;
+
+export const MascotProvider: React.FC<MascotProviderProps> = ({
+  companyId: propCompanyId,
+  children,
+}) => {
+  const pathname = usePathname();
+  let storeContext: any = null;
+  try {
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    storeContext = useStoreContext();
+  } catch {
+    storeContext = null;
+  }
+
+  const resolvedCompanyId =
+    propCompanyId || storeContext?.storeFormData?.id || "";
+
+  const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<MascotConversationSummary[]>([]);
+  const [messages, setMessages] = useState<MascotMessage[]>([]);
+  const [isOpen, setIsOpen] = useState<boolean>(false);
+  const [isMinimized, setIsMinimized] = useState<boolean>(true);
+  const [inputText, setInputText] = useState<string>("");
+  const [panelTab, setPanelTab] = useState<"CHAT" | "TASKS">("CHAT");
+  const [isExpandedFull, setIsExpandedFull] = useState<boolean>(false);
+  const [selectedAgentKey, setSelectedAgentKey] = useState<string>("SALESMANPRO_MASCOT");
+  const [creditBalance, setCreditBalance] = useState<number>(0);
+  const [mascotState, setMascotState] = useState<MascotState>("idle");
+  const [context, setContext] = useState<MascotContextData | null>(null);
+  const [settings, setSettings] = useState<MascotSettings>(DEFAULT_MASCOT_SETTINGS);
+  const [suggestedActions, setSuggestedActions] = useState<string[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [activeTaskCount, setActiveTaskCount] = useState<number>(0);
+
+  const hydratedScopeRef = useRef<string>("");
+  const activeCompanyId = resolvedCompanyId || context?.companyId || "platform";
+
+  const updateCreditBalance = useCallback((balance: number) => {
+    setCreditBalance(balance);
+    setContext((prev) => (prev ? { ...prev, aiCreditBalance: balance } : prev));
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(
+        new CustomEvent("salesmanpro:credits:updated", {
+          detail: { balance },
+        }),
+      );
+    }
+  }, []);
+
+  // 1. Instant 0ms SessionStorage Hydration on Mount or Scope Change
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const scopeKey = getStorageKey(resolvedCompanyId || "platform");
+    if (hydratedScopeRef.current === scopeKey) return;
+    hydratedScopeRef.current = scopeKey;
+
+    try {
+      const raw = sessionStorage.getItem(scopeKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.conversationId) setConversationId(parsed.conversationId);
+        if (Array.isArray(parsed.messages)) setMessages(parsed.messages);
+        if (typeof parsed.isOpen === "boolean") setIsOpen(parsed.isOpen);
+        if (typeof parsed.isMinimized === "boolean") setIsMinimized(parsed.isMinimized);
+        if (typeof parsed.inputText === "string") setInputText(parsed.inputText);
+        if (parsed.panelTab === "CHAT" || parsed.panelTab === "TASKS") {
+          setPanelTab(parsed.panelTab);
+        }
+        if (typeof parsed.isExpandedFull === "boolean") {
+          setIsExpandedFull(parsed.isExpandedFull);
+        }
+        if (typeof parsed.selectedAgentKey === "string") {
+          setSelectedAgentKey(parsed.selectedAgentKey);
+        }
+        if (typeof parsed.creditBalance === "number") {
+          setCreditBalance(parsed.creditBalance);
+        }
+      }
+    } catch {
+      // Ignore storage parse errors
+    }
+  }, [resolvedCompanyId]);
+
+  // 2. Write-through persistence to sessionStorage whenever session state changes
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const scopeKey = getStorageKey(activeCompanyId);
+    try {
+      sessionStorage.setItem(
+        scopeKey,
+        JSON.stringify({
+          companyId: activeCompanyId,
+          conversationId,
+          messages,
+          isOpen,
+          isMinimized,
+          inputText,
+          panelTab,
+          isExpandedFull,
+          selectedAgentKey,
+          creditBalance,
+        }),
+      );
+    } catch {
+      // Ignore quota errors
+    }
+  }, [
+    activeCompanyId,
+    conversationId,
+    messages,
+    isOpen,
+    isMinimized,
+    inputText,
+    panelTab,
+    isExpandedFull,
+    selectedAgentKey,
+    creditBalance,
+  ]);
+
+  // 3. Reconcile Context, Settings, and Persisted Conversation with Backend API
+  const fetchContextAndHydrate = useCallback(async () => {
+    try {
+      const qs = new URLSearchParams();
+      if (resolvedCompanyId) qs.set("companyId", resolvedCompanyId);
+      if (pathname) qs.set("currentPath", pathname);
+      if (conversationId) qs.set("conversationId", conversationId);
+      if (selectedAgentKey) qs.set("agentKey", selectedAgentKey);
+
+      const res = await fetch(`/api/ai/mascot/context?${qs.toString()}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.context) {
+          setContext(data.context);
+          setSuggestedActions(data.suggestedActions || []);
+          if (typeof data.context.aiCreditBalance === "number") {
+            updateCreditBalance(data.context.aiCreditBalance);
+          }
+          if (data.activeConversation?.conversationId) {
+            setConversationId(data.activeConversation.conversationId);
+            if (Array.isArray(data.activeConversation.messages)) {
+              setMessages((prev) =>
+                data.activeConversation.messages.length >= prev.length
+                  ? data.activeConversation.messages
+                  : prev,
+              );
+            }
+          }
+          if (Array.isArray(data.conversations)) {
+            setConversations(data.conversations);
+          }
+        }
+      }
+
+      const sRes = await fetch(
+        `/api/ai/mascot/settings?companyId=${resolvedCompanyId || ""}`,
+      ).catch(() => null);
+      if (sRes?.ok) {
+        const sData = await sRes.json();
+        if (sData.success && sData.settings) {
+          setSettings(sData.settings);
+        }
+      }
+    } catch (err) {
+      console.warn("[MASCOT_CONTEXT_HYDRATION_WARNING]", err);
+    }
+  }, [resolvedCompanyId, pathname, conversationId, selectedAgentKey, updateCreditBalance]);
+
+  useEffect(() => {
+    fetchContextAndHydrate();
+  }, [fetchContextAndHydrate]);
+
+  // 4. Poll background task activity for badge indicator
+  useEffect(() => {
+    const cid = context?.companyId || resolvedCompanyId;
+    if (!cid || cid === "platform") return;
+    const checkActiveTasks = async () => {
+      try {
+        const res = await fetch(`/api/ai/mascot/tasks?companyId=${cid}&limit=10`);
+        const data = await res.json();
+        if (data.success && Array.isArray(data.tasks)) {
+          const count = data.tasks.filter((t: any) =>
+            ["RUNNING", "QUEUED", "AWAITING_APPROVAL", "WAITING_APPROVAL", "RETRYING"].includes(
+              t.status,
+            ),
+          ).length;
+          setActiveTaskCount(count);
+        }
+      } catch {
+        // silent
+      }
+    };
+    checkActiveTasks();
+    const interval = setInterval(checkActiveTasks, 6000);
+    return () => clearInterval(interval);
+  }, [context?.companyId, resolvedCompanyId]);
+
+  const refreshConversations = useCallback(async () => {
+    try {
+      const cid = context?.companyId || resolvedCompanyId || "";
+      const res = await fetch(
+        `/api/ai/mascot/conversations?companyId=${cid}&conversationId=${
+          conversationId || ""
+        }&agentKey=${selectedAgentKey}`,
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success) {
+          if (Array.isArray(data.conversations)) {
+            setConversations(data.conversations);
+          }
+          if (data.activeConversation?.conversationId) {
+            setConversationId(data.activeConversation.conversationId);
+            if (Array.isArray(data.activeConversation.messages)) {
+              setMessages(data.activeConversation.messages);
+            }
+          }
+        }
+      }
+    } catch {
+      // silent
+    }
+  }, [context?.companyId, resolvedCompanyId, conversationId, selectedAgentKey]);
+
+  const startNewConversation = useCallback(
+    async (title?: string) => {
+      try {
+        const cid = context?.companyId || resolvedCompanyId || "";
+        const res = await fetch("/api/ai/mascot/conversations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "NEW",
+            companyId: cid,
+            agentKey: selectedAgentKey,
+            title,
+          }),
+        });
+        const data = await res.json();
+        if (data.success && data.activeConversation) {
+          setConversationId(data.activeConversation.conversationId);
+          setMessages(data.activeConversation.messages || []);
+          if (Array.isArray(data.conversations)) {
+            setConversations(data.conversations);
+          }
+          setMascotState("idle");
+        }
+      } catch (err) {
+        console.warn("[MASCOT_NEW_CONVERSATION_ERROR]", err);
+      }
+    },
+    [context?.companyId, resolvedCompanyId, selectedAgentKey],
+  );
+
+  const switchConversation = useCallback(
+    async (targetConversationId: string) => {
+      try {
+        const cid = context?.companyId || resolvedCompanyId || "";
+        const res = await fetch("/api/ai/mascot/conversations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "SWITCH",
+            conversationId: targetConversationId,
+            companyId: cid,
+            agentKey: selectedAgentKey,
+          }),
+        });
+        const data = await res.json();
+        if (data.success && data.activeConversation) {
+          setConversationId(data.activeConversation.conversationId);
+          setMessages(data.activeConversation.messages || []);
+          if (Array.isArray(data.conversations)) {
+            setConversations(data.conversations);
+          }
+          setMascotState("idle");
+        }
+      } catch (err) {
+        console.warn("[MASCOT_SWITCH_CONVERSATION_ERROR]", err);
+      }
+    },
+    [context?.companyId, resolvedCompanyId, selectedAgentKey],
+  );
+
+  const archiveConversation = useCallback(
+    async (targetConversationId?: string) => {
+      try {
+        const cid = context?.companyId || resolvedCompanyId || "";
+        const res = await fetch("/api/ai/mascot/conversations", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "ARCHIVE",
+            conversationId: targetConversationId || conversationId,
+            companyId: cid,
+            agentKey: selectedAgentKey,
+          }),
+        });
+        const data = await res.json();
+        if (data.success && data.activeConversation) {
+          setConversationId(data.activeConversation.conversationId);
+          setMessages(data.activeConversation.messages || []);
+          if (Array.isArray(data.conversations)) {
+            setConversations(data.conversations);
+          }
+          setMascotState("idle");
+        }
+      } catch (err) {
+        console.warn("[MASCOT_ARCHIVE_CONVERSATION_ERROR]", err);
+      }
+    },
+    [context?.companyId, resolvedCompanyId, conversationId, selectedAgentKey],
+  );
+
+  // 5. Send Message Handler
+  const sendMessage = useCallback(
+    async (
+      userText: string,
+      isVoice = false,
+      onSpeakReply?: (reply: string) => void,
+    ) => {
+      if (!userText.trim()) return;
+      const optimisticUserMsg: MascotMessage = {
+        id: `msg_${Date.now()}_u`,
+        conversationId: conversationId || undefined,
+        sender: "user",
+        role: "user",
+        text: userText,
+        timestamp: new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+        createdAt: new Date().toISOString(),
+      };
+
+      setMessages((prev) => [...prev, optimisticUserMsg]);
+      setLoading(true);
+      setMascotState("thinking");
+
+      try {
+        const cid = context?.companyId || resolvedCompanyId || undefined;
+        const res = await fetch("/api/ai/mascot/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: userText,
+            companyId: cid,
+            currentPath: pathname,
+            isVoice,
+            conversationId: conversationId || undefined,
+            agentKey: selectedAgentKey,
+          }),
+        });
+
+        const data = await res.json();
+
+        if (data.conversationId && data.conversationId !== conversationId) {
+          setConversationId(data.conversationId);
+        }
+
+        const mascotMsg: MascotMessage = data.mascotMessage || {
+          id: `msg_${Date.now()}_m`,
+          conversationId: data.conversationId || conversationId || undefined,
+          sender: "mascot",
+          role: "mascot",
+          text: data.reply || "I've processed your request.",
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          createdAt: new Date().toISOString(),
+          deepLinks: data.deepLinks,
+          actionCard: data.actionCard,
+          state: data.state || "idle",
+          creditsConsumed: data.creditsConsumed,
+        };
+
+        if (Array.isArray(data.messages) && data.messages.length > 0) {
+          setMessages(data.messages);
+        } else {
+          setMessages((prev) => [...prev, mascotMsg]);
+        }
+
+        setMascotState(data.state || "idle");
+
+        if (typeof data.creditBalance === "number") {
+          updateCreditBalance(data.creditBalance);
+        }
+
+        if ((isVoice || settings.autoSpeak) && data.reply && onSpeakReply) {
+          onSpeakReply(data.reply);
+        }
+
+        refreshConversations();
+      } catch (err: any) {
+        setMascotState("error");
+        const errorMsg: MascotMessage = {
+          id: `msg_${Date.now()}_err`,
+          sender: "mascot",
+          role: "mascot",
+          text: `Error: ${err.message || "Failed to reach AI assistant."}`,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          state: "error",
+        };
+        setMessages((prev) => [...prev, errorMsg]);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [
+      conversationId,
+      context?.companyId,
+      resolvedCompanyId,
+      pathname,
+      selectedAgentKey,
+      settings.autoSpeak,
+      updateCreditBalance,
+      refreshConversations,
+    ],
+  );
+
+  // 6. Execute Action Card Handler
+  const executeActionCard = useCallback(
+    async (card: MascotActionCard) => {
+      setLoading(true);
+      setMascotState("processing");
+
+      try {
+        const cid = context?.companyId || resolvedCompanyId || undefined;
+        const res = await fetch("/api/ai/mascot/actions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            capabilityId: card.capabilityId,
+            payload: card.payload,
+            companyId: cid,
+            currentPath: pathname,
+            conversationId: conversationId || undefined,
+          }),
+        });
+
+        const data = await res.json();
+
+        const confirmMsg: MascotMessage = {
+          id: `msg_${Date.now()}_exec`,
+          conversationId: conversationId || undefined,
+          sender: "mascot",
+          role: "mascot",
+          text: data.reply || "Operation executed successfully.",
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          deepLinks: data.deepLinks,
+          state: data.success ? "success" : "error",
+        };
+
+        setMessages((prev) =>
+          prev
+            .map((m) =>
+              m.actionCard?.id === card.id
+                ? {
+                    ...m,
+                    actionCard: {
+                      ...m.actionCard,
+                      status: (data.success ? "executed" : "failed") as MascotActionCard["status"],
+                    },
+                  }
+                : m,
+            )
+            .concat(confirmMsg),
+        );
+        setMascotState(data.success ? "success" : "error");
+
+        if (typeof data.creditBalance === "number") {
+          updateCreditBalance(data.creditBalance);
+        }
+
+        setTimeout(() => setMascotState("idle"), 4000);
+      } catch {
+        setMascotState("error");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [context?.companyId, resolvedCompanyId, pathname, conversationId, updateCreditBalance],
+  );
+
+  // 7. Approve or Reject Ticket Handler
+  const approveTicket = useCallback(
+    async (approvalId: string, action: "APPROVE" | "REJECT") => {
+      setLoading(true);
+      setMascotState("processing");
+
+      try {
+        const cid = context?.companyId || resolvedCompanyId || undefined;
+        const res = await fetch("/api/ai/mascot/approve", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            approvalId,
+            action,
+            companyId: cid,
+            conversationId: conversationId || undefined,
+          }),
+        });
+
+        const data = await res.json();
+
+        const msg: MascotMessage = {
+          id: `msg_${Date.now()}_app`,
+          conversationId: conversationId || undefined,
+          sender: "mascot",
+          role: "mascot",
+          text:
+            data.reply ||
+            (action === "APPROVE" ? "Approved and executed." : "Action cancelled."),
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          deepLinks: data.deepLinks,
+          state: data.success ? "success" : "idle",
+        };
+
+        setMessages((prev) =>
+          prev
+            .map((m) =>
+              m.actionCard?.approvalId === approvalId
+                ? {
+                    ...m,
+                    actionCard: {
+                      ...m.actionCard,
+                      status: (action === "REJECT"
+                        ? "rejected"
+                        : data.success
+                        ? "executed"
+                        : "failed") as MascotActionCard["status"],
+                    },
+                  }
+                : m,
+            )
+            .concat(msg),
+        );
+        setMascotState(data.success ? "success" : "idle");
+
+        if (typeof data.creditBalance === "number") {
+          updateCreditBalance(data.creditBalance);
+        }
+
+        setTimeout(() => setMascotState("idle"), 4000);
+      } catch {
+        setMascotState("error");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [context?.companyId, resolvedCompanyId, conversationId, updateCreditBalance],
+  );
+
+  // 8. Listen for global "salesmanpro:mascot:send" custom events (e.g. from StoreMascotDashboardClient)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleExternalPrompt = (e: Event) => {
+      const customEvt = e as CustomEvent<{ message?: string; agentKey?: string }>;
+      const promptMsg = customEvt.detail?.message;
+      if (customEvt.detail?.agentKey) {
+        setSelectedAgentKey(customEvt.detail.agentKey);
+      }
+      if (promptMsg && typeof promptMsg === "string") {
+        setIsOpen(true);
+        setIsMinimized(false);
+        setPanelTab("CHAT");
+        setUnreadCount(0);
+        sendMessage(promptMsg, false);
+      }
+    };
+
+    window.addEventListener("salesmanpro:mascot:send", handleExternalPrompt);
+    return () => {
+      window.removeEventListener("salesmanpro:mascot:send", handleExternalPrompt);
+    };
+  }, [sendMessage]);
+
+  return (
+    <MascotSessionContext.Provider
+      value={{
+        companyId: activeCompanyId,
+        conversationId,
+        conversations,
+        messages,
+        setMessages,
+        isOpen,
+        setIsOpen,
+        isMinimized,
+        setIsMinimized,
+        inputText,
+        setInputText,
+        panelTab,
+        setPanelTab,
+        isExpandedFull,
+        setIsExpandedFull,
+        selectedAgentKey,
+        setSelectedAgentKey,
+        creditBalance,
+        updateCreditBalance,
+        mascotState,
+        setMascotState,
+        context,
+        settings,
+        suggestedActions,
+        loading,
+        unreadCount,
+        setUnreadCount,
+        activeTaskCount,
+        sendMessage,
+        executeActionCard,
+        approveTicket,
+        startNewConversation,
+        switchConversation,
+        archiveConversation,
+        refreshConversations,
+      }}
+    >
+      {children}
+    </MascotSessionContext.Provider>
+  );
+};
+
+export function useOptionalMascotSession(): MascotSessionContextValue | null {
+  return useContext(MascotSessionContext);
+}
+
+export function useMascotSession(): MascotSessionContextValue {
+  const ctx = useContext(MascotSessionContext);
+  if (!ctx) {
+    throw new Error("useMascotSession must be used within a MascotProvider");
+  }
+  return ctx;
+}

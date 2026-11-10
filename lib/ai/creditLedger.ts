@@ -107,7 +107,7 @@ export class AICreditLedger {
    * Authoritative check of a tenant company's credit balance.
    */
   public async getBalance(companyId: string): Promise<number> {
-    if (!companyId) return 0;
+    if (!companyId || !/^[a-f\d]{24}$/i.test(companyId)) return 0;
 
     const company = await prisma.company.findUnique({
       where: { id: companyId },
@@ -140,6 +140,11 @@ export class AICreditLedger {
     metadata?: Record<string, unknown>;
   }): Promise<{ transactionId: string; reservationId: string; balanceAfter: number }> {
     const { companyId, userId, amount, description, idempotencyKey, referenceId } = params;
+
+    if (!companyId || !/^[a-f\d]{24}$/i.test(companyId)) {
+      throw new AIPlatformError("TENANT_NOT_FOUND", "Invalid tenant company ID", 400);
+    }
+
     const metadata = {
       ...(params.metadata || {}),
       ...(params.capability ? { capability: params.capability } : {}),
@@ -184,15 +189,52 @@ export class AICreditLedger {
         );
       }
 
-      const updatedCompany = await tx.company.update({
-        where: { id: companyId },
-        data: {
-          aiCreditBalance: {
-            decrement: amount,
+      let updatedBalance: number;
+      if (typeof (tx.company as any).updateMany === "function") {
+        const updateRes = await tx.company.updateMany({
+          where: { id: companyId, aiCreditBalance: { gte: amount } },
+          data: {
+            aiCreditBalance: {
+              decrement: amount,
+            },
           },
-        },
-        select: { aiCreditBalance: true },
-      });
+        });
+
+        if (updateRes && typeof updateRes.count === "number" && updateRes.count === 0) {
+          throw new AIPlatformError(
+            "INSUFFICIENT_CREDITS",
+            `Insufficient AI credits due to concurrent reservation. Required: ${amount}, Available: ${company.aiCreditBalance}.`,
+            402,
+            { required: amount, available: company.aiCreditBalance },
+          );
+        }
+
+        const refreshed = await tx.company.findUnique({
+          where: { id: companyId },
+          select: { aiCreditBalance: true },
+        });
+        updatedBalance = refreshed?.aiCreditBalance ?? Math.max(0, company.aiCreditBalance - amount);
+      } else {
+        const updatedCompany = await tx.company.update({
+          where: { id: companyId },
+          data: {
+            aiCreditBalance: {
+              decrement: amount,
+            },
+          },
+          select: { aiCreditBalance: true },
+        });
+
+        if (updatedCompany.aiCreditBalance < 0) {
+          throw new AIPlatformError(
+            "INSUFFICIENT_CREDITS",
+            `Insufficient AI credits. Required: ${amount}, Available: ${company.aiCreditBalance}.`,
+            402,
+            { required: amount, available: company.aiCreditBalance },
+          );
+        }
+        updatedBalance = updatedCompany.aiCreditBalance;
+      }
 
       const transaction = await tx.aICreditTransaction.create({
         data: {
@@ -204,7 +246,7 @@ export class AICreditLedger {
           description,
           idempotencyKey,
           referenceId,
-          balanceAfter: updatedCompany.aiCreditBalance,
+          balanceAfter: updatedBalance,
           metadata: (metadata as Prisma.InputJsonValue) ?? undefined,
         },
       });
@@ -212,7 +254,7 @@ export class AICreditLedger {
       return {
         transactionId: transaction.id,
         reservationId: transaction.id,
-        balanceAfter: updatedCompany.aiCreditBalance,
+        balanceAfter: updatedBalance,
       };
     }, TRANSACTION_OPTIONS);
   }
@@ -228,7 +270,7 @@ export class AICreditLedger {
     description: string;
     idempotencyKey?: string;
   }): Promise<{ transactionId: string; balanceAfter: number }> {
-    await this.reserveCredits({
+    const reservation = await this.reserveCredits({
       companyId: params.companyId,
       userId: params.userId,
       amount: params.amount,
@@ -243,6 +285,7 @@ export class AICreditLedger {
       actualAmount: params.amount,
       description: params.description,
       idempotencyKey: params.idempotencyKey,
+      reservationId: reservation.reservationId,
       usageData: {
         capability: "PRODUCT_CONTENT",
         provider: "PLATFORM",
@@ -288,12 +331,21 @@ export class AICreditLedger {
     const referenceId = params.referenceId || params.reservationId;
 
     if (idempotencyKey) {
-      const existingUsage = await prisma.aIUsage.findFirst({
-        where: { companyId, idempotencyKey },
-      });
-      if (existingUsage) {
+      const [existingUsage, existingFinTx] = await Promise.all([
+        prisma.aIUsage.findFirst({
+          where: { companyId, idempotencyKey },
+        }),
+        typeof (prisma.aICreditTransaction as any)?.findFirst === "function"
+          ? prisma.aICreditTransaction
+              .findFirst({
+                where: { companyId, idempotencyKey: `fin_${idempotencyKey}` },
+              })
+              .catch(() => null)
+          : Promise.resolve(null),
+      ]);
+      if (existingUsage || existingFinTx) {
         const balance = await this.getBalance(companyId);
-        return { transactionId: existingUsage.id, balanceAfter: balance };
+        return { transactionId: (existingUsage || existingFinTx)!.id, balanceAfter: balance };
       }
     }
 
@@ -301,6 +353,31 @@ export class AICreditLedger {
 
     return prisma.$transaction(async (tx) => {
       let currentBalance = 0;
+
+      // Locate matching RESERVATION ledger record so it transitions to USAGE or RELEASED
+      let reservationTx: any = null;
+      if (typeof (tx.aICreditTransaction as any)?.findFirst === "function") {
+        if (referenceId && /^[a-f\d]{24}$/i.test(referenceId)) {
+          reservationTx = await tx.aICreditTransaction
+            .findFirst({
+              where: { id: referenceId, companyId, type: "RESERVATION" },
+            })
+            .catch(() => null);
+        }
+        if (!reservationTx && reservedAmount > 0) {
+          reservationTx = await tx.aICreditTransaction
+            .findFirst({
+              where: {
+                companyId,
+                type: "RESERVATION",
+                amount: -reservedAmount,
+                createdAt: { gte: new Date(Date.now() - 15 * 60 * 1000) },
+              },
+              orderBy: { createdAt: "desc" },
+            })
+            .catch(() => null);
+        }
+      }
 
       if (diff > 0) {
         // Actual cost was LESS than reserved -> refund the excess credits
@@ -313,6 +390,31 @@ export class AICreditLedger {
         });
         currentBalance = updated.aiCreditBalance;
 
+        if (reservationTx && typeof (tx.aICreditTransaction as any)?.update === "function") {
+          if (actualAmount > 0) {
+            await tx.aICreditTransaction
+              .update({
+                where: { id: reservationTx.id },
+                data: {
+                  type: "USAGE",
+                  amount: -actualAmount,
+                  description,
+                },
+              })
+              .catch(() => null);
+          } else {
+            await tx.aICreditTransaction
+              .update({
+                where: { id: reservationTx.id },
+                data: {
+                  status: "CANCELLED",
+                  description: `Released reservation: ${description}`,
+                },
+              })
+              .catch(() => null);
+          }
+        }
+
         await tx.aICreditTransaction.create({
           data: {
             companyId,
@@ -321,6 +423,7 @@ export class AICreditLedger {
             type: "RELEASE",
             status: "COMPLETED",
             description: `Adjustment: ${description} (Reserved ${reservedAmount}, Actual ${actualAmount})`,
+            idempotencyKey: idempotencyKey ? `fin_${idempotencyKey}` : undefined,
             referenceId,
             balanceAfter: currentBalance,
           },
@@ -337,6 +440,18 @@ export class AICreditLedger {
         });
         currentBalance = updated.aiCreditBalance;
 
+        if (reservationTx && typeof (tx.aICreditTransaction as any)?.update === "function") {
+          await tx.aICreditTransaction
+            .update({
+              where: { id: reservationTx.id },
+              data: {
+                type: "USAGE",
+                description,
+              },
+            })
+            .catch(() => null);
+        }
+
         await tx.aICreditTransaction.create({
           data: {
             companyId,
@@ -345,6 +460,7 @@ export class AICreditLedger {
             type: "USAGE",
             status: "COMPLETED",
             description: `Over-estimate adjustment: ${description}`,
+            idempotencyKey: idempotencyKey ? `fin_${idempotencyKey}` : undefined,
             referenceId,
             balanceAfter: currentBalance,
           },
@@ -355,6 +471,21 @@ export class AICreditLedger {
           select: { aiCreditBalance: true },
         });
         currentBalance = company?.aiCreditBalance ?? 0;
+
+        if (reservationTx && typeof (tx.aICreditTransaction as any)?.update === "function") {
+          await tx.aICreditTransaction
+            .update({
+              where: { id: reservationTx.id },
+              data: {
+                type: "USAGE",
+                description,
+                ...(idempotencyKey ? { idempotencyKey: `fin_${idempotencyKey}` } : {}),
+                ...(referenceId ? { referenceId } : {}),
+                ...(usageData?.metadata ? { metadata: usageData.metadata } : {}),
+              },
+            })
+            .catch(() => null);
+        }
       }
 
       // Record detailed usage metric
@@ -387,7 +518,7 @@ export class AICreditLedger {
       }
 
       return {
-        transactionId: usageId || referenceId || `tx_${Date.now()}`,
+        transactionId: usageId || reservationTx?.id || referenceId || `tx_${Date.now()}`,
         balanceAfter: currentBalance,
       };
     }, TRANSACTION_OPTIONS);
@@ -407,9 +538,10 @@ export class AICreditLedger {
     referenceId?: string;
     metadata?: Record<string, unknown>;
   }): Promise<{ transactionId: string; balanceAfter: number }> {
-    const { companyId, userId, amount, idempotencyKey, metadata } = params;
+    const { companyId, userId, amount, metadata } = params;
     const description = params.description || params.reason || "Credit refund";
     const referenceId = params.referenceId || params.reservationId;
+    const idempotencyKey = params.idempotencyKey || (referenceId ? `refund_${referenceId}` : undefined);
 
     if (amount <= 0) {
       const balance = await this.getBalance(companyId);
@@ -424,6 +556,20 @@ export class AICreditLedger {
         return {
           transactionId: existingTx.id,
           balanceAfter: existingTx.balanceAfter ?? (await this.getBalance(companyId)),
+        };
+      }
+    }
+
+    if (referenceId && typeof (prisma.aICreditTransaction as any)?.findFirst === "function") {
+      const existingByRef = await prisma.aICreditTransaction
+        .findFirst({
+          where: { companyId, referenceId, type: "REFUND" },
+        })
+        .catch(() => null);
+      if (existingByRef) {
+        return {
+          transactionId: existingByRef.id,
+          balanceAfter: existingByRef.balanceAfter ?? (await this.getBalance(companyId)),
         };
       }
     }

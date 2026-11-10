@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import AgentNav from "./AgentNav";
 import type { ResolvedAgentContext } from "@/lib/auth/agentGuard";
+import { SalesmanProMascot } from "@/components/ai/mascot/SalesmanProMascot";
 
 interface AgentLayoutProps {
   context: ResolvedAgentContext;
@@ -45,6 +46,7 @@ export default function AgentLayout({ context, children }: AgentLayoutProps) {
           {children}
         </main>
       </div>
+      <SalesmanProMascot companyId="platform" />
     </div>
   );
 }

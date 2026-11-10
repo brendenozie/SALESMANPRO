@@ -41,7 +41,31 @@ export async function POST(req: NextRequest) {
 
     // Tenant check
     let resolvedBrandName = "SalesmanPro";
+    const isSuperAdmin = user.role === "SUPER_ADMIN";
     let targetCompanyId = companyId || user.companyId;
+
+    if (companyId && companyId !== user.companyId && !isSuperAdmin) {
+      const [ownedCompany, staffProfile] = await Promise.all([
+        prisma.company.findFirst({
+          where: { id: companyId, userId: user.id, deletedAt: null },
+          select: { id: true },
+        }),
+        prisma.staffProfile.findFirst({
+          where: { userId: user.id, companyId, status: "ACTIVE" },
+          select: { id: true },
+        }).catch(() => null),
+      ]);
+
+      if (!ownedCompany && !staffProfile) {
+        return formatResponse(
+          false,
+          null,
+          "Forbidden: You do not own or have active staff access to the requested company.",
+          403
+        );
+      }
+      targetCompanyId = companyId;
+    }
 
     if (targetCompanyId) {
       const aiCheck = await enforceAiStudioAccess(targetCompanyId);

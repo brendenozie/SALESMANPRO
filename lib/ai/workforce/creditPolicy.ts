@@ -56,6 +56,8 @@ export class WorkforceCreditPolicy {
       );
     }
 
+    context.estimatedCredits = estimatedCredits;
+
     const reservation = await creditLedger.reserveCredits({
       companyId: context.companyId,
       userId: context.userId,
@@ -94,6 +96,7 @@ export class WorkforceCreditPolicy {
           actualAmount: params.actualCredits,
           description: params.description,
           referenceId: params.reservationId,
+          reservationId: params.reservationId,
           usageData: {
             capability: "AGENT" as any,
             provider: "WORKFORCE",
@@ -124,9 +127,11 @@ export class WorkforceCreditPolicy {
       await creditLedger.refundCredits({
         companyId: params.context.companyId,
         userId: params.context.userId,
-        amount: params.context.estimatedCredits || 1,
+        amount: params.context.estimatedCredits ?? 2.0,
         description: params.reason,
         referenceId: params.reservationId,
+        reservationId: params.reservationId,
+        idempotencyKey: `refund_${params.reservationId}`,
       });
     }
   }

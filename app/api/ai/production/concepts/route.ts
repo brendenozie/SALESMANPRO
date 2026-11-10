@@ -10,19 +10,25 @@ import { NextResponse } from "next/server";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { creativeProductionOrchestrator } from "@/lib/ai/production/creativeProductionOrchestrator";
 import { enforceAiStudioAccess } from "@/lib/subscriptions/enforce-limits";
+import prisma from "@/server/db/prismadb";
 
 export async function POST(req: Request) {
   try {
     const auth = await resolveAIAuth(req);
 
-    if (!auth.isFirstStore) {
-      const accessCheck = await enforceAiStudioAccess(auth.companyId);
-      if (!accessCheck.allowed) {
-        return NextResponse.json(
-          { success: false, error: accessCheck.message, upgradeRequired: accessCheck.upgradeRequired },
-          { status: 403 }
-        );
-      }
+    if (auth.isFirstStore || !auth.companyId || !/^[0-9a-fA-F]{24}$/.test(auth.companyId)) {
+      return NextResponse.json(
+        { success: false, error: "Please create or select an active store before generating creative concepts." },
+        { status: 403 }
+      );
+    }
+
+    const accessCheck = await enforceAiStudioAccess(auth.companyId);
+    if (!accessCheck.allowed) {
+      return NextResponse.json(
+        { success: false, error: accessCheck.message, upgradeRequired: accessCheck.upgradeRequired },
+        { status: 403 }
+      );
     }
 
     const body = await req.json();
@@ -30,6 +36,19 @@ export async function POST(req: Request) {
 
     if (!prompt) {
       return NextResponse.json({ success: false, error: "Prompt is required" }, { status: 400 });
+    }
+
+    if (productId) {
+      const product = await prisma.product.findFirst({
+        where: { id: productId, companyId: auth.companyId },
+        select: { id: true },
+      });
+      if (!product) {
+        return NextResponse.json(
+          { success: false, error: "Product not found or does not belong to your store." },
+          { status: 403 }
+        );
+      }
     }
 
     const concepts = await creativeProductionOrchestrator.generateCreativeConcepts(

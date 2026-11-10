@@ -10,11 +10,14 @@ import prisma from "@/server/db/prismadb";
 import { MascotContextResolver } from "@/lib/ai/mascot/contextResolver";
 import { MascotCapabilityRegistry } from "@/lib/ai/mascot/capabilityRegistry";
 import { MascotActionEngine } from "@/lib/ai/mascot/actionEngine";
+import { MascotConversationMemory } from "@/lib/ai/mascot/conversationMemory";
+import { creditLedger } from "@/lib/ai/creditLedger";
+import { MascotMessage } from "@/lib/ai/mascot/types";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { approvalId, action, rejectionReason, companyId } = body;
+    const { approvalId, action, rejectionReason, companyId, conversationId } = body;
 
     if (!approvalId || !action) {
       return NextResponse.json(
@@ -47,6 +50,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Strict Cross-Tenant Isolation Enforcement
+    if (
+      ticket.companyId &&
+      ticket.companyId !== context.companyId &&
+      !context.isSuperAdmin
+    ) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Access denied: You cannot approve actions for another store.",
+        },
+        { status: 403 },
+      );
+    }
+
     if (ticket.status !== "PENDING") {
       return NextResponse.json(
         { success: false, error: `This request has already been ${ticket.status.toLowerCase()}.` },
@@ -65,10 +83,44 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      const rejectReply =
+        "Action authorization was cancelled. No changes were made to your store.";
+
+      const rejectMessage: MascotMessage = {
+        id: `msg_${Date.now()}_rej`,
+        sender: "mascot",
+        role: "mascot",
+        text: rejectReply,
+        timestamp: new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+        createdAt: new Date().toISOString(),
+        state: "idle",
+      };
+
+      await MascotConversationMemory.updateMessageActionCard({
+        conversationId,
+        companyId: context.companyId,
+        userId: context.userId,
+        approvalId: ticket.id,
+        capabilityId: ticket.actionType,
+        newStatus: "rejected",
+        replyMessage: rejectMessage,
+      });
+
+      const creditBalance =
+        context.companyId && context.companyId !== "platform"
+          ? await creditLedger
+              .getBalance(context.companyId)
+              .catch(() => context.aiCreditBalance)
+          : context.aiCreditBalance;
+
       return NextResponse.json({
         success: true,
         status: "REJECTED",
-        reply: "Action authorization was cancelled. No changes were made to your store.",
+        reply: rejectReply,
+        creditBalance,
       });
     }
 
@@ -97,6 +149,43 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    const approveMessage: MascotMessage = {
+      id: `msg_${Date.now()}_app`,
+      sender: "mascot",
+      role: "mascot",
+      text: execution.summary,
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      createdAt: new Date().toISOString(),
+      deepLinks: execution.deepLinks,
+      state: execution.success ? "success" : "error",
+      creditsConsumed: execution.creditsConsumed ?? 0,
+    };
+
+    await MascotConversationMemory.updateMessageActionCard({
+      conversationId,
+      companyId: context.companyId,
+      userId: context.userId,
+      approvalId: ticket.id,
+      capabilityId: ticket.actionType,
+      newStatus: execution.success ? "executed" : "failed",
+      replyMessage: approveMessage,
+    });
+
+    const creditBalance =
+      context.companyId && context.companyId !== "platform"
+        ? await creditLedger
+            .getBalance(context.companyId)
+            .catch(() =>
+              Math.max(
+                0,
+                context.aiCreditBalance - (execution.creditsConsumed || 0),
+              ),
+            )
+        : context.aiCreditBalance;
+
     return NextResponse.json({
       success: execution.success,
       status: execution.success ? "APPROVED" : "FAILED",
@@ -104,6 +193,7 @@ export async function POST(req: NextRequest) {
       data: execution.data,
       deepLinks: execution.deepLinks,
       creditsConsumed: execution.creditsConsumed,
+      creditBalance,
     });
   } catch (error: any) {
     console.error("[MASCOT_APPROVE_API_ERROR]", error);

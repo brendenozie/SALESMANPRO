@@ -137,6 +137,21 @@ export default function StoreMascotDashboardClient({
     return () => clearInterval(interval);
   }, [fetchData]);
 
+  // Synchronize live credit balance when Mascot executes actions
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const handleCreditsUpdated = (e: Event) => {
+      const customEvt = e as CustomEvent<{ balance?: number }>;
+      if (typeof customEvt.detail?.balance === "number") {
+        setCreditBalance(customEvt.detail.balance);
+      }
+    };
+    window.addEventListener("salesmanpro:credits:updated", handleCreditsUpdated);
+    return () => {
+      window.removeEventListener("salesmanpro:credits:updated", handleCreditsUpdated);
+    };
+  }, []);
+
   // Handle Approval Action
   const handleApprovalDecision = async (approvalId: string, action: "APPROVE" | "REJECT") => {
     setActionInProgress(approvalId);
@@ -148,6 +163,16 @@ export default function StoreMascotDashboardClient({
       });
       const data = await res.json();
       if (data.success) {
+        if (typeof data.creditBalance === "number") {
+          setCreditBalance(data.creditBalance);
+          if (typeof window !== "undefined") {
+            window.dispatchEvent(
+              new CustomEvent("salesmanpro:credits:updated", {
+                detail: { balance: data.creditBalance },
+              }),
+            );
+          }
+        }
         setBanner({
           type: "success",
           message: action === "APPROVE" ? "Action authorized and executed successfully!" : "Action was rejected.",
@@ -700,7 +725,7 @@ export default function StoreMascotDashboardClient({
                   ) : (
                     <a
                       href={`/api/integrations/oauth/${item.id}/connect?companyId=${companyId}&redirectPath=${encodeURIComponent(
-                        `/admin/\${storeSlug}/mascot?tab=integrations`
+                        `/admin/${storeSlug}/mascot?tab=integrations`
                       )}`}
                       className="w-full py-2.5 px-4 text-center rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 active:scale-95"
                     >

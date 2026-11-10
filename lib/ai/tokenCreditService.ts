@@ -55,25 +55,48 @@ export class TokenCreditService {
     const calculatedCreditCost = creditCost ?? Math.max(1, Math.ceil(totalTokens / 500));
 
     await prisma.$transaction(async (tx) => {
+      // Check current balance so aiCreditBalance never drops below 0
+      const currentCompany =
+        typeof (tx.company as any).findUnique === "function"
+          ? await tx.company
+              .findUnique({
+                where: { id: companyId },
+                select: { aiCreditBalance: true },
+              })
+              .catch(() => null)
+          : null;
+
+      const effectiveDecrement =
+        currentCompany && typeof currentCompany.aiCreditBalance === "number"
+          ? Math.max(0, Math.min(calculatedCreditCost, currentCompany.aiCreditBalance))
+          : calculatedCreditCost;
+
       // Deduct from Company AI credit balance
-      await tx.company.update({
+      const updatedCompany = await tx.company.update({
         where: { id: companyId },
         data: {
           aiCreditBalance: {
-            decrement: calculatedCreditCost,
+            decrement: effectiveDecrement,
           },
         },
+        select: { aiCreditBalance: true },
       });
+
+      const balanceAfter =
+        typeof updatedCompany?.aiCreditBalance === "number"
+          ? Math.max(0, updatedCompany.aiCreditBalance)
+          : undefined;
 
       // Log to unified AICreditTransaction ledger
       await tx.aICreditTransaction.create({
         data: {
           companyId,
-          amount: -calculatedCreditCost,
+          amount: -effectiveDecrement,
           type: "USAGE",
           status: "COMPLETED",
           description: `WhatsApp AI Conversation (${model})`,
           referenceId: conversationId,
+          balanceAfter,
         },
       });
 

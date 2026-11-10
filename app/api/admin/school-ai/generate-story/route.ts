@@ -9,6 +9,7 @@ import { NextRequest } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { schoolAIService, StoryGenerationInput } from "@/lib/school/schoolAIService";
+import { resolveSchoolActorContext, assertSchoolRole } from "@/lib/school/schoolAuthContext";
 import { v4 as uuidv4 } from "uuid";
 import { enforceAiStudioAccess } from "@/lib/subscriptions/enforce-limits";
 
@@ -27,19 +28,25 @@ export const POST = withApiHandler(
       companyId,
     } = body;
 
-    if (!theme || !ageGroup || !pageCount || !companyId) {
+    if (!theme || !ageGroup || !pageCount) {
       return formatResponse(
         false,
         null,
-        "theme, ageGroup, pageCount, and companyId are required",
+        "theme, ageGroup, and pageCount are required",
         400
       );
     }
 
-    const userId = context.user?.id;
-    if (!userId) return formatResponse(false, null, "Authentication required", 401);
+    const actor = await resolveSchoolActorContext({
+      req: request,
+      companyId,
+      userId: context.user?.id,
+      educatorId: body.educatorId,
+      educatorLoginCode: body.educatorLoginCode,
+    });
+    assertSchoolRole(actor, ["SCHOOL_ADMIN", "TEACHER"], "generate early-learning children's stories");
 
-    const aiCheck = await enforceAiStudioAccess(companyId);
+    const aiCheck = await enforceAiStudioAccess(actor.companyId);
     if (!aiCheck.allowed) {
       return formatResponse(false, { upgradeRequired: aiCheck.upgradeRequired }, aiCheck.message, 403);
     }
@@ -57,8 +64,8 @@ export const POST = withApiHandler(
 
     const draft = await schoolAIService.generateStory(
       input,
-      companyId,
-      userId,
+      actor.companyId,
+      actor.actorId,
       `story_gen_${uuidv4()}`
     );
 

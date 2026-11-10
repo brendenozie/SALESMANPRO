@@ -24,6 +24,36 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "companyId is required" }, { status: 400 });
     }
 
+    const userRecord = await prisma.user.findUnique({
+      where: { email: session.user.email },
+      select: { id: true, role: true, companyId: true },
+    });
+
+    if (!userRecord) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const isSuperAdmin = userRecord.role === "SUPER_ADMIN" || session.user.role === "SUPER_ADMIN";
+    if (!isSuperAdmin && userRecord.companyId !== companyId) {
+      const [ownedCompany, staffProfile] = await Promise.all([
+        prisma.company.findFirst({
+          where: { id: companyId, userId: userRecord.id, deletedAt: null },
+          select: { id: true },
+        }),
+        prisma.staffProfile.findFirst({
+          where: { userId: userRecord.id, companyId, status: "ACTIVE" },
+          select: { id: true },
+        }).catch(() => null),
+      ]);
+
+      if (!ownedCompany && !staffProfile) {
+        return NextResponse.json(
+          { error: "Forbidden: You are not authorized to manage SEO for this store." },
+          { status: 403 }
+        );
+      }
+    }
+
     // --- Subscription Plan Enforcement: AI Studio Feature Gate ---
     const aiCheck = await enforceAiStudioAccess(companyId);
     if (!aiCheck.allowed) {

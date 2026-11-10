@@ -13,6 +13,7 @@ export const WORKFORCE_QUEUE_NAME = "salesmanpro-ai-workforce";
 
 export interface WorkforceJobData {
   taskId: string;
+  existingTaskId?: string;
   input: AgentRunInput;
   context: WorkforceExecutionContext;
 }
@@ -75,7 +76,7 @@ export async function enqueueWorkforceTask(
   try {
     const job = await workforceQueue.add(
       `task_${input.agentKey}_${taskId || Date.now()}`,
-      { taskId: taskId || fallbackJobId, input, context },
+      { taskId: taskId || fallbackJobId, existingTaskId: taskId, input, context },
       {
         jobId: `wf_${taskId || Date.now()}`,
         priority: input.priority || 2,
@@ -103,7 +104,7 @@ export async function enqueueWorkforceTask(
       try {
         const { WorkforceOrchestrator } = await import("./orchestrator");
         const orchestrator = new WorkforceOrchestrator();
-        await orchestrator.execute(input, context);
+        await orchestrator.execute(input, context, taskId);
       } catch (execErr: any) {
         console.error(`[WorkforceQueueFallback] Execution error for agent ${input.agentKey}:`, execErr);
       }

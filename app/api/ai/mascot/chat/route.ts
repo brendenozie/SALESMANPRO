@@ -11,11 +11,20 @@ import { MascotContextResolver } from "@/lib/ai/mascot/contextResolver";
 import { MascotTaskPlanner } from "@/lib/ai/mascot/taskPlanner";
 import { MascotActionEngine } from "@/lib/ai/mascot/actionEngine";
 import { MascotConversationMemory } from "@/lib/ai/mascot/conversationMemory";
+import { creditLedger } from "@/lib/ai/creditLedger";
+import { MascotMessage } from "@/lib/ai/mascot/types";
 
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { message, companyId, currentPath, isVoice } = body;
+    const {
+      message,
+      companyId,
+      currentPath,
+      isVoice,
+      conversationId: requestedConversationId,
+      agentKey = "SALESMANPRO_MASCOT",
+    } = body;
 
     if (!message || typeof message !== "string") {
       return NextResponse.json(
@@ -41,24 +50,55 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Record user turn in Layer A Memory
-    MascotConversationMemory.recordTurn({
+    // 3. Load or initialize persistent conversation thread
+    const activeConv = await MascotConversationMemory.getOrCreateActiveConversation({
       companyId: context.companyId,
       userId: context.userId,
-      role: "user",
-      text: message,
+      storeSlug: context.storeSlug,
+      agentKey,
+      conversationId: requestedConversationId,
     });
 
-    // 3. Plan task & parse intent within tenant permissions
+    const nowTimeStr = new Date().toLocaleTimeString([], {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+
+    const userMessageItem: MascotMessage = {
+      id: `msg_${Date.now()}_u`,
+      conversationId: activeConv.conversationId,
+      sender: "user",
+      role: "user",
+      text: message,
+      timestamp: nowTimeStr,
+      createdAt: new Date().toISOString(),
+    };
+
+    // Persist user turn to both Layer A Memory and Database Conversation Store
+    await MascotConversationMemory.appendTurnAndPersist({
+      conversationId: activeConv.conversationId,
+      companyId: context.companyId,
+      userId: context.userId,
+      storeSlug: context.storeSlug,
+      agentKey,
+      messageItem: userMessageItem,
+    });
+
+    // 4. Plan task & parse intent within tenant permissions
     const planned = await MascotTaskPlanner.planTask(
       message,
       context,
       authorizedCapabilities,
     );
 
-    // 4. If action requires approval and is not approved, return approval card
+    planned.entities = {
+      ...(planned.entities || {}),
+      conversationId: activeConv.conversationId,
+      agentKey,
+    };
+
+    // 5. If action requires approval and is not approved, return approval card
     if (planned.requiresApproval && planned.actionCard) {
-      // Save approval ticket to database
       const result = await MascotActionEngine.executeAction({
         capability: planned.capability,
         entities: planned.entities,
@@ -66,52 +106,136 @@ export async function POST(req: NextRequest) {
         approved: false,
       });
 
+      const resolvedCard = result.actionCard || planned.actionCard;
+      const approvalMascotMsg: MascotMessage = {
+        id: `msg_${Date.now()}_m`,
+        conversationId: activeConv.conversationId,
+        sender: "mascot",
+        role: "mascot",
+        text: result.summary,
+        timestamp: new Date().toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+        createdAt: new Date().toISOString(),
+        intent: planned.intent,
+        entities: planned.entities,
+        actionCard: resolvedCard,
+        state: "needs_approval",
+        creditCost: planned.creditCost,
+        creditsConsumed: 0,
+      };
+
+      const updatedConv = await MascotConversationMemory.appendTurnAndPersist({
+        conversationId: activeConv.conversationId,
+        companyId: context.companyId,
+        userId: context.userId,
+        storeSlug: context.storeSlug,
+        agentKey,
+        messageItem: approvalMascotMsg,
+      });
+
+      const authoritativeBalance =
+        context.companyId && context.companyId !== "platform"
+          ? await creditLedger
+              .getBalance(context.companyId)
+              .catch(() => context.aiCreditBalance)
+          : context.aiCreditBalance;
+
       return NextResponse.json({
         success: true,
+        conversationId: activeConv.conversationId,
         reply: result.summary,
         state: "needs_approval",
-        actionCard: result.actionCard || planned.actionCard,
+        actionCard: resolvedCard,
         suggestedActions,
         creditCost: planned.creditCost,
+        creditsConsumed: 0,
+        creditBalance: authoritativeBalance,
+        userMessage: userMessageItem,
+        mascotMessage: approvalMascotMsg,
+        messages: updatedConv.messages,
       });
     }
 
-    // 5. Execute safe action or prepare preview
+    // 6. Execute safe action or prepare preview
     const result = await MascotActionEngine.executeAction({
       capability: planned.capability,
       entities: planned.entities,
       context,
-      approved: true, // Safe reads or safe writes do not require approval
+      approved: true,
     });
 
-    // Record mascot response in Layer A Memory
-    MascotConversationMemory.recordTurn({
-      companyId: context.companyId,
-      userId: context.userId,
+    const responseState = result.requiresApproval
+      ? "needs_approval"
+      : result.delegatedAgent
+      ? "delegating"
+      : result.success
+      ? "success"
+      : "error";
+
+    const creditsConsumed =
+      result.creditsConsumed !== undefined
+        ? result.creditsConsumed
+        : result.success
+        ? planned.creditCost
+        : 0;
+
+    const mascotMessageItem: MascotMessage = {
+      id: `msg_${Date.now()}_m`,
+      conversationId: activeConv.conversationId,
+      sender: "mascot",
       role: "mascot",
       text: result.summary,
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      createdAt: new Date().toISOString(),
       intent: planned.intent,
       entities: planned.entities,
+      deepLinks: result.deepLinks,
+      actionCard: result.actionCard || planned.actionCard,
+      state: responseState,
+      creditsConsumed,
+    };
+
+    // Persist mascot response to both Layer A Memory and Database Conversation Store
+    const updatedConv = await MascotConversationMemory.appendTurnAndPersist({
+      conversationId: activeConv.conversationId,
+      companyId: context.companyId,
+      userId: context.userId,
+      storeSlug: context.storeSlug,
+      agentKey,
+      messageItem: mascotMessageItem,
       resultData: result.data,
     });
 
+    // Fetch authoritative post-execution credit balance from ledger
+    const authoritativeBalance =
+      context.companyId && context.companyId !== "platform"
+        ? await creditLedger
+            .getBalance(context.companyId)
+            .catch(() =>
+              Math.max(0, context.aiCreditBalance - creditsConsumed),
+            )
+        : context.aiCreditBalance;
+
     return NextResponse.json({
       success: true,
+      conversationId: activeConv.conversationId,
       reply: result.summary,
-      state: result.requiresApproval
-        ? "needs_approval"
-        : result.delegatedAgent
-        ? "delegating"
-        : result.success
-        ? "success"
-        : "error",
+      state: responseState,
       data: result.data,
       deepLinks: result.deepLinks,
       actionCard: result.actionCard || planned.actionCard,
       delegatedAgent: result.delegatedAgent,
       suggestedActions,
-      creditsConsumed: result.creditsConsumed || planned.creditCost,
-      creditBalance: Math.max(0, context.aiCreditBalance - (result.creditsConsumed || planned.creditCost)),
+      creditsConsumed,
+      creditBalance: authoritativeBalance,
+      userMessage: userMessageItem,
+      mascotMessage: mascotMessageItem,
+      messages: updatedConv.messages,
     });
   } catch (error: any) {
     console.error("[MASCOT_CHAT_API_ERROR]", error);

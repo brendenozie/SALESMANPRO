@@ -46,6 +46,7 @@ export class AgentRunner {
 
     const targetKey: AnyAgentKey = roleMap[input.agentRole || "SALES_ASSISTANT"] || "SALES_AGENT";
 
+    const traceId = `tr_agent_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const executionResult = await this.orchestrator.execute(
       {
         agentKey: targetKey,
@@ -60,7 +61,8 @@ export class AgentRunner {
         level: AgentWorkforceLevel.STORE,
         source: context.source || "AGENT",
         channel: "WEB",
-        traceId: `tr_agent_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
+        traceId,
+        estimatedCredits: 2.0,
       }
     );
 

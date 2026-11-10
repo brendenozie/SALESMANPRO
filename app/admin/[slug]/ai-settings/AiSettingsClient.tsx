@@ -43,14 +43,20 @@ export default function AiSettingsClient({ companyId }: Props) {
 
   const handlePurchase = async (pkg: any) => {
     try {
-      await buyCreditsMutation.mutateAsync({
+      const res: any = await buyCreditsMutation.mutateAsync({
         packageId: pkg.id,
         phone: phoneForPayment || undefined,
         paymentMethod: "MPESA",
       });
       setShowBuyModal(false);
       refetchCredits();
-      toast.success(`Successfully top-up ${pkg.credits.toLocaleString()} credits!`);
+      if (res?.pendingPayment === true) {
+        toast.success(
+          res.message || "M-Pesa STK Push sent! Enter your PIN to complete top-up.",
+        );
+      } else {
+        toast.success(`Successfully top-up ${pkg.credits.toLocaleString()} credits!`);
+      }
     } catch (err: any) {
       toast.error(err.message || "Failed to process payment top-up");
     }

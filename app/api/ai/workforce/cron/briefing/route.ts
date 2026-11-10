@@ -8,6 +8,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { triggerDailyStoreBriefings } from "@/lib/ai/workforce/scheduler";
+import { requireSuperAdmin } from "@/lib/ai/authHelper";
 
 export const dynamic = "force-dynamic";
 
@@ -23,11 +24,16 @@ async function handleCron(req: NextRequest) {
   try {
     const authHeader = req.headers.get("authorization");
     const cronSecret = process.env.CRON_SECRET;
+    const urlKey = new URL(req.url).searchParams.get("key");
 
-    // Validate cron secret if configured in environment
-    if (cronSecret && authHeader !== `Bearer ${cronSecret}`) {
-      const urlKey = new URL(req.url).searchParams.get("key");
-      if (urlKey !== cronSecret) {
+    const hasValidCronSecret =
+      Boolean(cronSecret && cronSecret.trim().length > 0) &&
+      (authHeader === `Bearer ${cronSecret}` || urlKey === cronSecret);
+
+    if (!hasValidCronSecret) {
+      try {
+        await requireSuperAdmin(req);
+      } catch {
         return NextResponse.json({ success: false, error: "Unauthorized cron invocation." }, { status: 401 });
       }
     }

@@ -7,18 +7,37 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { MascotContextResolver } from "@/lib/ai/mascot/contextResolver";
+import { MascotConversationMemory } from "@/lib/ai/mascot/conversationMemory";
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get("companyId") || undefined;
     const currentPath = searchParams.get("currentPath") || undefined;
+    const conversationId = searchParams.get("conversationId") || undefined;
+    const agentKey = searchParams.get("agentKey") || "SALESMANPRO_MASCOT";
 
     const data = await MascotContextResolver.resolveContext({
       req,
       companyId,
       currentPath,
     });
+
+    const [activeConversation, conversations] = await Promise.all([
+      MascotConversationMemory.getOrCreateActiveConversation({
+        companyId: data.context.companyId,
+        userId: data.context.userId,
+        storeSlug: data.context.storeSlug,
+        agentKey,
+        conversationId,
+      }),
+      MascotConversationMemory.listConversations({
+        companyId: data.context.companyId,
+        userId: data.context.userId,
+        agentKey,
+        limit: 15,
+      }),
+    ]);
 
     return NextResponse.json({
       success: true,
@@ -34,6 +53,23 @@ export async function GET(req: NextRequest) {
         requiresApproval: c.requiresApproval,
       })),
       suggestedActions: data.suggestedActions,
+      conversationId: activeConversation.conversationId,
+      activeConversation,
+      messages: activeConversation.messages || [],
+      conversations: conversations.map((c) => ({
+        conversationId: c.conversationId,
+        title: c.title,
+        agentKey: c.agentKey,
+        status: c.status,
+        createdAt: c.createdAt,
+        updatedAt: c.updatedAt,
+        lastActivityAt: c.lastActivityAt,
+        messageCount: c.messages?.length || 0,
+        lastMessagePreview:
+          c.messages && c.messages.length > 0
+            ? c.messages[c.messages.length - 1].text?.slice(0, 120)
+            : "",
+      })),
     });
   } catch (error: any) {
     console.error("[MASCOT_CONTEXT_API_ERROR]", error);

@@ -26,6 +26,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { evaluateGlobalStorageRole } from "@/lib/auth/cloudStorageAuth";
 import prisma from "@/server/db/prismadb";
+import { SalesmanProMascot } from "@/components/ai/mascot/SalesmanProMascot";
 
 export const metadata = {
   title: "Super Admin Console | SalesmanPro",
@@ -147,6 +148,8 @@ export default async function SuperAdminLayout({
       <main className="flex-1 overflow-y-auto bg-slate-50 dark:bg-slate-950 p-4 sm:p-6 md:p-8 lg:p-10 transition-colors">
         {children}
       </main>
+
+      <SalesmanProMascot companyId="platform" />
     </div>
   );
 }

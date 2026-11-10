@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
           },
     });
 
-    const dbMap = new Map(existingDbAgents.map((a) => [a.key, a]));
+    const dbMap = new Map(existingDbAgents.map((a) => [a.agentKey, a]));
 
     // 2. Query Agent Registry definitions
     let catalog = WorkforceAgentRegistry.listAllAgents();
@@ -105,12 +105,28 @@ export async function PATCH(req: NextRequest) {
     const targetCompanyId = isPlatformScope ? null : auth.companyId;
 
     // Find existing
-    const existing = await prisma.aIAgent.findFirst({
-      where: {
-        key,
-        companyId: targetCompanyId,
-      },
-    });
+    const existing = targetCompanyId
+      ? await prisma.aIAgent.findUnique({
+          where: {
+            companyId_agentKey: {
+              companyId: targetCompanyId,
+              agentKey: key,
+            },
+          },
+        }).catch(() =>
+          prisma.aIAgent.findFirst({
+            where: {
+              agentKey: key,
+              companyId: targetCompanyId,
+            },
+          })
+        )
+      : await prisma.aIAgent.findFirst({
+          where: {
+            agentKey: key,
+            companyId: null,
+          },
+        });
 
     let updated;
     if (existing) {
@@ -127,13 +143,16 @@ export async function PATCH(req: NextRequest) {
     } else {
       updated = await prisma.aIAgent.create({
         data: {
-          key,
+          agentKey: key,
           name: def.name,
+          description: def.roleDescription,
           level: def.level,
           companyId: targetCompanyId || undefined,
           enabled: enabled !== undefined ? Boolean(enabled) : true,
           permissionLevel: (permissionLevel as AgentPermissionLevel) || def.defaultPermission,
           allowedTools: Array.isArray(allowedTools) ? allowedTools : def.allowedTools,
+          allowedChannels: def.allowedChannels,
+          systemPrompt: def.systemPrompt,
           dailyCreditLimit: dailyCreditLimit !== undefined ? Number(dailyCreditLimit) : def.defaultDailyCreditLimit,
         },
       });

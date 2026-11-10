@@ -114,10 +114,15 @@ function heuristicParse(prompt: string, documentType: string, currency: string =
 }
 
 import { aiService } from "@/lib/ai/aiService";
+import prisma from "@/server/db/prismadb";
 
 export async function POST(req: NextRequest) {
   try {
     const session: any = await getServerSession(authOptions);
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const body = await req.json();
     const { prompt, documentType = "INVOICE", currency = "KES", companyId } = body;
 
@@ -125,8 +130,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Please enter a description or note for the AI to process." }, { status: 400 });
     }
 
-    const targetCompanyId = companyId || session?.user?.companyId;
-    const targetUserId = session?.user?.id;
+    const targetUserId = session.user.id;
+    const isSuperAdmin = session.user.role === "SUPER_ADMIN";
+    let targetCompanyId = companyId || session.user.companyId;
+
+    if (companyId && companyId !== session.user.companyId && !isSuperAdmin) {
+      const [ownedCompany, staffProfile, salesAgent] = await Promise.all([
+        prisma.company.findFirst({
+          where: { id: companyId, userId: targetUserId, deletedAt: null },
+          select: { id: true },
+        }),
+        prisma.staffProfile.findFirst({
+          where: { userId: targetUserId, companyId, status: "ACTIVE" },
+          select: { id: true },
+        }).catch(() => null),
+        prisma.salesAgent.findFirst({
+          where: { userId: targetUserId, companyId },
+          select: { id: true },
+        }).catch(() => null),
+      ]);
+
+      if (!ownedCompany && !staffProfile && !salesAgent) {
+        return NextResponse.json({ success: false, error: "Forbidden: You do not have access to the requested company." }, { status: 403 });
+      }
+      targetCompanyId = companyId;
+    }
 
     const systemPrompt = `You are an expert commercial accountant and sales operations manager for SalesmanPro.
 Given a user's rough prompt, voice note, or instructions for a ${documentType}, extract and synthesize structured commercial document details.
@@ -166,6 +194,7 @@ Always return a valid JSON object matching this schema:
           source: "WEB",
           feature: "document_populate",
           actionId: "DOCUMENT_POPULATE",
+          bypassCredits: isSuperAdmin,
         }
       );
 

@@ -22,6 +22,8 @@ import { AgentWorkforceLevel, AgentPermissionLevel, WorkforceExecutionContext } 
 import { ProactiveIntelligenceService } from "./proactiveIntelligence";
 import { MascotCapabilityRegistry } from "./capabilityRegistry";
 import { TaskControlService } from "@/lib/ai/lifecycle/taskControlService";
+import { aiService } from "@/lib/ai/aiService";
+import { MascotConversationMemory } from "./conversationMemory";
 
 export class MascotActionEngine {
   /**
@@ -272,26 +274,45 @@ export class MascotActionEngine {
           result = await this.handleCreateBooking(context, entities);
           break;
 
+        case "assistant:conversational_reply":
+          result = await this.handleConversationalReply(context, companyId, storeSlug, entities);
+          break;
+
         default:
-          result = await this.handleDefaultSearch(companyId, storeSlug, entities);
+          result = await this.handleDefaultSearch(companyId, storeSlug, entities, context);
           break;
       }
 
-      // 4. Finalize Credit Charge
+      // 4. Finalize Credit Charge or Refund if Action Failed
       if (reservationId && companyId && companyId !== "platform") {
-        await creditLedger.finalizeCharge({
-          companyId,
-          userId,
-          reservedAmount: creditCost,
-          actualAmount: creditCost,
-          description: `Completed Mascot Action: ${capability.name}`,
-          usageData: {
-            capability: "TEXT" as any,
-            provider: "SALESMANPRO_MASCOT",
-            model: "mascot_v1",
-            feature: capability.id,
-          },
-        });
+        if (result.success === false) {
+          await creditLedger.refundCredits({
+            companyId,
+            userId,
+            amount: creditCost,
+            reservationId,
+            idempotencyKey: `refund_${reservationId}`,
+            description: `Refund for unsuccessful Mascot action: ${capability.name}`,
+          }).catch(() => null);
+          result.creditsConsumed = 0;
+        } else {
+          await creditLedger.finalizeCharge({
+            companyId,
+            userId,
+            reservedAmount: creditCost,
+            actualAmount: creditCost,
+            description: `Completed Mascot Action: ${capability.name}`,
+            usageData: {
+              capability: "TEXT" as any,
+              provider: "SALESMANPRO_MASCOT",
+              model: "mascot_v1",
+              feature: capability.id,
+            },
+          });
+          result.creditsConsumed = creditCost;
+        }
+      } else {
+        result.creditsConsumed = result.success === false ? 0 : creditCost;
       }
 
       // 5. Audit Logging
@@ -308,7 +329,6 @@ export class MascotActionEngine {
         },
       });
 
-      result.creditsConsumed = creditCost;
       return result;
     } catch (error: any) {
       console.error(`[MASCOT_ACTION_EXECUTION_ERROR: ${capability.id}]`, error);
@@ -319,12 +339,15 @@ export class MascotActionEngine {
           companyId,
           userId,
           amount: creditCost,
+          reservationId,
+          idempotencyKey: `refund_${reservationId}`,
           description: `Refund for failed Mascot action: ${capability.name}`,
         }).catch(() => null);
       }
 
       return {
         success: false,
+        creditsConsumed: 0,
         summary: `I couldn't complete the action because an error occurred: ${error.message || "Internal service error"}. No records were altered.`,
         error: error.message,
       };
@@ -873,16 +896,29 @@ export class MascotActionEngine {
     companyId: string,
     storeSlug: string,
     entities: Record<string, any>,
+    context?: MascotContext,
   ): Promise<MascotExecutionResult> {
     const query = entities.query || "";
-    const products = await prisma.product.findMany({
-      where: {
+    const products = await prisma.product
+      .findMany({
+        where: {
+          companyId,
+          ...(query ? { name: { contains: query, mode: "insensitive" } } : {}),
+        },
+        take: 4,
+        select: { name: true, sellingPrice: true, quantity: true },
+      })
+      .catch(() => []);
+
+    if (entities.isConversational !== false) {
+      return this.handleConversationalReply(
+        context,
         companyId,
-        ...(query ? { name: { contains: query, mode: "insensitive" } } : {}),
-      },
-      take: 4,
-      select: { name: true, sellingPrice: true, quantity: true },
-    });
+        storeSlug,
+        entities,
+        products,
+      );
+    }
 
     let summary = `I searched your store database regarding "${query}":\n\n`;
     if (products.length > 0) {
@@ -901,6 +937,136 @@ export class MascotActionEngine {
         { label: "Browse Catalog", href: `/admin/${storeSlug}/inventory` },
       ],
       data: { products },
+    };
+  }
+
+  private static async handleConversationalReply(
+    context: MascotContext | undefined,
+    companyId: string,
+    storeSlug: string,
+    entities: Record<string, any>,
+    matchingProducts?: Array<{ name: string; sellingPrice: number | null; quantity: number | null }>,
+  ): Promise<MascotExecutionResult> {
+    const userPrompt = String(entities.query || entities.originalPrompt || "").trim();
+    const userId = context?.userId || "anon";
+
+    const products =
+      matchingProducts ??
+      (await prisma.product
+        .findMany({
+          where: {
+            companyId,
+            ...(userPrompt ? { name: { contains: userPrompt, mode: "insensitive" } } : {}),
+          },
+          take: 4,
+          select: { name: true, sellingPrice: true, quantity: true },
+        })
+        .catch(() => []));
+
+    const [memoryWindow, businessSnapshot] = await Promise.all([
+      MascotConversationMemory.buildModelContextWindow({
+        conversationId: entities.conversationId,
+        companyId,
+        userId,
+        maxTurns: 12,
+      }),
+      MascotConversationMemory.getBusinessContextSnapshot(companyId),
+    ]);
+
+    const historyTranscript = memoryWindow.recentHistory
+      .slice(-10)
+      .map((turn) => `${turn.role === "user" ? "User" : "Mascot"}: ${turn.content}`)
+      .join("\n");
+
+    const catalogContext =
+      products.length > 0
+        ? `Matching Store Catalog Items:\n` +
+          products
+            .map(
+              (p) =>
+                `- ${p.name}: KES ${(p.sellingPrice || 0).toLocaleString()} (Stock: ${p.quantity ?? 0})`,
+            )
+            .join("\n")
+        : "";
+
+    const systemInstruction = [
+      `You are Selly, the authoritative AI Business Operations Mascot for "${context?.companyName || businessSnapshot.storeName}" on SalesmanPro.`,
+      `Store Category: ${context?.storeCategory || businessSnapshot.storeCategory}`,
+      `Current User Role: ${context?.userRole || "ADMIN"}`,
+      `Current Dashboard Route: ${context?.currentPath || `/admin/${storeSlug}`}`,
+      `Currency: ${businessSnapshot.currency || "KES"}`,
+      `Live Metrics: Pending Orders = ${businessSnapshot.pendingOrdersCount ?? 0}, Active Tasks = ${businessSnapshot.runningTasksCount ?? 0}.`,
+      memoryWindow.summary ? `Conversation Memory Summary: ${memoryWindow.summary}` : "",
+      `Respond concisely, accurately, and helpfully in markdown. Never fabricate database writes that have not been executed. Guide the user on concrete actions you can run (inventory checks, order tracking, sales reports, price adjustments, WhatsApp messages, website builder edits, or delegating to workforce agents).`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const fullPrompt = [
+      historyTranscript ? `Recent Conversation History:\n${historyTranscript}\n` : "",
+      catalogContext,
+      `Current User Message: ${userPrompt}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    const defaultLinks = [
+      { label: "Operations Hub", href: `/admin/${storeSlug}/mascot` },
+      { label: "Browse Catalog", href: `/admin/${storeSlug}/inventory` },
+    ];
+
+    try {
+      const llmRes = await aiService.generateText({
+        prompt: fullPrompt,
+        systemInstruction,
+        companyId: companyId && companyId !== "platform" ? companyId : undefined,
+        userId,
+        feature: "MASCOT_CONVERSATIONAL_ASSISTANT",
+        temperature: 0.4,
+        maxTokens: 600,
+        skipCreditAccounting: true,
+      });
+
+      if (llmRes?.text && llmRes.text.trim().length > 0) {
+        return {
+          success: true,
+          summary: llmRes.text.trim(),
+          deepLinks: defaultLinks,
+          data: { products, conversational: true },
+        };
+      }
+    } catch {
+      // Fallback to deterministic context-aware response when LLM provider is offline/unconfigured
+    }
+
+    let fallbackSummary = "";
+    if (products.length > 0) {
+      fallbackSummary =
+        `I checked **${context?.companyName || businessSnapshot.storeName}** regarding "${userPrompt}" and found matching catalog records:\n\n` +
+        products
+          .map(
+            (p) =>
+              `- **${p.name}** — KES ${(p.sellingPrice || 0).toLocaleString()} (Stock: ${p.quantity ?? 0})`,
+          )
+          .join("\n");
+    } else {
+      fallbackSummary =
+        `I'm here to help you manage **${context?.companyName || businessSnapshot.storeName}** (${context?.storeCategory || businessSnapshot.storeCategory}). ` +
+        (businessSnapshot.pendingOrdersCount
+          ? `You currently have **${businessSnapshot.pendingOrdersCount} pending order(s)** and **${businessSnapshot.runningTasksCount || 0} active background task(s)**.\n\n`
+          : `\n\n`) +
+        `You can ask me to:\n` +
+        `- **Audit Inventory** ("What products are low in stock?")\n` +
+        `- **Inspect Orders & Revenue** ("Show me business performance this month" or "Show today's orders")\n` +
+        `- **Manage Pricing & Catalog** ("Add a new product..." or "Discount prices by 10%")\n` +
+        `- **Automate Marketing & Integrations** ("Create a social post" or "Connect WhatsApp")`;
+    }
+
+    return {
+      success: true,
+      summary: fallbackSummary,
+      deepLinks: defaultLinks,
+      data: { products, conversational: true },
     };
   }
 

@@ -15,23 +15,29 @@ import { getCategoryDefaultData } from "@/lib/defaultStoreData";
 export async function POST(req: Request) {
   try {
     const auth = await resolveAIAuth(req);
-    const isFirstStore = Boolean(auth.isFirstStore);
+
+    // Free first-store onboarding is strictly restricted to /api/ai/store-setup.
+    if (auth.isFirstStore || auth.companyId === "first_store_onboarding" || !/^[0-9a-fA-F]{24}$/.test(auth.companyId)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Please create or select a store before using AI generation.",
+        },
+        { status: 403 }
+      );
+    }
 
     // --- Subscription Plan Enforcement: AI Studio Feature Gate ---
-    // If user is generating their first store, allow free AI generation.
-    // Subsequent edits, updates, or stores require an active subscription and credit balance.
-    if (!isFirstStore) {
-      const aiCheck = await enforceAiStudioAccess(auth.companyId);
-      if (!aiCheck.allowed) {
-        return NextResponse.json(
-          {
-            success: false,
-            error: aiCheck.message,
-            upgradeRequired: aiCheck.upgradeRequired,
-          },
-          { status: 403 }
-        );
-      }
+    const aiCheck = await enforceAiStudioAccess(auth.companyId);
+    if (!aiCheck.allowed) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: aiCheck.message,
+          upgradeRequired: aiCheck.upgradeRequired,
+        },
+        { status: 403 }
+      );
     }
 
     const body = await req.json();
@@ -108,8 +114,6 @@ export async function POST(req: Request) {
           feature,
           actionId: actionId || "GENERAL_TEXT",
           idempotencyKey,
-          bypassCredits: isFirstStore,
-          isFirstStore,
         },
       );
 
@@ -149,9 +153,8 @@ export async function POST(req: Request) {
       json: result.json || parsedSectionData,
       ...parsedSectionData,
       data: result,
-      creditsConsumed: isFirstStore ? 0 : result.creditsConsumed,
+      creditsConsumed: result.creditsConsumed,
       model: result.model,
-      isFirstStoreFree: isFirstStore,
     });
   } catch (error: any) {
     console.error("[AI_GENERATE_ROUTE_ERROR]", error);

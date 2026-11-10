@@ -125,6 +125,8 @@ export async function POST(req: NextRequest) {
               taskId,
               reason: `Bulk expired: ${reason}`,
               actorType: "ADMIN",
+              companyId: auth.companyId,
+              isSuperAdmin,
             });
             results.push({ taskId, success: expRes.success, error: expRes.error });
             break;

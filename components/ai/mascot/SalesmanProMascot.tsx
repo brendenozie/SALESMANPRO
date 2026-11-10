@@ -5,40 +5,45 @@
  *
  * Floating, animated, role-aware AI Business Assistant for SalesmanPro.
  * Embeds seamlessly across the SalesmanPro dashboard without obstructing controls.
- * Features drag-and-drop repositioning, state persistence, voice speech, and safe execution.
+ * Features drag-and-drop repositioning, persistent multi-turn conversation memory,
+ * voice speech, and safe human-in-the-loop execution.
  */
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { usePathname } from "next/navigation";
-import { useStoreContext } from "@/contexts/StoreContext";
 import { MascotAvatar } from "./MascotAvatar";
 import { MascotChatPanel } from "./MascotChatPanel";
-import {
-  MascotState,
-  MascotContext,
-  MascotMessage,
-  MascotActionCard,
-  MascotSettings,
-} from "@/lib/ai/mascot/types";
-import { DEFAULT_MASCOT_SETTINGS } from "@/lib/ai/mascot/settingsService";
 import { useMascotVoice } from "@/hooks/useMascotVoice";
-import { MascotVoiceEngine } from "@/lib/ai/mascot/voiceService";
+import {
+  MascotProvider,
+  useMascotSession,
+  useOptionalMascotSession,
+} from "@/contexts/MascotContext";
 
-export const SalesmanProMascot: React.FC = () => {
-  const pathname = usePathname();
-  const storeContext = useStoreContext();
+export interface SalesmanProMascotProps {
+  companyId?: string;
+}
 
-  const [isOpen, setIsOpen] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(true);
-  const [mascotState, setMascotState] = useState<MascotState>("idle");
-  const [settings, setSettings] = useState<MascotSettings>(DEFAULT_MASCOT_SETTINGS);
-  const [context, setContext] = useState<MascotContext | null>(null);
-  const [suggestedActions, setSuggestedActions] = useState<string[]>([]);
-  const [messages, setMessages] = useState<MascotMessage[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [activeTaskCount, setActiveTaskCount] = useState(0);
+const SalesmanProMascotInner: React.FC = () => {
+  const {
+    isOpen,
+    setIsOpen,
+    setIsMinimized,
+    mascotState,
+    setMascotState,
+    settings,
+    context,
+    suggestedActions,
+    messages,
+    loading,
+    unreadCount,
+    setUnreadCount,
+    activeTaskCount,
+    sendMessage,
+    executeActionCard,
+    approveTicket,
+  } = useMascotSession();
+
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
@@ -50,33 +55,10 @@ export const SalesmanProMascot: React.FC = () => {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Poll for background task activity across dashboard
-  useEffect(() => {
-    if (!context?.companyId) return;
-    const checkActiveTasks = async () => {
-      try {
-        const res = await fetch(`/api/ai/mascot/tasks?companyId=${context.companyId}&limit=10`);
-        const data = await res.json();
-        if (data.success && Array.isArray(data.tasks)) {
-          const count = data.tasks.filter((t: any) =>
-            ["RUNNING", "QUEUED", "AWAITING_APPROVAL", "RETRYING"].includes(t.status)
-          ).length;
-          setActiveTaskCount(count);
-        }
-      } catch {
-        // silent
-      }
-    };
-    checkActiveTasks();
-    const interval = setInterval(checkActiveTasks, 6000);
-    return () => clearInterval(interval);
-  }, [context?.companyId]);
-
   // Position coordinates persisted in localStorage
   const [position, setPosition] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const positionLoaded = useRef(false);
 
-  // Load persisted position on mount
   useEffect(() => {
     if (typeof window !== "undefined") {
       try {
@@ -84,7 +66,7 @@ export const SalesmanProMascot: React.FC = () => {
         if (savedPos) {
           setPosition(JSON.parse(savedPos));
         }
-      } catch (err) {
+      } catch {
         // Fallback default
       }
       positionLoaded.current = true;
@@ -95,108 +77,10 @@ export const SalesmanProMascot: React.FC = () => {
     setPosition({ x, y });
     try {
       localStorage.setItem("salesmanpro_mascot_pos", JSON.stringify({ x, y }));
-    } catch (err) {
+    } catch {
       // Ignore localStorage errors
     }
   };
-
-  // Fetch real-time mascot context & authorized capabilities & settings
-  const fetchContext = useCallback(async () => {
-    try {
-      const companyId = storeContext?.storeFormData?.id || undefined;
-      const res = await fetch(
-        `/api/ai/mascot/context?companyId=${companyId || ""}&currentPath=${encodeURIComponent(
-          pathname || "",
-        )}`,
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success) {
-          setContext(data.context);
-          setSuggestedActions(data.suggestedActions || []);
-        }
-      }
-
-      // Fetch dynamic mascot settings (name, wake word, language)
-      const sRes = await fetch(`/api/ai/mascot/settings?companyId=${companyId || ""}`).catch(() => null);
-      if (sRes?.ok) {
-        const sData = await sRes.json();
-        if (sData.success && sData.settings) {
-          setSettings(sData.settings);
-        }
-      }
-    } catch (err) {
-      console.warn("[MASCOT_CONTEXT_FETCH_WARNING]", err);
-    }
-  }, [storeContext?.storeFormData?.id, pathname]);
-
-  // Re-fetch context when pathname or store changes
-  useEffect(() => {
-    fetchContext();
-  }, [fetchContext]);
-
-  // Handle sending a chat message or voice query
-  const handleSendMessage = useCallback(async (userText: string, isVoice = false) => {
-    const userMsg: MascotMessage = {
-      id: `msg_${Date.now()}_u`,
-      sender: "user",
-      text: userText,
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    };
-
-    setMessages((prev) => [...prev, userMsg]);
-    setLoading(true);
-    setMascotState("thinking");
-
-    try {
-      const res = await fetch("/api/ai/mascot/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: userText,
-          companyId: context?.companyId,
-          currentPath: pathname,
-          isVoice,
-        }),
-      });
-
-      const data = await res.json();
-
-      const mascotMsg: MascotMessage = {
-        id: `msg_${Date.now()}_m`,
-        sender: "mascot",
-        text: data.reply || "I've processed your request.",
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        deepLinks: data.deepLinks,
-        actionCard: data.actionCard,
-        state: data.state || "idle",
-      };
-
-      setMessages((prev) => [...prev, mascotMsg]);
-      setMascotState(data.state || "idle");
-
-      // Update local credit balance
-      if (typeof data.creditBalance === "number" && context) {
-        setContext({ ...context, aiCreditBalance: data.creditBalance });
-      }
-
-      // If voice enabled or query originated via voice, speak reply audibly
-      if ((isVoice || settings.autoSpeak) && data.reply && voice.speak) {
-        voice.speak(data.reply);
-      }
-    } catch (err: any) {
-      setMascotState("error");
-      const errorMsg: MascotMessage = {
-        id: `msg_${Date.now()}_err`,
-        sender: "mascot",
-        text: `Error: ${err.message || "Failed to reach AI assistant."}`,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      };
-      setMessages((prev) => [...prev, errorMsg]);
-    } finally {
-      setLoading(false);
-    }
-  }, [context, pathname, settings.autoSpeak]);
 
   // Initialize Voice Controller with wake-word and hands-free loop
   const voice = useMascotVoice({
@@ -207,7 +91,9 @@ export const SalesmanProMascot: React.FC = () => {
       setMascotState("wake_word_detected");
     },
     onTranscriptReady: (transcript, isVoice) => {
-      handleSendMessage(transcript, isVoice);
+      sendMessage(transcript, isVoice, (reply) => {
+        if (voice.speak) voice.speak(reply);
+      });
     },
     onStateChange: (vs) => {
       if (vs === "speaking") setMascotState("speaking");
@@ -226,82 +112,14 @@ export const SalesmanProMascot: React.FC = () => {
     }
   }, [settings.enabled, settings.wakeWordEnabled, voice.isMuted]);
 
-  // Handle direct execution of confirmed action card
-  const handleExecuteAction = async (card: MascotActionCard) => {
-    setLoading(true);
-    setMascotState("processing");
-
-    try {
-      const res = await fetch("/api/ai/mascot/actions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          capabilityId: card.capabilityId,
-          payload: card.payload,
-          companyId: context?.companyId,
-          currentPath: pathname,
-        }),
+  const handleSend = useCallback(
+    async (userText: string, isVoice = false) => {
+      await sendMessage(userText, isVoice, (reply) => {
+        if (voice.speak) voice.speak(reply);
       });
-
-      const data = await res.json();
-
-      const confirmMsg: MascotMessage = {
-        id: `msg_${Date.now()}_exec`,
-        sender: "mascot",
-        text: data.reply || "Operation executed successfully.",
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        deepLinks: data.deepLinks,
-        state: data.success ? "success" : "error",
-      };
-
-      setMessages((prev) => [...prev, confirmMsg]);
-      setMascotState(data.success ? "success" : "error");
-
-      // Reset to idle after 4 seconds
-      setTimeout(() => setMascotState("idle"), 4000);
-    } catch (err: any) {
-      setMascotState("error");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Handle approving or rejecting an approval ticket
-  const handleApproveTicket = async (approvalId: string, action: "APPROVE" | "REJECT") => {
-    setLoading(true);
-    setMascotState("processing");
-
-    try {
-      const res = await fetch("/api/ai/mascot/approve", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          approvalId,
-          action,
-          companyId: context?.companyId,
-        }),
-      });
-
-      const data = await res.json();
-
-      const msg: MascotMessage = {
-        id: `msg_${Date.now()}_app`,
-        sender: "mascot",
-        text: data.reply || (action === "APPROVE" ? "Approved and executed." : "Action cancelled."),
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        deepLinks: data.deepLinks,
-        state: data.success ? "success" : "idle",
-      };
-
-      setMessages((prev) => [...prev, msg]);
-      setMascotState(data.success ? "success" : "idle");
-      setTimeout(() => setMascotState("idle"), 4000);
-    } catch (err: any) {
-      setMascotState("error");
-    } finally {
-      setLoading(false);
-    }
-  };
+    },
+    [sendMessage, voice],
+  );
 
   // If mascot is disabled by store settings, do not render
   if (context && context.mascotEnabled === false) {
@@ -349,9 +167,9 @@ export const SalesmanProMascot: React.FC = () => {
                   setIsOpen(false);
                   setIsMinimized(true);
                 }}
-                onSend={handleSendMessage}
-                onExecuteAction={handleExecuteAction}
-                onApproveTicket={handleApproveTicket}
+                onSend={handleSend}
+                onExecuteAction={executeActionCard}
+                onApproveTicket={approveTicket}
                 messages={messages}
                 loading={loading}
                 settings={settings}
@@ -359,51 +177,69 @@ export const SalesmanProMascot: React.FC = () => {
               />
             </motion.div>
           ) : (
-          // Minimized Floating Character Orb
-          <motion.div
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0, opacity: 0 }}
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.94 }}
-            drag
-            dragMomentum={false}
-            onDragEnd={(_: any, info: any) => savePosition(info.point.x, info.point.y)}
-            onClick={() => {
-              setIsOpen(true);
-              setIsMinimized(false);
-              setUnreadCount(0);
-            }}
-            className="pointer-events-auto relative group flex items-center justify-center p-1 bg-slate-900/90 hover:bg-slate-900 backdrop-blur-md rounded-3xl border border-slate-700/80 shadow-2xl cursor-pointer transition-shadow hover:shadow-indigo-500/20"
-          >
-            <MascotAvatar state={mascotState} size="md" />
+            // Minimized Floating Character Orb
+            <motion.div
+              initial={{ scale: 0, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0, opacity: 0 }}
+              whileHover={{ scale: 1.08 }}
+              whileTap={{ scale: 0.94 }}
+              drag
+              dragMomentum={false}
+              onDragEnd={(_: any, info: any) => savePosition(info.point.x, info.point.y)}
+              onClick={() => {
+                setIsOpen(true);
+                setIsMinimized(false);
+                setUnreadCount(0);
+              }}
+              className="pointer-events-auto relative group flex items-center justify-center p-1 bg-slate-900/90 hover:bg-slate-900 backdrop-blur-md rounded-3xl border border-slate-700/80 shadow-2xl cursor-pointer transition-shadow hover:shadow-indigo-500/20"
+            >
+              <MascotAvatar state={mascotState} size="md" />
 
-            {/* Unread Alert Badge */}
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white font-bold text-[10px] rounded-full flex items-center justify-center border-2 border-slate-900 shadow">
-                {unreadCount}
-              </span>
-            )}
+              {/* Unread Alert Badge */}
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-5 h-5 bg-rose-500 text-white font-bold text-[10px] rounded-full flex items-center justify-center border-2 border-slate-900 shadow">
+                  {unreadCount}
+                </span>
+              )}
 
-            {/* Active Background Tasks Badge */}
-            {activeTaskCount > 0 && unreadCount === 0 && (
-              <span
-                title={`${activeTaskCount} background task${activeTaskCount > 1 ? 's' : ''} running`}
-                className="absolute -top-1 -right-1 px-1.5 py-0.5 bg-indigo-600 text-white font-bold text-[9px] rounded-full flex items-center gap-1 border-2 border-slate-900 shadow animate-pulse"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                {activeTaskCount}
-              </span>
-            )}
+              {/* Active Background Tasks Badge */}
+              {activeTaskCount > 0 && unreadCount === 0 && (
+                <span
+                  title={`${activeTaskCount} background task${
+                    activeTaskCount > 1 ? "s" : ""
+                  } running`}
+                  className="absolute -top-1 -right-1 px-1.5 py-0.5 bg-indigo-600 text-white font-bold text-[9px] rounded-full flex items-center gap-1 border-2 border-slate-900 shadow animate-pulse"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                  {activeTaskCount}
+                </span>
+              )}
 
-            {/* Hover Tooltip with Wake-Word Cue */}
-            <div className="absolute right-full mr-3 top-1/2 -translate-y-1/2 px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-lg border border-slate-800 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
-              {settings.name || "Selly"} • Say "{settings.wakePhrases?.[0] || 'Hey Selly'}"
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              {/* Hover Tooltip with Wake-Word Cue */}
+              <div className="absolute right-full mr-3 top-1/2 -translate-y-1/2 px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-lg border border-slate-800 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
+                {settings.name || "Selly"} • Say "{settings.wakePhrases?.[0] || "Hey Selly"}"
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </div>
     </>
+  );
+};
+
+export const SalesmanProMascot: React.FC<SalesmanProMascotProps> = ({
+  companyId,
+}) => {
+  const existingSession = useOptionalMascotSession();
+
+  if (existingSession) {
+    return <SalesmanProMascotInner />;
+  }
+
+  return (
+    <MascotProvider companyId={companyId}>
+      <SalesmanProMascotInner />
+    </MascotProvider>
   );
 };

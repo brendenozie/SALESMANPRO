@@ -19,6 +19,7 @@ const MONITORED_QUEUES: MonitoredQueueDef[] = [
   { name: "whatsapp-inbound", displayName: "WhatsApp AI & Outbound" },
   { name: "salesmanpro-ai-jobs", displayName: "AI Model Inference & Generation" },
   { name: "salesmanpro-ai-workforce", displayName: "Autonomous AI Workforce" },
+  { name: "salesmanpro-mascot-tasks", displayName: "AI Mascot Background Tasks" },
   { name: "salesmanpro-social-jobs", displayName: "Social Publishing & Sync" },
   { name: "salesmanpro-database-backups", displayName: "Database Automated Backups" },
   { name: "salesmanpro-database-restores", displayName: "Database Disaster Recovery" },

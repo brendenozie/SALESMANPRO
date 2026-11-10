@@ -12,14 +12,18 @@ import {
 } from "@/types/website-builder";
 import { saveWebsiteDraft, getOrCreateWebsite } from "@/lib/website-builder/website-service";
 import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
-import { google } from "@ai-sdk/google";
-import { generateText } from "ai";
+import { aiService } from "@/lib/ai/aiService";
 
 interface RouteParams {
   params: Promise<{ slug: string }>;
 }
 
 export async function POST(req: Request, { params }: RouteParams) {
+  const CREDIT_COST = 1.0;
+  let reservedCompanyId: string | undefined;
+  let reservedUserId: string | undefined;
+  let reservationId: string | undefined;
+
   try {
     const { slug } = await params;
     const session = await getServerSession(authOptions());
@@ -45,14 +49,16 @@ export async function POST(req: Request, { params }: RouteParams) {
     }
 
     // 1. Credit check & reservation (1 credit per website design request)
-    const CREDIT_COST = 1.0;
+    reservedCompanyId = company.id;
+    reservedUserId = (session.user as any)?.id;
     const reservation = await creditLedger.reserveCredits({
       companyId: company.id,
-      userId: (session.user as any)?.id,
+      userId: reservedUserId,
       amount: CREDIT_COST,
       description: "AI Website Assistant Design Mutation",
       metadata: { feature: "website_builder", prompt: prompt.slice(0, 120) },
     });
+    reservationId = reservation.reservationId || reservation.transactionId;
 
     // 2. Load current website draft
     let config: CompiledWebsiteConfig;
@@ -154,28 +160,36 @@ SAFETY RULES:
 - Return ONLY valid JSON.`;
 
     let aiResponseText = "";
-    const apiKey = process.env.GEMINI_API_KEY || process.env.NEXT_PUBLIC_GEMINI_API_KEY;
+    let usedModel = "gemini-2.0-flash";
+    let usedProvider = "GEMINI";
 
-    if (apiKey || process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-      try {
-        const response = await generateText({
-          model: google("gemini-1.5-flash"),
-          messages: [
-            {
-              role: "system",
-              content: systemInstruction,
-            },
-            {
-              role: "user",
-              content: `User Request: "${prompt}"`,
-            },
-          ],
+    try {
+      const aiResult = await aiService.generateText(
+        {
+          prompt: `User Request: "${prompt}"`,
+          systemPrompt: systemInstruction,
           temperature: 0.3,
-        });
-        aiResponseText = response.text || "{}";
-      } catch (geminiError) {
-        console.warn("Gemini API call failed, attempting heuristic fallback...", geminiError);
+          jsonSchema: true,
+        },
+        {
+          companyId: company.id,
+          userId: reservedUserId,
+          capability: "TEXT",
+          feature: "website_assistant",
+          actionId: "WEBSITE_DESIGN_MUTATION",
+          source: "WEB",
+          skipCreditAccounting: true,
+        },
+      );
+      usedModel = aiResult.model || usedModel;
+      usedProvider = aiResult.provider || usedProvider;
+      if (aiResult.json && Array.isArray((aiResult.json as any).actions)) {
+        aiResponseText = JSON.stringify(aiResult.json);
+      } else if (aiResult.text && aiResult.text.includes('"actions"')) {
+        aiResponseText = aiResult.text.replace(/```json\n?|\n?```/g, "").trim();
       }
+    } catch (aiErr) {
+      console.warn("Central AI website design call failed, attempting heuristic fallback...", aiErr);
     }
 
     // Heuristic fallback if AI keys are not configured in dev
@@ -395,24 +409,25 @@ SAFETY RULES:
       }
     }
 
-    // 6. Finalize credit charge
+    // 6. Save updated draft to MongoDB before finalizing charge
+    await saveWebsiteDraft(company.id, updatedDraft, reservedUserId);
+
+    // 7. Finalize credit charge
     await creditLedger.finalizeCharge({
       companyId: company.id,
-      userId: (session.user as any)?.id,
+      userId: reservedUserId,
       reservedAmount: CREDIT_COST,
       actualAmount: CREDIT_COST,
       description: "AI Website Assistant Execution",
-      referenceId: reservation.transactionId,
+      referenceId: reservationId,
+      reservationId,
       usageData: {
         capability: "AGENT",
-        provider: "GOOGLE",
-        model: "gemini-1.5-flash",
+        provider: usedProvider,
+        model: usedModel,
         feature: "website_assistant",
       },
     });
-
-    // 7. Save updated draft to MongoDB
-    await saveWebsiteDraft(company.id, updatedDraft, (session.user as any)?.id);
 
     return NextResponse.json({
       success: true,
@@ -423,7 +438,21 @@ SAFETY RULES:
       },
     });
   } catch (error: any) {
+    if (reservedCompanyId && reservationId) {
+      await creditLedger
+        .refundCredits({
+          companyId: reservedCompanyId,
+          userId: reservedUserId,
+          amount: CREDIT_COST,
+          reservationId,
+          referenceId: reservationId,
+          idempotencyKey: `refund_${reservationId}`,
+          description: `Refund for failed AI Website Assistant request: ${error?.message || "Error"}`,
+        })
+        .catch(() => {});
+    }
     console.error("Error in AI Website Assistant endpoint:", error);
-    return formatResponse(false, null, error.message || "Failed to process AI design request", 500);
+    const statusCode = typeof error?.statusCode === "number" ? error.statusCode : 500;
+    return formatResponse(false, null, error.message || "Failed to process AI design request", statusCode);
   }
 }

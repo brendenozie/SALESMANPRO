@@ -202,7 +202,7 @@ Return strictly valid JSON with key "concepts" as an array of 3 objects with:
 
     // Calculate bundle credit estimate and reserve
     const estimatedCredits = 12.0;
-    await creditLedger.reserveCredits({
+    const reservation = await creditLedger.reserveCredits({
       companyId,
       userId,
       amount: estimatedCredits,
@@ -210,13 +210,19 @@ Return strictly valid JSON with key "concepts" as an array of 3 objects with:
       idempotencyKey: context.idempotencyKey ? `pkg_${context.idempotencyKey}` : undefined,
     });
 
-    const deliverables: MultiDeliverablePackage["deliverables"] = {};
-    let totalScoreSum = 0;
-    let scoreCount = 0;
+    const internalContext: AIExecutionContext = {
+      ...context,
+      skipCreditAccounting: true,
+    };
 
-    // 1. MARKETPLACE LISTING GENERATION & QA
-    if (params.includeMarketplaceListing !== false) {
-      const listingPrompt = `Generate a complete, high-converting eCommerce and Ghuba marketplace listing for:
+    try {
+      const deliverables: MultiDeliverablePackage["deliverables"] = {};
+      let totalScoreSum = 0;
+      let scoreCount = 0;
+
+      // 1. MARKETPLACE LISTING GENERATION & QA
+      if (params.includeMarketplaceListing !== false) {
+        const listingPrompt = `Generate a complete, high-converting eCommerce and Ghuba marketplace listing for:
 Request: "${params.userRequest}"
 ${params.chosenConcept ? `Creative Direction: "${params.chosenConcept.name}" (${params.chosenConcept.headline})` : ""}
 ${verifiedProductRecord ? `Verified Product: "${verifiedProductRecord.name}", Price: ${verifiedProductRecord.sellingPrice}, Desc: "${verifiedProductRecord.description || ""}"` : ""}
@@ -231,70 +237,70 @@ Return strictly valid JSON with:
 - "buyerFaq": (3 buyer questions and helpful answers)
 - "callToAction": (Persuasive purchase instruction)`;
 
-      const listingRes = await aiService.generateText(
-        {
-          prompt: listingPrompt,
-          systemPrompt: PromptGuard.buildFactuallyGroundedSystemPrompt(
-            "You are the Master Marketplace Merchandiser for SalesmanPro and Ghuba.",
-            { companyName: brand.brandName, verifiedFacts }
-          ),
-          jsonSchema: true,
-          temperature: 0.6,
-        },
-        { ...context, feature: "production_marketplace_listing" }
-      );
+        const listingRes = await aiService.generateText(
+          {
+            prompt: listingPrompt,
+            systemPrompt: PromptGuard.buildFactuallyGroundedSystemPrompt(
+              "You are the Master Marketplace Merchandiser for SalesmanPro and Ghuba.",
+              { companyName: brand.brandName, verifiedFacts }
+            ),
+            jsonSchema: true,
+            temperature: 0.6,
+          },
+          { ...internalContext, feature: "production_marketplace_listing" }
+        );
 
-      const listingContent = listingRes.json || JSON.parse(listingRes.text.replace(/```json\n?|\n?```/g, "").trim());
+        const listingContent = listingRes.json || JSON.parse(listingRes.text.replace(/```json\n?|\n?```/g, "").trim());
 
-      // QA Audit
-      let listingQA = await qaEngine.evaluateDeliverable(
-        {
-          deliverableType: "MARKETPLACE_LISTING",
-          userRequest: params.userRequest,
-          generatedContent: listingContent,
-          verifiedFacts,
-        },
-        context
-      );
-
-      // Automated bounded correction if score < 85
-      let finalListingContent = listingContent;
-      if (!listingQA.accepted) {
-        const corrected = await qaEngine.attemptCorrection(
+        // QA Audit
+        let listingQA = await qaEngine.evaluateDeliverable(
           {
             deliverableType: "MARKETPLACE_LISTING",
             userRequest: params.userRequest,
             generatedContent: listingContent,
             verifiedFacts,
           },
-          listingQA,
-          context
+          internalContext
         );
-        finalListingContent = corrected.correctedContent;
-        listingQA = corrected.finalEvaluation;
+
+        // Automated bounded correction if score < 85
+        let finalListingContent = listingContent;
+        if (!listingQA.accepted) {
+          const corrected = await qaEngine.attemptCorrection(
+            {
+              deliverableType: "MARKETPLACE_LISTING",
+              userRequest: params.userRequest,
+              generatedContent: listingContent,
+              verifiedFacts,
+            },
+            listingQA,
+            internalContext
+          );
+          finalListingContent = corrected.correctedContent;
+          listingQA = corrected.finalEvaluation;
+        }
+
+        deliverables.marketplaceListing = {
+          title: finalListingContent.title || "Premium Commercial Product",
+          highlightSummary: finalListingContent.highlightSummary || "Superior quality and performance designed for everyday reliability.",
+          detailedDescription: finalListingContent.detailedDescription || finalListingContent.description || "",
+          bulletPoints: finalListingContent.bulletPoints || finalListingContent.keyHighlights || [],
+          specifications: finalListingContent.specifications,
+          category: finalListingContent.category || "General Retail",
+          keywords: finalListingContent.keywords || finalListingContent.tags || [],
+          buyerFaq: finalListingContent.buyerFaq || [],
+          callToAction: finalListingContent.callToAction || "Order Now for Swift Delivery",
+          qaEvaluation: listingQA,
+          status: "READY_FOR_REVIEW",
+        };
+
+        totalScoreSum += listingQA.overallScore;
+        scoreCount++;
       }
 
-      deliverables.marketplaceListing = {
-        title: finalListingContent.title || "Premium Commercial Product",
-        highlightSummary: finalListingContent.highlightSummary || "Superior quality and performance designed for everyday reliability.",
-        detailedDescription: finalListingContent.detailedDescription || finalListingContent.description || "",
-        bulletPoints: finalListingContent.bulletPoints || finalListingContent.keyHighlights || [],
-        specifications: finalListingContent.specifications,
-        category: finalListingContent.category || "General Retail",
-        keywords: finalListingContent.keywords || finalListingContent.tags || [],
-        buyerFaq: finalListingContent.buyerFaq || [],
-        callToAction: finalListingContent.callToAction || "Order Now for Swift Delivery",
-        qaEvaluation: listingQA,
-        status: "READY_FOR_REVIEW",
-      };
-
-      totalScoreSum += listingQA.overallScore;
-      scoreCount++;
-    }
-
-    // 2. SOCIAL MEDIA CAMPAIGN GENERATION & QA
-    if (params.includeSocialCampaign !== false) {
-      const socialPrompt = `Generate an integrated social media campaign adapted specifically for each platform:
+      // 2. SOCIAL MEDIA CAMPAIGN GENERATION & QA
+      if (params.includeSocialCampaign !== false) {
+        const socialPrompt = `Generate an integrated social media campaign adapted specifically for each platform:
 Request: "${params.userRequest}"
 Concept: "${params.chosenConcept?.name || "Direct Value"}" - "${params.chosenConcept?.headline || ""}"
 Brand: "${brand.brandName}"
@@ -313,51 +319,51 @@ Return strictly valid JSON with:
     { "day": "Day 5", "platform": "TikTok", "contentFocus": "Behind the scenes / Unboxing" }
   ]`;
 
-      const socialRes = await aiService.generateText(
-        {
-          prompt: socialPrompt,
-          systemPrompt: PromptGuard.buildFactuallyGroundedSystemPrompt(
-            "You are a Senior Social Media Strategist and Growth Director.",
-            { companyName: brand.brandName, verifiedFacts }
-          ),
-          jsonSchema: true,
-          temperature: 0.7,
-        },
-        { ...context, feature: "production_social_campaign" }
-      );
+        const socialRes = await aiService.generateText(
+          {
+            prompt: socialPrompt,
+            systemPrompt: PromptGuard.buildFactuallyGroundedSystemPrompt(
+              "You are a Senior Social Media Strategist and Growth Director.",
+              { companyName: brand.brandName, verifiedFacts }
+            ),
+            jsonSchema: true,
+            temperature: 0.7,
+          },
+          { ...internalContext, feature: "production_social_campaign" }
+        );
 
-      const socialContent = socialRes.json || JSON.parse(socialRes.text.replace(/```json\n?|\n?```/g, "").trim());
+        const socialContent = socialRes.json || JSON.parse(socialRes.text.replace(/```json\n?|\n?```/g, "").trim());
 
-      const socialQA = await qaEngine.evaluateDeliverable(
-        {
-          deliverableType: "MARKETING_CAMPAIGN",
-          userRequest: params.userRequest,
-          generatedContent: socialContent,
-          verifiedFacts,
-        },
-        context
-      );
+        const socialQA = await qaEngine.evaluateDeliverable(
+          {
+            deliverableType: "MARKETING_CAMPAIGN",
+            userRequest: params.userRequest,
+            generatedContent: socialContent,
+            verifiedFacts,
+          },
+          internalContext
+        );
 
-      deliverables.socialMediaCampaign = {
-        campaignTheme: socialContent.campaignTheme || "Authentic Excellence",
-        targetAudience: socialContent.targetAudience || brand.targetAudience,
-        platforms: socialContent.platforms || {
-          facebook: { headline: "Discover Exceptional Craft", copy: "Upgrade your standard today.", cta: "Shop Now" },
-          instagram: { caption: "Designed for those who appreciate true quality.", hashtags: ["#ShopSmart", "#QualityFirst"], visualDescription: "Clean product showcase" },
-          tiktok: { hook: "Stop scrolling if you need dependable quality.", audioRecommendation: "Trending Ambient Chill", scriptSnippet: "Check this out..." },
-        },
-        publishingSchedule: socialContent.publishingSchedule || [],
-        qaEvaluation: socialQA,
-        status: "READY_FOR_REVIEW",
-      };
+        deliverables.socialMediaCampaign = {
+          campaignTheme: socialContent.campaignTheme || "Authentic Excellence",
+          targetAudience: socialContent.targetAudience || brand.targetAudience,
+          platforms: socialContent.platforms || {
+            facebook: { headline: "Discover Exceptional Craft", copy: "Upgrade your standard today.", cta: "Shop Now" },
+            instagram: { caption: "Designed for those who appreciate true quality.", hashtags: ["#ShopSmart", "#QualityFirst"], visualDescription: "Clean product showcase" },
+            tiktok: { hook: "Stop scrolling if you need dependable quality.", audioRecommendation: "Trending Ambient Chill", scriptSnippet: "Check this out..." },
+          },
+          publishingSchedule: socialContent.publishingSchedule || [],
+          qaEvaluation: socialQA,
+          status: "READY_FOR_REVIEW",
+        };
 
-      totalScoreSum += socialQA.overallScore;
-      scoreCount++;
-    }
+        totalScoreSum += socialQA.overallScore;
+        scoreCount++;
+      }
 
-    // 3. WHATSAPP CONVERSATIONAL BROADCAST GENERATION
-    if (params.includeWhatsApp !== false) {
-      const waPrompt = `Generate a high-converting WhatsApp business message for:
+      // 3. WHATSAPP CONVERSATIONAL BROADCAST GENERATION
+      if (params.includeWhatsApp !== false) {
+        const waPrompt = `Generate a high-converting WhatsApp business message for:
 Request: "${params.userRequest}"
 Brand: "${brand.brandName}"
 Phone: "${brand.whatsappContact || "Our Store WhatsApp"}"
@@ -370,138 +376,152 @@ Requirements:
 - Clear action options for customer to reply with.
 - Valid JSON with keys: "broadcastText", "suggestedQuickReplies", "callToActionUrl"`;
 
-      const waRes = await aiService.generateText(
+        const waRes = await aiService.generateText(
+          {
+            prompt: waPrompt,
+            systemPrompt: PromptGuard.buildFactuallyGroundedSystemPrompt(
+              "You are a WhatsApp Business Concierge and Direct Sales Copywriter.",
+              { companyName: brand.brandName, verifiedFacts }
+            ),
+            jsonSchema: true,
+            temperature: 0.6,
+          },
+          { ...internalContext, feature: "production_whatsapp_broadcast" }
+        );
+
+        const waContent = waRes.json || JSON.parse(waRes.text.replace(/```json\n?|\n?```/g, "").trim());
+
+        const waQA = await qaEngine.evaluateDeliverable(
+          {
+            deliverableType: "GENERAL_CREATIVE",
+            userRequest: params.userRequest,
+            generatedContent: waContent,
+            verifiedFacts,
+          },
+          internalContext
+        );
+
+        deliverables.whatsAppBroadcast = {
+          broadcastText: waContent.broadcastText || `Hello! We're excited to introduce our latest collection at ${brand.brandName}. Reply to place an order or inquire about availability!`,
+          suggestedQuickReplies: waContent.suggestedQuickReplies || ["View Price & Details", "Place an Order", "Talk to Sales"],
+          callToActionUrl: waContent.callToActionUrl,
+          qaEvaluation: waQA,
+          status: "READY_FOR_REVIEW",
+        };
+
+        totalScoreSum += waQA.overallScore;
+        scoreCount++;
+      }
+
+      // 4. PROMOTIONAL VIDEO STORYBOARD PRODUCTION
+      if (params.includeVideoStoryboard !== false) {
+        const videoPlan = await videoProductionService.planVideoProduction(
+          {
+            userPrompt: params.userRequest,
+            productId: params.productId,
+            aspectRatio: "9:16",
+            targetDuration: 15,
+            creativeDirection: params.chosenConcept?.name,
+          },
+          internalContext
+        );
+
+        const videoQA = await qaEngine.evaluateDeliverable(
+          {
+            deliverableType: "PROMOTIONAL_VIDEO",
+            userRequest: params.userRequest,
+            generatedContent: videoPlan as any,
+            verifiedFacts,
+          },
+          internalContext
+        );
+
+        deliverables.promotionalVideoPlan = {
+          ...videoPlan,
+          qaEvaluation: videoQA,
+        };
+
+        totalScoreSum += videoQA.overallScore;
+        scoreCount++;
+      }
+
+      // 5. PROMOTIONAL GRAPHIC PROMPTS
+      deliverables.promotionalGraphicConcepts = [
         {
-          prompt: waPrompt,
-          systemPrompt: PromptGuard.buildFactuallyGroundedSystemPrompt(
-            "You are a WhatsApp Business Concierge and Direct Sales Copywriter.",
-            { companyName: brand.brandName, verifiedFacts }
-          ),
-          jsonSchema: true,
-          temperature: 0.6,
+          assetType: "PRODUCT_MOCKUP",
+          prompt: `Professional commercial studio product photography of ${verifiedProductRecord?.name || params.userRequest}, isolated clean white background, soft reflection, 8k resolution, crisp edge detail.`,
+          aspectRatio: "1:1",
+          overlayText: `${brand.brandName} - Verified Quality`,
+          brandColorPalette: [brand.primaryColor || "#3B82F6", brand.accentColor || "#F59E0B"],
         },
-        { ...context, feature: "production_whatsapp_broadcast" }
-      );
-
-      const waContent = waRes.json || JSON.parse(waRes.text.replace(/```json\n?|\n?```/g, "").trim());
-
-      const waQA = await qaEngine.evaluateDeliverable(
         {
-          deliverableType: "GENERAL_CREATIVE",
-          userRequest: params.userRequest,
-          generatedContent: waContent,
-          verifiedFacts,
+          assetType: "LIFESTYLE_BANNER",
+          prompt: `Modern lifestyle commercial setting showing ${verifiedProductRecord?.name || params.userRequest} in everyday use, warm natural morning window light, high-end interior, cinematic depth of field.`,
+          aspectRatio: "16:9",
+          overlayText: params.chosenConcept?.headline || "Designed for Modern Living",
+          brandColorPalette: [brand.primaryColor || "#3B82F6", brand.secondaryColor || "#1E40AF"],
         },
-        context
-      );
-
-      deliverables.whatsAppBroadcast = {
-        broadcastText: waContent.broadcastText || `Hello! We're excited to introduce our latest collection at ${brand.brandName}. Reply to place an order or inquire about availability!`,
-        suggestedQuickReplies: waContent.suggestedQuickReplies || ["View Price & Details", "Place an Order", "Talk to Sales"],
-        callToActionUrl: waContent.callToActionUrl,
-        qaEvaluation: waQA,
-        status: "READY_FOR_REVIEW",
-      };
-
-      totalScoreSum += waQA.overallScore;
-      scoreCount++;
-    }
-
-    // 4. PROMOTIONAL VIDEO STORYBOARD PRODUCTION
-    if (params.includeVideoStoryboard !== false) {
-      const videoPlan = await videoProductionService.planVideoProduction(
         {
-          userPrompt: params.userRequest,
-          productId: params.productId,
+          assetType: "STORY_FRAME",
+          prompt: `Vertical mobile advertisement poster for ${verifiedProductRecord?.name || params.userRequest}, bold typography area, dynamic angle, vibrant color accents, premium editorial look.`,
           aspectRatio: "9:16",
-          targetDuration: 15,
-          creativeDirection: params.chosenConcept?.name,
+          overlayText: params.chosenConcept?.hook || "Tap to Order Online",
+          brandColorPalette: [brand.primaryColor || "#3B82F6", brand.accentColor || "#F59E0B"],
         },
-        context
-      );
+      ];
 
-      const videoQA = await qaEngine.evaluateDeliverable(
-        {
-          deliverableType: "PROMOTIONAL_VIDEO",
-          userRequest: params.userRequest,
-          generatedContent: videoPlan as any,
-          verifiedFacts,
+      const overallQualityScore = scoreCount > 0 ? Math.round(totalScoreSum / scoreCount) : 90;
+
+      // Finalize credit ledger charge for the production package
+      const actualCredits = 10.0;
+      await creditLedger.finalizeCharge({
+        companyId,
+        userId,
+        reservedAmount: estimatedCredits,
+        actualAmount: actualCredits,
+        reservationId: reservation?.reservationId,
+        description: `Completed AI Multi-Deliverable Production Package (${brand.brandName})`,
+        usageData: {
+          capability: "PRODUCT_CONTENT",
+          provider: "PLATFORM_ORCHESTRATOR",
+          model: "creative-production-suite-v1",
+          inputUnits: scoreCount,
+          outputUnits: scoreCount,
+          source: "WEB",
+          feature: "multi_deliverable_production",
+          metadata: {
+            overallQualityScore,
+            deliverableCount: scoreCount,
+            conceptUsed: params.chosenConcept?.name,
+          },
         },
-        context
-      );
+      });
 
-      deliverables.promotionalVideoPlan = {
-        ...videoPlan,
-        qaEvaluation: videoQA,
+      return {
+        packageId: `pkg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        companyId,
+        userRequest: params.userRequest,
+        chosenConcept: params.chosenConcept,
+        brandProfile: brand,
+        deliverables,
+        overallQualityScore,
+        allDeliberablesApproved: false,
+        totalCreditsConsumed: actualCredits,
+        createdAt: new Date().toISOString(),
       };
-
-      totalScoreSum += videoQA.overallScore;
-      scoreCount++;
+    } catch (error: any) {
+      await creditLedger
+        .refundCredits({
+          companyId,
+          userId,
+          amount: estimatedCredits,
+          reservationId: reservation?.reservationId,
+          idempotencyKey: reservation?.reservationId ? `refund_${reservation.reservationId}` : undefined,
+          description: `Refund for failed Creative Production Package: ${error?.message || "Unknown error"}`,
+        })
+        .catch(() => {});
+      throw error;
     }
-
-    // 5. PROMOTIONAL GRAPHIC PROMPTS
-    deliverables.promotionalGraphicConcepts = [
-      {
-        assetType: "PRODUCT_MOCKUP",
-        prompt: `Professional commercial studio product photography of ${verifiedProductRecord?.name || params.userRequest}, isolated clean white background, soft reflection, 8k resolution, crisp edge detail.`,
-        aspectRatio: "1:1",
-        overlayText: `${brand.brandName} - Verified Quality`,
-        brandColorPalette: [brand.primaryColor || "#3B82F6", brand.accentColor || "#F59E0B"],
-      },
-      {
-        assetType: "LIFESTYLE_BANNER",
-        prompt: `Modern lifestyle commercial setting showing ${verifiedProductRecord?.name || params.userRequest} in everyday use, warm natural morning window light, high-end interior, cinematic depth of field.`,
-        aspectRatio: "16:9",
-        overlayText: params.chosenConcept?.headline || "Designed for Modern Living",
-        brandColorPalette: [brand.primaryColor || "#3B82F6", brand.secondaryColor || "#1E40AF"],
-      },
-      {
-        assetType: "STORY_FRAME",
-        prompt: `Vertical mobile advertisement poster for ${verifiedProductRecord?.name || params.userRequest}, bold typography area, dynamic angle, vibrant color accents, premium editorial look.`,
-        aspectRatio: "9:16",
-        overlayText: params.chosenConcept?.hook || "Tap to Order Online",
-        brandColorPalette: [brand.primaryColor || "#3B82F6", brand.accentColor || "#F59E0B"],
-      },
-    ];
-
-    const overallQualityScore = scoreCount > 0 ? Math.round(totalScoreSum / scoreCount) : 90;
-
-    // Finalize credit ledger charge for the production package
-    const actualCredits = 10.0;
-    await creditLedger.finalizeCharge({
-      companyId,
-      userId,
-      reservedAmount: estimatedCredits,
-      actualAmount: actualCredits,
-      description: `Completed AI Multi-Deliverable Production Package (${brand.brandName})`,
-      usageData: {
-        capability: "PRODUCT_CONTENT",
-        provider: "PLATFORM_ORCHESTRATOR",
-        model: "creative-production-suite-v1",
-        inputUnits: scoreCount,
-        outputUnits: scoreCount,
-        source: "WEB",
-        feature: "multi_deliverable_production",
-        metadata: {
-          overallQualityScore,
-          deliverableCount: scoreCount,
-          conceptUsed: params.chosenConcept?.name,
-        },
-      },
-    });
-
-    return {
-      packageId: `pkg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      companyId,
-      userRequest: params.userRequest,
-      chosenConcept: params.chosenConcept,
-      brandProfile: brand,
-      deliverables,
-      overallQualityScore,
-      allDeliberablesApproved: false,
-      totalCreditsConsumed: actualCredits,
-      createdAt: new Date().toISOString(),
-    };
   }
 }
 

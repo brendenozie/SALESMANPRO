@@ -21,8 +21,9 @@ export class CentralVideoProvider {
     model: AIModelMetadata,
     input: AIVideoGenerationInput,
     context: { companyId: string; userId?: string; idempotencyKey?: string },
+    reservedCreditsOverride?: number,
   ): Promise<AIVideoGenerationOutput> {
-    const creditsReserved = model.videoCreditCost ?? 50;
+    const creditsReserved = reservedCreditsOverride ?? model.videoCreditCost ?? 50;
 
     // 1. Create central AIGenerationJob
     const job = await prisma.aIGenerationJob.create({

@@ -761,26 +761,52 @@ Return valid JSON matching:
     // Persist into Lesson if courseId or lessonId is provided
     let savedLessonId = input.lessonId;
     if (input.lessonId) {
-      await prisma.lesson
-        .update({
-          where: { id: input.lessonId },
-          data: {
-            isPublished: true,
-            content: JSON.stringify({
-              title: raw.title || `${input.subject}: ${input.topic}`,
-              subject: input.subject,
-              gradeLevel,
-              studentNotes,
-            }),
+      const existingLesson = await prisma.lesson.findUnique({
+        where: { id: input.lessonId },
+        include: {
+          module: {
+            select: {
+              companyId: true,
+              course: { select: { companyId: true } },
+            },
           },
-        })
-        .catch(() => null);
-    } else if (input.courseId) {
-      let targetModule = await prisma.module.findFirst({
-        where: { courseId: input.courseId },
-        orderBy: { order: "asc" },
+        },
       });
-      if (!targetModule) {
+      const lessonCompanyId =
+        (existingLesson as any)?.companyId ||
+        existingLesson?.module?.companyId ||
+        existingLesson?.module?.course?.companyId;
+
+      if (existingLesson && lessonCompanyId === ctx.companyId) {
+        await prisma.lesson
+          .update({
+            where: { id: input.lessonId },
+            data: {
+              isPublished: true,
+              content: JSON.stringify({
+                title: raw.title || `${input.subject}: ${input.topic}`,
+                subject: input.subject,
+                gradeLevel,
+                studentNotes,
+              }),
+            },
+          })
+          .catch(() => null);
+      } else {
+        savedLessonId = undefined;
+      }
+    } else if (input.courseId) {
+      const course = await prisma.course.findFirst({
+        where: { id: input.courseId, companyId: ctx.companyId },
+        select: { id: true },
+      });
+      let targetModule = course
+        ? await prisma.module.findFirst({
+            where: { courseId: input.courseId, companyId: ctx.companyId },
+            orderBy: { order: "asc" },
+          })
+        : null;
+      if (course && !targetModule) {
         targetModule = await prisma.module
           .create({
             data: {

@@ -254,15 +254,17 @@ export class MascotTaskPlanner {
 
     // --- INTENT F: Adjust Stock Quantity ---
     if (
-      (promptLower.includes("add") || promptLower.includes("increase") || promptLower.includes("restock")) &&
-      (promptLower.includes("unit") || promptLower.includes("pieces") || promptLower.includes("items"))
+      ((promptLower.includes("add") || promptLower.includes("increase") || promptLower.includes("restock")) &&
+        (promptLower.includes("unit") || promptLower.includes("pieces") || promptLower.includes("items"))) ||
+      (referencedEntity?.type === "products" &&
+        (promptLower.includes("restock") || promptLower.includes("reorder")))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "inventory:adjust_stock_quantity");
-      const qtyMatch = userPrompt.match(/(\d+)\s*(?:units|pieces|items)/i);
+      const qtyMatch = activePrompt.match(/(\d+)\s*(?:units|pieces|items)/i);
       const quantity = qtyMatch ? parseInt(qtyMatch[1], 10) : 10;
 
       let itemQuery = "";
-      const itemMatch = userPrompt.match(/(?:units|pieces|items)\s+of\s+([A-Za-z0-9\s\-]+)/i);
+      const itemMatch = activePrompt.match(/(?:units|pieces|items)\s+of\s+([A-Za-z0-9\s\-]+)/i);
       if (itemMatch && itemMatch[1]) {
         itemQuery = itemMatch[1].trim();
       }
@@ -278,6 +280,7 @@ export class MascotTaskPlanner {
         payload: {
           itemQuery,
           quantity,
+          referencedProductIds: referencedEntity?.type === "products" ? referencedEntity.ids : undefined,
         },
       };
 
@@ -285,7 +288,11 @@ export class MascotTaskPlanner {
         intent: "adjust_stock_quantity",
         capabilityId: cap.id,
         capability: cap,
-        entities: { quantity, itemQuery },
+        entities: {
+          quantity,
+          itemQuery,
+          referencedProductIds: referencedEntity?.type === "products" ? referencedEntity.ids : undefined,
+        },
         actionType: "EXECUTE",
         requiresApproval: false,
         creditCost: cap.creditCost,
@@ -356,14 +363,16 @@ export class MascotTaskPlanner {
       promptLower.includes("what is the current task") ||
       promptLower.includes("show current task") ||
       promptLower.includes("check current task") ||
-      promptLower.includes("background job")
+      promptLower.includes("background job") ||
+      (referencedEntity?.type === "tasks" &&
+        (promptLower.includes("how is it") || promptLower.includes("status")))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "tasks:query_active_tasks");
       return {
         intent: "query_active_tasks",
         capabilityId: cap.id,
         capability: cap,
-        entities: { referencedEntity },
+        entities: { referencedEntity, query: activePrompt },
         actionType: "READ",
         requiresApproval: false,
         creditCost: cap.creditCost,
@@ -376,10 +385,13 @@ export class MascotTaskPlanner {
       promptLower.includes("pause the task") ||
       promptLower.includes("pause the report") ||
       promptLower.includes("pause task") ||
-      promptLower.includes("pause current task")
+      promptLower.includes("pause current task") ||
+      promptLower.includes("pause that task") ||
+      (referencedEntity?.type === "tasks" && promptLower.includes("pause"))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "tasks:pause_task");
-      const taskId = referencedEntity?.ids?.[0];
+      const taskIdMatch = activePrompt.match(/Task ID:\s*([A-Za-z0-9_\-]+)/i);
+      const taskId = referencedEntity?.ids?.[0] || (taskIdMatch ? taskIdMatch[1] : undefined);
       return {
         intent: "pause_task",
         capabilityId: cap.id,
@@ -398,10 +410,14 @@ export class MascotTaskPlanner {
       promptLower.includes("resume the previous task") ||
       promptLower.includes("resume report") ||
       promptLower.includes("resume task") ||
-      promptLower.includes("continue the task")
+      promptLower.includes("continue the task") ||
+      promptLower.includes("resume that task") ||
+      (referencedEntity?.type === "tasks" &&
+        (promptLower.includes("resume") || promptLower.includes("continue")))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "tasks:resume_task");
-      const taskId = referencedEntity?.ids?.[0];
+      const taskIdMatch = activePrompt.match(/Task ID:\s*([A-Za-z0-9_\-]+)/i);
+      const taskId = referencedEntity?.ids?.[0] || (taskIdMatch ? taskIdMatch[1] : undefined);
       return {
         intent: "resume_task",
         capabilityId: cap.id,
@@ -420,10 +436,15 @@ export class MascotTaskPlanner {
       promptLower.includes("stop the task") ||
       promptLower.includes("cancel the task") ||
       promptLower.includes("stop task") ||
-      promptLower.includes("cancel task")
+      promptLower.includes("cancel task") ||
+      promptLower.includes("stop that task") ||
+      promptLower.includes("cancel that task") ||
+      (referencedEntity?.type === "tasks" &&
+        (promptLower.includes("stop") || promptLower.includes("cancel")))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "tasks:cancel_task");
-      const taskId = referencedEntity?.ids?.[0];
+      const taskIdMatch = activePrompt.match(/Task ID:\s*([A-Za-z0-9_\-]+)/i);
+      const taskId = referencedEntity?.ids?.[0] || (taskIdMatch ? taskIdMatch[1] : undefined);
       return {
         intent: "cancel_task",
         capabilityId: cap.id,
@@ -562,8 +583,16 @@ export class MascotTaskPlanner {
     }
 
     // --- INTENT I: WhatsApp Customer Message ---
-    if (promptLower.includes("whatsapp") || (promptLower.includes("message") && promptLower.includes("customer"))) {
-      const isSend = promptLower.includes("send");
+    if (
+      promptLower.includes("whatsapp") ||
+      (promptLower.includes("message") && promptLower.includes("customer")) ||
+      (referencedEntity?.type === "orders" &&
+        (promptLower.includes("notify") ||
+          promptLower.includes("remind") ||
+          promptLower.includes("message") ||
+          promptLower.includes("contact")))
+    ) {
+      const isSend = promptLower.includes("send") || promptLower.includes("notify") || promptLower.includes("remind");
       const capId = isSend ? "messaging:send_whatsapp_message" : "messaging:draft_whatsapp_message";
       const cap = this.findAuthorizedCap(authorizedCaps, capId);
 
@@ -571,7 +600,10 @@ export class MascotTaskPlanner {
         intent: isSend ? "send_whatsapp_message" : "draft_whatsapp_message",
         capabilityId: cap.id,
         capability: cap,
-        entities: { prompt: userPrompt },
+        entities: {
+          prompt: activePrompt,
+          referencedOrderIds: referencedEntity?.type === "orders" ? referencedEntity.ids : undefined,
+        },
         actionType: isSend ? "EXECUTE" : "PREPARE",
         requiresApproval: cap.requiresApproval,
         creditCost: cap.creditCost,
@@ -905,17 +937,66 @@ export class MascotTaskPlanner {
       };
     }
 
-    // --- DEFAULT FALLBACK: Catalog Search / Inquire ---
-    const defaultCap = this.findAuthorizedCap(authorizedCaps, "products:view_catalog");
+    // --- DEFAULT FALLBACK: Conversational AI vs Explicit Catalog Search ---
+    const isExplicitCatalogSearch =
+      promptLower.includes("find product") ||
+      promptLower.includes("search catalog") ||
+      promptLower.includes("do we have") ||
+      promptLower.includes("search product") ||
+      promptLower.includes("show product") ||
+      promptLower.includes("look up product") ||
+      promptLower.includes("browse catalog");
+
+    const catalogCap = authorizedCaps.find((c) => c.id === "products:view_catalog");
+    if (isExplicitCatalogSearch && catalogCap) {
+      return {
+        intent: "general_inquiry",
+        capabilityId: catalogCap.id,
+        capability: catalogCap,
+        entities: {
+          query: activePrompt,
+          originalPrompt: userPrompt,
+          isConversational: false,
+          referencedEntity,
+        },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: catalogCap.creditCost || 0.5,
+        explanation: "Search store knowledge and catalog to answer user inquiry.",
+      };
+    }
+
+    const conversationalCap: MascotCapability = catalogCap || {
+      id: "assistant:conversational_reply",
+      module: "system",
+      capability: "conversational_reply",
+      name: "AI Conversational Assistant",
+      description: "Contextual multi-turn AI business assistant response",
+      actionType: "READ",
+      riskLevel: "SAFE_READ",
+      roles: ["*"],
+      storeCategories: ["*"],
+      requiredPermissions: [],
+      requiresApproval: false,
+      creditCost: 0.5,
+      sensitive: false,
+      suggestedPrompts: [],
+    };
+
     return {
-      intent: "general_inquiry",
-      capabilityId: defaultCap.id,
-      capability: defaultCap,
-      entities: { query: userPrompt },
+      intent: "conversational_ai",
+      capabilityId: conversationalCap.id,
+      capability: conversationalCap,
+      entities: {
+        query: activePrompt,
+        originalPrompt: userPrompt,
+        isConversational: true,
+        referencedEntity,
+      },
       actionType: "READ",
       requiresApproval: false,
       creditCost: 0.5,
-      explanation: "Search store knowledge and catalog to answer user inquiry.",
+      explanation: "Generate context-aware conversational AI response using store state and conversation memory.",
     };
   }
 

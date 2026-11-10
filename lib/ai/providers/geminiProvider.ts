@@ -86,12 +86,16 @@ export class CentralGeminiProvider implements IAIProvider {
       generationConfig.responseMimeType = "application/json";
     }
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 45_000);
+
     try {
       let response = await fetch(endpoint, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
+        signal: controller.signal,
         body: JSON.stringify({
           contents,
           systemInstruction,
@@ -108,6 +112,7 @@ export class CentralGeminiProvider implements IAIProvider {
           const fallbackRes = await fetch(fallbackEndpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
             body: JSON.stringify({ contents, systemInstruction, generationConfig }),
           });
           if (fallbackRes.ok) {
@@ -160,6 +165,8 @@ export class CentralGeminiProvider implements IAIProvider {
         502,
         error,
       );
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 }

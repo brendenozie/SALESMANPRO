@@ -187,22 +187,39 @@ export async function POST(
       });
     }
 
-    // 2. Extract Structured Information (Charges 1 credit via CreditLedger when balance > 0)
+    // 2. Extract Structured Information (Charges 1 credit via CreditLedger)
     if (action === "extract") {
       let creditsConsumed = 0;
-      if (currentBalance > 0) {
-        try {
-          await creditLedger.chargeCredits({
-            companyId,
-            userId,
-            amount: 1,
-            feature: "pdf_editor_extract",
-            description: `PDF Structured Data Extraction (${project.name})`,
-          });
-          creditsConsumed = 1;
-        } catch {
-          // Non-fatal in dev
+      try {
+        await creditLedger.chargeCredits({
+          companyId,
+          userId,
+          amount: 1,
+          feature: "pdf_editor_extract",
+          description: `PDF Structured Data Extraction (${project.name})`,
+        });
+        creditsConsumed = 1;
+      } catch (chargeErr: any) {
+        if (chargeErr instanceof AIPlatformError && chargeErr.code === "INSUFFICIENT_CREDITS") {
+          return NextResponse.json(
+            {
+              error: chargeErr.message || "Insufficient AI credits",
+              code: chargeErr.code,
+              creditsRequired: 1,
+              creditsAvailable: currentBalance,
+            },
+            { status: 402 }
+          );
         }
+        return NextResponse.json(
+          {
+            error: chargeErr?.message || "Insufficient AI credits",
+            code: "INSUFFICIENT_CREDITS",
+            creditsRequired: 1,
+            creditsAvailable: currentBalance,
+          },
+          { status: 402 }
+        );
       }
 
       const amounts = Array.from(
@@ -342,19 +359,36 @@ export async function POST(
     // 4. Suggest Edits / Formatting / Headings across the page
     if (action === "suggest_edits") {
       let creditsConsumed = 0;
-      if (currentBalance > 0) {
-        try {
-          await creditLedger.chargeCredits({
-            companyId,
-            userId,
-            amount: 1,
-            feature: "pdf_editor_suggest_edits",
-            description: `PDF Page Review & Polish (${project.name})`,
-          });
-          creditsConsumed = 1;
-        } catch {
-          // Non-fatal in dev
+      try {
+        await creditLedger.chargeCredits({
+          companyId,
+          userId,
+          amount: 1,
+          feature: "pdf_editor_suggest_edits",
+          description: `PDF Page Review & Polish (${project.name})`,
+        });
+        creditsConsumed = 1;
+      } catch (chargeErr: any) {
+        if (chargeErr instanceof AIPlatformError && chargeErr.code === "INSUFFICIENT_CREDITS") {
+          return NextResponse.json(
+            {
+              error: chargeErr.message || "Insufficient AI credits",
+              code: chargeErr.code,
+              creditsRequired: 1,
+              creditsAvailable: currentBalance,
+            },
+            { status: 402 }
+          );
         }
+        return NextResponse.json(
+          {
+            error: chargeErr?.message || "Insufficient AI credits",
+            code: "INSUFFICIENT_CREDITS",
+            creditsRequired: 1,
+            creditsAvailable: currentBalance,
+          },
+          { status: 402 }
+        );
       }
 
       const proposals: AIPreviewProposal[] = [];

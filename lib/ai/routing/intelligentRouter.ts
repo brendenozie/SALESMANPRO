@@ -197,17 +197,46 @@ export class IntelligentRouter {
       ? AgentTaskRegistry.getAgent(params.agentKey)
       : AgentTaskRegistry.findAgentForAction(actionId, params.feature);
 
-    // 1. Resolve Super Admin Service Config (Pinned or Assigned)
-    let dbConfig = await prisma.platformAIServiceConfig.findFirst({
-      where: {
-        OR: [
-          { serviceKey: actionId },
-          ...(params.feature ? [{ serviceKey: params.feature }] : []),
-          { capability },
-        ],
-        enabled: true,
-      },
-    }).catch(() => null);
+    // 1. Resolve Super Admin Service Config (Pinned or Assigned) with strict specificity ranking:
+    //    (1) exact serviceKey === actionId, (2) exact serviceKey === params.feature, (3) capability === capability
+    let dbConfig: any = null;
+    try {
+      if (typeof (prisma.platformAIServiceConfig as any)?.findMany === "function") {
+        const matchingConfigs = await prisma.platformAIServiceConfig.findMany({
+          where: {
+            OR: [
+              { serviceKey: actionId },
+              ...(params.feature ? [{ serviceKey: params.feature }] : []),
+              { capability },
+            ],
+            enabled: true,
+          },
+        });
+        const validConfigs = (matchingConfigs || []).filter(
+          (cfg: any) =>
+            cfg.serviceKey !== "__GLOBAL_KILL_SWITCH__" &&
+            cfg.serviceKey !== "PLATFORM_ROUTING_POLICY",
+        );
+        dbConfig =
+          validConfigs.find((cfg: any) => cfg.serviceKey === actionId) ||
+          (params.feature ? validConfigs.find((cfg: any) => cfg.serviceKey === params.feature) : null) ||
+          validConfigs.find((cfg: any) => cfg.capability === capability) ||
+          null;
+      } else if (typeof (prisma.platformAIServiceConfig as any)?.findFirst === "function") {
+        dbConfig = await prisma.platformAIServiceConfig.findFirst({
+          where: {
+            OR: [
+              { serviceKey: actionId },
+              ...(params.feature ? [{ serviceKey: params.feature }] : []),
+              { capability },
+            ],
+            enabled: true,
+          },
+        });
+      }
+    } catch {
+      dbConfig = null;
+    }
 
     // 2. Determine Effective Routing Mode
     let mode: AIRoutingMode = params.routingModeOverride || params.overrideMode || globalPolicy.routingMode || "BALANCED";
@@ -318,9 +347,9 @@ export class IntelligentRouter {
         qualityScore =
           c.qualityTier === "FLAGSHIP" ? 98 :
           c.qualityTier === "PREMIUM" ? 92 :
-          c.qualityTier === "STANDARD" ? 84 :
-          c.isDeterministic ? (mode === "COST_FIRST" ? 85 : 68) :
-          c.qualityTier === "LOW_COST" ? 75 : 50;
+          c.qualityTier === "STANDARD" ? 86 :
+          c.isDeterministic ? (mode === "COST_FIRST" || (mode as string) === "DETERMINISTIC_ONLY" ? 85 : 30) :
+          c.qualityTier === "LOW_COST" ? 78 : 50;
 
         // Latency Score: Lower latency = higher score
         latencyScore = Math.max(10, 100 - (c.historicalLatencyMs / 50));
@@ -329,7 +358,9 @@ export class IntelligentRouter {
       // Mode Weights
       let compositeScore = 0;
       if (eligible) {
-        if (mode === "COST_FIRST") {
+        if ((mode as string) === "DETERMINISTIC_ONLY") {
+          compositeScore = c.isDeterministic ? 100 : 10;
+        } else if (mode === "COST_FIRST") {
           compositeScore = (costScore * 0.70) + (qualityScore * 0.15) + (reliabilityScore * 100 * 0.15);
         } else if (mode === "QUALITY_FIRST") {
           compositeScore = (qualityScore * 0.70) + (costScore * 0.10) + (reliabilityScore * 100 * 0.20);
@@ -360,6 +391,23 @@ export class IntelligentRouter {
     // 5. Select Winning Candidate
     let eligibleEvaluations = evaluations.filter((e) => e.eligible).sort((a, b) => b.compositeScore - a.compositeScore);
 
+    // Do not allow salesmanpro-deterministic-v1 to outscore healthy external LLMs unless explicitly in DETERMINISTIC_ONLY
+    // or COST_FIRST for deterministic-specific stages/overrides
+    const allowDeterministicPrimary =
+      (mode as string) === "DETERMINISTIC_ONLY" ||
+      (mode === "COST_FIRST" &&
+        (params.allowDeterministic === true ||
+          params.stage === "VALIDATION_FORMAT" ||
+          params.stage === "INTENT_CLASSIFICATION"));
+
+    if (!allowDeterministicPrimary) {
+      const externalEligible = eligibleEvaluations.filter((e) => e.modelId !== "salesmanpro-deterministic-v1");
+      if (externalEligible.length > 0) {
+        const detEligible = eligibleEvaluations.filter((e) => e.modelId === "salesmanpro-deterministic-v1");
+        eligibleEvaluations = [...externalEligible, ...detEligible];
+      }
+    }
+
     // If Super Admin explicitly PINNED a model, prioritize it if eligible
     const pinnedTarget = params.defaultPinnedModelId || dbConfig?.primaryModelId || globalPolicy.defaultPinnedModelId;
     if (mode === "PINNED" && pinnedTarget) {
@@ -383,19 +431,25 @@ export class IntelligentRouter {
       };
     }
 
-    // 6. Build Resilient Fallback Chain
-    const fallbackChain: string[] = [];
-    if (dbConfig?.fallbackModelId && dbConfig.fallbackModelId !== winner.modelId) {
-      fallbackChain.push(dbConfig.fallbackModelId);
+    // 6. Build Resilient Fallback Chain (always keeping salesmanpro-deterministic-v1 at the end)
+    const externalFallbacks: string[] = [];
+    if (
+      dbConfig?.fallbackModelId &&
+      dbConfig.fallbackModelId !== winner.modelId &&
+      dbConfig.fallbackModelId !== "salesmanpro-deterministic-v1"
+    ) {
+      externalFallbacks.push(dbConfig.fallbackModelId);
     }
     for (const e of eligibleEvaluations) {
-      if (e.modelId !== winner.modelId && !fallbackChain.includes(e.modelId)) {
-        fallbackChain.push(e.modelId);
+      if (
+        e.modelId !== winner.modelId &&
+        e.modelId !== "salesmanpro-deterministic-v1" &&
+        !externalFallbacks.includes(e.modelId)
+      ) {
+        externalFallbacks.push(e.modelId);
       }
     }
-    if (!fallbackChain.includes("salesmanpro-deterministic-v1")) {
-      fallbackChain.push("salesmanpro-deterministic-v1");
-    }
+    const fallbackChain = [...externalFallbacks.slice(0, 2), "salesmanpro-deterministic-v1"];
 
     const winningCandidate = candidates.find((c) => c.modelId === winner.modelId) || {
       qualityTier: "FREE" as AIModelQualityTier,
@@ -414,7 +468,7 @@ export class IntelligentRouter {
       routingMode: mode,
       reason,
       estimatedProviderCostUsd: winner.estimatedCostUsd,
-      fallbackChain: fallbackChain.slice(0, 3), // Top 3 fallbacks
+      fallbackChain,
       evaluatedCandidates: evaluations,
       isDeterministic: winningCandidate.isDeterministic,
       executionStage: params.stage,
@@ -437,8 +491,8 @@ export class IntelligentRouter {
       let tier: AIModelQualityTier = "LOW_COST";
       if (isDet) tier = "FREE";
       else if (m.id === "gpt-4o" || pricing.inputPer1MUsd >= 2.5) tier = "FLAGSHIP";
-      else if (pricing.inputPer1MUsd >= 1.5) tier = "PREMIUM";
-      else if (pricing.inputPer1MUsd >= 0.3) tier = "STANDARD";
+      else if (pricing.inputPer1MUsd >= 1.2) tier = "PREMIUM";
+      else if (pricing.inputPer1MUsd >= 0.075) tier = "STANDARD";
 
       const latencyMs = isDet ? 15 : m.provider === "GROQ" ? 450 : m.provider === "GEMINI" ? 800 : 1500;
 

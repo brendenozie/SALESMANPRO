@@ -39,6 +39,12 @@ export async function POST(
     }
 
     // Security check
+    if (!approval.companyId && auth.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { success: false, error: "Super Admin privileges required for platform-level approvals." },
+        { status: 403 },
+      );
+    }
     if (approval.companyId && approval.companyId !== auth.companyId && auth.role !== "SUPER_ADMIN") {
       return NextResponse.json({ success: false, error: "Unauthorized access to approval." }, { status: 403 });
     }
@@ -244,8 +250,24 @@ export async function POST(
         proposed.campaignId
       ) {
         try {
-          await prisma.adCampaign.update({
-            where: { id: proposed.campaignId },
+          const targetCampaignCompanyId = approval.companyId || (auth.role !== "SUPER_ADMIN" ? auth.companyId : undefined);
+          const campaign = await prisma.adCampaign.findFirst({
+            where: {
+              id: proposed.campaignId,
+              ...(targetCampaignCompanyId ? { companyId: targetCampaignCompanyId } : {}),
+            },
+            select: { id: true, companyId: true },
+          });
+
+          if (!campaign) {
+            throw new Error("Ad campaign not found or does not belong to the authorized company tenant.");
+          }
+
+          await prisma.adCampaign.updateMany({
+            where: {
+              id: campaign.id,
+              ...(targetCampaignCompanyId ? { companyId: targetCampaignCompanyId } : {}),
+            },
             data: {
               status: "ACTIVE",
               approvalStatus: "APPROVED",

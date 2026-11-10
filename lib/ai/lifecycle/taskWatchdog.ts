@@ -15,6 +15,7 @@ import { TaskControlService } from "./taskControlService";
 import { TaskLifecycleEngine, EXECUTION_STATES, INITIAL_STATES } from "./taskLifecycle";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { getMascotQueue } from "@/lib/ai/mascot/mascotQueue";
+import { creditLedger } from "@/lib/ai/creditLedger";
 
 export interface WatchdogTelemetry {
   timestamp: string;
@@ -137,6 +138,29 @@ export class AgentTaskWatchdog {
             console.warn(`⚠️ [AgentTaskWatchdog] Task #${canonical.id} running without heartbeat for ${silentMinutes.toFixed(1)}m. Marking FAILED.`);
             heartbeatFailuresCount++;
 
+            // Release/refund any remaining reserved credits before marking FAILED / TIMED_OUT
+            try {
+              if (typeof (TaskRepository as any).releaseRemainingReservedCredits === "function") {
+                await (TaskRepository as any).releaseRemainingReservedCredits(
+                  canonical.id,
+                  `Worker stopped reporting heartbeats after ${silentMinutes.toFixed(1)} minutes.`,
+                );
+              } else if (canonical.credits?.reservationId && canonical.companyId) {
+                const unused = Math.max(0, (canonical.credits.reserved || 0) - (canonical.credits.consumed || 0));
+                if (unused > 0) {
+                  await creditLedger.refundCredits({
+                    companyId: canonical.companyId,
+                    referenceId: canonical.credits.reservationId,
+                    amount: unused,
+                    description: `Watchdog refunded unused credits after worker heartbeat timeout on task #${canonical.id}`,
+                    metadata: { taskId: canonical.id, reason: "HEARTBEAT_TIMEOUT" },
+                  });
+                }
+              }
+            } catch (refundErr: any) {
+              console.warn(`[AgentTaskWatchdog] Failed to release reserved credits for stale task #${canonical.id}:`, refundErr?.message);
+            }
+
             await TaskRepository.transitionStatus({
               taskId: canonical.id,
               newStatus: "FAILED",
@@ -222,6 +246,17 @@ export class AgentTaskWatchdog {
     }
 
     return this.lastTelemetry;
+  }
+
+  /**
+   * Alias helpers for targeted stale task sweeping and reconciliation.
+   */
+  public static async sweepStaleRunningTasks(): Promise<WatchdogTelemetry> {
+    return this.sweep();
+  }
+
+  public static async reconcileStuckTasks(): Promise<WatchdogTelemetry> {
+    return this.sweep();
   }
 
   /**

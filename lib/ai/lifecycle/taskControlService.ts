@@ -7,6 +7,7 @@
  * signals, and authoritative AI credit ledger settlements.
  */
 
+import prisma from "@/server/db/prismadb";
 import { TaskRepository } from "./taskRepository";
 import { CanonicalTaskRecord, TaskState, TaskActorType } from "./taskTypes";
 import { creditLedger } from "@/lib/ai/creditLedger";
@@ -15,6 +16,17 @@ import { getMascotQueue, enqueueMascotJob } from "@/lib/ai/mascot/mascotQueue";
 
 // In-memory set of halted task IDs for rapid sub-millisecond worker checking
 const haltedTaskTokens = new Map<string, { status: TaskState; reason: string; timestamp: number }>();
+
+const HALTED_DB_STATUSES = new Set([
+  "PAUSED",
+  "PAUSE_REQUESTED",
+  "CANCELLED",
+  "CANCEL_REQUESTED",
+  "ABORTED",
+  "ABORT_REQUESTED",
+  "TIMED_OUT",
+  "EXPIRED",
+]);
 
 export class TaskControlService {
   /**
@@ -25,6 +37,53 @@ export class TaskControlService {
     if (memorySignal) {
       return { halted: true, status: memorySignal.status, reason: memorySignal.reason };
     }
+    return { halted: false };
+  }
+
+  /**
+   * Cross-process authoritative database check for background workers to verify whether a task
+   * has been paused, cancelled, aborted, timed out, or expired from another process (e.g., web API).
+   */
+  public static async checkTaskHaltedInDB(
+    taskId: string,
+  ): Promise<{ halted: boolean; status?: TaskState; reason?: string }> {
+    const mem = this.isTaskHalted(taskId);
+    if (mem.halted) {
+      return mem;
+    }
+
+    if (!taskId || !/^[0-9a-fA-F]{24}$/.test(taskId)) {
+      return { halted: false };
+    }
+
+    try {
+      const task = await prisma.aIAgentTask.findUnique({
+        where: { id: taskId },
+        select: { status: true, failureReason: true, input: true },
+      });
+
+      if (!task) {
+        return { halted: false };
+      }
+
+      const rawInput = (task.input as any) || {};
+      const effectiveStatus = String(rawInput.mascotState || task.status || "");
+
+      if (HALTED_DB_STATUSES.has( String(task.status) ) || HALTED_DB_STATUSES.has(effectiveStatus)) {
+        const resolvedStatus = (HALTED_DB_STATUSES.has(String(task.status)) ? task.status : effectiveStatus) as TaskState;
+        const reason =
+          task.failureReason ||
+          rawInput.pauseReason ||
+          rawInput.cancellationReason ||
+          rawInput.abortReason ||
+          `Task status is ${resolvedStatus}`;
+        this.signalHalt(taskId, resolvedStatus, reason);
+        return { halted: true, status: resolvedStatus, reason };
+      }
+    } catch {
+      // Non-fatal DB read error
+    }
+
     return { halted: false };
   }
 
@@ -368,15 +427,27 @@ export class TaskControlService {
   /**
    * EXPIRE: Marks a stale task as EXPIRED and refunds any unused credit reservations.
    */
-  public static async expireTask(params: {
-    taskId: string;
-    reason: string;
-    actorType?: TaskActorType;
-  }): Promise<{ success: boolean; task?: CanonicalTaskRecord; error?: string }> {
+  public static async expireTask(
+    params: {
+      taskId: string;
+      reason: string;
+      actorType?: TaskActorType;
+      companyId?: string;
+      isSuperAdmin?: boolean;
+    },
+    scope?: { companyId?: string; isSuperAdmin?: boolean },
+  ): Promise<{ success: boolean; task?: CanonicalTaskRecord; error?: string }> {
     const { taskId, reason, actorType = "SCHEDULER" } = params;
+    const effectiveScope = {
+      companyId: scope?.companyId ?? params.companyId,
+      isSuperAdmin:
+        scope?.isSuperAdmin ??
+        params.isSuperAdmin ??
+        (actorType === "SCHEDULER" && !scope?.companyId && !params.companyId),
+    };
 
-    const task = await TaskRepository.resolveTask(taskId, { isSuperAdmin: true });
-    if (!task) return { success: false, error: `Task not found: ${taskId}` };
+    const task = await TaskRepository.resolveTask(taskId, effectiveScope);
+    if (!task) return { success: false, error: `Task not found or access denied: ${taskId}` };
 
     if (task.status === "EXPIRED") return { success: true, task };
 

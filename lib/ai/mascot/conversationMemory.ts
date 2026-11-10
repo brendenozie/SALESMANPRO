@@ -13,6 +13,15 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import {
+  MascotActionCard,
+  MascotConversation,
+  MascotMessage,
+  MascotReferencedEntity,
+} from "./types";
+
+const isValidObjectId = (id?: string | null): boolean =>
+  Boolean(id && /^[0-9a-fA-F]{24}$/.test(id));
 
 export interface MemoryTurn {
   id: string;
@@ -63,6 +72,10 @@ export interface BusinessContextMemory {
 
 // In-Memory ephemeral store for active multi-turn sessions (TTL: 30 minutes)
 const sessionMemoryStore = new Map<string, ConversationSessionMemory>();
+// Write-through cache for persistent conversation threads keyed by conversationId
+const persistentConversationCache = new Map<string, MascotConversation>();
+// Maps `${companyId || "platform"}:${userId}:${agentKey}` -> active conversationId
+const activeConversationByScope = new Map<string, string>();
 // Ephemeral cache for business context snapshots (TTL: 60 seconds)
 const businessContextCache = new Map<string, BusinessContextMemory>();
 // Ephemeral cache for user preferences
@@ -352,6 +365,568 @@ export class MascotConversationMemory {
         sessionMemoryStore.delete(key);
       }
     }
+  }
+
+  // =========================================================================
+  // PERSISTENT CONVERSATION ENGINE (DB-Backed via prisma.aIAgentMemory)
+  // =========================================================================
+
+  private static getScopeKey(
+    companyId?: string | null,
+    userId?: string,
+    agentKey = "SALESMANPRO_MASCOT",
+  ): string {
+    return `${companyId || "platform"}:${userId || "anon"}:${agentKey || "SALESMANPRO_MASCOT"}`;
+  }
+
+  /**
+   * Synchronizes the in-memory Layer A session store from a loaded MascotConversation
+   * so pronoun/entity resolution works seamlessly across server restarts and thread switches.
+   */
+  private static hydrateSessionFromConversation(conv: MascotConversation): void {
+    const sessionKey = this.getSessionKey(conv.companyId || "platform", conv.userId);
+    const turns: MemoryTurn[] = (conv.messages || []).slice(-20).map((m) => ({
+      id: m.id,
+      role: m.sender === "user" ? "user" : "mascot",
+      text: m.text,
+      timestamp: m.createdAt ? new Date(m.createdAt).getTime() : Date.now(),
+      intent: m.intent,
+      entities: m.entities,
+    }));
+
+    sessionMemoryStore.set(sessionKey, {
+      sessionId: sessionKey,
+      companyId: conv.companyId || "platform",
+      userId: conv.userId,
+      turns,
+      lastReferencedEntity: conv.referencedEntity as any,
+      lastActive: Date.now(),
+    });
+  }
+
+  /**
+   * Persists a MascotConversation record into `prisma.aIAgentMemory` (`scope: "CONVERSATION"`).
+   */
+  private static async persistConversationToDatabase(conv: MascotConversation): Promise<void> {
+    persistentConversationCache.set(conv.conversationId, conv);
+    const scopeKey = this.getScopeKey(conv.companyId, conv.userId, conv.agentKey);
+    if (conv.status === "ACTIVE") {
+      activeConversationByScope.set(scopeKey, conv.conversationId);
+    }
+
+    const dbCompanyId = isValidObjectId(conv.companyId) ? conv.companyId : null;
+    const memoryKey = `mascot_conv:${conv.conversationId}`;
+    const lastMsg = conv.messages[conv.messages.length - 1];
+    const contentSnippet = lastMsg?.text
+      ? lastMsg.text.slice(0, 280)
+      : conv.title || "Mascot Conversation";
+
+    try {
+      const existing = await prisma.aIAgentMemory.findFirst({
+        where: {
+          scope: "CONVERSATION",
+          key: memoryKey,
+        },
+        select: { id: true },
+      });
+
+      if (existing?.id) {
+        await prisma.aIAgentMemory.update({
+          where: { id: existing.id },
+          data: {
+            companyId: dbCompanyId,
+            content: contentSnippet,
+            metadata: conv as any,
+          },
+        });
+      } else {
+        await prisma.aIAgentMemory.create({
+          data: {
+            scope: "CONVERSATION",
+            companyId: dbCompanyId,
+            key: memoryKey,
+            content: contentSnippet,
+            metadata: conv as any,
+          },
+        });
+      }
+    } catch (err) {
+      // In unit tests or read-only environments, keep write-through cache authoritative
+      console.warn("[MascotConversationMemory] Persist warning (using write-through cache):", err);
+    }
+  }
+
+  /**
+   * Creates a brand-new conversation thread and persists it.
+   */
+  public static async createNewConversation(params: {
+    companyId?: string | null;
+    userId: string;
+    storeSlug?: string | null;
+    agentKey?: string;
+    title?: string;
+  }): Promise<MascotConversation> {
+    const companyId = params.companyId || null;
+    const userId = params.userId || "anon";
+    const storeSlug = params.storeSlug || null;
+    const agentKey = params.agentKey || "SALESMANPRO_MASCOT";
+    const nowIso = new Date().toISOString();
+    const conversationId = `conv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+    const conv: MascotConversation = {
+      conversationId,
+      userId,
+      companyId,
+      storeSlug,
+      agentKey,
+      title: params.title?.trim() || "New Conversation",
+      status: "ACTIVE",
+      createdAt: nowIso,
+      updatedAt: nowIso,
+      lastActivityAt: nowIso,
+      activeTaskIds: [],
+      messages: [],
+    };
+
+    // Reset Layer A session memory for fresh thread
+    const sessionKey = this.getSessionKey(companyId || "platform", userId);
+    sessionMemoryStore.set(sessionKey, {
+      sessionId: sessionKey,
+      companyId: companyId || "platform",
+      userId,
+      turns: [],
+      lastActive: Date.now(),
+    });
+
+    await this.persistConversationToDatabase(conv);
+    return conv;
+  }
+
+  /**
+   * Loads an existing active conversation by ID or scope, or creates a new one if none exists.
+   * Enforces strict tenant (`companyId`) and user (`userId`) isolation.
+   */
+  public static async getOrCreateActiveConversation(params: {
+    companyId?: string | null;
+    userId: string;
+    storeSlug?: string | null;
+    agentKey?: string;
+    conversationId?: string;
+  }): Promise<MascotConversation> {
+    const companyId = params.companyId || null;
+    const userId = params.userId || "anon";
+    const storeSlug = params.storeSlug || null;
+    const agentKey = params.agentKey || "SALESMANPRO_MASCOT";
+    const normalizedCompany = companyId || "platform";
+
+    const matchesScope = (conv: MascotConversation): boolean => {
+      const convCompany = conv.companyId || "platform";
+      return conv.userId === userId && convCompany === normalizedCompany;
+    };
+
+    // 1. If explicit conversationId was requested
+    if (params.conversationId) {
+      const cached = persistentConversationCache.get(params.conversationId);
+      if (cached && matchesScope(cached)) {
+        this.hydrateSessionFromConversation(cached);
+        activeConversationByScope.set(this.getScopeKey(companyId, userId, agentKey), cached.conversationId);
+        return cached;
+      }
+
+      try {
+        const record = await prisma.aIAgentMemory.findFirst({
+          where: {
+            scope: "CONVERSATION",
+            key: `mascot_conv:${params.conversationId}`,
+          },
+        });
+        const meta = record?.metadata as unknown as MascotConversation | undefined;
+        if (meta && meta.conversationId && matchesScope(meta)) {
+          const hydrated: MascotConversation = {
+            ...meta,
+            messages: Array.isArray(meta.messages) ? meta.messages : [],
+            activeTaskIds: Array.isArray(meta.activeTaskIds) ? meta.activeTaskIds : [],
+          };
+          persistentConversationCache.set(hydrated.conversationId, hydrated);
+          activeConversationByScope.set(this.getScopeKey(companyId, userId, agentKey), hydrated.conversationId);
+          this.hydrateSessionFromConversation(hydrated);
+          return hydrated;
+        }
+      } catch {
+        // Fallback below
+      }
+    }
+
+    // 2. Check active conversation pointer in cache
+    const scopeKey = this.getScopeKey(companyId, userId, agentKey);
+    const activeId = activeConversationByScope.get(scopeKey);
+    if (activeId) {
+      const cachedActive = persistentConversationCache.get(activeId);
+      if (cachedActive && cachedActive.status === "ACTIVE" && matchesScope(cachedActive)) {
+        this.hydrateSessionFromConversation(cachedActive);
+        return cachedActive;
+      }
+    }
+
+    // 3. Query database for most recent ACTIVE conversation for this tenant + user + agentKey
+    try {
+      const dbCompanyId = isValidObjectId(companyId) ? companyId : null;
+      const records = await prisma.aIAgentMemory.findMany({
+        where: {
+          scope: "CONVERSATION",
+          companyId: dbCompanyId,
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 25,
+      });
+
+      for (const rec of records) {
+        if (!rec.key?.startsWith("mascot_conv:")) continue;
+        const meta = rec.metadata as unknown as MascotConversation | undefined;
+        if (
+          meta &&
+          meta.conversationId &&
+          meta.status === "ACTIVE" &&
+          matchesScope(meta) &&
+          (meta.agentKey || "SALESMANPRO_MASCOT") === agentKey
+        ) {
+          const hydrated: MascotConversation = {
+            ...meta,
+            messages: Array.isArray(meta.messages) ? meta.messages : [],
+            activeTaskIds: Array.isArray(meta.activeTaskIds) ? meta.activeTaskIds : [],
+          };
+          persistentConversationCache.set(hydrated.conversationId, hydrated);
+          activeConversationByScope.set(scopeKey, hydrated.conversationId);
+          this.hydrateSessionFromConversation(hydrated);
+          return hydrated;
+        }
+      }
+    } catch {
+      // Fallback to creating a new conversation
+    }
+
+    // 4. Create a new active conversation
+    return this.createNewConversation({
+      companyId,
+      userId,
+      storeSlug,
+      agentKey,
+    });
+  }
+
+  /**
+   * Lists conversation threads for the given user and company scope.
+   */
+  public static async listConversations(params: {
+    companyId?: string | null;
+    userId: string;
+    agentKey?: string;
+    limit?: number;
+  }): Promise<MascotConversation[]> {
+    const companyId = params.companyId || null;
+    const userId = params.userId || "anon";
+    const limit = params.limit || 20;
+    const normalizedCompany = companyId || "platform";
+
+    const byId = new Map<string, MascotConversation>();
+
+    // Include cached conversations for this user & company
+    for (const conv of persistentConversationCache.values()) {
+      const convCompany = conv.companyId || "platform";
+      if (
+        conv.userId === userId &&
+        convCompany === normalizedCompany &&
+        conv.status !== "ARCHIVED" &&
+        (!params.agentKey || conv.agentKey === params.agentKey)
+      ) {
+        byId.set(conv.conversationId, conv);
+      }
+    }
+
+    // Load persisted conversations from DB
+    try {
+      const dbCompanyId = isValidObjectId(companyId) ? companyId : null;
+      const records = await prisma.aIAgentMemory.findMany({
+        where: {
+          scope: "CONVERSATION",
+          companyId: dbCompanyId,
+        },
+        orderBy: { updatedAt: "desc" },
+        take: limit * 2,
+      });
+
+      for (const rec of records) {
+        if (!rec.key?.startsWith("mascot_conv:")) continue;
+        const meta = rec.metadata as unknown as MascotConversation | undefined;
+        if (!meta || !meta.conversationId) continue;
+        const convCompany = meta.companyId || "platform";
+        if (
+          meta.userId === userId &&
+          convCompany === normalizedCompany &&
+          meta.status !== "ARCHIVED" &&
+          (!params.agentKey || (meta.agentKey || "SALESMANPRO_MASCOT") === params.agentKey)
+        ) {
+          const hydrated: MascotConversation = {
+            ...meta,
+            messages: Array.isArray(meta.messages) ? meta.messages : [],
+            activeTaskIds: Array.isArray(meta.activeTaskIds) ? meta.activeTaskIds : [],
+          };
+          if (!byId.has(hydrated.conversationId)) {
+            byId.set(hydrated.conversationId, hydrated);
+            persistentConversationCache.set(hydrated.conversationId, hydrated);
+          }
+        }
+      }
+    } catch {
+      // Return cached items
+    }
+
+    return Array.from(byId.values())
+      .sort(
+        (a, b) =>
+          new Date(b.lastActivityAt || b.updatedAt).getTime() -
+          new Date(a.lastActivityAt || a.updatedAt).getTime(),
+      )
+      .slice(0, limit);
+  }
+
+  /**
+   * Archives/clears a conversation and removes it from active pointer.
+   */
+  public static async archiveConversation(params: {
+    companyId?: string | null;
+    userId: string;
+    conversationId: string;
+  }): Promise<boolean> {
+    const companyId = params.companyId || null;
+    const userId = params.userId || "anon";
+    const conv = await this.getOrCreateActiveConversation({
+      companyId,
+      userId,
+      conversationId: params.conversationId,
+    });
+
+    if (!conv || conv.conversationId !== params.conversationId) {
+      return false;
+    }
+
+    conv.status = "ARCHIVED";
+    conv.updatedAt = new Date().toISOString();
+
+    const scopeKey = this.getScopeKey(companyId, userId, conv.agentKey);
+    if (activeConversationByScope.get(scopeKey) === conv.conversationId) {
+      activeConversationByScope.delete(scopeKey);
+    }
+
+    // Clear Layer A session turns
+    sessionMemoryStore.delete(this.getSessionKey(companyId || "platform", userId));
+
+    await this.persistConversationToDatabase(conv);
+    return true;
+  }
+
+  /**
+   * Appends a user or mascot message turn to the conversation, updates Layer A memory,
+   * auto-titles the thread from the first user prompt, and persists to database.
+   */
+  public static async appendTurnAndPersist(params: {
+    conversationId?: string;
+    companyId?: string | null;
+    userId: string;
+    storeSlug?: string | null;
+    agentKey?: string;
+    turn?: Partial<MemoryTurn>;
+    messageItem: MascotMessage;
+    resultData?: any;
+  }): Promise<MascotConversation> {
+    const companyId = params.companyId || null;
+    const userId = params.userId || "anon";
+    const conv = await this.getOrCreateActiveConversation({
+      companyId,
+      userId,
+      storeSlug: params.storeSlug,
+      agentKey: params.agentKey,
+      conversationId: params.conversationId,
+    });
+
+    const nowIso = new Date().toISOString();
+    const role: "user" | "mascot" = params.messageItem.sender === "user" ? "user" : "mascot";
+
+    // Also record in Layer A in-memory store for entity extraction & pronoun resolution
+    this.recordTurn({
+      companyId: companyId || "platform",
+      userId,
+      role,
+      text: params.messageItem.text,
+      intent: params.messageItem.intent || params.turn?.intent,
+      entities: params.messageItem.entities || params.turn?.entities,
+      resultData: params.resultData ?? params.turn?.resultData,
+    });
+
+    // Pull updated entity reference from Layer A session
+    const session = sessionMemoryStore.get(this.getSessionKey(companyId || "platform", userId));
+    if (session?.lastReferencedEntity) {
+      conv.referencedEntity = session.lastReferencedEntity as MascotReferencedEntity;
+    }
+
+    const enrichedMessage: MascotMessage = {
+      ...params.messageItem,
+      conversationId: conv.conversationId,
+      role,
+      createdAt: params.messageItem.createdAt || nowIso,
+    };
+
+    conv.messages.push(enrichedMessage);
+    if (conv.messages.length > 100) {
+      conv.messages = conv.messages.slice(-100);
+    }
+
+    // Auto-derive conversation title from first user message
+    if (
+      role === "user" &&
+      (!conv.title || conv.title === "New Conversation") &&
+      params.messageItem.text?.trim()
+    ) {
+      const cleanText = params.messageItem.text.trim();
+      conv.title = cleanText.length > 48 ? `${cleanText.slice(0, 48)}...` : cleanText;
+    }
+
+    const taskId =
+      params.messageItem.taskId ||
+      params.resultData?.taskId ||
+      params.resultData?.task?.id;
+    if (taskId && !conv.activeTaskIds.includes(taskId)) {
+      conv.activeTaskIds.push(taskId);
+    }
+
+    conv.updatedAt = nowIso;
+    conv.lastActivityAt = nowIso;
+
+    await this.persistConversationToDatabase(conv);
+    return conv;
+  }
+
+  /**
+   * Updates an actionCard's status inside a persisted conversation (e.g. after approval/rejection/execution)
+   * and optionally appends a follow-up mascot confirmation message.
+   */
+  public static async updateMessageActionCard(params: {
+    conversationId?: string;
+    companyId?: string | null;
+    userId: string;
+    approvalId?: string;
+    capabilityId?: string;
+    newStatus: NonNullable<MascotActionCard["status"]>;
+    replyMessage?: MascotMessage;
+  }): Promise<MascotConversation | null> {
+    try {
+      const conv = await this.getOrCreateActiveConversation({
+        companyId: params.companyId,
+        userId: params.userId,
+        conversationId: params.conversationId,
+      });
+
+      let updated = false;
+      for (let i = conv.messages.length - 1; i >= 0; i--) {
+        const msg = conv.messages[i];
+        if (!msg.actionCard) continue;
+        const matchesApproval =
+          params.approvalId && msg.actionCard.approvalId === params.approvalId;
+        const matchesCapability =
+          !params.approvalId &&
+          params.capabilityId &&
+          msg.actionCard.capabilityId === params.capabilityId;
+
+        if (matchesApproval || matchesCapability) {
+          msg.actionCard = {
+            ...msg.actionCard,
+            status: params.newStatus,
+          };
+          updated = true;
+          break;
+        }
+      }
+
+      if (params.replyMessage) {
+        conv.messages.push({
+          ...params.replyMessage,
+          conversationId: conv.conversationId,
+          role: "mascot",
+          createdAt: params.replyMessage.createdAt || new Date().toISOString(),
+        });
+        updated = true;
+      }
+
+      if (updated) {
+        conv.updatedAt = new Date().toISOString();
+        conv.lastActivityAt = conv.updatedAt;
+        await this.persistConversationToDatabase(conv);
+      }
+
+      return conv;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Builds a rolling model context window (`summary`, `recentHistory`, `lastReferencedEntity`)
+   * for LLM conversational generation.
+   */
+  public static async buildModelContextWindow(params: {
+    conversationId?: string;
+    companyId?: string | null;
+    userId: string;
+    maxTurns?: number;
+  }): Promise<{
+    summary: string;
+    recentHistory: Array<{ role: "user" | "assistant"; content: string }>;
+    lastReferencedEntity?: MascotReferencedEntity;
+  }> {
+    const maxTurns = params.maxTurns || 12;
+    const conv = await this.getOrCreateActiveConversation({
+      companyId: params.companyId,
+      userId: params.userId,
+      conversationId: params.conversationId,
+    });
+
+    const allMessages = conv.messages || [];
+    const recentSlice = allMessages.slice(-maxTurns);
+
+    // Fallback to Layer A session turns if conv.messages is empty (e.g. direct unit test calling recordTurn)
+    let recentHistory: Array<{ role: "user" | "assistant"; content: string }> =
+      recentSlice.map((m) => ({
+        role: m.sender === "user" ? "user" : "assistant",
+        content: m.text,
+      }));
+
+    if (recentHistory.length === 0) {
+      const session = sessionMemoryStore.get(
+        this.getSessionKey(params.companyId || "platform", params.userId),
+      );
+      if (session?.turns?.length) {
+        recentHistory = session.turns.slice(-maxTurns).map((t) => ({
+          role: t.role === "user" ? "user" : "assistant",
+          content: t.text,
+        }));
+      }
+    }
+
+    let summary = `Conversation "${conv.title}" (${allMessages.length} messages).`;
+    if (allMessages.length > maxTurns) {
+      const olderCount = allMessages.length - maxTurns;
+      const firstUserMsg = allMessages.find((m) => m.sender === "user")?.text || "";
+      summary += ` Earlier ${olderCount} turn(s) started with: "${firstUserMsg.slice(0, 100)}".`;
+    }
+    if (conv.referencedEntity) {
+      summary += ` Last referenced entity: ${conv.referencedEntity.type} (${conv.referencedEntity.count ?? conv.referencedEntity.ids?.length ?? 0} item(s), IDs: ${(conv.referencedEntity.ids || []).slice(0, 5).join(", ")}).`;
+    }
+
+    return {
+      summary,
+      recentHistory,
+      lastReferencedEntity: conv.referencedEntity,
+    };
   }
 }
 

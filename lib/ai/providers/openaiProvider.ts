@@ -17,6 +17,8 @@ import {
   AIPlatformError,
 } from "../types";
 
+const PROVIDER_TIMEOUT_MS = 45_000;
+
 export class CentralOpenAIProvider implements IAIProvider {
   public name = "OPENAI" as const;
 
@@ -30,7 +32,7 @@ export class CentralOpenAIProvider implements IAIProvider {
         500,
       );
     }
-    return new OpenAI({ apiKey });
+    return new OpenAI({ apiKey, timeout: PROVIDER_TIMEOUT_MS });
   }
 
   public isConfigured(): boolean {
@@ -74,15 +76,24 @@ export class CentralOpenAIProvider implements IAIProvider {
     });
 
     const targetModel = model.id || process.env.OPENAI_MODEL || "gpt-4o-mini";
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
 
     try {
-      const response = await openai.chat.completions.create({
-        model: targetModel,
-        messages,
-        temperature: input.temperature ?? 0.7,
-        max_tokens: input.maxTokens ?? 2048,
-        response_format: input.jsonSchema ? { type: "json_object" } : undefined,
-      });
+      const response = await Promise.race([
+        openai.chat.completions.create({
+          model: targetModel,
+          messages,
+          temperature: input.temperature ?? 0.7,
+          max_tokens: input.maxTokens ?? 2048,
+          response_format: input.jsonSchema ? { type: "json_object" } : undefined,
+        }),
+        new Promise<never>((_, reject) =>
+          controller.signal.addEventListener("abort", () =>
+            reject(new Error(`OpenAI request timed out after ${PROVIDER_TIMEOUT_MS}ms`)),
+          ),
+        ),
+      ]);
 
       const choice = response.choices[0];
       const rawText = choice?.message?.content ?? "";
@@ -123,6 +134,8 @@ export class CentralOpenAIProvider implements IAIProvider {
         502,
         error,
       );
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 

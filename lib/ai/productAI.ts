@@ -241,8 +241,8 @@ Return strictly a JSON object with:
     },
     context: AIExecutionContext,
   ) {
-    const product = await prisma.product.findUnique({
-      where: { id: params.productId },
+    const product = await prisma.product.findFirst({
+      where: { id: params.productId, companyId: context.companyId },
     });
 
     if (!product || product.companyId !== context.companyId) {
@@ -276,8 +276,8 @@ Return strictly a JSON object with:
           Array.isArray(product.images) ? (product.images as Prisma.InputJsonValue[]) : []
         ).filter((img): img is Prisma.InputJsonValue => img !== null);
 
-        await prisma.product.update({
-          where: { id: product.id },
+        await prisma.product.updateMany({
+          where: { id: product.id, companyId: context.companyId },
           data: {
             images: [...currentImages, newImageUrl],
           },
@@ -287,16 +287,20 @@ Return strictly a JSON object with:
       // If explicitly targeted to Listing or Both, attach to consumer-facing listing(s)
       if (targetType === "LISTING" || targetType === "BOTH") {
         const attachedListings = params.listingId
-          ? await prisma.marketplaceListings.findMany({ where: { id: params.listingId } })
-          : await prisma.marketplaceListings.findMany({ where: { productId: product.id } });
+          ? await prisma.marketplaceListings.findMany({
+              where: { id: params.listingId, companyId: context.companyId },
+            })
+          : await prisma.marketplaceListings.findMany({
+              where: { productId: product.id, companyId: context.companyId },
+            });
 
         for (const listing of attachedListings) {
           const listingImages = (
             Array.isArray(listing.images) ? (listing.images as Prisma.InputJsonValue[]) : []
           ).filter((img): img is Prisma.InputJsonValue => img !== null);
 
-          await prisma.marketplaceListings.update({
-            where: { id: listing.id },
+          await prisma.marketplaceListings.updateMany({
+            where: { id: listing.id, companyId: context.companyId },
             data: {
               images: [...listingImages, newImageUrl],
             },
@@ -328,13 +332,26 @@ Return strictly a JSON object with:
   ) {
     let resolvedProductId = params.productId;
 
-    if (!resolvedProductId && params.listingId) {
-      const listing = await prisma.marketplaceListings.findUnique({
-        where: { id: params.listingId },
-        select: { id: true, productId: true },
+    if (params.listingId) {
+      const listing = await prisma.marketplaceListings.findFirst({
+        where: { id: params.listingId, companyId: context.companyId },
+        select: { id: true, productId: true, companyId: true },
       });
-      if (listing?.productId) {
+      if (!listing) {
+        throw new AIPlatformError("INVALID_REQUEST", "Marketplace listing not found or unauthorized", 404);
+      }
+      if (!resolvedProductId && listing.productId) {
         resolvedProductId = listing.productId;
+      }
+    }
+
+    if (resolvedProductId) {
+      const ownedProduct = await prisma.product.findFirst({
+        where: { id: resolvedProductId, companyId: context.companyId },
+        select: { id: true },
+      });
+      if (!ownedProduct) {
+        throw new AIPlatformError("INVALID_REQUEST", "Product not found or unauthorized", 404);
       }
     }
 
@@ -366,28 +383,34 @@ Return strictly a JSON object with:
 
     // Apply to Product if target is PRODUCT or BOTH
     if ((targetType === "PRODUCT" || targetType === "BOTH") && resolvedProductId) {
-      updatedProduct = await prisma.product.update({
-        where: { id: resolvedProductId },
+      await prisma.product.updateMany({
+        where: { id: resolvedProductId, companyId: context.companyId },
         data: {
           ...updateData,
           updatedAt: new Date(),
         },
+      });
+      updatedProduct = await prisma.product.findFirst({
+        where: { id: resolvedProductId, companyId: context.companyId },
       });
     }
 
     // Apply to Listing if target is LISTING or BOTH
     if (targetType === "LISTING" || targetType === "BOTH") {
       if (params.listingId) {
-        updatedListing = await prisma.marketplaceListings.update({
-          where: { id: params.listingId },
+        await prisma.marketplaceListings.updateMany({
+          where: { id: params.listingId, companyId: context.companyId },
           data: {
             ...updateData,
             updatedAt: new Date(),
           },
         });
+        updatedListing = await prisma.marketplaceListings.findFirst({
+          where: { id: params.listingId, companyId: context.companyId },
+        });
       } else if (resolvedProductId) {
         await prisma.marketplaceListings.updateMany({
-          where: { productId: resolvedProductId },
+          where: { productId: resolvedProductId, companyId: context.companyId },
           data: {
             ...updateData,
             updatedAt: new Date(),

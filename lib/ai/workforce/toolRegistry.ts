@@ -1330,16 +1330,16 @@ WorkforceToolRegistry.registerTool({
   execute: async (args, context) => {
     const listing = await prisma.marketplaceListings.findUnique({
       where: { id: args.listingId },
-      select: { id: true, name: true, sellingPrice: true, images: true, category: true },
+      select: { id: true, name: true, sellingPrice: true, images: true, category: true, companyId: true },
     });
 
-    if (!listing) {
-      return { success: false, error: "Marketplace listing not found." };
+    if (!listing || (context.level === AgentWorkforceLevel.STORE && listing.companyId !== context.companyId)) {
+      return { success: false, error: "Marketplace listing not found or unauthorized." };
     }
 
     const { AIAdManager } = await import("@/lib/ads/aiAdManager");
     const result = await AIAdManager.generateCampaignFromProduct({
-      companyId: context.companyId,
+      companyId: context.companyId || listing.companyId || undefined,
       listingId: args.listingId,
       goal: "Promote listing in Ghuba Search and Category Top results",
       totalBudgetKES: args.budgetKES,
@@ -1381,8 +1381,8 @@ WorkforceToolRegistry.registerTool({
       include: { creatives: true },
     });
 
-    if (!campaign) {
-      return { success: false, error: "Campaign not found." };
+    if (!campaign || (context.level === AgentWorkforceLevel.STORE && campaign.companyId !== context.companyId)) {
+      return { success: false, error: "Campaign not found or unauthorized." };
     }
 
     const metrics = (campaign.metrics as any) || {};
@@ -1569,7 +1569,16 @@ WorkforceToolRegistry.registerTool({
   parameters: {
     connectionId: "string",
   },
-  execute: async (args) => {
+  execute: async (args, context) => {
+    const connection = await prisma.marketingConnection.findUnique({
+      where: { id: args.connectionId },
+      select: { id: true, companyId: true },
+    });
+
+    if (!connection || (context.level === AgentWorkforceLevel.STORE && connection.companyId !== context.companyId)) {
+      return { success: false, error: "Marketing connection not found or unauthorized." };
+    }
+
     const { MarketingIntelligenceService } = await import("@/lib/marketing/marketingIntelligenceService");
     const result = await MarketingIntelligenceService.syncConnection(args.connectionId);
 
@@ -2057,6 +2066,7 @@ WorkforceToolRegistry.registerTool({
     // Query Property model
     const properties = await prisma.property.findMany({
       where: {
+        ...(context.companyId ? { companyId: context.companyId } : {}),
         status: "AVAILABLE",
         ...(propertyType ? { type: propertyType } : {}),
         ...(minBedrooms ? { bedrooms: { gte: minBedrooms } } : {}),

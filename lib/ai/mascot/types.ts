@@ -141,16 +141,50 @@ export interface MascotSettings {
   approvalOverrides: Record<string, boolean>; // capabilityId -> requiresApproval override
 }
 
+export interface MascotReferencedEntity {
+  type: "orders" | "products" | "customers" | "tasks" | "campaign" | "financial_report" | string;
+  ids: string[];
+  count?: number;
+  label?: string;
+  module?: string;
+  details?: any;
+  timestamp: number;
+}
+
 export interface MascotMessage {
   id: string;
+  conversationId?: string;
   sender: "user" | "mascot" | "system";
+  role?: "user" | "mascot" | "system";
   text: string;
   timestamp: string;
+  createdAt?: string;
+  intent?: string;
+  entities?: Record<string, any>;
   state?: MascotState;
   suggestedActions?: string[];
   deepLinks?: Array<{ label: string; href: string; icon?: string }>;
   actionCard?: MascotActionCard;
+  taskId?: string;
   creditCost?: number;
+  creditsConsumed?: number;
+  creditTransactionId?: string;
+}
+
+export interface MascotConversation {
+  conversationId: string;
+  userId: string;
+  companyId: string | null;
+  storeSlug: string | null;
+  agentKey: string;
+  title: string;
+  status: "ACTIVE" | "ARCHIVED";
+  createdAt: string;
+  updatedAt: string;
+  lastActivityAt: string;
+  referencedEntity?: MascotReferencedEntity;
+  activeTaskIds: string[];
+  messages: MascotMessage[];
 }
 
 export interface MascotActionCard {

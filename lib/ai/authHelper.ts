@@ -52,21 +52,31 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
     const requestedCompanyId = url.searchParams.get("companyId") || req.headers.get("x-company-id");
 
     if (requestedCompanyId && requestedCompanyId !== targetCompanyId) {
-      // Verify user owns or belongs to requested company.
+      // Verify user owns or is staff/agent of requested company.
       // ONLY SUPER_ADMIN is allowed to switch to an unowned/unaffiliated company.
-      const company = await prisma.company.findFirst({
-        where: {
-          id: requestedCompanyId,
-          deletedAt: null,
-          OR: [
-            { userId: user.id },
-            { id: user.companyId || "" },
-          ],
-        },
-        select: { id: true, name: true },
-      });
+      const [company, staffMember, salesAgent] = await Promise.all([
+        prisma.company.findFirst({
+          where: {
+            id: requestedCompanyId,
+            deletedAt: null,
+            OR: [
+              { userId: user.id },
+              { id: user.companyId || "" },
+            ],
+          },
+          select: { id: true, name: true },
+        }),
+        prisma.staffProfile.findFirst({
+          where: { userId: user.id, companyId: requestedCompanyId, status: "ACTIVE" },
+          select: { companyId: true },
+        }).catch(() => null),
+        prisma.salesAgent.findFirst({
+          where: { userId: user.id, companyId: requestedCompanyId },
+          select: { companyId: true },
+        }).catch(() => null),
+      ]);
 
-      if (company) {
+      if (company || staffMember?.companyId || salesAgent?.companyId) {
         targetCompanyId = requestedCompanyId;
       } else if (user.role === "SUPER_ADMIN") {
         targetCompanyId = requestedCompanyId;
@@ -81,14 +91,28 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
   }
 
   if (!targetCompanyId) {
-    // Attempt to find any active company owned by user
-    const ownedCompany = await prisma.company.findFirst({
-      where: { userId: user.id, deletedAt: null },
-      select: { id: true, name: true },
-    });
+    // Attempt to find any active company owned by user, or where user is active staff / sales agent
+    const [ownedCompany, staffProfile, salesAgent] = await Promise.all([
+      prisma.company.findFirst({
+        where: { userId: user.id, deletedAt: null },
+        select: { id: true, name: true },
+      }),
+      prisma.staffProfile.findFirst({
+        where: { userId: user.id, status: "ACTIVE" },
+        select: { companyId: true },
+      }).catch(() => null),
+      prisma.salesAgent.findFirst({
+        where: { userId: user.id },
+        select: { companyId: true },
+      }).catch(() => null),
+    ]);
 
     if (ownedCompany) {
       targetCompanyId = ownedCompany.id;
+    } else if (staffProfile?.companyId) {
+      targetCompanyId = staffProfile.companyId;
+    } else if (salesAgent?.companyId) {
+      targetCompanyId = salesAgent.companyId;
     } else {
       // Check if user has zero active stores - allow free first store onboarding
       const ownedCount = await prisma.company.count({

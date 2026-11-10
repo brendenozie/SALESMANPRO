@@ -52,11 +52,12 @@ export function createWorkforceWorker() {
         return await reconcilePendingPayments();
       }
 
-      const { input, context } = job.data;
+      const { input, context, existingTaskId, taskId } = job.data;
+      const resolvedExistingTaskId = existingTaskId || taskId || context.taskId;
       console.log(`[WORKFORCE_JOB_START] Job ${job.id} - Agent: ${input.agentKey} - Level: ${context.level}`);
 
       try {
-        const result = await orchestrator.execute(input, context);
+        const result = await orchestrator.execute(input, context, resolvedExistingTaskId);
         console.log(`[WORKFORCE_JOB_COMPLETE] Job ${job.id} - Status: ${result.status} - Cost: ${result.creditsUsed} credits`);
         return result;
       } catch (error: any) {

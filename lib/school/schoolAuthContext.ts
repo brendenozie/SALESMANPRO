@@ -99,7 +99,7 @@ export async function resolveSchoolActorContext(
     headerStudentCode = headerStudentCode || h.get("x-student-code") || undefined;
     headerParentId = headerParentId || h.get("x-parent-id") || undefined;
     headerParentCode = headerParentCode || h.get("x-parent-code") || undefined;
-    headerUserId = headerUserId || h.get("x-user-id") || undefined;
+    headerUserId = headerUserId || h.get("x-user-id") || h.get("x-actor-user-id") || undefined;
   }
 
   // 2. Try NextAuth Session
@@ -119,13 +119,13 @@ export async function resolveSchoolActorContext(
   if (targetCompanyId && /^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
     company = await prisma.company.findUnique({
       where: { id: targetCompanyId },
-      select: { id: true, slug: true, name: true },
+      select: { id: true, slug: true, name: true, userId: true },
     });
   }
   if (!company && targetSlug) {
     company = await prisma.company.findUnique({
       where: { slug: targetSlug },
-      select: { id: true, slug: true, name: true },
+      select: { id: true, slug: true, name: true, userId: true },
     });
   }
 
@@ -141,8 +141,16 @@ export async function resolveSchoolActorContext(
   if (
     headerStudentId ||
     (headerAdmissionNo && headerStudentCode) ||
-    (headerRoleHint === "STUDENT" && !headerUserId)
+    (headerRoleHint === "STUDENT" && !sessionUser)
   ) {
+    if (!sessionUser && !headerStudentCode?.trim()) {
+      throw new AIPlatformError(
+        "UNAUTHORIZED_STUDENT",
+        "Valid student login code is required for portal authentication.",
+        401,
+      );
+    }
+
     const student = await prisma.student.findFirst({
       where: {
         companyId: company.id,
@@ -171,7 +179,11 @@ export async function resolveSchoolActorContext(
       );
     }
 
-    if (headerStudentCode && student.loginCode && student.loginCode !== headerStudentCode) {
+    if (!sessionUser) {
+      if (!student.loginCode || student.loginCode !== headerStudentCode?.trim()) {
+        throw new AIPlatformError("UNAUTHORIZED_STUDENT", "Invalid student login code.", 403);
+      }
+    } else if (headerStudentCode && student.loginCode && student.loginCode !== headerStudentCode.trim()) {
       throw new AIPlatformError("UNAUTHORIZED_STUDENT", "Invalid student login code.", 403);
     }
 
@@ -196,7 +208,15 @@ export async function resolveSchoolActorContext(
   }
 
   // 4. Check Parent Portal Authentication (Parent ID or Login Code)
-  if (headerParentId || headerParentCode || (headerRoleHint === "PARENT" && !headerUserId)) {
+  if (headerParentId || headerParentCode || (headerRoleHint === "PARENT" && !sessionUser)) {
+    if (!sessionUser && !headerParentCode?.trim()) {
+      throw new AIPlatformError(
+        "UNAUTHORIZED_PARENT",
+        "Valid parent login code is required for portal authentication.",
+        401,
+      );
+    }
+
     const parent = await prisma.parent.findFirst({
       where: {
         companyId: company.id,
@@ -222,7 +242,11 @@ export async function resolveSchoolActorContext(
       );
     }
 
-    if (headerParentCode && parent.loginCode && parent.loginCode !== headerParentCode) {
+    if (!sessionUser) {
+      if (!parent.loginCode || parent.loginCode !== headerParentCode?.trim()) {
+        throw new AIPlatformError("UNAUTHORIZED_PARENT", "Invalid parent login code.", 403);
+      }
+    } else if (headerParentCode && parent.loginCode && parent.loginCode !== headerParentCode.trim()) {
       throw new AIPlatformError("UNAUTHORIZED_PARENT", "Invalid parent login code.", 403);
     }
 
@@ -246,6 +270,14 @@ export async function resolveSchoolActorContext(
 
   // 5. Check Educator Portal Authentication (Educator ID or Login Code)
   if (headerEducatorId || headerEducatorCode) {
+    if (!sessionUser && !headerEducatorCode?.trim()) {
+      throw new AIPlatformError(
+        "UNAUTHORIZED_EDUCATOR",
+        "Valid educator login code is required for portal authentication.",
+        401,
+      );
+    }
+
     const educator = await prisma.educator.findFirst({
       where: {
         companyId: company.id,
@@ -272,6 +304,14 @@ export async function resolveSchoolActorContext(
         "Educator credentials could not be verified for this school.",
         403,
       );
+    }
+
+    if (!sessionUser) {
+      if (!educator.loginCode || educator.loginCode !== headerEducatorCode?.trim()) {
+        throw new AIPlatformError("UNAUTHORIZED_EDUCATOR", "Invalid educator login code.", 403);
+      }
+    } else if (headerEducatorCode && educator.loginCode && educator.loginCode !== headerEducatorCode.trim()) {
+      throw new AIPlatformError("UNAUTHORIZED_EDUCATOR", "Invalid educator login code.", 403);
     }
 
     const courseIds = Array.from(
@@ -309,9 +349,9 @@ export async function resolveSchoolActorContext(
     };
   }
 
-  // 6. Resolve from NextAuth Session User or explicit userId
-  const effectiveUserId = sessionUser?.id || headerUserId;
-  if (!effectiveUserId) {
+  // 6. Resolve strictly from verified NextAuth Session User
+  // Do NOT trust input.userId, x-user-id, or x-actor-user-id unless backed by a matching NextAuth sessionUser (or SUPER_ADMIN)
+  if (!sessionUser?.id && !sessionUser?.email) {
     throw new AIPlatformError(
       "UNAUTHENTICATED",
       "Authentication is required to access School AI services.",
@@ -319,17 +359,37 @@ export async function resolveSchoolActorContext(
     );
   }
 
+  if (
+    headerUserId &&
+    sessionUser?.id &&
+    headerUserId !== sessionUser.id &&
+    sessionUser?.role !== "SUPER_ADMIN"
+  ) {
+    throw new AIPlatformError(
+      "FORBIDDEN_ACTOR_OVERRIDE",
+      "Cannot impersonate another user ID without Super Admin privileges.",
+      403,
+    );
+  }
+
+  const effectiveUserId =
+    sessionUser?.role === "SUPER_ADMIN" && headerUserId
+      ? headerUserId
+      : sessionUser?.id;
+
   // Verify user belongs to this tenant (or is SUPER_ADMIN)
   const dbUser = await prisma.user.findUnique({
-    where: { id: effectiveUserId },
+    where: effectiveUserId ? { id: effectiveUserId } : { email: sessionUser.email },
     include: {
       Educator: {
+        where: { companyId: company.id },
         include: {
           CourseEducatorAssignment: { select: { courseId: true, classRoomId: true } },
           academicLevelAssignments: { select: { academicLevelId: true, classRoomId: true } },
         },
       },
       Student: {
+        where: { companyId: company.id },
         include: {
           StudentAcademicLevel: {
             select: { academicLevelId: true, classRoomId: true },
@@ -338,11 +398,14 @@ export async function resolveSchoolActorContext(
         },
       },
       Parent: {
+        where: { companyId: company.id },
         include: {
           children: { select: { id: true } },
         },
       },
-      HeadTeacher: true,
+      HeadTeacher: {
+        where: { companyId: company.id },
+      },
       staffProfile: true,
       userRoles: {
         include: { role: true },
@@ -354,8 +417,30 @@ export async function resolveSchoolActorContext(
     throw new AIPlatformError("USER_NOT_FOUND", "Authenticated user record not found.", 401);
   }
 
+  const educatorRecord = dbUser.Educator?.[0];
+  const studentRecord = dbUser.Student?.[0];
+  const parentRecord = dbUser.Parent?.[0];
+  const headTeacherRecord = dbUser.HeadTeacher?.[0];
+  const activeStaffForCompany =
+    dbUser.staffProfile &&
+    dbUser.staffProfile.companyId === company.id &&
+    dbUser.staffProfile.status === "ACTIVE"
+      ? dbUser.staffProfile
+      : null;
+
   const isSuperAdmin = dbUser.role === "SUPER_ADMIN" || sessionUser?.role === "SUPER_ADMIN";
-  if (!isSuperAdmin && dbUser.companyId && dbUser.companyId !== company.id) {
+  const isCompanyOwner = company.userId === dbUser.id;
+  const hasSchoolAffiliation =
+    isSuperAdmin ||
+    isCompanyOwner ||
+    dbUser.companyId === company.id ||
+    Boolean(educatorRecord) ||
+    Boolean(studentRecord) ||
+    Boolean(parentRecord) ||
+    Boolean(headTeacherRecord) ||
+    Boolean(activeStaffForCompany);
+
+  if (!hasSchoolAffiliation) {
     throw new AIPlatformError(
       "CROSS_TENANT_FORBIDDEN",
       "Access denied: You do not belong to this school tenant.",
@@ -363,23 +448,39 @@ export async function resolveSchoolActorContext(
     );
   }
 
-  const educatorRecord = dbUser.Educator?.[0];
-  const studentRecord = dbUser.Student?.[0];
-  const parentRecord = dbUser.Parent?.[0];
-  const headTeacherRecord = dbUser.HeadTeacher?.[0];
+  const isVerifiedAdminOrStaff =
+    isSuperAdmin ||
+    isCompanyOwner ||
+    dbUser.role === "ADMIN" ||
+    Boolean(headTeacherRecord) ||
+    Boolean(activeStaffForCompany);
 
-  // Determine exact school role
+  // Determine exact school role:
+  // Evaluate studentRecord -> STUDENT and parentRecord -> PARENT BEFORE headerRoleHint
+  // so headerRoleHint can NEVER escalate a student or parent to SCHOOL_ADMIN, TEACHER, or FINANCE.
   let resolvedRole: SchoolActorRole = "SCHOOL_ADMIN";
-  if (
+  if (studentRecord && !isVerifiedAdminOrStaff && !educatorRecord) {
+    resolvedRole = "STUDENT";
+  } else if (parentRecord && !isVerifiedAdminOrStaff && !educatorRecord) {
+    resolvedRole = "PARENT";
+  } else if (dbUser.role === "STUDENT" && !isVerifiedAdminOrStaff) {
+    resolvedRole = "STUDENT";
+  } else if (dbUser.role === "PARENT" && !isVerifiedAdminOrStaff) {
+    resolvedRole = "PARENT";
+  } else if (
     headerRoleHint &&
+    (isVerifiedAdminOrStaff || Boolean(educatorRecord)) &&
     ["SCHOOL_ADMIN", "TEACHER", "FINANCE", "STUDENT", "PARENT", "STAFF"].includes(headerRoleHint)
   ) {
-    resolvedRole = headerRoleHint;
-  } else if (studentRecord && dbUser.role === "STUDENT") {
-    resolvedRole = "STUDENT";
-  } else if (parentRecord && !educatorRecord && dbUser.role !== "ADMIN") {
-    resolvedRole = "PARENT";
-  } else if (educatorRecord && dbUser.role !== "ADMIN" && !headTeacherRecord) {
+    if (
+      (headerRoleHint === "SCHOOL_ADMIN" || headerRoleHint === "FINANCE" || headerRoleHint === "STAFF") &&
+      !isVerifiedAdminOrStaff
+    ) {
+      resolvedRole = "TEACHER";
+    } else {
+      resolvedRole = headerRoleHint;
+    }
+  } else if (educatorRecord && !isVerifiedAdminOrStaff) {
     resolvedRole = "TEACHER";
   } else if (
     dbUser.userRoles?.some(
