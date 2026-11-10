@@ -14,6 +14,7 @@ import { paystackAdapter } from './paystackAdapter';
 import { stripeAdapter } from './stripeAdapter';
 import { s3Adapter } from './s3Adapter';
 import { smtpAdapter } from './smtpAdapter';
+import { textsmsAdapter } from './textsmsAdapter';
 import { ProviderValidationResult } from '../types';
 
 export class AdapterRegistry {
@@ -30,6 +31,7 @@ export class AdapterRegistry {
     this.register(stripeAdapter);
     this.register(s3Adapter);
     this.register(smtpAdapter);
+    this.register(textsmsAdapter);
   }
 
   public static getInstance(): AdapterRegistry {

@@ -707,14 +707,17 @@
       "verificationPrerequisites": "Registered Sender ID with Communications Authority of Kenya (CAK)",
       "requiredScopes": ["SMS Broadcast", "SMS Status Callback"],
       "redirectUris": [],
-      "webhookUrls": [],
+      "webhookUrls": [
+        "/api/webhooks/sms"
+      ],
       "sandboxSeparate": true,
       "billingRequired": true,
       "domainVerificationRequired": false,
       "localConfigured": true,
-      "status": "VERIFICATION_REQUIRED",
+      "status": "CONFIGURED",
       "codeReferences": [
-        "lib/sms/index.ts"
+        "lib/outreach/smsService.ts",
+        "app/api/webhooks/sms/route.ts"
       ],
       "dependencies": [],
       "verificationProcedure": "Query balance endpoint at {SMS_BASE_URL} with apikey and partnerID"
