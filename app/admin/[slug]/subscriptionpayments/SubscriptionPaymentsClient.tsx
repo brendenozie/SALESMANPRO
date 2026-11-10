@@ -90,6 +90,38 @@ const handleReject = async (subId: string) => {
   }
 };
 
+const handleSendWhatsAppReminder = async (subId: string) => {
+  const toastId = toast.loading("Sending WhatsApp renewal reminder...");
+  try {
+    const res = await fetch(`/api/admin/subscriptions-payments/${subId}/whatsapp-reminder`, {
+      method: "POST",
+    });
+    const result = await res.json();
+    if (!res.ok || !result.success) {
+      throw new Error(result.error || "Failed to send reminder");
+    }
+    toast.success(result.message || "WhatsApp reminder sent!", { id: toastId });
+  } catch (err: any) {
+    toast.error(err.message, { id: toastId });
+  }
+};
+
+const handleTriggerAllReminders = async () => {
+  const toastId = toast.loading("Scanning subscriptions expiring in next 3 days...");
+  try {
+    const res = await fetch(`/api/cron/subscriptions/reminders?days=3`, {
+      method: "POST",
+    });
+    const result = await res.json();
+    if (!res.ok || !result.success) {
+      throw new Error(result.error || "Failed to scan reminders");
+    }
+    toast.success(result.message || "Scanned & dispatched reminders", { id: toastId });
+  } catch (err: any) {
+    toast.error(err.message, { id: toastId });
+  }
+};
+
 
 
   return (
@@ -156,6 +188,14 @@ const handleReject = async (subId: string) => {
           <span className="text-slate-300">→</span>
           <input type="date" className="bg-transparent text-sm font-semibold outline-none" onChange={e => setEndDate(e.target.value)} />
         </div>
+
+        <button
+          onClick={handleTriggerAllReminders}
+          className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-2xl text-xs font-bold flex items-center gap-1.5 shadow-sm transition ml-auto"
+          title="Scan & Send WhatsApp reminders to all subscriptions expiring in next 3 days"
+        >
+          <span>🔔 Remind All Due (3 Days)</span>
+        </button>
       </div>
 
       {/* --- Table --- */}
@@ -213,11 +253,20 @@ const handleReject = async (subId: string) => {
                       </button>
                     </div>
                   ) : (
-                    <span className={`text-xs font-bold px-6 ${
-                      sub.status === 'ACTIVE' ? 'text-emerald-500' : 'text-slate-300'
-                    }`}>
-                      {sub.status === 'ACTIVE' ? 'Verified' : 'Processed'}
-                    </span>
+                    <div className="flex items-center justify-end gap-2">
+                      <button
+                        onClick={() => handleSendWhatsAppReminder(sub.id)}
+                        className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 rounded-xl text-xs font-bold transition flex items-center gap-1 shadow-sm"
+                        title="Send WhatsApp Renewal Notice"
+                      >
+                        <span>💬 WhatsApp</span>
+                      </button>
+                      <span className={`text-xs font-bold px-2 ${
+                        sub.status === 'ACTIVE' ? 'text-emerald-500' : 'text-slate-300'
+                      }`}>
+                        {sub.status === 'ACTIVE' ? 'Active' : 'Processed'}
+                      </span>
+                    </div>
                   )}
                 </td>
               </tr>

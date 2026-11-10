@@ -5,7 +5,8 @@ import {
   BuildingOfficeIcon, UserGroupIcon, 
   CreditCardIcon, XMarkIcon, CalendarDaysIcon,
   ClockIcon, MagnifyingGlassIcon, DocumentDuplicateIcon,
-  SparklesIcon, ArrowTopRightOnSquareIcon
+  SparklesIcon, ArrowTopRightOnSquareIcon,
+  BoltIcon
 } from '@heroicons/react/24/outline';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -134,6 +135,25 @@ export default function CompaniesClient({ initialCompanies }: { initialCompanies
     });
   };
 
+  const handleImpersonate = async (company: any) => {
+    const toastId = toast.loading(`Starting impersonation for ${company.name}...`);
+    try {
+      const res = await fetch('/api/admin/impersonate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companyId: company.id }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || 'Failed to start impersonation');
+      }
+      toast.success(`Switching to ${company.name}...`, { id: toastId });
+      window.location.href = result.redirectUrl || `/admin/${company.slug}/dashboard`;
+    } catch (err: any) {
+      toast.error(err.message, { id: toastId });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] p-6 md:p-10">
       <Toaster position="top-right" />
@@ -239,12 +259,20 @@ export default function CompaniesClient({ initialCompanies }: { initialCompanies
                 </td>
                 <td className="px-8 py-6 text-right">
                   <div className="flex items-center justify-end gap-2">
+                    <button
+                      onClick={() => handleImpersonate(company)}
+                      className="px-3 py-2 text-amber-700 bg-amber-50 border border-amber-200 rounded-xl hover:bg-amber-100 hover:scale-[1.02] active:scale-[0.98] transition shadow-sm font-black text-xs inline-flex items-center gap-1.5"
+                      title="Login As Store Admin (Impersonate)"
+                    >
+                      <BoltIcon className="w-3.5 h-3.5 text-amber-500 stroke-[2.5]" />
+                      <span>Impersonate</span>
+                    </button>
                     <a 
                       href={`/admin/${company.slug}/dashboard`}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="p-2 text-slate-400 bg-white border border-slate-200 rounded-xl hover:text-indigo-600 hover:border-indigo-200 hover:bg-indigo-50 transition shadow-sm"
-                      title="Open Store Dashboard"
+                      title="Open Store Dashboard in New Tab"
                     >
                       <ArrowTopRightOnSquareIcon className="w-5 h-5" />
                     </a>

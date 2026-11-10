@@ -7,6 +7,7 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { canAccessCompanyAdmin } from "@/lib/auth/authorization";
 import prisma from "@/server/db/prismadb";
+import ImpersonationBanner from "@/components/admin/ImpersonationBanner";
 
 export const dynamic = "force-dynamic";
 
@@ -124,6 +125,7 @@ export default async function AdminStoreLayout({ params, children }: Props) {
       userRole={userRole}
       userId={user.id}
     >
+      <ImpersonationBanner />
       <AdminLayout params={Promise.resolve({ slug })}>{children}</AdminLayout>
     </StoreContextProvider>
   );

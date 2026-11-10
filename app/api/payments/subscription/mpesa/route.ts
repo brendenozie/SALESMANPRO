@@ -111,7 +111,7 @@ export async function POST(req: Request) {
     const mpesaConfig = config.mpesa || (config.credentials as any);
     const callbackUrl =
       mpesaConfig.callbackUrl ||
-      `${process.env.NEXT_PUBLIC_BASE_URL || "https://salesmanpro.store"}/api/mpesa/callback`;
+      `${process.env.NEXT_PUBLIC_BASE_URL || "https://salesmanpro.store"}/api/subscriptions/mpesa/callback`;
 
     // 6. Send Safaricom STK Push
     const accountRef = launchPkg
