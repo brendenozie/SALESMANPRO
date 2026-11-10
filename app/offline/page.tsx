@@ -88,6 +88,22 @@ export default function OfflineFallbackPage() {
       "";
     setCachedTenantSlug(storedSlug);
 
+    // If no slug cached, attempt to discover the user's active store
+    if (!storedSlug) {
+      fetch("/api/stores")
+        .then((res) => res.json())
+        .then((data) => {
+          if (data && Array.isArray(data.data) && data.data.length > 0) {
+            const firstSlug = data.data[0].slug;
+            if (firstSlug) {
+              setCachedTenantSlug(firstSlug);
+              localStorage.setItem("salesmanpro_last_store_slug", firstSlug);
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
     // Query pending operations from IndexedDB
     try {
       const req = indexedDB.open("SalesmanPro_POS_Offline", 1);
@@ -142,6 +158,9 @@ export default function OfflineFallbackPage() {
       const subPath = basePath.replace("/admin/", "");
       return `/admin/${cachedTenantSlug}/${subPath}`;
     }
+    if (!cachedTenantSlug && basePath.startsWith("/admin/")) {
+      return `/stores`; // Direct user to store selector if no slug is cached
+    }
     return basePath;
   };
 
@@ -167,7 +186,14 @@ export default function OfflineFallbackPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            <Link
+              href="/stores"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 active:scale-95 text-slate-950 text-xs font-bold transition-all shadow-md shadow-amber-500/20"
+            >
+              <BuildingStorefrontIcon className="w-4 h-4 stroke-[2.5]" />
+              <span>Go to Stores Hub</span>
+            </Link>
             <button
               onClick={handleRetry}
               disabled={isChecking}
@@ -223,9 +249,26 @@ export default function OfflineFallbackPage() {
 
         {/* Workspace Quick Launch Cards */}
         <div className="mb-6">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400 mb-4">
-            Available Offline Workspaces
-          </h2>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-400">
+              Available Offline Workspaces
+            </h2>
+            {cachedTenantSlug ? (
+              <div className="text-xs font-semibold text-slate-400 flex items-center gap-1.5">
+                <span>Active Terminal Store:</span>
+                <span className="text-amber-400 font-mono font-bold bg-amber-500/10 px-2.5 py-0.5 rounded-full border border-amber-500/20">
+                  {cachedTenantSlug}
+                </span>
+                <Link href="/stores" className="text-indigo-400 hover:underline ml-1">
+                  (Switch Store)
+                </Link>
+              </div>
+            ) : (
+              <Link href="/stores" className="text-xs font-bold text-amber-400 hover:underline">
+                No store cached: Open Stores Hub to Select Store →
+              </Link>
+            )}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {QUICK_LINKS.map((link) => {
               const Icon = link.icon;
