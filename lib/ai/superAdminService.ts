@@ -325,7 +325,7 @@ class SuperAdminAIService {
    */
   async getActionPolicies() {
     const dbConfigs = await prisma.platformAIServiceConfig.findMany();
-    const configMap = new Map(dbConfigs.map((c) => [c.serviceKey, c]));
+    const configMap = new Map<string, any>(dbConfigs.map((c: any) => [c.serviceKey, c]));
 
     const actions = ActionRegistry.listAllActions();
     return actions.map((a) => {
@@ -527,7 +527,9 @@ class SuperAdminAIService {
     const totalCreditsPurchased = creditTransactions._sum.amount || 0;
     const totalProviderCostUsd = totalUsage._sum.estimatedCost || 0;
     const failureRate = totalJobs > 0 ? (failedJobs / totalJobs) * 100 : 0;
-    const deterministicCalls = (arguments as any) ? (await prisma.aIUsage.count({ where: { createdAt: { gte: since }, model: "salesmanpro-deterministic-v1" } }).catch(() => 0)) : 0;
+    const deterministicCalls = await prisma.aIUsage
+      .count({ where: { createdAt: { gte: since }, model: "salesmanpro-deterministic-v1" } })
+      .catch(() => 0);
     const deterministicRate = totalCalls > 0 ? Number(((deterministicCalls / totalCalls) * 100).toFixed(1)) : 0;
 
     // Estimate empirical cost savings vs baseline (e.g. GPT-4o for all calls)
@@ -774,25 +776,26 @@ class SuperAdminAIService {
     ];
 
     for (const m of standardModels) {
+      const modelDef = m as any;
       await prisma.platformAIModel.upsert({
-        where: { modelId: m.modelId },
+        where: { modelId: modelDef.modelId },
         create: {
-          modelId: m.modelId,
-          provider: m.provider,
-          displayName: m.displayName,
-          capability: m.capability,
-          contextWindow: m.contextWindow,
-          maxTokens: m.maxTokens,
-          supportsVision: m.supportsVision ?? false,
-          isDefault: m.isDefault ?? false,
-          inputCreditCost: m.inputCreditCost ?? 1,
-          outputCreditCost: m.outputCreditCost ?? 2,
+          modelId: modelDef.modelId,
+          provider: modelDef.provider,
+          displayName: modelDef.displayName,
+          capability: modelDef.capability,
+          contextWindow: modelDef.contextWindow,
+          maxTokens: modelDef.maxTokens,
+          supportsVision: modelDef.supportsVision ?? false,
+          isDefault: modelDef.isDefault ?? false,
+          inputCreditCost: modelDef.inputCreditCost ?? 1,
+          outputCreditCost: modelDef.outputCreditCost ?? 2,
           enabled: true,
         },
         update: {
-          displayName: m.displayName,
-          provider: m.provider,
-          capability: m.capability,
+          displayName: modelDef.displayName,
+          provider: modelDef.provider,
+          capability: modelDef.capability,
         },
       });
     }
