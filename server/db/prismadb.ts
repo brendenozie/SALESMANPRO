@@ -31,6 +31,7 @@ export type OfflinePrismaClient = PrismaClient & {
   cloudAssetAuditLog: any;
   cloudStoragePolicy: any;
   lead: any;
+  aIPackage: any;
   outreachCampaign: any;
   outreachMessageLog: any;
   smsConfiguration: any;

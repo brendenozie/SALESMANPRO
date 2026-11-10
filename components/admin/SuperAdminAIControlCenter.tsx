@@ -19,6 +19,10 @@ import {
   LockClosedIcon,
   ShareIcon,
   GlobeAltIcon,
+  BanknotesIcon,
+  PlusIcon,
+  PencilSquareIcon,
+  TrashIcon,
 } from "@heroicons/react/24/outline";
 
 interface Provider {
@@ -109,12 +113,27 @@ interface GlobalRoutingPolicyState {
 }
 
 export default function SuperAdminAIControlCenter() {
-  const [activeTab, setActiveTab] = useState<"overview" | "providers" | "models" | "routing" | "logs" | "social">("overview");
+  const [activeTab, setActiveTab] = useState<"overview" | "providers" | "models" | "routing" | "packages" | "logs" | "social">("overview");
   const [loading, setLoading] = useState(true);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [models, setModels] = useState<Model[]>([]);
   const [configs, setConfigs] = useState<ServiceConfig[]>([]);
   const [actionPolicies, setActionPolicies] = useState<ActionPolicy[]>([]);
+  const [packages, setPackages] = useState<any[]>([]);
+  const [editingPackage, setEditingPackage] = useState<any | null>(null);
+  const [isCreatingPackage, setIsCreatingPackage] = useState(false);
+  const [savingPackage, setSavingPackage] = useState(false);
+  const [packageForm, setPackageForm] = useState({
+    name: "",
+    credits: 1000,
+    price: 10,
+    currency: "USD",
+    description: "",
+    badge: "",
+    isPopular: false,
+    isActive: true,
+    featuresText: "",
+  });
   const [selectedDomain, setSelectedDomain] = useState<string>("ALL");
   const [savingActionId, setSavingActionId] = useState<string | null>(null);
   const [saveSuccessActionId, setSaveSuccessActionId] = useState<string | null>(null);
@@ -148,24 +167,27 @@ export default function SuperAdminAIControlCenter() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [pRes, mRes, cRes, aRes, sRes] = await Promise.all([
+      const [pRes, mRes, cRes, aRes, sRes, pkgRes] = await Promise.all([
         fetch("/api/super-admin/ai/providers"),
         fetch("/api/super-admin/ai/models"),
         fetch("/api/super-admin/ai/config"),
         fetch("/api/super-admin/ai/analytics?days=30"),
         fetch("/api/super-admin/social/config").catch(() => null),
+        fetch("/api/super-admin/ai/packages").catch(() => null),
       ]);
 
-      const [pData, mData, cData, aData, sData] = await Promise.all([
+      const [pData, mData, cData, aData, sData, pkgData] = await Promise.all([
         pRes.json(),
         mRes.json(),
         cRes.json(),
         aRes.json(),
         sRes ? sRes.json().catch(() => ({})) : Promise.resolve({}),
+        pkgRes ? pkgRes.json().catch(() => ({})) : Promise.resolve({}),
       ]);
 
       if (pData.success) setProviders(pData.providers || []);
       if (mData.success) setModels(mData.models || []);
+      if (pkgData?.success) setPackages(pkgData.packages || []);
       if (cData.success) {
         setConfigs(cData.configs || []);
         setActionPolicies(cData.actionPolicies || []);
@@ -216,6 +238,123 @@ export default function SuperAdminAIControlCenter() {
       console.error("Failed to save action policy", err);
     } finally {
       setSavingActionId(null);
+    }
+  };
+
+  const handleOpenCreatePackage = () => {
+    setEditingPackage(null);
+    setPackageForm({
+      name: "",
+      credits: 5000,
+      price: 25,
+      currency: "USD",
+      description: "",
+      badge: "",
+      isPopular: false,
+      isActive: true,
+      featuresText: "AI Content Generation\nWhatsApp Automation\nFull CRM Access",
+    });
+    setIsCreatingPackage(true);
+  };
+
+  const handleOpenEditPackage = (pkg: any) => {
+    setEditingPackage(pkg);
+    setPackageForm({
+      name: pkg.name,
+      credits: pkg.credits,
+      price: pkg.price,
+      currency: pkg.currency || "USD",
+      description: pkg.description || "",
+      badge: pkg.badge || "",
+      isPopular: Boolean(pkg.isPopular),
+      isActive: Boolean(pkg.isActive),
+      featuresText: Array.isArray(pkg.features) ? pkg.features.join("\n") : "",
+    });
+    setIsCreatingPackage(true);
+  };
+
+  const handleSavePackage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPackage(true);
+    try {
+      const features = packageForm.featuresText
+        .split("\n")
+        .map((f) => f.trim())
+        .filter(Boolean);
+
+      const payload = {
+        id: editingPackage?.id,
+        name: packageForm.name,
+        credits: Number(packageForm.credits),
+        price: Number(packageForm.price),
+        currency: packageForm.currency,
+        description: packageForm.description,
+        badge: packageForm.badge,
+        isPopular: packageForm.isPopular,
+        isActive: packageForm.isActive,
+        features,
+      };
+
+      const res = await fetch("/api/super-admin/ai/packages", {
+        method: editingPackage ? "PUT" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = await res.json();
+      if (data.success) {
+        setIsCreatingPackage(false);
+        setEditingPackage(null);
+        const refreshRes = await fetch("/api/super-admin/ai/packages");
+        const refreshData = await refreshRes.json();
+        if (refreshData.success) {
+          setPackages(refreshData.packages || []);
+        }
+      } else {
+        alert(data.error || "Failed to save AI credit package.");
+      }
+    } catch (err: any) {
+      alert(err.message || "An error occurred while saving package.");
+    } finally {
+      setSavingPackage(false);
+    }
+  };
+
+  const handleDeletePackage = async (id: string) => {
+    if (!confirm("Are you sure you want to remove this package?")) return;
+    try {
+      const res = await fetch(`/api/super-admin/ai/packages?id=${id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (data.success) {
+        setPackages((prev) => prev.filter((p) => p.id !== id));
+      } else {
+        alert(data.error || "Failed to delete package.");
+      }
+    } catch (err: any) {
+      alert(err.message || "Failed to delete package.");
+    }
+  };
+
+  const handleTogglePackageActive = async (pkg: any) => {
+    try {
+      const res = await fetch("/api/super-admin/ai/packages", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: pkg.id,
+          isActive: !pkg.isActive,
+        }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        setPackages((prev) =>
+          prev.map((p) => (p.id === pkg.id ? { ...p, isActive: !pkg.isActive } : p))
+        );
+      }
+    } catch (err) {
+      console.error("Failed to toggle package active state", err);
     }
   };
 
@@ -516,6 +655,7 @@ export default function SuperAdminAIControlCenter() {
             { key: "providers", label: "Providers & Key Vault", icon: KeyIcon },
             { key: "models", label: "Model Registry", icon: CpuChipIcon },
             { key: "routing", label: "Service Routing", icon: AdjustmentsHorizontalIcon },
+            { key: "packages", label: "Credit Packages & Pricing", icon: BanknotesIcon },
             { key: "social", label: "Social Integrations", icon: ShareIcon },
             { key: "logs", label: "Audit Logs", icon: CircleStackIcon },
           ].map((tab) => {
@@ -1400,6 +1540,124 @@ export default function SuperAdminAIControlCenter() {
           </div>
         )}
 
+        {/* TAB 5: AI CREDIT PACKAGES & PRICING */}
+        {activeTab === "packages" && (
+          <div className="space-y-6">
+            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <BanknotesIcon className="w-5 h-5 text-indigo-400" />
+                  AI Credit Purchase Packages & Retail Pricing
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Manage the purchase packages available to store admins for AI credits via M-Pesa Express and Paystack.
+                </p>
+              </div>
+
+              <button
+                onClick={handleOpenCreatePackage}
+                className="flex items-center gap-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow-lg shadow-indigo-600/20 transition-all self-start md:self-auto"
+              >
+                <PlusIcon className="w-4 h-4 stroke-[2.5]" />
+                <span>Add Package</span>
+              </button>
+            </div>
+
+            {/* Packages Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              {packages.map((pkg) => (
+                <div
+                  key={pkg.id}
+                  className={`bg-slate-900 border rounded-2xl p-5 flex flex-col justify-between transition-all ${
+                    pkg.isPopular
+                      ? "border-indigo-500/50 shadow-lg shadow-indigo-500/10 ring-1 ring-indigo-500/30"
+                      : "border-slate-800"
+                  } ${!pkg.isActive ? "opacity-60 bg-slate-950/80" : ""}`}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        {pkg.badge && (
+                          <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20 mb-1.5 uppercase tracking-wider">
+                            {pkg.badge}
+                          </span>
+                        )}
+                        <h3 className="text-sm font-bold text-white">{pkg.name}</h3>
+                      </div>
+
+                      <button
+                        onClick={() => handleTogglePackageActive(pkg)}
+                        className={`px-2 py-0.5 rounded text-[10px] font-bold transition-colors ${
+                          pkg.isActive
+                            ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
+                            : "bg-slate-800 text-slate-400 border border-slate-700"
+                        }`}
+                        title={pkg.isActive ? "Active (Click to deactivate)" : "Inactive (Click to activate)"}
+                      >
+                        {pkg.isActive ? "Active" : "Disabled"}
+                      </button>
+                    </div>
+
+                    <div className="pt-1 pb-2 border-b border-slate-800/80">
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-2xl font-black text-white">
+                          {pkg.currency === "USD" ? "$" : pkg.currency}
+                          {pkg.price}
+                        </span>
+                        <span className="text-[11px] text-slate-400 uppercase font-medium">{pkg.currency}</span>
+                      </div>
+                      <div className="text-xs font-semibold text-indigo-400 mt-0.5">
+                        {pkg.credits?.toLocaleString()} AI Credits
+                      </div>
+                    </div>
+
+                    {pkg.description && (
+                      <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                        {pkg.description}
+                      </p>
+                    )}
+
+                    {/* Feature Bullets */}
+                    {Array.isArray(pkg.features) && pkg.features.length > 0 && (
+                      <ul className="space-y-1.5 pt-1 text-[11px] text-slate-300">
+                        {pkg.features.map((feat: string, idx: number) => (
+                          <li key={idx} className="flex items-start gap-1.5">
+                            <CheckCircleIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0 mt-0.5" />
+                            <span>{feat}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-4 mt-4 border-t border-slate-800/80">
+                    <button
+                      onClick={() => handleOpenEditPackage(pkg)}
+                      className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-medium transition-colors"
+                    >
+                      <PencilSquareIcon className="w-3.5 h-3.5" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      onClick={() => handleDeletePackage(pkg.id)}
+                      className="p-1.5 bg-slate-800 hover:bg-red-500/20 text-slate-400 hover:text-red-400 rounded-lg transition-colors"
+                      title="Delete package"
+                    >
+                      <TrashIcon className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {packages.length === 0 && (
+              <div className="text-center py-12 bg-slate-900 border border-slate-800 rounded-2xl text-slate-400 text-xs">
+                No credit packages configured. Click "Add Package" to create the first tier.
+              </div>
+            )}
+          </div>
+        )}
+
         {/* TAB 6: SOCIAL PLATFORM INTEGRATIONS */}
         {activeTab === "social" && (
           <div className="space-y-6">
@@ -1612,6 +1870,157 @@ export default function SuperAdminAIControlCenter() {
                 {savingSocialConfig ? "Encrypting & Storing..." : "Save Credentials"}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* PACKAGE EDIT / CREATE MODAL */}
+      {isCreatingPackage && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 max-w-lg w-full space-y-5 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-white flex items-center gap-2">
+                <BanknotesIcon className="w-5 h-5 text-indigo-400" />
+                {editingPackage ? "Edit AI Credit Package" : "Create AI Credit Package"}
+              </h3>
+              <button
+                onClick={() => {
+                  setIsCreatingPackage(false);
+                  setEditingPackage(null);
+                }}
+                className="text-slate-400 hover:text-white text-xs font-semibold"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSavePackage} className="space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-slate-300 block mb-1 font-medium">Package Name</label>
+                  <input
+                    type="text"
+                    required
+                    value={packageForm.name}
+                    onChange={(e) => setPackageForm({ ...packageForm, name: e.target.value })}
+                    placeholder="e.g. Starter AI"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-300 block mb-1 font-medium">Badge (Optional)</label>
+                  <input
+                    type="text"
+                    value={packageForm.badge}
+                    onChange={(e) => setPackageForm({ ...packageForm, badge: e.target.value })}
+                    placeholder="e.g. Most Popular"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-slate-300 block mb-1 font-medium">AI Credits</label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    value={packageForm.credits}
+                    onChange={(e) => setPackageForm({ ...packageForm, credits: parseInt(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-300 block mb-1 font-medium">Price</label>
+                  <input
+                    type="number"
+                    required
+                    min={0}
+                    step="0.01"
+                    value={packageForm.price}
+                    onChange={(e) => setPackageForm({ ...packageForm, price: parseFloat(e.target.value) || 0 })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+                <div>
+                  <label className="text-slate-300 block mb-1 font-medium">Currency</label>
+                  <select
+                    value={packageForm.currency}
+                    onChange={(e) => setPackageForm({ ...packageForm, currency: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-indigo-500"
+                  >
+                    <option value="USD">USD ($)</option>
+                    <option value="KES">KES (KSh)</option>
+                    <option value="EUR">EUR (€)</option>
+                    <option value="GBP">GBP (£)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-slate-300 block mb-1 font-medium">Description</label>
+                <textarea
+                  rows={2}
+                  value={packageForm.description}
+                  onChange={(e) => setPackageForm({ ...packageForm, description: e.target.value })}
+                  placeholder="Target audience or usage recommendation..."
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="text-slate-300 block mb-1 font-medium">Features (one per line)</label>
+                <textarea
+                  rows={3}
+                  value={packageForm.featuresText}
+                  onChange={(e) => setPackageForm({ ...packageForm, featuresText: e.target.value })}
+                  placeholder="Feature 1&#10;Feature 2&#10;Feature 3"
+                  className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-600 font-mono text-[11px] focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="flex items-center gap-6 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={packageForm.isPopular}
+                    onChange={(e) => setPackageForm({ ...packageForm, isPopular: e.target.checked })}
+                    className="rounded bg-slate-950 border-slate-800 text-indigo-600 focus:ring-0"
+                  />
+                  <span>Highlight as Popular</span>
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={packageForm.isActive}
+                    onChange={(e) => setPackageForm({ ...packageForm, isActive: e.target.checked })}
+                    className="rounded bg-slate-950 border-slate-800 text-indigo-600 focus:ring-0"
+                  />
+                  <span>Active for Stores</span>
+                </label>
+              </div>
+
+              <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCreatingPackage(false);
+                    setEditingPackage(null);
+                  }}
+                  className="px-4 py-2 text-slate-400 hover:text-white transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingPackage}
+                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white font-semibold rounded-xl shadow transition-colors"
+                >
+                  {savingPackage ? "Saving..." : editingPackage ? "Update Package" : "Create Package"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
