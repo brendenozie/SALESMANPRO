@@ -49,6 +49,7 @@ export const WhatsAppAiTab: React.FC<WhatsAppAiTabProps> = ({ companyId, showSta
   const [aiCreditBalance, setAiCreditBalance] = useState<number>(0);
   const [isTopUpModalOpen, setIsTopUpModalOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<CreditPackage>(CREDIT_PACKAGES[1]);
+  const [paymentMethod, setPaymentMethod] = useState<'MPESA' | 'PAYSTACK'>('MPESA');
   const [paymentPhone, setPaymentPhone] = useState('');
   const [topUpLoading, setTopUpLoading] = useState(false);
 
@@ -129,29 +130,42 @@ export const WhatsAppAiTab: React.FC<WhatsAppAiTabProps> = ({ companyId, showSta
     fetchWhatsAppConfig();
   }, [companyId, apiBaseUrl]);
 
-  // Handle Credit Top-Up Purchase
+  // Handle Credit Top-Up Purchase (M-Pesa Express & Paystack Card)
   const handleInitiateTopUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setTopUpLoading(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/credits/topup`, {
+      if (paymentMethod === 'MPESA' && !paymentPhone.trim()) {
+        throw new Error('Please enter a valid Safaricom M-Pesa phone number.');
+      }
+
+      const res = await fetch('/api/ai/credits', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           companyId,
           packageId: selectedPackage.id,
-          credits: selectedPackage.credits,
-          amountKes: selectedPackage.priceKes,
-          phoneNumber: paymentPhone.trim(),
+          customCredits: selectedPackage.credits,
+          currency: 'KES',
+          paymentMethod,
+          phone: paymentPhone.trim(),
         }),
       });
 
-      if (!res.ok) throw new Error('Failed to initiate credit payment.');
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to initiate credit payment.');
+      }
 
-      showStatus('success', `M-Pesa payment prompt sent to ${paymentPhone}. Complete payment to add credits.`);
+      if (paymentMethod === 'PAYSTACK' && data.authorizationUrl) {
+        showStatus('success', 'Redirecting to secure Paystack checkout...');
+        window.location.href = data.authorizationUrl;
+        return;
+      }
+
+      showStatus('success', data.message || `M-Pesa payment prompt sent to ${paymentPhone}. Complete payment on your phone.`);
       setIsTopUpModalOpen(false);
-      // Refresh balance after short delay
-      setTimeout(fetchWhatsAppConfig, 3000);
+      setTimeout(fetchWhatsAppConfig, 4000);
     } catch (err: any) {
       showStatus('error', err.message || 'Payment initiation failed.');
     } finally {
@@ -600,7 +614,38 @@ export const WhatsAppAiTab: React.FC<WhatsAppAiTabProps> = ({ companyId, showSta
               </div>
               <div>
                 <h3 className="text-lg font-bold text-gray-900">Purchase AI Credits</h3>
-                <p className="text-xs text-gray-500">Instant top-up via M-Pesa STK Push</p>
+                <p className="text-xs text-gray-500">M-Pesa STK Push or Paystack (Cards & Apple Pay)</p>
+              </div>
+            </div>
+
+            {/* Payment Method Selector */}
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-gray-700 uppercase tracking-wider">Payment Method</label>
+              <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('MPESA')}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                    paymentMethod === 'MPESA'
+                      ? 'bg-white text-green-700 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  <PhoneIcon className="w-4 h-4" />
+                  M-Pesa Express
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod('PAYSTACK')}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                    paymentMethod === 'PAYSTACK'
+                      ? 'bg-white text-indigo-700 shadow-sm'
+                      : 'text-gray-600 hover:text-gray-900'
+                  }`}
+                >
+                  <CreditCardIcon className="w-4 h-4" />
+                  Paystack / Card
+                </button>
               </div>
             </div>
 
@@ -633,30 +678,66 @@ export const WhatsAppAiTab: React.FC<WhatsAppAiTabProps> = ({ companyId, showSta
               </div>
             </div>
 
-            {/* Payment Phone Number */}
+            {/* Payment Details Form */}
             <form onSubmit={handleInitiateTopUp} className="space-y-4">
-              <InputGroup
-                id="payment-phone"
-                label="M-Pesa Express Phone Number"
-                value={paymentPhone}
-                onChange={(e) => setPaymentPhone(e.target.value)}
-                Icon={PhoneIcon}
-                placeholder="254712345678"
-                required
-              />
+              {paymentMethod === 'MPESA' ? (
+                <div className="space-y-2">
+                  <InputGroup
+                    id="payment-phone"
+                    label="M-Pesa Express Phone Number"
+                    value={paymentPhone}
+                    onChange={(e) => setPaymentPhone(e.target.value)}
+                    Icon={PhoneIcon}
+                    placeholder="254712345678"
+                    required
+                  />
+                  <p className="text-[11px] text-gray-500">
+                    A prompt will be sent immediately to your phone. Enter your Safaricom M-Pesa PIN to finalize.
+                  </p>
+                </div>
+              ) : (
+                <div className="p-4 rounded-xl border border-indigo-100 bg-indigo-50/50 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-indigo-900">
+                    <CreditCardIcon className="w-4 h-4 text-indigo-600" />
+                    Paystack Secure Gateway
+                  </div>
+                  <p className="text-xs text-gray-600 leading-relaxed">
+                    Pay securely using Visa, Mastercard, Apple Pay, or direct Bank Transfer. You will be redirected to the secure Paystack checkout.
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white border border-gray-200 text-gray-700">
+                      Debit / Credit Card
+                    </span>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white border border-gray-200 text-gray-700">
+                      Apple Pay
+                    </span>
+                    <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-white border border-gray-200 text-gray-700">
+                      Bank Transfer
+                    </span>
+                  </div>
+                </div>
+              )}
 
               <button
                 type="submit"
                 disabled={topUpLoading}
-                className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                className={`w-full font-bold py-3 px-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 text-white ${
+                  paymentMethod === 'MPESA'
+                    ? 'bg-green-600 hover:bg-green-700'
+                    : 'bg-indigo-600 hover:bg-indigo-700'
+                }`}
               >
                 {topUpLoading ? (
                   <>
                     <ArrowPathIcon className="w-5 h-5 animate-spin" />
-                    Sending M-Pesa Prompt...
+                    {paymentMethod === 'MPESA' ? 'Sending M-Pesa Prompt...' : 'Initializing Paystack...'}
                   </>
                 ) : (
-                  <>Pay KES {selectedPackage.priceKes.toLocaleString()} Now</>
+                  <>
+                    {paymentMethod === 'MPESA'
+                      ? `Pay KES ${selectedPackage.priceKes.toLocaleString()} via M-Pesa`
+                      : `Pay KES ${selectedPackage.priceKes.toLocaleString()} with Paystack →`}
+                  </>
                 )}
               </button>
             </form>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import {
   SparklesIcon,
   ChatBubbleLeftRightIcon,
@@ -610,6 +611,17 @@ export default function LeadsClient({
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
+              {/* AI Credit Wallet Link */}
+              <Link
+                href={`/admin/${slug}/ai-settings`}
+                title="Manage & Top Up Store AI Credits"
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-50 dark:bg-zinc-900 border border-indigo-200/80 dark:border-zinc-800 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-zinc-850 transition shadow-sm"
+              >
+                <SparklesIcon className="w-3.5 h-3.5 text-indigo-500" />
+                <span>AI Credits</span>
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-extrabold">+ Refill</span>
+              </Link>
+
               {/* Theme Toggle */}
               <button
                 onClick={toggleTheme}

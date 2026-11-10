@@ -334,12 +334,21 @@ export default function StoreMascotDashboardClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
-            <div className="px-4 py-2.5 rounded-2xl bg-white/10 dark:bg-slate-800/80 border border-white/10 dark:border-slate-700/60 backdrop-blur-md">
-              <span className="text-[10px] font-bold text-indigo-200 dark:text-slate-400 uppercase tracking-wider block">
-                AI Credit Balance
-              </span>
+            <Link
+              href={`/admin/${storeSlug}/ai-settings`}
+              title="Click to view ledger and top up AI credits"
+              className="px-4 py-2.5 rounded-2xl bg-white/10 hover:bg-white/15 dark:bg-slate-800/80 dark:hover:bg-slate-800 border border-white/10 dark:border-slate-700/60 backdrop-blur-md transition group text-left cursor-pointer"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[10px] font-bold text-indigo-200 dark:text-slate-400 uppercase tracking-wider block">
+                  AI Credit Balance
+                </span>
+                <span className="text-[10px] font-extrabold text-emerald-300 group-hover:underline">
+                  + Top Up ⚡
+                </span>
+              </div>
               <span className="text-lg font-black text-white">{creditBalance.toLocaleString()} Credits</span>
-            </div>
+            </Link>
             <button
               onClick={fetchData}
               disabled={loading}

@@ -60,6 +60,7 @@ export default function WhatsAppDashboardClient({ initialOverview, companyId, sl
   // Top-Up Modal State
   const [isTopUpModalOpen, setIsTopUpModalOpen] = useState(false);
   const [selectedPackage, setSelectedPackage] = useState<CreditPackage>(CREDIT_PACKAGES[1]);
+  const [paymentMethod, setPaymentMethod] = useState<'MPESA' | 'PAYSTACK'>('MPESA');
   const [paymentPhone, setPaymentPhone] = useState(overview?.connection?.phoneNumber || "");
   const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
@@ -68,35 +69,43 @@ export default function WhatsAppDashboardClient({ initialOverview, companyId, sl
   const metrics = overview?.metrics;
   const recentActivity = overview?.recentActivity || [];
 
-  const handleMpesaTopUp = async () => {
-    if (!paymentPhone.trim()) {
-      toast.error("Please enter an M-Pesa phone number");
+  const handleTopUp = async () => {
+    if (paymentMethod === 'MPESA' && !paymentPhone.trim()) {
+      toast.error("Please enter a Safaricom M-Pesa phone number");
       return;
     }
 
     setIsProcessingPayment(true);
     try {
-      const res = await fetch("/api/admin/whatsapp/settings/topup", {
+      const res = await fetch("/api/ai/credits", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           companyId,
           packageId: selectedPackage.id,
-          phone: paymentPhone,
-          amountKes: selectedPackage.priceKes,
-          credits: selectedPackage.credits,
+          phone: paymentPhone.trim(),
+          paymentMethod,
+          customCredits: selectedPackage.credits,
+          currency: "KES",
         }),
       });
 
       const data = await res.json();
-      if (res.ok && data.success) {
-        toast.success(
-          data.message || `M-Pesa STK Push sent to ${paymentPhone}. Enter your PIN to complete top-up!`
-        );
-        setIsTopUpModalOpen(false);
-      } else {
-        toast.error(data.message || "Failed to initiate M-Pesa STK Push. Try again.");
+      if (!res.ok || !data.success) {
+        toast.error(data.error || data.message || "Failed to initiate top-up. Try again.");
+        return;
       }
+
+      if (paymentMethod === "PAYSTACK" && data.authorizationUrl) {
+        toast.success("Redirecting to Paystack secure checkout...");
+        window.location.href = data.authorizationUrl;
+        return;
+      }
+
+      toast.success(
+        data.message || `M-Pesa STK Push sent to ${paymentPhone}. Enter your PIN to complete top-up!`
+      );
+      setIsTopUpModalOpen(false);
     } catch (err) {
       toast.error("Network error during top-up initiation");
     } finally {
@@ -528,8 +537,36 @@ export default function WhatsAppDashboardClient({ initialOverview, companyId, sl
               </div>
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white">Refill AI Credit Wallet</h3>
-                <p className="text-xs text-slate-500">M-Pesa STK Push Instant Refill</p>
+                <p className="text-xs text-slate-500">M-Pesa STK Push or Paystack (Cards & Apple Pay)</p>
               </div>
+            </div>
+
+            {/* Payment Method Switcher */}
+            <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl mb-4 border border-slate-200 dark:border-slate-700/60">
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('MPESA')}
+                className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                  paymentMethod === 'MPESA'
+                    ? 'bg-emerald-500 text-black shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <PhoneIcon className="w-4 h-4" />
+                M-Pesa Express
+              </button>
+              <button
+                type="button"
+                onClick={() => setPaymentMethod('PAYSTACK')}
+                className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                  paymentMethod === 'PAYSTACK'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                }`}
+              >
+                <CreditCardIcon className="w-4 h-4" />
+                Paystack / Card
+              </button>
             </div>
 
             <div className="space-y-3 mb-5">
@@ -560,28 +597,63 @@ export default function WhatsAppDashboardClient({ initialOverview, companyId, sl
               </div>
             </div>
 
-            <div className="space-y-2 mb-5">
-              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">M-Pesa Phone Number</label>
-              <input
-                type="text"
-                placeholder="07XXXXXXXX or 254XXXXXXXXX"
-                value={paymentPhone}
-                onChange={(e) => setPaymentPhone(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500"
-              />
-            </div>
+            {paymentMethod === 'MPESA' ? (
+              <div className="space-y-2 mb-5">
+                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">M-Pesa Phone Number</label>
+                <input
+                  type="text"
+                  placeholder="07XXXXXXXX or 254XXXXXXXXX"
+                  value={paymentPhone}
+                  onChange={(e) => setPaymentPhone(e.target.value)}
+                  className="w-full bg-slate-50 dark:bg-black/40 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-xs text-slate-900 dark:text-white outline-none focus:border-emerald-500"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Prompt will appear automatically on your phone screen. Enter PIN to confirm.
+                </p>
+              </div>
+            ) : (
+              <div className="p-4 rounded-2xl border border-indigo-500/20 bg-indigo-500/5 space-y-2 mb-5">
+                <div className="flex items-center gap-2 text-xs font-bold text-indigo-400">
+                  <CreditCardIcon className="w-4 h-4 text-indigo-400" />
+                  Paystack Hosted Checkout
+                </div>
+                <p className="text-xs text-slate-400 leading-relaxed">
+                  Pay securely with Debit/Credit Card (Visa & Mastercard), Apple Pay, or Bank Transfer. You will be redirected to Paystack.
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                    Visa / Mastercard
+                  </span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                    Apple Pay
+                  </span>
+                  <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                    Bank Transfer
+                  </span>
+                </div>
+              </div>
+            )}
 
             <button
-              onClick={handleMpesaTopUp}
+              onClick={handleTopUp}
               disabled={isProcessingPayment}
-              className="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black font-black text-xs rounded-xl shadow-lg shadow-emerald-500/20 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              className={`w-full py-3 font-black text-xs rounded-xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 ${
+                paymentMethod === 'MPESA'
+                  ? 'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-black shadow-emerald-500/20'
+                  : 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white shadow-indigo-500/20'
+              }`}
             >
               {isProcessingPayment ? (
                 <>
-                  <ArrowPathIcon className="h-4 w-4 animate-spin" /> Processing STK Push...
+                  <ArrowPathIcon className="h-4 w-4 animate-spin" />
+                  {paymentMethod === 'MPESA' ? 'Processing STK Push...' : 'Initializing Paystack Checkout...'}
                 </>
               ) : (
-                <>Pay KES {selectedPackage.priceKes.toLocaleString()} via M-Pesa</>
+                <>
+                  {paymentMethod === 'MPESA'
+                    ? `Pay KES ${selectedPackage.priceKes.toLocaleString()} via M-Pesa`
+                    : `Pay KES ${selectedPackage.priceKes.toLocaleString()} with Paystack →`}
+                </>
               )}
             </button>
           </div>
