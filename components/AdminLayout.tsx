@@ -378,9 +378,9 @@ export default function AdminLayout({
 
   useEffect(() => {
     // Check if the current route is a core dashboard route
-    // All admin dashboards are ALWAYS accessible irregardless of plan or access tier
+    // All admin dashboards are ALWAYS accessible and free irregardless of plan or access tier
     const isRootAdminDashboard = pathname === `/admin/${slug}`;
-    const isNamedDashboard = pathname.endsWith("/dashboard");
+    const isNamedDashboard = pathname.toLowerCase().includes("dashboard");
     if (isRootAdminDashboard || isNamedDashboard) {
       setIsCurrentRouteLocked(false);
       return;

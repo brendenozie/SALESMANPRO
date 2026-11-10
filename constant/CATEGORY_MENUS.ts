@@ -99,11 +99,11 @@ export interface MenuItem {
  */
 function isDashboardItem(item: { label?: string; href?: string }): boolean {
   const normLabel = (item.label || "").toLowerCase().trim();
-  const href = item.href || "";
+  const href = (item.href || "").toLowerCase().trim();
 
-  // The primary root admin dashboard /admin/${adminSlug} is ALWAYS accessible
-  if (normLabel === "dashboard") return true;
-  if (href.endsWith("/dashboard")) return true;
+  // Any item labelled dashboard or with a dashboard URL is ALWAYS accessible and free
+  if (normLabel.includes("dashboard")) return true;
+  if (href.includes("dashboard")) return true;
   if (/^\/admin\/[^/]+$/.test(href)) return true; // Matches /admin/:slug directly
 
   return false;
@@ -359,12 +359,12 @@ const commonEcommerce = (
         {
           label: "Delivery",
           href: `/admin/${adminSlug}/deliveries`,
-          minTier: "Ghuba Growth",
+        // minTier removed: payments dashboard always accessible
         },
         {
           label: "Payments",
           href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-          minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
         },
       ],
     },
@@ -1308,12 +1308,12 @@ export const getCategoryMenus = (
           {
             label: "Clients",
             href: `/admin/${adminSlug}/consumers`,
-            minTier: "Ghuba Basic",
+        // minTier removed: payments dashboard always accessible
           },
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-            minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -1563,12 +1563,12 @@ export const getCategoryMenus = (
           {
             label: "Clients",
             href: `/admin/${adminSlug}/consumers`,
-            minTier: "Ghuba Basic",
+        // minTier removed: payments dashboard always accessible
           },
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-            minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -1798,13 +1798,13 @@ export const getCategoryMenus = (
         label: "Offers & Contracts",
         href: `/admin/${adminSlug}/properties-offers`,
         icon: DocumentTextIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: CreditCardIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Blogs",
@@ -1970,7 +1970,7 @@ export const getCategoryMenus = (
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: CreditCardIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Blogs",
@@ -2262,12 +2262,12 @@ export const getCategoryMenus = (
           {
             label: "Clients",
             href: `/admin/${adminSlug}/consumers`,
-            minTier: "Ghuba Basic",
+        // minTier removed: payments dashboard always accessible
           },
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-            minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -2513,12 +2513,12 @@ export const getCategoryMenus = (
           {
             label: "Clients",
             href: `/admin/${adminSlug}/consumers`,
-            minTier: "Ghuba Basic",
+        // minTier removed: payments dashboard always accessible
           },
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-            minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -2776,12 +2776,12 @@ export const getCategoryMenus = (
           {
             label: "Clients",
             href: `/admin/${adminSlug}/consumers`,
-            minTier: "Ghuba Basic",
+        // minTier removed: payments dashboard always accessible
           },
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-            minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -2992,13 +2992,13 @@ export const getCategoryMenus = (
         label: "Finance & Royalties",
         href: `/admin/${adminSlug}/finance`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: CreditCardIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Notifications",
@@ -3809,13 +3809,13 @@ export const getCategoryMenus = (
         label: "Members",
         href: `/admin/${adminSlug}/members`,
         icon: UsersIcon,
-        minTier: "Ghuba Growth",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Growth",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "blogs",
@@ -4012,13 +4012,13 @@ export const getCategoryMenus = (
         label: "Gallery",
         href: `/admin/${adminSlug}/gallery`,
         icon: PhotoIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Growth",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "blogs",
@@ -4175,13 +4175,13 @@ export const getCategoryMenus = (
         label: "Delivery",
         href: `/admin/${adminSlug}/delivery`,
         icon: GlobeAltIcon,
-        minTier: "Ghuba Growth",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Growth",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "blogs",
@@ -4499,7 +4499,7 @@ export const getCategoryMenus = (
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Growth",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "blogs",
@@ -4971,13 +4971,13 @@ export const getCategoryMenus = (
         label: "Billing & Payments",
         href: `/admin/${adminSlug}/saas-billing`,
         icon: CreditCardIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "General Settings",
@@ -5191,13 +5191,13 @@ export const getCategoryMenus = (
         label: "Featured & Top Picks", // For managing highlighted content
         href: `/admin/${adminSlug}/media-featured-picks`,
         icon: StarIcon,
-        minTier: "Ghuba Growth",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Growth",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Sponsors & Partnerships", // More descriptive
@@ -5393,13 +5393,13 @@ export const getCategoryMenus = (
         label: "Billing & Invoices",
         href: `/admin/${adminSlug}/finance-invoices`,
         icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
     ]),
 
@@ -5547,13 +5547,13 @@ export const getCategoryMenus = (
         label: "Offers & Contracts",
         href: `/admin/${adminSlug}/offers`,
         icon: DocumentTextIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       }, // Manage offers, sales agreements, and contracts
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
       // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
@@ -5709,13 +5709,13 @@ export const getCategoryMenus = (
         label: "Offers & Contracts",
         href: `/admin/${adminSlug}/offers`,
         icon: DocumentTextIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       }, // Manage offers, sales agreements, and contracts
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
       // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
@@ -5871,13 +5871,13 @@ export const getCategoryMenus = (
         label: "Offers & Contracts",
         href: `/admin/${adminSlug}/offers`,
         icon: DocumentTextIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       }, // Manage offers, sales agreements, and contracts
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
       // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
@@ -6199,13 +6199,13 @@ export const getCategoryMenus = (
         label: "Offers & Contracts",
         href: `/admin/${adminSlug}/offers`,
         icon: DocumentTextIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       }, // Manage offers, sales agreements, and contracts
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
     ]),
 
@@ -6454,13 +6454,13 @@ export const getCategoryMenus = (
         label: "Offers & Contracts",
         href: `/admin/${adminSlug}/properties-offers`,
         icon: DocumentTextIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
     ]),
 
@@ -6685,13 +6685,13 @@ export const getCategoryMenus = (
         label: "Bookings & Schedule",
         href: `/admin/${adminSlug}/fitness-bookings`,
         icon: CalendarDaysIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       }, // Manage class and personal training bookings
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
     ]),
 
@@ -6737,7 +6737,7 @@ export const getCategoryMenus = (
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Testimonials",
@@ -6959,13 +6959,13 @@ export const getCategoryMenus = (
         label: "Appointments",
         href: `/admin/${adminSlug}/appointments`,
         icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
       // {
@@ -7199,13 +7199,13 @@ export const getCategoryMenus = (
         label: "Appointments",
         href: `/admin/${adminSlug}/appointments`,
         icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
       // {
@@ -7365,13 +7365,13 @@ export const getCategoryMenus = (
         label: "Services",
         href: `/admin/${adminSlug}/services`,
         icon: WrenchScrewdriverIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Billing & Invoices",
@@ -7478,12 +7478,12 @@ export const getCategoryMenus = (
           {
             label: "Delivery",
             href: `/admin/${adminSlug}/deliveries`,
-            minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
           },
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-            minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -7769,13 +7769,13 @@ export const getCategoryMenus = (
         label: "Analytics & Reports",
         href: `/admin/${adminSlug}/social-analytics`,
         icon: ChartBarIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
-        minTier: "Ghuba Pro",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Gallery",
@@ -8579,7 +8579,7 @@ export const getCategoryMenus = (
         icon: ChatBubbleLeftRightIcon,
         minTier: "Ghuba Pro",
         subItems: [
-          { label: "WhatsApp Dashboard", href: `/admin/${adminSlug}/whatsapp`, minTier: "Ghuba Pro" },
+          { label: "WhatsApp Dashboard", href: `/admin/${adminSlug}/whatsapp` },
           {
             label: "School Notice Broadcasts",
             href: `/admin/${adminSlug}/whatsapp-templates`,
@@ -8835,7 +8835,7 @@ export const getCategoryMenus = (
         icon: ChatBubbleLeftRightIcon,
         minTier: "Ghuba Pro",
         subItems: [
-          { label: "WhatsApp Dashboard", href: `/admin/${adminSlug}/whatsapp`, minTier: "Ghuba Pro" },
+          { label: "WhatsApp Dashboard", href: `/admin/${adminSlug}/whatsapp` },
           {
             label: "School Notice Broadcasts",
             href: `/admin/${adminSlug}/whatsapp-templates`,
@@ -9043,7 +9043,7 @@ export const getCategoryMenus = (
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: CreditCardIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Notifications",
@@ -9154,13 +9154,13 @@ export const getCategoryMenus = (
         label: "Clients",
         href: `/admin/${adminSlug}/consumers`,
         icon: UserGroupIcon,
-        minTier: "Ghuba Basic",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: CreditCardIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Notifications",
@@ -9278,13 +9278,13 @@ export const getCategoryMenus = (
         label: "Clients",
         href: `/admin/${adminSlug}/consumers`,
         icon: UserGroupIcon,
-        minTier: "Ghuba Basic",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: CreditCardIcon,
-        minTier: "Ghuba Starter",
+        // minTier removed: payments dashboard always accessible
       },
       {
         label: "Notifications",
