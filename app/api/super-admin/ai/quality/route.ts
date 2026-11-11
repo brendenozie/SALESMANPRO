@@ -131,7 +131,7 @@ export async function GET(req: Request) {
     ]);
 
     // 3. Load Capability Maturity Registry Snapshot
-    const agents = WorkforceAgentRegistry.listAgents();
+    const agents = WorkforceAgentRegistry.listAllAgents();
     const tools = WorkforceToolRegistry.listToolsForAgent(
       "STORE" as any,
       "ADMIN" as any,

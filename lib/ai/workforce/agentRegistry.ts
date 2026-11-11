@@ -675,4 +675,8 @@ export class WorkforceAgentRegistry {
   public static listAllAgents(): AgentDefinition[] {
     return Object.values(AGENT_REGISTRY);
   }
+
+  public static listAgents(): AgentDefinition[] {
+    return Object.values(AGENT_REGISTRY);
+  }
 }
