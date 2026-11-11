@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { createPOSCustomer } from "@/lib/pos/posCustomerService";
 
 // ─── GET /api/credit?companyId=&consumerId= ──────────────────────────────────
 export async function GET(req: NextRequest) {
@@ -64,18 +65,129 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { action, companyId, consumerId, amount, orderId, reference, description, creditLimit, paymentTermDays, notes } = body;
+    const {
+      action,
+      companyId,
+      consumerId,
+      newCustomer,
+      phone,
+      amount,
+      orderId,
+      reference,
+      description,
+      creditLimit,
+      paymentTermDays,
+      notes,
+    } = body;
 
-    if (!companyId || !consumerId) return NextResponse.json({ error: "companyId and consumerId required" }, { status: 400 });
+    if (!companyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
 
     if (action === "OPEN_ACCOUNT" || action === "UPDATE_LIMIT") {
+      let targetConsumerId = consumerId;
+
+      // Case A: Create brand new client/consumer from provided information
+      if (!targetConsumerId && newCustomer?.name) {
+        const created = await createPOSCustomer({
+          companyId,
+          name: newCustomer.name,
+          phone: newCustomer.phone || phone,
+          email: newCustomer.email,
+          address: newCustomer.address,
+          notes: newCustomer.notes || notes,
+        });
+        targetConsumerId = created.customer.consumerId;
+      }
+
+      // Case B: If targetConsumerId is missing but a phone was provided
+      if (!targetConsumerId && phone) {
+        const found = await prisma.consumer.findFirst({
+          where: { companyId, user: { phone } },
+          select: { id: true },
+        });
+        if (found) {
+          targetConsumerId = found.id;
+        } else {
+          const created = await createPOSCustomer({
+            companyId,
+            name: body.customerName || `Customer ${phone}`,
+            phone,
+          });
+          targetConsumerId = created.customer.consumerId;
+        }
+      }
+
+      // Case C: If targetConsumerId is not a 24-character hex ObjectId (e.g. phone passed as consumerId)
+      if (targetConsumerId && !/^[0-9a-fA-F]{24}$/.test(targetConsumerId)) {
+        const phoneCandidate = targetConsumerId;
+        const found = await prisma.consumer.findFirst({
+          where: { companyId, user: { phone: phoneCandidate } },
+          select: { id: true },
+        });
+        if (found) {
+          targetConsumerId = found.id;
+        } else {
+          const created = await createPOSCustomer({
+            companyId,
+            name: body.customerName || `Customer ${phoneCandidate}`,
+            phone: phoneCandidate,
+          });
+          targetConsumerId = created.customer.consumerId;
+        }
+      }
+
+      // Case D: If targetConsumerId is an ObjectId, verify if it's Consumer.id or User.id
+      if (targetConsumerId && /^[0-9a-fA-F]{24}$/.test(targetConsumerId)) {
+        const isConsumer = await prisma.consumer.findUnique({
+          where: { id: targetConsumerId },
+          select: { id: true },
+        });
+        if (!isConsumer) {
+          // Check if it's a userId
+          const byUser = await prisma.consumer.findFirst({
+            where: { companyId, userId: targetConsumerId },
+            select: { id: true },
+          });
+          if (byUser) {
+            targetConsumerId = byUser.id;
+          }
+        }
+      }
+
+      if (!targetConsumerId) {
+        return NextResponse.json(
+          { error: "Could not resolve or create client profile. Please select an existing client or enter client details." },
+          { status: 400 }
+        );
+      }
+
       const account = await prisma.customerCreditAccount.upsert({
-        where: { companyId_consumerId: { companyId, consumerId } },
-        update: { creditLimit: creditLimit ?? undefined, paymentTermDays: paymentTermDays ?? undefined, notes: notes ?? undefined },
-        create: { companyId, consumerId, creditLimit: creditLimit ?? 0, paymentTermDays: paymentTermDays ?? 30, notes },
+        where: { companyId_consumerId: { companyId, consumerId: targetConsumerId } },
+        update: {
+          creditLimit: creditLimit != null ? Number(creditLimit) : undefined,
+          paymentTermDays: paymentTermDays != null ? Number(paymentTermDays) : undefined,
+          notes: notes ?? undefined,
+        },
+        create: {
+          companyId,
+          consumerId: targetConsumerId,
+          creditLimit: creditLimit != null ? Number(creditLimit) : 0,
+          paymentTermDays: paymentTermDays != null ? Number(paymentTermDays) : 30,
+          notes,
+        },
+        include: {
+          consumer: {
+            include: {
+              user: { select: { name: true, email: true, phone: true } },
+            },
+          },
+          transactions: { orderBy: { createdAt: "desc" }, take: 10 },
+        },
       });
+
       return NextResponse.json({ account });
     }
+
+    if (!consumerId) return NextResponse.json({ error: "consumerId required" }, { status: 400 });
 
     // Financial transaction (PURCHASE, TOP_UP, REPAYMENT, ADJUSTMENT, REFUND)
     if (!action || !amount) return NextResponse.json({ error: "action and amount required" }, { status: 400 });

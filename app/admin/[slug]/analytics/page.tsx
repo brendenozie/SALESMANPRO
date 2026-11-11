@@ -1,67 +1,52 @@
-// app/admin/clients/page.tsx
+// app/admin/[slug]/analytics/page.tsx
 
 import React from "react";
-import { cookies } from "next/headers";
-import AnalyticsClient from "./AnalyticsClient";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { getAuthSession } from "@/lib/auth";
+import AnalyticsViewWrapper from "./AnalyticsViewWrapper";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-export type Client = {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  totalSales: number;
-  recentTransactionAmount: number;
-  recentTransactionDate: string;
-  status: "new" | "active";
+export const metadata = {
+  title: "Analytics & Performance | Admin",
+  description: "Revenue, sales operations, and marketing funnel telemetry",
 };
 
 interface PageProps {
   params: Promise<{ slug: string }>;
+  searchParams?: Promise<{ tab?: string }>;
 }
 
-/**
- * Server Component that fetches clients on every request
- * (next: { revalidate: 60 }) and passes the array down to the client side.
- */
-export default async function ClientsPage({ params }: PageProps) {
-  let clientsData: Client[] = [];
-  const cookieHeader = (await cookies()).toString();
-  
-    const { slug } = await params;
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+export default async function AnalyticsPage({ params, searchParams }: PageProps) {
+  const { slug } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : {};
+  const initialTab = resolvedSearchParams.tab === "funnel" ? "funnel" : "revenue";
 
-  // try {
-  //   const res = await fetch(`${apiBaseUrl}/admin/clients`, { next: { revalidate: 60 }, headers: { cookie: cookieHeader } });
-  //   if (res.ok) {
-  //     clientsData = (await res.json()).data as Client[];
-  //   } else {
-  //     console.error(
-  //       "[ClientsPage] Failed to fetch clients →",
-  //       res.status,
-  //       res.statusText
-  //     );
-  //   }
-  // } catch (err: any) {
-  //   console.error("[ClientsPage] Error fetching clients →", err.message);
-  // }
+  const session = await getAuthSession();
 
-  return <AnalyticsClient slug={slug} storeName={company.name} />;
+  // Safely resolve the company identifier used in AdminStoreLayout
+  const identifier = slug || session?.user?.id || "";
+
+  // Retrieve the memoized company data
+  const company = await findCompanyCached(identifier, "page");
+
+  if (!company) {
+    return (
+      <div className="min-h-[50vh] flex flex-col items-center justify-center text-slate-500">
+        <p className="text-lg font-bold">Store or Company not found</p>
+        <p className="text-sm">Could not resolve analytics tenant for "{slug}"</p>
+      </div>
+    );
+  }
+
+  const companyId = company.id;
+  const currency = company.currency || "KES";
+
+  return (
+    <AnalyticsViewWrapper
+      companyId={companyId}
+      slug={slug}
+      storeName={company.name}
+      currency={currency}
+      initialTab={initialTab}
+    />
+  );
 }
