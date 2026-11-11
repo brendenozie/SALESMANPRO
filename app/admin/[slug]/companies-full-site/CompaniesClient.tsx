@@ -11,30 +11,67 @@ import {
 import toast, { Toaster } from 'react-hot-toast';
 
 export default function CompaniesClient({ initialCompanies }: { initialCompanies: any[] }) {
-  const [companies, setCompanies] = useState(initialCompanies);
+  const [companies, setCompanies] = useState<any[]>(initialCompanies || []);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'INACTIVE'>('ALL');
+  const [loading, setLoading] = useState(false);
   
   // Modals state
   const [selectedCompany, setSelectedCompany] = useState<any>(null); // For Subscriptions
   const [cloningCompany, setCloningCompany] = useState<any>(null);   // For Cloning
   const [isUpdating, setIsUpdating] = useState(false);
+
+  // Client-side fallback if server-side initialCompanies was empty
+  React.useEffect(() => {
+    if ((!companies || companies.length === 0) && !loading) {
+      setLoading(true);
+      fetch('/api/admin/companies-full-list')
+        .then((res) => res.json())
+        .then((json) => {
+          if (json?.data && Array.isArray(json.data) && json.data.length > 0) {
+            setCompanies(json.data);
+          }
+        })
+        .catch((err) => console.error("Client fallback fetch error:", err))
+        .finally(() => setLoading(false));
+    }
+  }, []);
   
   const metrics = useMemo(() => {
     const total = companies.length;
-    const active = companies.filter(c => c.subscriptionCompanies?.[0]?.status === 'ACTIVE').length;
+    const now = new Date();
+    const active = companies.filter(c => {
+      const sub = c.subscriptionCompanies?.[0] || c.Subscription?.[0];
+      const status = (sub?.status || '').toUpperCase();
+      const hasFutureRenewal = Boolean(sub?.renewalDate && new Date(sub.renewalDate) > now);
+      return status === 'ACTIVE' || status === 'TRIALING' || hasFutureRenewal;
+    }).length;
     const totalUsers = companies.reduce((sum, c) => sum + (c._count?.User || 0), 0);
     const totalProducts = companies.reduce((sum, c) => sum + (c._count?.Product || 0), 0);
     return { total, active, totalUsers, totalProducts };
   }, [companies]);
 
   const filteredCompanies = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase();
+    const now = new Date();
+
     return companies.filter(c => {
-      const matchesSearch = 
-        c.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        c.slug.toLowerCase().includes(searchTerm.toLowerCase());
+      const name = (c.name || '').toLowerCase();
+      const slug = (c.slug || '').toLowerCase();
+      const domain = (c.domain || '').toLowerCase();
+      const email = (c.contactEmail || '').toLowerCase();
+
+      const matchesSearch = !search || 
+        name.includes(search) ||
+        slug.includes(search) ||
+        domain.includes(search) ||
+        email.includes(search);
       
-      const isActive = c.subscriptionCompanies?.[0]?.status === 'ACTIVE';
+      const sub = c.subscriptionCompanies?.[0] || c.Subscription?.[0];
+      const status = (sub?.status || '').toUpperCase();
+      const hasFutureRenewal = Boolean(sub?.renewalDate && new Date(sub.renewalDate) > now);
+      const isActive = status === 'ACTIVE' || status === 'TRIALING' || hasFutureRenewal;
+
       const matchesStatus = 
         statusFilter === 'ALL' ||
         (statusFilter === 'ACTIVE' && isActive) ||
@@ -234,11 +271,11 @@ export default function CompaniesClient({ initialCompanies }: { initialCompanies
                 <td className="px-8 py-6">
                   <div className="flex items-center gap-4">
                     <div className="h-12 w-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-black border border-indigo-100 shadow-sm">
-                      {company.name.charAt(0).toUpperCase()}
+                      {(company.name || "U").charAt(0).toUpperCase()}
                     </div>
                     <div>
-                      <p className="font-bold text-slate-800">{company.name}</p>
-                      <p className="text-xs text-slate-400"> {company.domain || `${company.slug}.salesmanpro.store`} </p>
+                      <p className="font-bold text-slate-800">{company.name || "Unnamed Store"}</p>
+                      <p className="text-xs text-slate-400"> {company.domain || (company.slug ? `${company.slug}.salesmanpro.store` : "No slug configured")} </p>
                     </div>
                   </div>
                 </td>

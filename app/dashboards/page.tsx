@@ -101,7 +101,7 @@ export default function AdminDashboardPage() {
 
   const [greeting, setGreeting] = useState("Good Day");
   const [period, setPeriod] = useState<ReportingPeriod>("last7days");
-  const [scope, setScope] = useState<"mine" | "all">("mine");
+  const [scope, setScope] = useState<"mine" | "all">("all");
   const [customRange, setCustomRange] = useState<{ start?: string; end?: string }>({});
   const [rankingMetric, setRankingMetric] = useState("revenue");
   const [isRefreshing, setIsRefreshing] = useState(false);

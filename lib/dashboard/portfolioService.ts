@@ -163,6 +163,24 @@ export interface PortfolioDashboardData {
   };
 }
 
+const storeSelect = {
+  id: true,
+  name: true,
+  slug: true,
+  category: true,
+  currency: true,
+  logoUrl: true,
+  contactEmail: true,
+  contactPhone: true,
+  address: true,
+  createdAt: true,
+  subscriptionCompanies: {
+    take: 1,
+    orderBy: { createdAt: "desc" as const },
+    select: { status: true, renewalDate: true, trialEndsAt: true },
+  },
+};
+
 /**
  * Resolves all store IDs the user is authorized to administer
  */
@@ -180,125 +198,78 @@ export async function getAuthorizedStoresForUser(
   if (isSuperAdmin && scope === "all") {
     return prisma.company.findMany({
       where: { deletedAt: null },
-      select: {
-        id: true,
-        name: true,
-        slug: true,
-        category: true,
-        currency: true,
-        logoUrl: true,
-        contactEmail: true,
-        contactPhone: true,
-        address: true,
-        createdAt: true,
-        subscriptionCompanies: {
-          take: 1,
-          orderBy: { createdAt: "desc" },
-          select: { status: true, renewalDate: true, trialEndsAt: true },
-        },
-      },
+      select: storeSelect,
       orderBy: { createdAt: "desc" },
-      take: 200,
+      take: 1000,
     });
   }
 
-  // Regular Admin / Store Owner / Multi-Store Operator
-  const [ownedCompanies, educatorProfiles, staffProfiles, studentProfiles] =
-    await Promise.all([
-      prisma.company.findMany({
-        where: { userId, deletedAt: null },
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          category: true,
-          currency: true,
-          logoUrl: true,
-          contactEmail: true,
-          contactPhone: true,
-          address: true,
-          createdAt: true,
-          subscriptionCompanies: {
-            take: 1,
-            orderBy: { createdAt: "desc" },
-            select: { status: true, renewalDate: true, trialEndsAt: true },
-          },
-        },
-        orderBy: { createdAt: "asc" },
-      }),
-      prisma.educator.findMany({
-        where: { userId },
-        include: {
-          Company: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              category: true,
-              currency: true,
-              logoUrl: true,
-              contactEmail: true,
-              contactPhone: true,
-              address: true,
-              createdAt: true,
-              subscriptionCompanies: {
-                take: 1,
-                orderBy: { createdAt: "desc" },
-                select: { status: true, renewalDate: true, trialEndsAt: true },
-              },
-            },
-          },
-        },
-      }),
-      prisma.staffProfile.findMany({
-        where: { userId },
-        include: {
-          company: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              category: true,
-              currency: true,
-              logoUrl: true,
-              contactEmail: true,
-              contactPhone: true,
-              address: true,
-              createdAt: true,
-              subscriptionCompanies: {
-                take: 1,
-                orderBy: { createdAt: "desc" },
-                select: { status: true, renewalDate: true, trialEndsAt: true },
-              },
-            },
-          },
-        },
-      }),
-      prisma.student.findMany({
-        where: { userId },
-        include: {
-          Company: {
-            select: {
-              id: true,
-              name: true,
-              slug: true,
-              category: true,
-              currency: true,
-              logoUrl: true,
-              contactEmail: true,
-              contactPhone: true,
-              address: true,
-              createdAt: true,
-              subscriptionCompanies: {
-                take: 1,
-                orderBy: { createdAt: "desc" },
-                select: { status: true, renewalDate: true, trialEndsAt: true },
-              },
-            },
-          },
-        },
-      }),
-    ]);
+  // Fetch user document to check direct company affiliation (e.g. User.companyId)
+  const userRecord = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { companyId: true },
+  }).catch(() => null);
+
+  const companyFilters: any[] = [{ userId }];
+  if (userRecord?.companyId && isValidObjectId(userRecord.companyId)) {
+    companyFilters.push({ id: userRecord.companyId });
+  }
+
+  // Regular Admin / Store Owner / Multi-Store Operator / Affiliated Member Roles
+  const [
+    ownedCompanies,
+    educatorProfiles,
+    staffProfiles,
+    studentProfiles,
+    salesAgentProfiles,
+    driverProfiles,
+    headTeacherProfiles,
+  ] = await Promise.all([
+    prisma.company.findMany({
+      where: {
+        OR: companyFilters,
+        deletedAt: null,
+      },
+      select: storeSelect,
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.educator.findMany({
+      where: { userId },
+      include: {
+        Company: { select: storeSelect },
+      },
+    }),
+    prisma.staffProfile.findMany({
+      where: { userId },
+      include: {
+        company: { select: storeSelect },
+      },
+    }),
+    prisma.student.findMany({
+      where: { userId },
+      include: {
+        Company: { select: storeSelect },
+      },
+    }),
+    prisma.salesAgent.findMany({
+      where: { userId },
+      include: {
+        company: { select: storeSelect },
+      },
+    }),
+    prisma.transportDriver.findMany({
+      where: { userId },
+      include: {
+        company: { select: storeSelect },
+      },
+    }),
+    prisma.headTeacher.findMany({
+      where: { userId },
+      include: {
+        Company: { select: storeSelect },
+      },
+    }),
+  ]);
 
   const companyMap = new Map<string, any>();
   for (const c of ownedCompanies) {
@@ -315,6 +286,18 @@ export async function getAuthorizedStoresForUser(
   for (const st of studentProfiles) {
     if (st.Company && !companyMap.has(st.Company.id))
       companyMap.set(st.Company.id, st.Company);
+  }
+  for (const a of salesAgentProfiles) {
+    if (a.company && !companyMap.has(a.company.id))
+      companyMap.set(a.company.id, a.company);
+  }
+  for (const d of driverProfiles) {
+    if (d.company && !companyMap.has(d.company.id))
+      companyMap.set(d.company.id, d.company);
+  }
+  for (const h of headTeacherProfiles) {
+    if (h.Company && !companyMap.has(h.Company.id))
+      companyMap.set(h.Company.id, h.Company);
   }
 
   return Array.from(companyMap.values());

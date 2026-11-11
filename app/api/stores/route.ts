@@ -132,47 +132,95 @@ async function getCompanies(req: Request, context: HandlerContext) {
       return formatResponse(true, formattedAll, "All companies retrieved successfully", 200);
     }
 
-    // Fetch all companies owned or affiliated (educator, staff, student) + active subscription status
-    const [ownedCompanies, educatorProfiles, staffProfiles, studentProfiles] =
-      await Promise.all([
-        prisma.company.findMany({
-          where: { userId: user.id },
-          orderBy: { createdAt: "asc" },
-          include: {
-            subscriptionCompanies: storeSubscriptionInclude,
-          },
-        }),
-        prisma.educator.findMany({
-          where: { userId: user.id },
-          include: {
-            Company: {
-              include: {
-                subscriptionCompanies: storeSubscriptionInclude,
-              },
+    // Fetch user document to check direct company affiliation (User.companyId)
+    const userRecord = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { companyId: true },
+    }).catch(() => null);
+
+    const companyFilters: any[] = [{ userId: user.id }];
+    if (userRecord?.companyId) {
+      companyFilters.push({ id: userRecord.companyId });
+    }
+
+    // Fetch all companies owned or affiliated (staff, educator, student, agent, driver) + active subscription status
+    const [
+      ownedCompanies,
+      educatorProfiles,
+      staffProfiles,
+      studentProfiles,
+      salesAgentProfiles,
+      driverProfiles,
+      headTeacherProfiles,
+    ] = await Promise.all([
+      prisma.company.findMany({
+        where: { OR: companyFilters },
+        orderBy: { createdAt: "asc" },
+        include: {
+          subscriptionCompanies: storeSubscriptionInclude,
+        },
+      }),
+      prisma.educator.findMany({
+        where: { userId: user.id },
+        include: {
+          Company: {
+            include: {
+              subscriptionCompanies: storeSubscriptionInclude,
             },
           },
-        }),
-        prisma.staffProfile.findMany({
-          where: { userId: user.id },
-          include: {
-            company: {
-              include: {
-                subscriptionCompanies: storeSubscriptionInclude,
-              },
+        },
+      }),
+      prisma.staffProfile.findMany({
+        where: { userId: user.id },
+        include: {
+          company: {
+            include: {
+              subscriptionCompanies: storeSubscriptionInclude,
             },
           },
-        }),
-        prisma.student.findMany({
-          where: { userId: user.id },
-          include: {
-            Company: {
-              include: {
-                subscriptionCompanies: storeSubscriptionInclude,
-              },
+        },
+      }),
+      prisma.student.findMany({
+        where: { userId: user.id },
+        include: {
+          Company: {
+            include: {
+              subscriptionCompanies: storeSubscriptionInclude,
             },
           },
-        }),
-      ]);
+        },
+      }),
+      prisma.salesAgent.findMany({
+        where: { userId: user.id },
+        include: {
+          company: {
+            include: {
+              subscriptionCompanies: storeSubscriptionInclude,
+            },
+          },
+        },
+      }),
+      prisma.transportDriver.findMany({
+        where: { userId: user.id },
+        include: {
+          company: {
+            include: {
+              subscriptionCompanies: storeSubscriptionInclude,
+            },
+          },
+        },
+      }),
+      prisma.headTeacher.findMany({
+        where: { userId: user.id },
+        include: {
+          Company: {
+            include: {
+              subscriptionCompanies: storeSubscriptionInclude,
+            },
+          },
+        },
+      }),
+    ]);
 
     const companyMap = new Map<string, any>();
     for (const c of ownedCompanies) {
@@ -189,6 +237,18 @@ async function getCompanies(req: Request, context: HandlerContext) {
     for (const st of studentProfiles) {
       if (st.Company && !companyMap.has(st.Company.id))
         companyMap.set(st.Company.id, st.Company);
+    }
+    for (const a of salesAgentProfiles) {
+      if (a.company && !companyMap.has(a.company.id))
+        companyMap.set(a.company.id, a.company);
+    }
+    for (const d of driverProfiles) {
+      if (d.company && !companyMap.has(d.company.id))
+        companyMap.set(d.company.id, d.company);
+    }
+    for (const h of headTeacherProfiles) {
+      if (h.Company && !companyMap.has(h.Company.id))
+        companyMap.set(h.Company.id, h.Company);
     }
     const companies = Array.from(companyMap.values());
 

@@ -1,25 +1,35 @@
 import React from "react";
 import CompaniesClient from "./CompaniesClient";
-import { cookies } from "next/headers";
+import prisma from "@/server/db/prismadb";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+export const dynamic = "force-dynamic";
 
 export default async function CompanyManagementPage() {
-  let companies = [];
-  const cookieHeader = (await cookies()).toString();
+  let companies: any[] = [];
 
   try {
-    const res = await fetch(`${apiBaseUrl}/admin/companies-full-list`, {
-      headers: { Cookie: cookieHeader },
-      cache: 'no-store'
+    const rawCompanies = await prisma.company.findMany({
+      include: {
+        _count: {
+          select: {
+            User: true, // Total members/users
+            Product: true,
+            subscriptionCompanies: true,
+          },
+        },
+        subscriptionCompanies: {
+          take: 1,
+          orderBy: { createdAt: "desc" },
+          select: { status: true, renewalDate: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
     });
 
-    if (res.ok) {
-      const json = await res.json();
-      companies = json.data || [];
-    }
+    // Clean serialization for Next.js Server-to-Client hydration
+    companies = JSON.parse(JSON.stringify(rawCompanies));
   } catch (err) {
-    console.error("Failed to fetch companies:", err);
+    console.error("Direct Prisma query error in CompanyManagementPage:", err);
   }
 
   return <CompaniesClient initialCompanies={companies} />;
