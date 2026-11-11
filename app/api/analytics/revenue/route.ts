@@ -10,8 +10,8 @@ export async function GET(req: NextRequest) {
   const since = new Date(Date.now() - period * 86_400_000);
 
   try {
-    // Parallel data fetch
-    const [orders, topProducts, hourlyOrders, prevOrders] = await Promise.all([
+    // Parallel data fetch: orders in period and previous period aggregates
+    const [orders, prevOrders] = await Promise.all([
       // All orders in period
       prisma.customerOrder.findMany({
         where: {
@@ -20,30 +20,15 @@ export async function GET(req: NextRequest) {
           paymentStatus: "COMPLETED",
         },
         select: {
+          id: true,
           totalFinalPrice: true,
           totalDiscount: true,
           paymentMethod: true,
           createdAt: true,
           channel: true,
           orderSource: true,
-          items: { select: { quantity: true, price: true, productId: true, title: true } },
         },
         orderBy: { createdAt: "asc" },
-      }),
-      // Top SKUs by revenue
-      prisma.orderItem.groupBy({
-        by: ["productId", "title"],
-        where: {
-          order: { companyId, createdAt: { gte: since }, paymentStatus: "COMPLETED" },
-        },
-        _sum: { quantity: true, price: true },
-        orderBy: { _sum: { price: "desc" } },
-        take: 10,
-      }),
-      // Hourly traffic breakdown
-      prisma.customerOrder.findMany({
-        where: { companyId, createdAt: { gte: since }, paymentStatus: "COMPLETED" },
-        select: { createdAt: true, totalFinalPrice: true },
       }),
       // Previous period for comparison
       prisma.customerOrder.aggregate({
@@ -56,6 +41,44 @@ export async function GET(req: NextRequest) {
         _count: true,
       }),
     ]);
+
+    // Top SKUs by revenue
+    let topProducts: { productId: string | null; title: string; _sum: { quantity: number | null; price: number | null } }[] = [];
+    const orderIds = orders.map((o) => o.id);
+    if (orderIds.length > 0) {
+      const topSkusRaw = await prisma.orderItem.groupBy({
+        by: ["productId"],
+        where: {
+          orderId: { in: orderIds },
+          productId: { not: null },
+        },
+        _sum: { quantity: true, price: true },
+        orderBy: { _sum: { price: "desc" } },
+        take: 10,
+      });
+
+      const productIds = topSkusRaw
+        .map((p) => p.productId)
+        .filter((id): id is string => Boolean(id));
+
+      const products = productIds.length > 0
+        ? await prisma.product.findMany({
+            where: { id: { in: productIds } },
+            select: { id: true, name: true },
+          })
+        : [];
+
+      const productMap = new Map(products.map((p) => [p.id, p.name]));
+
+      topProducts = topSkusRaw.map((p) => ({
+        productId: p.productId,
+        title: (p.productId && productMap.get(p.productId)) || "Unknown Product",
+        _sum: {
+          quantity: p._sum.quantity,
+          price: p._sum.price,
+        },
+      }));
+    }
 
     // Build daily revenue series
     const dailyMap: Record<string, { revenue: number; orders: number; discount: number }> = {};
@@ -76,7 +99,7 @@ export async function GET(req: NextRequest) {
 
     // Hourly traffic (0–23)
     const hourlyMap: Record<number, number> = {};
-    for (const o of hourlyOrders) {
+    for (const o of orders) {
       const h = o.createdAt.getHours();
       hourlyMap[h] = (hourlyMap[h] ?? 0) + 1;
     }
