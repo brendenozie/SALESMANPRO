@@ -35,6 +35,10 @@ export type OfflinePrismaClient = PrismaClient & {
   outreachCampaign: any;
   outreachMessageLog: any;
   smsConfiguration: any;
+  supportCategory: any;
+  helpArticle: any;
+  supportTicket: any;
+  ticketMessage: any;
 };
 
 export const client: OfflinePrismaClient = (globalThis.prisma ||

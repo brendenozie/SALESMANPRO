@@ -14325,6 +14325,119 @@ model DeviceSyncJob {
   @@index([deviceId, status])
 }
 
+// ============================================================
+// SAAS SUPPORT & HELP DESK SYSTEM
+// ============================================================
+
+enum SupportTicketStatus {
+  NEW
+  OPEN
+  PENDING_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
+enum SupportTicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum SupportChannel {
+  PORTAL
+  LIVE_CHAT
+  EMAIL
+  WHATSAPP
+}
+
+model SupportCategory {
+  id          String          @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String?         @db.ObjectId
+  storeId     String?         @db.ObjectId
+  name        String
+  slug        String
+  description String?
+  icon        String?
+  color       String?         @default("text-blue-600")
+  bg          String?         @default("bg-blue-50 dark:bg-blue-900/20")
+  order       Int             @default(0)
+  articles    HelpArticle[]
+  tickets     SupportTicket[]
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([companyId, storeId])
+  @@index([slug])
+}
+
+model HelpArticle {
+  id             String          @id @default(auto()) @map("_id") @db.ObjectId
+  categoryId     String          @db.ObjectId
+  category       SupportCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  title          String
+  slug           String          @unique
+  summary        String?
+  content        String
+  tags           String[]
+  isPublished    Boolean         @default(true)
+  viewCount      Int             @default(0)
+  helpfulVotes   Int             @default(0)
+  unhelpfulVotes Int             @default(0)
+  authorName     String?         @default("Support Team")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([categoryId, isPublished])
+}
+
+model SupportTicket {
+  id              String                @id @default(auto()) @map("_id") @db.ObjectId
+  ticketNumber    String                @unique
+  companyId       String?               @db.ObjectId
+  storeId         String?               @db.ObjectId
+  customerId      String?               @db.ObjectId
+  customerName    String
+  customerEmail   String
+  customerPhone   String?
+  subject         String
+  status          SupportTicketStatus   @default(NEW)
+  priority        SupportTicketPriority @default(MEDIUM)
+  channel         SupportChannel        @default(PORTAL)
+  assignedToId    String?               @db.ObjectId
+  assignedToName  String?
+  categoryId      String?               @db.ObjectId
+  category        SupportCategory?      @relation(fields: [categoryId], references: [id])
+  firstResponseAt DateTime?
+  resolvedAt      DateTime?
+  messages        TicketMessage[]
+  csatRating      Int?
+  csatFeedback    String?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([status, priority])
+  @@index([customerEmail])
+  @@index([companyId, storeId])
+}
+
+model TicketMessage {
+  id          String        @id @default(auto()) @map("_id") @db.ObjectId
+  ticketId    String        @db.ObjectId
+  ticket      SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderId    String?       @db.ObjectId
+  senderName  String
+  senderEmail String?
+  senderRole  String        @default("CUSTOMER") // CUSTOMER | AGENT | BOT | SYSTEM
+  isInternal  Boolean       @default(false)
+  message     String
+  attachments String[]
+  createdAt   DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+
 
 
 

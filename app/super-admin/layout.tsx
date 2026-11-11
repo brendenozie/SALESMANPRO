@@ -23,6 +23,7 @@ import {
   BuildingStorefrontIcon,
   ArrowLeftIcon,
   CloudIcon,
+  ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
 import { evaluateGlobalStorageRole } from "@/lib/auth/cloudStorageAuth";
 import prisma from "@/server/db/prismadb";
@@ -35,6 +36,7 @@ export const metadata = {
 
 const navigation = [
   { name: "Overview", href: "/super-admin", icon: ChartBarIcon },
+  { name: "SaaS Support & Desk", href: "/super-admin/support", icon: ChatBubbleLeftRightIcon },
   { name: "Cloud Asset Manager (S3)", href: "/super-admin/cloud-storage", icon: CloudIcon },
   { name: "Store Showcase Approvals", href: "/super-admin/stores", icon: BuildingStorefrontIcon },
   { name: "Riders & Deliveries", href: "/super-admin/deliveries", icon: TruckIcon },
