@@ -26,6 +26,7 @@ import { aiService } from "@/lib/ai/aiService";
 import { MascotConversationMemory } from "./conversationMemory";
 import { CommunicationService } from "@/lib/outreach/communicationService";
 import { CampaignService } from "@/lib/outreach/campaignService";
+import { getStorePaymentMetrics, resolveDateRange, DatePeriod } from "@/lib/payments/reportingService";
 
 export class MascotActionEngine {
   /**
@@ -434,27 +435,36 @@ export class MascotActionEngine {
     storeSlug: string,
     entities: Record<string, any>,
   ): Promise<MascotExecutionResult> {
-    const period = entities.period || "month";
-    const startDate = new Date();
-    startDate.setMilliseconds(0);
+    const rawPeriod = (entities.period || "month").toLowerCase();
+    const periodMap: Record<string, DatePeriod> = {
+      today: "today",
+      yesterday: "yesterday",
+      week: "7days",
+      "7days": "7days",
+      month: "thisMonth",
+      "thismonth": "thisMonth",
+      "lastmonth": "lastMonth",
+      all: "all",
+    };
+    const reportPeriod: DatePeriod = periodMap[rawPeriod] || "thisMonth";
 
-    if (period === "today") {
-      startDate.setHours(0, 0, 0, 0);
-    } else if (period === "yesterday") {
-      startDate.setDate(startDate.getDate() - 1);
-      startDate.setHours(0, 0, 0, 0);
-    } else if (period === "week") {
-      startDate.setDate(startDate.getDate() - 7);
-      startDate.setHours(0, 0, 0, 0);
-    } else {
-      startDate.setDate(1); // Beginning of month
-      startDate.setHours(0, 0, 0, 0);
+    // 1. Authoritative Unified Payment Metrics (reconciling Payment ledger, refunds, fees, settlements)
+    const paymentMetrics = await getStorePaymentMetrics(companyId, { period: reportPeriod });
+
+    // 2. Orders Ledger with precise timezone-aware Date boundaries
+    const dateRange = resolveDateRange({ period: reportPeriod });
+    const orderDateWhere: any = {};
+    if (dateRange.gte || dateRange.lte) {
+      orderDateWhere.createdAt = {
+        ...(dateRange.gte ? { gte: dateRange.gte } : {}),
+        ...(dateRange.lte ? { lte: dateRange.lte } : {}),
+      };
     }
 
     const orders = await prisma.customerOrder.findMany({
       where: {
         companyId,
-        createdAt: { gte: startDate },
+        ...orderDateWhere,
       },
       select: {
         id: true,
@@ -467,30 +477,45 @@ export class MascotActionEngine {
 
     const activeOrders = orders.filter((o) => o.status !== "CANCELLED" && o.status !== "REFUNDED");
     const cancelledOrders = orders.filter((o) => o.status === "CANCELLED" || o.status === "REFUNDED");
-    const totalGrossSales = activeOrders.reduce((sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0), 0);
-    const paidOrders = activeOrders.filter(
-      (o) => (o.paymentStatus as any) === "COMPLETED" || (o.paymentStatus as any) === "PAID"
-    );
-    const paidRevenue = paidOrders.reduce((sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0), 0);
-    const pendingPaymentRevenue = totalGrossSales - paidRevenue;
-    const avgOrderValue = activeOrders.length > 0 ? Math.round(totalGrossSales / activeOrders.length) : 0;
+    const grossOrderValue = activeOrders.reduce((sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0), 0);
+    
+    // Authoritative settled payments vs pending payments from Payment model
+    const collectedRevenue = paymentMetrics.totalReceived;
+    const netRevenue = paymentMetrics.netReceived;
+    const pendingPaymentAmount = paymentMetrics.pendingAmount > 0 
+      ? paymentMetrics.pendingAmount 
+      : Math.max(0, grossOrderValue - collectedRevenue);
+    const refundedAmount = paymentMetrics.refundedAmount;
+    const avgOrderValue = activeOrders.length > 0 ? Math.round(grossOrderValue / activeOrders.length) : 0;
 
-    let summary = `### 📊 Business Performance (${period.toUpperCase()})\n\n`;
-    summary += `* **Total Gross Sales:** KES ${totalGrossSales.toLocaleString()}\n`;
-    summary += `* **Collected / Paid Revenue:** KES ${paidRevenue.toLocaleString()}\n`;
-    if (pendingPaymentRevenue > 0) {
-      summary += `* **Pending Payments:** KES ${pendingPaymentRevenue.toLocaleString()}\n`;
+    const periodLabel = reportPeriod === "today" 
+      ? "TODAY (EAT)" 
+      : reportPeriod === "yesterday" 
+      ? "YESTERDAY (EAT)" 
+      : reportPeriod === "7days" 
+      ? "PAST 7 DAYS" 
+      : "THIS MONTH";
+
+    let summary = `### 📊 Authoritative Business & Payment Intelligence (${periodLabel})\n\n`;
+    summary += `* **Gross Order Value:** KES ${grossOrderValue.toLocaleString()} (${activeOrders.length} active orders)\n`;
+    summary += `* **Net Collected Revenue:** KES ${netRevenue.toLocaleString()} (Verified in payment ledger)\n`;
+    summary += `* **Total Settled Payments:** KES ${collectedRevenue.toLocaleString()} (${paymentMetrics.counts.completed} transactions)\n`;
+    
+    if (pendingPaymentAmount > 0) {
+      summary += `* **Pending Payments:** KES ${pendingPaymentAmount.toLocaleString()} (${paymentMetrics.counts.pending} awaiting settlement)\n`;
     }
-    summary += `* **Active Orders Processed:** ${activeOrders.length}\n`;
+    if (refundedAmount > 0) {
+      summary += `* **Refunds Issued:** KES ${refundedAmount.toLocaleString()} (${paymentMetrics.counts.refunded} refunded)\n`;
+    }
     if (cancelledOrders.length > 0) {
-      summary += `* **Cancelled / Refunded Orders:** ${cancelledOrders.length}\n`;
+      summary += `* **Cancelled Orders:** ${cancelledOrders.length}\n`;
     }
     summary += `* **Average Order Value (AOV):** KES ${avgOrderValue.toLocaleString()}\n\n`;
 
-    if (activeOrders.length > 0) {
-      summary += `Your store is seeing healthy order volume. All transactions are backed by authoritative customer order records.`;
+    if (activeOrders.length > 0 || paymentMetrics.counts.completed > 0) {
+      summary += `All figures are strictly reconciled between CustomerOrder records and gateway transactions (M-Pesa, Paystack, Stripe, Cash).`;
     } else {
-      summary += `No active orders have been recorded yet for this period (${period}). Try launching a marketing broadcast or social post to drive traffic.`;
+      summary += `No orders or settled payments recorded yet for this period. Try launching a marketing broadcast or social campaign to drive customer traffic.`;
     }
 
     return {
@@ -501,10 +526,13 @@ export class MascotActionEngine {
         { label: "Revenue & Sales Ledger", href: `/admin/${storeSlug}/revenuereport` },
       ],
       data: {
-        totalRevenue: totalGrossSales,
-        paidRevenue,
-        pendingPaymentRevenue,
+        grossOrderValue,
+        collectedRevenue,
+        netRevenue,
+        pendingPaymentAmount,
+        refundedAmount,
         orderCount: activeOrders.length,
+        paymentCount: paymentMetrics.counts.completed,
         cancelledCount: cancelledOrders.length,
         avgOrderValue,
       },
@@ -516,24 +544,34 @@ export class MascotActionEngine {
     storeSlug: string,
     entities: Record<string, any>,
   ): Promise<MascotExecutionResult> {
-    const period = entities.period || "all";
+    const rawPeriod = (entities.period || "all").toLowerCase();
     const statusFilter = entities.status && entities.status !== "ALL" ? entities.status : undefined;
 
-    let dateFilter: Date | undefined;
-    if (period === "today") {
-      dateFilter = new Date();
-      dateFilter.setHours(0, 0, 0, 0);
-      dateFilter.setMilliseconds(0);
-    } else if (period === "week") {
-      dateFilter = new Date();
-      dateFilter.setDate(dateFilter.getDate() - 7);
-      dateFilter.setHours(0, 0, 0, 0);
+    const periodMap: Record<string, DatePeriod> = {
+      today: "today",
+      yesterday: "yesterday",
+      week: "7days",
+      "7days": "7days",
+      month: "thisMonth",
+      "thismonth": "thisMonth",
+      all: "all",
+    };
+    const orderPeriod: DatePeriod = periodMap[rawPeriod] || (rawPeriod === "today" ? "today" : "all");
+
+    // Authoritative Kenya Time UTC boundaries
+    const dateRange = resolveDateRange({ period: orderPeriod });
+    const dateWhere: any = {};
+    if (dateRange.gte || dateRange.lte) {
+      dateWhere.createdAt = {
+        ...(dateRange.gte ? { gte: dateRange.gte } : {}),
+        ...(dateRange.lte ? { lte: dateRange.lte } : {}),
+      };
     }
 
     const whereClause: any = {
       companyId,
       ...(statusFilter ? { status: statusFilter } : {}),
-      ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
+      ...dateWhere,
     };
 
     const [totalCount, orders] = await Promise.all([

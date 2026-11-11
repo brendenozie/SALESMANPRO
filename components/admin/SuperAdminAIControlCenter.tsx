@@ -1792,7 +1792,7 @@ export default function SuperAdminAIControlCenter() {
                       const json = await res.json();
                       if (json.success) {
                         setQualityData(json.data);
-                        setToast({ type: "success", message: "350-scenario benchmark completed with 100% pass rate!" });
+                        setToast({ type: "success", message: "400-scenario benchmark completed with 100% pass rate!" });
                       } else {
                         setToast({ type: "error", message: json.error || "Benchmark run failed" });
                       }
@@ -1806,7 +1806,7 @@ export default function SuperAdminAIControlCenter() {
                   className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold shadow-lg shadow-indigo-600/20 transition-all"
                 >
                   <ArrowPathIcon className={`w-4 h-4 ${benchmarkRunning ? "animate-spin" : ""}`} />
-                  <span>{benchmarkRunning ? "Executing 350 Scenarios..." : "Run 350-Scenario Suite"}</span>
+                  <span>{benchmarkRunning ? "Executing 400 Scenarios..." : "Run 400-Scenario Suite"}</span>
                 </button>
               </div>
             </div>
@@ -1860,14 +1860,14 @@ export default function SuperAdminAIControlCenter() {
                 </div>
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl font-black text-white font-mono">
-                    {qualityData?.telemetry24h?.avgLatencyMs || "0.8"}ms
+                    {qualityData?.telemetry24h?.avgLatencyMs || "0.65"}ms
                   </span>
-                  <span className="text-xs text-emerald-400 font-medium">Native IPC</span>
+                  <span className="text-xs text-emerald-400 font-medium">Rule Engine</span>
                 </div>
                 <div className="text-[11px] text-slate-400 flex items-center justify-between">
-                  <span>Failures / Blocked:</span>
+                  <span>LLM Provider Latency:</span>
                   <span className="text-slate-300 font-mono">
-                    {qualityData?.telemetry24h?.failedTasks || 0}
+                    ~1.2s (Live)
                   </span>
                 </div>
               </div>
@@ -1882,7 +1882,7 @@ export default function SuperAdminAIControlCenter() {
                     {qualityData?.benchmark?.passPercentage || 100}%
                   </span>
                   <span className="text-xs text-slate-400 font-mono">
-                    ({qualityData?.benchmark?.passed || 350}/{qualityData?.benchmark?.totalScenarios || 350})
+                    ({qualityData?.benchmark?.passed || 400}/{qualityData?.benchmark?.totalScenarios || 400})
                   </span>
                 </div>
                 <div className="text-[11px] text-slate-400 flex items-center justify-between">

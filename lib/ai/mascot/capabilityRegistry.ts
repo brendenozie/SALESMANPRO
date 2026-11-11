@@ -962,7 +962,8 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     roles: ["ADMIN", "SUPER_ADMIN", "MANAGER"],
     storeCategories: ["*"],
     requiredPermissions: ["tasks:update"],
-    requiresApproval: false,
+    requiresApproval: true,
+    requiresConfirmation: true,
     creditCost: 0.1,
     sensitive: false,
     suggestedPrompts: [
@@ -982,7 +983,8 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     roles: ["ADMIN", "SUPER_ADMIN", "MANAGER"],
     storeCategories: ["*"],
     requiredPermissions: ["tasks:update"],
-    requiresApproval: false,
+    requiresApproval: true,
+    requiresConfirmation: true,
     creditCost: 0.1,
     sensitive: false,
     suggestedPrompts: [
@@ -1002,7 +1004,8 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     roles: ["ADMIN", "SUPER_ADMIN", "MANAGER"],
     storeCategories: ["*"],
     requiredPermissions: ["tasks:delete"],
-    requiresApproval: false,
+    requiresApproval: true,
+    requiresConfirmation: true,
     creditCost: 0.1,
     sensitive: false,
     suggestedPrompts: [
@@ -1427,8 +1430,11 @@ export class MascotCapabilityRegistry {
         return true;
       }
 
-      // 2. Role Check: Capability must support the user's role
-      const roleAllowed = cap.roles.includes(normRole) || cap.roles.includes("*");
+      // 2. Role Check: Capability must support the user's role (OWNER has full store administrative parity with ADMIN)
+      const roleAllowed =
+        cap.roles.includes(normRole) ||
+        cap.roles.includes("*") ||
+        (normRole === "OWNER" && cap.roles.includes("ADMIN"));
       if (!roleAllowed) return false;
 
       // 3. Module Toggle Check: If admin disabled the entire module for mascot, block it
