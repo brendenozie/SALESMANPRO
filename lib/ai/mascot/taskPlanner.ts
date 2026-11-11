@@ -283,7 +283,7 @@ export class MascotTaskPlanner {
         intent: "create_product",
         capabilityId: cap.id,
         capability: cap,
-        entities: { productName, price },
+        entities: { productName, name: productName, price, sellingPrice: price },
         actionType: "EXECUTE",
         requiresApproval: false,
         creditCost: cap.creditCost,

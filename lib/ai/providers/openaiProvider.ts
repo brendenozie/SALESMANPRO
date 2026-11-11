@@ -79,6 +79,17 @@ export class CentralOpenAIProvider implements IAIProvider {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
 
+    const openAiTools = input.tools && input.tools.length > 0
+      ? input.tools.map((t) => ({
+          type: "function" as const,
+          function: {
+            name: t.name,
+            description: t.description,
+            parameters: t.parameters as Record<string, any>,
+          },
+        }))
+      : undefined;
+
     try {
       const response = await Promise.race([
         openai.chat.completions.create({
@@ -86,7 +97,8 @@ export class CentralOpenAIProvider implements IAIProvider {
           messages,
           temperature: input.temperature ?? 0.7,
           max_tokens: input.maxTokens ?? 2048,
-          response_format: input.jsonSchema ? { type: "json_object" } : undefined,
+          response_format: input.jsonSchema && !openAiTools ? { type: "json_object" } : undefined,
+          tools: openAiTools,
         }),
         new Promise<never>((_, reject) =>
           controller.signal.addEventListener("abort", () =>
@@ -98,8 +110,28 @@ export class CentralOpenAIProvider implements IAIProvider {
       const choice = response.choices[0];
       const rawText = choice?.message?.content ?? "";
 
+      const nativeToolCalls = choice?.message?.tool_calls?.map((tc) => {
+        let args: Record<string, unknown> = {};
+        try {
+          args = JSON.parse(tc.function.arguments);
+        } catch {
+          args = {};
+        }
+        return {
+          id: tc.id,
+          name: tc.function.name,
+          arguments: args,
+        };
+      });
+
       let json: Record<string, unknown> | undefined;
-      if (input.jsonSchema && rawText) {
+      if (nativeToolCalls && nativeToolCalls.length > 0) {
+        json = {
+          thought: "Native tool invoked",
+          action: nativeToolCalls[0].name,
+          actionInput: nativeToolCalls[0].arguments,
+        };
+      } else if (input.jsonSchema && rawText) {
         try {
           json = JSON.parse(rawText);
         } catch {
@@ -118,6 +150,7 @@ export class CentralOpenAIProvider implements IAIProvider {
       return {
         text: rawText,
         json,
+        toolCalls: nativeToolCalls,
         model: targetModel,
         provider: "OPENAI",
         promptTokens,

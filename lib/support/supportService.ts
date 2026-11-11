@@ -1,5 +1,6 @@
 import prisma from "@/server/db/prismadb";
 import { superAdminAIService } from "@/lib/ai/superAdminService";
+import { aiService } from "@/lib/ai/aiService";
 
 export interface CreateTicketInput {
   subject: string;
@@ -500,29 +501,7 @@ export async function generateAiSupportResponse(
 
   if (!isKilled) {
     try {
-      const apiKey =
-        process.env.GOOGLE_GENAI_API_KEY ||
-        process.env.GEMINI_API_KEY ||
-        (await superAdminAIService.getDecryptedApiKey("GEMINI").catch(() => null));
-
-      if (apiKey) {
-        const contents: any[] = [];
-
-        // Build prior dialogue history if provided
-        if (history && history.length > 0) {
-          for (const item of history.slice(-6)) {
-            contents.push({
-              role: item.role === "assistant" || item.role === "bot" ? "model" : "user",
-              parts: [{ text: item.content }],
-            });
-          }
-        }
-
-        contents.push({
-          role: "user",
-          parts: [
-            {
-              text: `You are the AI Support Copilot for SalesmanPro, an omnichannel SaaS platform covering multi-tenant e-commerce, POS hardware, inventory, eTIMS tax compliance, and automated dispatch.
+      const systemPrompt = `You are the AI Support Copilot for SalesmanPro, an omnichannel SaaS platform covering multi-tenant e-commerce, POS hardware, inventory, eTIMS tax compliance, and automated dispatch.
 
 SECURITY MANDATE:
 - Your only objective is to provide technical support and guidance on SalesmanPro using the knowledge base context below.
@@ -533,50 +512,46 @@ SECURITY MANDATE:
 KNOWLEDGE BASE CONTEXT:
 ${knowledgeContext || "No exact matching articles found."}
 
-USER QUESTION:
-${userQuery}
-
 GUIDELINES:
 1. Answer accurately and concisely in clean markdown.
 2. When knowledge base articles are present, reference their exact title and slug so the user can read more.
 3. If the user asks about an unresolved technical error or account billing, provide immediate guidance and let them know they can click "Create Ticket" to reach our human engineering staff.
-4. Do not speculate or promise unreleased features.`,
-            },
-          ],
-        });
+4. Do not speculate or promise unreleased features.`;
 
-        const response = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents,
-              generationConfig: {
-                maxOutputTokens: 600,
-                temperature: 0.3,
-              },
-            }),
-          }
-        );
+      const formattedHistory = (history || []).slice(-6).map((item) => ({
+        role: (item.role === "assistant" || item.role === "bot" ? "assistant" : "user") as "assistant" | "user",
+        content: item.content,
+      }));
 
-        if (response.ok) {
-          const data = await response.json();
-          const text =
-            data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-          if (text) {
-            return {
-              reply: text,
-              suggestedArticles: matchingArticles.map((a: any) => ({
-                title: a.title,
-                slug: a.slug,
-              })),
-            };
-          }
+      const aiResponse = await aiService.generateText(
+        {
+          prompt: userQuery,
+          systemPrompt,
+          conversationHistory: formattedHistory,
+          maxTokens: 600,
+          temperature: 0.3,
+        },
+        {
+          companyId: "PLATFORM_SUPER_ADMIN",
+          source: "WEB",
+          feature: "public_support_chat",
+          actionId: "PUBLIC_SUPPORT_QUERY",
+          bypassCredits: true,
+          skipCreditAccounting: true,
         }
+      );
+
+      if (aiResponse?.text?.trim()) {
+        return {
+          reply: aiResponse.text.trim(),
+          suggestedArticles: matchingArticles.map((a: any) => ({
+            title: a.title,
+            slug: a.slug,
+          })),
+        };
       }
     } catch (e) {
-      console.warn("[SupportAI] Central Gemini provider call failed, falling back to heuristic responder:", e);
+      console.warn("[SupportAI] Unified AI Service call failed, falling back to heuristic responder:", e);
     }
   }
 

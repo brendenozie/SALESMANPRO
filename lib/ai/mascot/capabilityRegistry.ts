@@ -89,6 +89,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 1.0,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Archive discontinued product with SKU 4021",
     ],
@@ -112,6 +113,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 1.0,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Change price of Blue Leather Handbag to KES 4,500",
       "Set 10% discount on Nike running shoes",
@@ -132,6 +134,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 2.0,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Increase price of all products in electronics category by 5%",
       "Apply 15% holiday discount across all footwear items",
@@ -307,6 +310,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 1.0,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Record an expense of KES 12,000 for shop electricity bill",
       "Log KES 5,500 delivery motorbike fuel expense",
@@ -351,6 +355,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 1.5,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Send WhatsApp notification to James that his package is with the courier",
     ],
@@ -370,6 +375,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 2.0,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Send promotional email broadcast about our 20% weekend sale",
     ],
@@ -455,6 +461,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 2.5,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Launch the prepared shoe campaign with KES 10,000 budget",
     ],
@@ -518,6 +525,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 1.5,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Publish all in-stock electronics products to Ghuba marketplace",
       "List Samsung Galaxy A56 on Ghuba",
@@ -583,6 +591,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 2.0,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Send approved term reports to Form 3 parents",
       "Send parent notification regarding tomorrow's academic clinic",
@@ -679,6 +688,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: false,
     creditCost: 0,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Show platform-wide AI usage summary across tenants",
       "Inspect background worker queue status",
@@ -804,6 +814,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 1.5,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Publish all my website builder changes live",
     ],
@@ -848,6 +859,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: false,
     creditCost: 0.5,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Connect my Facebook page",
       "Help me connect Instagram to my store",
@@ -891,6 +903,7 @@ export const MASCOT_CAPABILITY_REGISTRY: MascotCapability[] = [
     requiresApproval: true,
     creditCost: 0.5,
     sensitive: true,
+    requiresConfirmation: true,
     suggestedPrompts: [
       "Disconnect my Facebook page",
       "Remove Instagram account connection",

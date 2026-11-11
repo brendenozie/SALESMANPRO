@@ -82,12 +82,31 @@ export class CentralGeminiProvider implements IAIProvider {
       maxOutputTokens: input.maxTokens ?? 2048,
     };
 
-    if (input.jsonSchema) {
+    const geminiTools = input.tools && input.tools.length > 0
+      ? [{
+          functionDeclarations: input.tools.map((t) => ({
+            name: t.name,
+            description: t.description,
+            parameters: t.parameters as Record<string, any>,
+          })),
+        }]
+      : undefined;
+
+    if (input.jsonSchema && !geminiTools) {
       generationConfig.responseMimeType = "application/json";
     }
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 45_000);
+
+    const requestBody: Record<string, any> = {
+      contents,
+      systemInstruction,
+      generationConfig,
+    };
+    if (geminiTools) {
+      requestBody.tools = geminiTools;
+    }
 
     try {
       let response = await fetch(endpoint, {
@@ -97,11 +116,7 @@ export class CentralGeminiProvider implements IAIProvider {
           "x-goog-api-key": apiKey,
         },
         signal: controller.signal,
-        body: JSON.stringify({
-          contents,
-          systemInstruction,
-          generationConfig,
-        }),
+        body: JSON.stringify(requestBody),
       });
 
       if (!response.ok) {
@@ -117,7 +132,7 @@ export class CentralGeminiProvider implements IAIProvider {
               "x-goog-api-key": apiKey,
             },
             signal: controller.signal,
-            body: JSON.stringify({ contents, systemInstruction, generationConfig }),
+            body: JSON.stringify(requestBody),
           });
           if (fallbackRes.ok) {
             response = fallbackRes;
@@ -130,10 +145,28 @@ export class CentralGeminiProvider implements IAIProvider {
       }
 
       const data = await response.json();
-      const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+      const parts = data.candidates?.[0]?.content?.parts || [];
+      let rawText = "";
+      const nativeToolCalls: any[] = [];
+
+      for (const part of parts) {
+        if (part.text) rawText += part.text;
+        if (part.functionCall) {
+          nativeToolCalls.push({
+            name: part.functionCall.name,
+            arguments: part.functionCall.args || {},
+          });
+        }
+      }
 
       let json: Record<string, unknown> | undefined;
-      if (input.jsonSchema && rawText) {
+      if (nativeToolCalls.length > 0) {
+        json = {
+          thought: "Native tool invoked",
+          action: nativeToolCalls[0].name,
+          actionInput: nativeToolCalls[0].arguments,
+        };
+      } else if (input.jsonSchema && rawText) {
         try {
           json = JSON.parse(rawText);
         } catch {
@@ -153,6 +186,7 @@ export class CentralGeminiProvider implements IAIProvider {
       return {
         text: rawText,
         json,
+        toolCalls: nativeToolCalls.length > 0 ? nativeToolCalls : undefined,
         model: targetModel,
         provider: "GEMINI",
         promptTokens,

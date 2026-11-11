@@ -227,6 +227,11 @@ Workflow Instructions:
             conversationHistory,
             modelId: input.modelId,
             jsonSchema: true,
+            tools: availableTools.map((t) => ({
+              name: t.name,
+              description: t.description,
+              parameters: t.parameters as Record<string, unknown>,
+            })),
           },
           {
             companyId: context.companyId || "PLATFORM_SUPER_ADMIN",
@@ -372,6 +377,31 @@ Workflow Instructions:
       // If loop exhausted without explicit final response
       if (!finalReply) {
         finalReply = "Agent finished reasoning steps with available data.";
+      }
+
+      // Authoritative Execution Verification Invariant:
+      // For any mutating request, task completion CANNOT be marked COMPLETED unless at least one
+      // mutating operation executed successfully and returned verified data without errors.
+      const promptLower = input.prompt.toLowerCase();
+      const isMutatingRequest =
+        promptLower.includes("create") ||
+        promptLower.includes("update") ||
+        promptLower.includes("delete") ||
+        promptLower.includes("adjust") ||
+        promptLower.includes("cancel") ||
+        promptLower.includes("send") ||
+        promptLower.includes("publish");
+
+      if (isMutatingRequest && status === AgentTaskStatus.COMPLETED) {
+        const successfulMutations = toolCallsExecuted.filter(
+          (t) => t.status === "SUCCESS" && t.output && !(t.output as any)?.error
+        );
+        if (successfulMutations.length === 0) {
+          status = AgentTaskStatus.FAILED;
+          if (!finalReply.includes("failed") && !finalReply.includes("could not")) {
+            finalReply = "Operation failed: Requested state modification could not be verified in the database. No records were modified.";
+          }
+        }
       }
 
       // 8. Settle credits

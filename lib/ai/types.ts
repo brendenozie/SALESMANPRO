@@ -60,6 +60,18 @@ export interface AIExecutionContext {
   safetyProfile?: "BUSINESS_ERP" | "MARKETPLACE" | "SCHOOL_ADMIN" | "SCHOOL_TEACHER" | "SCHOOL_FINANCE" | "SCHOOL_STUDENT_SOCRATIC" | "SCHOOL_PARENT";
 }
 
+export interface AIToolDefinition {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+export interface AIToolCall {
+  id?: string;
+  name: string;
+  arguments: Record<string, unknown>;
+}
+
 export interface AITextGenerationInput {
   prompt: string;
   systemPrompt?: string;
@@ -67,6 +79,7 @@ export interface AITextGenerationInput {
   temperature?: number;
   maxTokens?: number;
   jsonSchema?: boolean;
+  tools?: AIToolDefinition[];
   conversationHistory?: Array<{ role: "system" | "user" | "assistant"; content: string }>;
   context?: Record<string, unknown>;
 }
@@ -74,6 +87,7 @@ export interface AITextGenerationInput {
 export interface AITextGenerationOutput {
   text: string;
   json?: Record<string, unknown>;
+  toolCalls?: AIToolCall[];
   model: string;
   provider: AIProviderName;
   promptTokens: number;
