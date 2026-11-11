@@ -80,8 +80,14 @@ export class MascotVoiceEngine {
     const cleaned = transcript.trim().toLowerCase().replace(/[.,!?;:]/g, "");
     const mascotName = (settings.name || "Selly").trim().toLowerCase();
 
+    // Phonetic aliases map for speech-to-text engines that mishear names (e.g., Chrome acoustic models transcribing "Selly" as "Sally")
+    const PHONETIC_MAP: Record<string, string[]> = {
+      selly: ["sally", "sellie", "selli", "celly", "celli", "solly", "seley"],
+    };
+    const phoneticAliases = PHONETIC_MAP[mascotName] || [];
+
     // Default wake phrases if not provided
-    const wakePhrases = settings.wakePhrases && settings.wakePhrases.length > 0
+    const baseWakePhrases = settings.wakePhrases && settings.wakePhrases.length > 0
       ? settings.wakePhrases.map((p) => p.trim().toLowerCase())
       : [
           `hey ${mascotName}`,
@@ -92,9 +98,28 @@ export class MascotVoiceEngine {
           "hey mascot",
         ];
 
+    // Automatically expand base wake phrases with phonetic variants
+    const wakePhrasesSet = new Set<string>(baseWakePhrases);
+    if (phoneticAliases.length > 0) {
+      for (const phrase of baseWakePhrases) {
+        if (phrase.includes(mascotName)) {
+          for (const alias of phoneticAliases) {
+            wakePhrasesSet.add(phrase.replace(new RegExp(`\\b${mascotName}\\b`, "g"), alias));
+          }
+        }
+      }
+      for (const alias of phoneticAliases) {
+        wakePhrasesSet.add(alias);
+      }
+    }
+    const wakePhrases = Array.from(wakePhrasesSet);
+
     // Swahili greetings support if language is sw-KE
     if (settings.language === "sw-KE") {
       wakePhrases.push(`habari ${mascotName}`, `mambo ${mascotName}`, `hujambo ${mascotName}`);
+      for (const alias of phoneticAliases) {
+        wakePhrases.push(`habari ${alias}`, `mambo ${alias}`, `hujambo ${alias}`);
+      }
     }
 
     for (const phrase of wakePhrases) {
@@ -116,12 +141,20 @@ export class MascotVoiceEngine {
       }
     }
 
-    // Phonetic / Name-only fallback (if user simply says "Selly" clearly)
+    // Phonetic / Name-only fallback (if user simply says "Selly" or a phonetic variant clearly)
     const words = cleaned.split(/\s+/);
-    if (words.includes(mascotName)) {
-      const idx = words.indexOf(mascotName);
-      const command = words.slice(idx + 1).join(" ");
-      return { matched: true, phraseMatched: mascotName, commandSnippet: command, confidence: 0.85 };
+    const targetNames = [mascotName, ...phoneticAliases];
+    for (const name of targetNames) {
+      if (words.includes(name)) {
+        const idx = words.indexOf(name);
+        const command = words.slice(idx + 1).join(" ");
+        return {
+          matched: true,
+          phraseMatched: name,
+          commandSnippet: command,
+          confidence: name === mascotName ? 0.85 : 0.8,
+        };
+      }
     }
 
     return { matched: false, confidence: 0 };
@@ -159,6 +192,58 @@ export class MascotVoiceEngine {
     if (hour < 12) return `Good morning! I'm ${name}. How can I assist your business today?`;
     if (hour < 17) return `Good afternoon! I'm ${name}. What can I do for you?`;
     return `Good evening! I'm ${name}. What can I help you with?`;
+  }
+
+  /**
+   * Plays an activation chime using the Web Audio API without needing external audio files.
+   * Gives instant audible feedback upon wake-word detection ("Hey Selly") without blocking speech recognition.
+   */
+  public static playWakeChime(): void {
+    if (typeof window === "undefined") return;
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") {
+        ctx.resume();
+      }
+      const now = ctx.currentTime;
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = "sine";
+      osc2.type = "sine";
+
+      osc1.frequency.setValueAtTime(587.33, now); // D5
+      osc1.frequency.exponentialRampToValueAtTime(880, now + 0.1); // A5
+
+      osc2.frequency.setValueAtTime(880, now + 0.1);
+      osc2.frequency.exponentialRampToValueAtTime(1174.66, now + 0.22); // D6
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.18, now + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start(now);
+      osc1.stop(now + 0.12);
+      osc2.start(now + 0.1);
+      osc2.stop(now + 0.35);
+
+      setTimeout(() => {
+        try {
+          ctx.close();
+        } catch {
+          // ignore
+        }
+      }, 500);
+    } catch {
+      // AudioContext unavailable or restricted
+    }
   }
 }
 

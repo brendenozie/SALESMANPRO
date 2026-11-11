@@ -783,6 +783,22 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
           </div>
         )}
 
+        {/* Microphone Permission Needed Banner */}
+        {!isCurrentlyListening && !isSpeakingNow && voiceController?.permissionGranted === false && (
+          <div className="mb-2 px-2.5 py-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-800 flex items-center justify-between text-[11px] text-amber-800 dark:text-amber-200">
+            <span className="flex items-center gap-1.5">
+              <span>⚠️ Mic permission needed for &quot;Hey Selly&quot;</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => voiceController?.requestMicrophoneAccess?.()}
+              className="px-2 py-0.5 bg-amber-600 hover:bg-amber-700 text-white rounded text-[10px] font-semibold transition cursor-pointer"
+            >
+              Enable Mic
+            </button>
+          </div>
+        )}
+
         <div className="flex items-center space-x-2">
           {/* File Upload / Camera Trigger */}
           <input

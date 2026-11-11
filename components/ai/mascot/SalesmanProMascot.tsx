@@ -191,6 +191,9 @@ const SalesmanProMascotInner: React.FC = () => {
                 setIsOpen(true);
                 setIsMinimized(false);
                 setUnreadCount(0);
+                if (voice.permissionGranted !== true && voice.requestMicrophoneAccess) {
+                  voice.requestMicrophoneAccess();
+                }
               }}
               className="pointer-events-auto relative group flex items-center justify-center p-1 bg-slate-900/90 hover:bg-slate-900 backdrop-blur-md rounded-3xl border border-slate-700/80 shadow-2xl cursor-pointer transition-shadow hover:shadow-indigo-500/20"
             >

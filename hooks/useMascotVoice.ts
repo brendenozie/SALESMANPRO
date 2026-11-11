@@ -178,6 +178,7 @@ export function useMascotVoice({
           const match = MascotVoiceEngine.evaluateWakeWord(transcript, settings);
           if (match.matched) {
             updateState("wake_word_detected");
+            MascotVoiceEngine.playWakeChime();
             if (onWakeWordDetected) onWakeWordDetected();
 
             // If user said "Hey Selly show me orders", immediately process the command
@@ -193,15 +194,21 @@ export function useMascotVoice({
       };
 
       recognition.onerror = (err: any) => {
-        if (err.error === "not-allowed") {
+        if (err.error === "not-allowed" || err.error === "service-not-allowed") {
           setPermissionGranted(false);
           updateState("error");
         }
       };
 
       recognition.onend = () => {
-        // Re-start wake word listening loop if still enabled and idle
-        if (isContinuousListening && settings.wakeWordEnabled && !isSpeakingRef.current && !isMuted) {
+        // Re-start wake word listening loop if still enabled and idle (unless permission was denied)
+        if (
+          isContinuousListening &&
+          settings.wakeWordEnabled &&
+          !isSpeakingRef.current &&
+          !isMuted &&
+          permissionGranted !== false
+        ) {
           try {
             recognition.start();
           } catch {
@@ -297,6 +304,25 @@ export function useMascotVoice({
     });
   }, [stopSpeaking, stopListening, settings.wakeWordEnabled, isContinuousListening, startListeningForWakeWord]);
 
+  // Explicitly prompt for mic permission via user gesture to unlock continuous wake-word
+  const requestMicrophoneAccess = useCallback(async () => {
+    if (typeof window === "undefined") return false;
+    try {
+      if (navigator?.mediaDevices?.getUserMedia) {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((track) => track.stop());
+      }
+      setPermissionGranted(true);
+      if (settings.wakeWordEnabled && !isMuted) {
+        startListeningForWakeWord();
+      }
+      return true;
+    } catch {
+      setPermissionGranted(false);
+      return false;
+    }
+  }, [settings.wakeWordEnabled, isMuted, startListeningForWakeWord]);
+
   return {
     voiceState,
     isSupported,
@@ -310,6 +336,7 @@ export function useMascotVoice({
     stopListening,
     togglePushToTalk,
     toggleMute,
+    requestMicrophoneAccess,
   };
 }
 

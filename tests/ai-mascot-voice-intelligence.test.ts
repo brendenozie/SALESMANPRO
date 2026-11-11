@@ -59,6 +59,22 @@ async function runTestSuite() {
     "Matches alternate phrase 'Okay Selly' with command extraction"
   );
 
+  // Phonetic Speech-to-Text Fallbacks (Chrome mishearing 'Selly' as 'Sally' or 'Celly')
+  const matchPhonetic1 = MascotVoiceEngine.evaluateWakeWord("Hey Sally", testSettings);
+  assert(matchPhonetic1.matched, "Recognizes phonetic transcription variant 'Hey Sally'");
+
+  const matchPhonetic2 = MascotVoiceEngine.evaluateWakeWord("Sally what are my sales today?", testSettings);
+  assert(
+    matchPhonetic2.matched && matchPhonetic2.commandSnippet === "what are my sales today",
+    "Recognizes phonetic variant 'Sally' with trailing command extraction"
+  );
+
+  const matchPhonetic3 = MascotVoiceEngine.evaluateWakeWord("Okay Celly show me inventory", testSettings);
+  assert(
+    matchPhonetic3.matched && matchPhonetic3.commandSnippet === "show me inventory",
+    "Recognizes phonetic variant 'Okay Celly' with trailing command extraction"
+  );
+
   const match4 = MascotVoiceEngine.evaluateWakeWord("Good morning everyone", testSettings);
   assert(!match4.matched, "Ignores unrelated speech ('Good morning everyone')");
 
