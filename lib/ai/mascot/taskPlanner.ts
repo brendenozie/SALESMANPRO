@@ -144,18 +144,38 @@ export class MascotTaskPlanner {
     // --- INTENT C: Today's Orders / Order Status ---
     if (
       promptLower.includes("order") &&
-      (promptLower.includes("today") || promptLower.includes("pending") || promptLower.includes("delayed") || promptLower.includes("show") || promptLower.includes("status"))
+      (promptLower.includes("today") ||
+        promptLower.includes("pending") ||
+        promptLower.includes("delayed") ||
+        promptLower.includes("show") ||
+        promptLower.includes("how many") ||
+        promptLower.includes("status") ||
+        promptLower.includes("count") ||
+        promptLower.includes("recent") ||
+        promptLower.includes("latest"))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "orders:view_orders");
+      const isToday = promptLower.includes("today");
+      const isWeek = promptLower.includes("week");
+      const isPending = promptLower.includes("pending");
+      const isDelayed = promptLower.includes("delayed");
+      const isCount = promptLower.includes("how many") || promptLower.includes("count");
+
       return {
         intent: "view_orders",
         capabilityId: cap.id,
         capability: cap,
-        entities: { status: promptLower.includes("pending") ? "PENDING" : "ALL" },
+        entities: {
+          status: isPending ? "PENDING" : isDelayed ? "DELAYED" : "ALL",
+          period: isToday ? "today" : isWeek ? "week" : "all",
+          isCountRequest: isCount,
+        },
         actionType: "READ",
         requiresApproval: false,
         creditCost: cap.creditCost,
-        explanation: "Inspect recent customer orders, fulfillment statuses, and dispatch progress.",
+        explanation: isToday
+          ? "Inspect today's store orders, fulfillment statuses, and dispatch progress."
+          : "Inspect recent customer orders, fulfillment statuses, and dispatch progress.",
       };
     }
 
@@ -204,9 +224,29 @@ export class MascotTaskPlanner {
     }
 
     // --- INTENT E: Create Product ---
+    const isAskingAboutExistingOrNew =
+      promptLower.includes("do we have") ||
+      promptLower.includes("are there") ||
+      promptLower.includes("what are") ||
+      promptLower.includes("show") ||
+      promptLower.includes("find") ||
+      promptLower.includes("list") ||
+      promptLower.includes("how many") ||
+      promptLower.includes("any new");
+
+    const isExplicitCreateCommand =
+      promptLower.includes("add product") ||
+      promptLower.includes("create product") ||
+      promptLower.includes("add a product") ||
+      promptLower.includes("create a product") ||
+      promptLower.includes("add new product") ||
+      promptLower.includes("create new product") ||
+      promptLower.startsWith("new product");
+
     if (
-      (promptLower.includes("add") || promptLower.includes("create") || promptLower.includes("new")) &&
-      promptLower.includes("product")
+      !isAskingAboutExistingOrNew &&
+      (isExplicitCreateCommand ||
+        ((promptLower.includes("add") || promptLower.includes("create")) && promptLower.includes("product")))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "products:create_product");
       
@@ -945,24 +985,60 @@ export class MascotTaskPlanner {
       promptLower.includes("search product") ||
       promptLower.includes("show product") ||
       promptLower.includes("look up product") ||
-      promptLower.includes("browse catalog");
+      promptLower.includes("browse catalog") ||
+      promptLower.includes("what product") ||
+      promptLower.includes("what products") ||
+      promptLower.includes("my products") ||
+      promptLower.includes("our products") ||
+      promptLower.includes("show my product") ||
+      promptLower.includes("list product") ||
+      promptLower.includes("all products") ||
+      promptLower.includes("view catalog") ||
+      promptLower.includes("show catalog") ||
+      promptLower.includes("browse product");
 
     const catalogCap = authorizedCaps.find((c) => c.id === "products:view_catalog");
     if (isExplicitCatalogSearch && catalogCap) {
+      // Clean query: If user asked a generic inquiry ("what products do I have"), use empty string for full catalog list
+      const isGenericCatalogListing =
+        promptLower.includes("what products do i have") ||
+        promptLower.includes("what products do we have") ||
+        promptLower.includes("what products do we sell") ||
+        promptLower.includes("show my products") ||
+        promptLower.includes("list all products") ||
+        promptLower.includes("show all products") ||
+        promptLower.includes("show catalog") ||
+        promptLower.includes("browse catalog") ||
+        promptLower === "products" ||
+        promptLower === "my products";
+
+      let cleanSearchQuery = "";
+      if (!isGenericCatalogListing) {
+        // Strip common question boilerplate to leave the core product noun
+        cleanSearchQuery = activePrompt
+          .replace(/^(do we have|can you find|search for|look up|show me|find|search|is there any|do you have)\s+/i, "")
+          .replace(/\s+(in stock|available|in the store|in our catalog)\??$/i, "")
+          .replace(/[?!.]+$/, "")
+          .trim();
+      }
+
       return {
         intent: "general_inquiry",
         capabilityId: catalogCap.id,
         capability: catalogCap,
         entities: {
-          query: activePrompt,
+          query: cleanSearchQuery,
           originalPrompt: userPrompt,
           isConversational: false,
+          isFullCatalogList: isGenericCatalogListing,
           referencedEntity,
         },
         actionType: "READ",
         requiresApproval: false,
         creditCost: catalogCap.creditCost || 0.5,
-        explanation: "Search store knowledge and catalog to answer user inquiry.",
+        explanation: isGenericCatalogListing
+          ? "Browse store catalog and display active products."
+          : `Search store catalog for '${cleanSearchQuery}'.`,
       };
     }
 

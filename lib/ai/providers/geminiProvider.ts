@@ -53,7 +53,7 @@ export class CentralGeminiProvider implements IAIProvider {
     if (targetModel === "gemini-3.8-flash") {
       targetModel = "gemini-2.0-flash";
     }
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`;
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`;
 
     const contents: any[] = [];
 
@@ -94,6 +94,7 @@ export class CentralGeminiProvider implements IAIProvider {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
         },
         signal: controller.signal,
         body: JSON.stringify({
@@ -108,10 +109,13 @@ export class CentralGeminiProvider implements IAIProvider {
         const errMsg = errorData.error?.message || "";
         if (errMsg.includes("high demand") && targetModel !== "gemini-flash-latest") {
           console.warn(`[GEMINI] ${targetModel} experiencing high demand, falling back to gemini-flash-latest...`);
-          const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`;
+          const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent`;
           const fallbackRes = await fetch(fallbackEndpoint, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
             signal: controller.signal,
             body: JSON.stringify({ contents, systemInstruction, generationConfig }),
           });

@@ -346,8 +346,25 @@ Workflow Instructions:
           });
           currentStep++;
         } else {
-          // If neither structured action nor finalResponse, use raw text as fallback
-          finalReply = response.text || "Task completed.";
+          // If the model produced unstructured text:
+          // Invariant: An agent cannot claim completion for mutating/imperative tasks without verified tool execution
+          const promptLower = input.prompt.toLowerCase();
+          const isMutatingRequest =
+            promptLower.includes("create") ||
+            promptLower.includes("update") ||
+            promptLower.includes("delete") ||
+            promptLower.includes("adjust") ||
+            promptLower.includes("cancel") ||
+            promptLower.includes("send");
+
+          if (toolCallsExecuted.length === 0 && isMutatingRequest) {
+            finalReply =
+              response.text ||
+              "I analyzed your request, but could not verify execution through authorized store operations. No records were modified.";
+            status = AgentTaskStatus.FAILED;
+          } else {
+            finalReply = response.text || "Task completed with available store records.";
+          }
           isFinished = true;
         }
       }

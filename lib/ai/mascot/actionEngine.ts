@@ -309,6 +309,8 @@ export class MascotActionEngine {
           await creditLedger.finalizeCharge({
             companyId,
             userId,
+            reservationId,
+            referenceId: reservationId,
             reservedAmount: creditCost,
             actualAmount: creditCost,
             description: `Completed Mascot Action: ${capability.name}`,
@@ -434,10 +436,16 @@ export class MascotActionEngine {
   ): Promise<MascotExecutionResult> {
     const period = entities.period || "month";
     const startDate = new Date();
+    startDate.setMilliseconds(0);
+
     if (period === "today") {
+      startDate.setHours(0, 0, 0, 0);
+    } else if (period === "yesterday") {
+      startDate.setDate(startDate.getDate() - 1);
       startDate.setHours(0, 0, 0, 0);
     } else if (period === "week") {
       startDate.setDate(startDate.getDate() - 7);
+      startDate.setHours(0, 0, 0, 0);
     } else {
       startDate.setDate(1); // Beginning of month
       startDate.setHours(0, 0, 0, 0);
@@ -457,21 +465,32 @@ export class MascotActionEngine {
       },
     });
 
-    const totalRevenue = orders.reduce((sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0), 0);
-    const paidOrders = orders.filter((o) => (o.paymentStatus as any) === "COMPLETED" || (o.paymentStatus as any) === "PAID");
+    const activeOrders = orders.filter((o) => o.status !== "CANCELLED" && o.status !== "REFUNDED");
+    const cancelledOrders = orders.filter((o) => o.status === "CANCELLED" || o.status === "REFUNDED");
+    const totalGrossSales = activeOrders.reduce((sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0), 0);
+    const paidOrders = activeOrders.filter(
+      (o) => (o.paymentStatus as any) === "COMPLETED" || (o.paymentStatus as any) === "PAID"
+    );
     const paidRevenue = paidOrders.reduce((sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0), 0);
-    const avgOrderValue = orders.length > 0 ? Math.round(totalRevenue / orders.length) : 0;
+    const pendingPaymentRevenue = totalGrossSales - paidRevenue;
+    const avgOrderValue = activeOrders.length > 0 ? Math.round(totalGrossSales / activeOrders.length) : 0;
 
     let summary = `### 📊 Business Performance (${period.toUpperCase()})\n\n`;
-    summary += `* **Total Gross Sales:** KES ${totalRevenue.toLocaleString()}\n`;
+    summary += `* **Total Gross Sales:** KES ${totalGrossSales.toLocaleString()}\n`;
     summary += `* **Collected / Paid Revenue:** KES ${paidRevenue.toLocaleString()}\n`;
-    summary += `* **Total Orders Processed:** ${orders.length}\n`;
+    if (pendingPaymentRevenue > 0) {
+      summary += `* **Pending Payments:** KES ${pendingPaymentRevenue.toLocaleString()}\n`;
+    }
+    summary += `* **Active Orders Processed:** ${activeOrders.length}\n`;
+    if (cancelledOrders.length > 0) {
+      summary += `* **Cancelled / Refunded Orders:** ${cancelledOrders.length}\n`;
+    }
     summary += `* **Average Order Value (AOV):** KES ${avgOrderValue.toLocaleString()}\n\n`;
 
-    if (orders.length > 0) {
+    if (activeOrders.length > 0) {
       summary += `Your store is seeing healthy order volume. All transactions are backed by authoritative customer order records.`;
     } else {
-      summary += `No orders have been recorded yet for this period. Try launching a marketing broadcast or social post to drive traffic.`;
+      summary += `No active orders have been recorded yet for this period (${period}). Try launching a marketing broadcast or social post to drive traffic.`;
     }
 
     return {
@@ -481,7 +500,14 @@ export class MascotActionEngine {
         { label: "View Analytics Dashboard", href: `/admin/${storeSlug}/analytics` },
         { label: "Revenue & Sales Ledger", href: `/admin/${storeSlug}/revenuereport` },
       ],
-      data: { totalRevenue, paidRevenue, orderCount: orders.length, avgOrderValue },
+      data: {
+        totalRevenue: totalGrossSales,
+        paidRevenue,
+        pendingPaymentRevenue,
+        orderCount: activeOrders.length,
+        cancelledCount: cancelledOrders.length,
+        avgOrderValue,
+      },
     };
   }
 
@@ -490,27 +516,61 @@ export class MascotActionEngine {
     storeSlug: string,
     entities: Record<string, any>,
   ): Promise<MascotExecutionResult> {
-    const orders = await prisma.customerOrder.findMany({
-      where: { companyId },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      select: {
-        id: true,
-        createdAt: true,
-        totalPrice: true,
-        status: true,
-        paymentStatus: true,
-      },
-    });
+    const period = entities.period || "all";
+    const statusFilter = entities.status && entities.status !== "ALL" ? entities.status : undefined;
 
-    let summary = `### 📋 Recent Customer Orders\n\n`;
+    let dateFilter: Date | undefined;
+    if (period === "today") {
+      dateFilter = new Date();
+      dateFilter.setHours(0, 0, 0, 0);
+      dateFilter.setMilliseconds(0);
+    } else if (period === "week") {
+      dateFilter = new Date();
+      dateFilter.setDate(dateFilter.getDate() - 7);
+      dateFilter.setHours(0, 0, 0, 0);
+    }
+
+    const whereClause: any = {
+      companyId,
+      ...(statusFilter ? { status: statusFilter } : {}),
+      ...(dateFilter ? { createdAt: { gte: dateFilter } } : {}),
+    };
+
+    const [totalCount, orders] = await Promise.all([
+      prisma.customerOrder.count({ where: whereClause }),
+      prisma.customerOrder.findMany({
+        where: whereClause,
+        orderBy: { createdAt: "desc" },
+        take: 8,
+        select: {
+          id: true,
+          createdAt: true,
+          totalPrice: true,
+          totalFinalPrice: true,
+          status: true,
+          paymentStatus: true,
+        },
+      }),
+    ]);
+
+    const titleSuffix = period === "today" ? "Today" : period === "week" ? "This Week" : "Recent";
+    let summary = `### 📋 Customer Orders (${titleSuffix})\n\n`;
+    summary += `* **Total Matching Orders:** ${totalCount.toLocaleString()}\n\n`;
+
     if (orders.length === 0) {
-      summary += `No customer orders found in the store ledger.`;
+      summary += period === "today"
+        ? `No orders have been received today yet.`
+        : `No matching customer orders found in the store ledger.`;
     } else {
       orders.forEach((o) => {
-        const dateStr = o.createdAt ? new Date(o.createdAt).toLocaleDateString() : "Recent";
-        summary += `- **Order #${o.id.slice(-6).toUpperCase()}** (${dateStr}) — KES ${(o.totalPrice || 0).toLocaleString()} | Status: **${o.status || "PENDING"}** | Payment: **${o.paymentStatus || "UNPAID"}**\n`;
+        const dateStr = o.createdAt ? new Date(o.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Recent";
+        const price = o.totalFinalPrice || o.totalPrice || 0;
+        summary += `- **Order #${o.id.slice(-6).toUpperCase()}** (${dateStr}) — KES ${price.toLocaleString()} | Status: **${o.status || "PENDING"}** | Payment: **${o.paymentStatus || "UNPAID"}**\n`;
       });
+
+      if (totalCount > orders.length) {
+        summary += `\n*Showing the 8 most recent orders out of ${totalCount.toLocaleString()} total.*`;
+      }
     }
 
     return {
@@ -520,7 +580,7 @@ export class MascotActionEngine {
         { label: "Manage All Orders", href: `/admin/${storeSlug}/customerorders` },
         { label: "Open Point of Sale", href: `/admin/${storeSlug}/storepos` },
       ],
-      data: { orders },
+      data: { totalCount, orders },
     };
   }
 
@@ -970,17 +1030,23 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     entities: Record<string, any>,
     context?: MascotContext,
   ): Promise<MascotExecutionResult> {
-    const query = entities.query || "";
-    const products = await prisma.product
-      .findMany({
-        where: {
-          companyId,
-          ...(query ? { name: { contains: query, mode: "insensitive" } } : {}),
-        },
-        take: 4,
-        select: { name: true, sellingPrice: true, quantity: true },
-      })
-      .catch(() => []);
+    const query = (entities.query || "").trim();
+    const isFullCatalog = entities.isFullCatalogList === true || !query;
+
+    const [totalProductCount, products] = await Promise.all([
+      prisma.product.count({ where: { companyId } }).catch(() => 0),
+      prisma.product
+        .findMany({
+          where: {
+            companyId,
+            ...(query && !isFullCatalog ? { name: { contains: query, mode: "insensitive" } } : {}),
+          },
+          take: 8,
+          orderBy: { createdAt: "desc" },
+          select: { name: true, sellingPrice: true, quantity: true, category: true },
+        })
+        .catch(() => []),
+    ]);
 
     if (entities.isConversational !== false) {
       return this.handleConversationalReply(
@@ -992,14 +1058,31 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
       );
     }
 
-    let summary = `I searched your store database regarding "${query}":\n\n`;
-    if (products.length > 0) {
-      summary += `Found matching catalog records:\n`;
-      products.forEach((p) => {
-        summary += `- **${p.name}** — KES ${(p.sellingPrice || 0).toLocaleString()} (Stock: ${p.quantity})\n`;
-      });
+    let summary = "";
+    if (isFullCatalog) {
+      summary = `### 📦 Store Product Catalog (${context?.companyName || "Store"})\n\n`;
+      summary += `* **Total Active Products:** ${totalProductCount.toLocaleString()}\n\n`;
+      if (products.length > 0) {
+        summary += `**Featured Catalog Items:**\n`;
+        products.forEach((p) => {
+          summary += `- **${p.name}** — KES ${(p.sellingPrice || 0).toLocaleString()} (Stock: ${p.quantity ?? 0})\n`;
+        });
+        if (totalProductCount > products.length) {
+          summary += `\n*Showing the 8 most recent products out of ${totalProductCount.toLocaleString()} total.*`;
+        }
+      } else {
+        summary += `You currently have no products listed in your catalog. You can ask me to *"Add a new product"* or import items to get started.`;
+      }
     } else {
-      summary += `I couldn't find an exact product match, but I am ready to help you manage products, inventory, orders, marketing, or business reports. What would you like to do?`;
+      summary = `I searched your store database for "${query}":\n\n`;
+      if (products.length > 0) {
+        summary += `Found matching catalog records:\n`;
+        products.forEach((p) => {
+          summary += `- **${p.name}** — KES ${(p.sellingPrice || 0).toLocaleString()} (Stock: ${p.quantity ?? 0})\n`;
+        });
+      } else {
+        summary += `I couldn't find an exact product matching "${query}" in your catalog (${totalProductCount.toLocaleString()} items listed). What would you like to search for or create?`;
+      }
     }
 
     return {
@@ -1007,8 +1090,9 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
       summary,
       deepLinks: [
         { label: "Browse Catalog", href: `/admin/${storeSlug}/inventory` },
+        { label: "Add New Product", href: `/admin/${storeSlug}/inventory-items` },
       ],
-      data: { products },
+      data: { products, totalProductCount },
     };
   }
 
@@ -1020,7 +1104,15 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     matchingProducts?: Array<{ name: string; sellingPrice: number | null; quantity: number | null }>,
   ): Promise<MascotExecutionResult> {
     const userPrompt = String(entities.query || entities.originalPrompt || "").trim();
+    const promptLower = userPrompt.toLowerCase();
     const userId = context?.userId || "anon";
+
+    const isCatalogInquiry =
+      promptLower.includes("product") ||
+      promptLower.includes("catalog") ||
+      promptLower.includes("item") ||
+      promptLower.includes("stock") ||
+      promptLower.includes("inventory");
 
     const products =
       matchingProducts ??
@@ -1028,9 +1120,12 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
         .findMany({
           where: {
             companyId,
-            ...(userPrompt ? { name: { contains: userPrompt, mode: "insensitive" } } : {}),
+            ...(userPrompt && !isCatalogInquiry
+              ? { name: { contains: userPrompt, mode: "insensitive" } }
+              : {}),
           },
-          take: 4,
+          take: 6,
+          orderBy: { createdAt: "desc" },
           select: { name: true, sellingPrice: true, quantity: true },
         })
         .catch(() => []));

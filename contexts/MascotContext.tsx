@@ -151,7 +151,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
     hydratedScopeRef.current = scopeKey;
 
     try {
-      const raw = sessionStorage.getItem(scopeKey);
+      const raw = sessionStorage.getItem(scopeKey) || localStorage.getItem(scopeKey);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed.conversationId) setConversationId(parsed.conversationId);
@@ -181,25 +181,24 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
   useEffect(() => {
     if (typeof window === "undefined") return;
     const scopeKey = getStorageKey(activeCompanyId);
+    const serialized = JSON.stringify({
+      companyId: activeCompanyId,
+      conversationId,
+      messages,
+      isOpen,
+      isMinimized,
+      inputText,
+      panelTab,
+      isExpandedFull,
+      selectedAgentKey,
+      creditBalance,
+    });
     try {
-      sessionStorage.setItem(
-        scopeKey,
-        JSON.stringify({
-          companyId: activeCompanyId,
-          conversationId,
-          messages,
-          isOpen,
-          isMinimized,
-          inputText,
-          panelTab,
-          isExpandedFull,
-          selectedAgentKey,
-          creditBalance,
-        }),
-      );
-    } catch {
-      // Ignore quota errors
-    }
+      sessionStorage.setItem(scopeKey, serialized);
+    } catch {}
+    try {
+      localStorage.setItem(scopeKey, serialized);
+    } catch {}
   }, [
     activeCompanyId,
     conversationId,
