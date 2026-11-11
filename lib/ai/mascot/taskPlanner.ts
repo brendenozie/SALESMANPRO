@@ -119,9 +119,14 @@ export class MascotTaskPlanner {
       promptLower.includes("perform") ||
       promptLower.includes("performance") ||
       promptLower.includes("sales report") ||
+      promptLower.includes("gross sales") ||
+      promptLower.includes("total sales") ||
       promptLower.includes("how much did we sell") ||
       promptLower.includes("revenue") ||
-      promptLower.includes("profit")
+      promptLower.includes("profit") ||
+      promptLower.includes("margin") ||
+      (promptLower.includes("payment") && (promptLower.includes("collected") || promptLower.includes("pending") || promptLower.includes("calculate"))) ||
+      (promptLower.includes("refund") && (promptLower.includes("total") || promptLower.includes("deductions") || promptLower.includes("month")))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "finance:view_business_report");
       const isMonth = promptLower.includes("month");
@@ -143,16 +148,29 @@ export class MascotTaskPlanner {
 
     // --- INTENT C: Today's Orders / Order Status ---
     if (
-      promptLower.includes("order") &&
+      (promptLower.includes("order") || promptLower.includes("deliver")) &&
+      !promptLower.includes("create order") &&
+      !promptLower.includes("draft order") &&
+      !promptLower.includes("new order") &&
       (promptLower.includes("today") ||
         promptLower.includes("pending") ||
         promptLower.includes("delayed") ||
+        promptLower.includes("dispatch") ||
+        promptLower.includes("waiting") ||
+        promptLower.includes("hours") ||
         promptLower.includes("show") ||
+        promptLower.includes("retrieve") ||
+        promptLower.includes("list") ||
+        promptLower.includes("find") ||
         promptLower.includes("how many") ||
         promptLower.includes("status") ||
         promptLower.includes("count") ||
         promptLower.includes("recent") ||
-        promptLower.includes("latest"))
+        promptLower.includes("latest") ||
+        promptLower.includes("week") ||
+        promptLower.includes("month") ||
+        promptLower.includes("unpaid") ||
+        promptLower.includes("completed"))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "orders:view_orders");
       const isToday = promptLower.includes("today");
@@ -934,7 +952,13 @@ export class MascotTaskPlanner {
       };
     }
 
-    if (promptLower.includes("property") || promptLower.includes("house") || promptLower.includes("apartment") || promptLower.includes("realty")) {
+    if (
+      !promptLower.includes("warehouse") &&
+      (promptLower.includes("property") ||
+        /\bhouses?\b/i.test(promptLower) ||
+        promptLower.includes("apartment") ||
+        promptLower.includes("realty"))
+    ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "property:search_properties");
       return {
         intent: "search_properties",
