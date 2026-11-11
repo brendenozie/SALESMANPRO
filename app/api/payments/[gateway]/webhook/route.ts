@@ -32,7 +32,14 @@ export async function POST(req: Request, { params }: { params: { gateway: string
           // Example: locate order with metadata.trackingNumber or provider reference
           const order = await prisma.customerOrder.findFirst({ where: { trackingNumber: reference } });
           if (order && payload?.event === "charge.success") {
-            await prisma.customerOrder.update({ where: { id: order.id }, data: { paymentStatus: "PAID", provider: "paystack", providerRef: payload?.data?.reference } });
+            await prisma.customerOrder.update({
+              where: { id: order.id },
+              data: {
+                paymentStatus: "COMPLETED",
+                paymentProvider: "paystack",
+                transactionReference: payload?.data?.reference,
+              },
+            });
           }
         }
         return NextResponse.json({ ok: true });

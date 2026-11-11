@@ -17,7 +17,7 @@ export async function GET(req: NextRequest) {
         where: {
           companyId,
           createdAt: { gte: since },
-          paymentStatus: "PAID",
+          paymentStatus: "COMPLETED",
         },
         select: {
           totalFinalPrice: true,
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
       prisma.orderItem.groupBy({
         by: ["productId", "title"],
         where: {
-          order: { companyId, createdAt: { gte: since }, paymentStatus: "PAID" },
+          order: { companyId, createdAt: { gte: since }, paymentStatus: "COMPLETED" },
         },
         _sum: { quantity: true, price: true },
         orderBy: { _sum: { price: "desc" } },
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
       }),
       // Hourly traffic breakdown
       prisma.customerOrder.findMany({
-        where: { companyId, createdAt: { gte: since }, paymentStatus: "PAID" },
+        where: { companyId, createdAt: { gte: since }, paymentStatus: "COMPLETED" },
         select: { createdAt: true, totalFinalPrice: true },
       }),
       // Previous period for comparison
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest) {
         where: {
           companyId,
           createdAt: { gte: new Date(Date.now() - period * 2 * 86_400_000), lt: since },
-          paymentStatus: "PAID",
+          paymentStatus: "COMPLETED",
         },
         _sum: { totalFinalPrice: true },
         _count: true,
