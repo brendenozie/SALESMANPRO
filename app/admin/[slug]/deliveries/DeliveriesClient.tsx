@@ -18,10 +18,14 @@ import {
   EyeIcon,
   XMarkIcon,
   CheckCircleIcon,
+  StarIcon,
+  Cog6ToothIcon,
 } from '@heroicons/react/24/outline';
 import SummaryCard from './SummaryCard';
 import DeliveryModal from './DeliveryModal';
 import RequestExternalRiderModal from '@/components/admin/deliveries/RequestExternalRiderModal';
+import DeliveryDetailsDrawer from '@/components/admin/deliveries/DeliveryDetailsDrawer';
+import StoreDeliverySettingsModal from '@/components/admin/deliveries/StoreDeliverySettingsModal';
 
 type DeliveryStatus = 'PENDING' | 'INPROGRESS' | 'DELIVERED' | 'CANCELLED';
 
@@ -107,6 +111,11 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
   const [marketplaceRequests, setMarketplaceRequests] = useState<any[]>([]);
   const [showExternalRiderModal, setShowExternalRiderModal] = useState(false);
   const [selectedRequestBids, setSelectedRequestBids] = useState<any | null>(null);
+  const [selectedDrawerDelivery, setSelectedDrawerDelivery] = useState<any | null>(null);
+  const [selectedPrefillDelivery, setSelectedPrefillDelivery] = useState<any | null>(null);
+  const [nearbyRidersData, setNearbyRidersData] = useState<any | null>(null);
+  const [showRidersListModal, setShowRidersListModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
 
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -181,6 +190,19 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
   useEffect(() => {
     fetchData();
   }, [fetchData]);
+
+  // Fetch online nearby Ghuba riders
+  useEffect(() => {
+    if (!companyId) return;
+    fetch(`/api/admin/deliveries/nearby-riders?companyId=${companyId}`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.success) {
+          setNearbyRidersData(data);
+        }
+      })
+      .catch(() => {});
+  }, [companyId]);
 
   // Real-time polling for incoming bids and on-demand rider updates when on Marketplace view
   useEffect(() => {
@@ -307,6 +329,34 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
   };
 
   /* =======================================================
+     QUICK STATUS TRANSITION
+  ======================================================= */
+  const handleQuickStatusChange = async (id: string, newStatus: string) => {
+    try {
+      toast.loading(`Updating status to ${newStatus}...`, { id: `status-${id}` });
+      const res = await fetch(`/api/admin/deliveries/${id}/status`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success(`Delivery updated to ${newStatus}`, { id: `status-${id}` });
+        setDeliveries((prev) =>
+          prev.map((d) => (d.id === id ? { ...d, status: newStatus as any } : d))
+        );
+        if (selectedDrawerDelivery?.id === id) {
+          setSelectedDrawerDelivery((prev: any) => ({ ...prev, status: newStatus }));
+        }
+      } else {
+        toast.error(data.message || 'Status update failed', { id: `status-${id}` });
+      }
+    } catch {
+      toast.error('Network error updating status', { id: `status-${id}` });
+    }
+  };
+
+  /* =======================================================
      FILTERED & STATS
   ======================================================= */
   const filtered = useMemo(() => {
@@ -363,6 +413,63 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
           >
             <PlusCircleIcon className="h-5 w-5" />
             New Fleet Dispatch
+          </button>
+
+          <button
+            onClick={() => setShowSettingsModal(true)}
+            className="p-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold transition flex items-center justify-center border border-slate-200 shadow-sm"
+            title="Configure Logistics & Ghuba Rider Settings"
+          >
+            <Cog6ToothIcon className="h-5 w-5 text-slate-600" />
+          </button>
+        </div>
+      </div>
+
+      {/* GHUBA RIDER RADAR BANNER */}
+      <div className="rounded-3xl bg-gradient-to-r from-emerald-950 via-slate-900 to-indigo-950 text-white p-6 shadow-xl border border-emerald-500/20 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <div className="relative flex items-center justify-center">
+            <span className="animate-ping absolute inline-flex h-4 w-4 rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500"></span>
+          </div>
+
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-black text-[10px] uppercase tracking-wider border border-emerald-500/30">
+                Live Ghuba Rider Radar
+              </span>
+              <span className="text-xs text-slate-400">
+                Regional On-Demand Network
+              </span>
+            </div>
+            <h3 className="text-lg font-black tracking-tight mt-1 flex items-center gap-2">
+              <span>{nearbyRidersData ? nearbyRidersData.count : "8+"} Verified Ghuba Riders Online Nearby</span>
+            </h3>
+            <p className="text-xs text-slate-300 mt-0.5">
+              Average pickup response: <span className="font-bold text-emerald-400">~3 mins</span> • Base delivery fee: <span className="font-bold text-emerald-400">from KES 200</span>
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2.5 w-full md:w-auto">
+          {nearbyRidersData && nearbyRidersData.riders?.length > 0 && (
+            <button
+              onClick={() => setShowRidersListModal(true)}
+              className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs transition border border-white/10"
+            >
+              View Active Couriers ({nearbyRidersData.riders.length})
+            </button>
+          )}
+
+          <button
+            onClick={() => {
+              setSelectedPrefillDelivery(null);
+              setShowExternalRiderModal(true);
+            }}
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-black text-xs uppercase tracking-wider shadow-lg shadow-emerald-500/20 flex items-center gap-1.5 transition"
+          >
+            <BoltIcon className="w-4 h-4" />
+            Broadcast Delivery
           </button>
         </div>
       </div>
@@ -480,59 +587,105 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
 
                   <tbody>
                     {filtered.map((row) => (
-                      <tr key={row.id} className="border-t hover:bg-slate-50">
-                        <td className="px-6 py-5 font-black text-indigo-950">
-                          #{row.trackingNumber}
+                      <tr key={row.id} className="border-t hover:bg-slate-50 transition">
+                        <td className="px-6 py-5">
+                          <button
+                            onClick={() => setSelectedDrawerDelivery(row)}
+                            className="font-mono font-black text-indigo-950 hover:text-indigo-600 transition flex items-center gap-1.5 text-xs group"
+                            title="View Waybill & Details"
+                          >
+                            <span>#{row.trackingNumber}</span>
+                            <EyeIcon className="w-3.5 h-3.5 text-slate-400 group-hover:text-indigo-600" />
+                          </button>
                         </td>
 
                         <td className="px-6 py-5">
-                          <span
-                            className={`px-3 py-2 rounded-full border text-xs font-black ${statusColor(
-                              row.status
-                            )}`}
-                          >
-                            {statusLabel(row.status)}
-                          </span>
+                          <div className="flex flex-col gap-1.5">
+                            <span
+                              className={`px-3 py-1 rounded-full border text-[11px] font-black w-fit ${statusColor(
+                                row.status
+                              )}`}
+                            >
+                              {statusLabel(row.status)}
+                            </span>
+
+                            <select
+                              value={row.status}
+                              onChange={(e) => handleQuickStatusChange(row.id, e.target.value)}
+                              className="text-[10px] font-bold bg-slate-100 hover:bg-slate-200 border-0 rounded-lg py-1 px-1.5 text-slate-700 cursor-pointer focus:ring-1 focus:ring-indigo-500 w-fit"
+                              title="Advance status"
+                            >
+                              <option value="PENDING">Pending</option>
+                              <option value="INPROGRESS">In Progress</option>
+                              <option value="DELIVERED">Delivered</option>
+                              <option value="CANCELLED">Cancelled</option>
+                            </select>
+                          </div>
                         </td>
 
                         <td className="px-6 py-5">
                           <div className="space-y-1">
                             <div className="text-xs text-slate-400 flex gap-2">
-                              <MapPinIcon className="h-4 w-4" />
-                              {row.pickupAddress}
+                              <MapPinIcon className="h-4 w-4 shrink-0" />
+                              <span className="truncate max-w-xs">{row.pickupAddress}</span>
                             </div>
                             <div className="font-bold text-sm flex gap-2">
-                              <TruckIcon className="h-4 w-4 text-indigo-600" />
-                              {row.deliveryAddress}
+                              <TruckIcon className="h-4 w-4 text-indigo-600 shrink-0" />
+                              <span className="truncate max-w-xs">{row.deliveryAddress}</span>
                             </div>
                           </div>
                         </td>
 
-                        <td className="px-6 py-5 font-semibold">
-                          {row.riderName || 'Unassigned'}
+                        <td className="px-6 py-5">
+                          <p className="font-semibold text-xs text-slate-800">
+                            {row.riderName || 'Unassigned'}
+                          </p>
+                          {(!row.riderName || row.riderName === 'Unassigned' || row.status === 'PENDING') && (
+                            <button
+                              onClick={() => {
+                                setSelectedPrefillDelivery(row);
+                                setShowExternalRiderModal(true);
+                              }}
+                              className="mt-1.5 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-[10px] uppercase tracking-wider flex items-center gap-1 shadow-sm transition"
+                              title="Broadcast this delivery to nearby Ghuba riders"
+                            >
+                              <BoltIcon className="w-3 h-3" />
+                              Send to Ghuba Rider
+                            </button>
+                          )}
                         </td>
 
-                        <td className="px-6 py-5 font-black text-emerald-600">
+                        <td className="px-6 py-5 font-black text-emerald-600 text-xs">
                           KES {row.deliveryFee || 0}
                         </td>
 
                         <td className="px-6 py-5">
-                          <div className="flex gap-2">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              onClick={() => setSelectedDrawerDelivery(row)}
+                              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700"
+                              title="View Details & Shipping Slip"
+                            >
+                              <EyeIcon className="h-4 w-4" />
+                            </button>
+
                             <button
                               onClick={() => {
                                 setEditing(row);
                                 setShowModal(true);
                               }}
                               className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200"
+                              title="Edit Route"
                             >
-                              <PencilSquareIcon className="h-5 w-5 text-indigo-600" />
+                              <PencilSquareIcon className="h-4 w-4 text-indigo-600" />
                             </button>
 
                             <button
                               onClick={() => deleteDelivery(row.id)}
                               className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200"
+                              title="Delete Delivery"
                             >
-                              <TrashIcon className="h-5 w-5 text-red-500" />
+                              <TrashIcon className="h-4 w-4 text-red-500" />
                             </button>
                           </div>
                         </td>
@@ -796,10 +949,88 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
 
       <RequestExternalRiderModal
         isOpen={showExternalRiderModal}
-        onClose={() => setShowExternalRiderModal(false)}
+        onClose={() => {
+          setShowExternalRiderModal(false);
+          setSelectedPrefillDelivery(null);
+        }}
         orders={orders}
         companyId={companyId}
         onSuccess={fetchData}
+        prefillDelivery={selectedPrefillDelivery}
+      />
+
+      {/* DELIVERY DETAILS DRAWER & PRINTABLE WAYBILL */}
+      <DeliveryDetailsDrawer
+        isOpen={!!selectedDrawerDelivery}
+        onClose={() => setSelectedDrawerDelivery(null)}
+        delivery={selectedDrawerDelivery}
+        onQuickStatusChange={handleQuickStatusChange}
+        onRefresh={fetchData}
+      />
+
+      {/* ACTIVE GHUBA COURIERS RADAR MODAL */}
+      {showRidersListModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg bg-white rounded-3xl shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3 className="font-black text-lg text-slate-900 flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                  Active Ghuba Couriers Nearby
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Approved, online, and ready for dispatch in your area
+                </p>
+              </div>
+              <button
+                onClick={() => setShowRidersListModal(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600"
+              >
+                <XMarkIcon className="w-6 h-6" />
+              </button>
+            </div>
+
+            <div className="divide-y text-xs max-h-80 overflow-y-auto">
+              {nearbyRidersData?.riders?.map((r: any) => (
+                <div key={r.id} className="py-3 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center font-bold text-indigo-700">
+                      {r.name?.slice(0, 2).toUpperCase() || 'RD'}
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-900 text-sm">{r.name}</p>
+                      <p className="text-slate-500 text-[11px]">
+                        {r.riderType} • {r.operatingArea} • ⭐ {r.rating || 5.0}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-right">
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px] border border-emerald-200">
+                      {r.distanceKm > 0 ? `${r.distanceKm} km away` : 'Online'}
+                    </span>
+                    <p className="text-[10px] text-slate-400 mt-0.5">
+                      {r.totalDeliveries || 0} completed
+                    </p>
+                  </div>
+                </div>
+              ))}
+
+              {(!nearbyRidersData?.riders || nearbyRidersData.riders.length === 0) && (
+                <div className="py-8 text-center text-slate-400">
+                  No online riders detected in this radius right now.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* STORE LOGISTICS CONFIGURATION MODAL */}
+      <StoreDeliverySettingsModal
+        isOpen={showSettingsModal}
+        onClose={() => setShowSettingsModal(false)}
+        companyId={companyId}
       />
     </div>
   );

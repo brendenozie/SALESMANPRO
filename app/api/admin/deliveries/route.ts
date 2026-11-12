@@ -93,17 +93,28 @@ export async function GET(req: NextRequest) {
         },
         stops: { orderBy: { sequence: "asc" } },
         tracking: { orderBy: { recordedAt: "desc" }, take: 5 },
-        proofs: { take: 1, orderBy: { createdAt: "desc" } },
+        proofs: { take: 5, orderBy: { createdAt: "desc" } },
       } as any,
     });
 
-    const mapped = deliveries.map((item: any) => ({
-      ...item,
-      orderIds: item.CustomerOrders ? item.CustomerOrders.map((x: any) => x.id) : [],
-      orderCount: item.CustomerOrders ? item.CustomerOrders.length : 0,
-      proof: item.proofs?.[0] || null,
-      latestTracking: item.tracking?.[0] || null,
-    }));
+    const mapped = deliveries.map((item: any) => {
+      const otpRecord = item.proofs?.find((p: any) => p.otpCode);
+      const verifiedProof = item.proofs?.find((p: any) => p.signatureUrl || p.imageUrl || p.notes === "VERIFIED_HANDOVER");
+      const fallbackOtp = Math.abs(
+        (item.id || item.trackingNumber)
+          .split("")
+          .reduce((acc: number, c: string) => acc + c.charCodeAt(0), 1000) % 9000 + 1000
+      ).toString();
+
+      return {
+        ...item,
+        orderIds: item.CustomerOrders ? item.CustomerOrders.map((x: any) => x.id) : [],
+        orderCount: item.CustomerOrders ? item.CustomerOrders.length : 0,
+        proof: verifiedProof || item.proofs?.[0] || null,
+        handoverOtp: otpRecord?.otpCode || fallbackOtp,
+        latestTracking: item.tracking?.[0] || null,
+      };
+    });
 
     return json({
       success: true,
@@ -275,6 +286,19 @@ export async function POST(req: NextRequest) {
           status: initialStatus,
           locationName: pickupAddress,
           note: `Delivery created with tracking ${generatedTracking}`,
+        },
+      });
+
+      // Generate secure 4-digit recipient delivery PIN / OTP
+      const generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
+      await tx.deliveryProof.create({
+        data: {
+          deliveryId: newDel.id,
+          type: "OTP",
+          otpCode: generatedOtp,
+          recipientName: customerName || "Customer",
+          recipientPhone: customerContact || null,
+          notes: "PENDING_HANDOVER_VERIFICATION",
         },
       });
 

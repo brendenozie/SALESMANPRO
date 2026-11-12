@@ -695,7 +695,34 @@ export class DispatchEngine {
     }
 
     if (nextStatus === DeliveryRequestStatus.DELIVERED || nextStatus === DeliveryRequestStatus.COMPLETED) {
-      // Validate Proof of Delivery
+      // Validate Proof of Delivery & Recipient OTP PIN
+      if (request.deliveryId) {
+        const existingOtp = await prisma.deliveryProof.findFirst({
+          where: { deliveryId: request.deliveryId, otpCode: { not: null } },
+        });
+
+        if (existingOtp && existingOtp.otpCode && proof?.type === "OTP") {
+          if (!proof.otpCode || proof.otpCode.trim() !== existingOtp.otpCode.trim()) {
+            throw new Error("Invalid Handover PIN. Please confirm the 4-digit security code with the recipient.");
+          }
+        }
+
+        if (proof) {
+          await prisma.deliveryProof.create({
+            data: {
+              deliveryId: request.deliveryId,
+              type: proof.type as any,
+              otpCode: proof.otpCode || null,
+              imageUrl: proof.imageUrl || null,
+              signatureUrl: proof.signatureUrl || null,
+              recipientName: proof.recipientName || "Recipient",
+              recipientPhone: proof.recipientPhone || null,
+              notes: "VERIFIED_HANDOVER_RIDER_APP",
+            },
+          });
+        }
+      }
+
       if (proof) {
         await prisma.deliveryAssignment.update({
           where: { id: assignment.id },

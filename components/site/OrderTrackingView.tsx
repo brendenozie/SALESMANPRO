@@ -32,6 +32,7 @@ import {
   formatWhatsAppReceiptText,
   buildWhatsAppShareUrl,
 } from "@/lib/receipts/whatsappReceiptFormatter";
+import DeliveryRouteMap from "@/components/admin/deliveries/DeliveryRouteMap";
 
 export interface TrackingEnrichedItem {
   id: string;
@@ -88,6 +89,7 @@ export interface TrackingResultData {
   createdAt: string;
   estimatedDelivery?: string | null;
   deliveredAt?: string | null;
+  handoverOtp?: string | null;
   pricing: {
     subtotal: number;
     discount: number;
@@ -799,6 +801,29 @@ export default function OrderTrackingView({
               </div>
             )}
 
+            {/* Handover Security PIN Card (Presented to customer to give to rider) */}
+            {trackingData.handoverOtp && trackingData.deliveryStatus !== "DELIVERED" && trackingData.deliveryStatus !== "COMPLETED" && (
+              <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-indigo-900/90 via-indigo-950 to-slate-900 border border-indigo-500/40 text-white shadow-xl shadow-indigo-950/30 backdrop-blur-md space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                      <ShieldCheckIcon className="w-3.5 h-3.5 text-indigo-400" />
+                      <span>Delivery Handover Protection</span>
+                    </div>
+                    <h3 className="text-base font-bold text-white">Your Delivery Handover PIN</h3>
+                    <p className="text-xs text-slate-300 max-w-md">
+                      Share this 4-digit security code with your courier upon arrival to confirm package receipt and release escrow.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 self-start sm:self-center bg-black/40 border border-indigo-500/30 px-5 py-3 rounded-2xl shadow-inner">
+                    <span className="font-mono text-2xl sm:text-3xl font-black tracking-widest text-emerald-400">
+                      {trackingData.handoverOtp}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Delivery Stepper Roadmap */}
             <div className="p-6 sm:p-8 rounded-3xl bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-sm backdrop-blur-md space-y-6">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Order Milestones</h3>
@@ -891,6 +916,21 @@ export default function OrderTrackingView({
                       </span>
                     </div>
                     <span className="text-[10px] font-mono text-indigo-400 shrink-0">GPS Connected</span>
+                  </div>
+                )}
+
+                {/* Live Interactive Telematics Map */}
+                {(trackingData.coordinates?.dropoff || trackingData.coordinates?.pickup || trackingData.coordinates?.rider) && (
+                  <div className="pt-2">
+                    <DeliveryRouteMap
+                      pickupCoords={trackingData.coordinates?.pickup ? { lat: trackingData.coordinates.pickup.lat, lng: trackingData.coordinates.pickup.lng } : null}
+                      dropoffCoords={trackingData.coordinates?.dropoff ? { lat: trackingData.coordinates.dropoff.lat, lng: trackingData.coordinates.dropoff.lng } : null}
+                      riderCoords={trackingData.coordinates?.rider ? { lat: trackingData.coordinates.rider.lat, lng: trackingData.coordinates.rider.lng } : null}
+                      pickupAddress={trackingData.coordinates?.pickup?.address || trackingData.store?.address || "Store Hub"}
+                      dropoffAddress={trackingData.coordinates?.dropoff?.address || trackingData.shippingAddress?.display_name || "Destination"}
+                      riderName={trackingData.rider.name}
+                      isLive={Boolean(trackingData.coordinates?.rider)}
+                    />
                   </div>
                 )}
               </div>

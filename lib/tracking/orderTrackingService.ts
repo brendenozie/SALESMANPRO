@@ -58,6 +58,12 @@ export interface TrackingResultData {
   createdAt: string;
   estimatedDelivery?: string | null;
   deliveredAt?: string | null;
+  handoverOtp?: string | null;
+  customer?: {
+    name?: string | null;
+    phone?: string | null;
+    email?: string | null;
+  } | null;
   pricing: {
     subtotal: number;
     discount: number;
@@ -464,6 +470,18 @@ async function fetchFullOrderTracking(
     }
   }
 
+  let handoverOtp: string | null = null;
+  const linkedDeliveryId = activeDeliveryReq?.deliveryId || activeFleetDelivery?.id || order.deliveryId;
+  if (linkedDeliveryId) {
+    const otpProof = await prisma.deliveryProof.findFirst({
+      where: { deliveryId: linkedDeliveryId, otpCode: { not: null } },
+      select: { otpCode: true },
+    });
+    if (otpProof?.otpCode) {
+      handoverOtp = otpProof.otpCode;
+    }
+  }
+
   // 5. Construct lifecycle milestone steps
   const isPaid = Boolean(
     order.paymentStatus === "COMPLETED" ||
@@ -578,6 +596,12 @@ async function fetchFullOrderTracking(
         tax: order.totalTax || 0,
         total: order.totalFinalPrice || order.totalPrice || 0,
       },
+      customer: {
+        name: order.name || null,
+        phone: order.phone || order.mpesaPhone || null,
+        email: order.email || null,
+      },
+      handoverOtp,
       items: enrichedItems,
       store: {
         name: order.Company?.name || "SalesmanPro Store",

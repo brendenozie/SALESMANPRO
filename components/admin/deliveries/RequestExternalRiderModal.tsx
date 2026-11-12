@@ -18,6 +18,7 @@ interface RequestExternalRiderModalProps {
   orders: any[];
   companyId: string;
   onSuccess: () => void;
+  prefillDelivery?: any | null;
 }
 
 export default function RequestExternalRiderModal({
@@ -26,6 +27,7 @@ export default function RequestExternalRiderModal({
   orders,
   companyId,
   onSuccess,
+  prefillDelivery,
 }: RequestExternalRiderModalProps) {
   const [selectedOrderId, setSelectedOrderId] = useState<string>("");
   const [pickupAddress, setPickupAddress] = useState<string>("");
@@ -48,6 +50,17 @@ export default function RequestExternalRiderModal({
   useEffect(() => {
     if (!isOpen) return;
 
+    if (prefillDelivery) {
+      setSelectedOrderId(prefillDelivery.orderIds?.[0] || "");
+      setPickupAddress(prefillDelivery.pickupAddress || "Store Central Hub");
+      setDropoffAddress(prefillDelivery.deliveryAddress || "");
+      setCustomerName(prefillDelivery.customerName || "Customer");
+      setCustomerPhone(prefillDelivery.customerContact || "");
+      setPackageType(prefillDelivery.packageDescription || "Standard Parcel");
+      setOfferedFee(prefillDelivery.deliveryFee && prefillDelivery.deliveryFee >= 50 ? prefillDelivery.deliveryFee : 250);
+      return;
+    }
+
     if (orders && orders.length > 0) {
       const first = orders[0];
       setSelectedOrderId(first.id || first.orderId || "");
@@ -61,7 +74,7 @@ export default function RequestExternalRiderModal({
         setDropoffLng(first.lng);
       }
     }
-  }, [isOpen, orders]);
+  }, [isOpen, orders, prefillDelivery]);
 
   const handleOrderChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const id = e.target.value;
@@ -82,7 +95,7 @@ export default function RequestExternalRiderModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedOrderId) {
+    if (!selectedOrderId && !prefillDelivery) {
       toast.error("Please select an eligible order");
       return;
     }
@@ -99,7 +112,8 @@ export default function RequestExternalRiderModal({
     try {
       const payload = {
         companyId,
-        orderId: selectedOrderId,
+        orderId: selectedOrderId || prefillDelivery?.orderIds?.[0] || undefined,
+        deliveryId: prefillDelivery?.id || undefined,
         pickupAddress,
         pickupLat,
         pickupLng,

@@ -20,12 +20,17 @@ export async function POST(
       return json({ success: false, message: "Unauthorized" }, 401);
     }
 
-    const { id: deliveryRequestId } = params;
+    const { id: deliveryRequestId } = await Promise.resolve(params);
     const body = await req.json();
-    const { nextStatus, proof } = body;
+    const nextStatus = body.nextStatus || body.step;
+    const proof = body.proof || (body.confirmationCode ? {
+      type: "OTP",
+      otpCode: body.confirmationCode,
+      notes: body.proofNotes,
+    } : undefined);
 
     if (!nextStatus) {
-      return json({ success: false, message: "nextStatus is required" }, 400);
+      return json({ success: false, message: "nextStatus or step is required" }, 400);
     }
 
     const rider = await prisma.riderProfile.findUnique({
