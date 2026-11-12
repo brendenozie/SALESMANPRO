@@ -22,6 +22,7 @@ import {
   ArrowPathIcon,
 } from "@heroicons/react/24/outline";
 import toast from "react-hot-toast";
+import DocumentPdfPreviewModal from "@/components/documents/DocumentPdfPreviewModal";
 
 export interface OrderItemDetail {
   id: string;
@@ -83,6 +84,7 @@ export interface DriverStaff {
 interface OrderDetailClientProps {
   order: CustomerOrderDetail;
   slug: string;
+  companyId?: string;
   currency?: string;
   companyName?: string;
   companyPhone?: string;
@@ -155,6 +157,7 @@ const STATUS_CONFIG: Record<
 export default function OrderDetailClient({
   order: initialOrder,
   slug,
+  companyId,
   currency = "KES",
   companyName = "Store HQ",
   companyPhone = "+254 700 000 000",
@@ -170,6 +173,15 @@ export default function OrderDetailClient({
   const [trackingNumber, setTrackingNumber] = useState<string>(initialOrder.trackingNumber || "");
   const [deliveryPersonName, setDeliveryPersonName] = useState<string>(initialOrder.deliveryPersonName || "");
   const [deliveryPersonContact, setDeliveryPersonContact] = useState<string>(initialOrder.deliveryPersonContact || "");
+
+  // Document PDF Preview & Hardware Printing Modal
+  const [printModalOpen, setPrintModalOpen] = useState<boolean>(false);
+  const [printDocType, setPrintDocType] = useState<"INVOICE" | "SALES_RECEIPT">("INVOICE");
+
+  const openPrintModal = (type: "INVOICE" | "SALES_RECEIPT") => {
+    setPrintDocType(type);
+    setPrintModalOpen(true);
+  };
 
   // Match initial driver with provided company driver staff
   const initialDriverMatch = drivers.find(
@@ -321,13 +333,22 @@ export default function OrderDetailClient({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 self-start sm:self-auto">
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
             <button
-              onClick={printInvoice}
-              className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-400 rounded-xl text-xs font-bold transition shadow-sm"
+              onClick={() => openPrintModal("INVOICE")}
+              className="flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 rounded-xl text-xs font-bold transition shadow-sm"
+              title="Generate, preview, and print A4 Commercial Invoice"
             >
-              <PrinterIcon className="w-4 h-4 text-slate-500" />
-              <span>Print Invoice / Slip</span>
+              <DocumentTextIcon className="w-4 h-4 text-emerald-500" />
+              <span>Invoice (A4)</span>
+            </button>
+            <button
+              onClick={() => openPrintModal("SALES_RECEIPT")}
+              className="flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 rounded-xl text-xs font-bold transition shadow-sm"
+              title="Print 80mm/58mm thermal POS receipt or payment voucher"
+            >
+              <PrinterIcon className="w-4 h-4 text-indigo-500" />
+              <span>Receipt (Thermal / POS)</span>
             </button>
             <Link
               href={`/admin/${slug}`}
@@ -703,6 +724,50 @@ export default function OrderDetailClient({
         </div>
 
       </div>
+
+      {/* Document PDF Preview & Hardware Printing Modal */}
+      {printModalOpen && (
+        <DocumentPdfPreviewModal
+          isOpen={printModalOpen}
+          onClose={() => setPrintModalOpen(false)}
+          documentType={printDocType}
+          documentId={order.id}
+          documentNumber={
+            printDocType === "INVOICE"
+              ? `INV-${order.id.slice(-8).toUpperCase()}`
+              : `REC-${order.id.slice(-8).toUpperCase()}`
+          }
+          companySlug={slug}
+          companyId={companyId || order.companyId || ""}
+          initialDocumentData={{
+            companyName,
+            companyPhone,
+            companyAddress,
+            customerName: order.name,
+            customerPhone: order.phone,
+            customerEmail: order.email,
+            shippingAddress: shippingStr,
+            items: order.items?.map((it) => ({
+              name: it.marketplaceListing?.name || it.serviceNotes || "Order Line Item",
+              quantity: it.quantity,
+              price: it.price,
+              totalPrice: it.totalPrice || it.price * it.quantity,
+            })),
+            subtotal: order.totalPrice,
+            totalAmount: order.totalFinalPrice || order.totalPrice,
+            taxAmount: order.totalTax || 0,
+            discountAmount: order.totalDiscount || 0,
+            deliveryFee: order.totalShipping || order.deliveryFee || 0,
+            currency,
+            paymentMethod: order.paymentMethod || order.paymentOption || "CARD/CASH",
+            paymentStatus:
+              order.paymentStatus ||
+              (order.status === "COMPLETED" || order.status === "PAID" ? "PAID" : "PENDING"),
+            notes: order.notes,
+            specialInstructions: order.specialInstructions,
+          }}
+        />
+      )}
     </div>
   );
 }

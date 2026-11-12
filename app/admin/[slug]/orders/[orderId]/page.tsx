@@ -137,6 +137,8 @@ export default async function OrderDetailPage(props: PageProps) {
     <OrderDetailClient
       order={serializedOrder as any}
       slug={slug}
+      companyId={company.id}
+      currency={company.currency || "KES"}
       companyName={company.name || "Store"}
       companyPhone={company.phone || undefined}
       companyAddress={company.address || undefined}

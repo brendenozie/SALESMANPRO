@@ -119,7 +119,7 @@ export async function mapInvoiceToDocumentData(
   companyId: string,
   templateId: string = "invoice-classic"
 ): Promise<InvoiceDocumentData> {
-  const invoice = await prisma.invoice.findFirst({
+  let invoice = await prisma.invoice.findFirst({
     where: { id: invoiceId, companyId },
     include: {
       items: true,
@@ -131,10 +131,106 @@ export async function mapInvoiceToDocumentData(
   });
 
   if (!invoice) {
-    throw new Error(`Invoice not found: ${invoiceId}`);
+    // Fallback 1: check if an Invoice exists linked by orderId
+    invoice = await prisma.invoice.findFirst({
+      where: { orderId: invoiceId, companyId },
+      include: {
+        items: true,
+        consumer: { include: { user: true } },
+        client: { include: { user: true } },
+        order: true,
+        company: { include: { settings: true } },
+      },
+    });
   }
 
   const branding = await extractCompanyBranding(companyId);
+
+  // If no formal Invoice record exists, dynamically map CustomerOrder to InvoiceDocumentData
+  if (!invoice) {
+    const order = await prisma.customerOrder.findFirst({
+      where: {
+        id: invoiceId,
+        OR: [
+          { companyId },
+          { items: { some: { marketplaceListing: { companyId } } } },
+        ],
+      },
+      include: {
+        items: {
+          include: {
+            marketplaceListing: true,
+          },
+        },
+        Payment: true,
+      },
+    });
+
+    if (!order) {
+      throw new Error(`Invoice or CustomerOrder not found: ${invoiceId}`);
+    }
+
+    const isPaid =
+      order.paymentStatus === "COMPLETED" ||
+      (order.status as string) === "COMPLETED" ||
+      (order.status as string) === "PAID";
+    const grandTotal = Number(order.totalFinalPrice || order.totalPrice || 0);
+    const completedPaymentsTotal = (order.Payment || [])
+      .filter((p) => p.status === "COMPLETED")
+      .reduce((acc, p) => acc + (p.amount || 0), 0);
+    const amountPaid = isPaid ? grandTotal : completedPaymentsTotal;
+    const amountDue = Math.max(0, grandTotal - amountPaid);
+
+    const items = (order.items || []).map((it: any) => ({
+      sku: it.productId ? `PROD-${it.productId.slice(-6)}` : undefined,
+      description: it.marketplaceListing?.name || it.serviceNotes || "Product Line Item",
+      quantity: it.quantity || 1,
+      unitPrice: it.price || 0,
+      discount: 0,
+      taxRate: order.totalTax ? Math.round(((order.totalTax || 0) / (order.totalPrice || 1)) * 100) : 0,
+      lineTotal: it.totalPrice || (it.quantity || 1) * (it.price || 0),
+    }));
+
+    const shippingAddr = order.shippingAddress
+      ? typeof order.shippingAddress === "string"
+        ? order.shippingAddress
+        : Object.values(order.shippingAddress).filter(Boolean).join(", ")
+      : undefined;
+
+    const billingAddr = order.billingAddress
+      ? typeof order.billingAddress === "string"
+        ? order.billingAddress
+        : Object.values(order.billingAddress).filter(Boolean).join(", ")
+      : shippingAddr;
+
+    return {
+      documentType: "INVOICE",
+      templateId,
+      company: branding,
+      invoiceNumber: `INV-${order.id.slice(-8).toUpperCase()}`,
+      issueDate: order.createdAt.toISOString(),
+      dueDate: (order.deliveryDate || order.createdAt).toISOString(),
+      status: isPaid ? "PAID" : amountPaid > 0 ? "PARTIALLY_PAID" : "PENDING",
+      orderReference: `ORD-${order.id.slice(-6).toUpperCase()}`,
+      customer: {
+        name: order.name || "Valued Customer",
+        email: order.email || undefined,
+        phone: order.phone || undefined,
+        billingAddress: billingAddr,
+        shippingAddress: shippingAddr,
+      },
+      items,
+      subtotal: Number(order.totalPrice || grandTotal),
+      discountTotal: Number(order.totalDiscount || 0),
+      taxTotal: Number(order.totalTax || 0),
+      grandTotal: grandTotal,
+      amountPaid,
+      amountDue,
+      notes: order.notes || order.specialInstructions || undefined,
+      terms: "Payment due upon order receipt. Thank you for your business.",
+      footerText: `Authorized Commercial Invoice — ${branding.name}`,
+    };
+  }
 
   const orderData = invoice.order as any;
 
@@ -373,19 +469,29 @@ export async function mapReceiptToDocumentData(
   const branding = await extractCompanyBranding(companyId);
 
   if (sourceKind === "PAYMENT") {
-    const payment = await prisma.payment.findFirst({
+    let payment = await prisma.payment.findFirst({
       where: { id: sourceId, companyId },
       include: {
-        order: { include: { items: true } },
+        order: { include: { items: { include: { marketplaceListing: true } } } },
       },
     });
 
     if (!payment) {
-      throw new Error(`Payment record not found: ${sourceId}`);
+      payment = await prisma.payment.findFirst({
+        where: { orderId: sourceId, companyId },
+        include: {
+          order: { include: { items: { include: { marketplaceListing: true } } } },
+        },
+      });
+    }
+
+    if (!payment) {
+      // Fallback: Check if sourceId directly matches a CustomerOrder
+      return mapReceiptToDocumentData(sourceId, "ORDER", companyId, templateId);
     }
 
     const items = payment.order?.items?.map((it: any) => ({
-      description: it.serviceNotes || (it.productId ? `Product Item (${it.productId.slice(-6)})` : "Order Line Item"),
+      description: it.marketplaceListing?.name || it.serviceNotes || (it.productId ? `Product Item (${it.productId.slice(-6)})` : "Order Line Item"),
       quantity: it.quantity || 1,
       unitPrice: it.price || 0,
       lineTotal: (it.quantity || 1) * (it.price || 0),
@@ -414,22 +520,40 @@ export async function mapReceiptToDocumentData(
 
   if (sourceKind === "ORDER") {
     const order = await prisma.customerOrder.findFirst({
-      where: { id: sourceId, companyId },
-      include: { items: true, Payment: true },
+      where: {
+        id: sourceId,
+        OR: [
+          { companyId },
+          { items: { some: { marketplaceListing: { companyId } } } },
+        ],
+      },
+      include: {
+        items: { include: { marketplaceListing: true } },
+        Payment: true,
+      },
     });
 
     if (!order) {
       throw new Error(`Customer order not found: ${sourceId}`);
     }
 
-    const totalPaid = order.Payment.filter((p) => p.status === "COMPLETED").reduce((acc, p) => acc + p.amount, 0);
-    const balance = Math.max(0, (order.totalFinalPrice || order.totalPrice || 0) - totalPaid);
+    const isPaid =
+      order.paymentStatus === "COMPLETED" ||
+      (order.status as string) === "COMPLETED" ||
+      (order.status as string) === "PAID";
+    const grandTotal = Number(order.totalFinalPrice || order.totalPrice || 0);
+    const completedPaymentsTotal = (order.Payment || [])
+      .filter((p) => p.status === "COMPLETED")
+      .reduce((acc, p) => acc + (p.amount || 0), 0);
+    const totalPaid = isPaid ? grandTotal : completedPaymentsTotal;
+    const balance = Math.max(0, grandTotal - totalPaid);
 
     const items = order.items.map((it: any) => ({
-      description: it.serviceNotes || (it.productId ? `Product Item (${it.productId.slice(-6)})` : "Product"),
+      sku: it.productId ? `PROD-${it.productId.slice(-6)}` : undefined,
+      description: it.marketplaceListing?.name || it.serviceNotes || (it.productId ? `Product Item (${it.productId.slice(-6)})` : "Product"),
       quantity: it.quantity || 1,
       unitPrice: it.price || 0,
-      lineTotal: (it.quantity || 1) * (it.price || 0),
+      lineTotal: it.totalPrice || (it.quantity || 1) * (it.price || 0),
     }));
 
     return {
@@ -438,21 +562,21 @@ export async function mapReceiptToDocumentData(
       company: branding,
       receiptNumber: `REC-${order.id.slice(-8).toUpperCase()}`,
       paymentDate: order.createdAt.toISOString(),
-      paymentMethod: order.paymentOption || "CARD/CASH",
-      transactionReference: order.transactionReference || order.transactionId || order.id.slice(-8),
-      orderReference: `ORD-${order.id.slice(-6)}`,
+      paymentMethod: order.paymentOption || order.paymentMethod || "CARD/CASH",
+      transactionReference: order.transactionReference || order.transactionId || order.id.slice(-8).toUpperCase(),
+      orderReference: `ORD-${order.id.slice(-6).toUpperCase()}`,
       customer: {
         name: order.name ?? undefined,
         phone: order.phone ?? undefined,
         email: order.email ?? undefined,
       },
       items,
-      subtotal: order.totalPrice || 0,
-      taxAmount: order.totalTax || 0,
-      discountAmount: order.totalDiscount || 0,
-      amountPaid: totalPaid || order.totalFinalPrice || order.totalPrice || 0,
+      subtotal: Number(order.totalPrice || grandTotal),
+      taxAmount: Number(order.totalTax || 0),
+      discountAmount: Number(order.totalDiscount || 0),
+      amountPaid: totalPaid > 0 ? totalPaid : grandTotal,
       outstandingBalance: balance,
-      cashierName: order.cashierName ?? undefined,
+      cashierName: (order as any).cashierName ?? undefined,
       footerText: `Thank you for shopping with ${branding.name}!`,
     };
   }

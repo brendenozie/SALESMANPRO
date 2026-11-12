@@ -67,8 +67,29 @@ export async function GET(
         where: { id },
         select: { companyId: true, clientId: true, consumerId: true },
       });
-      if (!inv) return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
-      resolvedCompanyId = inv.companyId;
+      if (inv) {
+        resolvedCompanyId = inv.companyId;
+      } else {
+        // Fallback 1: Check if an Invoice exists linked by orderId
+        const invByOrder = await prisma.invoice.findFirst({
+          where: { orderId: id },
+          select: { companyId: true, clientId: true, consumerId: true },
+        });
+        if (invByOrder) {
+          resolvedCompanyId = invByOrder.companyId;
+        } else {
+          // Fallback 2: Check if id is a CustomerOrder id directly
+          const order = await prisma.customerOrder.findUnique({
+            where: { id },
+            select: { companyId: true },
+          });
+          if (order?.companyId) {
+            resolvedCompanyId = order.companyId;
+          } else {
+            return NextResponse.json({ error: "Invoice not found" }, { status: 404 });
+          }
+        }
+      }
     } else if (docType === "QUOTATION") {
       const quo = await prisma.quotation.findUnique({
         where: { id },
@@ -88,14 +109,22 @@ export async function GET(
         where: { id },
         select: { companyId: true },
       });
-      if (payment) {
+      if (payment?.companyId) {
         resolvedCompanyId = payment.companyId;
       } else {
         const order = await prisma.customerOrder.findUnique({
           where: { id },
           select: { companyId: true },
         });
-        if (order) resolvedCompanyId = order.companyId;
+        if (order?.companyId) {
+          resolvedCompanyId = order.companyId;
+        } else {
+          const paymentByTxn = await prisma.payment.findFirst({
+            where: { OR: [{ transactionId: id }, { orderId: id }] },
+            select: { companyId: true },
+          });
+          if (paymentByTxn?.companyId) resolvedCompanyId = paymentByTxn.companyId;
+        }
       }
     } else if (docType === "STUDENT_REPORT") {
       const studentId = id.includes(":") ? id.split(":")[0] : id;
