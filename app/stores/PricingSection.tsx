@@ -103,6 +103,7 @@ interface PricingSectionProps {
   featureName?: string;
   onSubscriptionSuccess: () => void;
   isSubscriptionActive: boolean;
+  initialOffering?: "SUBSCRIPTIONS" | "ASSISTED_LAUNCH";
 }
 
 const defaultCompanyId = process.env.NEXT_PUBLIC_DEFAULT_COMPANY_ID || "68a4420ea20efd318d51db70";
@@ -132,7 +133,8 @@ export default function PricingSection({
   requiredTier = "Premium Tier",
   featureName,
   onSubscriptionSuccess,
-  isSubscriptionActive
+  isSubscriptionActive,
+  initialOffering = "SUBSCRIPTIONS",
 }: PricingSectionProps) {
   const paystackPublicKey =
     process.env.NEXT_PUBLIC_PAYSTACK_LIVE_PUBLIC_KEY ||
@@ -141,7 +143,15 @@ export default function PricingSection({
 
   const [plans, setPlans] = useState<Plan[]>(initialAuthoritativePlans);
   const [loading, setLoading] = useState(false);
-  const [offeringType, setOfferingType] = useState<"SUBSCRIPTIONS" | "ASSISTED_LAUNCH">("SUBSCRIPTIONS");
+  const [offeringType, setOfferingType] = useState<"SUBSCRIPTIONS" | "ASSISTED_LAUNCH">(
+    initialOffering || "SUBSCRIPTIONS"
+  );
+
+  useEffect(() => {
+    if (initialOffering) {
+      setOfferingType(initialOffering);
+    }
+  }, [initialOffering]);
 
   useEffect(() => {
     if (typeof window !== "undefined" && window.location.hash.includes("assisted-launch")) {
@@ -904,7 +914,7 @@ export default function PricingSection({
               }`}
             >
               <SparklesIcon className="w-4 h-4" />
-              Done-For-You Assisted Launch (KES 10,000)
+              Done-For-You Assisted Launch
             </button>
           </div>
         </div>

@@ -268,12 +268,22 @@ export default function MerchantOnboardingChecklist({
                   Short on time? Let our Nairobi team set up your products, logo, and M-PESA rails for you.
                 </span>
               </div>
-              <Link
-                href="/stores#assisted-launch"
-                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 font-bold text-white shadow-sm shrink-0 transition text-center"
+              <button
+                type="button"
+                onClick={() => {
+                  if (typeof window !== 'undefined') {
+                    window.dispatchEvent(
+                      new CustomEvent('open-subscription-modal', {
+                        detail: { offeringType: 'ASSISTED_LAUNCH' },
+                      })
+                    );
+                  }
+                }}
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 font-bold text-white shadow-sm shrink-0 transition text-center flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
               >
-                Assisted Launch (KSh 10,000)
-              </Link>
+                <SparklesIcon className="w-4 h-4 text-white" />
+                <span>Assisted Launch</span>
+              </button>
             </div>
           </motion.div>
         )}

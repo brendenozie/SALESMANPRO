@@ -76,6 +76,7 @@ const PricingModal = ({
   featureName,
   onSubscriptionSuccess,
   isSubscriptionActive,
+  initialOffering,
 }: {
   isOpen: boolean;
   onClose: () => void;
@@ -87,6 +88,7 @@ const PricingModal = ({
   featureName: string;
   onSubscriptionSuccess: () => void;
   isSubscriptionActive: boolean;
+  initialOffering?: "SUBSCRIPTIONS" | "ASSISTED_LAUNCH";
 }) => {
   return (
     <AnimatePresence>
@@ -121,7 +123,8 @@ const PricingModal = ({
                 requiredTier={requiredTier}
                 featureName={featureName}
                 onSubscriptionSuccess={onSubscriptionSuccess} 
-                isSubscriptionActive={isSubscriptionActive}             
+                isSubscriptionActive={isSubscriptionActive}
+                initialOffering={initialOffering}             
                 />
             </div>
           </motion.div>
@@ -296,6 +299,7 @@ export default function AdminLayout({
 
   // Pricing & Lock State
   const [isPricingModalOpen, setIsPricingModalOpen] = useState(false);
+  const [modalOfferingType, setModalOfferingType] = useState<"SUBSCRIPTIONS" | "ASSISTED_LAUNCH">("SUBSCRIPTIONS");
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [isCurrentRouteLocked, setIsCurrentRouteLocked] = useState(false);
@@ -475,12 +479,45 @@ export default function AdminLayout({
     });
   };
 
-  const openSubscriptionModal = () => {
+  const openSubscriptionModal = (offering: "SUBSCRIPTIONS" | "ASSISTED_LAUNCH" = "SUBSCRIPTIONS") => {
     setSelectedCompanyId(companyId);
     setSelectedCategory(storeFormData?.category || "Other");
     setRequiredPlan(null);
+    setModalOfferingType(offering);
     setIsPricingModalOpen(true);
   };
+
+  useEffect(() => {
+    const handleOpenModal = (event: Event) => {
+      const customEvent = event as CustomEvent<{
+        offeringType?: "SUBSCRIPTIONS" | "ASSISTED_LAUNCH";
+        requiredTier?: string;
+      }>;
+      setSelectedCompanyId(companyId);
+      setSelectedCategory(storeFormData?.category || "Other");
+      if (customEvent.detail?.requiredTier) {
+        setRequiredPlan(customEvent.detail.requiredTier);
+      } else {
+        setRequiredPlan(null);
+      }
+      setModalOfferingType(customEvent.detail?.offeringType || "SUBSCRIPTIONS");
+      setIsPricingModalOpen(true);
+    };
+
+    window.addEventListener("open-subscription-modal", handleOpenModal);
+
+    if (typeof window !== "undefined" && window.location.hash.includes("assisted-launch")) {
+      setSelectedCompanyId(companyId);
+      setSelectedCategory(storeFormData?.category || "Other");
+      setRequiredPlan(null);
+      setModalOfferingType("ASSISTED_LAUNCH");
+      setIsPricingModalOpen(true);
+    }
+
+    return () => {
+      window.removeEventListener("open-subscription-modal", handleOpenModal);
+    };
+  }, [companyId, storeFormData?.category]);
 
   const handleNavigation = (
     e: React.MouseEvent,
@@ -923,6 +960,7 @@ export default function AdminLayout({
             featureName={pathname}
             onSubscriptionSuccess={handleSubscriptionSuccess}
             isSubscriptionActive={isSubscriptionActive}
+            initialOffering={modalOfferingType}
           />
         </>
       )}
