@@ -16,12 +16,12 @@
     "videoSrc": "/api/media/preview/salesmanpro-hero-master.mp4",
     "scores": {
       "hook": 14.5,
-      "story": 14.0,
+      "story": 14,
       "visual": 14.5,
-      "motion": 14.0,
+      "motion": 14,
       "audio": 9.5,
-      "demo": 10.0,
-      "brand": 5.0,
+      "demo": 10,
+      "brand": 5,
       "clarity": 4.5,
       "cta": 4.5,
       "platform": 4.5
@@ -34,7 +34,8 @@
         "author": "Creative Director",
         "note": "Replaced static slideshow loop with 7-stage dynamic narrative and 48kHz audio profile."
       }
-    ]
+    ],
+    "brand": "SalesmanPro"
   },
   {
     "id": "gh-flagship-01",
@@ -52,13 +53,13 @@
     "ctaLine": "Whatever you need, whoever you want to reach—connect today on ghuba.shop.",
     "videoSrc": "/api/media/preview/ghuba-marketplace-master.mp4",
     "scores": {
-      "hook": 14.0,
+      "hook": 14,
       "story": 14.5,
-      "visual": 14.0,
-      "motion": 14.0,
+      "visual": 14,
+      "motion": 14,
       "audio": 9.5,
       "demo": 9.5,
-      "brand": 5.0,
+      "brand": 5,
       "clarity": 4.5,
       "cta": 4.5,
       "platform": 4.5
@@ -71,7 +72,8 @@
         "author": "Lead Producer",
         "note": "Validated multi-category flow: Property, Vehicles, Fashion, and Services."
       }
-    ]
+    ],
+    "brand": "Ghuba"
   },
   {
     "id": "ta-corporate-01",
@@ -90,19 +92,19 @@
     "videoSrc": "/api/media/preview/tulivu-apps-showcase.mp4",
     "scores": {
       "hook": 13.5,
-      "story": 14.0,
+      "story": 14,
       "visual": 14.5,
-      "motion": 14.0,
-      "audio": 9.0,
-      "demo": 9.0,
-      "brand": 5.0,
+      "motion": 14,
+      "audio": 9,
+      "demo": 9,
+      "brand": 5,
       "clarity": 4.5,
       "cta": 4.5,
-      "platform": 4.0
+      "platform": 4
     },
     "scriptExcerpt": "In a world of rapid digital change, real growth demands software built for reality. At Tulivu Apps, we engineer the digital ecosystems powering modern enterprise across Africa—from SalesmanPro's unified business operations to Ghuba's vibrant community discovery marketplace. Offline-resilient. Scalable. Beautifully engineered.",
     "storyboardSummary": "Scene 1: Orbital flight above illuminated African digital network nodes -> Scene 2: Isometric split of SalesmanPro POS and Ghuba feed -> Scene 3: Real-world impact montage (Cashier, Farmer, Courier) -> Scene 4: Sleek 3D architectural wireframe converging into glass core -> Scene 5: Monolithic obsidian brand crest with platinum glow.",
-    "revisionHistory": []
+    "revisionHistory": [],
+    "brand": "Tulivu Apps"
   }
 ]
-
