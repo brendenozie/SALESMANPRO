@@ -30,73 +30,98 @@ export interface DateRangeFilter {
   period?: DatePeriod;
   startDate?: string | Date;
   endDate?: string | Date;
+  timezone?: string; // Optional IANA timezone override (e.g. 'Africa/Nairobi', 'America/New_York', 'UTC')
 }
 
 /**
- * Returns UTC Date boundaries for a given period in Kenya Time (UTC+3).
+ * Returns UTC Date boundaries for a given period in Kenya Time (UTC+3) or configured timezone.
+ * Resolves with inclusive-start [gte] and exclusive-end [lt] boundary.
  */
-export function resolveDateRange(filter: DateRangeFilter): { gte?: Date; lte?: Date } {
+export function resolveDateRange(filter: DateRangeFilter): { gte?: Date; lte?: Date; lt?: Date } {
   const period = filter.period || "30days";
   if (period === "all") return {};
 
-  // Current time in Kenya (UTC + 3)
-  const EAT_OFFSET_MS = 3 * 60 * 60 * 1000;
-  const nowUtc = new Date();
-  const nowEat = new Date(nowUtc.getTime() + EAT_OFFSET_MS);
+  // Timezone resolution: default to Kenya Time (UTC+3) if not specified
+  let tzOffsetMs = 3 * 60 * 60 * 1000;
+  if (filter.timezone) {
+    if (filter.timezone === "UTC") {
+      tzOffsetMs = 0;
+    } else if (filter.timezone === "America/New_York") {
+      tzOffsetMs = -5 * 60 * 60 * 1000;
+    }
+  }
 
-  const getStartOfEatDay = (d: Date) => {
+  const nowUtc = new Date();
+  const nowLocal = new Date(nowUtc.getTime() + tzOffsetMs);
+
+  const getStartOfLocalDay = (d: Date) => {
     const start = new Date(d);
     start.setUTCHours(0, 0, 0, 0);
-    return new Date(start.getTime() - EAT_OFFSET_MS);
+    return new Date(start.getTime() - tzOffsetMs);
   };
 
-  const getEndOfEatDay = (d: Date) => {
+  const getEndOfLocalDay = (d: Date) => {
     const end = new Date(d);
     end.setUTCHours(23, 59, 59, 999);
-    return new Date(end.getTime() - EAT_OFFSET_MS);
+    return new Date(end.getTime() - tzOffsetMs);
+  };
+
+  const getNextLocalDayStart = (d: Date) => {
+    const next = new Date(d);
+    next.setUTCDate(next.getUTCDate() + 1);
+    next.setUTCHours(0, 0, 0, 0);
+    return new Date(next.getTime() - tzOffsetMs);
   };
 
   switch (period) {
     case "today": {
       return {
-        gte: getStartOfEatDay(nowEat),
-        lte: getEndOfEatDay(nowEat),
+        gte: getStartOfLocalDay(nowLocal),
+        lte: getEndOfLocalDay(nowLocal),
+        lt: getNextLocalDayStart(nowLocal),
       };
     }
     case "yesterday": {
-      const yEat = new Date(nowEat.getTime() - 24 * 60 * 60 * 1000);
+      const yLocal = new Date(nowLocal.getTime() - 24 * 60 * 60 * 1000);
       return {
-        gte: getStartOfEatDay(yEat),
-        lte: getEndOfEatDay(yEat),
+        gte: getStartOfLocalDay(yLocal),
+        lte: getEndOfLocalDay(yLocal),
+        lt: getStartOfLocalDay(nowLocal),
       };
     }
     case "7days": {
-      const past7 = new Date(nowEat.getTime() - 6 * 24 * 60 * 60 * 1000);
+      const past7 = new Date(nowLocal.getTime() - 6 * 24 * 60 * 60 * 1000);
       return {
-        gte: getStartOfEatDay(past7),
-        lte: getEndOfEatDay(nowEat),
+        gte: getStartOfLocalDay(past7),
+        lte: getEndOfLocalDay(nowLocal),
+        lt: getNextLocalDayStart(nowLocal),
       };
     }
     case "30days": {
-      const past30 = new Date(nowEat.getTime() - 29 * 24 * 60 * 60 * 1000);
+      const past30 = new Date(nowLocal.getTime() - 29 * 24 * 60 * 60 * 1000);
       return {
-        gte: getStartOfEatDay(past30),
-        lte: getEndOfEatDay(nowEat),
+        gte: getStartOfLocalDay(past30),
+        lte: getEndOfLocalDay(nowLocal),
+        lt: getNextLocalDayStart(nowLocal),
       };
     }
     case "thisMonth": {
-      const startOfMonth = new Date(Date.UTC(nowEat.getUTCFullYear(), nowEat.getUTCMonth(), 1));
+      const startOfMonth = new Date(Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth(), 1));
+      const nextMonthStart = new Date(Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth() + 1, 1));
       return {
-        gte: new Date(startOfMonth.getTime() - EAT_OFFSET_MS),
-        lte: getEndOfEatDay(nowEat),
+        gte: new Date(startOfMonth.getTime() - tzOffsetMs),
+        lte: getEndOfLocalDay(nowLocal),
+        lt: new Date(nextMonthStart.getTime() - tzOffsetMs),
       };
     }
     case "lastMonth": {
-      const startOfLast = new Date(Date.UTC(nowEat.getUTCFullYear(), nowEat.getUTCMonth() - 1, 1));
-      const endOfLast = new Date(Date.UTC(nowEat.getUTCFullYear(), nowEat.getUTCMonth(), 0, 23, 59, 59, 999));
+      const startOfLast = new Date(Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth() - 1, 1));
+      const endOfLast = new Date(Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth(), 0, 23, 59, 59, 999));
+      const startOfThis = new Date(Date.UTC(nowLocal.getUTCFullYear(), nowLocal.getUTCMonth(), 1));
       return {
-        gte: new Date(startOfLast.getTime() - EAT_OFFSET_MS),
-        lte: new Date(endOfLast.getTime() - EAT_OFFSET_MS),
+        gte: new Date(startOfLast.getTime() - tzOffsetMs),
+        lte: new Date(endOfLast.getTime() - tzOffsetMs),
+        lt: new Date(startOfThis.getTime() - tzOffsetMs),
       };
     }
     case "custom": {

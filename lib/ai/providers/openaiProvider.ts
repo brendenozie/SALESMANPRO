@@ -112,14 +112,17 @@ export class CentralOpenAIProvider implements IAIProvider {
 
       const nativeToolCalls = choice?.message?.tool_calls?.map((tc) => {
         let args: Record<string, unknown> = {};
-        try {
-          args = JSON.parse(tc.function.arguments);
-        } catch {
-          args = {};
+        const fn = "function" in tc ? (tc as any).function : undefined;
+        if (fn?.arguments) {
+          try {
+            args = JSON.parse(fn.arguments);
+          } catch {
+            args = {};
+          }
         }
         return {
           id: tc.id,
-          name: tc.function.name,
+          name: fn?.name ?? (tc as any).name ?? "",
           arguments: args,
         };
       });

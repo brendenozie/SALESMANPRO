@@ -228,12 +228,15 @@ export interface MascotExecutionResult {
 
 export interface ProactiveAlert {
   id: string;
-  category: "INVENTORY" | "ORDERS" | "GRIEVANCE" | "APPROVALS" | "PERFORMANCE" | "SYSTEM";
+  category: "INVENTORY" | "ORDERS" | "GRIEVANCE" | "APPROVALS" | "PERFORMANCE" | "SYSTEM" | "MARKETING" | "BOOKINGS";
   severity: "CRITICAL" | "HIGH" | "MEDIUM" | "INFO";
   title: string;
   message: string;
   observation: string;
   recommendation: string;
+  expectedBenefit?: string;
+  potentialRisk?: string;
+  lifecycleState?: "OBSERVED" | "ANALYZED" | "RECOMMENDED" | "AWAITING_APPROVAL" | "APPROVED" | "EXECUTING" | "VERIFIED" | "COMPLETED" | "REJECTED" | "FAILED" | "CANCELLED" | "EXPIRED";
   actionableCapabilityId?: string;
   actionPayload?: Record<string, any>;
   deepLink?: { label: string; href: string };
