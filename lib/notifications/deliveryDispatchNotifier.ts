@@ -217,3 +217,4 @@ export async function sendCustomerDispatchNotification(payload: DeliveryNotifica
     return { success: false, error: error.message };
   }
 }
+
