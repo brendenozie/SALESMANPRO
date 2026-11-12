@@ -110,9 +110,9 @@ export class CentralOpenAIProvider implements IAIProvider {
       const choice = response.choices[0];
       const rawText = choice?.message?.content ?? "";
 
-      const nativeToolCalls = choice?.message?.tool_calls?.map((tc) => {
+      const nativeToolCalls = choice?.message?.tool_calls?.map((tc: any) => {
         let args: Record<string, unknown> = {};
-        const fn = "function" in tc ? (tc as any).function : undefined;
+        const fn = tc?.type === "function" ? tc.function : (tc as any)?.function;
         if (fn?.arguments) {
           try {
             args = JSON.parse(fn.arguments);
