@@ -35,6 +35,7 @@ export default function RequestExternalRiderModal({
   const [dropoffLat, setDropoffLat] = useState<number>(-1.292066);
   const [dropoffLng, setDropoffLng] = useState<number>(36.821946);
   const [customerName, setCustomerName] = useState<string>("");
+  const [customerPhone, setCustomerPhone] = useState<string>("");
   const [offeredFee, setOfferedFee] = useState<number>(250);
   const [paymentType, setPaymentType] = useState<"GHUBA_ESCROW" | "CASH_ON_PICKUP" | "CASH_ON_DELIVERY">("GHUBA_ESCROW");
   const [allowBidding, setAllowBidding] = useState<boolean>(true);

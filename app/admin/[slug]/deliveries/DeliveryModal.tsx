@@ -43,7 +43,7 @@ export default function DeliveryModal({
       setForm(delivery);
 
       const selected = orders.filter((o: any) =>
-        delivery.orderIds?.includes(o.id)
+        delivery.orderIds?.includes(o.orderId || o.id)
       );
 
       setSelectedOrders(selected.length > 0 ? selected : delivery.CustomerOrders || []);
@@ -129,7 +129,7 @@ export default function DeliveryModal({
 
     setForm((prev: any) => ({
       ...prev,
-      orderIds: items.map((x) => x.id),
+      orderIds: items.map((x) => x.orderId || x.id),
       pickupAddress: items[0]?.pickupAddress || '',
       deliveryAddress:
         items.length > 1
@@ -397,7 +397,7 @@ export default function DeliveryModal({
                 <option value="">Assign Rider Later</option>
 
                 {riders.map((r: any) => (
-                  <option key={r.id} value={r.id}>
+                  <option key={r.id || r.userId} value={r.userId || r.id}>
                     {r.name}
                   </option>
                 ))}

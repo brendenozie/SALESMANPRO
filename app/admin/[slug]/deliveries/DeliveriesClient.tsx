@@ -132,13 +132,13 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
       }).toString();
 
       const [dRes, rRes, oRes, mRes] = await Promise.all([
-        fetch(`${apiBaseUrl}/admin/deliveries?${query}`, {
+        fetch(`/api/admin/deliveries?${query}`, {
           credentials: 'include',
         }),
-        fetch(`${apiBaseUrl}/admin/transport/store-drivers?companyId=${companyId}`, {
+        fetch(`/api/admin/transport/store-drivers?companyId=${companyId}`, {
           credentials: 'include',
         }),
-        fetch(`${apiBaseUrl}/admin/deliveries/orders?companyId=${companyId}`, {
+        fetch(`/api/admin/deliveries/orders?companyId=${companyId}`, {
           credentials: 'include',
         }),
         fetch(`/api/admin/delivery-requests?companyId=${companyId}`),
@@ -151,13 +151,15 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
 
       setDeliveries(dJson.data || []);
       setRiders(rJson.data || []);
-      if (mJson.success && mJson.data) {
-        setMarketplaceRequests(mJson.data);
+      if (mJson.success) {
+        setMarketplaceRequests(mJson.data || mJson.requests || []);
       }
 
       const mappedOrders =
         (oJson.data?.items || []).map((item: any) => ({
-          id: item.id,
+          id: item.orderId || item.id,
+          orderId: item.orderId || item.id,
+          itemId: item.id,
           productName: item.productName || item.marketplaceListing?.name || 'Order Item',
           totalFinalPrice: item.totalFinalPrice || item.price || 0,
           lat: item.shippingAddress?.lat || item.deliveryLat,
@@ -180,6 +182,25 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
     fetchData();
   }, [fetchData]);
 
+  // Real-time polling for incoming bids and on-demand rider updates when on Marketplace view
+  useEffect(() => {
+    if (viewMode !== 'MARKETPLACE' || !companyId) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/admin/delivery-requests?companyId=${companyId}`);
+        const mJson = await res.json();
+        if (mJson.success) {
+          setMarketplaceRequests(mJson.data || mJson.requests || []);
+        }
+      } catch {
+        // Silent fail on background poll
+      }
+    }, 12000);
+
+    return () => clearInterval(interval);
+  }, [viewMode, companyId]);
+
   /* =======================================================
      SAVE
   ======================================================= */
@@ -190,8 +211,8 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
       const method = editing ? 'PATCH' : 'POST';
 
       const url = editing
-        ? `${apiBaseUrl}/admin/deliveries/${editing.id}`
-        : `${apiBaseUrl}/admin/deliveries`;
+        ? `/api/admin/deliveries/${editing.id}`
+        : `/api/admin/deliveries`;
 
       const res = await fetch(url, {
         method,
@@ -271,7 +292,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
     if (!confirm('Delete this delivery?')) return;
 
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/deliveries/${id}`, {
+      const res = await fetch(`/api/admin/deliveries/${id}`, {
         method: 'DELETE',
         credentials: 'include',
       });

@@ -33,6 +33,7 @@ type Order = {
 
 type Rider = {
   id: string;
+  userId?: string;
   name: string;
 };
 
@@ -96,8 +97,8 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
       setLoading(true);
 
       const [oRes, rRes] = await Promise.all([
-        fetch(`${apiBaseUrl}/admin/deliveries/orders?companyId=${companyId}`),
-        fetch(`${apiBaseUrl}/admin/transport/store-drivers?companyId=${companyId}`),
+        fetch(`/api/admin/deliveries/orders?companyId=${companyId}`),
+        fetch(`/api/admin/transport/store-drivers?companyId=${companyId}`),
       ]);
 
       const oData = await oRes.json();
@@ -209,7 +210,7 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
         companyId,
       };
 
-      const res = await fetch(`${apiBaseUrl}/admin/deliveries`, {
+      const res = await fetch(`/api/admin/deliveries`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -400,7 +401,7 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
                 <option value="">Auto Assign Later</option>
 
                 {riders.map((r) => (
-                  <option key={r.id} value={r.id}>
+                  <option key={r.id || r.userId} value={r.userId || r.id}>
                     {r.name}
                   </option>
                 ))}

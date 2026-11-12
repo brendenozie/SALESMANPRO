@@ -61,7 +61,7 @@ export async function GET(req: NextRequest) {
       take: 50,
     });
 
-    return json({ success: true, count: requests.length, requests });
+    return json({ success: true, count: requests.length, requests, data: requests });
   } catch (error: any) {
     console.error("[ADMIN_DELIVERY_REQUESTS_GET_ERROR]", error);
     return json({ success: false, message: error.message || "Failed to load delivery requests" }, 500);

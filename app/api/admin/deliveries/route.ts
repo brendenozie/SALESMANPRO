@@ -181,10 +181,35 @@ export async function POST(req: NextRequest) {
     let resolvedRiderId = riderId || null;
 
     if (resolvedRiderId) {
-      const riderUser = await prisma.user.findUnique({
+      let riderUser = await prisma.user.findUnique({
         where: { id: resolvedRiderId },
-        select: { name: true },
+        select: { id: true, name: true },
       });
+
+      // Fallback: If not found by User ID, check if it was passed as TransportDriver.id
+      if (!riderUser) {
+        const driverRecord = await prisma.transportDriver.findUnique({
+          where: { id: resolvedRiderId },
+          include: { user: { select: { id: true, name: true } } },
+        });
+        if (driverRecord) {
+          riderUser = driverRecord.user;
+          resolvedRiderId = driverRecord.user.id;
+        }
+      }
+
+      // Fallback: Check if it was passed as RiderProfile.id
+      if (!riderUser) {
+        const riderProfile = await prisma.riderProfile.findUnique({
+          where: { id: resolvedRiderId },
+          include: { user: { select: { id: true, name: true } } },
+        });
+        if (riderProfile) {
+          riderUser = riderProfile.user;
+          resolvedRiderId = riderProfile.user.id;
+        }
+      }
+
       resolvedRiderName = riderUser?.name || null;
     } else if (driverProfileId) {
       const driverRecord = await prisma.transportDriver.findUnique({
