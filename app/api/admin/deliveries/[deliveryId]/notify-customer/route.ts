@@ -45,7 +45,7 @@ export async function POST(
       riderName: delivery.rider?.name,
       riderPhone: delivery.rider?.phone,
       riderVehicle: delivery.vehicle ? `${delivery.vehicle.model || ""} (${delivery.vehicle.registration || ""})`.trim() : undefined,
-      dropoffAddress: delivery.deliveryAddress || delivery.destination,
+      dropoffAddress: delivery.deliveryAddress || null,
       handoverOtp: delivery.proofs?.[0]?.otpCode,
     });
 

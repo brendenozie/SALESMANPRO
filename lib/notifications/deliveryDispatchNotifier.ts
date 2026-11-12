@@ -64,7 +64,7 @@ export async function sendCustomerDispatchNotification(payload: DeliveryNotifica
           customerPhone = customerPhone || delivery.customerContact;
           customerName = customerName || delivery.customerName;
           storeName = storeName || delivery.company?.name || "Merchant Store";
-          dropoffAddress = dropoffAddress || delivery.deliveryAddress || delivery.destination;
+          dropoffAddress = dropoffAddress || delivery.deliveryAddress || null;
           if (!handoverOtp && delivery.proofs?.[0]?.otpCode) {
             handoverOtp = delivery.proofs[0].otpCode;
           }
