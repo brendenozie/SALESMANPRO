@@ -825,6 +825,10 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
         operator={operator}
         companyId={companyId}
         currencySymbol="$"
+        onRequestOpenShift={() => {
+          setShowShiftModal(false);
+          setShowAuthModal(true);
+        }}
         onShiftClosed={() => {
           setShowShiftModal(false);
           setOperator(null);

@@ -29,6 +29,7 @@ import {
   ClockIcon,
   FireIcon,
   PrinterIcon,
+  ShoppingBagIcon,
 } from '@heroicons/react/24/outline';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { MarketListingForm, IStoreCategory } from '@/types/typings';
@@ -604,9 +605,35 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
   const totalTax = useMemo(() => (subtotal - totalDiscountAmount) * taxRate, [subtotal, totalDiscountAmount, taxRate]);
   const finalTotal = useMemo(() => subtotal - totalDiscountAmount + totalTax, [subtotal, totalDiscountAmount, totalTax]);
 
-  // Held Orders State & Handlers
+  // Held Orders State & Handlers with LocalStorage Persistence
   const [heldOrders, setHeldOrders] = useState<POSHeldOrder[]>([]);
   const [showHeldOrdersModal, setShowHeldOrdersModal] = useState(false);
+
+  // Load persisted held orders on mount
+  useEffect(() => {
+    if (typeof window === "undefined" || !companyId) return;
+    try {
+      const stored = localStorage.getItem(`pos:heldOrders:${companyId}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          setHeldOrders(parsed);
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to load held orders from localStorage", e);
+    }
+  }, [companyId]);
+
+  // Persist held orders whenever they change
+  useEffect(() => {
+    if (typeof window === "undefined" || !companyId) return;
+    try {
+      localStorage.setItem(`pos:heldOrders:${companyId}`, JSON.stringify(heldOrders));
+    } catch (e) {
+      console.warn("Failed to persist held orders to localStorage", e);
+    }
+  }, [heldOrders, companyId]);
 
   const handleHoldCart = useCallback(() => {
     if (cart.length === 0) return alert("Cart is empty");
@@ -1746,6 +1773,21 @@ const handleProcessPayment = useCallback(() => {
             <span className="hidden xl:block">KDS Screen</span>
           </button>
 
+          {/* Held Orders Quick Access Button */}
+          <button
+            type="button"
+            title="Held Orders & Suspended Carts"
+            onClick={() => setShowHeldOrdersModal(true)}
+            className={`p-2.5 rounded-xl transition flex items-center gap-1.5 text-xs font-bold ${
+              heldOrders.length > 0
+                ? 'bg-amber-500 text-white shadow-lg shadow-amber-500/20 animate-pulse'
+                : 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 hover:bg-amber-50 hover:text-amber-600'
+            }`}
+          >
+            <ShoppingBagIcon className="w-5 h-5" />
+            <span className="hidden xl:block">Held ({heldOrders.length})</span>
+          </button>
+
           {/* End Shift & Fiscal Z-Report */}
           <button
             type="button"
@@ -1868,6 +1910,19 @@ const handleProcessPayment = useCallback(() => {
                   title="Hold current cart to serve another customer"
                 >
                   Hold
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowHeldOrdersModal(true)}
+                  className={`text-xs font-bold px-2 py-0.5 rounded-lg transition-colors uppercase tracking-wider flex items-center gap-1 ${
+                    heldOrders.length > 0
+                      ? 'bg-amber-500 text-white shadow-sm'
+                      : 'text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200'
+                  }`}
+                  title="View and resume held orders"
+                >
+                  <ShoppingBagIcon className="w-3.5 h-3.5" />
+                  <span>Held ({heldOrders.length})</span>
                 </button>
                 <button onClick={handleClearCart} className="text-xs font-bold text-zinc-400 hover:text-red-500 transition-colors uppercase tracking-widest">
                   Reset
@@ -2823,6 +2878,10 @@ const handleProcessPayment = useCallback(() => {
         operator={operator || { id: userId || 'cashier_1', name: userName || 'Cashier', email: '', role: 'CASHIER' }}
         companyId={companyId}
         currencySymbol={currencySymbol}
+        onRequestOpenShift={() => {
+          setShowShiftModal(false);
+          setShowAuthModal(true);
+        }}
         onShiftClosed={() => {
           setShowShiftModal(false);
           setOperator(null);

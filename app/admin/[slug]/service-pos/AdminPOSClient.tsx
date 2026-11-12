@@ -259,9 +259,35 @@ const AdminServicePOSClient: React.FC<{
     const totalTax = useMemo(() => (subtotal - totalDiscountAmount) * taxRate, [subtotal, totalDiscountAmount, taxRate]);
     const finalTotal = useMemo(() => subtotal - totalDiscountAmount + totalTax, [subtotal, totalDiscountAmount, totalTax]);
 
-    // Held Orders State & Handlers
+    // Held Orders State & Handlers with LocalStorage Persistence
     const [heldOrders, setHeldOrders] = useState<POSHeldOrder[]>([]);
     const [showHeldOrdersModal, setShowHeldOrdersModal] = useState(false);
+
+    // Load persisted held orders on mount
+    useEffect(() => {
+        if (typeof window === "undefined" || !companyId) return;
+        try {
+            const stored = localStorage.getItem(`pos:heldOrders:${companyId}`);
+            if (stored) {
+                const parsed = JSON.parse(stored);
+                if (Array.isArray(parsed)) {
+                    setHeldOrders(parsed);
+                }
+            }
+        } catch (e) {
+            console.warn("Failed to load held orders from localStorage", e);
+        }
+    }, [companyId]);
+
+    // Persist held orders whenever they change
+    useEffect(() => {
+        if (typeof window === "undefined" || !companyId) return;
+        try {
+            localStorage.setItem(`pos:heldOrders:${companyId}`, JSON.stringify(heldOrders));
+        } catch (e) {
+            console.warn("Failed to persist held orders to localStorage", e);
+        }
+    }, [heldOrders, companyId]);
 
     const handleHoldCart = useCallback(() => {
         if (cart.length === 0) return alert("Cart is empty");
@@ -1916,6 +1942,10 @@ const AdminServicePOSClient: React.FC<{
                 operator={operator || { id: userId || 'cashier_1', name: userName || 'Cashier', email: '', role: 'CASHIER' }}
                 companyId={companyId}
                 currencySymbol={currencySymbol}
+                onRequestOpenShift={() => {
+                    setShowShiftModal(false);
+                    setShowAuthModal(true);
+                }}
                 onShiftClosed={() => {
                     setShowShiftModal(false);
                     setOperator(null);

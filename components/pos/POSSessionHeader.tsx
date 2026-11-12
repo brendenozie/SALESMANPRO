@@ -59,7 +59,53 @@ export default function POSSessionHeader({
   const [showSyncDrawer, setShowSyncDrawer] = useState(false);
   const [showMobileTools, setShowMobileTools] = useState(false);
 
-  if (!operator || !posSession) return null;
+  // If no active session or operator is logged in, show an inactive status banner with Held Orders & Sign In
+  if (!operator || !posSession) {
+    return (
+      <div className="w-full bg-slate-900 text-white px-3 sm:px-4 py-2 flex items-center justify-between gap-2 text-xs border-b border-slate-800 shadow-inner shrink-0 relative z-30">
+        <div className="flex items-center gap-2 min-w-0">
+          {companyName && (
+            <div className="hidden sm:flex items-center gap-1.5 font-bold text-slate-300 truncate">
+              <span className="text-amber-400">●</span>
+              <span className="truncate">{companyName}</span>
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-full text-[11px] font-bold">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+            <span>Terminal Inactive (No Open Shift)</span>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {onOpenHeldOrders && (
+            <button
+              type="button"
+              onClick={onOpenHeldOrders}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border transition text-xs font-bold ${
+                heldOrdersCount > 0
+                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 hover:bg-amber-500 hover:text-white animate-pulse'
+                  : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+              }`}
+              title="View and resume held orders"
+            >
+              <ShoppingBagIcon className="w-3.5 h-3.5" />
+              <span>Held {heldOrdersCount > 0 ? `(${heldOrdersCount})` : ''}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onLockTerminal || onEndSession}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-md transition active:scale-95"
+            title="Start a register shift or sign in with Staff PIN"
+          >
+            <UserCircleIcon className="w-4 h-4" />
+            <span>Open Shift / Sign In</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const isManagerOrAdmin =
     operator.role?.toUpperCase().includes('ADMIN') ||
@@ -356,6 +402,7 @@ export default function POSSessionHeader({
           operator={operator}
           companyId={companyId}
           currencySymbol={currencySymbol}
+          onRequestOpenShift={onLockTerminal || onEndSession}
           onShiftClosed={onEndSession}
         />
       )}

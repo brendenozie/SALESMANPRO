@@ -29,6 +29,7 @@ interface POSShiftModalProps {
   companyId: string;
   currencySymbol?: string;
   onShiftClosed: () => void;
+  onRequestOpenShift?: () => void;
 }
 
 export default function POSShiftModal({
@@ -39,6 +40,7 @@ export default function POSShiftModal({
   companyId,
   currencySymbol = 'KES',
   onShiftClosed,
+  onRequestOpenShift,
 }: POSShiftModalProps) {
   const [countedCash, setCountedCash] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
@@ -49,7 +51,49 @@ export default function POSShiftModal({
   // Post-close Z-Report confirmation state
   const [closedZReport, setClosedZReport] = useState<ShiftReportData | null>(null);
 
-  if (!isOpen || !posSession || !operator) return null;
+  if (!isOpen) return null;
+
+  // Helpful fallback prompt if no register shift is currently open
+  if (!posSession || !operator) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 animate-fadeIn">
+        <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden p-6 text-center space-y-4">
+          <div className="w-14 h-14 bg-amber-100 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 rounded-full flex items-center justify-center mx-auto shadow-sm">
+            <ExclamationTriangleIcon className="w-7 h-7" />
+          </div>
+          <div>
+            <h3 className="text-lg font-black text-slate-900 dark:text-white">
+              No Active Shift Found
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+              An official <strong>Z-Report</strong> closes and settles an active cash register shift, while an <strong>X-Report</strong> audits an open shift.
+              <br /><br />
+              To view readings or close a register, please sign in with your Staff PIN and open a shift with an initial cash float.
+            </p>
+          </div>
+          <div className="flex gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="flex-1 py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onRequestOpenShift?.();
+              }}
+              className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-lg shadow-indigo-600/30 transition active:scale-95"
+            >
+              Start / Open Shift
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const openingFloat = Number(posSession.openingBalance) || 0;
   const cashSales = Number((posSession as any).cashSales) || 0;

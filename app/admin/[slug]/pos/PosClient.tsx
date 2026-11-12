@@ -113,9 +113,35 @@ export default function PosClient({
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [kitchenSent, setKitchenSent] = useState<boolean>(false);
 
-  // Held Orders State
+  // Held Orders State & Persistence
   const [heldOrders, setHeldOrders] = useState<POSHeldOrder[]>([]);
   const [showHeldOrdersModal, setShowHeldOrdersModal] = useState(false);
+
+  // Load persisted held orders on mount
+  useEffect(() => {
+    if (typeof window === "undefined" || !companyId) return;
+    try {
+      const stored = localStorage.getItem(`pos:heldOrders:${companyId}`);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          setHeldOrders(parsed);
+        }
+      }
+    } catch (e) {
+      console.warn("Failed to load held orders from localStorage", e);
+    }
+  }, [companyId]);
+
+  // Persist held orders whenever they change
+  useEffect(() => {
+    if (typeof window === "undefined" || !companyId) return;
+    try {
+      localStorage.setItem(`pos:heldOrders:${companyId}`, JSON.stringify(heldOrders));
+    } catch (e) {
+      console.warn("Failed to persist held orders to localStorage", e);
+    }
+  }, [heldOrders, companyId]);
 
   // Modals for Restaurant Actions
   const [showTransferModal, setShowTransferModal] = useState(false);
@@ -1599,6 +1625,20 @@ export default function PosClient({
                   <ClockIcon className="w-4 h-4 text-emerald-400" />
                   <span>Hold</span>
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowHeldOrdersModal(true)}
+                  className={`p-2 rounded-xl flex flex-col items-center justify-center gap-1 text-[10px] font-bold transition border ${
+                    heldOrders.length > 0
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/60 animate-pulse'
+                      : 'bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border-slate-700'
+                  }`}
+                  title="View and resume held orders"
+                >
+                  <ShoppingBagIcon className="w-4 h-4 text-amber-400" />
+                  <span>Held ({heldOrders.length})</span>
+                </button>
               </div>
 
               {/* Financial Breakdown */}
@@ -2375,6 +2415,10 @@ export default function PosClient({
         operator={operator}
         companyId={companyId}
         currencySymbol={currencySymbol}
+        onRequestOpenShift={() => {
+          setShowShiftModal(false);
+          setShowAuthModal(true);
+        }}
         onShiftClosed={() => {
           setShowShiftModal(false);
           setOperator(null);
