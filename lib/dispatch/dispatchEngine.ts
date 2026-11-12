@@ -16,6 +16,7 @@ import { calculateDistance } from "@/lib/geofencing";
 import { transitionDeliveryStatus } from "@/lib/delivery-lifecycle";
 import { DeliveryRequestStatus, RiderVerificationStatus } from "@prisma/client";
 import { creditRiderEarning } from "@/lib/payments/riderLedger";
+import { sendCustomerDispatchNotification } from "@/lib/notifications/deliveryDispatchNotifier";
 
 export interface CreateDeliveryRequestInput {
   companyId: string;
@@ -445,6 +446,20 @@ export class DispatchEngine {
       });
     }
 
+    // Trigger Customer SMS & WhatsApp Notification on Direct Accept
+    try {
+      sendCustomerDispatchNotification({
+        deliveryId: request.deliveryId || undefined,
+        orderId: request.orderId || undefined,
+        deliveryRequestId,
+        trackingNumber: request.trackingNumber,
+        riderName: rider.fullName,
+        riderPhone: rider.phone,
+      }).catch((notifErr) => console.warn("[DISPATCH_NOTIF_ASYNC_WARN]", notifErr.message));
+    } catch (e: any) {
+      console.warn("[DISPATCH_NOTIF_TRIGGER_WARN]", e.message);
+    }
+
     return { success: true, assignment, request };
   }
 
@@ -654,6 +669,20 @@ export class DispatchEngine {
           deliveryPersonContact: rider.phone,
         },
       });
+    }
+
+    // Trigger Customer SMS & WhatsApp Notification on Dispatch
+    try {
+      sendCustomerDispatchNotification({
+        deliveryId: bid.deliveryRequest.deliveryId || undefined,
+        orderId: bid.deliveryRequest.orderId || undefined,
+        deliveryRequestId,
+        trackingNumber: bid.deliveryRequest.trackingNumber,
+        riderName: rider.fullName,
+        riderPhone: rider.phone,
+      }).catch((notifErr) => console.warn("[DISPATCH_NOTIF_ASYNC_WARN]", notifErr.message));
+    } catch (e: any) {
+      console.warn("[DISPATCH_NOTIF_TRIGGER_WARN]", e.message);
     }
 
     return { success: true, assignment };

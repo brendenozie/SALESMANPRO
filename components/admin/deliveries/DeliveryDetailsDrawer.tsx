@@ -41,6 +41,27 @@ export default function DeliveryDetailsDrawer({
   const [showOverride, setShowOverride] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const [enlargedImage, setEnlargedImage] = useState<string | null>(null);
+  const [isSendingAlert, setIsSendingAlert] = useState(false);
+
+  const handleSendDispatchAlert = async () => {
+    setIsSendingAlert(true);
+    try {
+      const res = await fetch(`/api/admin/deliveries/${delivery.id}/notify-customer`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = await res.json();
+      if (data.success) {
+        toast.success("SMS & WhatsApp dispatch notification sent to customer!");
+      } else {
+        toast.error(data.message || "Failed to send dispatch notification");
+      }
+    } catch {
+      toast.error("Network error sending dispatch notification");
+    } finally {
+      setIsSendingAlert(false);
+    }
+  };
 
   if (!isOpen || !delivery) return null;
 
@@ -180,10 +201,19 @@ export default function DeliveryDetailsDrawer({
 
               <button
                 onClick={handlePrintWaybill}
-                className="col-span-2 px-4 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition"
+                className="col-span-2 sm:col-span-1 px-4 py-3 rounded-2xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition"
               >
                 <PrinterIcon className="w-4 h-4" />
-                Print Shipping Manifest & Waybill
+                Print Waybill
+              </button>
+
+              <button
+                onClick={handleSendDispatchAlert}
+                disabled={isSendingAlert}
+                className="col-span-2 sm:col-span-1 px-4 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition shadow-md shadow-emerald-600/30 disabled:opacity-50"
+              >
+                <ChatBubbleLeftRightIcon className="w-4 h-4" />
+                {isSendingAlert ? "Sending Alert..." : "⚡ Send SMS/WhatsApp Alert"}
               </button>
             </div>
 

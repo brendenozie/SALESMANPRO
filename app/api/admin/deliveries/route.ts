@@ -8,6 +8,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { calculateDeliveryQuote } from "@/lib/logistics-pricing";
+import { sendCustomerDispatchNotification } from "@/lib/notifications/deliveryDispatchNotifier";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
@@ -337,6 +338,21 @@ export async function POST(req: NextRequest) {
 
       return newDel;
     });
+
+    // Automatically notify customer via SMS/WhatsApp with live tracking link and handover PIN
+    try {
+      sendCustomerDispatchNotification({
+        deliveryId: delivery.id,
+        trackingNumber: generatedTracking,
+        handoverOtp,
+        customerPhone: customerContact,
+        customerName,
+        dropoffAddress: deliveryAddress,
+        storeName: (company as any)?.name,
+      }).catch((notifErr) => console.warn("[DELIVERY_CREATE_NOTIF_ASYNC_WARN]", notifErr.message));
+    } catch (e: any) {
+      console.warn("[DELIVERY_CREATE_NOTIF_WARN]", e.message);
+    }
 
     return json({
       success: true,

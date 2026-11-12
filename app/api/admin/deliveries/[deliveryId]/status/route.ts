@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { transitionDeliveryStatus } from "@/lib/delivery-lifecycle";
 import { DeliveryStatus } from "@prisma/client";
+import { sendCustomerDispatchNotification } from "@/lib/notifications/deliveryDispatchNotifier";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
@@ -53,6 +54,19 @@ export async function POST(
       recipientName,
       recipientPhone,
     });
+
+    // If advanced to transit/dispatched status, trigger customer notification
+    const dispatchedStatuses = ["IN_TRANSIT", "INPROGRESS", "PICKED_UP", "OUT_FOR_DELIVERY", "DRIVER_ASSIGNED", "ASSIGNED"];
+    if (dispatchedStatuses.includes(String(status).toUpperCase())) {
+      try {
+        sendCustomerDispatchNotification({
+          deliveryId,
+          trackingNumber: updated?.trackingNumber || "",
+        }).catch((notifErr) => console.warn("[STATUS_DISPATCH_NOTIF_ASYNC_WARN]", notifErr.message));
+      } catch (e: any) {
+        console.warn("[STATUS_DISPATCH_NOTIF_WARN]", e.message);
+      }
+    }
 
     return json({
       success: true,
