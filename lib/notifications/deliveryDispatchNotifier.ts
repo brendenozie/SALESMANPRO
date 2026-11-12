@@ -54,7 +54,7 @@ export async function sendCustomerDispatchNotification(payload: DeliveryNotifica
         const delivery = await prisma.delivery.findUnique({
           where: { id: deliveryId },
           include: {
-            Company: { select: { name: true, contactPhone: true } },
+            company: { select: { name: true, contactPhone: true } },
             proofs: { where: { otpCode: { not: null } }, select: { otpCode: true }, take: 1 },
             rider: { select: { name: true, phone: true } },
             vehicle: { select: { registration: true, model: true } },
@@ -63,7 +63,7 @@ export async function sendCustomerDispatchNotification(payload: DeliveryNotifica
         if (delivery) {
           customerPhone = customerPhone || delivery.customerContact;
           customerName = customerName || delivery.customerName;
-          storeName = storeName || delivery.Company?.name || "Merchant Store";
+          storeName = storeName || delivery.company?.name || "Merchant Store";
           dropoffAddress = dropoffAddress || delivery.deliveryAddress || delivery.destination;
           if (!handoverOtp && delivery.proofs?.[0]?.otpCode) {
             handoverOtp = delivery.proofs[0].otpCode;

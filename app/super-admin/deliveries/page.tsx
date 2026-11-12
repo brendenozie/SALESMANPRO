@@ -128,7 +128,12 @@ export default function SuperAdminDeliveriesPage() {
       const disJson = await disRes.json();
       const cfgJson = await cfgRes.json();
 
-      if (metJson.success) setMetrics(metJson.data);
+      if (metJson.success && metJson.metrics) {
+        setMetrics({
+          ...metJson.metrics,
+          recentDeliveries: metJson.recentRequests || [],
+        });
+      }
       if (ridJson.success) setRiders(ridJson.data || []);
       if (disJson.success) setDisputes(disJson.data || []);
       if (cfgJson.success && cfgJson.data) {
@@ -581,10 +586,15 @@ export default function SuperAdminDeliveriesPage() {
                       </td>
 
                       <td className="px-5 py-4">
-                        {del.assignment?.rider ? (
+                        {del.assignment?.riderProfile ? (
                           <div>
-                            <p className="font-bold text-white">{del.assignment.rider.fullName}</p>
-                            <p className="text-slate-400">{del.assignment.rider.phone}</p>
+                            <p className="font-bold text-white">{del.assignment.riderProfile.fullName}</p>
+                            <p className="text-slate-400">{del.assignment.riderProfile.phone}</p>
+                            {del.assignment.riderProfile.vehicles?.[0] && (
+                              <p className="text-[10px] text-slate-500 font-mono">
+                                {del.assignment.riderProfile.vehicles[0].plateNumber}
+                              </p>
+                            )}
                           </div>
                         ) : (
                           <span className="text-amber-400 italic">Searching...</span>
@@ -592,7 +602,7 @@ export default function SuperAdminDeliveriesPage() {
                       </td>
 
                       <td className="px-5 py-4 font-black text-emerald-400">
-                        KES {del.offeredFee?.toLocaleString()}
+                        KES {(del.finalAgreedFee || del.offeredRiderFee || 0).toLocaleString()}
                       </td>
 
                       <td className="px-5 py-4 text-slate-500">

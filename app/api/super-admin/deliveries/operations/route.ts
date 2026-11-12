@@ -49,12 +49,23 @@ export async function GET() {
       prisma.riderProfile.count({ where: { verificationStatus: "APPROVED" } }),
       prisma.riderProfile.count({ where: { verificationStatus: { in: ["SUBMITTED", "UNDER_REVIEW"] } } }),
       prisma.deliveryRequest.findMany({
-        take: 20,
+        take: 30,
         orderBy: { createdAt: "desc" },
         include: {
-          company: { select: { name: true } },
+          company: { select: { name: true, contactPhone: true } },
           assignment: {
-            include: { riderProfile: { select: { fullName: true, phone: true } } },
+            include: {
+              riderProfile: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  phone: true,
+                  currentLat: true,
+                  currentLng: true,
+                  vehicles: { take: 1, select: { make: true, model: true, plateNumber: true } },
+                },
+              },
+            },
           },
         },
       }),

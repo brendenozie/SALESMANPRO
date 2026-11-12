@@ -25,7 +25,7 @@ export async function POST(
     const delivery = await prisma.delivery.findUnique({
       where: { id: deliveryId },
       include: {
-        Company: { select: { name: true, contactPhone: true } },
+        company: { select: { name: true, contactPhone: true } },
         proofs: { where: { otpCode: { not: null } }, select: { otpCode: true }, take: 1 },
         rider: { select: { name: true, phone: true } },
         vehicle: { select: { registration: true, model: true } },
@@ -41,7 +41,7 @@ export async function POST(
       trackingNumber: delivery.trackingNumber,
       customerPhone: delivery.customerContact,
       customerName: delivery.customerName,
-      storeName: delivery.Company?.name,
+      storeName: delivery.company?.name,
       riderName: delivery.rider?.name,
       riderPhone: delivery.rider?.phone,
       riderVehicle: delivery.vehicle ? `${delivery.vehicle.model || ""} (${delivery.vehicle.registration || ""})`.trim() : undefined,
