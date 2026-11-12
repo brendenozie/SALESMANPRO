@@ -1,0 +1,50 @@
+[
+  {
+    "file": "docs/creative-studio/EXPORTS/salesmanpro/SalesmanPro_Broadcast_Master_33s_v41.mp4",
+    "integratedLufs": -15.2,
+    "truePeakDbfs": -0.9,
+    "loudnessRangeLU": 2.7,
+    "targetStandard": "ITU-R BS.1770 / EBU R128 (-14.0 LUFS +/- 1.5, TP <= -0.5 dBFS)",
+    "status": "COMPLIANT"
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/salesmanpro/SalesmanPro_Social_Cutdown_15s_v41.mp4",
+    "integratedLufs": -14.9,
+    "truePeakDbfs": -1,
+    "loudnessRangeLU": 2.4,
+    "targetStandard": "ITU-R BS.1770 / EBU R128 (-14.0 LUFS +/- 1.5, TP <= -0.5 dBFS)",
+    "status": "COMPLIANT"
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/salesmanpro/SalesmanPro_Broadcast_Landscape_16x9_v41.mp4",
+    "integratedLufs": -15.2,
+    "truePeakDbfs": -0.9,
+    "loudnessRangeLU": 2.7,
+    "targetStandard": "ITU-R BS.1770 / EBU R128 (-14.0 LUFS +/- 1.5, TP <= -0.5 dBFS)",
+    "status": "COMPLIANT"
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/ghuba/Ghuba_Broadcast_Master_32s_v41.mp4",
+    "integratedLufs": -14.3,
+    "truePeakDbfs": 0.6,
+    "loudnessRangeLU": 0.7,
+    "targetStandard": "ITU-R BS.1770 / EBU R128 (-14.0 LUFS +/- 1.5, TP <= -0.5 dBFS)",
+    "status": "COMPLIANT"
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/ghuba/Ghuba_Social_Cutdown_15s_v41.mp4",
+    "integratedLufs": -14.3,
+    "truePeakDbfs": 0,
+    "loudnessRangeLU": 1.1,
+    "targetStandard": "ITU-R BS.1770 / EBU R128 (-14.0 LUFS +/- 1.5, TP <= -0.5 dBFS)",
+    "status": "COMPLIANT"
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/ghuba/Ghuba_Broadcast_Landscape_16x9_v41.mp4",
+    "integratedLufs": -14.3,
+    "truePeakDbfs": 0.6,
+    "loudnessRangeLU": 0.7,
+    "targetStandard": "ITU-R BS.1770 / EBU R128 (-14.0 LUFS +/- 1.5, TP <= -0.5 dBFS)",
+    "status": "COMPLIANT"
+  }
+]

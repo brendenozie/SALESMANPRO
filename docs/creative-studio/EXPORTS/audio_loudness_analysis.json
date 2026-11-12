@@ -1,0 +1,44 @@
+[
+  {
+    "file": "docs/creative-studio/EXPORTS/salesmanpro/SalesmanPro_Broadcast_Master_33s.mp4",
+    "integrated_lufs": -21.1,
+    "true_peak_dbfs": -1.1,
+    "loudness_range_lu": 2.6,
+    "compliance": "FAIL"
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/salesmanpro/SalesmanPro_Social_Cutdown_15s.mp4",
+    "integrated_lufs": -24,
+    "true_peak_dbfs": -7.6,
+    "loudness_range_lu": 2.5,
+    "compliance": "FAIL"
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/salesmanpro/SalesmanPro_Broadcast_Landscape_16x9.mp4",
+    "integrated_lufs": -21.1,
+    "true_peak_dbfs": -1.1,
+    "loudness_range_lu": 2.6,
+    "compliance": "FAIL"
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/ghuba/Ghuba_Broadcast_Master_32s.mp4",
+    "integrated_lufs": -26,
+    "true_peak_dbfs": -8.6,
+    "loudness_range_lu": 0.2,
+    "compliance": "FAIL"
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/ghuba/Ghuba_Social_Cutdown_15s.mp4",
+    "integrated_lufs": -26.2,
+    "true_peak_dbfs": -9.4,
+    "loudness_range_lu": 1.2,
+    "compliance": "FAIL"
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/ghuba/Ghuba_Broadcast_Landscape_16x9.mp4",
+    "integrated_lufs": -26,
+    "true_peak_dbfs": -8.6,
+    "loudness_range_lu": 0.2,
+    "compliance": "FAIL"
+  }
+]

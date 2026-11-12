@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <defs>
+    <radialGradient id="grad_ghuba_scene1_hook_card" cx="50%" cy="30%" r="80%">
+      <stop offset="0%" stop-color="#78350f"/>
+      <stop offset="60%" stop-color="#1c1917"/>
+      <stop offset="100%" stop-color="#0c0a09"/>
+    </radialGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%">
+      <feDropShadow dx="0" dy="20" stdDeviation="25" flood-color="#000000" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+
+  <rect width="1080" height="1920" fill="url(#grad_ghuba_scene1_hook_card)"/>
+
+  <!-- Badge -->
+  <g transform="translate(540, 240)">
+    <rect x="-240" y="-36" width="480" height="72" rx="36" fill="#78350f" fill-opacity="0.5" stroke="#fbbf24" stroke-width="3"/>
+    <text x="0" y="12" fill="#fbbf24" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="900" text-anchor="middle" letter-spacing="3">SELLER FRUSTRATION</text>
+  </g>
+
+  <!-- Title -->
+  <text x="540" y="400" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="68" font-weight="900" text-anchor="middle" letter-spacing="-1">TIRED OF ENDLESS DMs?</text>
+
+  <!-- Subtitle -->
+  <text x="540" y="480" fill="#d6d3d1" font-family="Arial, Helvetica, sans-serif" font-size="32" font-weight="600" text-anchor="middle">Answering 50 repetitive "Price?" messages with zero sales?</text>
+
+  <!-- Main Showcase Box -->
+  <g transform="translate(100, 580)" filter="url(#shadow)">
+    <rect width="880" height="740" rx="40" fill="#1c1917" fill-opacity="0.9" stroke="#f59e0b" stroke-width="3"/>
+    
+    <text x="60" y="90" fill="#f59e0b" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="900" letter-spacing="1">MANUAL DM CHAOS:</text>
+    
+    <g transform="translate(60, 160)">
+      <rect width="760" height="100" rx="20" fill="#292524" stroke="#44403c" stroke-width="2"/>
+      <text x="40" y="62" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700">Buyer 1: "Hi, how much for the boots?"</text>
+    </g>
+
+    <g transform="translate(60, 290)">
+      <rect width="760" height="100" rx="20" fill="#292524" stroke="#44403c" stroke-width="2"/>
+      <text x="40" y="62" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700">Buyer 2: "Is this still available?"</text>
+    </g>
+
+    <g transform="translate(60, 420)">
+      <rect width="760" height="100" rx="20" fill="#292524" stroke="#44403c" stroke-width="2"/>
+      <text x="40" y="62" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700">Buyer 3: "Location please?"</text>
+    </g>
+
+    <g transform="translate(60, 560)">
+      <rect width="760" height="120" rx="24" fill="#f59e0b" fill-opacity="0.2" stroke="#f59e0b" stroke-width="3"/>
+      <text x="380" y="74" fill="#f59e0b" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="900" text-anchor="middle">42 Unread Messages & Zero Orders Placed!</text>
+    </g>
+  </g>
+
+  <!-- Footer Banner -->
+  <g transform="translate(540, 1420)">
+    <rect x="-380" y="-45" width="760" height="90" rx="30" fill="#f59e0b"/>
+    <text x="0" y="14" fill="#0c0a09" font-family="Arial, Helvetica, sans-serif" font-size="34" font-weight="900" text-anchor="middle" letter-spacing="2">THERE IS A FASTER WAY TO SELL</text>
+  </g>
+</svg>

@@ -1,0 +1,177 @@
+[
+  {
+    "file": "docs/creative-studio/EXPORTS/salesmanpro/SalesmanPro_Broadcast_Master_33s.mp4",
+    "size_bytes": 1704102,
+    "size_mb": "1.63",
+    "sha256": "eff5ade381f6fda629079fbf22549e1e405a2c46ba030a71424650e395a09ad3",
+    "format": {
+      "duration_s": "34.83",
+      "overall_bitrate_kbps": 391
+    },
+    "video": {
+      "codec": "h264",
+      "profile": "High",
+      "width": 1080,
+      "height": 1920,
+      "dar": "9:16",
+      "fps": "30/1",
+      "pix_fmt": "yuv420p",
+      "color_space": "bt470bg",
+      "color_primaries": "bt709",
+      "color_transfer": "iec61966-2-1",
+      "bitrate_kbps": 212,
+      "nb_frames": "1045"
+    },
+    "audio": {
+      "codec": "aac",
+      "channels": 1,
+      "channel_layout": "mono",
+      "sample_rate_hz": "48000",
+      "bitrate_kbps": 177
+    }
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/salesmanpro/SalesmanPro_Social_Cutdown_15s.mp4",
+    "size_bytes": 952539,
+    "size_mb": "0.91",
+    "sha256": "eecb1b19c2131a5e0858861b3970b1e89a9c55cca35dc5fd6a9ae4818eea1d06",
+    "format": {
+      "duration_s": "16.37",
+      "overall_bitrate_kbps": 466
+    },
+    "video": {
+      "codec": "h264",
+      "profile": "High",
+      "width": 1080,
+      "height": 1920,
+      "dar": "9:16",
+      "fps": "30/1",
+      "pix_fmt": "yuv420p",
+      "color_space": "bt470bg",
+      "bitrate_kbps": 241,
+      "nb_frames": "491"
+    },
+    "audio": {
+      "codec": "aac",
+      "channels": 2,
+      "channel_layout": "stereo",
+      "sample_rate_hz": "48000",
+      "bitrate_kbps": 235
+    }
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/salesmanpro/SalesmanPro_Broadcast_Landscape_16x9.mp4",
+    "size_bytes": 1391392,
+    "size_mb": "1.33",
+    "sha256": "d4cea8b2aea67816df873375233aff54aa7b6d7b239474caa9bc581f6e57601a",
+    "format": {
+      "duration_s": "34.83",
+      "overall_bitrate_kbps": 320
+    },
+    "video": {
+      "codec": "h264",
+      "profile": "High",
+      "width": 1920,
+      "height": 1080,
+      "dar": "3413:1920",
+      "fps": "30/1",
+      "pix_fmt": "yuv420p",
+      "color_space": "bt470bg",
+      "color_primaries": "bt709",
+      "color_transfer": "iec61966-2-1",
+      "bitrate_kbps": 141,
+      "nb_frames": "1045"
+    },
+    "audio": {
+      "codec": "aac",
+      "channels": 1,
+      "channel_layout": "mono",
+      "sample_rate_hz": "48000",
+      "bitrate_kbps": 177
+    }
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/ghuba/Ghuba_Broadcast_Master_32s.mp4",
+    "size_bytes": 1290161,
+    "size_mb": "1.23",
+    "sha256": "7a03b1dbc981da4acf3606a5e263580989b7a705361de354791872cdc7618071",
+    "format": {
+      "duration_s": "33.43",
+      "overall_bitrate_kbps": 309
+    },
+    "video": {
+      "codec": "h264",
+      "profile": "High",
+      "width": 1080,
+      "height": 1920,
+      "dar": "9:16",
+      "fps": "30/1",
+      "pix_fmt": "yuv420p",
+      "bitrate_kbps": 71,
+      "nb_frames": "1003"
+    },
+    "audio": {
+      "codec": "aac",
+      "channels": 2,
+      "channel_layout": "stereo",
+      "sample_rate_hz": "48000",
+      "bitrate_kbps": 239
+    }
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/ghuba/Ghuba_Social_Cutdown_15s.mp4",
+    "size_bytes": 592973,
+    "size_mb": "0.57",
+    "sha256": "c29068224341af4da15c513783ea800b8aa375265647b6551b12e027793432d4",
+    "format": {
+      "duration_s": "16.30",
+      "overall_bitrate_kbps": 291
+    },
+    "video": {
+      "codec": "h264",
+      "profile": "High",
+      "width": 1080,
+      "height": 1920,
+      "dar": "9:16",
+      "fps": "30/1",
+      "pix_fmt": "yuv420p",
+      "bitrate_kbps": 64,
+      "nb_frames": "489"
+    },
+    "audio": {
+      "codec": "aac",
+      "channels": 2,
+      "channel_layout": "stereo",
+      "sample_rate_hz": "48000",
+      "bitrate_kbps": 237
+    }
+  },
+  {
+    "file": "docs/creative-studio/EXPORTS/ghuba/Ghuba_Broadcast_Landscape_16x9.mp4",
+    "size_bytes": 1229276,
+    "size_mb": "1.17",
+    "sha256": "8078dd35074b8e40bbd005952a9949224696e881bc18bd1a7f74bb8b184fe83c",
+    "format": {
+      "duration_s": "33.43",
+      "overall_bitrate_kbps": 294
+    },
+    "video": {
+      "codec": "h264",
+      "profile": "High",
+      "width": 1920,
+      "height": 1080,
+      "dar": "3413:1920",
+      "fps": "30/1",
+      "pix_fmt": "yuv420p",
+      "bitrate_kbps": 56,
+      "nb_frames": "1003"
+    },
+    "audio": {
+      "codec": "aac",
+      "channels": 2,
+      "channel_layout": "stereo",
+      "sample_rate_hz": "48000",
+      "bitrate_kbps": 239
+    }
+  }
+]

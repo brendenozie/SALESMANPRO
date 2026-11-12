@@ -14,10 +14,13 @@ This skill provides verified procedures, production standards, and automation re
 
 ## 1. Core Operating Philosophy: The Hybrid Production Model
 
-To guarantee production dependability and avoid unsupported claims:
-- **Headless Automation:** Automated capture (Chromium Playwright), audio normalization (-14 LUFS), mobile-safe subtitles (`y=1460px`), and multi-format MP4 rendering are executed automatically via Node.js and the native FFmpeg 6.1.1 engine.
+To guarantee broadcast commercial excellence and avoid flat-presentation pitfalls:
+- **Permanent Golden Rule:** Automation should accelerate professional creativity, not replace it with repetitive templates.
+- **The "Text-Card Trap" Ban:** Never build commercials around sequences of solid color boxes with written text. Full-screen typography cards as the primary storytelling device are strictly prohibited.
+- **Visual Storytelling & Proof of Concept:** Every commercial must follow the "Show, Don't Tell" mandate with human empathy, relatable environments, and authentic product screen recordings. Before full production, an authentic 5–8 second Proof-of-Concept (PoC) must be produced and approved.
+- **Headless Automation:** Automated capture (Chromium Playwright), audio normalization (-14 LUFS), mobile-safe typography (`y=200px` to `1580px`), and multi-format MP4 rendering are executed via Node.js and the native FFmpeg engine.
 - **Adobe Creative Suite Validation:** Premiere Pro (`.prproj`), Photoshop (`.psd`), and Illustrator (`.svg`/`.ai`) project assets are synthesized programmatically to industry standards and verified for desktop finishing by creative editors.
-- **Dual-Gated Governance:** Creative craftsmanship (Gate 1) is evaluated independently from commercial publishing authorization (Gate 2).
+- **Dual-Gated Governance:** Creative craftsmanship (Gate 1) is evaluated independently from commercial publishing authorization (Gate 2). Gate 2 remains locked by default until stakeholder sign-off.
 
 ---
 
