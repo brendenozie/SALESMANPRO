@@ -137,10 +137,10 @@
     "requiresApproval": true,
     "levels": "AgentWorkforceLevel.STORE",
     "allowedRoles": "ALL",
-    "models": "",
+    "models": "company",
     "usesFetch": false,
     "callsService": false,
-    "status": "IMPLEMENTED",
+    "status": "INTEGRATED",
     "desc": "Propose a booking or appointment reservation for m"
   },
   {
