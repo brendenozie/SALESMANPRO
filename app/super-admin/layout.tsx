@@ -24,6 +24,7 @@ import {
   ArrowLeftIcon,
   CloudIcon,
   ChatBubbleLeftRightIcon,
+  FilmIcon,
 } from "@heroicons/react/24/outline";
 import { evaluateGlobalStorageRole } from "@/lib/auth/cloudStorageAuth";
 import prisma from "@/server/db/prismadb";
@@ -48,6 +49,7 @@ const navigation = [
   { name: "AI Workforce", href: "/super-admin/ai-workforce", icon: CpuChipIcon },
   { name: "AI Studio & Models", href: "/super-admin/ai", icon: CpuChipIcon },
   { name: "eTIMS Compliance", href: "/super-admin/etims", icon: DocumentCheckIcon },
+  { name: "Creative Studio & Marketing", href: "/super-admin/creative-studio", icon: FilmIcon },
   { name: "Ads Network", href: "/super-admin/ads", icon: MegaphoneIcon },
   { name: "SEO Operations", href: "/super-admin/seo", icon: GlobeAltIcon },
   { name: "Email Relay", href: "/super-admin/email", icon: EnvelopeIcon },
