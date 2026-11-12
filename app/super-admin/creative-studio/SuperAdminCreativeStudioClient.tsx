@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   FilmIcon,
   SparklesIcon,
@@ -9,23 +9,21 @@ import {
   PlayIcon,
   ArrowDownTrayIcon,
   BookOpenIcon,
-  EyeIcon,
-  AdjustmentsHorizontalIcon,
   TrophyIcon,
   TvIcon,
-  DevicePhoneMobileIcon,
   DocumentTextIcon,
-  ShareIcon,
-  SpeakerWaveIcon,
-  BoltIcon,
+  ShieldCheckIcon,
+  MegaphoneIcon,
+  ArrowPathIcon,
 } from "@heroicons/react/24/outline";
 
-interface CampaignItem {
+export interface CampaignItem {
   id: string;
   code: string;
   title: string;
   product: "SalesmanPro" | "Ghuba" | "Tulivu Apps";
-  status: "Approved for Broadcast" | "Under Review" | "Revisions Requested";
+  creativeApprovalStatus: "Approved by Creative Director" | "Under Review" | "Revisions Requested";
+  publishingStatus: "Not Authorized" | "Authorized for Syndication" | "Live / Syndicated";
   format: "9:16 Vertical Reel" | "16:9 Landscape 4K" | "Multi-Format";
   duration: string;
   score: number;
@@ -36,121 +34,26 @@ interface CampaignItem {
   videoSrc: string;
   thumbnailSrc?: string;
   scores: {
-    hook: number; // /15
-    story: number; // /15
-    visual: number; // /15
-    motion: number; // /15
-    audio: number; // /10
-    demo: number; // /10
-    brand: number; // /5
-    clarity: number; // /5
-    cta: number; // /5
-    platform: number; // /5
+    hook: number;
+    story: number;
+    visual: number;
+    motion: number;
+    audio: number;
+    demo: number;
+    brand: number;
+    clarity: number;
+    cta: number;
+    platform: number;
   };
   scriptExcerpt: string;
   storyboardSummary: string;
+  revisionHistory?: Array<{ date: string; author: string; note: string }>;
 }
-
-const INITIAL_CAMPAIGNS: CampaignItem[] = [
-  {
-    id: "sp-hero-01",
-    code: "CAM-SP-001",
-    title: "Your Business. One Powerful Platform.",
-    product: "SalesmanPro",
-    status: "Approved for Broadcast",
-    format: "9:16 Vertical Reel",
-    duration: "33.4s",
-    score: 95,
-    benchmarkTarget: "Square for Retail & Replit Launch",
-    headline: "Your business deserves more than just a way to sell. It deserves a complete system to grow.",
-    hookLine: "Still writing customer sales in paper books or losing hours to manual receipts?",
-    ctaLine: "Your business deserves better. Create your store today at salesmanpro.store.",
-    videoSrc: "/api/media/preview/salesmanpro-hero-master.mp4",
-    scores: {
-      hook: 14.5,
-      story: 14.0,
-      visual: 14.5,
-      motion: 14.0,
-      audio: 9.5,
-      demo: 10.0,
-      brand: 5.0,
-      clarity: 4.5,
-      cta: 4.5,
-      platform: 4.5,
-    },
-    scriptExcerpt:
-      "Still writing customer sales in paper books or losing hours to manual receipts? Miscalculated totals and lost receipts cost your store real money. Watch what happens with SalesmanPro: 1-tap cart additions, instant stock sync, and multi-tender M-Pesa checkout. Zero guesswork. Total clarity.",
-    storyboardSummary:
-      "Scene 1: Chaotic paper receipts on wooden desk (Hook) -> Scene 2: Red alert on math error -> Scene 3: Clean 10-inch counter tablet boots StorePOS -> Scene 4: 1-Tap item selection with optic scanner beep -> Scene 5: Multi-tender M-Pesa modal with register chime -> Scene 6: Daily profit card (+34%) -> Scene 7: Outro with glowing 14-day free trial CTA.",
-  },
-  {
-    id: "gh-flagship-01",
-    code: "CAM-GH-001",
-    title: "Discover More. Sell More. Connect Through Ghuba.",
-    product: "Ghuba",
-    status: "Approved for Broadcast",
-    format: "9:16 Vertical Reel",
-    duration: "32.0s",
-    score: 94,
-    benchmarkTarget: "Etsy 'Keep Commerce Human' & eBay 'Another Chance'",
-    headline: "Discover more. Sell more. Connect through Ghuba.",
-    hookLine: "Looking for your next great find, your dream apartment, or customers for what you sell?",
-    ctaLine: "Whatever you need, whoever you want to reach—connect today on ghuba.shop.",
-    videoSrc: "/api/media/preview/ghuba-marketplace-master.mp4",
-    scores: {
-      hook: 14.0,
-      story: 14.5,
-      visual: 14.0,
-      motion: 14.0,
-      audio: 9.5,
-      demo: 9.5,
-      brand: 5.0,
-      clarity: 4.5,
-      cta: 4.5,
-      platform: 4.5,
-    },
-    scriptExcerpt:
-      "Looking for your next great find, your dream apartment, or customers for what you sell? Stop searching in circles. Discover Ghuba—the marketplace built to connect buyers, sellers, and services across Africa. Swipe through property, vehicles, fashion, and electronics. Sell in 60 seconds with WhatsApp direct chat.",
-    storyboardSummary:
-      "Scene 1: Whip-pan triple hook (Shopper, Tailor, Sunset Balcony) -> Scene 2: Split screen chaos of 20 WhatsApp groups vs quiet shop -> Scene 3: Ghuba discovery feed illuminates -> Scene 4: Vertical feed swipe (Kilimani flat, Toyota Premio, Leather bag, Electrician) -> Scene 5: Local vendor snaps photo & lists in 60s -> Scene 6: Boda delivery handover with happy smile -> Scene 7: Sunrise brand outro with ghuba.shop CTA.",
-  },
-  {
-    id: "ta-corporate-01",
-    code: "CAM-TA-001",
-    title: "Engineering Purposeful Digital Ecosystems",
-    product: "Tulivu Apps",
-    status: "Under Review",
-    format: "16:9 Landscape 4K",
-    duration: "30.0s",
-    score: 92,
-    benchmarkTarget: "Linear 2024 Launch & Apple Keynote",
-    headline: "Engineering purposeful digital ecosystems that empower African commerce and enterprise.",
-    hookLine: "In a world of rapid digital change, real growth demands software built for reality.",
-    ctaLine: "Discover what purposeful engineering can do. Welcome to Tulivu Apps.",
-    videoSrc: "/api/media/preview/tulivu-apps-showcase.mp4",
-    scores: {
-      hook: 13.5,
-      story: 14.0,
-      visual: 14.5,
-      motion: 14.0,
-      audio: 9.0,
-      demo: 9.0,
-      brand: 5.0,
-      clarity: 4.5,
-      cta: 4.5,
-      platform: 4.0,
-    },
-    scriptExcerpt:
-      "In a world of rapid digital change, real growth demands software built for reality. At Tulivu Apps, we engineer the digital ecosystems powering modern enterprise across Africa—from SalesmanPro's unified business operations to Ghuba's vibrant community discovery marketplace. Offline-resilient. Scalable. Beautifully engineered.",
-    storyboardSummary:
-      "Scene 1: Orbital orbital flight above illuminated African digital network nodes -> Scene 2: Isometric split of SalesmanPro POS and Ghuba feed -> Scene 3: Real-world impact montage (Cashier, Farmer, Courier) -> Scene 4: Sleek 3D architectural wireframe converging into glass core -> Scene 5: Monolithic obsidian brand crest with platinum glow.",
-  },
-];
 
 const LEADERBOARD_ENTRIES = [
   { discipline: "SaaS Storytelling", gold: "Replit (Parallel Agents)", silver: "Shopify (Make You a Business)", bronze: "Slack", standard: "High-tension contrast between manual chaos and instant digital power" },
-  { discipline: "Software Demonstration", gold: "Square for Retail POS", silver: "Airtable Dynamic Grid", bronze: "Loom", standard: "Tactile haptics, barcode optic beeps, and zero tutorial lag" },
-  { discipline: "Marketplace Storytelling", gold: "Etsy (Keep Commerce Human)", silver: "eBay (Another Chance)", bronze: "Jumia Kenya", standard: "Authentic human creators, emotional fulfillment, local trust" },
+  { discipline: "Software Demonstration", gold: "Square for Retail POS (Vidico)", silver: "Airtable Dynamic Grid", bronze: "Loom", standard: "Tactile haptics, barcode optic beeps, and zero tutorial lag" },
+  { discipline: "Marketplace Storytelling", gold: "Etsy (Difference Makes Us / Keep Commerce Human)", silver: "eBay (Another Chance)", bronze: "Jumia Kenya", standard: "Authentic human creators, emotional fulfillment, local trust" },
   { discipline: "Product Discovery Feeds", gold: "Amazon Sponsored Video", silver: "TikTok Shop Feed", bronze: "OLX Classic", standard: "100% mute-first clarity, 3-second hook, rapid swipe momentum" },
   { discipline: "Kinetic Motion & Text", gold: "Zelios SaaS Agency", silver: "Opzami Launch Films", bronze: "Markingo 2D", standard: "Typography slamming on musical downbeats, 2.5D floating UI cards" },
   { discipline: "Audio Engineering & SFX", gold: "Square for Retail", silver: "ElevenLabs MCP Launch", bronze: "Notion", standard: "48kHz neural voiceover, Foley button pops, sidechain ducking (-14dB)" },
@@ -159,23 +62,110 @@ const LEADERBOARD_ENTRIES = [
 export default function SuperAdminCreativeStudioClient({ currentUser }: { currentUser: any }) {
   const [activeTab, setActiveTab] = useState<"campaigns" | "scripts" | "benchmarks" | "sop">("campaigns");
   const [selectedProduct, setSelectedProduct] = useState<"All" | "SalesmanPro" | "Ghuba" | "Tulivu Apps">("All");
-  const [campaigns, setCampaigns] = useState<CampaignItem[]>(INITIAL_CAMPAIGNS);
-  const [selectedCampaign, setSelectedCampaign] = useState<CampaignItem>(INITIAL_CAMPAIGNS[0]);
+  const [campaigns, setCampaigns] = useState<CampaignItem[]>([]);
+  const [selectedCampaign, setSelectedCampaign] = useState<CampaignItem | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
+  const [revisionInput, setRevisionInput] = useState("");
+  const [showRevisionModal, setShowRevisionModal] = useState(false);
+
+  const fetchCampaigns = async () => {
+    try {
+      setLoading(true);
+      const res = await fetch("/api/super-admin/creative-studio");
+      if (res.ok) {
+        const data = await res.json();
+        setCampaigns(data);
+        if (data.length > 0) {
+          setSelectedCampaign((prev) => (prev ? data.find((c: any) => c.id === prev.id) || data[0] : data[0]));
+        }
+      }
+    } catch (err) {
+      console.error("Failed to load campaigns", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchCampaigns();
+  }, []);
 
   const filteredCampaigns = campaigns.filter(
     (c) => selectedProduct === "All" || c.product === selectedProduct
   );
 
-  const handleStatusChange = (id: string, newStatus: CampaignItem["status"]) => {
-    setCampaigns((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: newStatus } : c))
-    );
-    if (selectedCampaign.id === id) {
-      setSelectedCampaign((prev) => ({ ...prev, status: newStatus }));
+  const updateCampaignOnServer = async (payload: {
+    campaignId: string;
+    creativeApprovalStatus?: CampaignItem["creativeApprovalStatus"];
+    publishingStatus?: CampaignItem["publishingStatus"];
+    revisionNote?: string;
+  }) => {
+    try {
+      setUpdating(true);
+      const res = await fetch("/api/super-admin/creative-studio", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...payload,
+          author: currentUser?.name || currentUser?.email || "Super Admin",
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || "Update failed");
+      }
+
+      setCampaigns((prev) =>
+        prev.map((c) => (c.id === data.campaign.id ? data.campaign : c))
+      );
+      setSelectedCampaign(data.campaign);
+      setActionNotice("Campaign status successfully updated and persisted!");
+      setTimeout(() => setActionNotice(null), 4000);
+    } catch (err: any) {
+      alert(`Error: ${err.message}`);
+    } finally {
+      setUpdating(false);
     }
-    setActionNotice(`Campaign status updated to: ${newStatus}`);
-    setTimeout(() => setActionNotice(null), 4000);
+  };
+
+  const handleCreativeStatusToggle = (camp: CampaignItem) => {
+    const nextStatus =
+      camp.creativeApprovalStatus === "Approved by Creative Director"
+        ? "Revisions Requested"
+        : "Approved by Creative Director";
+    updateCampaignOnServer({
+      campaignId: camp.id,
+      creativeApprovalStatus: nextStatus,
+    });
+  };
+
+  const handlePublishingToggle = (camp: CampaignItem) => {
+    if (camp.creativeApprovalStatus !== "Approved by Creative Director") {
+      alert("Validation Gate: You cannot authorize publishing until Creative Approval has been signed off.");
+      return;
+    }
+    const nextStatus =
+      camp.publishingStatus === "Authorized for Syndication"
+        ? "Not Authorized"
+        : "Authorized for Syndication";
+    updateCampaignOnServer({
+      campaignId: camp.id,
+      publishingStatus: nextStatus,
+    });
+  };
+
+  const handleAddRevisionNote = () => {
+    if (!revisionInput.trim() || !selectedCampaign) return;
+    updateCampaignOnServer({
+      campaignId: selectedCampaign.id,
+      creativeApprovalStatus: "Revisions Requested",
+      revisionNote: revisionInput.trim(),
+    });
+    setRevisionInput("");
+    setShowRevisionModal(false);
   };
 
   return (
@@ -244,21 +234,32 @@ export default function SuperAdminCreativeStudioClient({ currentUser }: { curren
           ))}
         </div>
 
-        {/* Product Filter Tabs */}
-        <div className="flex items-center gap-1.5 p-1 bg-slate-200/80 dark:bg-slate-900/80 rounded-2xl border border-slate-300 dark:border-slate-800 self-start sm:self-auto">
-          {(["All", "SalesmanPro", "Ghuba", "Tulivu Apps"] as const).map((prod) => (
-            <button
-              key={prod}
-              onClick={() => setSelectedProduct(prod)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                selectedProduct === prod
-                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              {prod}
-            </button>
-          ))}
+        {/* Product Filter Tabs & Refresh */}
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 p-1 bg-slate-200/80 dark:bg-slate-900/80 rounded-2xl border border-slate-300 dark:border-slate-800">
+            {(["All", "SalesmanPro", "Ghuba", "Tulivu Apps"] as const).map((prod) => (
+              <button
+                key={prod}
+                onClick={() => setSelectedProduct(prod)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
+                  selectedProduct === prod
+                    ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs"
+                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                }`}
+              >
+                {prod}
+              </button>
+            ))}
+          </div>
+
+          <button
+            onClick={fetchCampaigns}
+            disabled={loading}
+            className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+            title="Reload from disk"
+          >
+            <ArrowPathIcon className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </button>
         </div>
       </div>
 
@@ -277,7 +278,7 @@ export default function SuperAdminCreativeStudioClient({ currentUser }: { curren
                   key={camp.id}
                   onClick={() => setSelectedCampaign(camp)}
                   className={`p-5 rounded-2xl border transition-all cursor-pointer text-left relative ${
-                    selectedCampaign.id === camp.id
+                    selectedCampaign?.id === camp.id
                       ? "bg-white dark:bg-slate-900 border-indigo-500 ring-2 ring-indigo-500/20 shadow-xl"
                       : "bg-white dark:bg-slate-900/60 border-slate-200 dark:border-slate-800/80 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-md"
                   }`}
@@ -297,13 +298,13 @@ export default function SuperAdminCreativeStudioClient({ currentUser }: { curren
 
                     <span
                       className={`text-[10px] font-black uppercase px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
-                        camp.status === "Approved for Broadcast"
+                        camp.creativeApprovalStatus === "Approved by Creative Director"
                           ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                           : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20"
                       }`}
                     >
                       <CheckCircleIcon className="w-3 h-3" />
-                      {camp.status}
+                      {camp.creativeApprovalStatus}
                     </span>
                   </div>
 
@@ -328,180 +329,206 @@ export default function SuperAdminCreativeStudioClient({ currentUser }: { curren
             </div>
           </div>
 
-          {/* Right Column: Detailed Video Review & Approval Console */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
-                <div>
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
-                      {selectedCampaign.code}
-                    </span>
-                    <span className="text-slate-400">•</span>
-                    <span className="text-xs font-bold text-slate-500">
-                      Benchmark: {selectedCampaign.benchmarkTarget}
-                    </span>
-                  </div>
-                  <h2 className="text-xl font-black text-slate-900 dark:text-white">
-                    {selectedCampaign.title}
-                  </h2>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {selectedCampaign.status !== "Approved for Broadcast" && (
-                    <button
-                      onClick={() => handleStatusChange(selectedCampaign.id, "Approved for Broadcast")}
-                      className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black flex items-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all"
-                    >
-                      <CheckCircleIcon className="w-4 h-4" />
-                      Approve for Broadcast
-                    </button>
-                  )}
-                  {selectedCampaign.status === "Approved for Broadcast" && (
-                    <button
-                      onClick={() => handleStatusChange(selectedCampaign.id, "Revisions Requested")}
-                      className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold transition-all"
-                    >
-                      Request Revisions
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Video Reel Mock / Preview Player Frame */}
-              <div className="mt-6 space-y-4">
-                <div className="relative aspect-[9/16] sm:aspect-video max-h-[460px] mx-auto bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl flex flex-col items-center justify-center p-6 text-center group">
-                  <div className="absolute inset-0 bg-radial from-indigo-900/30 via-slate-950 to-slate-950 pointer-events-none" />
-
-                  {/* Safe Zone Boundary Overlay Indicator */}
-                  <div className="absolute inset-x-8 top-12 bottom-20 border border-dashed border-indigo-500/20 rounded-xl pointer-events-none flex flex-col justify-between p-2">
-                    <span className="text-[9px] uppercase font-mono text-indigo-400/40">Top Safe Area (240px Margin)</span>
-                    <span className="text-[9px] uppercase font-mono text-indigo-400/40 self-center bg-black/60 px-2 py-0.5 rounded">
-                      Mobile Safe Area: y=320px to y=1480px
-                    </span>
-                    <span className="text-[9px] uppercase font-mono text-indigo-400/40">Bottom Caption Bound (y=1480px)</span>
-                  </div>
-
-                  <div className="relative z-10 space-y-4 max-w-md">
-                    <div className="w-16 h-16 rounded-full bg-indigo-600/90 text-white flex items-center justify-center mx-auto shadow-xl shadow-indigo-600/30 group-hover:scale-110 transition-transform cursor-pointer">
-                      <PlayIcon className="w-8 h-8 ml-1" />
-                    </div>
-                    <div>
-                      <h4 className="text-base font-black text-white">{selectedCampaign.title}</h4>
-                      <p className="text-xs text-indigo-300 font-bold mt-1">
-                        Native 1080×1920 • 30fps CFR • 15 Mbps H.264 Master
-                      </p>
-                      <p className="text-[11px] text-slate-400 mt-2 max-w-sm mx-auto italic">
-                        "{selectedCampaign.hookLine}"
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Video Specifications & Audio Attributes */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Duration</span>
-                    <span className="text-xs font-black text-slate-800 dark:text-slate-200">{selectedCampaign.duration}</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Audio Engine</span>
-                    <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">48kHz Neural Stereo</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Music Ducking</span>
-                    <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">-14 dB Auto-Sidechain</span>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 block">Bitrate Profile</span>
-                    <span className="text-xs font-black text-slate-800 dark:text-slate-200">18.2 Mbps CRF 18</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* 10-Dimension Scorecard Inspection */}
-              <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
-                    <TrophyIcon className="w-4 h-4 text-amber-500" />
-                    10-Dimension 100-Point Quality Audit
-                  </h3>
-                  <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
-                    Total: {selectedCampaign.score} / 100
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                  {[
-                    { label: "Hook & Attention", score: selectedCampaign.scores.hook, max: 15 },
-                    { label: "Story & Emotion", score: selectedCampaign.scores.story, max: 15 },
-                    { label: "Visual Quality", score: selectedCampaign.scores.visual, max: 15 },
-                    { label: "Editing & Motion", score: selectedCampaign.scores.motion, max: 15 },
-                    { label: "Audio & Foley SFX", score: selectedCampaign.scores.audio, max: 10 },
-                    { label: "Authentic Demo", score: selectedCampaign.scores.demo, max: 10 },
-                    { label: "Brand Alignment", score: selectedCampaign.scores.brand, max: 5 },
-                    { label: "Message Clarity", score: selectedCampaign.scores.clarity, max: 5 },
-                    { label: "Call to Action", score: selectedCampaign.scores.cta, max: 5 },
-                    { label: "Platform Safe Zones", score: selectedCampaign.scores.platform, max: 5 },
-                  ].map((dim, i) => (
-                    <div
-                      key={i}
-                      className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-left"
-                    >
-                      <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block line-clamp-1">
-                        {dim.label}
+          {/* Right Column: Detailed Video Review & Dual-Approval Console */}
+          {selectedCampaign && (
+            <div className="lg:col-span-7 space-y-6">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-200 dark:border-slate-800">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-indigo-600 dark:text-indigo-400">
+                        {selectedCampaign.code}
                       </span>
-                      <div className="flex items-baseline justify-between mt-1">
-                        <span className="text-sm font-black text-slate-900 dark:text-white">{dim.score}</span>
-                        <span className="text-[10px] text-slate-400">/ {dim.max}</span>
+                      <span className="text-slate-400">•</span>
+                      <span className="text-xs font-bold text-slate-500">
+                        Benchmark: {selectedCampaign.benchmarkTarget}
+                      </span>
+                    </div>
+                    <h2 className="text-xl font-black text-slate-900 dark:text-white">
+                      {selectedCampaign.title}
+                    </h2>
+                  </div>
+
+                  {/* Dual-Gated Approval Buttons (Architecture Rule: Separate Creative Approval from Publishing) */}
+                  <div className="flex flex-col sm:flex-row items-end sm:items-center gap-2">
+                    {/* Gate 1: Creative Direction Signoff */}
+                    <button
+                      onClick={() => handleCreativeStatusToggle(selectedCampaign)}
+                      disabled={updating}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all shadow-xs ${
+                        selectedCampaign.creativeApprovalStatus === "Approved by Creative Director"
+                          ? "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
+                          : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20"
+                      }`}
+                    >
+                      <ShieldCheckIcon className="w-4 h-4" />
+                      {selectedCampaign.creativeApprovalStatus === "Approved by Creative Director"
+                        ? "Revoke Creative Approval"
+                        : "Sign Off Creative Quality"}
+                    </button>
+
+                    {/* Gate 2: Publishing Authorization */}
+                    <button
+                      onClick={() => handlePublishingToggle(selectedCampaign)}
+                      disabled={updating}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 transition-all shadow-xs ${
+                        selectedCampaign.publishingStatus === "Authorized for Syndication"
+                          ? "bg-purple-600 hover:bg-purple-700 text-white shadow-purple-600/20"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200"
+                      }`}
+                    >
+                      <MegaphoneIcon className="w-4 h-4" />
+                      {selectedCampaign.publishingStatus === "Authorized for Syndication"
+                        ? "Revoke Syndication Authorization"
+                        : "Authorize for Ad Syndication"}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Status Badges */}
+                <div className="grid grid-cols-2 gap-3 mt-4">
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Gate 1: Creative Review</span>
+                      <span className="text-xs font-black text-slate-900 dark:text-white">{selectedCampaign.creativeApprovalStatus}</span>
+                    </div>
+                    <button
+                      onClick={() => setShowRevisionModal(true)}
+                      className="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                    >
+                      + Request Revision
+                    </button>
+                  </div>
+
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Gate 2: Ad Publishing</span>
+                      <span className="text-xs font-black text-slate-900 dark:text-white">{selectedCampaign.publishingStatus}</span>
+                    </div>
+                    <span className="text-[10px] font-mono text-slate-400">Strictly Enforced</span>
+                  </div>
+                </div>
+
+                {/* Video Reel Mock / Preview Player Frame */}
+                <div className="mt-6 space-y-4">
+                  <div className="relative aspect-[9/16] sm:aspect-video max-h-[460px] mx-auto bg-slate-950 rounded-2xl overflow-hidden border border-slate-800 shadow-2xl flex flex-col items-center justify-center p-6 text-center group">
+                    <div className="absolute inset-0 bg-radial from-indigo-900/30 via-slate-950 to-slate-950 pointer-events-none" />
+
+                    {/* Safe Zone Boundary Overlay Indicator */}
+                    <div className="absolute inset-x-8 top-12 bottom-20 border border-dashed border-indigo-500/20 rounded-xl pointer-events-none flex flex-col justify-between p-2">
+                      <span className="text-[9px] uppercase font-mono text-indigo-400/40">Top Safe Area (240px Margin)</span>
+                      <span className="text-[9px] uppercase font-mono text-indigo-400/40 self-center bg-black/60 px-2 py-0.5 rounded">
+                        Mobile Safe Area: y=320px to y=1480px
+                      </span>
+                      <span className="text-[9px] uppercase font-mono text-indigo-400/40">Bottom Caption Bound (y=1480px)</span>
+                    </div>
+
+                    <div className="relative z-10 space-y-4 max-w-md">
+                      <div className="w-16 h-16 rounded-full bg-indigo-600/90 text-white flex items-center justify-center mx-auto shadow-xl shadow-indigo-600/30 group-hover:scale-110 transition-transform cursor-pointer">
+                        <PlayIcon className="w-8 h-8 ml-1" />
                       </div>
-                      <div className="w-full bg-slate-200 dark:bg-slate-700 h-1 rounded-full mt-1.5 overflow-hidden">
-                        <div
-                          className="bg-indigo-600 dark:bg-indigo-400 h-full rounded-full"
-                          style={{ width: `${(dim.score / dim.max) * 100}%` }}
-                        />
+                      <div>
+                        <h4 className="text-base font-black text-white">{selectedCampaign.title}</h4>
+                        <p className="text-xs text-indigo-300 font-bold mt-1">
+                          Native 1080×1920 • 30fps CFR • 15 Mbps H.264 Master
+                        </p>
+                        <p className="text-[11px] text-slate-400 mt-2 max-w-sm mx-auto italic">
+                          "{selectedCampaign.hookLine}"
+                        </p>
                       </div>
                     </div>
-                  ))}
-                </div>
-              </div>
+                  </div>
 
-              {/* Action Buttons */}
-              <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <a
-                    href={`/docs/creative-studio/CAMPAIGNS/${selectedCampaign.product.toLowerCase().replace(" ", "-")}/scripts/script-flagship-hero.md`}
-                    target="_blank"
-                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center gap-1.5 transition-all"
-                  >
-                    <DocumentTextIcon className="w-4 h-4" />
-                    Full Script File
-                  </a>
-                  <a
-                    href={`/docs/creative-studio/CAMPAIGNS/${selectedCampaign.product.toLowerCase().replace(" ", "-")}/storyboards/storyboard-flagship-hero.md`}
-                    target="_blank"
-                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold flex items-center gap-1.5 transition-all"
-                  >
-                    <FilmIcon className="w-4 h-4" />
-                    Detailed Storyboard
-                  </a>
+                  {/* Video Specifications & Audio Attributes */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Duration</span>
+                      <span className="text-xs font-black text-slate-800 dark:text-slate-200">{selectedCampaign.duration}</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Audio Engine</span>
+                      <span className="text-xs font-black text-indigo-600 dark:text-indigo-400">48kHz Neural Stereo</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Music Ducking</span>
+                      <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">-14 dB Auto-Sidechain</span>
+                    </div>
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+                      <span className="text-[10px] uppercase font-bold text-slate-400 block">Bitrate Profile</span>
+                      <span className="text-xs font-black text-slate-800 dark:text-slate-200">18.2 Mbps CRF 18</span>
+                    </div>
+                  </div>
                 </div>
 
-                <div className="flex items-center gap-2">
-                  <button
-                    onClick={() => {
-                      setActionNotice("Exporting platform variants (TikTok 9:16, IG Reels, YouTube 16:9)...");
-                      setTimeout(() => setActionNotice(null), 3000);
-                    }}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all"
-                  >
-                    <ArrowDownTrayIcon className="w-4 h-4" />
-                    Download Platform Master
-                  </button>
+                {/* 10-Dimension Scorecard Inspection */}
+                <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-sm font-black text-slate-900 dark:text-white flex items-center gap-2">
+                      <TrophyIcon className="w-4 h-4 text-amber-500" />
+                      10-Dimension 100-Point Quality Audit
+                    </h3>
+                    <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
+                      Total: {selectedCampaign.score} / 100
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                    {[
+                      { label: "Hook & Attention", score: selectedCampaign.scores.hook, max: 15 },
+                      { label: "Story & Emotion", score: selectedCampaign.scores.story, max: 15 },
+                      { label: "Visual Quality", score: selectedCampaign.scores.visual, max: 15 },
+                      { label: "Editing & Motion", score: selectedCampaign.scores.motion, max: 15 },
+                      { label: "Audio & Foley SFX", score: selectedCampaign.scores.audio, max: 10 },
+                      { label: "Authentic Demo", score: selectedCampaign.scores.demo, max: 10 },
+                      { label: "Brand Alignment", score: selectedCampaign.scores.brand, max: 5 },
+                      { label: "Message Clarity", score: selectedCampaign.scores.clarity, max: 5 },
+                      { label: "Call to Action", score: selectedCampaign.scores.cta, max: 5 },
+                      { label: "Platform Safe Zones", score: selectedCampaign.scores.platform, max: 5 },
+                    ].map((dim, i) => (
+                      <div
+                        key={i}
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-800 text-left"
+                      >
+                        <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 block line-clamp-1">
+                          {dim.label}
+                        </span>
+                        <div className="flex items-baseline justify-between mt-1">
+                          <span className="text-sm font-black text-slate-900 dark:text-white">{dim.score}</span>
+                          <span className="text-[10px] text-slate-400">/ {dim.max}</span>
+                        </div>
+                        <div className="w-full bg-slate-200 dark:bg-slate-700 h-1 rounded-full mt-1.5 overflow-hidden">
+                          <div
+                            className="bg-indigo-600 dark:bg-indigo-400 h-full rounded-full"
+                            style={{ width: `${(dim.score / dim.max) * 100}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
+
+                {/* Revision History Log */}
+                {selectedCampaign.revisionHistory && selectedCampaign.revisionHistory.length > 0 && (
+                  <div className="mt-8 pt-6 border-t border-slate-200 dark:border-slate-800">
+                    <h3 className="text-xs font-black uppercase tracking-wider text-slate-400 mb-3">
+                      Revision & Audit Log
+                    </h3>
+                    <div className="space-y-2">
+                      {selectedCampaign.revisionHistory.map((rev, idx) => (
+                        <div key={idx} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs border border-slate-200 dark:border-slate-800">
+                          <div className="flex items-center justify-between text-[11px] text-slate-400 mb-1">
+                            <span className="font-bold text-indigo-500">{rev.author}</span>
+                            <span>{rev.date}</span>
+                          </div>
+                          <p className="text-slate-700 dark:text-slate-300">{rev.note}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -637,7 +664,41 @@ export default function SuperAdminCreativeStudioClient({ currentUser }: { curren
           </div>
         </div>
       )}
+
+      {/* Revision Modal */}
+      {showRevisionModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl">
+            <h3 className="text-base font-black text-slate-900 dark:text-white">
+              Request Creative Revision
+            </h3>
+            <p className="text-xs text-slate-500">
+              Provide feedback on the script, pacing, motion design, or audio balance. This note will be recorded in the campaign revision history.
+            </p>
+            <textarea
+              value={revisionInput}
+              onChange={(e) => setRevisionInput(e.target.value)}
+              placeholder="e.g. Please shorten the problem intro by 1.5 seconds and increase the volume of the barcode scanner beep..."
+              rows={4}
+              className="w-full p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-xs text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+            />
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                onClick={() => setShowRevisionModal(false)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleAddRevisionNote}
+                className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+              >
+                Submit Revision Request
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
-

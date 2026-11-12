@@ -1,0 +1,108 @@
+[
+  {
+    "id": "sp-hero-01",
+    "code": "CAM-SP-001",
+    "title": "Your Business. One Powerful Platform.",
+    "product": "SalesmanPro",
+    "creativeApprovalStatus": "Approved by Creative Director",
+    "publishingStatus": "Not Authorized",
+    "format": "9:16 Vertical Reel",
+    "duration": "33.4s",
+    "score": 95,
+    "benchmarkTarget": "Square for Retail (Vidico) & Replit Launch",
+    "headline": "Your business deserves more than just a way to sell. It deserves a complete system to grow.",
+    "hookLine": "Still writing customer sales in paper books or losing hours to manual receipts?",
+    "ctaLine": "Your business deserves better. Create your store today at salesmanpro.store.",
+    "videoSrc": "/api/media/preview/salesmanpro-hero-master.mp4",
+    "scores": {
+      "hook": 14.5,
+      "story": 14.0,
+      "visual": 14.5,
+      "motion": 14.0,
+      "audio": 9.5,
+      "demo": 10.0,
+      "brand": 5.0,
+      "clarity": 4.5,
+      "cta": 4.5,
+      "platform": 4.5
+    },
+    "scriptExcerpt": "Still writing customer sales in paper books or losing hours to manual receipts? Miscalculated totals and lost receipts cost your store real money. Watch what happens with SalesmanPro: 1-tap cart additions, instant stock sync, and multi-tender M-Pesa checkout. Zero guesswork. Total clarity.",
+    "storyboardSummary": "Scene 1: Chaotic paper receipts on wooden desk (Hook) -> Scene 2: Red alert on math error -> Scene 3: Clean 10-inch counter tablet boots StorePOS -> Scene 4: 1-Tap item selection with optic scanner beep -> Scene 5: Multi-tender M-Pesa modal with register chime -> Scene 6: Daily profit card (+34%) -> Scene 7: Outro with glowing 14-day free trial CTA.",
+    "revisionHistory": [
+      {
+        "date": "2026-10-31",
+        "author": "Creative Director",
+        "note": "Replaced static slideshow loop with 7-stage dynamic narrative and 48kHz audio profile."
+      }
+    ]
+  },
+  {
+    "id": "gh-flagship-01",
+    "code": "CAM-GH-001",
+    "title": "Discover More. Sell More. Connect Through Ghuba.",
+    "product": "Ghuba",
+    "creativeApprovalStatus": "Approved by Creative Director",
+    "publishingStatus": "Not Authorized",
+    "format": "9:16 Vertical Reel",
+    "duration": "32.0s",
+    "score": 94,
+    "benchmarkTarget": "Etsy 'Keep Commerce Human' & eBay 'Another Chance'",
+    "headline": "Discover more. Sell more. Connect through Ghuba.",
+    "hookLine": "Looking for your next great find, your dream apartment, or customers for what you sell?",
+    "ctaLine": "Whatever you need, whoever you want to reach—connect today on ghuba.shop.",
+    "videoSrc": "/api/media/preview/ghuba-marketplace-master.mp4",
+    "scores": {
+      "hook": 14.0,
+      "story": 14.5,
+      "visual": 14.0,
+      "motion": 14.0,
+      "audio": 9.5,
+      "demo": 9.5,
+      "brand": 5.0,
+      "clarity": 4.5,
+      "cta": 4.5,
+      "platform": 4.5
+    },
+    "scriptExcerpt": "Looking for your next great find, your dream apartment, or customers for what you sell? Stop searching in circles. Discover Ghuba—the marketplace built to connect buyers, sellers, and services across Africa. Swipe through property, vehicles, fashion, and electronics. Sell in 60 seconds with WhatsApp direct chat.",
+    "storyboardSummary": "Scene 1: Whip-pan triple hook (Shopper, Tailor, Sunset Balcony) -> Scene 2: Split screen chaos of 20 WhatsApp groups vs quiet shop -> Scene 3: Ghuba discovery feed illuminates -> Scene 4: Vertical feed swipe (Kilimani flat, Toyota Premio, Leather bag, Electrician) -> Scene 5: Local vendor snaps photo & lists in 60s -> Scene 6: Boda delivery handover with happy smile -> Scene 7: Sunrise brand outro with ghuba.shop CTA.",
+    "revisionHistory": [
+      {
+        "date": "2026-11-12",
+        "author": "Lead Producer",
+        "note": "Validated multi-category flow: Property, Vehicles, Fashion, and Services."
+      }
+    ]
+  },
+  {
+    "id": "ta-corporate-01",
+    "code": "CAM-TA-001",
+    "title": "Engineering Purposeful Digital Ecosystems",
+    "product": "Tulivu Apps",
+    "creativeApprovalStatus": "Under Review",
+    "publishingStatus": "Not Authorized",
+    "format": "16:9 Landscape 4K",
+    "duration": "30.0s",
+    "score": 92,
+    "benchmarkTarget": "Linear 2024 Launch & Apple Keynote",
+    "headline": "Engineering purposeful digital ecosystems that empower African commerce and enterprise.",
+    "hookLine": "In a world of rapid digital change, real growth demands software built for reality.",
+    "ctaLine": "Discover what purposeful engineering can do. Welcome to Tulivu Apps.",
+    "videoSrc": "/api/media/preview/tulivu-apps-showcase.mp4",
+    "scores": {
+      "hook": 13.5,
+      "story": 14.0,
+      "visual": 14.5,
+      "motion": 14.0,
+      "audio": 9.0,
+      "demo": 9.0,
+      "brand": 5.0,
+      "clarity": 4.5,
+      "cta": 4.5,
+      "platform": 4.0
+    },
+    "scriptExcerpt": "In a world of rapid digital change, real growth demands software built for reality. At Tulivu Apps, we engineer the digital ecosystems powering modern enterprise across Africa—from SalesmanPro's unified business operations to Ghuba's vibrant community discovery marketplace. Offline-resilient. Scalable. Beautifully engineered.",
+    "storyboardSummary": "Scene 1: Orbital flight above illuminated African digital network nodes -> Scene 2: Isometric split of SalesmanPro POS and Ghuba feed -> Scene 3: Real-world impact montage (Cashier, Farmer, Courier) -> Scene 4: Sleek 3D architectural wireframe converging into glass core -> Scene 5: Monolithic obsidian brand crest with platinum glow.",
+    "revisionHistory": []
+  }
+]
+

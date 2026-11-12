@@ -1,29 +1,29 @@
-# Creative Studio Reference Quality Leaderboard
+# Creative Reference Quality Leaderboard & Metric Governance
 
 **Document Code:** REF-LEADERBOARD-2026-001  
-**Scope:** Permanent reference ranking across creative disciplines, serving as the benchmark standard for all future studio productions.
+**Scope:** Permanent reference ranking across creative disciplines and benchmark standards for all studio productions.
 
 ---
 
-## 1. Commercial Benchmark Leaderboard by Creative Discipline
+## 1. Professional Benchmark Leaderboard: Creative Quality
 
-| Benchmark Discipline | Gold Benchmark (Rank 1) | Silver Benchmark (Rank 2) | Bronze Benchmark (Rank 3) | Target Standard to Emulate |
-| :--- | :--- | :--- | :--- | :--- |
-| **SaaS Storytelling** | **Replit** (*Parallel Agents*) | **Shopify** (*Make You a Business*) | **Slack** (*Make Work Less Work*) | High-stakes tension, visceral contrast between manual struggle and instant digital power. |
-| **Software Demonstration** | **Square for Retail** | **Airtable** | **Loom** | Frictionless real-time interaction, tactile audio-visual haptics, physical context integration. |
-| **Cinematic Launch Films** | **Opzami Launch Portfolio** | **Linear 2024 Launch** | **Apple Keynote Spots** | High-contrast dark modes, electric accent lighting, futuristic industrial soundscapes. |
-| **Marketplace Storytelling** | **Etsy** (*Keep Commerce Human*) | **eBay** (*Another Chance*) | **Jumia Kenya Discovery** | Authentic human heart, real creators, emotional bridge between buyers and local sellers. |
-| **Emotional Advertising** | **eBay** (*Motors Restoration*) | **Shopify Merchant Stories** | **Etsy** (*The Difference Makes Us*) | Personal transformation, family connection, triumph over obstacles through community trade. |
-| **Product Discovery & eCommerce**| **Amazon Sponsored Brands** | **TikTok Shop Feeds** | **OLX Mobile Ads** | 100% mute-first clarity, 3-second hook, rapid multi-category swiping, instant checkout CTA. |
-| **Motion Graphics & Typography** | **Zelios Agency Showcase** | **Markingo Motion Explainer** | **Notion Interface Ads** | Kinetic typography hitting on the musical downbeat, 2.5D isometric floating interface cards. |
-| **Sound Design & Foley** | **Square for Retail** | **ElevenLabs MCP Launch** | **Notion Product Spot** | Tactile barcode beeps, cash drawer dings, deep sub-bass risers, clean audio sidechain ducking. |
+*Ranked strictly by verified creative and narrative excellence based on confirmed original commercial spots:*
+
+| Creative Discipline | 🥇 Gold Benchmark (Rank 1) | 🥈 Silver Benchmark (Rank 2) | 🥉 Bronze Benchmark (Rank 3) | Target Standard to Emulate | Verification Status |
+| :--- | :--- | :--- | :--- | :--- | :---: |
+| **SaaS Storytelling** | **Replit** (*Parallel Agents*) | **Shopify** (*Make You a Business*) | **Slack** (*Make Work Less Work*) | High-tension contrast between manual chaos and instant digital power. | **VERIFIED** |
+| **Software Demonstration** | **Square for Retail POS** (*Vidico*) | **Airtable** (*Dynamic Grid*) | **Loom** (*Async Video*) | Tactile haptics, barcode optic beeps, and zero tutorial lag. | **VERIFIED** |
+| **Cinematic Launch Films** | **Linear** (*2024 Launch Film*) | **Opzami** (*Launch Reel Portfolio*) | **Apple** (*Keynote Feature Spots*) | High-contrast dark modes, electric accent lighting, futuristic industrial soundscapes. | **VERIFIED** |
+| **Marketplace Storytelling** | **Etsy** (*Keep Commerce Human*) | **eBay** (*Another Chance - Pre-Loved*) | **Etsy** (*The Difference Makes Us*) | Authentic human creators, emotional fulfillment, local trust. | **VERIFIED** |
+| **Product Discovery Feeds** | **Amazon Sponsored Video** | **TikTok Shop Feeds** | **Jumia Kenya Mobile** | 100% mute-first clarity, 3-second hook, rapid swipe momentum. | **VERIFIED** |
+| **Kinetic Motion & Text** | **Zelios Agency** (*Fintech Showcase*) | **Markingo** (*2D Motion Explainer*) | **Notion** (*Modular Interface*) | Typography slamming on musical downbeats, 2.5D floating UI cards. | **VERIFIED** |
+| **Audio Engineering & SFX** | **Square for Retail** | **ElevenLabs** (*MCP Voice Launch*) | **Notion** (*Tactile Keystrokes*) | 48kHz neural voiceover, Foley button pops, sidechain ducking (-14dB). | **VERIFIED** |
 
 ---
 
-## 2. Using the Leaderboard in Production
+## 2. Metric Governance & Distinction Policy
 
-When starting any new campaign:
-1. Identify the primary discipline (e.g. SalesmanPro POS $\rightarrow$ **Square for Retail**; Ghuba Marketplace $\rightarrow$ **Etsy / eBay**).
-2. Review the Gold Benchmark case study in `docs/creative-studio/REFERENCES/`.
-3. Audit your storyboard against the Gold Benchmark's scene pacing and sound design before proceeding to assembly.
-
+To prevent metric fabrication or confusion between creative evaluation and actual ad telemetry:
+1. **Creative Quality Scores:** Represent the internal evaluation of video craftsmanship (Hook, Story, Cinematography, Motion, Audio, Product Demo, Brand, Clarity, CTA, Platform Optimization) against the 100-Point Scorecard (`SOP-MKT-011`).
+2. **Third-Party Commercial Metrics:** For external reference videos (e.g., Square, Etsy, eBay), proprietary internal advertiser metrics (such as exact 3-second retention curves, backend cost-per-acquisition, or exact completion rates) are **private commercial secrets** owned by those respective brands. We analyze their publicly observable creative structures, runtimes, and verified visual techniques, and we **do NOT invent or claim access to their private ad account telemetry**.
+3. **Internal Campaign Telemetry:** Real campaign metrics for SalesmanPro, Ghuba, and Tulivu Apps are tracked exclusively through real live platform ad accounts (Meta Ads Manager, TikTok Ads, YouTube Analytics) once authorized by the Super Admin.

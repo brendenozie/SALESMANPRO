@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "types/**/*",
+    "next-env.d.ts",
+    "app/super-admin/layout.tsx",
+    "app/super-admin/creative-studio/**/*",
+    "app/api/super-admin/creative-studio/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    ".next"
+  ]
+}
+
