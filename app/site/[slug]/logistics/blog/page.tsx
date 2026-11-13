@@ -1,68 +1,74 @@
 'use client';
 
-import React, { useMemo } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { motion } from "framer-motion";
 import { 
   CalendarIcon, 
-  UserIcon, 
   ArrowRightIcon,
-  TagIcon,
-  MagnifyingGlassIcon
 } from "@heroicons/react/24/outline";
 import { useStoreContext } from "@/contexts/StoreContext";
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
-  `${src}?w=${width}&q=${quality || 75}`;
-
-// Sample Blog Data - Replace with your dynamic data source
-const SAMPLE_POSTS = [
-  {
-    id: 1,
-    title: "The Future of Cold Chain Logistics in 2024",
-    excerpt: "How IoT and real-time monitoring are revolutionizing the way we handle temperature-sensitive cargo across borders.",
-    category: "Technology",
-    author: "Admin",
-    date: "Oct 12, 2023",
-    image: "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=800&q=80",
-    featured: true
-  },
-  {
-    id: 2,
-    title: "Navigating Global Trade Uncertainties",
-    excerpt: "Strategies for businesses to maintain supply chain resilience during fluctuating economic climates.",
-    category: "Strategy",
-    author: "Logistics Lead",
-    date: "Sep 28, 2023",
-    image: "https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=800&q=80"
-  },
-  {
-    id: 3,
-    title: "Eco-Friendly Freight: Reducing Your Carbon Footprint",
-    excerpt: "Moving beyond traditional methods to implement sustainable shipping solutions for the modern era.",
-    category: "Sustainability",
-    author: "Operations",
-    date: "Sep 15, 2023",
-    image: "https://images.unsplash.com/photo-1601309584854-29007f369f62?auto=format&fit=crop&w=800&q=80"
-  },
-  {
-    id: 4,
-    title: "Warehousing 4.0: Robotics and Automation",
-    excerpt: "Exploring the shift toward automated sorting systems and the efficiency of smart warehouses.",
-    category: "Innovation",
-    author: "Tech Team",
-    date: "Aug 30, 2023",
-    image: "https://images.unsplash.com/photo-1580674684081-7617fbf3d745?auto=format&fit=crop&w=800&q=80"
-  }
-];
+  src.startsWith("http") || src.startsWith("/") ? `${src}?w=${width}&q=${quality || 75}` : src;
 
 export default function BlogPage() {
+  const params = useParams();
+  const slug = String(params?.slug || "");
   const { storeFormData } = useStoreContext();
-  const { themeSettings, name = "Imevo" } = storeFormData || {};
+  const { themeSettings, id: companyId } = storeFormData || {};
   const primaryColor = themeSettings?.primaryColor || "#f7941d";
 
-  const featuredPost = SAMPLE_POSTS.find(p => p.featured);
-  const regularPosts = SAMPLE_POSTS.filter(p => !p.featured);
+  const [posts, setPosts] = useState<any[]>([]);
+  const [activeCategory, setActiveCategory] = useState<string>("All");
+  const [loading, setLoading] = useState<boolean>(true);
+
+  useEffect(() => {
+    let active = true;
+    const loadBlogs = async () => {
+      if (!companyId) {
+        setLoading(false);
+        return;
+      }
+      try {
+        const res = await fetch(`/api/site/blogs?companyId=${encodeURIComponent(companyId)}&limit=18`);
+        const json = await res.json();
+        if (active && res.ok) {
+          const list = json?.data?.results || json?.blogs || [];
+          setPosts(list);
+        }
+      } catch (e) {
+        console.error("[LogisticsBlog] Failed to load blogs", e);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadBlogs();
+    return () => {
+      active = false;
+    };
+  }, [companyId]);
+
+  const categories = useMemo(() => {
+    const set = new Set<string>(["All"]);
+    posts.forEach((p) => {
+      if (p.category) set.add(p.category);
+      (p.categories || []).forEach((c: string) => set.add(c));
+    });
+    return Array.from(set).slice(0, 6);
+  }, [posts]);
+
+  const filteredPosts = useMemo(() => {
+    if (activeCategory === "All") return posts;
+    return posts.filter(
+      (p) => p.category === activeCategory || (p.categories || []).includes(activeCategory)
+    );
+  }, [posts, activeCategory]);
+
+  const featuredPost = filteredPosts[0] || null;
+  const regularPosts = filteredPosts.slice(1);
 
   return (
     <div className="min-h-screen bg-slate-50 selection:bg-slate-900 selection:text-white">
@@ -113,14 +119,16 @@ export default function BlogPage() {
               viewport={{ once: true }}
               className="relative grid grid-cols-1 lg:grid-cols-12 bg-white rounded-[2.5rem] shadow-2xl overflow-hidden group border border-slate-100"
             >
-              <div className="lg:col-span-7 relative h-[400px] lg:h-full overflow-hidden">
-                <Image 
-                  src={featuredPost.image} 
-                  alt={featuredPost.title}
-                  fill
-                  className="object-cover transition-transform duration-1000 group-hover:scale-105"
-                  loader={loader}
-                />
+              <div className="lg:col-span-7 relative h-[400px] lg:h-full overflow-hidden bg-slate-100">
+                {featuredPost.coverImage ? (
+                  <Image 
+                    src={featuredPost.coverImage} 
+                    alt={featuredPost.title}
+                    fill
+                    className="object-cover transition-transform duration-1000 group-hover:scale-105"
+                    loader={loader}
+                  />
+                ) : null}
                 <div className="absolute top-6 left-6">
                   <span className="bg-slate-950 text-white px-4 py-2 rounded-lg text-xs font-black uppercase tracking-widest">
                     Featured Article
@@ -130,9 +138,9 @@ export default function BlogPage() {
               
               <div className="lg:col-span-5 p-10 lg:p-16 flex flex-col justify-center space-y-6">
                 <div className="flex items-center gap-4 text-slate-400 text-xs font-bold uppercase tracking-widest">
-                  <span style={{ color: primaryColor }}>{featuredPost.category}</span>
+                  <span style={{ color: primaryColor }}>{featuredPost.category || featuredPost.categories?.[0] || "Insights"}</span>
                   <span>/</span>
-                  <span>{featuredPost.date}</span>
+                  <span>{new Date(featuredPost.publishedAt || featuredPost.createdAt).toLocaleDateString()}</span>
                 </div>
                 <h2 className="text-3xl lg:text-5xl font-black text-slate-950 leading-tight uppercase italic">
                   {featuredPost.title}
@@ -140,10 +148,13 @@ export default function BlogPage() {
                 <p className="text-slate-500 leading-relaxed text-lg">
                   {featuredPost.excerpt}
                 </p>
-                <button className="inline-flex items-center gap-3 text-slate-900 font-black text-sm uppercase tracking-widest group/btn">
+                <Link
+                  href={`/site/${slug}/blog/listings/${featuredPost.id}`}
+                  className="inline-flex items-center gap-3 text-slate-900 font-black text-sm uppercase tracking-widest group/btn"
+                >
                   Read Article 
                   <ArrowRightIcon className="w-5 h-5 transition-transform group-hover/btn:translate-x-2" style={{ color: primaryColor }} />
-                </button>
+                </Link>
               </div>
             </motion.div>
           </div>
@@ -162,10 +173,15 @@ export default function BlogPage() {
             </div>
             
             <div className="flex flex-wrap gap-2">
-              {['All', 'Technology', 'Strategy', 'Shipping', 'Global Trade'].map((cat) => (
+              {categories.map((cat) => (
                 <button 
                   key={cat}
-                  className="px-6 py-2 rounded-full border border-slate-200 text-xs font-bold uppercase tracking-widest hover:border-slate-900 transition-colors"
+                  onClick={() => setActiveCategory(cat)}
+                  className={`px-6 py-2 rounded-full border text-xs font-bold uppercase tracking-widest transition-colors ${
+                    activeCategory === cat
+                      ? "border-slate-900 bg-slate-900 text-white"
+                      : "border-slate-200 hover:border-slate-900"
+                  }`}
                 >
                   {cat}
                 </button>
@@ -173,11 +189,15 @@ export default function BlogPage() {
             </div>
           </div>
 
-          {/* Grid Layout */}
+          {loading ? (
+            <p className="text-slate-500 text-sm">Loading published articles...</p>
+          ) : regularPosts.length === 0 && !featuredPost ? (
+            <p className="text-slate-500 text-sm">No published articles yet.</p>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
             {regularPosts.map((post, idx) => (
+              <Link key={post.id} href={`/site/${slug}/blog/listings/${post.id}`}>
               <motion.div 
-                key={post.id}
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
@@ -191,23 +211,25 @@ export default function BlogPage() {
                     style={{ borderColor: `${primaryColor}33` }}
                   />
                   <div className="rounded-[1.5rem] overflow-hidden aspect-video shadow-lg relative bg-slate-100 border-4 border-white">
-                    <Image 
-                      src={post.image} 
-                      alt={post.title} 
-                      fill 
-                      loader={loader}
-                      className="object-cover group-hover:scale-110 transition-transform duration-700"
-                    />
+                    {post.coverImage ? (
+                      <Image 
+                        src={post.coverImage} 
+                        alt={post.title} 
+                        fill 
+                        loader={loader}
+                        className="object-cover group-hover:scale-110 transition-transform duration-700"
+                      />
+                    ) : null}
                   </div>
                 </div>
 
                 {/* Content */}
                 <div className="space-y-4 px-2">
                   <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-slate-400">
-                    <span style={{ color: primaryColor }}>{post.category}</span>
+                    <span style={{ color: primaryColor }}>{post.category || post.categories?.[0] || "Insights"}</span>
                     <div className="flex items-center gap-2">
                       <CalendarIcon className="w-3 h-3" />
-                      {post.date}
+                      {new Date(post.publishedAt || post.createdAt).toLocaleDateString()}
                     </div>
                   </div>
                   
@@ -222,20 +244,25 @@ export default function BlogPage() {
                   <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <div className="w-6 h-6 rounded-full bg-slate-200" />
-                      <span className="text-[10px] font-bold text-slate-900 uppercase">{post.author}</span>
+                      <span className="text-[10px] font-bold text-slate-900 uppercase">{post.author?.name || post.authorName || "Editorial"}</span>
                     </div>
                     <ArrowRightIcon className="w-4 h-4 -rotate-45 group-hover:rotate-0 transition-transform" style={{ color: primaryColor }} />
                   </div>
                 </div>
               </motion.div>
+              </Link>
             ))}
           </div>
+          )}
 
-          {/* Pagination/Load More */}
+          {/* View All Archive */}
           <div className="mt-24 text-center">
-            <button className="h-16 px-12 bg-slate-950 text-white font-black text-xs uppercase tracking-[0.2em] rounded-full hover:shadow-2xl transition-all">
-              Load More Stories
-            </button>
+            <Link
+              href={`/site/${slug}/blog/listings`}
+              className="inline-flex items-center justify-center h-16 px-12 bg-slate-950 text-white font-black text-xs uppercase tracking-[0.2em] rounded-full hover:shadow-2xl transition-all"
+            >
+              Browse All Articles
+            </Link>
           </div>
         </div>
       </section>

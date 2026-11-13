@@ -657,13 +657,9 @@ export interface MarketListingForm {
   fulfillmentStatus?: string | null;
   totalCapacity?: number | null;
   currentBookedCount?: number | null;
-  providerRating?: number | null;
   hourlyRate?: number | null;
   minimumHours?: number | null;
   deliveryMethod?: string | null;
-  contact?: string | null;
-  email?: string | null;
-  contactName?: string | null;
   amenities: string[];
   delivery: boolean;
   paymentOption: string;

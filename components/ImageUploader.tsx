@@ -451,7 +451,9 @@ export function VideosTab({
               duration: 4000,
             });
           } else {
-            toast.warn(`Video compressed to ${(fileToUpload.size / (1024 * 1024)).toFixed(1)}MB.`);
+            toast(`Video compressed to ${(fileToUpload.size / (1024 * 1024)).toFixed(1)}MB.`, {
+              icon: "⚠️",
+            });
           }
         } catch (compressionErr) {
           toast.dismiss(toastId);

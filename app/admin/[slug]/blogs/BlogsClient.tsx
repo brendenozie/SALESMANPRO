@@ -91,6 +91,7 @@ export default function BlogsClient({
   const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(["FACEBOOK", "LINKEDIN"]);
   const [socialMessage, setSocialMessage] = useState("");
   const [aiOutput, setAiOutput] = useState<string>("");
+  const [editorialNote, setEditorialNote] = useState("");
 
   // Comments Moderation Tab
   const [comments, setComments] = useState<any[]>([]);
@@ -909,25 +910,102 @@ export default function BlogsClient({
                   >
                     {busyId === "distribute" ? "Distributing..." : "Publish to Selected Channels"}
                   </button>
+                  {(inspectorBlog.socialPosts || []).length > 0 && (
+                    <div className="pt-2 space-y-1.5 border-t border-gray-200 dark:border-gray-700">
+                      <div className="text-xs font-semibold text-gray-500">Distribution History</div>
+                      {(inspectorBlog.socialPosts || []).slice(0, 5).map((sp: any) => (
+                        <div key={sp.id} className="text-xs flex flex-wrap gap-1.5 items-center">
+                          <span className="font-medium">{new Date(sp.createdAt).toLocaleDateString()}</span>
+                          {(sp.publications || []).map((pub: any) => (
+                            <span
+                              key={pub.id}
+                              className="px-2 py-0.5 rounded bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-[11px]"
+                            >
+                              {pub.platform}: {pub.status}
+                            </span>
+                          ))}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                {/* Revisions */}
-                <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 space-y-2">
-                  <h3 className="text-sm font-bold">Revision History ({inspectorBlog.revisions?.length || 0})</h3>
-                  <div className="max-h-36 overflow-y-auto space-y-1.5">
-                    {(inspectorBlog.revisions || []).map((rev: any) => (
-                      <div key={rev.id} className="flex items-center justify-between text-xs py-1 border-b border-gray-200 dark:border-gray-700">
-                        <span>
-                          v{rev.version} · {rev.summary || "Autosave"} · {new Date(rev.createdAt).toLocaleString()}
-                        </span>
-                        <button
-                          onClick={() => handleRestoreRevision(rev.id)}
-                          className="text-indigo-600 font-semibold hover:underline"
-                        >
-                          Restore
-                        </button>
+                {/* Internal Editorial Notes */}
+                <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 space-y-3">
+                  <h3 className="text-sm font-bold">Internal Editorial Notes ({inspectorBlog.editorialComments?.length || 0})</h3>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={editorialNote}
+                      onChange={(e) => setEditorialNote(e.target.value)}
+                      placeholder="Add internal review feedback or brief note..."
+                      className="flex-1 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={!editorialNote.trim() || busyId === "note"}
+                      onClick={async () => {
+                        setBusyId("note");
+                        try {
+                          const res = await fetch(`/api/admin/${companySlug}/blogs/${inspectorBlog.id}`, {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ action: "editorial_comment", content: editorialNote.trim() }),
+                          });
+                          if (res.ok) {
+                            setEditorialNote("");
+                            showToast("ok", "Editorial note added.");
+                            await openInspector(inspectorBlog);
+                          }
+                        } finally {
+                          setBusyId(null);
+                        }
+                      }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white disabled:opacity-50"
+                    >
+                      Post Note
+                    </button>
+                  </div>
+                  <div className="max-h-32 overflow-y-auto space-y-1.5">
+                    {(inspectorBlog.editorialComments || []).map((ec: any) => (
+                      <div key={ec.id} className="text-xs p-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                        <span className="font-semibold">{ec.authorName || "Staff"}:</span> {ec.content}
                       </div>
                     ))}
+                  </div>
+                </div>
+
+                {/* Revisions & Audit Trail */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 space-y-2">
+                    <h3 className="text-sm font-bold">Revision History ({inspectorBlog.revisions?.length || 0})</h3>
+                    <div className="max-h-36 overflow-y-auto space-y-1.5">
+                      {(inspectorBlog.revisions || []).map((rev: any) => (
+                        <div key={rev.id} className="flex items-center justify-between text-xs py-1 border-b border-gray-200 dark:border-gray-700">
+                          <span>
+                            v{rev.version} · {rev.summary || "Autosave"} · {new Date(rev.createdAt).toLocaleString()}
+                          </span>
+                          <button
+                            onClick={() => handleRestoreRevision(rev.id)}
+                            className="text-indigo-600 font-semibold hover:underline"
+                          >
+                            Restore
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 space-y-2">
+                    <h3 className="text-sm font-bold">Audit Log ({inspectorBlog.auditLogs?.length || 0})</h3>
+                    <div className="max-h-36 overflow-y-auto space-y-1.5">
+                      {(inspectorBlog.auditLogs || []).map((log: any) => (
+                        <div key={log.id} className="text-xs py-1 border-b border-gray-200 dark:border-gray-700">
+                          <span className="font-semibold">{log.action}</span>
+                          {log.fromStatus && log.toStatus ? ` (${log.fromStatus} → ${log.toStatus})` : ""} ·{" "}
+                          {log.actorName || "System"} · {new Date(log.createdAt).toLocaleString()}
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </>
