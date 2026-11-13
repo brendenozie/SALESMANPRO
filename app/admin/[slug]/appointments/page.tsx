@@ -86,6 +86,7 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
           phone: b.customerPhone,
         },
         status: normalizedStatus,
+        rawStatus: b.status,
         notes: b.bookingReference ? `Ref: ${b.bookingReference}${b.notes ? ` • ${b.notes}` : ""}` : b.notes || undefined,
       };
     });

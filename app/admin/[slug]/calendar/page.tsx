@@ -26,40 +26,71 @@ export default async function AppointmentsPage({ params }: Props) {
 
   const companyId = company.id;
 
-  // 2. Fetch live customer order items that have service scheduling (date/timeSlot) or are part of SERVICE orders
+  // 2. Fetch live ServiceBooking records and customer order items that have service scheduling
   let liveOrderItems: OrderItem[] = [];
+  let liveServiceBookings: AppointmentItem[] = [];
   try {
-    const ordersWithItems = await prisma.customerOrder.findMany({
-      where: {
-        companyId,
-        OR: [
-          { orderType: "SERVICE" },
-          { items: { some: { date: { not: null } } } },
-          { items: { some: { timeSlot: { not: null } } } },
-        ],
-      },
-      include: {
-        items: {
-          include: {
-            marketplaceListing: {
-              select: {
-                id: true,
-                name: true,
+    const [bookings, ordersWithItems] = await Promise.all([
+      prisma.serviceBooking.findMany({
+        where: { companyId },
+        orderBy: { bookingDate: "desc" },
+        take: 100,
+        include: {
+          marketplaceListing: { select: { name: true, title: true } },
+        },
+      }).catch(() => []),
+      prisma.customerOrder.findMany({
+        where: {
+          companyId,
+          OR: [
+            { orderType: "SERVICE" },
+            { items: { some: { date: { not: null } } } },
+            { items: { some: { timeSlot: { not: null } } } },
+          ],
+        },
+        include: {
+          items: {
+            include: {
+              marketplaceListing: {
+                select: {
+                  id: true,
+                  name: true,
+                },
               },
             },
           },
         },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+    ]);
+
+    liveServiceBookings = bookings.map((b: any) => ({
+      id: b.id,
+      service: b.marketplaceListing?.title || b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
+      date: b.bookingDate.toISOString().split("T")[0],
+      timeSlot: `${b.startTime}${b.endTime ? ` - ${b.endTime}` : ""}`,
+      client: {
+        name: b.customerName,
+        email: b.customerEmail || "",
+        phone: b.customerPhone,
       },
-      orderBy: { createdAt: "desc" },
-      take: 100,
-    });
+      status:
+        b.status === "COMPLETED"
+          ? "Completed"
+          : ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(b.status)
+            ? "Cancelled"
+            : "Scheduled",
+      rawStatus: b.status,
+      notes: b.bookingReference ? `Ref: ${b.bookingReference}${b.notes ? ` • ${b.notes}` : ""}` : b.notes || undefined,
+    }));
 
     for (const order of ordersWithItems) {
       for (const item of order.items) {
         // Only include items with scheduled dates, or fallback to order creation date for service items
-        const itemDate = item.date 
-          ? item.date.toISOString().split("T")[0] 
-          : order.deliveryDate 
+        const itemDate = item.date
+          ? item.date.toISOString().split("T")[0]
+          : order.deliveryDate
             ? order.deliveryDate.toISOString().split("T")[0]
             : order.createdAt.toISOString().split("T")[0];
 
@@ -101,27 +132,10 @@ export default async function AppointmentsPage({ params }: Props) {
     console.error("[CalendarPage] Error querying live customer orders:", err);
   }
 
-  // If no live order items exist yet, provide helpful initial placeholder data
-  const fallbackAppointments: AppointmentItem[] = liveOrderItems.length === 0 ? [
-    {
-      id: "apt_welcome_1",
-      service: "Consultation & Service Checkup",
-      date: new Date().toISOString().split("T")[0],
-      timeSlot: "11:00 AM",
-      client: {
-        name: "Welcome Client",
-        email: "client@example.com",
-        phone: "+254 700 000 000",
-      },
-      status: "Scheduled",
-      notes: "Sample service appointment. Book new services in Service POS to see them appear live.",
-    },
-  ] : [];
-
   return (
-    <AdminAppointmentsClient 
-      initialAppointments={fallbackAppointments} 
-      initialOrderItems={liveOrderItems} 
+    <AdminAppointmentsClient
+      initialAppointments={liveServiceBookings}
+      initialOrderItems={liveOrderItems}
     />
   );
 }

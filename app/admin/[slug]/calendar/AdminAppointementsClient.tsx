@@ -39,6 +39,7 @@ export interface AppointmentItem {
     phone: string;
   };
   status: "Scheduled" | "Completed" | "Cancelled";
+  rawStatus?: string;
   notes?: string;
 }
 
@@ -181,7 +182,7 @@ export default function AdminAppointmentsClient({ initialAppointments, initialOr
   const openModal = (item: UnifiedItem) => {
     setSelectedItem(item);
     if ('service' in item) {
-      setNewStatus(item.status);
+      setNewStatus(item.rawStatus || (item.status === "Completed" ? "COMPLETED" : item.status === "Cancelled" ? "CANCELLED" : "CONFIRMED"));
     } else {
       setNewStatus(item.status || item.order?.status || "PENDING");
       setRider(item.order?.rider || "");
@@ -204,15 +205,45 @@ export default function AdminAppointmentsClient({ initialAppointments, initialOr
     setIsLoading(true);
 
     try {
-      if ('service' in selectedItem) { // It's an AppointmentItem
-        // Simulate API call for appointment status update
-        await new Promise(resolve => setTimeout(resolve, 800));
+      if ('service' in selectedItem) { // It's an AppointmentItem (ServiceBooking)
+        const targetRawStatus =
+          newStatus === "Completed"
+            ? "COMPLETED"
+            : newStatus === "Cancelled"
+            ? "CANCELLED"
+            : newStatus === "Scheduled"
+            ? "CONFIRMED"
+            : newStatus;
+
+        const res = await fetch(`/api/services/bookings`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            bookingId: selectedItem.id,
+            status: targetRawStatus,
+          }),
+        });
+
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || json.success === false) {
+          throw new Error(json.error || `Failed to transition booking to ${targetRawStatus}`);
+        }
+
+        const mappedDisplayStatus: AppointmentItem["status"] =
+          targetRawStatus === "COMPLETED"
+            ? "Completed"
+            : ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(targetRawStatus)
+            ? "Cancelled"
+            : "Scheduled";
+
         setUnifiedItems(prev =>
           prev.map(item =>
-            item.id === selectedItem.id ? { ...item, status: newStatus as AppointmentItem["status"] } : item
+            item.id === selectedItem.id
+              ? { ...item, rawStatus: targetRawStatus, status: mappedDisplayStatus }
+              : item
           )
         );
-        toast.success(`Appointment "${selectedItem.service}" status updated to "${newStatus}"!`);
+        toast.success(`Appointment "${selectedItem.service}" updated to "${targetRawStatus}"!`);
       } else { // It's an OrderItem
         const res = await fetch(`/api/admin/calendar-services`, {
           method: "PATCH",
@@ -457,23 +488,30 @@ export default function AdminAppointmentsClient({ initialAppointments, initialOr
                     Update Status
                   </label>
                   <div className="flex flex-wrap gap-3 mb-4">
-                    {/* Options for Appointment Status */}
-                    {'service' in selectedItem && ["Scheduled", "Completed", "Cancelled"].map((s) => (
+                    {/* Options for Appointment Status (ServiceBooking Lifecycle) */}
+                    {'service' in selectedItem && [
+                      { label: "Confirm", value: "CONFIRMED" },
+                      { label: "Check In", value: "CHECKED_IN" },
+                      { label: "Start", value: "IN_PROGRESS" },
+                      { label: "Complete", value: "COMPLETED" },
+                      { label: "No-Show", value: "NO_SHOW" },
+                      { label: "Cancel", value: "CANCELLED" },
+                    ].map((s) => (
                       <motion.button
-                        key={s}
-                        onClick={() => setNewStatus(s)}
-                        className={`flex-1 py-2 px-4 rounded-lg font-medium transition-all duration-200 ${
-                          newStatus === s
+                        key={s.value}
+                        onClick={() => setNewStatus(s.value)}
+                        className={`flex-1 min-w-[110px] py-2 px-3 rounded-lg font-medium text-sm transition-all duration-200 ${
+                          newStatus === s.value
                             ? `text-white`
                             : "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600"
                         }`}
-                        style={{ backgroundColor: newStatus === s ? primaryColor : '' }}
+                        style={{ backgroundColor: newStatus === s.value ? primaryColor : '' }}
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
                         disabled={isLoading}
                       >
-                        <PencilSquareIcon className="w-5 h-5 inline-block mr-2" />
-                        {s}
+                        <PencilSquareIcon className="w-4 h-4 inline-block mr-1.5" />
+                        {s.label}
                       </motion.button>
                     ))}
 

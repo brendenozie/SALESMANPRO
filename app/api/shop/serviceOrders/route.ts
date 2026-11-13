@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import prisma from "@/server/db/prismadb";
 import { unifiedOrderSchema } from "@/lib/orders/orderSchemas";
 import { createOrder } from "@/lib/orders/centralizedCreateOrder";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
@@ -115,7 +116,10 @@ export const POST = withApiHandler(
       };
 
       // Enforce identifiable customer details ONLY for public online bookings, NEVER for POS transactions
-      const isPos = normalized.source === "POS" || Boolean(normalized.posSessionId);
+      const isPos =
+        normalized.source === "POS" ||
+        incoming.channel === "POS" ||
+        Boolean(normalized.posSessionId);
       if (!isPos && (!normalized.name || (normalized.name.trim().toLowerCase() === "walk-in customer" && !normalized.phone))) {
         return response(
           {
@@ -201,11 +205,22 @@ export const POST = withApiHandler(
 
       // Bridge into authoritative ServiceBooking so Storefront, Ghuba & POS share one source of truth
       let serviceBooking = null;
+      let serviceJobCard = null;
       const firstItem = data.items?.[0];
       if (!result.alreadyExists && data.companyId && firstItem) {
         try {
           const bookingDate = firstItem.date || appointment.date || new Date().toISOString().split("T")[0];
-          const startTime = firstItem.timeSlot || appointment.timeSlot || "09:00";
+          const rawTimeSlot = String(firstItem.timeSlot || appointment.timeSlot || "09:00");
+          const startTime = rawTimeSlot.split(/\s*-\s*/)[0].trim() || "09:00";
+          const providerStaffId =
+            appointment.staffId ||
+            incoming.staffId ||
+            (appointment.provider && /^[0-9a-fA-F]{24}$/.test(String(appointment.provider))
+              ? String(appointment.provider)
+              : null);
+          const resolvedIsWalkIn = Boolean(
+            data.isWalkIn || (isPos && (!appointment.date || appointment.mode === "walk-in"))
+          );
           const created = await createAuthoritativeServiceBooking({
             companyId: data.companyId,
             marketplaceListingId: firstItem.marketplaceListingId || null,
@@ -214,7 +229,7 @@ export const POST = withApiHandler(
             customerName: data.name || "Service Customer",
             customerPhone: data.phone || data.mpesaPhone || "N/A",
             customerEmail: data.email || null,
-            assignedStaffId: appointment.staffId || incoming.staffId || null,
+            assignedStaffId: providerStaffId,
             vertical: incoming.vertical || "GENERAL_SERVICE",
             bookingDate,
             startTime,
@@ -222,13 +237,43 @@ export const POST = withApiHandler(
             totalAmount: Number(result.order.totalFinalPrice || 0),
             depositPaid: data.paymentOption !== "cod" && Boolean((payment as any)?.success),
             channel: isPos ? "POS" : incoming.channel || "WEBSITE",
-            isWalkIn: Boolean(data.isWalkIn),
+            isWalkIn: resolvedIsWalkIn,
             serviceLocationType: appointment.locationType === "customer" ? "CUSTOMER_LOCATION" : "ON_SITE",
             serviceAddress: typeof data.shippingAddress === "string" ? data.shippingAddress : null,
             notes: data.notes || incoming.serviceName || null,
             idempotencyKey: data.idempotencyKey ? `order-bk-${data.idempotencyKey}` : `order-bk-${result.order.id}`,
           });
           serviceBooking = created.booking;
+
+          if (serviceBooking && (isPos || incoming.createJobCard)) {
+            const jobNum = `JOB-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+            serviceJobCard = await prisma.serviceJobCard.create({
+              data: {
+                companyId: data.companyId,
+                bookingId: serviceBooking.id,
+                orderId: result.order.id,
+                marketplaceListingId: firstItem.marketplaceListingId || null,
+                assignedStaffId: providerStaffId,
+                jobNumber: jobNum,
+                vertical: (incoming.vertical || "GENERAL_SERVICE") as any,
+                stage: "INTAKE",
+                customerName: data.name || "Walk-in Guest",
+                customerPhone: data.phone || data.mpesaPhone || "N/A",
+                diagnosticFindings: data.notes || incoming.serviceName || null,
+                finalAmount: Number(result.order.totalFinalPrice || 0),
+                isApprovedByCustomer: true,
+                auditHistory: [
+                  {
+                    actorId: data.operatorId || "POS",
+                    actorRole: isPos ? "STAFF" : "SYSTEM",
+                    fromStage: null,
+                    toStage: "INTAKE",
+                    timestamp: new Date().toISOString(),
+                  },
+                ],
+              },
+            });
+          }
         } catch (bkErr: any) {
           console.warn("[SERVICE_ORDER_BOOKING_BRIDGE]", bkErr?.message);
         }
@@ -247,6 +292,7 @@ export const POST = withApiHandler(
             payment,
             appointment,
             serviceBooking,
+            serviceJobCard,
             orderType: "SERVICE",
             alreadyExists: result.alreadyExists,
           },

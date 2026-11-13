@@ -570,15 +570,23 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
   ];
 
   const [availableSlots, setAvailableSlots] = useState<Slot[]>(defaultSlots);
+  const [staffMembers, setStaffMembers] = useState<{ id: string; name: string; jobTitle?: string }[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [currentMonthOffset, setCurrentMonthOffset] = useState(0);
 
-  // Pre-fill date and time from URL
+  // Pre-fill date and time from URL (or default to today's local YYYY-MM-DD for immediate sync)
   useEffect(() => {
     const updates: any = {};
 
     if (preselectedDate) {
       updates.date = preselectedDate;
+    } else if (!appointment?.date) {
+      const now = new Date();
+      updates.date = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0'),
+      ].join('-');
     }
 
     if (preselectedTime) {
@@ -588,9 +596,9 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
     if (Object.keys(updates).length > 0) {
       onChange(updates);
     }
-  }, [preselectedDate, preselectedTime, onChange]);
+  }, [preselectedDate, preselectedTime]);
 
-  // Fetch live availability from authoritative availabilityEngine API
+  // Fetch live availability & staff roster from authoritative availabilityEngine API
   useEffect(() => {
     if (!companyId || !appointment?.date) return;
     let cancelled = false;
@@ -600,11 +608,15 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
       date: appointment.date,
     });
     if (serviceId) params.set('serviceId', serviceId);
+    if (appointment.provider) params.set('staffId', appointment.provider);
 
     fetch(`/api/services/availability?${params.toString()}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data) return;
+        if (Array.isArray(data.staffMembers)) {
+          setStaffMembers(data.staffMembers);
+        }
         const liveSlots: Slot[] = (data.slots || []).map((s: any) => ({
           id: s.startTime,
           label: `${s.startTime} - ${s.endTime}`,
@@ -623,7 +635,7 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
     return () => {
       cancelled = true;
     };
-  }, [companyId, serviceId, appointment?.date]);
+  }, [companyId, serviceId, appointment?.date, appointment?.provider]);
 
   const isDateDisabled = (d: Date) => {
     const today = new Date();
@@ -680,23 +692,44 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
               {errors.date && <p className="text-xs text-red-600">{errors.date}</p>}
             </div>
 
+            {staffMembers.length > 0 && (
+              <div className="mb-3">
+                <label className="text-sm text-gray-600 block mb-1">Specialist (Optional)</label>
+                <select
+                  value={appointment.provider || ''}
+                  onChange={(e) => onChange({ provider: e.target.value, timeSlot: '' })}
+                  className="w-full p-2 rounded-lg border border-gray-200 text-sm bg-white"
+                >
+                  <option value="">Any Available Specialist</option>
+                  {staffMembers.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name}{st.jobTitle ? ` (${st.jobTitle})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="mb-3">
               <div className="text-sm text-gray-600">Time slot</div>
-              <div className="mt-2 space-y-2">
-                {appointment.date ? (
+              <div className="mt-2 space-y-2 max-h-60 overflow-y-auto">
+                {loadingSlots ? (
+                  <div className="text-sm text-gray-400">Syncing live availability...</div>
+                ) : appointment.date ? (
                   availableSlots.map((s) => {
                     const remaining = s.remaining ?? 0;
+                    const isSelected = appointment.timeSlot === s.id || appointment.timeSlot === s.label;
                     return (
-                      <label key={s.id} className={`flex items-center justify-between p-2 rounded-lg border ${remaining === 0 ? 'opacity-50 cursor-not-allowed' : appointment.timeSlot === s.label ? 'bg-indigo-50 border-indigo-300' : 'border-gray-100 hover:border-indigo-200'} cursor-pointer`}>
+                      <label key={s.id} className={`flex items-center justify-between p-2 rounded-lg border ${remaining === 0 ? 'opacity-50 cursor-not-allowed' : isSelected ? 'bg-indigo-50 border-indigo-300' : 'border-gray-100 hover:border-indigo-200'} cursor-pointer`}>
                         <div className="text-sm font-medium">{s.label}</div>
                         <div className="text-xs text-gray-500">{remaining} left</div>
                         <input
                           className="sr-only"
                           type="radio"
                           name="timeSlot"
-                          value={s.label}
-                          checked={appointment.timeSlot === s.label}
-                          onChange={() => { if (remaining > 0) onChange({ timeSlot: s.label }); }}
+                          value={s.id}
+                          checked={isSelected}
+                          onChange={() => { if (remaining > 0) onChange({ timeSlot: s.id }); }}
                           disabled={remaining === 0}
                         />
                       </label>
@@ -723,8 +756,8 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
               </div>
             </div>
 
-            <div className="mt-4 text-sm text-gray-500">
-              Note: weekends are unavailable. For other restrictions, the provider will contact you after booking.
+            <div className="mt-4 text-xs text-gray-500">
+              All dates and time slots are synchronized in real time with staff availability.
             </div>
           </div>
         </div>

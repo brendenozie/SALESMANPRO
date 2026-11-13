@@ -50,7 +50,7 @@ type BookingParams = {
   timeSlot?: string;
 };
 
-  // --- Types ---
+// --- Types ---
 interface PublicPaymentMethod {
   id: string;
   label: string;
@@ -70,7 +70,7 @@ export default function ServiceCheckoutPage({ paymentMethods = [] }: CheckoutCli
   const { storeFormData } = useStoreContext();
 
   // Extract params from URL
-  
+
   const listingId = (searchParams.get('listingId') || '').trim();
   const productName = (searchParams.get('name') || '').trim();
   const priceParam = searchParams.get('price') || '';
@@ -85,7 +85,7 @@ export default function ServiceCheckoutPage({ paymentMethods = [] }: CheckoutCli
   const timeSlotParam =
     searchParams.get('timeSlot') ||
     '';
-    
+
 
   if (!listingId || !productName || !priceParam) {
     return <p className="p-6 text-red-600">Missing booking details.</p>;
@@ -115,23 +115,23 @@ export default function ServiceCheckoutPage({ paymentMethods = [] }: CheckoutCli
     locationType: 'online', // 'online' | 'inperson'
   });
 
-  
-    // Payment - Default to first available method
-    const [payment, setPayment] = useState({
-      method: paymentMethods[0]?.id || '',
-      cardNumber: session?.user?.cardNumber || '',
-      cardExpiry: session?.user?.cardExpiry || '',
-      cvv: '',
-      mpesaPhone: session?.user?.phone || '',
-    });
-  
-    // Update payment method default if props load later
-    useEffect(() => {
-      if (paymentMethods.length > 0 && !payment.method) {
-          setPayment(prev => ({ ...prev, method: paymentMethods[0].id }));
-      }
-    }, [paymentMethods, payment.method]);
-    
+
+  // Payment - Default to first available method
+  const [payment, setPayment] = useState({
+    method: paymentMethods[0]?.id || '',
+    cardNumber: session?.user?.cardNumber || '',
+    cardExpiry: session?.user?.cardExpiry || '',
+    cvv: '',
+    mpesaPhone: session?.user?.phone || '',
+  });
+
+  // Update payment method default if props load later
+  useEffect(() => {
+    if (paymentMethods.length > 0 && !payment.method) {
+      setPayment(prev => ({ ...prev, method: paymentMethods[0].id }));
+    }
+  }, [paymentMethods, payment.method]);
+
 
   // Promo / discounts
   const [promoCode, setPromoCode] = useState('');
@@ -266,7 +266,7 @@ export default function ServiceCheckoutPage({ paymentMethods = [] }: CheckoutCli
         paymentOption: payment.method,
         totalPrice: parseFloat(total.toFixed(2)),
         // optional: include session user id if available
-        
+
         consumerId: session?.user?.id,
         companyId: storeFormData?.id,
       };
@@ -410,7 +410,7 @@ export default function ServiceCheckoutPage({ paymentMethods = [] }: CheckoutCli
                           <label htmlFor="promoCode" className="sr-only">Promo code</label>
                           <div className="flex gap-3">
                             <input id="promoCode" name="promoCode" value={promoCode} onChange={onInputChange} placeholder="Enter promo (eg. SERVICE10)" className="w-full p-3 rounded-xl border border-yellow-200 focus:outline-none focus:ring-2 focus:ring-yellow-200" />
-                            <button type="button" onClick={() => {}} className="px-4 py-2 rounded-xl bg-yellow-600 text-white font-semibold">Apply</button>
+                            <button type="button" onClick={() => { }} className="px-4 py-2 rounded-xl bg-yellow-600 text-white font-semibold">Apply</button>
                           </div>
                           {promoMessage && <p className={`mt-2 text-sm ${promoMessage.startsWith('❌') ? 'text-red-600' : 'text-green-700'}`}>{promoMessage}</p>}
                         </div>
@@ -570,15 +570,23 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
   ];
 
   const [availableSlots, setAvailableSlots] = useState<Slot[]>(defaultSlots);
+  const [staffMembers, setStaffMembers] = useState<{ id: string; name: string; jobTitle?: string }[]>([]);
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [currentMonthOffset, setCurrentMonthOffset] = useState(0);
 
-  // Pre-fill date and time from URL
+  // Pre-fill date and time from URL (or default to today's local YYYY-MM-DD for immediate sync)
   useEffect(() => {
     const updates: any = {};
 
     if (preselectedDate) {
       updates.date = preselectedDate;
+    } else if (!appointment?.date) {
+      const now = new Date();
+      updates.date = [
+        now.getFullYear(),
+        String(now.getMonth() + 1).padStart(2, '0'),
+        String(now.getDate()).padStart(2, '0'),
+      ].join('-');
     }
 
     if (preselectedTime) {
@@ -588,9 +596,9 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
     if (Object.keys(updates).length > 0) {
       onChange(updates);
     }
-  }, [preselectedDate, preselectedTime, onChange]);
+  }, [preselectedDate, preselectedTime]);
 
-  // Fetch live availability from authoritative availabilityEngine API
+  // Fetch live availability & staff roster from authoritative availabilityEngine API
   useEffect(() => {
     if (!companyId || !appointment?.date) return;
     let cancelled = false;
@@ -600,11 +608,15 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
       date: appointment.date,
     });
     if (serviceId) params.set('serviceId', serviceId);
+    if (appointment.provider) params.set('staffId', appointment.provider);
 
     fetch(`/api/services/availability?${params.toString()}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (cancelled || !data) return;
+        if (Array.isArray(data.staffMembers)) {
+          setStaffMembers(data.staffMembers);
+        }
         const liveSlots: Slot[] = (data.slots || []).map((s: any) => ({
           id: s.startTime,
           label: `${s.startTime} - ${s.endTime}`,
@@ -623,7 +635,7 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
     return () => {
       cancelled = true;
     };
-  }, [companyId, serviceId, appointment?.date]);
+  }, [companyId, serviceId, appointment?.date, appointment?.provider]);
 
   const isDateDisabled = (d: Date) => {
     const today = new Date();
@@ -680,23 +692,44 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
               {errors.date && <p className="text-xs text-red-600">{errors.date}</p>}
             </div>
 
+            {staffMembers.length > 0 && (
+              <div className="mb-3">
+                <label className="text-sm text-gray-600 block mb-1">Specialist (Optional)</label>
+                <select
+                  value={appointment.provider || ''}
+                  onChange={(e) => onChange({ provider: e.target.value, timeSlot: '' })}
+                  className="w-full p-2 rounded-lg border border-gray-200 text-sm bg-white"
+                >
+                  <option value="">Any Available Specialist</option>
+                  {staffMembers.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name}{st.jobTitle ? ` (${st.jobTitle})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div className="mb-3">
               <div className="text-sm text-gray-600">Time slot</div>
-              <div className="mt-2 space-y-2">
-                {appointment.date ? (
+              <div className="mt-2 space-y-2 max-h-60 overflow-y-auto">
+                {loadingSlots ? (
+                  <div className="text-sm text-gray-400">Syncing live availability...</div>
+                ) : appointment.date ? (
                   availableSlots.map((s) => {
                     const remaining = s.remaining ?? 0;
+                    const isSelected = appointment.timeSlot === s.id || appointment.timeSlot === s.label;
                     return (
-                      <label key={s.id} className={`flex items-center justify-between p-2 rounded-lg border ${remaining === 0 ? 'opacity-50 cursor-not-allowed' : appointment.timeSlot === s.label ? 'bg-indigo-50 border-indigo-300' : 'border-gray-100 hover:border-indigo-200'} cursor-pointer`}>
+                      <label key={s.id} className={`flex items-center justify-between p-2 rounded-lg border ${remaining === 0 ? 'opacity-50 cursor-not-allowed' : isSelected ? 'bg-indigo-50 border-indigo-300' : 'border-gray-100 hover:border-indigo-200'} cursor-pointer`}>
                         <div className="text-sm font-medium">{s.label}</div>
                         <div className="text-xs text-gray-500">{remaining} left</div>
                         <input
                           className="sr-only"
                           type="radio"
                           name="timeSlot"
-                          value={s.label}
-                          checked={appointment.timeSlot === s.label}
-                          onChange={() => { if (remaining > 0) onChange({ timeSlot: s.label }); }}
+                          value={s.id}
+                          checked={isSelected}
+                          onChange={() => { if (remaining > 0) onChange({ timeSlot: s.id }); }}
                           disabled={remaining === 0}
                         />
                       </label>
@@ -723,8 +756,8 @@ function ScheduleStep({ companyId, serviceId, appointment, onChange, price, prod
               </div>
             </div>
 
-            <div className="mt-4 text-sm text-gray-500">
-              Note: weekends are unavailable. For other restrictions, the provider will contact you after booking.
+            <div className="mt-4 text-xs text-gray-500">
+              All dates and time slots are synchronized in real time with staff availability.
             </div>
           </div>
         </div>
@@ -821,68 +854,68 @@ function MultiMonthCalendar({
 /* ------------------------------
    Payment Step
    ------------------------------ */
-   function PaymentStep({ payment, onChange, errors, availableMethods = [] }: any) {
-     if (availableMethods.length === 0) {
-         return <div className="p-6 text-center text-red-500">No payment methods available for this store.</div>;
-     }
-     return (
-       <div className="space-y-4 p-4 md:p-6">
-         <h3 className="text-2xl font-extrabold text-gray-900">Payment</h3>
-         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-4">
-           {availableMethods.map((m: PublicPaymentMethod) => {
-             const config = METHOD_CONFIG[m.id] || { label: m.label || m.id, Icon: CurrencyDollarIcon, colorClass: 'border-gray-200' };
-             const Icon = config.Icon;
-             const isSelected = payment.method === m.id;
-             return (
-               <label key={m.id} className={`p-4 rounded-xl border cursor-pointer text-center transition-all ${isSelected ? `${config.colorClass} ring-2 ring-offset-1 ring-indigo-500 shadow-md` : 'border-gray-200 hover:border-indigo-300 bg-white'}`}>
-                 <input className="sr-only" type="radio" name="paymentMethod" value={m.id} checked={isSelected} onChange={(e) => onChange({ method: e.target.value })} />
-                 <div className="flex flex-col items-center gap-2">
-                   <Icon className={`w-8 h-8 ${isSelected ? 'text-current' : 'text-gray-400'}`} />
-                   <div className="text-sm font-semibold">{m.label || config.label}</div>
-                 </div>
-               </label>
-             );
-           })}
-         </div>
-         <div className="mt-6">
-           {payment.method === 'stripe' && (
-             <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
-                <div className="flex items-center gap-2 mb-3 text-blue-800">
-                   <CreditCardIcon className="w-5 h-5"/> <span className="font-semibold">Secure Credit Card Payment</span>
-                </div>
-                <div className="text-sm text-gray-600">You will be redirected to Stripe's secure checkout page.</div>
-             </div>
-           )}
-           {payment.method === 'mpesa' && (
-             <div className="bg-green-50 p-6 rounded-xl border border-green-200">
-               <label className="text-sm font-bold text-green-800 block mb-2">M-Pesa Phone Number</label>
-               <input name="mpesaPhone" value={payment.mpesaPhone} onChange={(e) => onChange({ mpesaPhone: e.target.value.replace(/\D/g, '') })} placeholder="2547XXXXXXXX" className={`w-full p-3 pl-4 rounded-xl border ${errors.mpesaPhone ? 'border-red-400' : 'border-green-300'} focus:ring-2 focus:ring-green-500 outline-none`} />
-               {errors.mpesaPhone && <p className="text-xs text-red-600 mt-1">{errors.mpesaPhone}</p>}
-               <p className="mt-3 text-xs text-green-700 flex items-center gap-1"><CheckCircleIcon className="w-4 h-4"/> You will receive an STK push prompt.</p>
-             </div>
-           )}
-           {payment.method === 'ghuba' && (
-             <div className="bg-purple-50 p-4 rounded-xl border border-purple-200">
-                <h4 className="font-semibold text-purple-900">Ghuba Pay</h4>
-                <p className="text-sm text-purple-700 mt-1">Fast and secure local payments via Ghuba gateway.</p>
-             </div>
-           )}
-           {payment.method === 'paypal' && (
-             <div className="bg-indigo-50 p-4 rounded-xl border border-indigo-200 text-indigo-900">
-                <h4 className="font-semibold">Pay with PayPal</h4>
-                <p className="text-sm mt-1">You will be redirected to PayPal.</p>
-             </div>
-           )}
-           {payment.method === 'paystack' && (
-             <div className="bg-yellow-50 p-4 rounded-xl border border-yellow-200 text-yellow-800">
-               <div className="font-bold">Pay via Paystack</div>
-               <p className="text-sm mt-1">Secure payment via Card, Bank Transfer, or USSD.</p>
-             </div>
-           )}
-         </div>
-       </div>
-     );
-   }
+function PaymentStep({ payment, onChange, errors, availableMethods = [] }: any) {
+  if (availableMethods.length === 0) {
+    return <div className="p-6 text-center text-red-500">No payment methods available for this store.</div>;
+  }
+  return (
+    <div className="space-y-4 p-4 md:p-6">
+      <h3 className="text-2xl font-extrabold text-gray-900">Payment</h3>
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-4">
+        {availableMethods.map((m: PublicPaymentMethod) => {
+          const config = METHOD_CONFIG[m.id] || { label: m.label || m.id, Icon: CurrencyDollarIcon, colorClass: 'border-gray-200' };
+          const Icon = config.Icon;
+          const isSelected = payment.method === m.id;
+          return (
+            <label key={m.id} className={`p-4 rounded-xl border cursor-pointer text-center transition-all ${isSelected ? `${config.colorClass} ring-2 ring-offset-1 ring-indigo-500 shadow-md` : 'border-gray-200 hover:border-indigo-300 bg-white'}`}>
+              <input className="sr-only" type="radio" name="paymentMethod" value={m.id} checked={isSelected} onChange={(e) => onChange({ method: e.target.value })} />
+              <div className="flex flex-col items-center gap-2">
+                <Icon className={`w-8 h-8 ${isSelected ? 'text-current' : 'text-gray-400'}`} />
+                <div className="text-sm font-semibold">{m.label || config.label}</div>
+              </div>
+            </label>
+          );
+        })}
+      </div>
+      <div className="mt-6">
+        {payment.method === 'stripe' && (
+          <div className="bg-white p-4 rounded-xl border border-gray-100 shadow-sm">
+            <div className="flex items-center gap-2 mb-3 text-blue-800">
+              <CreditCardIcon className="w-5 h-5" /> <span className="font-semibold">Secure Credit Card Payment</span>
+            </div>
+            <div className="text-sm text-gray-600">You will be redirected to Stripe's secure checkout page.</div>
+          </div>
+        )}
+        {payment.method === 'mpesa' && (
+          <div className="bg-green-50 p-6 rounded-xl border border-green-200">
+            <label className="text-sm font-bold text-green-800 block mb-2">M-Pesa Phone Number</label>
+            <input name="mpesaPhone" value={payment.mpesaPhone} onChange={(e) => onChange({ mpesaPhone: e.target.value.replace(/\D/g, '') })} placeholder="2547XXXXXXXX" className={`w-full p-3 pl-4 rounded-xl border ${errors.mpesaPhone ? 'border-red-400' : 'border-green-300'} focus:ring-2 focus:ring-green-500 outline-none`} />
+            {errors.mpesaPhone && <p className="text-xs text-red-600 mt-1">{errors.mpesaPhone}</p>}
+            <p className="mt-3 text-xs text-green-700 flex items-center gap-1"><CheckCircleIcon className="w-4 h-4" /> You will receive an STK push prompt.</p>
+          </div>
+        )}
+        {payment.method === 'ghuba' && (
+          <div className="bg-purple-50 p-4 rounded-xl border border-purple-200">
+            <h4 className="font-semibold text-purple-900">Ghuba Pay</h4>
+            <p className="text-sm text-purple-700 mt-1">Fast and secure local payments via Ghuba gateway.</p>
+          </div>
+        )}
+        {payment.method === 'paypal' && (
+          <div className="bg-indigo-50 p-4 rounded-xl border border-indigo-200 text-indigo-900">
+            <h4 className="font-semibold">Pay with PayPal</h4>
+            <p className="text-sm mt-1">You will be redirected to PayPal.</p>
+          </div>
+        )}
+        {payment.method === 'paystack' && (
+          <div className="bg-yellow-50 p-4 rounded-xl border border-yellow-200 text-yellow-800">
+            <div className="font-bold">Pay via Paystack</div>
+            <p className="text-sm mt-1">Secure payment via Card, Bank Transfer, or USSD.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 function PaymentStepV1({ payment, onChange, errors, onInputChange }: any) {
   return (
     <div className="space-y-4 p-4 md:p-6">
@@ -1004,23 +1037,23 @@ const OrderSummary = ({ productName, price, subtotal, discountAmount, total, app
         <div className="flex-1">
           <div className="font-semibold text-gray-800">{productName}</div>
           <div className="text-sm text-gray-500 mt-1">KES {price.toFixed(2)}</div>
-            {appointment.date && (
-                  <div className="text-sm text-gray-500 mt-1">
-                    On{' '}
-                    {new Date(`${appointment.date}T00:00:00`).toLocaleDateString(
-                      undefined,
-                      {
-                        weekday: 'long',
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      }
-                    )}
-                    {' • '}
-                    {appointment.timeSlot}
-                  </div>
-                )}
+          {appointment.date && (
+            <div className="text-sm text-gray-500 mt-1">
+              On{' '}
+              {new Date(`${appointment.date}T00:00:00`).toLocaleDateString(
+                undefined,
+                {
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                  year: 'numeric',
+                }
+              )}
+              {' • '}
+              {appointment.timeSlot}
             </div>
+          )}
+        </div>
         <div className="font-extrabold">KES {total.toFixed(2)}</div>
       </div>
 

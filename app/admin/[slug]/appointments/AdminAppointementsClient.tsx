@@ -55,6 +55,7 @@ export interface AppointmentItem {
   timeSlot: string;
   client: Client;
   status: "Scheduled" | "Completed" | "Cancelled";
+  rawStatus?: string;
   notes?: string;
 }
 
@@ -124,6 +125,70 @@ export default function AdminAppointmentsClient({
   const [viewMode, setViewMode] = useState<"GRID" | "LIST">("GRID");
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [transitioningId, setTransitioningId] = useState<string | null>(null);
+  const [transitionError, setTransitionError] = useState<string | null>(null);
+
+  const mapRawBookingStatus = useCallback((raw: string): AppointmentItem["status"] => {
+    if (raw === "COMPLETED") return "Completed";
+    if (["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(raw)) return "Cancelled";
+    return "Scheduled";
+  }, []);
+
+  const getBookingLifecycleActions = useCallback((rawStatus?: string) => {
+    const status = (rawStatus || "").toUpperCase();
+    const allActions = [
+      { label: "Confirm", status: "CONFIRMED", className: "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60" },
+      { label: "Check In", status: "CHECKED_IN", className: "bg-indigo-50 text-indigo-700 border-indigo-200 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/60" },
+      { label: "Start", status: "IN_PROGRESS", className: "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60" },
+      { label: "Complete", status: "COMPLETED", className: "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700" },
+      { label: "No-Show", status: "NO_SHOW", className: "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700" },
+      { label: "Cancel", status: "CANCELLED", className: "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60" },
+    ];
+    if (["REQUESTED", "PENDING_APPROVAL", "RESCHEDULED", "AWAITING_DEPOSIT", "DEPOSIT_PAID", "AWAITING_CUSTOMER_ACCEPTANCE"].includes(status)) {
+      return allActions.filter((a) => ["CONFIRMED", "CANCELLED"].includes(a.status));
+    }
+    if (status === "CONFIRMED") {
+      return allActions.filter((a) => ["CHECKED_IN", "IN_PROGRESS", "NO_SHOW", "CANCELLED"].includes(a.status));
+    }
+    if (status === "CHECKED_IN") {
+      return allActions.filter((a) => ["IN_PROGRESS", "COMPLETED", "NO_SHOW", "CANCELLED"].includes(a.status));
+    }
+    if (status === "IN_PROGRESS") {
+      return allActions.filter((a) => ["COMPLETED", "CANCELLED"].includes(a.status));
+    }
+    if (["COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(status)) {
+      return [];
+    }
+    return allActions;
+  }, []);
+
+  const handleBookingTransition = useCallback(async (bookingId: string, nextStatus: string) => {
+    setTransitioningId(bookingId);
+    setTransitionError(null);
+    try {
+      const res = await fetch("/api/services/bookings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingId, status: nextStatus }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.success === false) {
+        throw new Error(json.error || `Failed to transition booking to ${nextStatus}`);
+      }
+      setItems((prev) =>
+        prev.map((item) =>
+          item && item.id === bookingId
+            ? { ...item, rawStatus: nextStatus, status: mapRawBookingStatus(nextStatus) }
+            : item
+        )
+      );
+      router.refresh();
+    } catch (err: any) {
+      setTransitionError(err?.message || "Failed to update booking status");
+    } finally {
+      setTransitioningId(null);
+    }
+  }, [mapRawBookingStatus, router]);
 
   useEffect(() => {
     if (initialData) setItems(initialData);
@@ -297,6 +362,26 @@ export default function AdminAppointmentsClient({
           fetch(targetUrl.toString(), { method: "PUT" })
             .then(res => { if (res.ok) router.refresh(); })
             .catch(err => console.error("Auto-sync background failure:", err));
+        } else if (item.type === "Appointment") {
+          const apt = item as AppointmentItem;
+          const nextRaw =
+            apt.rawStatus === "CONFIRMED"
+              ? "CHECKED_IN"
+              : apt.rawStatus === "CHECKED_IN"
+              ? "IN_PROGRESS"
+              : apt.rawStatus === "IN_PROGRESS" || updatedStatus === "Completed"
+              ? "COMPLETED"
+              : updatedStatus === "Cancelled"
+              ? "CANCELLED"
+              : "CONFIRMED";
+          fetch("/api/services/bookings", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ bookingId: id, status: nextRaw }),
+          })
+            .then(res => { if (res.ok) router.refresh(); })
+            .catch(err => console.error("Booking status sync failure:", err));
+          return { ...item, rawStatus: nextRaw, status: updatedStatus } as any;
         }
 
         return { ...item, status: updatedStatus } as any;
@@ -700,30 +785,68 @@ export default function AdminAppointmentsClient({
 
                     {/* Step Segmented Pipeline Control Matrix */}
                     <div>
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-2.5">
-                        Pipeline Management State
-                      </h4>
-                      <div className="flex flex-wrap gap-1.5">
-                        {(selectedItem.type === "Order" ? ORDER_STATUSES : APPT_STATUSES).map((status) => {
-                          const config = getStatusDetails(status);
-                          const isActive = (selectedItem.status || "").toUpperCase() === status;
-                          
-                          return (
-                            <button
-                              key={status}
-                              onClick={() => handleUpdateField(selectedItem.id, 'status', status)}
-                              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                                isActive
-                                  ? `${config.bg} ${config.text} ${config.border} shadow-xs ring-1 ring-current`
-                                  : 'bg-white dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 text-slate-400 hover:bg-slate-50'
-                              }`}
-                            >
-                              {isActive && <CheckCircleIcon className="w-3.5 h-3.5 stroke-[2]" />}
-                              {config.label}
-                            </button>
-                          );
-                        })}
+                      <div className="flex items-center justify-between mb-2.5">
+                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                          Pipeline Management State
+                        </h4>
+                        {selectedItem.type === "Appointment" && (selectedItem as AppointmentItem).rawStatus && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
+                            {(selectedItem as AppointmentItem).rawStatus}
+                          </span>
+                        )}
                       </div>
+                      {selectedItem.type === "Appointment" ? (
+                        <div className="space-y-2.5">
+                          {transitionError && (
+                            <div className="p-2.5 rounded-lg text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60">
+                              {transitionError}
+                            </div>
+                          )}
+                          <div className="flex flex-wrap gap-2">
+                            {getBookingLifecycleActions((selectedItem as AppointmentItem).rawStatus).map((action) => (
+                              <button
+                                key={action.status}
+                                type="button"
+                                disabled={transitioningId === selectedItem.id}
+                                onClick={() => handleBookingTransition(selectedItem.id, action.status)}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all disabled:opacity-50 ${action.className}`}
+                              >
+                                {transitioningId === selectedItem.id && (
+                                  <ArrowPathIcon className="w-3.5 h-3.5 animate-spin" />
+                                )}
+                                {action.label}
+                              </button>
+                            ))}
+                            {getBookingLifecycleActions((selectedItem as AppointmentItem).rawStatus).length === 0 && (
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                                This booking is in a terminal state ({(selectedItem as AppointmentItem).rawStatus}).
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {ORDER_STATUSES.map((status) => {
+                            const config = getStatusDetails(status);
+                            const isActive = (selectedItem.status || "").toUpperCase() === status;
+                            
+                            return (
+                              <button
+                                key={status}
+                                onClick={() => handleUpdateField(selectedItem.id, 'status', status)}
+                                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                                  isActive
+                                    ? `${config.bg} ${config.text} ${config.border} shadow-xs ring-1 ring-current`
+                                    : 'bg-white dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 text-slate-400 hover:bg-slate-50'
+                                }`}
+                              >
+                                {isActive && <CheckCircleIcon className="w-3.5 h-3.5 stroke-[2]" />}
+                                {config.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
 
                     {/* Meta Timeline Cells */}

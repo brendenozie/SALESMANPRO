@@ -16,6 +16,7 @@ import {
   PrinterIcon,
   SparklesIcon,
   TableCellsIcon,
+  CalendarDaysIcon,
 } from '@heroicons/react/24/outline';
 
 import { useStoreContext } from '@/contexts/StoreContext';
@@ -27,6 +28,7 @@ import { ProfileTab, SecurityTab, NotificationsTab, DomainTab, AccountTab } from
 import { KraTab } from './components/KraTab';
 import { WhatsAppAiTab } from './components/WhatsAppAiTab';
 import { SeoStrategyTab } from './components/SeoStrategyTab';
+import { BookingPoliciesTab } from './components/BookingPoliciesTab';
 import DocumentsPrintingClient from '../document-settings/DocumentsPrintingClient';
 import MascotSettingsClient from './ai-mascot/MascotSettingsClient';
 import FloorPlanManagementClient from './tables/FloorPlanManagementClient';
@@ -50,7 +52,7 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
   const [profileEmail, setProfileEmail] = useState(user.email);
   const [profilePhone, setProfilePhone] = useState(user.phone || '');
   const [profileAvatar, setProfileAvatar] = useState(user.avatarUrl);
-  
+
   // Passwords states
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -152,7 +154,7 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
   };
 
   return (
-    <div 
+    <div
       className="p-4 sm:p-6 lg:p-12 bg-gray-50 min-h-screen font-sans"
       style={{
         '--primary-color': primaryColor,
@@ -161,7 +163,7 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
       } as React.CSSProperties}
     >
       <div className="max-w-7xl mx-auto bg-white rounded-2xl shadow-xl border border-gray-100 flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-gray-100">
-        
+
         {/* Navigation Control Panel */}
         <nav className="w-full lg:w-1/4 flex lg:flex-col p-4 overflow-x-auto gap-2">
           {[
@@ -172,6 +174,7 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
             { id: 'seo', label: 'SEO & Search Presence', Icon: GlobeAltIcon, text: 'text-indigo-500' },
             { id: 'documents', label: 'Documents & Printing', Icon: PrinterIcon, text: 'text-emerald-500' },
             { id: 'floorplan', label: 'Tables & Bar Stations', Icon: TableCellsIcon, text: 'text-teal-500' },
+            { id: 'booking-policies', label: 'Booking Policies', Icon: CalendarDaysIcon, text: 'text-cyan-500' },
             { id: 'whatsapp', label: 'WhatsApp AI', Icon: ChatBubbleLeftRightIcon, text: 'text-green-500' },
             { id: 'mascot', label: 'AI Mascot Assistant', Icon: SparklesIcon, text: 'text-sky-500' },
             { id: 'kra', label: 'KRA eTIMS Tax', Icon: DocumentCheckIcon, text: 'text-red-500' }, // Linked high fidelity tracking icon
@@ -221,6 +224,7 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
                 </div>
               )}
               {activeTab === 'seo' && <SeoStrategyTab companyId={companyId} showStatus={showStatus} apiBaseUrl={apiBaseUrl} />}
+              {activeTab === 'booking-policies' && <BookingPoliciesTab companyId={companyId} showStatus={showStatus} />}
               {activeTab === 'kra' && <KraTab companyId={companyId} showStatus={showStatus} apiBaseUrl={apiBaseUrl} />}
               {activeTab === 'whatsapp' && <WhatsAppAiTab companyId={companyId} showStatus={showStatus} apiBaseUrl={apiBaseUrl} />}
               {activeTab === 'mascot' && (

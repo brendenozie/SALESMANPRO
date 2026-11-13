@@ -3,14 +3,15 @@
 
 import React, { useMemo, useState } from 'react';
 import Image from 'next/image';
+import { useRouter, useParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { StarIcon, EyeIcon, CalendarDaysIcon, RocketLaunchIcon } from '@heroicons/react/24/solid';
-import { 
-  CheckBadgeIcon, 
+import {
+  CheckBadgeIcon,
   ClockIcon,
   ShieldCheckIcon,
   UserGroupIcon,
-  SparklesIcon, 
+  SparklesIcon,
   HashtagIcon,
   CheckIcon,
   InformationCircleIcon,
@@ -30,21 +31,50 @@ const SERVICE_TIERS = [
 ];
 
 export function ServiceDetail({ product, related }: { product: MarketListingForm; related: MarketListingForm[] }) {
+  const router = useRouter();
+  const params = useParams();
+  const slug = String(params?.slug || '');
   const { addToCart } = useStateContext();
-  const [selectedTier, setSelectedTier] = useState(SERVICE_TIERS[0]);
+  const dynamicTiers = useMemo(() => {
+    const raw = (product as any)?.pricingTiers;
+    if (Array.isArray(raw) && raw.length > 0) {
+      return raw.map((t: any, idx: number) => ({
+        id: String(t.id || t.name || `tier-${idx}`),
+        name: String(t.name || t.label || `Tier ${idx + 1}`),
+        price: Number(t.price ?? t.additionalPrice ?? 0),
+        description: String(t.description || ''),
+        icon: <CheckBadgeIcon className="w-5 h-5" />,
+      }));
+    }
+    return SERVICE_TIERS;
+  }, [product]);
+  const [selectedTier, setSelectedTier] = useState(dynamicTiers[0]);
   const [showProcess, setShowProcess] = useState(false);
 
-  const totalPrice = (product.finalPrice || (product.sellingPrice || 0)) + selectedTier.price;
+  const totalPrice = (product.finalPrice || (product.sellingPrice || 0)) + (selectedTier?.price || 0);
+
+  const handleSecureBooking = () => {
+    addToCart({ ...product, selectedTier });
+    if (slug) {
+      const qs = new URLSearchParams({
+        listingId: product.id,
+        name: product.name,
+        price: String(totalPrice),
+        productType: 'service',
+      });
+      router.push(`/site/${slug}/service-provider/checkout?${qs.toString()}`);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-[#050505] transition-colors duration-700">
       <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row min-h-screen relative">
-        
+
         {/* --- LEFT: SERVICE IMMERSION --- */}
         <div className="w-full lg:w-7/12 lg:sticky lg:top-0 h-[50vh] lg:h-screen flex items-center justify-center p-6 lg:p-20 overflow-hidden">
           {/* Ambient Background Element */}
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-500/5 dark:bg-white/5 blur-[120px] rounded-full" />
-          
+
           <div className="relative w-full max-w-3xl aspect-[16/10] group">
             <motion.div
               initial={{ opacity: 0, y: 30 }}
@@ -55,13 +85,13 @@ export function ServiceDetail({ product, related }: { product: MarketListingForm
               <Image
                 src={product.images[0]?.url || product.images[0] || 'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=800&q=80'}
                 alt={product.name}
-                loader={({src})  => src }
+                loader={({ src }) => src}
                 fill
                 className="object-cover transition-transform duration-1000 group-hover:scale-110"
                 priority
               />
               <div className="absolute inset-0 bg-gradient-to-t from-zinc-900/80 via-transparent to-transparent" />
-              
+
               {/* Overlay Content */}
               <div className="absolute bottom-10 left-10 right-10 flex justify-between items-end">
                 <div className="text-white">
@@ -77,7 +107,7 @@ export function ServiceDetail({ product, related }: { product: MarketListingForm
             {/* Step-by-Step Methodology Overlay */}
             <AnimatePresence>
               {showProcess && (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
                   animate={{ opacity: 1, backdropFilter: "blur(12px)" }}
                   exit={{ opacity: 0 }}
@@ -86,14 +116,14 @@ export function ServiceDetail({ product, related }: { product: MarketListingForm
                   <h4 className="text-[10px] font-black uppercase tracking-[0.2em] mb-8 dark:text-white">Our Methodical Approach</h4>
                   <div className="space-y-6">
                     {['Initial Consultation', 'Expert Analysis', 'Precision Execution', 'Quality Assurance'].map((step, i) => (
-                      <motion.div 
+                      <motion.div
                         initial={{ opacity: 0, x: -20 }}
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ delay: i * 0.1 }}
-                        key={step} 
+                        key={step}
                         className="flex items-center gap-4 group"
                       >
-                        <span className="text-2xl font-light text-zinc-300 dark:text-zinc-700">0{i+1}</span>
+                        <span className="text-2xl font-light text-zinc-300 dark:text-zinc-700">0{i + 1}</span>
                         <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800 group-hover:bg-blue-500 transition-colors" />
                         <p className="text-sm font-bold dark:text-white">{step}</p>
                       </motion.div>
@@ -111,7 +141,7 @@ export function ServiceDetail({ product, related }: { product: MarketListingForm
         {/* --- RIGHT: SERVICE CONFIGURATION --- */}
         <div className="w-full lg:w-5/12 bg-white dark:bg-[#0a0a0a] p-8 lg:p-20 border-l border-zinc-100 dark:border-zinc-900 shadow-[-30px_0_60px_rgba(0,0,0,0.02)]">
           <div className="max-w-md mx-auto">
-            
+
             <header className="mb-12">
               <div className="flex items-center gap-2 mb-6">
                 <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -137,15 +167,14 @@ export function ServiceDetail({ product, related }: { product: MarketListingForm
             <section className="mb-12">
               <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-6">01. Service Tier</h3>
               <div className="space-y-4">
-                {SERVICE_TIERS.map((tier) => (
+                {dynamicTiers.map((tier: any) => (
                   <button
                     key={tier.id}
                     onClick={() => setSelectedTier(tier)}
-                    className={`w-full text-left p-6 rounded-[2rem] border transition-all duration-500 ${
-                      selectedTier.id === tier.id 
-                      ? 'border-zinc-900 dark:border-white bg-zinc-900 dark:bg-white text-white dark:text-black shadow-xl translate-x-2' 
-                      : 'border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                    }`}
+                    className={`w-full text-left p-6 rounded-[2rem] border transition-all duration-500 ${selectedTier.id === tier.id
+                        ? 'border-zinc-900 dark:border-white bg-zinc-900 dark:bg-white text-white dark:text-black shadow-xl translate-x-2'
+                        : 'border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                      }`}
                   >
                     <div className="flex items-center justify-between mb-2">
                       <div className="flex items-center gap-3">
@@ -168,7 +197,7 @@ export function ServiceDetail({ product, related }: { product: MarketListingForm
                 <motion.button
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
-                  onClick={() => addToCart({ ...product, selectedTier })}
+                  onClick={handleSecureBooking}
                   className="flex-[4] h-18 py-6 bg-zinc-900 dark:bg-white text-white dark:text-black rounded-[2.5rem] font-black uppercase text-[10px] tracking-[0.3em] flex items-center justify-center gap-3 shadow-2xl"
                 >
                   <CalendarDaysIcon className="w-5 h-5" />
@@ -192,7 +221,7 @@ export function ServiceDetail({ product, related }: { product: MarketListingForm
                 </div>
               </div>
 
-              <button 
+              <button
                 onClick={() => setShowProcess(true)}
                 className="w-full py-4 border border-zinc-100 dark:border-zinc-900 rounded-[2rem] text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
               >
@@ -216,11 +245,11 @@ export function ServiceDetail({ product, related }: { product: MarketListingForm
         </div>
       </section>
 
-      <WhatsAppInquiry 
+      <WhatsAppInquiry
         productName={product.name}
         productPrice={product.finalPrice || product.sellingPrice || 0}
         productUrl={window.location.href}
-        phoneNumber = "254712345678"
+        phoneNumber="254712345678"
       />
     </div>
   );

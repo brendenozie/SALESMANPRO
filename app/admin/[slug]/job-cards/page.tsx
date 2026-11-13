@@ -7,6 +7,9 @@ import {
   PlusIcon,
   ArrowPathIcon,
   CheckCircleIcon,
+  LinkIcon,
+  BanknotesIcon,
+  DocumentTextIcon,
 } from "@heroicons/react/24/outline";
 
 const STAGES = [
@@ -95,13 +98,18 @@ export default function AdminJobCardsPage() {
     }
   };
 
-  const handleStageChange = async (jobCardId: string, stage: string) => {
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [quoteCard, setQuoteCard] = useState<any | null>(null);
+  const [quoteAmount, setQuoteAmount] = useState("");
+  const [quoteNotes, setQuoteNotes] = useState("");
+
+  const handleStageChange = async (jobCardId: string, stage: string, extra: Record<string, any> = {}) => {
     setError("");
     try {
       const res = await fetch("/api/services/jobcards", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobCardId, stage }),
+        body: JSON.stringify({ id: jobCardId, stage, ...extra }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update stage");
@@ -109,6 +117,32 @@ export default function AdminJobCardsPage() {
     } catch (err: any) {
       setError(err.message);
     }
+  };
+
+  const handleCopyQuoteLink = async (jc: any) => {
+    const url = `${window.location.origin}/site/${slug}/service-provider/trackorder?ref=${encodeURIComponent(jc.jobNumber)}&phone=${encodeURIComponent(jc.customerPhone || "")}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedId(jc.id);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      setError("Could not copy link to clipboard");
+    }
+  };
+
+  const handleSendQuoteSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quoteCard) return;
+    const total = Number(quoteAmount) || 0;
+    await handleStageChange(quoteCard.id, "QUOTE_SENT", {
+      finalAmount: total,
+      estimatedLaborCost: total,
+      diagnosticFindings: quoteNotes || quoteCard.diagnosticFindings,
+      isApprovedByCustomer: false,
+    });
+    setQuoteCard(null);
+    setQuoteAmount("");
+    setQuoteNotes("");
   };
 
   return (
@@ -256,6 +290,63 @@ export default function AdminJobCardsPage() {
                 </span>
               </div>
 
+              {jc.booking && (
+                <div className="flex items-center justify-between text-[11px] bg-slate-50 dark:bg-gray-800/60 px-2.5 py-1.5 rounded-lg">
+                  <span className="text-slate-500">
+                    {jc.booking.depositPaid
+                      ? `Deposit Paid: KES ${Number(jc.booking.depositAmount || 0).toLocaleString()}`
+                      : jc.booking.depositRequired
+                      ? `Deposit Due: KES ${Number(jc.booking.depositAmount || 0).toLocaleString()}`
+                      : `Ref: ${jc.booking.bookingReference}`}
+                  </span>
+                  {Number(jc.finalAmount || 0) > Number(jc.booking.depositAmount || 0) && (
+                    <span className="font-semibold text-amber-700 dark:text-amber-400">
+                      Bal: KES {Math.max(0, Number(jc.finalAmount || 0) - (jc.booking.depositPaid ? Number(jc.booking.depositAmount || 0) : 0)).toLocaleString()}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                {["INTAKE", "INSPECTION", "IN_PROGRESS"].includes(jc.stage) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuoteCard(jc);
+                      setQuoteAmount(String(jc.finalAmount || jc.estimatedLaborCost || ""));
+                      setQuoteNotes(jc.diagnosticFindings || "");
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-[11px] font-medium hover:bg-amber-100"
+                  >
+                    <DocumentTextIcon className="w-3.5 h-3.5" />
+                    Send Quote
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleCopyQuoteLink(jc)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-[11px] font-medium hover:bg-indigo-100"
+                >
+                  <LinkIcon className="w-3.5 h-3.5" />
+                  {copiedId === jc.id ? "Link Copied!" : "Customer Link"}
+                </button>
+                {jc.stage !== "COMPLETED" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleStageChange(jc.id, "COMPLETED", {
+                        collectBalance: true,
+                        finalAmount: Number(jc.finalAmount || jc.estimatedLaborCost || 0),
+                      })
+                    }
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px] font-medium hover:bg-emerald-100"
+                  >
+                    <BanknotesIcon className="w-3.5 h-3.5" />
+                    Collect Balance
+                  </button>
+                )}
+              </div>
+
               <div className="flex items-center gap-2 pt-1">
                 <select
                   aria-label="Update stage"
@@ -282,6 +373,59 @@ export default function AdminJobCardsPage() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {quoteCard && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <form
+            onSubmit={handleSendQuoteSubmit}
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 p-6 space-y-4 shadow-xl"
+          >
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+              Send Quote for #{quoteCard.jobNumber}
+            </h3>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">
+                Quoted Total Amount (KES)
+              </label>
+              <input
+                type="number"
+                required
+                min={0}
+                value={quoteAmount}
+                onChange={(e) => setQuoteAmount(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-gray-600 mb-1">
+                Diagnostic Findings / Quote Breakdown
+              </label>
+              <textarea
+                rows={3}
+                value={quoteNotes}
+                onChange={(e) => setQuoteNotes(e.target.value)}
+                placeholder="Parts, labor, and scope of work..."
+                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setQuoteCard(null)}
+                className="px-4 py-2 rounded-lg border border-gray-300 text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"
+              >
+                Mark Quote Sent
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

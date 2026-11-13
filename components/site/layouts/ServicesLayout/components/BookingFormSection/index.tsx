@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { CalendarDaysIcon, MapPinIcon, ClockIcon } from '@heroicons/react/24/outline';
 import { useStoreContext } from '@/contexts/StoreContext';
@@ -44,6 +44,37 @@ export default function BookingFormSection() {
   const [errors, setErrors] = useState<Partial<BookingFormState>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitSuccess, setSubmitSuccess] = useState<boolean | null>(null);
+  const [liveSlots, setLiveSlots] = useState<{ startTime: string; endTime: string; available: boolean }[]>([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+
+  const todayIso = (() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+
+  useEffect(() => {
+    if (!companyId || !form.preferredDate) {
+      setLiveSlots([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingSlots(true);
+    fetch(`${apiBaseUrl}/services/availability?companyId=${encodeURIComponent(companyId)}&date=${encodeURIComponent(form.preferredDate)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        setLiveSlots((data.slots || []).filter((s: any) => s.available));
+      })
+      .catch(() => {
+        if (!cancelled) setLiveSlots([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSlots(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId, form.preferredDate]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -117,7 +148,7 @@ export default function BookingFormSection() {
           serviceAddress: form.address,
           notes: `Service: ${form.serviceType}. Message: ${form.message}`,
           channel: "WEBSITE",
-          vertical: "CLEANING_MAINTENANCE",
+          vertical: "GENERAL_SERVICE",
         }),
       });
 
@@ -131,7 +162,10 @@ export default function BookingFormSection() {
         }),
       }).catch(() => {});
 
-      if (!bookingRes.ok) throw new Error("Booking creation failed");
+      if (!bookingRes.ok) {
+        const errBody = await bookingRes.json().catch(() => ({}));
+        throw new Error(errBody?.error || errBody?.message || "Booking creation failed");
+      }
 
       console.log('Form & ServiceBooking Submitted Successfully');
       setSubmitSuccess(true);
@@ -332,6 +366,7 @@ export default function BookingFormSection() {
                 type="date"
                 id="preferredDate"
                 name="preferredDate"
+                min={todayIso}
                 value={form.preferredDate}
                 onChange={handleChange}
                 required
@@ -345,15 +380,37 @@ export default function BookingFormSection() {
                 Preferred Time
                 <ClockIcon className="inline-block w-5 h-5 ml-2 text-gray-500 dark:text-gray-400" />
               </label>
-              <input
-                type="time"
-                id="preferredTime"
-                name="preferredTime"
-                value={form.preferredTime}
-                onChange={handleChange}
-                required
-                className={`w-full border ${errors.preferredTime ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'} rounded-lg px-5 py-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2`}
-              />
+              {loadingSlots ? (
+                <div className="w-full border border-gray-300 dark:border-gray-600 rounded-lg px-5 py-3 bg-gray-50 dark:bg-gray-700 text-sm text-gray-400">
+                  Syncing available times...
+                </div>
+              ) : liveSlots.length > 0 ? (
+                <select
+                  id="preferredTime"
+                  name="preferredTime"
+                  value={form.preferredTime}
+                  onChange={handleChange}
+                  required
+                  className={`w-full border ${errors.preferredTime ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'} rounded-lg px-5 py-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2`}
+                >
+                  <option value="">Select an available time slot...</option>
+                  {liveSlots.map((slot) => (
+                    <option key={slot.startTime} value={slot.startTime}>
+                      {slot.startTime} - {slot.endTime}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  type="time"
+                  id="preferredTime"
+                  name="preferredTime"
+                  value={form.preferredTime}
+                  onChange={handleChange}
+                  required
+                  className={`w-full border ${errors.preferredTime ? 'border-red-500' : 'border-gray-300 dark:border-gray-600'} rounded-lg px-5 py-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2`}
+                />
+              )}
               {errors.preferredTime && <p className="text-red-500 text-xs mt-1">{errors.preferredTime}</p>}
             </motion.div>
           </div>

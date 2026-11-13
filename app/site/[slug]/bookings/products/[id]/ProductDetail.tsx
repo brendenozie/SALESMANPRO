@@ -3,6 +3,7 @@
 
 import React, { useState } from 'react';
 import Image from 'next/image';
+import { useRouter, useParams } from 'next/navigation';
 // import ProductCard from '@/components/shop/ProductCard'; // Assuming ProductCard is the correct component for individual products
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
 import { StarIcon, PlusIcon, MinusIcon } from '@heroicons/react/24/solid';
@@ -12,11 +13,14 @@ import { StoreForm, MarketListingForm } from '@/types/typings'; // Import releva
 import ProductCard from '@/components/site/layouts/EcommerceLayout/body/components/ProductCard';
 
 
-export default async function ProductDetail({ product, related, storeData }: {
+export default function ProductDetail({ product, related, storeData }: {
   product: MarketListingForm;
   related: MarketListingForm[];
   storeData: StoreForm;
 }) {
+  const router = useRouter();
+  const params = useParams();
+  const slug = String(params?.slug || storeData?.slug || '');
   const { addToCart, decreaseQuantity, cart } = useStateContext();
   const [mainIndex, setMainIndex] = useState(0);
 
@@ -163,17 +167,35 @@ export default async function ProductDetail({ product, related, storeData }: {
                 </motion.button>
               </div>
             ) : (
-              <motion.button
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={handleAddToCart}
-                className="w-full sm:w-auto flex-grow px-8 py-4 rounded-xl text-white font-bold text-xl shadow-lg transition-all duration-300 hover:shadow-xl"
-                style={{
-                  background: `linear-gradient(135deg, ${primary}, ${secondary})`,
-                }}
-              >
-                Add to Cart
-              </motion.button>
+              <div className="flex flex-wrap gap-3 w-full">
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={handleAddToCart}
+                  className="w-full sm:w-auto flex-grow px-8 py-4 rounded-xl text-white font-bold text-xl shadow-lg transition-all duration-300 hover:shadow-xl"
+                  style={{
+                    background: `linear-gradient(135deg, ${primary}, ${secondary})`,
+                  }}
+                >
+                  Add to Cart
+                </motion.button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const price = product.finalPrice || product.sellingPrice || 0;
+                    const qs = new URLSearchParams({
+                      listingId: product.id,
+                      name: product.name,
+                      price: String(price),
+                      productType: 'service',
+                    });
+                    router.push(`/site/${slug}/bookings/checkout?${qs.toString()}`);
+                  }}
+                  className="w-full sm:w-auto px-8 py-4 rounded-xl border-2 border-indigo-600 text-indigo-600 font-bold text-xl hover:bg-indigo-50 transition-all duration-300"
+                >
+                  Book Now
+                </button>
+              </div>
             )}
           </div>
         </div>

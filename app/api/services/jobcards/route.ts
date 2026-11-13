@@ -169,7 +169,8 @@ export const PATCH = withApiHandler(
 
     const body = await req.json();
     const {
-      id,
+      id: rawId,
+      jobCardId,
       stage,
       servicePayload,
       diagnosticFindings,
@@ -180,7 +181,9 @@ export const PATCH = withApiHandler(
       isApprovedByCustomer,
       assignedStaffId,
       actualCompletedDate,
+      collectBalance,
     } = body;
+    const id = rawId || jobCardId;
 
     if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) {
       return NextResponse.json({ success: false, error: "Valid job card ID is required" }, { status: 400 });
@@ -232,10 +235,21 @@ export const PATCH = withApiHandler(
       where: { id: existing.id },
       data: updateData,
       include: {
+        booking: true,
         assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
         marketplaceListing: { select: { id: true, name: true } },
       },
     });
+
+    if (collectBalance && existing.bookingId) {
+      await prisma.serviceBooking.updateMany({
+        where: { id: existing.bookingId, companyId },
+        data: {
+          depositPaid: true,
+          ...(finalAmount !== undefined ? { totalPrice: Number(finalAmount) } : {}),
+        },
+      });
+    }
 
     if (stage && (stage === "READY_FOR_COLLECTION" || stage === "COMPLETED" || stage === "AWAITING_APPROVAL")) {
       NotificationService.publishEvent({

@@ -1243,11 +1243,6 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
-            label: "Kitchen Display (KDS)",
-            href: `/admin/${adminSlug}/pos/kds`,
-            minTier: "Ghuba Basic",
-          },
-          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -1298,6 +1293,12 @@ export const getCategoryMenus = (
         label: "Staff Schedules",
         href: `/admin/${adminSlug}/staff-schedules`,
         icon: CalendarIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Staff Members",
+        href: `/admin/${adminSlug}/staff-members`,
+        icon: UsersIcon,
         minTier: "Ghuba Starter",
       },
       {
@@ -1500,16 +1501,6 @@ export const getCategoryMenus = (
           minTier: "Ghuba Basic",
         },
         {
-          label: "Work Orders & Job Cards",
-          href: `/admin/${adminSlug}/job-cards`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Staff Schedules",
-          href: `/admin/${adminSlug}/staff-schedules`,
-          minTier: "Ghuba Starter",
-        },
-        {
           label: "Customer Display (CFD)",
           href: `/pos/cfd`,
           minTier: "Ghuba Basic",
@@ -1575,6 +1566,12 @@ export const getCategoryMenus = (
         label: "Staff Schedules",
         href: `/admin/${adminSlug}/staff-schedules`,
         icon: CalendarIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Staff Members",
+        href: `/admin/${adminSlug}/staff-members`,
+        icon: UsersIcon,
         minTier: "Ghuba Starter",
       },
       {
@@ -2111,16 +2108,6 @@ export const getCategoryMenus = (
           minTier: "Ghuba Basic",
         },
         {
-          label: "Work Orders & Job Cards",
-          href: `/admin/${adminSlug}/job-cards`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Staff Schedules",
-          href: `/admin/${adminSlug}/staff-schedules`,
-          minTier: "Ghuba Starter",
-        },
-        {
           label: "Customer Display (CFD)",
           href: `/pos/cfd`,
           minTier: "Ghuba Basic",
@@ -2186,6 +2173,12 @@ export const getCategoryMenus = (
         label: "Staff Schedules",
         href: `/admin/${adminSlug}/staff-schedules`,
         icon: CalendarIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Staff Members",
+        href: `/admin/${adminSlug}/staff-members`,
+        icon: UsersIcon,
         minTier: "Ghuba Starter",
       },
       {
@@ -2390,16 +2383,6 @@ export const getCategoryMenus = (
           minTier: "Ghuba Basic",
         },
         {
-          label: "Work Orders & Job Cards",
-          href: `/admin/${adminSlug}/job-cards`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Staff Schedules",
-          href: `/admin/${adminSlug}/staff-schedules`,
-          minTier: "Ghuba Starter",
-        },
-        {
           label: "Customer Display (CFD)",
           href: `/pos/cfd`,
           minTier: "Ghuba Basic",
@@ -2465,6 +2448,12 @@ export const getCategoryMenus = (
         label: "Staff Schedules",
         href: `/admin/${adminSlug}/staff-schedules`,
         icon: CalendarIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Staff Members",
+        href: `/admin/${adminSlug}/staff-members`,
+        icon: UsersIcon,
         minTier: "Ghuba Starter",
       },
       {
@@ -2669,16 +2658,6 @@ export const getCategoryMenus = (
           minTier: "Ghuba Basic",
         },
         {
-          label: "Work Orders & Job Cards",
-          href: `/admin/${adminSlug}/job-cards`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Staff Schedules",
-          href: `/admin/${adminSlug}/staff-schedules`,
-          minTier: "Ghuba Starter",
-        },
-        {
           label: "Customer Display (CFD)",
           href: `/pos/cfd`,
           minTier: "Ghuba Basic",
@@ -2744,6 +2723,12 @@ export const getCategoryMenus = (
         label: "Staff Schedules",
         href: `/admin/${adminSlug}/staff-schedules`,
         icon: CalendarIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Staff Members",
+        href: `/admin/${adminSlug}/staff-members`,
+        icon: UsersIcon,
         minTier: "Ghuba Starter",
       },
       {
@@ -9000,16 +8985,6 @@ export const getCategoryMenus = (
           minTier: "Ghuba Basic",
         },
         {
-          label: "Work Orders & Job Cards",
-          href: `/admin/${adminSlug}/job-cards`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Staff Schedules",
-          href: `/admin/${adminSlug}/staff-schedules`,
-          minTier: "Ghuba Starter",
-        },
-        {
           label: "Customer Display (CFD)",
           href: `/pos/cfd`,
           minTier: "Ghuba Basic",
@@ -9192,16 +9167,6 @@ export const getCategoryMenus = (
           minTier: "Ghuba Basic",
         },
         {
-          label: "Work Orders & Job Cards",
-          href: `/admin/${adminSlug}/job-cards`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Staff Schedules",
-          href: `/admin/${adminSlug}/staff-schedules`,
-          minTier: "Ghuba Starter",
-        },
-        {
           label: "Customer Display (CFD)",
           href: `/pos/cfd`,
           minTier: "Ghuba Basic",
@@ -9318,16 +9283,6 @@ export const getCategoryMenus = (
           label: "Store POS Register",
           href: `/admin/${adminSlug}/service-pos`,
           minTier: "Ghuba Basic",
-        },
-        {
-          label: "Work Orders & Job Cards",
-          href: `/admin/${adminSlug}/job-cards`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Staff Schedules",
-          href: `/admin/${adminSlug}/staff-schedules`,
-          minTier: "Ghuba Starter",
         },
         {
           label: "Customer Display (CFD)",
