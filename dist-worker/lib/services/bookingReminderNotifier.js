@@ -5,7 +5,7 @@
  * Automated Pre-Appointment Reminder Engine for ServiceBooking records.
  * Queries upcoming CONFIRMED / RESCHEDULED bookings within the requested window
  * (e.g. 24h or 2h) and dispatches WhatsApp reminders via the company's active
- * Meta WhatsApp account or platform fallback, deduplicated via ServiceBookingAudit.
+ * Meta WhatsApp account or platform fallback, deduplicated via ServiceBooking.auditHistory.
  */
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
@@ -59,14 +59,11 @@ async function scanAndSendUpcomingBookingReminders(hoursAhead = 24) {
             continue;
         }
         report.scanned += 1;
-        const existingAudit = await prismadb_1.default.serviceBookingAudit.findFirst({
-            where: {
-                bookingId: booking.id,
-                reason: { startsWith: reminderTag },
-            },
-            select: { id: true },
-        });
-        if (existingAudit) {
+        const auditHistory = Array.isArray(booking.auditHistory)
+            ? booking.auditHistory
+            : [];
+        const alreadySent = auditHistory.some((entry) => typeof entry?.reason === "string" && entry.reason.startsWith(reminderTag));
+        if (alreadySent) {
             report.skippedAlreadySent += 1;
             continue;
         }
@@ -105,15 +102,20 @@ async function scanAndSendUpcomingBookingReminders(hoursAhead = 24) {
             else {
                 throw new Error("No active WhatsApp channel configured for this tenant");
             }
-            await prismadb_1.default.serviceBookingAudit.create({
+            await prismadb_1.default.serviceBooking.update({
+                where: { id: booking.id },
                 data: {
-                    bookingId: booking.id,
-                    companyId: booking.companyId,
-                    fromStatus: booking.status,
-                    toStatus: booking.status,
-                    actorName: "System Reminder Cron",
-                    actorRole: "SYSTEM",
-                    reason: `${reminderTag}: Sent WhatsApp reminder to ${normalizedPhone}`,
+                    auditHistory: [
+                        ...auditHistory,
+                        {
+                            actorName: "System Reminder Cron",
+                            actorRole: "SYSTEM",
+                            fromStatus: booking.status,
+                            toStatus: booking.status,
+                            reason: `${reminderTag}: Sent WhatsApp reminder to ${normalizedPhone}`,
+                            timestamp: new Date().toISOString(),
+                        },
+                    ],
                 },
             });
             report.sent += 1;

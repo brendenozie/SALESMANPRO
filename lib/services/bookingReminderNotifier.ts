@@ -4,7 +4,7 @@
  * Automated Pre-Appointment Reminder Engine for ServiceBooking records.
  * Queries upcoming CONFIRMED / RESCHEDULED bookings within the requested window
  * (e.g. 24h or 2h) and dispatches WhatsApp reminders via the company's active
- * Meta WhatsApp account or platform fallback, deduplicated via ServiceBookingAudit.
+ * Meta WhatsApp account or platform fallback, deduplicated via ServiceBooking.auditHistory.
  */
 
 import prisma from "@/server/db/prismadb";
@@ -73,15 +73,14 @@ export async function scanAndSendUpcomingBookingReminders(
 
     report.scanned += 1;
 
-    const existingAudit = await prisma.serviceBookingAudit.findFirst({
-      where: {
-        bookingId: booking.id,
-        reason: { startsWith: reminderTag },
-      },
-      select: { id: true },
-    });
+    const auditHistory = Array.isArray(booking.auditHistory)
+      ? (booking.auditHistory as Array<Record<string, any>>)
+      : [];
+    const alreadySent = auditHistory.some(
+      (entry) => typeof entry?.reason === "string" && entry.reason.startsWith(reminderTag)
+    );
 
-    if (existingAudit) {
+    if (alreadySent) {
       report.skippedAlreadySent += 1;
       continue;
     }
@@ -128,15 +127,20 @@ export async function scanAndSendUpcomingBookingReminders(
         throw new Error("No active WhatsApp channel configured for this tenant");
       }
 
-      await prisma.serviceBookingAudit.create({
+      await prisma.serviceBooking.update({
+        where: { id: booking.id },
         data: {
-          bookingId: booking.id,
-          companyId: booking.companyId,
-          fromStatus: booking.status,
-          toStatus: booking.status,
-          actorName: "System Reminder Cron",
-          actorRole: "SYSTEM",
-          reason: `${reminderTag}: Sent WhatsApp reminder to ${normalizedPhone}`,
+          auditHistory: [
+            ...auditHistory,
+            {
+              actorName: "System Reminder Cron",
+              actorRole: "SYSTEM",
+              fromStatus: booking.status,
+              toStatus: booking.status,
+              reason: `${reminderTag}: Sent WhatsApp reminder to ${normalizedPhone}`,
+              timestamp: new Date().toISOString(),
+            },
+          ],
         },
       });
 
