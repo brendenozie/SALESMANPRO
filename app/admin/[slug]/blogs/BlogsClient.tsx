@@ -60,7 +60,20 @@ export default function BlogsClient({
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
-  const [activeTab, setActiveTab] = useState<StudioTab>("articles");
+  const initialTabParam = searchParams.get("tab");
+  const validTabs: StudioTab[] = ["articles", "comments", "newsletter", "analytics"];
+  const resolvedInitialTab: StudioTab = validTabs.includes(initialTabParam as StudioTab)
+    ? (initialTabParam as StudioTab)
+    : "articles";
+
+  const [activeTab, setActiveTab] = useState<StudioTab>(resolvedInitialTab);
+
+  useEffect(() => {
+    const t = searchParams.get("tab") as StudioTab | null;
+    if (t && validTabs.includes(t)) {
+      setActiveTab(t);
+    }
+  }, [searchParams]);
   const [blogs, setBlogs] = useState<BlogItem[]>(initialBlogs);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");

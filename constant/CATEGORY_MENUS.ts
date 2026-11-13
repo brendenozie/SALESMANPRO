@@ -1276,12 +1276,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Calendar",
         href: `/admin/${adminSlug}/calendar`,
@@ -1553,12 +1553,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Calendar",
         href: `/admin/${adminSlug}/calendar`,
@@ -1718,12 +1718,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Locations",
         href: `/admin/${adminSlug}/locations`,
@@ -1928,12 +1928,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Patients",
         href: `/admin/${adminSlug}/health-patients`,
@@ -2164,12 +2164,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Calendar",
         href: `/admin/${adminSlug}/calendar`,
@@ -2443,12 +2443,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Calendar",
         href: `/admin/${adminSlug}/calendar`,
@@ -2722,12 +2722,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Calendar",
         href: `/admin/${adminSlug}/calendar`,
@@ -2955,8 +2955,13 @@ export const getCategoryMenus = (
             minTier: "Ghuba Starter",
           },
           {
+            label: "Newsletter",
+            href: `/admin/${adminSlug}/blogs?tab=newsletter`,
+            minTier: "Ghuba Starter",
+          },
+          {
             label: "Content Analytics",
-            href: `/admin/${adminSlug}/analytics`,
+            href: `/admin/${adminSlug}/blogs?tab=analytics`,
             minTier: "Ghuba Starter",
           },
         ],
@@ -2979,12 +2984,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Podcast",
         icon: PlayCircleIcon,
@@ -3078,7 +3083,7 @@ export const getCategoryMenus = (
       },
       {
         label: "Comments",
-        href: `/admin/${adminSlug}/comments`,
+        href: `/admin/${adminSlug}/blogs?tab=comments`,
         icon: ChatBubbleBottomCenterTextIcon,
         minTier: "Ghuba Starter",
       },
@@ -3745,12 +3750,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Projects",
         href: `/admin/${adminSlug}/projects`,
@@ -3962,12 +3967,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Services",
         href: `/admin/${adminSlug}/services`,
@@ -4171,12 +4176,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
       label: "POS",
       icon: ClipboardDocumentListIcon,
@@ -4416,12 +4421,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Manage Events",
         href: `/admin/${adminSlug}/manage-events`,
@@ -5160,12 +5165,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Content Library", // Renamed for clarity
         href: `/admin/${adminSlug}/media-content`, // Unified content management
@@ -5338,12 +5343,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Services",
         href: `/admin/${adminSlug}/services`,
@@ -5522,12 +5527,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Vehicles",
         href: `/admin/${adminSlug}/vehicles`,
@@ -5684,12 +5689,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Vehicles",
         href: `/admin/${adminSlug}/vehicles`,
@@ -5846,12 +5851,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Vehicles",
         href: `/admin/${adminSlug}/vehicles`,
@@ -6008,12 +6013,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Destinations",
         href: `/admin/${adminSlug}/travel-destinations`,
@@ -6328,12 +6333,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Properties",
         href: `/admin/${adminSlug}/properties`,
@@ -6625,12 +6630,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Programs",
         href: `/admin/${adminSlug}/fitness-listings`,
@@ -6899,12 +6904,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Programs & Courses",
         icon: BookOpenIcon, // Icon for a book or learning
@@ -7092,12 +7097,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Programs & Courses",
         icon: BookOpenIcon, // Icon for a book or learning
@@ -7352,12 +7357,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Clients",
         href: `/admin/${adminSlug}/consumers`,
@@ -7547,12 +7552,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Services",
         icon: ClipboardDocumentListIcon,
@@ -7818,12 +7823,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Clients",
         href: `/admin/${adminSlug}/consumers`,
@@ -9048,12 +9053,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Security Services",
         href: `/admin/${adminSlug}/services`,
@@ -9240,12 +9245,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Appointments & Bookings",
         href: `/admin/${adminSlug}/appointments`,
@@ -9368,12 +9373,12 @@ export const getCategoryMenus = (
         icon: GlobeAltIcon,
         minTier: "Ghuba Starter",
       },
-      // {
-      //   label: "Media Library",
-      //   href: `/admin/${adminSlug}/media-library`,
-      //   icon: PhotoIcon,
-      //   minTier: "Ghuba Starter",
-      // },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
       {
         label: "Garment Orders",
         href: `/admin/${adminSlug}/orders`,
