@@ -3,6 +3,35 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { Prisma } from "@prisma/client";
+import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
+
+function formatServiceBookingAsAppointment(sb: any) {
+  const dateStr = sb.bookingDate
+    ? new Date(sb.bookingDate).toISOString().split("T")[0]
+    : "N/A";
+  let displayTime = sb.startTime || "09:00";
+  const [hRaw, mRaw] = displayTime.split(":");
+  const hNum = Number(hRaw);
+  if (!isNaN(hNum)) {
+    const ampm = hNum >= 12 ? "PM" : "AM";
+    const h12 = hNum % 12 || 12;
+    displayTime = `${String(h12).padStart(2, "0")}:${(mRaw || "00").padStart(2, "0")} ${ampm}`;
+  }
+  return {
+    id: sb.id,
+    patientName: sb.customerName ?? "N/A",
+    doctorId: sb.assignedStaffId ?? null,
+    doctorName: sb.assignedStaff?.user?.name ?? "N/A",
+    date: dateStr,
+    time: displayTime,
+    status: sb.status,
+    service: sb.marketplaceListing?.title || sb.notes || "Service",
+    createdAt: sb.createdAt
+      ? new Date(sb.createdAt).toISOString().split("T")[0]
+      : "N/A",
+    source: "SERVICE_BOOKING",
+  };
+}
 
 // Deterministic ISO parsing to ensure format stability across any server hosting locale
 function formatAppointmentData(appointment: any) {
@@ -83,7 +112,7 @@ export const GET = withApiHandler(async (request, context) => {
       );
       return response;
     }
-  } catch (e) {}
+  } catch (e) { }
 
   const where: any = { companyId };
 
@@ -108,7 +137,32 @@ export const GET = withApiHandler(async (request, context) => {
   }
 
   try {
-    const [appointments, total] = await prisma.$transaction([
+    const sbWhere: any = { companyId };
+    if (user.role !== "ADMIN") {
+      sbWhere.assignedStaff = { userId: user.id };
+    }
+    if (filterStatus && filterStatus !== "All") {
+      sbWhere.status = filterStatus;
+    }
+    if (searchTerm) {
+      sbWhere.OR = [
+        { customerName: { contains: searchTerm, mode: "insensitive" } },
+        { notes: { contains: searchTerm, mode: "insensitive" } },
+        { assignedStaff: { user: { name: { contains: searchTerm, mode: "insensitive" } } } },
+      ];
+    }
+
+    const [serviceBookings, sbTotal, appointments, legacyTotal] = await Promise.all([
+      prisma.serviceBooking.findMany({
+        where: sbWhere,
+        include: {
+          assignedStaff: { select: { user: { select: { name: true } } } },
+          marketplaceListing: { select: { title: true } },
+        },
+        orderBy: { bookingDate: "asc" },
+        take: limit,
+      }),
+      prisma.serviceBooking.count({ where: sbWhere }),
       prisma.appointment.findMany({
         where,
         select: baseSelect,
@@ -119,7 +173,12 @@ export const GET = withApiHandler(async (request, context) => {
       prisma.appointment.count({ where }),
     ]);
 
-    const formatted = appointments.map(formatAppointmentData);
+    const formatted = [
+      ...serviceBookings.map(formatServiceBookingAsAppointment),
+      ...appointments.map((a: any) => ({ ...formatAppointmentData(a), source: "LEGACY_APPOINTMENT" })),
+    ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, limit);
+
+    const total = sbTotal + legacyTotal;
     const responseData = {
       data: formatted,
       meta: { page, limit, total, pages: Math.ceil(total / limit) },
@@ -127,7 +186,7 @@ export const GET = withApiHandler(async (request, context) => {
 
     try {
       await cacheSet(cacheKey, responseData, 60);
-    } catch (e) {}
+    } catch (e) { }
 
     const response = formatResponse(
       true,
@@ -183,26 +242,43 @@ export const POST = withApiHandler(async (request, context) => {
       );
     }
 
-    const created = await prisma.appointment.create({
-      data: {
-        userId,
-        doctorId,
-        service,
-        date: appointmentDateTime,
-        status,
-        companyId,
-      },
-      select: baseSelect,
+    // P2-3 Adapter: Route new appointments into authoritative ServiceBooking
+    const [patientUser, staffProfile, consumer] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, phone: true } }),
+      prisma.staffProfile.findFirst({
+        where: { companyId, OR: [{ id: doctorId }, { userId: doctorId }] },
+        select: { id: true, user: { select: { name: true } } },
+      }),
+      prisma.consumer.findFirst({ where: { userId }, select: { id: true } }),
+    ]);
+
+    const { booking } = await createAuthoritativeServiceBooking({
+      companyId,
+      assignedStaffId: staffProfile?.id ?? null,
+      consumerId: consumer?.id ?? null,
+      customerName: patientUser?.name || "Customer",
+      customerPhone: patientUser?.phone || "0000000000",
+      customerEmail: patientUser?.email ?? null,
+      bookingDate: date,
+      startTime: String(time).slice(0, 5),
+      durationMinutes: Number(body.durationMinutes) || 30,
+      channel: "POS",
+      notes: service || "Appointment",
+      actorId: user.id,
+      actorRole: user.role,
     });
 
     try {
       await cacheDel(`tenant:${companyId}:appointments:*`);
       await cacheDel(`admin:appointments:*`);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(
       true,
-      formatAppointmentData(created),
+      formatServiceBookingAsAppointment({
+        ...booking,
+        assignedStaff: staffProfile ? { user: staffProfile.user } : null,
+      }),
       "Appointment recorded successfully",
       201,
     );

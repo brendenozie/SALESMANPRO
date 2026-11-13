@@ -189,28 +189,58 @@ export const PATCH = withApiHandler(
     }
 
     const body = await req.json();
-    const { id, status, reason, assignedStaffId, newDate, newStartTime } = body;
+    const {
+      id,
+      status,
+      reason,
+      assignedStaffId,
+      newDate,
+      newStartTime,
+      dispatchStatus,
+      serviceLatitude,
+      serviceLongitude,
+      crewStaffIds,
+    } = body;
 
     if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) {
       return NextResponse.json({ success: false, error: "Valid booking id is required" }, { status: 400 });
     }
 
-    if (!status) {
-      return NextResponse.json({ success: false, error: "Target status is required" }, { status: 400 });
+    if (!status && !dispatchStatus && serviceLatitude === undefined && !Array.isArray(crewStaffIds)) {
+      return NextResponse.json({ success: false, error: "Target status or dispatch update is required" }, { status: 400 });
     }
 
     try {
-      const updated = await transitionServiceBookingStatus({
-        bookingId: id,
-        companyId,
-        toStatus: status,
-        actorId: context.user?.id || "STAFF",
-        actorRole: context.user?.role || "ADMIN",
-        reason,
-        assignedStaffId,
-        newDate,
-        newStartTime,
-      });
+      let updated: any = null;
+      if (status) {
+        updated = await transitionServiceBookingStatus({
+          bookingId: id,
+          companyId,
+          toStatus: status,
+          actorId: context.user?.id || "STAFF",
+          actorRole: context.user?.role || "ADMIN",
+          reason,
+          assignedStaffId,
+          newDate,
+          newStartTime,
+        });
+      }
+
+      if (dispatchStatus || serviceLatitude !== undefined || serviceLongitude !== undefined || Array.isArray(crewStaffIds)) {
+        const existing = await prisma.serviceBooking.findFirst({ where: { id, companyId }, select: { id: true } });
+        if (!existing) {
+          return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
+        }
+        updated = await prisma.serviceBooking.update({
+          where: { id },
+          data: {
+            ...(dispatchStatus ? { dispatchStatus } : {}),
+            ...(serviceLatitude !== undefined ? { serviceLatitude: Number(serviceLatitude) } : {}),
+            ...(serviceLongitude !== undefined ? { serviceLongitude: Number(serviceLongitude) } : {}),
+            ...(Array.isArray(crewStaffIds) ? { crewStaffIds } : {}),
+          } as any,
+        });
+      }
 
       return NextResponse.json({ success: true, data: updated }, { status: 200 });
     } catch (error: any) {

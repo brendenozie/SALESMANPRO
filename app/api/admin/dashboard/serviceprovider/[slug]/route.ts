@@ -12,24 +12,24 @@ const getStartOfDay = (date: Date) => {
 
 export const GET = withApiHandler(
   async (_request, { params }) => {
-    const companyId = params?.slug as string;
+    const slugOrId = params?.slug as string;
 
     try {
       // Find the company by its slug to get the ID
-      
-    const cacheKey = buildTenantCacheKey(companyId, "serviceprovider", {});
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+      const cacheKey = buildTenantCacheKey(slugOrId, "serviceprovider", {});
 
-        const isObjectId = /^[0-9a-fA-F]{24}$/.test(companyId);
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
+
+      const isObjectId = /^[0-9a-fA-F]{24}$/.test(slugOrId);
       const company = await prisma.company.findFirst({
         where: {
           OR: [
-            ...(isObjectId ? [{ id: companyId }] : []),
-            { slug: companyId },
+            ...(isObjectId ? [{ id: slugOrId }] : []),
+            { slug: slugOrId },
           ],
         },
         select: { id: true },
@@ -39,52 +39,70 @@ export const GET = withApiHandler(
         return formatResponse(false, { message: "Company not found" });
       }
 
-      const resolvedCompanyId = company.id;
-      const companyId = resolvedCompanyId;
+      const companyId = company.id;
 
       const now = new Date();
       const todayStart = getStartOfDay(now);
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
-      // --- KPI STATS ---
-      const newBookingsToday = await prisma.booking.count({
-        where: {
-          companyId,
-          createdAt: { gte: todayStart },
-        },
-      });
+      // --- KPI STATS (Converged ServiceBooking + Legacy Booking) ---
+      const [legacyBookingsToday, sbBookingsToday] = await Promise.all([
+        prisma.booking.count({
+          where: { companyId, createdAt: { gte: todayStart } },
+        }),
+        prisma.serviceBooking.count({
+          where: { companyId, createdAt: { gte: todayStart } },
+        }),
+      ]);
+      const newBookingsToday = legacyBookingsToday + sbBookingsToday;
 
-      const activeClients = await prisma.client.count({
-        where: {
-          companyId,
-          membershipStatus: 'ACTIVE',
-        },
-      });
+      const [legacyClients, consumerCount] = await Promise.all([
+        prisma.client.count({
+          where: { companyId, membershipStatus: "ACTIVE" },
+        }),
+        prisma.consumer.count({
+          where: { companyId },
+        }),
+      ]);
+      const activeClients = legacyClients + consumerCount;
 
       const feedbackReceivedMonth = await prisma.testimonial.count({
-        where: {
-          companyId,
-          // createdAt: { gte: monthStart },
-        },
+        where: { companyId },
       });
 
-      const completedBookingsMonth = await prisma.booking.findMany({
+      const [completedBookingsMonth, completedSbMonth] = await Promise.all([
+        prisma.booking.findMany({
           where: {
-              companyId,
-              status: 'COMPLETED',
-              startTime: { gte: monthStart },
-              endTime: { not: null }
+            companyId,
+            status: "COMPLETED",
+            startTime: { gte: monthStart },
+            endTime: { not: null },
           },
-          select: { startTime: true, endTime: true }
-      });
-      
-      const hoursWorkedMonth = completedBookingsMonth.reduce((total, booking) => {
-          if(booking.startTime && booking.endTime) {
-              const durationMillis = booking.endTime.getTime() - booking.startTime.getTime();
-              return total + (durationMillis / (1000 * 60 * 60));
+          select: { startTime: true, endTime: true },
+        }),
+        prisma.serviceBooking.findMany({
+          where: {
+            companyId,
+            status: "COMPLETED",
+            bookingDate: { gte: monthStart },
+          },
+          select: { durationMinutes: true },
+        }),
+      ]);
+
+      const hoursWorkedMonth =
+        completedBookingsMonth.reduce((total, booking) => {
+          if (booking.startTime && booking.endTime) {
+            const durationMillis =
+              booking.endTime.getTime() - booking.startTime.getTime();
+            return total + durationMillis / (1000 * 60 * 60);
           }
           return total;
-      }, 0);
+        }, 0) +
+        completedSbMonth.reduce(
+          (total, sb) => total + (sb.durationMinutes || 30) / 60,
+          0,
+        );
 
 
       const pendingTasks = await prisma.task.count({
@@ -95,32 +113,65 @@ export const GET = withApiHandler(
       });
 
       // --- LISTS FOR UI ---
-      const upcomingBookings = await prisma.booking.findMany({
-        where: {
-          companyId,
-          status: 'PENDING',
-          startTime: { gte: now },
-        },
-        take: 5,
-        orderBy: { startTime: 'asc' },
-        select: {
-          id: true,
-          title: true,
-          startTime: true,
-          client: { select: { user: { select: { name: true } } } },
-        },
-      });
+      const [upcomingSb, upcomingLegacy] = await Promise.all([
+        prisma.serviceBooking.findMany({
+          where: {
+            companyId,
+            status: { in: ["PENDING", "CONFIRMED", "RESCHEDULE_REQUESTED"] },
+            bookingDate: { gte: todayStart },
+          },
+          take: 5,
+          orderBy: { bookingDate: "asc" },
+          select: {
+            id: true,
+            notes: true,
+            customerName: true,
+            bookingDate: true,
+            marketplaceListing: { select: { title: true } },
+          },
+        }),
+        prisma.booking.findMany({
+          where: {
+            companyId,
+            status: "PENDING",
+            startTime: { gte: now },
+          },
+          take: 5,
+          orderBy: { startTime: "asc" },
+          select: {
+            id: true,
+            title: true,
+            startTime: true,
+            client: { select: { user: { select: { name: true } } } },
+          },
+        }),
+      ]);
+
+      const upcomingBookings = [
+        ...upcomingSb.map((b) => ({
+          id: b.id,
+          title: b.marketplaceListing?.title || b.notes || "Service Booking",
+          clientName: b.customerName || "Unknown Client",
+          startTime: b.bookingDate.toISOString(),
+        })),
+        ...upcomingLegacy.map((b) => ({
+          id: b.id,
+          title: b.title,
+          clientName: b.client.user?.name || "Unknown Client",
+          startTime: b.startTime?.toISOString() ?? "",
+        })),
+      ].slice(0, 5);
 
       const recentFeedback = await prisma.testimonial.findMany({
-          where: { companyId, status: 'APPROVED' },
-          take: 3,
-          // orderBy: { createdAt: 'desc' },
-          select: {
-              id: true,
-              quote: true,
-              authorName: true,
-              rating: true,
-          }
+        where: { companyId, status: 'APPROVED' },
+        take: 3,
+        // orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          quote: true,
+          authorName: true,
+          rating: true,
+        }
       });
 
       // --- CHART DATA ---
@@ -133,30 +184,41 @@ export const GET = withApiHandler(
           const dayEnd = new Date(dayStart);
           dayEnd.setHours(23, 59, 59, 999);
 
-          const count = await prisma.booking.count({
-            where: {
-              companyId,
-              createdAt: { gte: dayStart, lte: dayEnd },
-            },
-          });
-          return { name: date.toLocaleDateString('en-US', { weekday: 'short' }), value: count };
+          const [legacyCount, sbCount] = await Promise.all([
+            prisma.booking.count({
+              where: { companyId, createdAt: { gte: dayStart, lte: dayEnd } },
+            }),
+            prisma.serviceBooking.count({
+              where: { companyId, createdAt: { gte: dayStart, lte: dayEnd } },
+            }),
+          ]);
+          return { name: date.toLocaleDateString('en-US', { weekday: 'short' }), value: legacyCount + sbCount };
         })
       ).then((data) => data.reverse());
 
       // Chart 2: Client Engagement (Booking Status Breakdown)
-      const engagementData = await prisma.booking.groupBy({
-        by: ['status'],
-        where: { companyId, createdAt: { gte: monthStart } },
-        _count: {
-          id: true,
-        },
-      });
-      
+      const [engagementData, sbEngagement] = await Promise.all([
+        prisma.booking.groupBy({
+          by: ['status'],
+          where: { companyId, createdAt: { gte: monthStart } },
+          _count: { id: true },
+        }),
+        prisma.serviceBooking.groupBy({
+          by: ['status'],
+          where: { companyId, createdAt: { gte: monthStart } },
+          _count: { id: true },
+        }),
+      ]);
+
+      const countStatus = (status: string) =>
+        (engagementData.find((d) => d.status === status)?._count.id || 0) +
+        (sbEngagement.find((d) => d.status === status)?._count.id || 0);
+
       const clientEngagement = {
-          PENDING: engagementData.find(d => d.status === 'PENDING')?._count.id || 0,
-          CONFIRMED: engagementData.find(d => d.status === 'CONFIRMED')?._count.id || 0,
-          COMPLETED: engagementData.find(d => d.status === 'COMPLETED')?._count.id || 0,
-          CANCELLED: engagementData.find(d => d.status === 'CANCELLED')?._count.id || 0,
+        PENDING: countStatus('PENDING'),
+        CONFIRMED: countStatus('CONFIRMED'),
+        COMPLETED: countStatus('COMPLETED'),
+        CANCELLED: countStatus('CANCELLED'),
       };
 
       // --- Final Response ---
@@ -168,20 +230,15 @@ export const GET = withApiHandler(
           hoursWorked: Math.round(hoursWorkedMonth),
         },
         alerts: {
-            pendingTasks,
+          pendingTasks,
         },
         lists: {
-            upcomingBookings: upcomingBookings.map(b => ({
-                id: b.id,
-                title: b.title,
-                clientName: b.client.user?.name || 'Unknown Client',
-                startTime: b.startTime?.toISOString(),
-            })),
-            recentFeedback,
+          upcomingBookings,
+          recentFeedback,
         },
         charts: {
-            serviceTrends,
-            clientEngagement,
+          serviceTrends,
+          clientEngagement,
         }
       };
 

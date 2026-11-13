@@ -15,8 +15,16 @@ export interface CFDItem {
   image?: string;
 }
 
+export interface CFDQueueTicket {
+  ticketNumber: string;
+  serviceName: string;
+  status: string;
+  estimatedWaitMinutes?: number;
+}
+
 export interface CFDPayload {
-  type: 'SYNC' | 'CLEAR' | 'PAYMENT_PENDING' | 'PAYMENT_SUCCESS';
+  type: 'SYNC' | 'CLEAR' | 'PAYMENT_PENDING' | 'PAYMENT_SUCCESS' | 'QUEUE_SYNC';
+  companyId?: string;
   storeName: string;
   storeLogo?: string;
   terminalId: string;
@@ -33,6 +41,10 @@ export interface CFDPayload {
   mpesaAccount?: string;
   amountTendered?: number;
   changeDue?: number;
+  queue?: {
+    nowServing: CFDQueueTicket[];
+    waiting: CFDQueueTicket[];
+  };
   timestamp: number;
 }
 

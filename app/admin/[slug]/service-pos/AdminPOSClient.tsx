@@ -40,6 +40,7 @@ import POSSessionHeader from '@/components/pos/POSSessionHeader';
 import POSShiftModal from '@/components/pos/POSShiftModal';
 import POSCustomerSelector from '@/components/pos/POSCustomerSelector';
 import POSHeldOrdersModal from '@/components/pos/POSHeldOrdersModal';
+import POSWalkInQueuePanel from '@/components/pos/POSWalkInQueueDrawer';
 import { executeUnifiedPrint } from '@/lib/printing/unifiedPrintClient';
 import { useBarcodeScannerWedge, scanAudio } from '@/lib/pos/useBarcodeScannerWedge';
 import type { POSCustomerRecord as POSCustomer, POSOperatorInfo as POSOperator, POSSessionInfo as POSSession, POSHeldOrder } from '@/types/pos';
@@ -160,6 +161,7 @@ const AdminServicePOSClient: React.FC<{
 
     // --- Core Service States ---
     const [bookingMode, setBookingMode] = useState<'instant' | 'scheduled'>('instant');
+    const [showQueueDrawer, setShowQueueDrawer] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [selectedCategory, setSelectedCategory] = usePersistentState<string>('service-pos:selectedCategory', 'all');
     const [cart, setCart] = useState<CartItem[]>([]);
@@ -1061,20 +1063,29 @@ const AdminServicePOSClient: React.FC<{
                                 <p className="text-xs md:text-sm text-gray-500 font-medium mt-0.5">Logged in: {userName}</p>
                             </div>
 
-                            <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl w-full sm:w-auto border border-gray-200/50 dark:border-gray-700/30">
-                                {[
-                                    { id: 'instant', label: 'Walk-In' },
-                                    { id: 'scheduled', label: 'Book for Later' }
-                                ].map(m => (
-                                    <button
-                                        key={m.id}
-                                        onClick={() => setBookingMode(m.id as any)}
-                                        className={`flex-1 sm:flex-none px-4 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold transition-all duration-300 whitespace-nowrap ${bookingMode === m.id ? 'shadow-sm text-white' : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-300'}`}
-                                        style={{ backgroundColor: bookingMode === m.id ? primaryColor : '' }}
-                                    >
-                                        {m.label}
-                                    </button>
-                                ))}
+                            <div className="flex items-center gap-2 w-full sm:w-auto">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowQueueDrawer(true)}
+                                    className="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 text-xs md:text-sm font-extrabold shadow-sm transition whitespace-nowrap"
+                                >
+                                    Live Queue
+                                </button>
+                                <div className="flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl flex-1 sm:w-auto border border-gray-200/50 dark:border-gray-700/30">
+                                    {[
+                                        { id: 'instant', label: 'Walk-In' },
+                                        { id: 'scheduled', label: 'Book for Later' }
+                                    ].map(m => (
+                                        <button
+                                            key={m.id}
+                                            onClick={() => setBookingMode(m.id as any)}
+                                            className={`flex-1 sm:flex-none px-4 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold transition-all duration-300 whitespace-nowrap ${bookingMode === m.id ? 'shadow-sm text-white' : 'text-gray-500 hover:text-gray-800 dark:hover:text-gray-300'}`}
+                                            style={{ backgroundColor: bookingMode === m.id ? primaryColor : '' }}
+                                        >
+                                            {m.label}
+                                        </button>
+                                    ))}
+                                </div>
                             </div>
                         </div>
 
@@ -1115,8 +1126,8 @@ const AdminServicePOSClient: React.FC<{
                                         key={id}
                                         onClick={() => setSelectedCategory(id)}
                                         className={`px-4 py-1.5 rounded-lg text-xs md:text-sm font-bold transition-all whitespace-nowrap border-2 ${isSelected
-                                                ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 border-gray-900 dark:border-white shadow-sm'
-                                                : 'bg-white dark:bg-gray-900 border-transparent text-gray-500 hover:border-gray-200 dark:hover:border-gray-700'
+                                            ? 'bg-gray-900 dark:bg-white text-white dark:text-gray-900 border-gray-900 dark:border-white shadow-sm'
+                                            : 'bg-white dark:bg-gray-900 border-transparent text-gray-500 hover:border-gray-200 dark:hover:border-gray-700'
                                             }`}
                                     >
                                         {name}
@@ -1452,8 +1463,8 @@ const AdminServicePOSClient: React.FC<{
                                                                 [optGroup.name]: { category: optGroup.name, name: optionName, extraPrice: extraCost }
                                                             }))}
                                                             className={`px-3 py-1.5 text-xs rounded-xl border transition ${isSelected
-                                                                    ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/30 text-teal-600 dark:text-teal-400 font-bold'
-                                                                    : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
+                                                                ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/30 text-teal-600 dark:text-teal-400 font-bold'
+                                                                : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
                                                                 }`}
                                                         >
                                                             {optionName} {extraCost > 0 ? `(+${currencySymbol}${extraCost})` : ''}
@@ -1767,8 +1778,8 @@ const AdminServicePOSClient: React.FC<{
                                             type="button"
                                             onClick={() => setReceiptMode('ETIMS')}
                                             className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${receiptMode === 'ETIMS'
-                                                    ? 'bg-emerald-600 text-white shadow-sm'
-                                                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                                                ? 'bg-emerald-600 text-white shadow-sm'
+                                                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                                                 }`}
                                         >
                                             <ShieldCheckIcon className="w-4 h-4" />
@@ -1778,8 +1789,8 @@ const AdminServicePOSClient: React.FC<{
                                             type="button"
                                             onClick={() => setReceiptMode('STANDARD')}
                                             className={`py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${receiptMode === 'STANDARD'
-                                                    ? 'bg-zinc-800 dark:bg-zinc-700 text-white shadow-sm'
-                                                    : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
+                                                ? 'bg-zinc-800 dark:bg-zinc-700 text-white shadow-sm'
+                                                : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200'
                                                 }`}
                                         >
                                             <ReceiptPercentIcon className="w-4 h-4" />
@@ -1865,6 +1876,14 @@ const AdminServicePOSClient: React.FC<{
                 onResumeOrder={handleResumeHeldOrder}
                 onDeleteHeldOrder={handleDeleteHeldOrder}
                 currencySymbol={currencySymbol}
+            />
+
+            {/* LIVE WALK-IN QUEUE MODAL (Integrated with Service POS & CFD) */}
+            <POSWalkInQueuePanel
+                companyId={companyId}
+                storeName={companyInfo?.name || "Service POS"}
+                isOpen={showQueueDrawer}
+                onClose={() => setShowQueueDrawer(false)}
             />
 
             {/* SUCCESS MODAL WITH WHATSAPP RECEIPT */}

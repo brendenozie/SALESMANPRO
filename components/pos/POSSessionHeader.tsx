@@ -81,11 +81,10 @@ export default function POSSessionHeader({
             <button
               type="button"
               onClick={onOpenHeldOrders}
-              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border transition text-xs font-bold ${
-                heldOrdersCount > 0
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 hover:bg-amber-500 hover:text-white animate-pulse'
-                  : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
-              }`}
+              className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg border transition text-xs font-bold ${heldOrdersCount > 0
+                ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 hover:bg-amber-500 hover:text-white animate-pulse'
+                : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                }`}
               title="View and resume held orders"
             >
               <ShoppingBagIcon className="w-3.5 h-3.5" />
@@ -197,11 +196,10 @@ export default function POSSessionHeader({
             <button
               type="button"
               onClick={onOpenHeldOrders}
-              className={`flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg border transition text-xs font-bold ${
-                heldOrdersCount > 0
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 hover:bg-amber-500 hover:text-white animate-pulse'
-                  : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
-              }`}
+              className={`flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg border transition text-xs font-bold ${heldOrdersCount > 0
+                ? 'bg-amber-500/20 text-amber-300 border-amber-500/50 hover:bg-amber-500 hover:text-white animate-pulse'
+                : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
+                }`}
             >
               <ShoppingBagIcon className="w-3.5 h-3.5" />
               <span>Held {heldOrdersCount > 0 ? `(${heldOrdersCount})` : ''}</span>
@@ -236,7 +234,7 @@ export default function POSSessionHeader({
             <button
               type="button"
               onClick={() => {
-                const url = '/pos/cfd';
+                const url = companyId ? `/pos/cfd?companyId=${encodeURIComponent(companyId)}` : '/pos/cfd';
                 const win = window.open(url, 'SalesmanPro_CFD_Window', 'width=1280,height=800,menubar=no,toolbar=no,location=no,status=no');
                 if (win) win.focus();
               }}
@@ -279,11 +277,10 @@ export default function POSSessionHeader({
             <button
               type="button"
               onClick={() => setShowMobileTools((prev) => !prev)}
-              className={`p-1.5 rounded-lg border transition ${
-                showMobileTools
-                  ? 'bg-indigo-600 text-white border-indigo-500'
-                  : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
-              }`}
+              className={`p-1.5 rounded-lg border transition ${showMobileTools
+                ? 'bg-indigo-600 text-white border-indigo-500'
+                : 'bg-slate-800 text-slate-300 border-slate-700 hover:text-white'
+                }`}
               title="Quick POS Tools"
             >
               <EllipsisVerticalIcon className="w-4 h-4" />
@@ -435,7 +432,7 @@ export default function POSSessionHeader({
           companyName={companyName}
           isOnline={isOnline}
           isSyncing={isSyncing}
-          onTriggerSync={onSyncOffline || (() => {})}
+          onTriggerSync={onSyncOffline || (() => { })}
           currencySymbol={currencySymbol}
         />
       )}

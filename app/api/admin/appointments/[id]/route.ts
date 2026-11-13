@@ -2,6 +2,35 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { transitionServiceBookingStatus } from "@/lib/services/serviceLifecycle";
+
+function formatServiceBookingAsAppointment(sb: any) {
+  const dateStr = sb.bookingDate
+    ? new Date(sb.bookingDate).toISOString().split("T")[0]
+    : "N/A";
+  let displayTime = sb.startTime || "09:00";
+  const [hRaw, mRaw] = displayTime.split(":");
+  const hNum = Number(hRaw);
+  if (!isNaN(hNum)) {
+    const ampm = hNum >= 12 ? "PM" : "AM";
+    const h12 = hNum % 12 || 12;
+    displayTime = `${String(h12).padStart(2, "0")}:${(mRaw || "00").padStart(2, "0")} ${ampm}`;
+  }
+  return {
+    id: sb.id,
+    patientName: sb.customerName ?? "N/A",
+    doctorId: sb.assignedStaffId ?? null,
+    doctorName: sb.assignedStaff?.user?.name ?? "N/A",
+    date: dateStr,
+    time: displayTime,
+    status: sb.status,
+    service: sb.marketplaceListing?.title || sb.notes || "Service",
+    createdAt: sb.createdAt
+      ? new Date(sb.createdAt).toISOString().split("T")[0]
+      : "N/A",
+    source: "SERVICE_BOOKING",
+  };
+}
 
 function formatAppointmentData(appointment: any) {
   const dateObj = new Date(appointment.date);
@@ -79,6 +108,26 @@ export const GET = withApiHandler(async (request, context) => {
   } catch (e) {}
 
   try {
+    const sb = await prisma.serviceBooking.findFirst({
+      where: {
+        id,
+        companyId,
+        ...(user.role !== "ADMIN" ? { assignedStaff: { userId: user.id } } : {}),
+      },
+      include: {
+        assignedStaff: { select: { user: { select: { name: true } } } },
+        marketplaceListing: { select: { title: true } },
+      },
+    });
+
+    if (sb) {
+      const formattedSb = formatServiceBookingAsAppointment(sb);
+      try {
+        await cacheSet(cacheKey, formattedSb, 60);
+      } catch (e) {}
+      return formatResponse(true, formattedSb, "Appointment retrieved successfully", 200);
+    }
+
     const appointment = await prisma.appointment.findFirst({
       where: {
         id,
@@ -137,6 +186,54 @@ export const PUT = withApiHandler(async (request, context) => {
         "Company context tracker value required",
         400,
       );
+
+    // P2-3 Adapter: Check ServiceBooking first
+    const existingSb = await prisma.serviceBooking.findFirst({
+      where: {
+        id,
+        companyId,
+        ...(user.role !== "ADMIN" ? { assignedStaff: { userId: user.id } } : {}),
+      },
+    });
+
+    if (existingSb) {
+      let updatedSb: any = existingSb;
+      if (status || date || time || (doctorId && user.role === "ADMIN")) {
+        const targetStatus =
+          status || (date || time ? "RESCHEDULE_REQUESTED" : existingSb.status);
+        updatedSb = await transitionServiceBookingStatus({
+          bookingId: id,
+          companyId,
+          toStatus: targetStatus,
+          actorId: user.id,
+          actorRole: user.role,
+          assignedStaffId: doctorId && user.role === "ADMIN" ? doctorId : undefined,
+          newDate: date,
+          newStartTime: time ? String(time).slice(0, 5) : undefined,
+        });
+      }
+      if (service !== undefined) {
+        updatedSb = await prisma.serviceBooking.update({
+          where: { id },
+          data: { notes: service },
+          include: {
+            assignedStaff: { select: { user: { select: { name: true } } } },
+            marketplaceListing: { select: { title: true } },
+          },
+        });
+      }
+      try {
+        await cacheDel(`tenant:${companyId}:appointments:*`);
+        await cacheDel(`admin:appointments:*`);
+        await cacheDel(`admin:appointments:${companyId}:item:${id}`);
+      } catch (e) {}
+      return formatResponse(
+        true,
+        formatServiceBookingAsAppointment(updatedSb),
+        "Appointment profile updated safely",
+        200,
+      );
+    }
 
     // Secure Verification Step: Confirm ownership within matching business boundary bounds
     const existing = await prisma.appointment.findFirst({
@@ -218,6 +315,32 @@ export const DELETE = withApiHandler(async (request, context) => {
     );
 
   try {
+    const existingSb = await prisma.serviceBooking.findFirst({
+      where: {
+        id,
+        companyId,
+        ...(user.role !== "ADMIN" ? { assignedStaff: { userId: user.id } } : {}),
+      },
+      select: { id: true },
+    });
+
+    if (existingSb) {
+      await transitionServiceBookingStatus({
+        bookingId: id,
+        companyId,
+        toStatus: "CANCELLED",
+        actorId: user.id,
+        actorRole: user.role,
+        reason: "Cancelled via admin appointments adapter",
+      });
+      try {
+        await cacheDel(`tenant:${companyId}:appointments:*`);
+        await cacheDel(`admin:appointments:*`);
+        await cacheDel(`admin:appointments:${companyId}:item:${id}`);
+      } catch (e) {}
+      return formatResponse(true, { deletedId: id }, "Appointment cancelled successfully", 200);
+    }
+
     const deletedResult = await prisma.appointment.deleteMany({
       where: {
         id,

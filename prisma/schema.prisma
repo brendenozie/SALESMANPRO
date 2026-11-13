@@ -647,6 +647,8 @@ model Company {
   staffSchedules         StaffSchedule[]
   serviceAddons          ServiceAddon[]
   serviceResources       ServiceResource[]
+  serviceQueueTickets    ServiceQueueTicket[]
+  serviceRecurrenceRules ServiceRecurrenceRule[]
   serviceBookingPolicies Json? // Configurable booking rules per company
   websiteRevisions       WebsiteRevision[]
   websitePages           WebsitePage[]
@@ -915,6 +917,7 @@ model WhatsAppConversation {
 
   customerName  String?
   customerEmail String?
+  consumerId    String? @db.ObjectId
 
   // ============================================================
   // CONVERSATION STATE
@@ -14840,6 +14843,10 @@ model ServiceBooking {
   // Location / Site Details
   serviceLocationType  String                  @default("ON_SITE") // "ON_SITE", "CUSTOMER_LOCATION", "REMOTE"
   serviceAddress       String?
+  serviceLatitude      Float?
+  serviceLongitude     Float?
+  dispatchStatus       String?                 // "UNASSIGNED", "DISPATCHED", "EN_ROUTE", "ARRIVED", "IN_PROGRESS", "COMPLETED"
+  crewStaffIds         String[]                @default([])
   propertyDetails      Json?                   // { rooms: 3, sqft: 1200, floor: 2 }
 
   notes                String?
@@ -14850,12 +14857,15 @@ model ServiceBooking {
   conversationId       String?                 @db.ObjectId
   auditHistory         Json?                   // Array of { actorId, actorRole, fromStatus, toStatus, reason, timestamp }
 
-  // Related Operational Job Card, Resource, Items & Quotations
+  // Related Operational Job Card, Resource, Items, Recurrence, Queue & Quotations
   resourceId           String?                 @db.ObjectId
   resource             ServiceResource?        @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  recurrenceRuleId     String?                 @db.ObjectId
+  recurrenceRule       ServiceRecurrenceRule?  @relation(fields: [recurrenceRuleId], references: [id], onDelete: SetNull)
   items                ServiceBookingItem[]
   jobCards             ServiceJobCard[]
   quotations           Quotation[]
+  queueTickets         ServiceQueueTicket[]
 
   createdAt            DateTime                @default(now())
   updatedAt            DateTime                @updatedAt
@@ -14866,6 +14876,7 @@ model ServiceBooking {
   @@index([companyId, vertical])
   @@index([assignedStaffId, bookingDate])
   @@index([resourceId, bookingDate])
+  @@index([recurrenceRuleId])
   @@index([marketplaceListingId])
   @@index([customerPhone])
   @@index([orderId])
@@ -15002,6 +15013,54 @@ model ServiceJobCardLineItem {
   createdAt   DateTime       @default(now())
 
   @@index([jobCardId])
+}
+
+model ServiceQueueTicket {
+  id                   String          @id @default(auto()) @map("_id") @db.ObjectId
+  companyId            String          @db.ObjectId
+  company              Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  bookingId            String?         @db.ObjectId
+  booking              ServiceBooking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  staffId              String?         @db.ObjectId
+  ticketNumber         String
+  customerName         String
+  customerPhone        String
+  serviceName          String          @default("Walk-In Service")
+  status               String          @default("WAITING") // WAITING, CALLED, SERVING, COMPLETED, NO_SHOW
+  estimatedWaitMinutes Int             @default(15)
+  calledAt             DateTime?
+  completedAt          DateTime?
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@index([companyId, status, createdAt])
+  @@index([bookingId])
+}
+
+model ServiceRecurrenceRule {
+  id                   String                  @id @default(auto()) @map("_id") @db.ObjectId
+  companyId            String                  @db.ObjectId
+  company              Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  consumerId           String?                 @db.ObjectId
+  marketplaceListingId String?                 @db.ObjectId
+  assignedStaffId      String?                 @db.ObjectId
+  customerName         String
+  customerPhone        String
+  customerEmail        String?
+  vertical             ServiceVerticalCategory @default(GENERAL_SERVICE)
+  frequency            String                  @default("WEEKLY") // DAILY, WEEKLY, BI_WEEKLY, MONTHLY
+  interval             Int                     @default(1)
+  daysOfWeek           Int[]                   @default([])
+  startTime            String                  @default("09:00")
+  durationMinutes      Int                     @default(60)
+  nextRunDate          DateTime
+  endDate              DateTime?
+  isActive             Boolean                 @default(true)
+  bookings             ServiceBooking[]
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  @@index([companyId, isActive, nextRunDate])
 }
 
 

@@ -11,13 +11,18 @@ import {
   SunIcon,
   MoonIcon,
 } from '@heroicons/react/24/outline';
-import { CFDPayload } from '@/lib/pos/useCustomerFacingDisplay';
+import { CFDPayload, CFDQueueTicket } from '@/lib/pos/useCustomerFacingDisplay';
 
 export default function CustomerFacingDisplayPage() {
   const [data, setData] = useState<CFDPayload | null>(null);
   const [currentTime, setCurrentTime] = useState<string>('');
   const [slideIndex, setSlideIndex] = useState(0);
   const [darkMode, setDarkMode] = useState(true);
+  const [publicQueue, setPublicQueue] = useState<{
+    storeName?: string;
+    nowServing: CFDQueueTicket[];
+    waiting: CFDQueueTicket[];
+  }>({ nowServing: [], waiting: [] });
 
   // Promotional Slides when cart is empty / idle
   const promoSlides = [
@@ -69,7 +74,22 @@ export default function CustomerFacingDisplayPage() {
     const channel = new BroadcastChannel('salesmanpro_pos_cfd_channel');
     channel.onmessage = (event: MessageEvent<CFDPayload>) => {
       if (event.data) {
+        if (event.data.type === 'QUEUE_SYNC' && event.data.queue) {
+          setPublicQueue((prev) => ({
+            storeName: event.data.storeName || prev.storeName,
+            nowServing: event.data.queue!.nowServing,
+            waiting: event.data.queue!.waiting,
+          }));
+          return;
+        }
         setData(event.data);
+        if (event.data.queue) {
+          setPublicQueue((prev) => ({
+            storeName: event.data.storeName || prev.storeName,
+            nowServing: event.data.queue!.nowServing,
+            waiting: event.data.queue!.waiting,
+          }));
+        }
       }
     };
 
@@ -78,14 +98,48 @@ export default function CustomerFacingDisplayPage() {
     };
   }, []);
 
+  // Poll PII-safe public queue when ?companyId= or ?slug= is present (or received from POS)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const companyIdParam = params.get('companyId') || data?.companyId;
+    const slugParam = params.get('slug');
+    if (!companyIdParam && !slugParam) return;
+
+    const query = companyIdParam
+      ? `companyId=${encodeURIComponent(companyIdParam)}`
+      : `slug=${encodeURIComponent(slugParam!)}`;
+
+    const fetchQueue = async () => {
+      try {
+        const res = await fetch(`/api/services/queue/public?${query}`, { cache: 'no-store' });
+        const json = await res.json();
+        if (json?.success) {
+          setPublicQueue({
+            storeName: json.storeName,
+            nowServing: json.nowServing || [],
+            waiting: json.waiting || [],
+          });
+        }
+      } catch {
+        // Silent retry on next interval
+      }
+    };
+
+    fetchQueue();
+    const timer = setInterval(fetchQueue, 10000);
+    return () => clearInterval(timer);
+  }, [data?.companyId]);
+
   const hasItems = data && data.items && data.items.length > 0;
   const isPaymentPending = data?.type === 'PAYMENT_PENDING';
   const isPaymentSuccess = data?.type === 'PAYMENT_SUCCESS';
+  const hasQueue = publicQueue.nowServing.length > 0 || publicQueue.waiting.length > 0;
 
   return (
     <div className={`${darkMode ? 'dark' : ''} min-h-screen font-sans select-none overflow-hidden`}>
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white flex flex-col transition-colors duration-200">
-        
+
         {/* TOP HEADER */}
         <header className="h-20 bg-white/80 dark:bg-slate-900/90 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-8 flex items-center justify-between backdrop-blur-md shrink-0 shadow-sm">
           <div className="flex items-center gap-3 sm:gap-4">
@@ -94,7 +148,7 @@ export default function CustomerFacingDisplayPage() {
             </div>
             <div>
               <h1 className="text-lg sm:text-2xl font-black tracking-tight truncate max-w-[200px] sm:max-w-none">
-                {data?.storeName || 'SalesmanPro POS'}
+                {data?.storeName || publicQueue.storeName || 'SalesmanPro POS'}
               </h1>
               <p className="text-[11px] sm:text-xs font-semibold text-slate-500 dark:text-slate-400">
                 Terminal: <span className="text-indigo-600 dark:text-indigo-400">{data?.terminalId || 'T01'}</span> | Cashier:{' '}
@@ -109,7 +163,7 @@ export default function CustomerFacingDisplayPage() {
               <span className="text-[10px] uppercase tracking-widest text-slate-400 font-bold block">Local Time</span>
               <span className="text-xl sm:text-2xl font-mono font-bold text-slate-700 dark:text-slate-200">{currentTime}</span>
             </div>
-            
+
             {/* Theme Toggle Button */}
             <button
               onClick={() => setDarkMode(!darkMode)}
@@ -154,6 +208,83 @@ export default function CustomerFacingDisplayPage() {
                 ) : null}
               </div>
             </div>
+          ) : !hasItems && hasQueue ? (
+            /* LIVE PII-SAFE LOBBY QUEUE DISPLAY */
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 p-6 sm:p-10 bg-slate-100 dark:bg-slate-950 overflow-hidden">
+              <div className="lg:col-span-6 flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-emerald-500/30 p-6 sm:p-8 shadow-xl">
+                <div className="flex items-center justify-between mb-6">
+                  <span className="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 text-xs font-black uppercase tracking-widest">
+                    Now Serving / Called
+                  </span>
+                  <span className="text-xs font-bold text-slate-400">
+                    {publicQueue.nowServing.length} Active
+                  </span>
+                </div>
+                <div className="flex-1 space-y-4 overflow-y-auto">
+                  {publicQueue.nowServing.length > 0 ? (
+                    publicQueue.nowServing.map((t, idx) => (
+                      <div
+                        key={`${t.ticketNumber}-${idx}`}
+                        className="flex items-center justify-between p-5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30"
+                      >
+                        <div>
+                          <div className="text-3xl sm:text-4xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+                            {t.ticketNumber}
+                          </div>
+                          <div className="text-sm font-semibold text-slate-600 dark:text-slate-300 mt-1">
+                            {t.serviceName}
+                          </div>
+                        </div>
+                        <span className="px-3.5 py-1.5 rounded-xl bg-emerald-500 text-white text-xs font-black uppercase tracking-wider">
+                          {t.status === 'CALLED' ? 'Proceed Now' : 'In Service'}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="h-full flex items-center justify-center text-slate-400 text-sm">
+                      Waiting for next customer call...
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="lg:col-span-6 flex flex-col bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xl">
+                <div className="flex items-center justify-between mb-6">
+                  <span className="px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-black uppercase tracking-widest">
+                    Up Next / Waiting
+                  </span>
+                  <span className="text-xs font-bold text-slate-400">
+                    {publicQueue.waiting.length} Waiting
+                  </span>
+                </div>
+                <div className="flex-1 space-y-3 overflow-y-auto">
+                  {publicQueue.waiting.length > 0 ? (
+                    publicQueue.waiting.map((t, idx) => (
+                      <div
+                        key={`${t.ticketNumber}-${idx}`}
+                        className="flex items-center justify-between p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800"
+                      >
+                        <div className="flex items-center gap-4">
+                          <span className="text-xl sm:text-2xl font-black font-mono text-slate-800 dark:text-white">
+                            {t.ticketNumber}
+                          </span>
+                          <span className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                            {t.serviceName}
+                          </span>
+                        </div>
+                        <span className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                          ~{t.estimatedWaitMinutes ?? 15}m wait
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="h-full flex items-center justify-center text-slate-400 text-sm">
+                      No customers waiting in queue.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
           ) : !hasItems ? (
             /* IDLE / PROMOTIONAL SLIDESHOW */
             <div
@@ -174,9 +305,8 @@ export default function CustomerFacingDisplayPage() {
                 {promoSlides.map((_, idx) => (
                   <div
                     key={idx}
-                    className={`h-2.5 rounded-full transition-all duration-300 ${
-                      idx === slideIndex ? 'w-10 bg-white' : 'w-2.5 bg-white/30'
-                    }`}
+                    className={`h-2.5 rounded-full transition-all duration-300 ${idx === slideIndex ? 'w-10 bg-white' : 'w-2.5 bg-white/30'
+                      }`}
                   />
                 ))}
               </div>
@@ -184,7 +314,7 @@ export default function CustomerFacingDisplayPage() {
           ) : (
             /* ACTIVE CART CHECKOUT DISPLAY (RESPONSIVE SPLIT OR STACK) */
             <div className="flex-1 grid grid-cols-1 lg:grid-cols-12 overflow-hidden">
-              
+
               {/* LEFT: LIVE ITEMIZED CART */}
               <div className="lg:col-span-7 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 flex flex-col bg-slate-50 dark:bg-slate-950 overflow-hidden">
                 <div className="p-4 sm:p-6 border-b border-slate-200 dark:border-slate-800/80 bg-white/50 dark:bg-slate-900/40 flex items-center justify-between shrink-0">

@@ -1,0 +1,169 @@
+import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
+
+function computeNextRunDate(current: Date, frequency: string, interval: number): Date {
+  const next = new Date(current);
+  const step = Math.max(1, interval || 1);
+  if (frequency === "DAILY") next.setUTCDate(next.getUTCDate() + step);
+  else if (frequency === "BI_WEEKLY") next.setUTCDate(next.getUTCDate() + 14 * step);
+  else if (frequency === "MONTHLY") next.setUTCMonth(next.getUTCMonth() + step);
+  else next.setUTCDate(next.getUTCDate() + 7 * step);
+  return next;
+}
+
+export const GET = withApiHandler(
+  async (req: NextRequest, context) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
+    }
+
+    const rules = await (prisma as any).serviceRecurrenceRule.findMany({
+      where: { companyId },
+      orderBy: { nextRunDate: "asc" },
+    });
+
+    return NextResponse.json({ success: true, data: rules });
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
+
+export const POST = withApiHandler(
+  async (req: NextRequest, context) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const {
+      customerName,
+      customerPhone,
+      customerEmail,
+      consumerId,
+      marketplaceListingId,
+      assignedStaffId,
+      vertical = "GENERAL_SERVICE",
+      frequency = "WEEKLY",
+      interval = 1,
+      daysOfWeek = [],
+      startTime = "09:00",
+      durationMinutes = 60,
+      firstDate,
+      endDate,
+    } = body;
+
+    if (!customerName || !customerPhone || !firstDate) {
+      return NextResponse.json({ success: false, error: "customerName, customerPhone, and firstDate are required" }, { status: 400 });
+    }
+
+    const firstRun = new Date(`${String(firstDate).slice(0, 10)}T00:00:00.000Z`);
+    const nextRunDate = computeNextRunDate(firstRun, frequency, Number(interval));
+
+    const rule = await (prisma as any).serviceRecurrenceRule.create({
+      data: {
+        companyId,
+        consumerId: consumerId || null,
+        marketplaceListingId: marketplaceListingId || null,
+        assignedStaffId: assignedStaffId || null,
+        customerName,
+        customerPhone,
+        customerEmail: customerEmail || null,
+        vertical,
+        frequency,
+        interval: Number(interval) || 1,
+        daysOfWeek,
+        startTime,
+        durationMinutes: Number(durationMinutes) || 60,
+        nextRunDate,
+        endDate: endDate ? new Date(`${String(endDate).slice(0, 10)}T23:59:59.999Z`) : null,
+      },
+    });
+
+    const { booking } = await createAuthoritativeServiceBooking({
+      companyId,
+      marketplaceListingId: marketplaceListingId || null,
+      consumerId: consumerId || null,
+      assignedStaffId: assignedStaffId || null,
+      customerName,
+      customerPhone,
+      customerEmail: customerEmail || null,
+      vertical,
+      bookingDate: firstRun,
+      startTime,
+      durationMinutes: Number(durationMinutes) || 60,
+      channel: "POS",
+      notes: `Recurring (${frequency})`,
+      actorId: context.user?.id || "STAFF",
+      actorRole: context.user?.role || "ADMIN",
+    });
+
+    await prisma.serviceBooking.update({
+      where: { id: booking.id },
+      data: { recurrenceRuleId: rule.id } as any,
+    });
+
+    return NextResponse.json({ success: true, data: { rule, firstBooking: booking } }, { status: 201 });
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
+
+export const PATCH = withApiHandler(
+  async (req: NextRequest, context) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const { id, action, isActive } = body;
+    if (!id) {
+      return NextResponse.json({ success: false, error: "Rule id is required" }, { status: 400 });
+    }
+
+    const rule = await (prisma as any).serviceRecurrenceRule.findFirst({ where: { id, companyId } });
+    if (!rule) {
+      return NextResponse.json({ success: false, error: "Recurrence rule not found" }, { status: 404 });
+    }
+
+    if (action === "GENERATE_NEXT") {
+      const targetDate = new Date(rule.nextRunDate);
+      const { booking } = await createAuthoritativeServiceBooking({
+        companyId,
+        marketplaceListingId: rule.marketplaceListingId || null,
+        consumerId: rule.consumerId || null,
+        assignedStaffId: rule.assignedStaffId || null,
+        customerName: rule.customerName,
+        customerPhone: rule.customerPhone,
+        customerEmail: rule.customerEmail || null,
+        vertical: rule.vertical,
+        bookingDate: targetDate,
+        startTime: rule.startTime,
+        durationMinutes: rule.durationMinutes,
+        channel: "POS",
+        notes: `Recurring (${rule.frequency})`,
+        idempotencyKey: `recur-${rule.id}-${targetDate.toISOString().split("T")[0]}`,
+      });
+      await prisma.serviceBooking.update({
+        where: { id: booking.id },
+        data: { recurrenceRuleId: rule.id } as any,
+      });
+      const updatedRule = await (prisma as any).serviceRecurrenceRule.update({
+        where: { id: rule.id },
+        data: { nextRunDate: computeNextRunDate(targetDate, rule.frequency, rule.interval) },
+      });
+      return NextResponse.json({ success: true, data: { rule: updatedRule, booking } });
+    }
+
+    const updated = await (prisma as any).serviceRecurrenceRule.update({
+      where: { id: rule.id },
+      data: { ...(isActive !== undefined ? { isActive: Boolean(isActive) } : {}) },
+    });
+
+    return NextResponse.json({ success: true, data: updated });
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
+

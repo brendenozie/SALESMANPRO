@@ -167,6 +167,20 @@ export class WhatsAppRepository {
       },
     });
 
+    // P2-3: Resolve Consumer linkage by phone number
+    const phoneTail = normalizedPhone.replace(/\D/g, "").slice(-9);
+    let resolvedConsumerId: string | undefined = (existing as any)?.consumerId ?? undefined;
+    if (!resolvedConsumerId && phoneTail.length >= 7) {
+      const matchedConsumer = await prisma.consumer.findFirst({
+        where: {
+          companyId,
+          user: { phone: { contains: phoneTail } },
+        },
+        select: { id: true },
+      });
+      resolvedConsumerId = matchedConsumer?.id;
+    }
+
     if (existing) {
       const reopenClosed =
         existing.status === "CLOSED" || existing.status === "RESOLVED";
@@ -177,13 +191,16 @@ export class WhatsAppRepository {
           whatsAppContactId: contactId,
           waId,
           customerName: customerName ?? existing.customerName,
+          ...(resolvedConsumerId && !(existing as any).consumerId
+            ? { consumerId: resolvedConsumerId }
+            : {}),
           lastCustomerMessageAt: new Date(),
           lastMessageAt: new Date(),
           customerWindowExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
           ...(reopenClosed && !existing.humanHandoff
             ? { status: "OPEN", mode: "AI", aiPaused: false }
             : {}),
-        },
+        } as any,
         include: conversationInclude,
       });
     }
@@ -196,6 +213,7 @@ export class WhatsAppRepository {
         waId,
         phoneNumber: normalizedPhone,
         customerName: customerName ?? undefined,
+        ...(resolvedConsumerId ? { consumerId: resolvedConsumerId } : {}),
         status: "OPEN",
         mode: "AI",
         aiEnabled: true,
@@ -205,7 +223,7 @@ export class WhatsAppRepository {
         lastCustomerMessageAt: new Date(),
         customerWindowExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
         lastMessageAt: new Date(),
-      },
+      } as any,
       include: conversationInclude,
     });
   }
@@ -381,32 +399,32 @@ export class WhatsAppRepository {
     let created;
     try {
       created = await prisma.whatsAppMessage.create({
-      data: {
-        companyId: params.companyId,
-        accountId: params.accountId,
-        contactId: params.contactId,
-        conversationId: params.conversationId,
-        whatsappMessageId: message.providerMessageId,
-        externalMessageId: message.providerMessageId,
-        direction: "INBOUND",
-        senderType: "CUSTOMER",
-        type: message.messageType,
-        text: message.text ?? undefined,
-        mediaId: message.media?.id ?? undefined,
-        mediaMimeType: message.media?.mimeType ?? undefined,
-        mediaCaption: message.media?.caption ?? undefined,
-        mediaFilename: message.media?.filename ?? undefined,
-        latitude: message.location?.latitude,
-        longitude: message.location?.longitude,
-        locationName: message.location?.name ?? undefined,
-        locationAddress: message.location?.address ?? undefined,
-        interactiveType: message.interactive?.type ?? undefined,
-        interactivePayload: (message.interactive?.payload as Prisma.InputJsonValue) ?? undefined,
-        payload: (message.rawPayload as Prisma.InputJsonValue) ?? undefined,
-        status: "RECEIVED",
-        processedByAI: false,
-      },
-    });
+        data: {
+          companyId: params.companyId,
+          accountId: params.accountId,
+          contactId: params.contactId,
+          conversationId: params.conversationId,
+          whatsappMessageId: message.providerMessageId,
+          externalMessageId: message.providerMessageId,
+          direction: "INBOUND",
+          senderType: "CUSTOMER",
+          type: message.messageType,
+          text: message.text ?? undefined,
+          mediaId: message.media?.id ?? undefined,
+          mediaMimeType: message.media?.mimeType ?? undefined,
+          mediaCaption: message.media?.caption ?? undefined,
+          mediaFilename: message.media?.filename ?? undefined,
+          latitude: message.location?.latitude,
+          longitude: message.location?.longitude,
+          locationName: message.location?.name ?? undefined,
+          locationAddress: message.location?.address ?? undefined,
+          interactiveType: message.interactive?.type ?? undefined,
+          interactivePayload: (message.interactive?.payload as Prisma.InputJsonValue) ?? undefined,
+          payload: (message.rawPayload as Prisma.InputJsonValue) ?? undefined,
+          status: "RECEIVED",
+          processedByAI: false,
+        },
+      });
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&

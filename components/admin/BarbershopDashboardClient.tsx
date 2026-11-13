@@ -15,6 +15,7 @@ import {
   UserPlusIcon,
   TicketIcon,
 } from "@heroicons/react/24/outline";
+import POSWalkInQueuePanel from "@/components/pos/POSWalkInQueueDrawer";
 
 export interface BarbershopDashboardProps {
   slug: string;
@@ -248,27 +249,13 @@ export default function BarbershopDashboardClient({
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-sm space-y-4">
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <ScissorsIcon className="w-5 h-5 text-amber-500" />
-              Chair Station Status
+              Chair Station & Walk-In Queue
             </h3>
-            <div className="space-y-3">
-              {(queue && queue.length > 0) ? (
-                queue.slice(0, 4).map((st) => (
-                  <div key={st.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs">
-                    <div>
-                      <p className="font-bold text-slate-800 dark:text-slate-200">{st.ticketNumber} &bull; {st.service}</p>
-                      <p className="text-slate-500 dark:text-slate-400">{st.clientName} &bull; {st.time}</p>
-                    </div>
-                    <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${st.status === 'IN_PROGRESS' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300'}`}>
-                      {st.status}
-                    </span>
-                  </div>
-                ))
-              ) : (
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-500 dark:text-slate-400 text-center">
-                  No active chair sessions right now. {m.activeBarbers} barbers on roster.
-                </div>
-              )}
-            </div>
+            <POSWalkInQueuePanel
+              companyId={companyId}
+              storeName={companyName || effectiveSlug}
+              inline
+            />
           </div>
 
           <div className="bg-gradient-to-br from-amber-500 to-amber-700 rounded-3xl p-6 text-stone-950 shadow-md">
