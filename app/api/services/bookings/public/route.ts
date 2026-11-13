@@ -14,6 +14,7 @@ import {
   timeStringToMinutes,
 } from "@/lib/services/availabilityEngine";
 import { transitionServiceBookingStatus } from "@/lib/services/serviceLifecycle";
+import { getStkTransactionStatus } from "@/lib/pos/mpesaService";
 
 function normalizePhoneDigits(phone?: string | null): string {
   return String(phone || "").replace(/\D/g, "");
@@ -369,6 +370,65 @@ export const PATCH = withApiHandler(
       return NextResponse.json({
         success: true,
         data: serializeLookup(updatedBooking, updatedJobCard),
+      });
+    }
+
+    if (action === "SETTLE_BALANCE") {
+      if (!booking) {
+        return NextResponse.json({ success: false, error: "No booking associated with this reference" }, { status: 400 });
+      }
+      const checkoutRequestId = String(body.checkoutRequestId || "").trim();
+      if (!checkoutRequestId) {
+        return NextResponse.json({ success: false, error: "checkoutRequestId is required" }, { status: 400 });
+      }
+
+      const txn = getStkTransactionStatus(checkoutRequestId);
+      if (!txn || txn.companyId !== booking.companyId || txn.status !== "COMPLETED") {
+        return NextResponse.json(
+          { success: false, error: "M-Pesa payment has not completed yet" },
+          { status: 402 }
+        );
+      }
+
+      const settledTotal = Number(
+        (jobCard?.finalAmount || 0) > 0
+          ? jobCard.finalAmount
+          : booking.totalAmount || booking.totalPrice || txn.amount || 0
+      );
+
+      const updatedBooking = await prisma.$transaction(async (tx) => {
+        const nextStatus =
+          booking.status === "AWAITING_DEPOSIT" ? "CONFIRMED" : booking.status;
+
+        const b = await tx.serviceBooking.update({
+          where: { id: booking.id },
+          data: {
+            depositPaid: true,
+            depositAmount: settledTotal,
+            totalAmount: settledTotal,
+            paymentStatus: "COMPLETED",
+            status: nextStatus,
+          },
+        });
+
+        await tx.serviceBookingAudit.create({
+          data: {
+            bookingId: booking.id,
+            companyId: booking.companyId,
+            fromStatus: booking.status,
+            toStatus: nextStatus,
+            actorName: booking.customerName,
+            actorRole: "CUSTOMER",
+            reason: `Online M-Pesa balance settled (Receipt: ${txn.mpesaReceiptNumber || checkoutRequestId}, KES ${txn.amount})`,
+          },
+        });
+
+        return b;
+      });
+
+      return NextResponse.json({
+        success: true,
+        data: serializeLookup({ ...booking, ...updatedBooking }, jobCard),
       });
     }
 

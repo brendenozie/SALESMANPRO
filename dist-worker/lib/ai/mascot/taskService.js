@@ -334,9 +334,11 @@ class MascotTaskService {
         }
         if (!task)
             return null;
-        // Strict tenant boundary check (unless platform SuperAdmin or unscoped request)
-        if (!isSuperAdmin && companyId && task.companyId && task.companyId !== companyId) {
-            return null;
+        // Strict tenant boundary check: Non-superadmin store users can ONLY access tasks belonging to their store
+        if (!isSuperAdmin) {
+            if (!companyId || !task.companyId || task.companyId !== companyId) {
+                return null;
+            }
         }
         const inputData = task.input || {};
         const outputData = task.output || {};
@@ -373,8 +375,8 @@ class MascotTaskService {
             userId: task.userId || "",
             userRole: inputData.userRole || "ADMIN",
             requiredPermissions: inputData.requiredPermissions || [],
-            taskType: task.taskType.replace(/^MASCOT_/, "") || "DATA_ANALYSIS",
-            title: task.title,
+            taskType: task.taskType?.replace(/^MASCOT_/, "") || "DATA_ANALYSIS",
+            title: task.title || "Task",
             description: inputData.description,
             status: mascotState,
             priority: task.priority || 2,
@@ -386,7 +388,7 @@ class MascotTaskService {
                 processedCount: inputData.processedCount || 0,
                 totalCount: inputData.totalCount || 0,
                 estimatedRemainingSeconds: inputData.estimatedRemainingSeconds ?? null,
-                lastHeartbeatAt: inputData.lastHeartbeatAt || task.updatedAt.toISOString(),
+                lastHeartbeatAt: inputData.lastHeartbeatAt || (task.updatedAt ? new Date(task.updatedAt).toISOString() : new Date().toISOString()),
                 checkpoints,
             },
             subtasks,
@@ -400,10 +402,10 @@ class MascotTaskService {
             },
             auditTrail,
             deepLinks: outputData.deepLinks || [],
-            createdAt: task.createdAt.toISOString(),
-            startedAt: task.startedAt ? task.startedAt.toISOString() : undefined,
-            completedAt: task.completedAt ? task.completedAt.toISOString() : undefined,
-            updatedAt: task.updatedAt.toISOString(),
+            createdAt: task.createdAt ? new Date(task.createdAt).toISOString() : new Date().toISOString(),
+            startedAt: task.startedAt ? new Date(task.startedAt).toISOString() : undefined,
+            completedAt: task.completedAt ? new Date(task.completedAt).toISOString() : undefined,
+            updatedAt: task.updatedAt ? new Date(task.updatedAt).toISOString() : new Date().toISOString(),
         };
     }
     /**

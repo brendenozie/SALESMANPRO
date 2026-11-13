@@ -106,4 +106,22 @@ exports.PLATFORM_LIMITS = {
         maxTags: 500,
         supportedMedia: ["VIDEO"],
     },
+    LINKEDIN: {
+        maxCaptionLength: 3000,
+        recommendedCaptionLength: 300,
+        maxHashtags: 10,
+        supportedMedia: ["IMAGE", "VIDEO"],
+    },
+    X: {
+        maxCaptionLength: 280,
+        recommendedCaptionLength: 240,
+        maxHashtags: 5,
+        supportedMedia: ["IMAGE", "VIDEO"],
+    },
+    WHATSAPP: {
+        maxCaptionLength: 4096,
+        recommendedCaptionLength: 500,
+        maxHashtags: 5,
+        supportedMedia: ["IMAGE", "VIDEO"],
+    },
 };

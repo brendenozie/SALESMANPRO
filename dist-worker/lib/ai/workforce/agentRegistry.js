@@ -638,5 +638,8 @@ class WorkforceAgentRegistry {
     static listAllAgents() {
         return Object.values(exports.AGENT_REGISTRY);
     }
+    static listAgents() {
+        return Object.values(exports.AGENT_REGISTRY);
+    }
 }
 exports.WorkforceAgentRegistry = WorkforceAgentRegistry;

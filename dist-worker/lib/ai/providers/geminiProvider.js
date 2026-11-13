@@ -38,7 +38,7 @@ class CentralGeminiProvider {
         if (targetModel === "gemini-3.8-flash") {
             targetModel = "gemini-2.0-flash";
         }
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent?key=${apiKey}`;
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`;
         const contents = [];
         if (input.conversationHistory && input.conversationHistory.length > 0) {
             for (const msg of input.conversationHistory) {
@@ -61,35 +61,52 @@ class CentralGeminiProvider {
             temperature: input.temperature ?? 0.7,
             maxOutputTokens: input.maxTokens ?? 2048,
         };
-        if (input.jsonSchema) {
+        const geminiTools = input.tools && input.tools.length > 0
+            ? [{
+                    functionDeclarations: input.tools.map((t) => ({
+                        name: t.name,
+                        description: t.description,
+                        parameters: t.parameters,
+                    })),
+                }]
+            : undefined;
+        if (input.jsonSchema && !geminiTools) {
             generationConfig.responseMimeType = "application/json";
         }
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), 45_000);
+        const requestBody = {
+            contents,
+            systemInstruction,
+            generationConfig,
+        };
+        if (geminiTools) {
+            requestBody.tools = geminiTools;
+        }
         try {
             let response = await fetch(endpoint, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
+                    "x-goog-api-key": apiKey,
                 },
                 signal: controller.signal,
-                body: JSON.stringify({
-                    contents,
-                    systemInstruction,
-                    generationConfig,
-                }),
+                body: JSON.stringify(requestBody),
             });
             if (!response.ok) {
                 const errorData = await response.json().catch(() => ({}));
                 const errMsg = errorData.error?.message || "";
                 if (errMsg.includes("high demand") && targetModel !== "gemini-flash-latest") {
                     console.warn(`[GEMINI] ${targetModel} experiencing high demand, falling back to gemini-flash-latest...`);
-                    const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`;
+                    const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent`;
                     const fallbackRes = await fetch(fallbackEndpoint, {
                         method: "POST",
-                        headers: { "Content-Type": "application/json" },
+                        headers: {
+                            "Content-Type": "application/json",
+                            "x-goog-api-key": apiKey,
+                        },
                         signal: controller.signal,
-                        body: JSON.stringify({ contents, systemInstruction, generationConfig }),
+                        body: JSON.stringify(requestBody),
                     });
                     if (fallbackRes.ok) {
                         response = fallbackRes;
@@ -103,9 +120,28 @@ class CentralGeminiProvider {
                 }
             }
             const data = await response.json();
-            const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+            const parts = data.candidates?.[0]?.content?.parts || [];
+            let rawText = "";
+            const nativeToolCalls = [];
+            for (const part of parts) {
+                if (part.text)
+                    rawText += part.text;
+                if (part.functionCall) {
+                    nativeToolCalls.push({
+                        name: part.functionCall.name,
+                        arguments: part.functionCall.args || {},
+                    });
+                }
+            }
             let json;
-            if (input.jsonSchema && rawText) {
+            if (nativeToolCalls.length > 0) {
+                json = {
+                    thought: "Native tool invoked",
+                    action: nativeToolCalls[0].name,
+                    actionInput: nativeToolCalls[0].arguments,
+                };
+            }
+            else if (input.jsonSchema && rawText) {
                 try {
                     json = JSON.parse(rawText);
                 }
@@ -123,6 +159,7 @@ class CentralGeminiProvider {
             return {
                 text: rawText,
                 json,
+                toolCalls: nativeToolCalls.length > 0 ? nativeToolCalls : undefined,
                 model: targetModel,
                 provider: "GEMINI",
                 promptTokens,

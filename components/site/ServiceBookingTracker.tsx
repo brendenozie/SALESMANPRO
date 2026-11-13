@@ -11,6 +11,7 @@ import {
   ArrowPathIcon,
   MagnifyingGlassIcon,
   DocumentCheckIcon,
+  DevicePhoneMobileIcon,
 } from '@heroicons/react/24/outline';
 
 interface LookupResult {
@@ -76,6 +77,9 @@ export default function ServiceBookingTracker() {
   const [slots, setSlots] = useState<SlotOption[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState('');
+  const [mpesaPhone, setMpesaPhone] = useState('');
+  const [mpesaPaying, setMpesaPaying] = useState(false);
+  const [mpesaStatusText, setMpesaStatusText] = useState<string | null>(null);
 
   const companyId = (store as any)?.id || '';
   const slug = (store as any)?.slug || '';
@@ -105,6 +109,9 @@ export default function ServiceBookingTracker() {
         setResult(json.data);
         if (json.data?.booking?.bookingDate) {
           setNewDate(json.data.booking.bookingDate);
+        }
+        if (!mpesaPhone && phoneVal.trim()) {
+          setMpesaPhone(phoneVal.trim());
         }
       } catch (err: any) {
         setResult(null);
@@ -201,6 +208,91 @@ export default function ServiceBookingTracker() {
     (totalEstimated || booking?.totalPrice || 0) -
       (booking?.depositPaid ? booking.depositAmount : 0)
   );
+
+  const handleMpesaBalancePay = async () => {
+    if (!result?.companyId || !booking || balanceDue <= 0) return;
+    const payPhone = (mpesaPhone || phone).trim();
+    if (!payPhone) {
+      setError('Enter your M-Pesa phone number to pay.');
+      return;
+    }
+
+    setMpesaPaying(true);
+    setError(null);
+    setSuccessMsg(null);
+    setMpesaStatusText('Sending M-Pesa STK Push to your phone...');
+
+    try {
+      const res = await fetch('/api/pos/mpesa/stkpush', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyId: result.companyId,
+          phone: payPhone,
+          amount: Math.ceil(balanceDue),
+          accountReference: booking.bookingReference,
+          transactionDesc: `Balance for ${booking.bookingReference}`,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.checkoutRequestId) {
+        throw new Error(data.error || 'Failed to initiate M-Pesa prompt');
+      }
+
+      setMpesaStatusText('Enter your M-Pesa PIN on your phone to complete payment...');
+      const checkoutId = data.checkoutRequestId;
+      let attempts = 0;
+
+      const pollTimer = setInterval(async () => {
+        attempts += 1;
+        try {
+          const pollRes = await fetch(`/api/pos/mpesa/status?checkoutRequestId=${encodeURIComponent(checkoutId)}`);
+          const pollData = await pollRes.json();
+          const txn = pollData.transaction;
+
+          if (txn?.status === 'COMPLETED') {
+            clearInterval(pollTimer);
+            const settleRes = await fetch('/api/services/bookings/public', {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                bookingReference: booking.bookingReference,
+                phone: phone.trim(),
+                companyId: result.companyId,
+                action: 'SETTLE_BALANCE',
+                checkoutRequestId: checkoutId,
+              }),
+            });
+            const settleJson = await settleRes.json();
+            if (settleRes.ok && settleJson.success) {
+              setResult(settleJson.data);
+              setSuccessMsg(`Payment received! Receipt: ${txn.mpesaReceiptNumber || checkoutId}`);
+            } else {
+              setError(settleJson.error || 'Payment received but booking sync failed.');
+            }
+            setMpesaPaying(false);
+            setMpesaStatusText(null);
+          } else if (txn?.status === 'FAILED' || txn?.status === 'CANCELLED' || attempts >= 24) {
+            clearInterval(pollTimer);
+            setMpesaPaying(false);
+            setMpesaStatusText(null);
+            setError(txn?.resultDesc || 'M-Pesa payment was not completed.');
+          }
+        } catch {
+          if (attempts >= 24) {
+            clearInterval(pollTimer);
+            setMpesaPaying(false);
+            setMpesaStatusText(null);
+            setError('Timed out waiting for M-Pesa confirmation.');
+          }
+        }
+      }, 3000);
+    } catch (err: any) {
+      setMpesaPaying(false);
+      setMpesaStatusText(null);
+      setError(err?.message || 'Unable to initiate M-Pesa payment');
+    }
+  };
   const canModifyBooking =
     booking &&
     ['REQUESTED', 'PENDING_APPROVAL', 'CONFIRMED', 'AWAITING_DEPOSIT', 'DEPOSIT_PAID', 'RESCHEDULED'].includes(
@@ -312,6 +404,38 @@ export default function ServiceBookingTracker() {
                   )}
                 </div>
               </div>
+
+              {balanceDue > 0 && !['CANCELLED', 'REJECTED', 'NO_SHOW', 'EXPIRED'].includes(booking.status) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-emerald-50/70 border border-emerald-200 rounded-xl p-4">
+                  <div>
+                    <div className="text-sm font-semibold text-emerald-950">
+                      Pay Remaining Balance via M-Pesa
+                    </div>
+                    <div className="text-xs text-emerald-700">
+                      {mpesaStatusText || `Amount due: KES ${balanceDue.toLocaleString()}`}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="tel"
+                      value={mpesaPhone}
+                      onChange={(e) => setMpesaPhone(e.target.value)}
+                      placeholder="07XXXXXXXX"
+                      disabled={mpesaPaying}
+                      className="w-36 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={mpesaPaying}
+                      onClick={handleMpesaBalancePay}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      <DevicePhoneMobileIcon className="w-4 h-4" />
+                      {mpesaPaying ? 'Processing...' : `Pay KES ${balanceDue.toLocaleString()}`}
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {canModifyBooking && (
                 <div className="flex flex-wrap gap-3 pt-2">

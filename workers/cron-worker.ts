@@ -1,0 +1,128 @@
+/**
+ * workers/cron-worker.ts
+ *
+ * Lightweight Unified Cron Worker for self-hosted deployments.
+ * Replaces Vercel Cron triggers for periodic tasks that do not already have
+ * a dedicated BullMQ scheduler (database backups are handled by backup-worker).
+ *
+ * Tasks:
+ * - Scheduled blog publication & expiration archival (every 5 minutes)
+ * - Service booking 24h pre-appointment WhatsApp reminders (every 30 minutes)
+ *
+ * Uses distributed Redis locks (`acquireLock` / `releaseLock`) so multi-server
+ * deployments never execute duplicate runs, and sleeps between ticks to keep
+ * CPU and memory overhead minimal.
+ */
+
+import "./resolve-alias";
+import { executeScheduledPublications } from "../lib/blog/lifecycle";
+import { scanAndSendUpcomingBookingReminders } from "../lib/services/bookingReminderNotifier";
+import { acquireLock, releaseLock } from "../lib/lock/distributed-lock";
+
+const TICK_INTERVAL_MS = 60_000; // 1 minute lightweight wake-up check
+const BLOG_PUBLISH_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
+const BOOKING_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
+
+const BOOKING_REMINDER_HOURS_AHEAD = Math.max(
+  1,
+  Math.min(168, parseInt(process.env.BOOKING_REMINDER_HOURS_AHEAD || "24", 10) || 24)
+);
+
+let isRunning = true;
+let lastBlogPublishAt = 0;
+let lastBookingReminderAt = 0;
+
+async function runWithLock(
+  lockKey: string,
+  leaseSeconds: number,
+  label: string,
+  fn: () => Promise<void>
+): Promise<void> {
+  const lock = await acquireLock(lockKey, leaseSeconds);
+  if (!lock) {
+    return;
+  }
+
+  try {
+    await fn();
+  } catch (err: any) {
+    console.error(`[CronWorker] ${label} failed:`, err?.message || err);
+  } finally {
+    await releaseLock(lock).catch(() => {});
+  }
+}
+
+async function runTick(): Promise<void> {
+  const now = Date.now();
+
+  if (now - lastBlogPublishAt >= BLOG_PUBLISH_INTERVAL_MS) {
+    lastBlogPublishAt = now;
+    await runWithLock("cron:blog_publish", 240, "BlogPublish", async () => {
+      const report = await executeScheduledPublications();
+      if (report.publishedCount > 0 || report.expiredArchivedCount > 0 || report.errors.length > 0) {
+        console.log(
+          `[CronWorker] BlogPublish: published=${report.publishedCount}, archived=${report.expiredArchivedCount}, errors=${report.errors.length}`
+        );
+      }
+    });
+  }
+
+  if (!isRunning) return;
+
+  if (now - lastBookingReminderAt >= BOOKING_REMINDER_INTERVAL_MS) {
+    lastBookingReminderAt = now;
+    await runWithLock(
+      `cron:booking_reminders:${BOOKING_REMINDER_HOURS_AHEAD}h`,
+      1500,
+      "BookingReminders",
+      async () => {
+        const report = await scanAndSendUpcomingBookingReminders(BOOKING_REMINDER_HOURS_AHEAD);
+        if (report.scanned > 0 || report.sent > 0 || report.failed > 0) {
+          console.log(
+            `[CronWorker] BookingReminders (${BOOKING_REMINDER_HOURS_AHEAD}h): scanned=${report.scanned}, sent=${report.sent}, skipped=${report.skippedAlreadySent + report.skippedNoPhone}, failed=${report.failed}`
+          );
+        }
+      }
+    );
+  }
+}
+
+async function startWorker(): Promise<void> {
+  console.log("🚀 Starting SalesmanPro Lightweight Cron Worker...");
+  console.log(
+    `   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead)`
+  );
+
+  await runTick();
+
+  while (isRunning) {
+    await new Promise((resolve) => setTimeout(resolve, TICK_INTERVAL_MS));
+    if (!isRunning) break;
+    await runTick();
+  }
+
+  console.log("✅ [CronWorker] Stopped gracefully.");
+}
+
+process.on("unhandledRejection", (reason: any) => {
+  console.error("⚠️ [CronWorker] Unhandled Rejection (non-fatal):", reason?.message || reason);
+});
+
+process.on("uncaughtException", (error: Error) => {
+  console.error("🚨 [CronWorker] Uncaught Exception:", error.message);
+  setTimeout(() => process.exit(1), 5000);
+});
+
+const shutdown = (signal: string) => {
+  console.log(`\n🛑 [CronWorker] Received ${signal}. Shutting down gracefully...`);
+  isRunning = false;
+};
+
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+
+startWorker().catch((err) => {
+  console.error("🚨 [CronWorker] Fatal startup error:", err);
+  process.exit(1);
+});
+

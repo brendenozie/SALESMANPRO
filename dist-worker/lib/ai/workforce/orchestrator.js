@@ -184,6 +184,11 @@ Workflow Instructions:
                     conversationHistory,
                     modelId: input.modelId,
                     jsonSchema: true,
+                    tools: availableTools.map((t) => ({
+                        name: t.name,
+                        description: t.description,
+                        parameters: t.parameters,
+                    })),
                 }, {
                     companyId: context.companyId || "PLATFORM_SUPER_ADMIN",
                     userId: context.userId,
@@ -291,14 +296,50 @@ Workflow Instructions:
                     currentStep++;
                 }
                 else {
-                    // If neither structured action nor finalResponse, use raw text as fallback
-                    finalReply = response.text || "Task completed.";
+                    // If the model produced unstructured text:
+                    // Invariant: An agent cannot claim completion for mutating/imperative tasks without verified tool execution
+                    const promptLower = input.prompt.toLowerCase();
+                    const isMutatingRequest = promptLower.includes("create") ||
+                        promptLower.includes("update") ||
+                        promptLower.includes("delete") ||
+                        promptLower.includes("adjust") ||
+                        promptLower.includes("cancel") ||
+                        promptLower.includes("send");
+                    if (toolCallsExecuted.length === 0 && isMutatingRequest) {
+                        finalReply =
+                            response.text ||
+                                "I analyzed your request, but could not verify execution through authorized store operations. No records were modified.";
+                        status = types_1.AgentTaskStatus.FAILED;
+                    }
+                    else {
+                        finalReply = response.text || "Task completed with available store records.";
+                    }
                     isFinished = true;
                 }
             }
             // If loop exhausted without explicit final response
             if (!finalReply) {
                 finalReply = "Agent finished reasoning steps with available data.";
+            }
+            // Authoritative Execution Verification Invariant:
+            // For any mutating request, task completion CANNOT be marked COMPLETED unless at least one
+            // mutating operation executed successfully and returned verified data without errors.
+            const promptLower = input.prompt.toLowerCase();
+            const isMutatingRequest = promptLower.includes("create") ||
+                promptLower.includes("update") ||
+                promptLower.includes("delete") ||
+                promptLower.includes("adjust") ||
+                promptLower.includes("cancel") ||
+                promptLower.includes("send") ||
+                promptLower.includes("publish");
+            if (isMutatingRequest && status === types_1.AgentTaskStatus.COMPLETED) {
+                const successfulMutations = toolCallsExecuted.filter((t) => t.status === "SUCCESS" && t.output && !t.output?.error);
+                if (successfulMutations.length === 0) {
+                    status = types_1.AgentTaskStatus.FAILED;
+                    if (!finalReply.includes("failed") && !finalReply.includes("could not")) {
+                        finalReply = "Operation failed: Requested state modification could not be verified in the database. No records were modified.";
+                    }
+                }
             }
             // 8. Settle credits
             await creditPolicy_1.WorkforceCreditPolicy.settleBudget({

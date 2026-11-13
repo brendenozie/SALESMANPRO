@@ -21,6 +21,7 @@ const geofencing_1 = require("@/lib/geofencing");
 const delivery_lifecycle_1 = require("@/lib/delivery-lifecycle");
 const client_1 = require("@prisma/client");
 const riderLedger_1 = require("@/lib/payments/riderLedger");
+const deliveryDispatchNotifier_1 = require("@/lib/notifications/deliveryDispatchNotifier");
 class DispatchEngine {
     /**
      * Creates a new delivery request from a store order and initiates proximity dispatch.
@@ -342,6 +343,20 @@ class DispatchEngine {
                 },
             });
         }
+        // Trigger Customer SMS & WhatsApp Notification on Direct Accept
+        try {
+            (0, deliveryDispatchNotifier_1.sendCustomerDispatchNotification)({
+                deliveryId: request.deliveryId || undefined,
+                orderId: request.orderId || undefined,
+                deliveryRequestId,
+                trackingNumber: request.trackingNumber,
+                riderName: rider.fullName,
+                riderPhone: rider.phone,
+            }).catch((notifErr) => console.warn("[DISPATCH_NOTIF_ASYNC_WARN]", notifErr.message));
+        }
+        catch (e) {
+            console.warn("[DISPATCH_NOTIF_TRIGGER_WARN]", e.message);
+        }
         return { success: true, assignment, request };
     }
     /**
@@ -520,6 +535,20 @@ class DispatchEngine {
                 },
             });
         }
+        // Trigger Customer SMS & WhatsApp Notification on Dispatch
+        try {
+            (0, deliveryDispatchNotifier_1.sendCustomerDispatchNotification)({
+                deliveryId: bid.deliveryRequest.deliveryId || undefined,
+                orderId: bid.deliveryRequest.orderId || undefined,
+                deliveryRequestId,
+                trackingNumber: bid.deliveryRequest.trackingNumber,
+                riderName: rider.fullName,
+                riderPhone: rider.phone,
+            }).catch((notifErr) => console.warn("[DISPATCH_NOTIF_ASYNC_WARN]", notifErr.message));
+        }
+        catch (e) {
+            console.warn("[DISPATCH_NOTIF_TRIGGER_WARN]", e.message);
+        }
         return { success: true, assignment };
     }
     /**
@@ -547,7 +576,31 @@ class DispatchEngine {
             });
         }
         if (nextStatus === client_1.DeliveryRequestStatus.DELIVERED || nextStatus === client_1.DeliveryRequestStatus.COMPLETED) {
-            // Validate Proof of Delivery
+            // Validate Proof of Delivery & Recipient OTP PIN
+            if (request.deliveryId) {
+                const existingOtp = await prismadb_1.default.deliveryProof.findFirst({
+                    where: { deliveryId: request.deliveryId, otpCode: { not: null } },
+                });
+                if (existingOtp && existingOtp.otpCode && proof?.type === "OTP") {
+                    if (!proof.otpCode || proof.otpCode.trim() !== existingOtp.otpCode.trim()) {
+                        throw new Error("Invalid Handover PIN. Please confirm the 4-digit security code with the recipient.");
+                    }
+                }
+                if (proof) {
+                    await prismadb_1.default.deliveryProof.create({
+                        data: {
+                            deliveryId: request.deliveryId,
+                            type: proof.type,
+                            otpCode: proof.otpCode || null,
+                            imageUrl: proof.imageUrl || null,
+                            signatureUrl: proof.signatureUrl || null,
+                            recipientName: proof.recipientName || "Recipient",
+                            recipientPhone: proof.recipientPhone || null,
+                            notes: "VERIFIED_HANDOVER_RIDER_APP",
+                        },
+                    });
+                }
+            }
             if (proof) {
                 await prismadb_1.default.deliveryAssignment.update({
                     where: { id: assignment.id },
