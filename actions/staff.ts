@@ -2,10 +2,26 @@
 
 import prisma from "@/server/db/prismadb";
 import { revalidatePath } from "next/cache";
+import { getAuthSession } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 export async function addStaffMember(formData: any, companyId: string) {
   try {
+    const session = await getAuthSession();
+    if (!session?.user?.id) {
+      return { success: false, error: "Unauthorized" };
+    }
+
+    const tenantScope = await resolveAuthorizedCompany(session.user as any, companyId);
+    if (!tenantScope.authorized || !tenantScope.companyId) {
+      return { success: false, error: tenantScope.error || "Forbidden: Tenant isolation check failed" };
+    }
+
+    const authorizedCompanyId = tenantScope.companyId;
     const { name, email, jobTitle, department, role } = formData;
+    const safeRole = role && ["STAFF", "MANAGER", "ADMIN"].includes(String(role).toUpperCase())
+      ? String(role).toUpperCase()
+      : "STAFF";
 
     const result = await prisma.$transaction(async (tx) => {
       // 1. Create the User
@@ -13,13 +29,13 @@ export async function addStaffMember(formData: any, companyId: string) {
         data: {
           name,
           email,
-          companyId,
-          role: role || "ADMIN", // Defaulting to ADMIN per your schema default
+          companyId: authorizedCompanyId,
+          role: safeRole as any,
           status: "ACTIVE",
           // 2. Create the linked StaffProfile
           staffProfile: {
             create: {
-              companyId,
+              companyId: authorizedCompanyId,
               jobTitle,
               department,
               employmentStatus: "ACTIVE",
@@ -31,7 +47,7 @@ export async function addStaffMember(formData: any, companyId: string) {
       return user;
     });
 
-    revalidatePath(`/admin/staff/${companyId}`);
+    revalidatePath(`/admin/staff/${authorizedCompanyId}`);
     return { success: true, data: result };
   } catch (error: any) {
     console.error("Staff Creation Error:", error);

@@ -14,22 +14,36 @@ import {
 
 const STAGES = [
   "INTAKE",
-  "INSPECTION",
-  "IN_PROGRESS",
-  "QUOTE_SENT",
-  "APPROVED",
-  "QA",
+  "DIAGNOSING",
+  "ESTIMATED",
+  "AWAITING_APPROVAL",
+  "WASHING",
+  "DRYING",
+  "PRESSING",
+  "IN_REPAIR",
+  "TESTING",
+  "CLEANING_IN_PROGRESS",
+  "SUPERVISOR_REVIEW",
+  "QUALITY_CONTROL",
   "READY_FOR_COLLECTION",
+  "DISPATCHED",
+  "DELIVERED",
   "COMPLETED",
   "CANCELLED",
 ];
 
 const VERTICALS = [
-  "GENERAL_APPOINTMENT",
+  "GENERAL_SERVICE",
   "DRYCLEANING_LAUNDRY",
-  "REPAIR_WORKSHOP",
-  "FIELD_HOME_SERVICE",
-  "CONSULTING_PROJECT",
+  "AUTOMOTIVE_REPAIR",
+  "APPLIANCE_ELECTRONICS",
+  "CLEANING_MAINTENANCE",
+  "PLUMBING_ELECTRICAL",
+  "BARBERSHOP",
+  "SALON_BEAUTY",
+  "SPA_MASSAGE",
+  "CONSULTING_COACHING",
+  "PHOTOGRAPHY_EVENTS",
 ];
 
 export default function AdminJobCardsPage() {
@@ -134,7 +148,7 @@ export default function AdminJobCardsPage() {
     e.preventDefault();
     if (!quoteCard) return;
     const total = Number(quoteAmount) || 0;
-    await handleStageChange(quoteCard.id, "QUOTE_SENT", {
+    await handleStageChange(quoteCard.id, "AWAITING_APPROVAL", {
       finalAmount: total,
       estimatedLaborCost: total,
       diagnosticFindings: quoteNotes || quoteCard.diagnosticFindings,
@@ -308,7 +322,7 @@ export default function AdminJobCardsPage() {
               )}
 
               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                {["INTAKE", "INSPECTION", "IN_PROGRESS"].includes(jc.stage) && (
+                {["INTAKE", "DIAGNOSING", "ESTIMATED", "IN_REPAIR", "WASHING", "CLEANING_IN_PROGRESS"].includes(jc.stage) && (
                   <button
                     type="button"
                     onClick={() => {

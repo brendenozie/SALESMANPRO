@@ -246,7 +246,7 @@ export const PATCH = withApiHandler(
         where: { id: existing.bookingId, companyId },
         data: {
           depositPaid: true,
-          ...(finalAmount !== undefined ? { totalPrice: Number(finalAmount) } : {}),
+          ...(finalAmount !== undefined ? { totalAmount: Number(finalAmount) } : {}),
         },
       });
     }
@@ -254,15 +254,17 @@ export const PATCH = withApiHandler(
     if (stage && (stage === "READY_FOR_COLLECTION" || stage === "COMPLETED" || stage === "AWAITING_APPROVAL")) {
       NotificationService.publishEvent({
         companyId,
-        type: `JOBCARD_${stage}`,
-        category: "ORDER",
+        eventType: stage === "COMPLETED" ? "ORDER_FULFILLED" : "ORDER_UPDATED",
+        scope: "STORE",
         severity: "INFO",
         title: `Job ${existing.jobNumber}: ${stage.replace(/_/g, " ")}`,
         message: `Work order ${existing.jobNumber} for ${existing.customerName} moved to ${stage}.`,
-        targetRoles: ["ADMIN", "MANAGER", "STAFF"],
+        resourceType: "order",
+        resourceId: existing.id,
+        recipientPolicy: { type: "STORE_STAFF" },
         idempotencyKey: `notif-job-${existing.id}-${stage}-${prevHistory.length}`,
         metadata: { jobCardId: existing.id, jobNumber: existing.jobNumber, stage },
-      }).catch(() => {});
+      }).catch(() => { });
     }
 
     return NextResponse.json({ success: true, data: updated }, { status: 200 });

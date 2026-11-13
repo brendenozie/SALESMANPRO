@@ -26,11 +26,13 @@ export default async function AppointmentsPage({ params }: Props) {
 
   const companyId = company.id;
 
-  // 2. Fetch live ServiceBooking records and customer order items that have service scheduling
+  // 2. Fetch live ServiceBooking records, staff, services, and customer order items that have service scheduling
   let liveOrderItems: OrderItem[] = [];
   let liveServiceBookings: AppointmentItem[] = [];
+  let staffList: { id: string; name: string; jobTitle: string }[] = [];
+  let serviceList: { id: string; name: string; price: number; durationMinutes: number }[] = [];
   try {
-    const [bookings, ordersWithItems] = await Promise.all([
+    const [bookings, ordersWithItems, staffRows, listingRows] = await Promise.all([
       prisma.serviceBooking.findMany({
         where: { companyId },
         orderBy: { bookingDate: "desc" },
@@ -63,7 +65,29 @@ export default async function AppointmentsPage({ params }: Props) {
         orderBy: { createdAt: "desc" },
         take: 100,
       }),
+      prisma.staffProfile.findMany({
+        where: { companyId, employmentStatus: "ACTIVE" },
+        select: { id: true, jobTitle: true, user: { select: { name: true } } },
+      }).catch(() => []),
+      prisma.marketplaceListings.findMany({
+        where: { companyId, status: "ACTIVE" },
+        select: { id: true, name: true, title: true, sellingPrice: true, price: true, hourlyRate: true, duration: true },
+        take: 50,
+      }).catch(() => []),
     ]);
+
+    staffList = staffRows.map((s: any) => ({
+      id: s.id,
+      name: s.user?.name || s.jobTitle || "Staff",
+      jobTitle: s.jobTitle || "Specialist",
+    }));
+
+    serviceList = listingRows.map((l: any) => ({
+      id: l.id,
+      name: l.title || l.name || "Service",
+      price: Number(l.sellingPrice || l.price || l.hourlyRate || 0),
+      durationMinutes: parseInt(String(l.duration || "60"), 10) || 60,
+    }));
 
     liveServiceBookings = bookings.map((b: any) => ({
       id: b.id,
@@ -134,6 +158,9 @@ export default async function AppointmentsPage({ params }: Props) {
 
   return (
     <AdminAppointmentsClient
+      companyId={companyId}
+      staffMembers={staffList}
+      services={serviceList}
       initialAppointments={liveServiceBookings}
       initialOrderItems={liveOrderItems}
     />

@@ -64,8 +64,17 @@ export async function publishProductToMarketplace(
     },
   });
 
-  // Calculate derived availability: active flag + positive stock
-  const isAvailable = Boolean((product.isAvailable ?? true) && authoritativeQty > 0);
+  // Calculate derived availability: service listings do not require physical warehouse stock
+  const isServiceItem = Boolean(
+    existingListing?.hourlyRate != null ||
+    existingListing?.duration ||
+    existingListing?.totalCapacity != null ||
+    (product as any).isService ||
+    (product as any).duration
+  );
+  const isAvailable = isServiceItem
+    ? Boolean(product.isAvailable ?? true)
+    : Boolean((product.isAvailable ?? true) && authoritativeQty > 0);
 
   if (existingListing) {
     // Reactivate existing listing and update availability, media and content

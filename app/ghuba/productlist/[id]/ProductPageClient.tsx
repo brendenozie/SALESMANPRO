@@ -356,7 +356,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ listingId: listing.id }),
-      }).catch(() => {});
+      }).catch(() => { });
     } catch {
       // Ignore storage failures
     }
@@ -447,7 +447,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
       cartItemId: currentCartItemId,
       selectedOptions: { ...selectedOptions },
     });
-    
+
     setJustAddedToCart(true);
     setTimeout(() => setJustAddedToCart(false), 1500);
   };
@@ -479,29 +479,51 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
     setIsSubmitting(true);
 
     try {
-      const endpoint = modalType === "showing" ? "/api/admin/showings" : "/api/admin/inquiries";
+      const isServiceBooking = itemType === "SERVICE" && modalType === "showing";
+      const endpoint = isServiceBooking
+        ? "/api/services/bookings"
+        : modalType === "showing"
+          ? "/api/admin/showings"
+          : "/api/admin/inquiries";
       const combinedDate =
         formData.preferredDate && formData.preferredTime
           ? new Date(`${formData.preferredDate}T${formData.preferredTime}`)
           : new Date();
 
-      const payload = {
-        companyId: listing.companyId,
-        propertyId: listing.id,
-        propertyName: listing.name || listing.title,
-        consumerId: formData.consumerId || "",
-        clientId: formData.consumerId || listing.userId || "",
-        clientName: formData.clientName,
-        clientEmail: formData.clientEmail,
-        clientPhone: formData.clientPhone,
-        agentId: listing.agentId,
-        agentName: listing.contactName,
-        message: formData.message,
-        ...(modalType === "showing" && {
-          dateTime: combinedDate.toISOString(),
-          notes: `Guests: ${formData.guests}\nPhone: ${formData.clientPhone}\nMessage: ${formData.message}`,
-        }),
-      };
+      const payload = isServiceBooking
+        ? {
+          companyId: listing.companyId,
+          marketplaceListingId: listing.id,
+          consumerId: formData.consumerId || null,
+          customerName: formData.clientName,
+          customerEmail: formData.clientEmail,
+          customerPhone: formData.clientPhone,
+          bookingDate: formData.preferredDate || new Date().toISOString().split("T")[0],
+          startTime: formData.preferredTime || "09:00",
+          durationMinutes: Number((listing as any).duration) || 60,
+          basePrice: Number((listing as any).sellingPrice || (listing as any).price || (listing as any).hourlyRate || 0),
+          totalAmount: Number((listing as any).sellingPrice || (listing as any).price || (listing as any).hourlyRate || 0),
+          channel: "GHUBA",
+          notes: formData.message,
+          idempotencyKey: `ghuba-${listing.id}-${formData.clientPhone}-${formData.preferredDate}-${formData.preferredTime}`,
+        }
+        : {
+          companyId: listing.companyId,
+          propertyId: listing.id,
+          propertyName: listing.name || listing.title,
+          consumerId: formData.consumerId || "",
+          clientId: formData.consumerId || listing.userId || "",
+          clientName: formData.clientName,
+          clientEmail: formData.clientEmail,
+          clientPhone: formData.clientPhone,
+          agentId: listing.agentId,
+          agentName: listing.contactName,
+          message: formData.message,
+          ...(modalType === "showing" && {
+            dateTime: combinedDate.toISOString(),
+            notes: `Guests: ${formData.guests}\nPhone: ${formData.clientPhone}\nMessage: ${formData.message}`,
+          }),
+        };
 
       const response = await fetch(endpoint, {
         method: "POST",
@@ -511,7 +533,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
 
       const result = await response.json();
       if (!response.ok || !result.success) {
-        throw new Error(result.message || "Something went wrong processing your request.");
+        throw new Error(result.error || result.message || "Something went wrong processing your request.");
       }
 
       setIsSuccess(true);
@@ -617,11 +639,10 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                           key={opt.name}
                           type="button"
                           onClick={() => setSelectedOptions((prev) => ({ ...prev, [category]: opt.name }))}
-                          className={`px-4 py-2.5 rounded-xl text-xs font-black border transition-all duration-200 ${
-                            isSelected
-                              ? "bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-500/20 scale-[1.02]"
-                              : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:border-amber-500"
-                          }`}
+                          className={`px-4 py-2.5 rounded-xl text-xs font-black border transition-all duration-200 ${isSelected
+                            ? "bg-amber-500 text-slate-950 border-amber-400 shadow-md shadow-amber-500/20 scale-[1.02]"
+                            : "bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300 border-slate-200 dark:border-zinc-700 hover:border-amber-500"
+                            }`}
                         >
                           {opt.name} {opt.extraPrice ? `(+KES ${opt.extraPrice.toLocaleString()})` : ""}
                         </button>
@@ -661,11 +682,10 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
                 whileHover={{ scale: 1.01 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={handleAddToCart}
-                className={`w-full py-5 rounded-2xl font-black uppercase text-sm tracking-widest shadow-xl flex items-center justify-center gap-3 transition-all ${
-                  justAddedToCart 
-                    ? "bg-amber-600 text-slate-950 shadow-amber-600/20 scale-[0.98]" 
-                    : "bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/25"
-                }`}
+                className={`w-full py-5 rounded-2xl font-black uppercase text-sm tracking-widest shadow-xl flex items-center justify-center gap-3 transition-all ${justAddedToCart
+                  ? "bg-amber-600 text-slate-950 shadow-amber-600/20 scale-[0.98]"
+                  : "bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/25"
+                  }`}
               >
                 {justAddedToCart ? (
                   <>
@@ -854,7 +874,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 font-sans text-slate-900 dark:text-zinc-100 pb-32 transition-colors duration-300">
-      
+
       {/* Lightbox / Gallery Modal */}
       <AnimatePresence>
         {isGalleryOpen && (
@@ -953,7 +973,7 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
               aria-label="Share listing"
               onClick={() => {
                 if (navigator.share) {
-                  navigator.share({ title: displayTitle, url: window.location.href }).catch(() => {});
+                  navigator.share({ title: displayTitle, url: window.location.href }).catch(() => { });
                 }
               }}
               className="p-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 rounded-full transition-colors text-slate-700 dark:text-zinc-200"
@@ -963,9 +983,8 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
             <button
               aria-label="Like listing"
               onClick={() => toggleLike(listing.id)}
-              className={`p-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 rounded-full transition-colors ${
-                likedItems[listing.id] ? "text-amber-500" : "text-slate-400"
-              }`}
+              className={`p-2.5 bg-slate-100 hover:bg-slate-200 dark:bg-zinc-900 dark:hover:bg-zinc-800 rounded-full transition-colors ${likedItems[listing.id] ? "text-amber-500" : "text-slate-400"
+                }`}
             >
               <HeartIcon className="w-4 h-4" />
             </button>
@@ -1279,11 +1298,10 @@ export default function ProductPageClient({ listing, related = [] }: ProductPage
             <button
               type="button"
               onClick={handleAddToCart}
-              className={`px-5 py-3 rounded-xl font-black text-xs uppercase tracking-wider text-slate-950 shadow-lg flex items-center gap-2 active:scale-95 transition-all ${
-                justAddedToCart
-                  ? "bg-amber-600 shadow-amber-600/25"
-                  : "bg-amber-500 hover:bg-amber-400 shadow-amber-500/25"
-              }`}
+              className={`px-5 py-3 rounded-xl font-black text-xs uppercase tracking-wider text-slate-950 shadow-lg flex items-center gap-2 active:scale-95 transition-all ${justAddedToCart
+                ? "bg-amber-600 shadow-amber-600/25"
+                : "bg-amber-500 hover:bg-amber-400 shadow-amber-500/25"
+                }`}
             >
               <ShoppingBagIcon className="w-4 h-4" />
               <span>{justAddedToCart ? "Added!" : "Add to Cart"}</span>

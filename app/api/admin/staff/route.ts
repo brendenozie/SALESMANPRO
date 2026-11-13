@@ -34,10 +34,10 @@ async function formatStaffData(staffMember: any) {
 }
 
 // GET all staff
-async function getAllStaff(req: Request) {
+async function getAllStaff(req: Request, context: any) {
  
   const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context?.companyId || searchParams.get("companyId");
   const searchTerm = searchParams.get("searchTerm") || "";
   const filterStatus = searchParams.get("filterStatus");
 
@@ -89,10 +89,11 @@ async function getAllStaff(req: Request) {
 }
 
 // POST create new staff
-async function createStaff(req: Request) {
+async function createStaff(req: Request, context: any) {
   
   const body = await req.json();
-  const { name, email, phone, profilePicture, jobTitle, department, employmentStatus, startDate, companyId, loginCode } = body;
+  const { name, email, phone, profilePicture, jobTitle, department, employmentStatus, startDate, companyId: bodyCompanyId, loginCode } = body;
+  const companyId = context?.companyId || bodyCompanyId;
 
   if (!name || !email || !jobTitle || !department || !companyId) {
     return formatResponse(false, null, "Missing required fields: name, email, jobTitle, department, companyId", 400);
@@ -146,5 +147,5 @@ async function createStaff(req: Request) {
 }
 
 // Export wrapped handlers
-export const GET = withApiHandler(getAllStaff);
-export const POST = withApiHandler(createStaff);
+export const GET = withApiHandler(getAllStaff, { requireAuth: true, requireTenant: true });
+export const POST = withApiHandler(createStaff, { requireAuth: true, requireTenant: true });

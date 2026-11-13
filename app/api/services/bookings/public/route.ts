@@ -122,7 +122,7 @@ function serializeLookup(booking: any, jobCard: any) {
           depositRequired: Boolean(booking.depositRequired),
           depositAmount: Number(booking.depositAmount || 0),
           depositPaid: Boolean(booking.depositPaid),
-          totalPrice: Number(booking.totalPrice || booking.marketplaceListing?.price || 0),
+          totalPrice: Number(booking.totalAmount || booking.marketplaceListing?.price || 0),
         }
       : null,
     jobCard: jobCard
@@ -231,7 +231,7 @@ export const PATCH = withApiHandler(
         bookingId: booking.id,
         companyId: booking.companyId,
         toStatus: "CANCELLED",
-        actorName: booking.customerName,
+        actorId: booking.customerName || "CUSTOMER",
         actorRole: "CUSTOMER",
         reason: reason || "Cancelled by customer via self-service portal",
       });
@@ -264,8 +264,7 @@ export const PATCH = withApiHandler(
         "PENDING_APPROVAL",
         "CONFIRMED",
         "AWAITING_DEPOSIT",
-        "DEPOSIT_PAID",
-        "RESCHEDULED",
+        "RESCHEDULE_REQUESTED",
       ];
       if (!reschedulable.includes(booking.status)) {
         return NextResponse.json(
@@ -295,32 +294,28 @@ export const PATCH = withApiHandler(
       const startMin = timeStringToMinutes(newStartTime);
       const endTime = minutesToTimeString(startMin + (booking.durationMinutes || 60));
       const targetBookingDate = new Date(`${newDate}T00:00:00.000Z`);
-      const nextStatus = policies.confirmationMode === "MANUAL" ? "PENDING_APPROVAL" : "RESCHEDULED";
+      const nextStatus = policies.confirmationMode === "MANUAL" ? "RESCHEDULE_REQUESTED" : "CONFIRMED";
+      const prevBookingHistory = Array.isArray(booking.auditHistory) ? (booking.auditHistory as any[]) : [];
 
-      const updated = await prisma.$transaction(async (tx) => {
-        const b = await tx.serviceBooking.update({
-          where: { id: booking.id },
-          data: {
-            bookingDate: targetBookingDate,
-            startTime: newStartTime,
-            endTime,
-            status: nextStatus,
-          },
-        });
-
-        await tx.serviceBookingAudit.create({
-          data: {
-            bookingId: booking.id,
-            companyId: booking.companyId,
-            fromStatus: booking.status,
-            toStatus: nextStatus,
-            actorName: booking.customerName,
-            actorRole: "CUSTOMER",
-            reason: `Rescheduled by customer to ${newDate} ${newStartTime}`,
-          },
-        });
-
-        return b;
+      const updated = await prisma.serviceBooking.update({
+        where: { id: booking.id },
+        data: {
+          bookingDate: targetBookingDate,
+          startTime: newStartTime,
+          endTime,
+          status: nextStatus,
+          auditHistory: [
+            ...prevBookingHistory,
+            {
+              actorId: booking.customerName || "CUSTOMER",
+              actorRole: "CUSTOMER",
+              fromStatus: booking.status,
+              toStatus: nextStatus,
+              reason: `Rescheduled by customer to ${newDate} ${newStartTime}`,
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        },
       });
 
       return NextResponse.json({
@@ -334,11 +329,18 @@ export const PATCH = withApiHandler(
         return NextResponse.json({ success: false, error: "No quote/job card found for this reference" }, { status: 404 });
       }
 
+      const approvedStage =
+        jobCard.vertical === "DRYCLEANING_LAUNDRY"
+          ? "WASHING"
+          : jobCard.vertical === "CLEANING_MAINTENANCE"
+          ? "CLEANING_IN_PROGRESS"
+          : "IN_REPAIR";
+
       const prevHistory = Array.isArray(jobCard.auditHistory) ? (jobCard.auditHistory as any[]) : [];
       const updatedJobCard = await prisma.serviceJobCard.update({
         where: { id: jobCard.id },
         data: {
-          stage: "APPROVED",
+          stage: approvedStage,
           isApprovedByCustomer: true,
           auditHistory: [
             ...prevHistory,
@@ -346,7 +348,7 @@ export const PATCH = withApiHandler(
               actorId: "CUSTOMER",
               actorRole: "CUSTOMER",
               fromStage: jobCard.stage,
-              toStage: "APPROVED",
+              toStage: approvedStage,
               timestamp: new Date().toISOString(),
             },
           ],
@@ -360,7 +362,7 @@ export const PATCH = withApiHandler(
           bookingId: booking.id,
           companyId: booking.companyId,
           toStatus: nextBookingStatus,
-          actorName: booking.customerName,
+          actorId: booking.customerName || "CUSTOMER",
           actorRole: "CUSTOMER",
           reason: "Customer approved service quote",
         });
@@ -393,37 +395,33 @@ export const PATCH = withApiHandler(
       const settledTotal = Number(
         (jobCard?.finalAmount || 0) > 0
           ? jobCard.finalAmount
-          : booking.totalAmount || booking.totalPrice || txn.amount || 0
+          : booking.totalAmount || txn.amount || 0
       );
 
-      const updatedBooking = await prisma.$transaction(async (tx) => {
-        const nextStatus =
-          booking.status === "AWAITING_DEPOSIT" ? "CONFIRMED" : booking.status;
+      const nextStatus =
+        booking.status === "AWAITING_DEPOSIT" ? "CONFIRMED" : booking.status;
+      const prevBookingHistory = Array.isArray(booking.auditHistory) ? (booking.auditHistory as any[]) : [];
 
-        const b = await tx.serviceBooking.update({
-          where: { id: booking.id },
-          data: {
-            depositPaid: true,
-            depositAmount: settledTotal,
-            totalAmount: settledTotal,
-            paymentStatus: "COMPLETED",
-            status: nextStatus,
-          },
-        });
-
-        await tx.serviceBookingAudit.create({
-          data: {
-            bookingId: booking.id,
-            companyId: booking.companyId,
-            fromStatus: booking.status,
-            toStatus: nextStatus,
-            actorName: booking.customerName,
-            actorRole: "CUSTOMER",
-            reason: `Online M-Pesa balance settled (Receipt: ${txn.mpesaReceiptNumber || checkoutRequestId}, KES ${txn.amount})`,
-          },
-        });
-
-        return b;
+      const updatedBooking = await prisma.serviceBooking.update({
+        where: { id: booking.id },
+        data: {
+          depositPaid: true,
+          depositAmount: settledTotal,
+          totalAmount: settledTotal,
+          paymentStatus: "COMPLETED",
+          status: nextStatus,
+          auditHistory: [
+            ...prevBookingHistory,
+            {
+              actorId: booking.customerName || "CUSTOMER",
+              actorRole: "CUSTOMER",
+              fromStatus: booking.status,
+              toStatus: nextStatus,
+              reason: `Online M-Pesa balance settled (Receipt: ${txn.mpesaReceiptNumber || checkoutRequestId}, KES ${txn.amount})`,
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        },
       });
 
       return NextResponse.json({

@@ -8846,6 +8846,10 @@ model Quotation {
   expiryDate         DateTime
   status             QuotationStatus @default(DRAFT)
   convertedInvoiceId String?         @db.ObjectId
+  bookingId          String?         @db.ObjectId
+  booking            ServiceBooking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+  jobCardId          String?         @db.ObjectId
+  jobCard            ServiceJobCard? @relation(fields: [jobCardId], references: [id], onDelete: SetNull)
   notes              String?
   terms              String?
 
@@ -8858,6 +8862,8 @@ model Quotation {
   @@index([companyId])
   @@index([status])
   @@index([expiryDate])
+  @@index([bookingId])
+  @@index([jobCardId])
 }
 
 model QuotationItem {
@@ -14840,14 +14846,16 @@ model ServiceBooking {
   conversationId       String?                 @db.ObjectId
   auditHistory         Json?                   // Array of { actorId, actorRole, fromStatus, toStatus, reason, timestamp }
 
-  // Related Operational Job Card
+  // Related Operational Job Card & Quotations
   jobCards             ServiceJobCard[]
+  quotations           Quotation[]
 
   createdAt            DateTime                @default(now())
   updatedAt            DateTime                @updatedAt
 
   @@index([companyId, bookingDate])
   @@index([companyId, status])
+  @@index([status, bookingDate])
   @@index([companyId, vertical])
   @@index([assignedStaffId, bookingDate])
   @@index([marketplaceListingId])
@@ -14907,11 +14915,13 @@ model ServiceJobCard {
   finalAmount          Float?                  @default(0.0)
   isApprovedByCustomer Boolean                 @default(true)
   auditHistory         Json?
+  quotations           Quotation[]
 
   createdAt            DateTime                @default(now())
   updatedAt            DateTime                @updatedAt
 
   @@unique([companyId, jobNumber])
+  @@index([jobNumber])
   @@index([companyId, stage])
   @@index([companyId, vertical])
   @@index([bookingId])

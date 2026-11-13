@@ -3,12 +3,16 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { QuotationStatus, InvoiceStatus } from "@prisma/client";
 import { generateDocumentNumber } from "@/lib/documents/numbering";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { NextRequest } from "next/server";
 
 export async function GET(
-  req: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const authUser = await verifyAuth(req);
     const { id } = await params;
     const quotation = await prisma.quotation.findUnique({
       where: { id },
@@ -28,6 +32,11 @@ export async function GET(
       return formatResponse(false, null, "Quotation not found", 404);
     }
 
+    const tenantScope = await resolveAuthorizedCompany(authUser, quotation.companyId);
+    if (!tenantScope.authorized) {
+      return formatResponse(false, null, tenantScope.error || "Forbidden: Tenant isolation check failed", tenantScope.status || 403);
+    }
+
     return formatResponse(true, quotation, "Quotation retrieved successfully", 200);
   } catch (error: any) {
     return formatResponse(false, null, error?.message || "Failed to retrieve quotation", 500);
@@ -35,10 +44,11 @@ export async function GET(
 }
 
 export async function PATCH(
-  req: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const authUser = await verifyAuth(req);
     const { id } = await params;
     const body = await req.json();
 
@@ -49,6 +59,11 @@ export async function PATCH(
 
     if (!existing) {
       return formatResponse(false, null, "Quotation not found", 404);
+    }
+
+    const tenantScope = await resolveAuthorizedCompany(authUser, existing.companyId);
+    if (!tenantScope.authorized) {
+      return formatResponse(false, null, tenantScope.error || "Forbidden: Tenant isolation check failed", tenantScope.status || 403);
     }
 
     // Action: Convert to Invoice

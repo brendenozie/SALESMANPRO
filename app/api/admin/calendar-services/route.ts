@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import prisma from "@/server/db/prismadb";
 import { OrderStatus } from "@prisma/client";
 
@@ -13,9 +14,9 @@ export async function PATCH(req: NextRequest) {
     const body = await req.json();
     const { orderItemId, appointmentId, status, date, timeSlot, notes, riderId } = body;
 
-    // 1. Updating a CustomerOrderItem or its parent order
+    // 1. Updating an OrderItem or its parent order
     if (orderItemId) {
-      const orderItem = await prisma.customerOrderItem.findUnique({
+      const orderItem = await prisma.orderItem.findUnique({
         where: { id: orderItemId },
         include: { order: true },
       });
@@ -24,8 +25,13 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ success: false, error: "Service order item not found" }, { status: 404 });
       }
 
-      // Update the CustomerOrderItem
-      const updatedItem = await prisma.customerOrderItem.update({
+      const tenantScope = await resolveAuthorizedCompany(session.user as any, orderItem.order?.companyId || undefined);
+      if (!tenantScope.authorized) {
+        return NextResponse.json({ success: false, error: tenantScope.error || "Forbidden" }, { status: tenantScope.status || 403 });
+      }
+
+      // Update the OrderItem
+      const updatedItem = await prisma.orderItem.update({
         where: { id: orderItemId },
         data: {
           ...(date !== undefined ? { date } : {}),
@@ -60,6 +66,18 @@ export async function PATCH(req: NextRequest) {
 
     // 2. Direct CustomerOrder update by order ID
     if (body.orderId) {
+      const existingOrder = await prisma.customerOrder.findUnique({
+        where: { id: body.orderId },
+        select: { id: true, companyId: true },
+      });
+      if (!existingOrder) {
+        return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
+      }
+      const tenantScope = await resolveAuthorizedCompany(session.user as any, existingOrder.companyId || undefined);
+      if (!tenantScope.authorized) {
+        return NextResponse.json({ success: false, error: tenantScope.error || "Forbidden" }, { status: tenantScope.status || 403 });
+      }
+
       const mappedStatus = status ? mapToOrderStatus(status) : undefined;
       const updatedOrder = await prisma.customerOrder.update({
         where: { id: body.orderId },

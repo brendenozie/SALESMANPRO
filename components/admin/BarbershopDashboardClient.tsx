@@ -99,7 +99,7 @@ export default function BarbershopDashboardClient({
   const quickActions = [
     { label: "Book Appointment", href: `/admin/${effectiveSlug}/appointments`, icon: CalendarDaysIcon, color: "bg-amber-600 hover:bg-amber-700 text-white" },
     { label: "Launch Barber POS", href: `/admin/${effectiveSlug}/service-pos`, icon: TicketIcon, color: "bg-emerald-600 hover:bg-emerald-700 text-white" },
-    { label: "Add Walk-In Client", href: `/admin/${effectiveSlug}/clients`, icon: UserPlusIcon, color: "bg-blue-600 hover:bg-blue-700 text-white" },
+    { label: "Add Walk-In Client", href: `/admin/${effectiveSlug}/service-pos`, icon: UserPlusIcon, color: "bg-blue-600 hover:bg-blue-700 text-white" },
     { label: "Manage Services & Pricing", href: `/admin/${effectiveSlug}/services`, icon: ScissorsIcon, color: "bg-purple-600 hover:bg-purple-700 text-white" },
     { label: "Pomades & Grooming Retail", href: `/admin/${effectiveSlug}/inventory`, icon: ShoppingBagIcon, color: "bg-slate-800 hover:bg-slate-900 text-white dark:bg-slate-700" },
   ];
@@ -251,22 +251,23 @@ export default function BarbershopDashboardClient({
               Chair Station Status
             </h3>
             <div className="space-y-3">
-              {[
-                { station: "Station 1 - Master Barber", barber: "James M.", status: "IN_CHAIR", client: "David K." },
-                { station: "Station 2 - Senior Stylist", barber: "Kevin O.", status: "IN_CHAIR", client: "Brian N." },
-                { station: "Station 3 - Beard Specialist", barber: "Alex T.", status: "AVAILABLE", client: "Walk-In Ready" },
-                { station: "Station 4 - VIP Suite", barber: "Samson W.", status: "AVAILABLE", client: "Reserved (14:30)" },
-              ].map((st, i) => (
-                <div key={i} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs">
-                  <div>
-                    <p className="font-bold text-slate-800 dark:text-slate-200">{st.station}</p>
-                    <p className="text-slate-500 dark:text-slate-400">{st.barber} &bull; {st.client}</p>
+              {(queue && queue.length > 0) ? (
+                queue.slice(0, 4).map((st) => (
+                  <div key={st.id} className="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs">
+                    <div>
+                      <p className="font-bold text-slate-800 dark:text-slate-200">{st.ticketNumber} &bull; {st.service}</p>
+                      <p className="text-slate-500 dark:text-slate-400">{st.clientName} &bull; {st.time}</p>
+                    </div>
+                    <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${st.status === 'IN_PROGRESS' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300'}`}>
+                      {st.status}
+                    </span>
                   </div>
-                  <span className={`px-2 py-0.5 rounded-md font-bold text-[10px] ${st.status === 'IN_CHAIR' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300' : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300'}`}>
-                    {st.status === 'IN_CHAIR' ? 'Occupied' : 'Open'}
-                  </span>
+                ))
+              ) : (
+                <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 text-xs text-slate-500 dark:text-slate-400 text-center">
+                  No active chair sessions right now. {m.activeBarbers} barbers on roster.
                 </div>
-              ))}
+              )}
             </div>
           </div>
 

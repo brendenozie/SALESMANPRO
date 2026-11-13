@@ -650,10 +650,16 @@ export default function UserProfileDashboard() {
     mutateBookings((prev: any[] = []) => prev.map((b: any) => (b.id === id ? { ...b, status: "CANCELLED" } : b)), false);
 
     try {
-      const res = await fetch("/api/site/services/bookings/cancel", {
-        method: "POST",
+      const target = previous.find((b: any) => b.id === id);
+      const res = await fetch("/api/services/bookings/public", {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId: id }),
+        body: JSON.stringify({
+          bookingReference: target?.bookingReference || id,
+          phone: target?.customerPhone || profileData?.phone || "",
+          action: "CANCEL",
+          reason: "Cancelled by customer from profile",
+        }),
       });
       if (!res.ok) throw new Error(await res.text());
       await mutateBookings();

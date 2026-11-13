@@ -5,6 +5,7 @@ import { createOrder } from "@/lib/orders/centralizedCreateOrder";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
+import { calculateServiceAvailability } from "@/lib/services/availabilityEngine";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -149,6 +150,36 @@ export const POST = withApiHandler(
       }
 
       const data = parsed.data;
+
+      /**
+       * --------------------------------------------------
+       * PRE-PAYMENT SLOT AVAILABILITY CHECK (Prevents charging for taken slots)
+       * --------------------------------------------------
+       */
+      const preCheckItem = data.items?.[0];
+      const preCheckDate = preCheckItem?.date || appointment.date;
+      const preCheckRawSlot = String(preCheckItem?.timeSlot || appointment.timeSlot || "");
+      const preCheckStartTime = preCheckRawSlot.split(/\s*-\s*/)[0].trim();
+      if (!isPos && !data.isWalkIn && data.companyId && preCheckDate && preCheckStartTime) {
+        const preAvail = await calculateServiceAvailability({
+          companyId: data.companyId,
+          serviceId: preCheckItem?.marketplaceListingId || undefined,
+          staffId:
+            appointment.staffId ||
+            incoming.staffId ||
+            (appointment.provider && /^[0-9a-fA-F]{24}$/.test(String(appointment.provider))
+              ? String(appointment.provider)
+              : undefined),
+          date: preCheckDate,
+        });
+        const slotOk = preAvail.slots.some((s) => s.startTime === preCheckStartTime && s.available);
+        if (!slotOk && preAvail.slots.length > 0) {
+          return response(
+            { success: false, error: "Selected time slot is no longer available. Please pick another slot." },
+            409
+          );
+        }
+      }
 
       /**
        * --------------------------------------------------

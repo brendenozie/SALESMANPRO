@@ -70,7 +70,7 @@ export default function DrycleaningDashboardClient({
       subtitle: "Garments tagged today",
       icon: InboxArrowDownIcon,
       accent: "text-cyan-500 bg-cyan-50 dark:bg-cyan-900/30",
-      href: `/admin/${effectiveSlug}/orders`,
+      href: `/admin/${effectiveSlug}/job-cards`,
     },
     {
       title: "In Cleaning / Pressing",
@@ -78,7 +78,7 @@ export default function DrycleaningDashboardClient({
       subtitle: "Active drum & steam cycles",
       icon: ArrowPathIcon,
       accent: "text-amber-500 bg-amber-50 dark:bg-amber-900/30",
-      href: `/admin/${effectiveSlug}/orders`,
+      href: `/admin/${effectiveSlug}/job-cards`,
     },
     {
       title: "Ready for Collection",
@@ -86,7 +86,7 @@ export default function DrycleaningDashboardClient({
       subtitle: "Hanger racks & bag packs",
       icon: SparklesIcon,
       accent: "text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30",
-      href: `/admin/${effectiveSlug}/orders`,
+      href: `/admin/${effectiveSlug}/job-cards`,
     },
     {
       title: "Monthly Fabric Revenue",
@@ -94,16 +94,16 @@ export default function DrycleaningDashboardClient({
       subtitle: "Commercial & retail laundry",
       icon: CurrencyDollarIcon,
       accent: "text-purple-500 bg-purple-50 dark:bg-purple-900/30",
-      href: `/admin/${effectiveSlug}/pos`,
+      href: `/admin/${effectiveSlug}/service-pos`,
     },
   ];
 
   const quickActions = [
-    { label: "New Garment Intake", href: `/admin/${effectiveSlug}/orders`, icon: PlusCircleIcon, color: "bg-cyan-600 hover:bg-cyan-700 text-white" },
-    { label: "Laundry POS Register", href: `/admin/${effectiveSlug}/pos`, icon: TagIcon, color: "bg-emerald-600 hover:bg-emerald-700 text-white" },
-    { label: "Customer Garment Pickup", href: `/admin/${effectiveSlug}/customerorders`, icon: SparklesIcon, color: "bg-amber-600 hover:bg-amber-700 text-white" },
+    { label: "New Garment Intake", href: `/admin/${effectiveSlug}/job-cards`, icon: PlusCircleIcon, color: "bg-cyan-600 hover:bg-cyan-700 text-white" },
+    { label: "Laundry POS Register", href: `/admin/${effectiveSlug}/service-pos`, icon: TagIcon, color: "bg-emerald-600 hover:bg-emerald-700 text-white" },
+    { label: "Customer Garment Pickup", href: `/admin/${effectiveSlug}/job-cards`, icon: SparklesIcon, color: "bg-amber-600 hover:bg-amber-700 text-white" },
     { label: "Dispatch Route Delivery", href: `/admin/${effectiveSlug}/deliveries`, icon: TruckIcon, color: "bg-purple-600 hover:bg-purple-700 text-white" },
-    { label: "Barcode & Tag Scanner", href: `/admin/${effectiveSlug}/orders`, icon: QrCodeIcon, color: "bg-slate-800 hover:bg-slate-900 text-white dark:bg-slate-700" },
+    { label: "Barcode & Tag Scanner", href: `/admin/${effectiveSlug}/job-cards`, icon: QrCodeIcon, color: "bg-slate-800 hover:bg-slate-900 text-white dark:bg-slate-700" },
   ];
 
   return (
@@ -130,7 +130,7 @@ export default function DrycleaningDashboardClient({
           </div>
           <div className="flex flex-wrap gap-3">
             <Link
-              href={`/admin/${effectiveSlug}/pos`}
+              href={`/admin/${effectiveSlug}/service-pos`}
               className="px-5 py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-600 text-slate-950 font-bold transition flex items-center gap-2 shadow-lg shadow-cyan-500/20"
             >
               <TagIcon className="w-5 h-5" />

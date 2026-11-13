@@ -79,8 +79,35 @@ export interface OrderItem {
 type UnifiedItem = AppointmentItem | OrderItem;
 
 interface Props {
+  companyId?: string;
+  staffMembers?: { id: string; name: string; jobTitle: string }[];
+  services?: { id: string; name: string; price: number; durationMinutes: number }[];
   initialAppointments: AppointmentItem[];
   initialOrderItems: OrderItem[];
+}
+
+function parseSlotTimes(dateStr: string, timeSlot?: string): { start: string; end: string } {
+  const safeDate = dateStr || new Date().toISOString().split("T")[0];
+  const raw = String(timeSlot || "09:00").trim();
+  const parts = raw.split(/\s*-\s*/);
+
+  const to24h = (t: string): string => {
+    const m = t.trim().match(/^(\d{1,2}):(\d{2})(?:\s*(AM|PM))?$/i);
+    if (!m) return "09:00:00";
+    let h = parseInt(m[1], 10);
+    const min = m[2];
+    const ampm = m[3]?.toUpperCase();
+    if (ampm === "PM" && h < 12) h += 12;
+    if (ampm === "AM" && h === 12) h = 0;
+    return `${String(h).padStart(2, "0")}:${min}:00`;
+  };
+
+  const start24 = to24h(parts[0]);
+  const end24 = parts[1] ? to24h(parts[1]) : start24;
+  return {
+    start: `${safeDate}T${start24}`,
+    end: `${safeDate}T${end24}`,
+  };
 }
 
 // Helper to map unified items to FullCalendar events
@@ -89,7 +116,7 @@ const mapToFullCalendarEvents = (unifiedItems: UnifiedItem[], primaryColor: stri
     const title = 'service' in item
       ? `${item.service} (${item.client.name})`
       : `${item.marketplaceListing?.name || item.name || 'Order'} (${item.order?.consumer?.name || item.order?.name || 'N/A'})`;
-    const start = `${item.date}T${item.timeSlot}`;
+    const { start, end } = parseSlotTimes(item.date || "", item.timeSlot);
     const className = 'service' in item ? 'event-appointment' : 'event-order';
 
     let backgroundColor = '';
@@ -131,7 +158,7 @@ const mapToFullCalendarEvents = (unifiedItems: UnifiedItem[], primaryColor: stri
       id: item.id,
       title,
       start,
-      end: start, // Assuming a fixed time slot, can be extended if duration is known
+      end,
       classNames: [className],
       backgroundColor: backgroundColor,
       borderColor: borderColor,
@@ -144,13 +171,94 @@ const mapToFullCalendarEvents = (unifiedItems: UnifiedItem[], primaryColor: stri
 };
 
 
-export default function AdminAppointmentsClient({ initialAppointments, initialOrderItems }: Props) {
+export default function AdminAppointmentsClient({ companyId, staffMembers = [], services = [], initialAppointments, initialOrderItems }: Props) {
   const [unifiedItems, setUnifiedItems] = useState<UnifiedItem[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<UnifiedItem | null>(null);
   const [newStatus, setNewStatus] = useState<string>("");
   const [rider, setRider] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
+
+  // Quick New Booking & Live Availability State
+  const [availDate, setAvailDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
+  const [availSlots, setAvailSlots] = useState<any[]>([]);
+  const [showNewBooking, setShowNewBooking] = useState(false);
+  const [bookingForm, setBookingForm] = useState({
+    customerName: "",
+    customerPhone: "",
+    serviceId: services[0]?.id || "",
+    staffId: "",
+    bookingDate: new Date().toISOString().split("T")[0],
+    startTime: "09:00",
+    notes: "",
+    isWalkIn: false,
+  });
+
+  useEffect(() => {
+    if (!companyId || !availDate) return;
+    fetch(`/api/services/availability?companyId=${companyId}&date=${availDate}`)
+      .then((r) => r.json())
+      .then((res) => {
+        if (res.success && Array.isArray(res.slots)) {
+          setAvailSlots(res.slots);
+        }
+      })
+      .catch(() => {});
+  }, [companyId, availDate]);
+
+  const handleCreateBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!companyId) return;
+    setIsLoading(true);
+    try {
+      const selectedSvc = services.find((s) => s.id === bookingForm.serviceId);
+      const res = await fetch("/api/services/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          marketplaceListingId: bookingForm.serviceId || null,
+          assignedStaffId: bookingForm.staffId || null,
+          customerName: bookingForm.customerName,
+          customerPhone: bookingForm.customerPhone,
+          bookingDate: bookingForm.bookingDate,
+          startTime: bookingForm.startTime,
+          durationMinutes: selectedSvc?.durationMinutes || 60,
+          basePrice: selectedSvc?.price || 0,
+          totalAmount: selectedSvc?.price || 0,
+          isWalkIn: bookingForm.isWalkIn,
+          channel: "POS",
+          notes: bookingForm.notes,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || "Failed to create booking");
+      }
+      const created = json.data?.booking || json.booking || json.data;
+      if (created?.id) {
+        setUnifiedItems((prev) => [
+          {
+            id: created.id,
+            service: selectedSvc?.name || bookingForm.notes || "Service Booking",
+            date: bookingForm.bookingDate,
+            timeSlot: `${bookingForm.startTime}${created.endTime ? ` - ${created.endTime}` : ""}`,
+            client: { name: bookingForm.customerName, email: "", phone: bookingForm.customerPhone },
+            status: "Scheduled",
+            rawStatus: created.status,
+            notes: created.bookingReference ? `Ref: ${created.bookingReference}` : undefined,
+          },
+          ...prev,
+        ]);
+      }
+      toast.success("Booking scheduled!");
+      setShowNewBooking(false);
+    } catch (err: any) {
+      toast.error(err.message || "Could not create booking");
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#0d9488'; // Teal fallback
@@ -340,11 +448,140 @@ export default function AdminAppointmentsClient({ initialAppointments, initialOr
 
       <div className="max-w-7xl mx-auto">
         {/* Header Section */}
-        <div className="flex flex-col sm:flex-row justify-between items-center mb-12 gap-6">
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-center sm:text-left">
-            Manage <span className="bg-clip-text text-transparent" style={{ backgroundImage: `linear-gradient(to right, ${primaryColor}, ${secondaryColor})` }}>Schedule & Deliveries</span>
+        <div className="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-center sm:text-left">
+            Manage <span className="bg-clip-text text-transparent" style={{ backgroundImage: `linear-gradient(to right, ${primaryColor}, ${secondaryColor})` }}>Schedule &amp; Bookings</span>
           </h1>
+          {companyId && (
+            <button
+              onClick={() => setShowNewBooking(true)}
+              className="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-sm shadow-sm transition"
+            >
+              + New Booking / Walk-In
+            </button>
+          )}
         </div>
+
+        {/* Live Availability Strip */}
+        {companyId && (
+          <div className="mb-6 bg-white dark:bg-gray-800 rounded-2xl p-4 border border-gray-200 dark:border-gray-700 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-2 text-sm font-bold">
+                <ClockIcon className="w-4 h-4 text-teal-600" />
+                <span>Live Open Slots</span>
+              </div>
+              <input
+                type="date"
+                value={availDate}
+                onChange={(e) => setAvailDate(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent text-xs font-medium"
+              />
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {availSlots.filter((s) => s.available).slice(0, 12).map((s) => (
+                <button
+                  key={s.startTime}
+                  type="button"
+                  onClick={() => {
+                    setBookingForm((prev) => ({ ...prev, bookingDate: availDate, startTime: s.startTime, staffId: s.staffId || "" }));
+                    setShowNewBooking(true);
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 text-teal-700 hover:bg-teal-100 dark:bg-teal-900/40 dark:text-teal-300 border border-teal-200 dark:border-teal-800 transition"
+                >
+                  {s.startTime} ({s.remainingCapacity} open)
+                </button>
+              ))}
+              {availSlots.filter((s) => s.available).length === 0 && (
+                <span className="text-xs text-gray-500">No open slots found for {availDate}.</span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Quick New Booking Modal */}
+        {showNewBooking && (
+          <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl p-6 max-w-md w-full shadow-xl border border-gray-200 dark:border-gray-700">
+              <div className="flex justify-between items-center mb-4">
+                <h2 className="text-lg font-bold">Schedule Booking / Walk-In</h2>
+                <button onClick={() => setShowNewBooking(false)} className="p-1 text-gray-500 hover:text-gray-800">
+                  <XMarkIcon className="w-5 h-5" />
+                </button>
+              </div>
+              <form onSubmit={handleCreateBooking} className="space-y-3 text-sm">
+                <input
+                  required
+                  placeholder="Customer Name"
+                  value={bookingForm.customerName}
+                  onChange={(e) => setBookingForm((p) => ({ ...p, customerName: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent"
+                />
+                <input
+                  required
+                  placeholder="Customer Phone"
+                  value={bookingForm.customerPhone}
+                  onChange={(e) => setBookingForm((p) => ({ ...p, customerPhone: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent"
+                />
+                {services.length > 0 && (
+                  <select
+                    value={bookingForm.serviceId}
+                    onChange={(e) => setBookingForm((p) => ({ ...p, serviceId: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
+                  >
+                    {services.map((s) => (
+                      <option key={s.id} value={s.id}>{s.name} (KES {s.price})</option>
+                    ))}
+                  </select>
+                )}
+                {staffMembers.length > 0 && (
+                  <select
+                    value={bookingForm.staffId}
+                    onChange={(e) => setBookingForm((p) => ({ ...p, staffId: e.target.value }))}
+                    className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
+                  >
+                    <option value="">Any Available Staff</option>
+                    {staffMembers.map((st) => (
+                      <option key={st.id} value={st.id}>{st.name} ({st.jobTitle})</option>
+                    ))}
+                  </select>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    required
+                    value={bookingForm.bookingDate}
+                    onChange={(e) => setBookingForm((p) => ({ ...p, bookingDate: e.target.value }))}
+                    className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent"
+                  />
+                  <input
+                    type="time"
+                    required
+                    value={bookingForm.startTime}
+                    onChange={(e) => setBookingForm((p) => ({ ...p, startTime: e.target.value }))}
+                    className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent"
+                  />
+                </div>
+                <label className="flex items-center gap-2 text-xs">
+                  <input
+                    type="checkbox"
+                    checked={bookingForm.isWalkIn}
+                    onChange={(e) => setBookingForm((p) => ({ ...p, isWalkIn: e.target.checked }))}
+                  />
+                  Walk-In Customer
+                </label>
+                <div className="flex justify-end gap-2 pt-2">
+                  <button type="button" onClick={() => setShowNewBooking(false)} className="px-4 py-2 rounded-lg border text-xs font-semibold">
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={isLoading} className="px-4 py-2 rounded-lg bg-teal-600 text-white text-xs font-bold hover:bg-teal-700 disabled:opacity-50">
+                    {isLoading ? "Saving..." : "Confirm Booking"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         {/* FullCalendar Component */}
         <motion.div

@@ -250,7 +250,7 @@ export async function calculateServiceAvailability({
   }
 
   const leaveUserIds = new Set(approvedLeaves.map((l) => l.userId));
-  const activeBookableStaff = staffMembers.filter((s) => !leaveUserIds.has(s.userId));
+  const activeBookableStaff = staffMembers.filter((s) => !s.userId || !leaveUserIds.has(s.userId));
 
   const staffList = activeBookableStaff.map((s) => ({
     id: s.id,
@@ -263,11 +263,12 @@ export async function calculateServiceAvailability({
   const slotInterval = Number(policies.slotIntervalMinutes) || 30;
   const totalBlockMinutes = effectiveDuration + effectiveBuffer;
 
-  // Determine today cutoff for past slots + minNotice
-  const now = new Date();
-  const todayUtcStr = now.toISOString().split("T")[0];
-  const isToday = normalizedDate === todayUtcStr;
-  const nowMinutesUtc = now.getUTCHours() * 60 + now.getUTCMinutes();
+  // Determine today cutoff for past slots + minNotice using tenant local timezone (default Africa/Nairobi UTC+3)
+  const tzOffsetMinutes = Number(policies.timezoneOffsetMinutes ?? 180);
+  const nowLocal = new Date(Date.now() + tzOffsetMinutes * 60_000);
+  const todayLocalStr = nowLocal.toISOString().split("T")[0];
+  const isToday = normalizedDate === todayLocalStr;
+  const nowMinutesLocal = nowLocal.getUTCHours() * 60 + nowLocal.getUTCMinutes();
 
   const generatedSlots: TimeSlot[] = [];
 
@@ -281,7 +282,7 @@ export async function calculateServiceAvailability({
     const slotBlockedUntilMin = currentMin + totalBlockMinutes;
     const slotEndStr = minutesToTimeString(slotEndMin);
 
-    if (isToday && currentMin < nowMinutesUtc + minNoticeMinutes) {
+    if (isToday && currentMin < nowMinutesLocal + minNoticeMinutes) {
       continue;
     }
 
@@ -292,6 +293,17 @@ export async function calculateServiceAvailability({
 
     if (activeBookableStaff.length > 0) {
       let freeStaffCount = 0;
+      let unassignedOverlapCount = 0;
+
+      if (!staffId) {
+        unassignedOverlapCount = existingBookings.filter((b) => {
+          if (b.assignedStaffId) return false;
+          const bStart = timeStringToMinutes(b.startTime);
+          const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
+          return currentMin < bEnd && slotBlockedUntilMin > bStart;
+        }).length;
+      }
+
       for (const staff of activeBookableStaff) {
         const schedule = scheduleByStaffId.get(staff.id);
         if (schedule) {
@@ -314,7 +326,7 @@ export async function calculateServiceAvailability({
         }
 
         const hasStaffBookingConflict = existingBookings.some((b) => {
-          if (b.assignedStaffId && b.assignedStaffId !== staff.id) return false;
+          if (b.assignedStaffId !== staff.id) return false;
           const bStart = timeStringToMinutes(b.startTime);
           const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
           return currentMin < bEnd && slotBlockedUntilMin > bStart;
@@ -329,9 +341,10 @@ export async function calculateServiceAvailability({
         }
       }
 
-      if (freeStaffCount > 0) {
+      const netFreeStaff = Math.max(0, freeStaffCount - unassignedOverlapCount);
+      if (netFreeStaff > 0) {
         isSlotAvailable = true;
-        remainingCapacity = freeStaffCount;
+        remainingCapacity = netFreeStaff;
       }
     } else if (staffMembers.length === 0) {
       // No staff profiles configured yet: use general business capacity

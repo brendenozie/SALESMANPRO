@@ -28,18 +28,20 @@ async function formatStaffData(staffMember: any) {
 
 async function getStaff(req: Request, context: any) {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
+  const companyId = context?.companyId;
   if (!id) return formatResponse(false, null, "Staff ID required", 400);
+  if (!companyId) return formatResponse(false, null, "Unauthorized tenant scope", 403);
 
   try {
-    const cacheKey = buildTenantCacheKey(id, "staff", {});
+    const cacheKey = buildTenantCacheKey(companyId, "staff", { id });
 
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch (e) {}
+    } catch (e) { }
 
-    const staffMember = await prisma.staffProfile.findUnique({
-      where: { id },
+    const staffMember = await prisma.staffProfile.findFirst({
+      where: { id, companyId },
       include: { user: { select: { id: true, name: true, email: true, phone: true, profilePicture: true } } },
     });
 
@@ -49,7 +51,7 @@ async function getStaff(req: Request, context: any) {
 
     try {
       await cacheSet(cacheKey, formattedStaff, 60);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, formattedStaff, "Staff fetched successfully", 200);
   } catch (err: any) {
@@ -60,13 +62,15 @@ async function getStaff(req: Request, context: any) {
 
 async function updateStaff(req: Request, context: any) {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
+  const companyId = context?.companyId;
   if (!id) return formatResponse(false, null, "Staff ID required", 400);
+  if (!companyId) return formatResponse(false, null, "Unauthorized tenant scope", 403);
 
   const body = await req.json();
   const { name, email, phone, profilePicture, jobTitle, department, employmentStatus, startDate, salary } = body;
 
   try {
-    const existingStaff = await prisma.staffProfile.findUnique({ where: { id }, select: { userId: true, companyId: true } });
+    const existingStaff = await prisma.staffProfile.findFirst({ where: { id, companyId }, select: { userId: true, companyId: true } });
     if (!existingStaff) return formatResponse(false, null, "Staff member not found", 404);
 
     if (existingStaff.userId) {
@@ -94,11 +98,11 @@ async function updateStaff(req: Request, context: any) {
     });
 
     const formattedUpdatedStaff = await formatStaffData(updatedStaff);
-    
+
     try {
       await cacheDel(`tenant:${existingStaff.companyId}:staff:*`);
       await cacheDel(`admin:staff:*`);
-    } catch (e) {}
+    } catch (e) { }
     return formatResponse(true, formattedUpdatedStaff, "Staff updated successfully", 200);
   } catch (err: any) {
     console.error(`PUT staff/${id} error:`, err);
@@ -108,24 +112,28 @@ async function updateStaff(req: Request, context: any) {
 
 async function deleteStaff(req: Request, context: any) {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
+  const companyId = context?.companyId;
   if (!id) return formatResponse(false, null, "Staff ID required", 400);
+  if (!companyId) return formatResponse(false, null, "Unauthorized tenant scope", 403);
 
   try {
-    const existingStaff = await prisma.staffProfile.findUnique({ where: { id }, select: { userId: true, companyId: true } });
+    const existingStaff = await prisma.staffProfile.findFirst({ where: { id, companyId }, select: { userId: true, companyId: true } });
     if (!existingStaff) return formatResponse(false, null, "Staff member not found", 404);
 
-    await prisma.staffPerformanceReview.deleteMany({ where: { staffId: id } });
+    if (existingStaff.userId) {
+      await prisma.staffPerformanceReview.deleteMany({ where: { employeeId: existingStaff.userId } });
+    }
     await prisma.staffLeave.deleteMany({ where: { staffId: id } });
     await prisma.staffAttendanceRecord.deleteMany({ where: { staffId: id } });
     await prisma.staffPayroll.deleteMany({ where: { staffId: id } });
 
     await prisma.staffProfile.delete({ where: { id } });
-    
+
     try {
       await cacheDel(`tenant:${existingStaff.companyId}:staff:*`);
       await cacheDel(`admin:staff:*`);
-    } catch (e) {}
-    
+    } catch (e) { }
+
     return formatResponse(true, null, "Staff member deleted successfully", 200);
   } catch (err: any) {
     console.error(`DELETE staff/${id} error:`, err);
@@ -133,6 +141,6 @@ async function deleteStaff(req: Request, context: any) {
   }
 }
 
-export const GET = withApiHandler(getStaff);
-export const PUT = withApiHandler(updateStaff);
-export const DELETE = withApiHandler(deleteStaff);
+export const GET = withApiHandler(getStaff, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(updateStaff, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(deleteStaff, { requireAuth: true, requireTenant: true });

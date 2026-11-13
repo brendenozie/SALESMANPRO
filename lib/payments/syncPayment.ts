@@ -200,6 +200,24 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       data: orderUpdateData,
     });
 
+    if (normStatus === PaymentStatus.COMPLETED) {
+      await tx.serviceBooking.updateMany({
+        where: { orderId: order.id, status: "AWAITING_DEPOSIT" },
+        data: {
+          depositPaid: true,
+          paymentStatus: PaymentStatus.COMPLETED,
+          status: "CONFIRMED",
+        },
+      });
+      await tx.serviceBooking.updateMany({
+        where: { orderId: order.id, status: { not: "AWAITING_DEPOSIT" } },
+        data: {
+          depositPaid: true,
+          paymentStatus: PaymentStatus.COMPLETED,
+        },
+      });
+    }
+
     return {
       success: true,
       payment: paymentRecord,

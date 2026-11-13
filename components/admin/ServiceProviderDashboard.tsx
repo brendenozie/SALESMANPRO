@@ -224,13 +224,13 @@ export default function ServiceProviderDashboard({
       href: `/admin/${slug}/appointments` 
     },
     { 
-      title: 'Active Clients', 
+      title: 'Active Staff', 
       value: stats.activeClients, 
       icon: UsersIcon, 
       color: 'text-emerald-600 dark:text-emerald-400', 
       bg: 'bg-emerald-500/10 dark:bg-emerald-900/30 border-emerald-200/80 dark:border-emerald-800/40', 
       iconBg: 'bg-emerald-500/20 dark:bg-emerald-900/60',
-      href: `/admin/${slug}/storeclients` 
+      href: `/admin/${slug}/staff-members` 
     },
     { 
       title: 'Feedback This Month', 
@@ -239,7 +239,7 @@ export default function ServiceProviderDashboard({
       color: 'text-pink-600 dark:text-pink-400', 
       bg: 'bg-pink-500/10 dark:bg-pink-900/30 border-pink-200/80 dark:border-pink-800/40', 
       iconBg: 'bg-pink-500/20 dark:bg-pink-900/60',
-      href: `/admin/${slug}/feedback` 
+      href: `/admin/${slug}/appointments` 
     },
     { 
       title: 'Hours This Month', 
@@ -248,7 +248,7 @@ export default function ServiceProviderDashboard({
       color: 'text-amber-600 dark:text-amber-400', 
       bg: 'bg-amber-500/10 dark:bg-amber-900/30 border-amber-200/80 dark:border-amber-800/40', 
       iconBg: 'bg-amber-500/20 dark:bg-amber-900/60',
-      href: `/admin/${slug}/timesheet` 
+      href: `/admin/${slug}/staff-schedules` 
     },
   ];
 
@@ -442,7 +442,7 @@ export default function ServiceProviderDashboard({
               <div>
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">Recent Feedback</h3>
-                  <Link href={`/admin/${slug}/feedback`} className="text-xs sm:text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
+                  <Link href={`/admin/${slug}/appointments`} className="text-xs sm:text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:underline">
                     See All
                   </Link>
                 </div>
