@@ -3927,6 +3927,7 @@ model marketplaceListings {
 
   productCategoryId String?          @db.ObjectId
   productCategory   ProductCategory? @relation(fields: [productCategoryId], references: [id])
+  itemType          String           @default("PRODUCT") // PRODUCT, SERVICE
   category          String? // Consider enum or relation
   subCategory       Json // Consider specific model if structure is fixed
   subCategoryName   String? // Matches Product model
@@ -6083,6 +6084,7 @@ model Event {
 
   productCategoryId String?          @db.ObjectId
   productCategory   ProductCategory? @relation(fields: [productCategoryId], references: [id])
+  itemType          String           @default("PRODUCT") // PRODUCT, SERVICE
   category          String? // Consider enum or relation
   subCategory       Json? // Consider specific model if structure is fixed
   subCategoryName   String? // Matches Product model
@@ -14853,6 +14855,7 @@ model ServiceBooking {
   customerInstructions String?
   cancellationReason   String?
   bookingReference     String?
+  trackingTokenHash    String?
   idempotencyKey       String?
   conversationId       String?                 @db.ObjectId
   auditHistory         Json?                   // Array of { actorId, actorRole, fromStatus, toStatus, reason, timestamp }
@@ -14899,6 +14902,7 @@ model ServiceJobCard {
   marketplaceListing   marketplaceListings?    @relation(fields: [marketplaceListingId], references: [id], onDelete: SetNull)
 
   jobNumber            String                  // Human-readable code: "JOB-2026-001" or "DRY-8841"
+  trackingTokenHash    String?
   vertical             ServiceVerticalCategory @default(GENERAL_SERVICE)
   stage                ServiceJobStage         @default(INTAKE)
 
@@ -15061,6 +15065,26 @@ model ServiceRecurrenceRule {
   updatedAt            DateTime                @updatedAt
 
   @@index([companyId, isActive, nextRunDate])
+}
+
+model PosMpesaTransaction {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  checkoutRequestId  String   @unique
+  merchantRequestId  String?
+  companyId          String   @db.ObjectId
+  phone              String
+  amount             Float
+  accountReference   String
+  status             String   @default("PENDING") // PENDING, COMPLETED, FAILED, TIMEOUT
+  mpesaReceiptNumber String?
+  resultDesc         String?
+  transactionDate    String?
+  isSimulated        Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@index([companyId, status])
+  @@index([createdAt])
 }
 
 

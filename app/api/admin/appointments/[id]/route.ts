@@ -76,7 +76,7 @@ const baseSelect = {
 
 export const GET = withApiHandler(async (request, context) => {
   
-  const { user } = context;
+  const { user, companyId: authorizedCompanyId } = context;
 
   if (!user)
     return formatResponse(false, null, "Unauthorized access parameters", 401);
@@ -84,7 +84,8 @@ export const GET = withApiHandler(async (request, context) => {
   const resolvedParams = await context.params;
   const { id } = resolvedParams;
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const requestedCompanyId = searchParams.get("companyId");
+  const companyId = authorizedCompanyId || requestedCompanyId;
 
   if (!companyId)
     return formatResponse(
@@ -93,6 +94,9 @@ export const GET = withApiHandler(async (request, context) => {
       "Company target boundary is required",
       400,
     );
+  if (authorizedCompanyId && requestedCompanyId && requestedCompanyId !== authorizedCompanyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  }
 
   const cacheKey = `admin:appointments:${companyId}:item:${id}`;
 
@@ -168,7 +172,7 @@ export const GET = withApiHandler(async (request, context) => {
 
 export const PUT = withApiHandler(async (request, context) => {
   
-  const { user } = context;
+  const { user, companyId: authorizedCompanyId } = context;
   if (!user)
     return formatResponse(false, null, "Unauthorized access parameters", 401);
 
@@ -177,7 +181,8 @@ export const PUT = withApiHandler(async (request, context) => {
 
   try {
     const body = await request.json();
-    const { userId, doctorId, service, date, time, status, companyId } = body;
+    const { userId, doctorId, service, date, time, status, companyId: requestedCompanyId } = body;
+    const companyId = authorizedCompanyId || requestedCompanyId;
 
     if (!companyId)
       return formatResponse(
@@ -186,6 +191,9 @@ export const PUT = withApiHandler(async (request, context) => {
         "Company context tracker value required",
         400,
       );
+    if (authorizedCompanyId && requestedCompanyId && requestedCompanyId !== authorizedCompanyId) {
+      return formatResponse(false, null, "Forbidden: Cross-tenant modification denied", 403);
+    }
 
     // P2-3 Adapter: Check ServiceBooking first
     const existingSb = await prisma.serviceBooking.findFirst({
@@ -297,14 +305,15 @@ export const PUT = withApiHandler(async (request, context) => {
 });
 
 export const DELETE = withApiHandler(async (request, context) => {
-  const { user } = context;
+  const { user, companyId: authorizedCompanyId } = context;
   if (!user)
     return formatResponse(false, null, "Unauthorized access parameters", 401);
 
   const resolvedParams = await context.params;
   const { id } = resolvedParams;
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const requestedCompanyId = searchParams.get("companyId");
+  const companyId = authorizedCompanyId || requestedCompanyId;
 
   if (!companyId)
     return formatResponse(
@@ -313,6 +322,9 @@ export const DELETE = withApiHandler(async (request, context) => {
       "Company identifier tracking reference required",
       400,
     );
+  if (authorizedCompanyId && requestedCompanyId && requestedCompanyId !== authorizedCompanyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant deletion denied", 403);
+  }
 
   try {
     const existingSb = await prisma.serviceBooking.findFirst({

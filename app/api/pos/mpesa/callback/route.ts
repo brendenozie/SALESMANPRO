@@ -6,7 +6,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     console.log('[M-Pesa Webhook Callback Received]:', JSON.stringify(body));
 
-    const result = handleDarajaWebhookCallback(body);
+    const result = await handleDarajaWebhookCallback(body);
 
     return NextResponse.json({
       ResultCode: 0,

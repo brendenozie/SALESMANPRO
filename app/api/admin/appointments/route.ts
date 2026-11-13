@@ -77,11 +77,12 @@ const baseSelect = {
 };
 
 export const GET = withApiHandler(async (request, context) => {
-  const { user } = context;
+  const { user, companyId: authorizedCompanyId } = context;
   if (!user) return formatResponse(false, null, "Unauthorized access", 401);
 
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const requestedCompanyId = searchParams.get("companyId");
+  const companyId = authorizedCompanyId || requestedCompanyId;
   const searchTerm = searchParams.get("searchTerm");
   const filterStatus = searchParams.get("filterStatus");
   const page = Math.max(1, Number(searchParams.get("page") || 1));
@@ -93,6 +94,9 @@ export const GET = withApiHandler(async (request, context) => {
 
   if (!companyId)
     return formatResponse(false, null, "Company identifier is required", 400);
+  if (authorizedCompanyId && requestedCompanyId && requestedCompanyId !== authorizedCompanyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant appointment access denied", 403);
+  }
 
   // Generate an explicit cache key for exact parameters
   const cacheKey = `admin:appointments:${companyId}:list:${user.role}:${user.id}:${searchTerm || "none"}:${filterStatus || "all"}:${page}:${limit}`;
@@ -210,16 +214,20 @@ export const GET = withApiHandler(async (request, context) => {
 });
 
 export const POST = withApiHandler(async (request, context) => {
-  const { user } = context;
+  const { user, companyId: authorizedCompanyId } = context;
   if (!user)
     return formatResponse(false, null, "Unauthorized access token", 401);
 
   try {
     const body = await request.json();
-    const { userId, doctorId, service, date, time, status, companyId } = body;
+    const { userId, doctorId, service, date, time, status, companyId: requestedCompanyId } = body;
+    const companyId = authorizedCompanyId || requestedCompanyId;
 
     if (!userId || !doctorId || !date || !time || !status || !companyId) {
       return formatResponse(false, null, "Required fields are missing", 400);
+    }
+    if (authorizedCompanyId && requestedCompanyId && requestedCompanyId !== authorizedCompanyId) {
+      return formatResponse(false, null, "Forbidden: Cross-tenant appointment creation denied", 403);
     }
 
     if (user.role !== "ADMIN" && doctorId !== user.id) {

@@ -143,6 +143,7 @@ function generateBookingReference(): string {
 
 const VALID_ORDER_CHANNELS = new Set([
   "WEBSITE",
+  "GHUBA",
   "MOBILE",
   "WHATSAPP",
   "FACEBOOK",

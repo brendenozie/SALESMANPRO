@@ -12,6 +12,10 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { isAllowedJobStage, isValidJobStageTransition } from "@/lib/services/verticalProfiles";
+import { executeStockMutation } from "@/lib/inventory/inventory-service";
+import { generateDocumentNumber } from "@/lib/documents/numbering";
+import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 
 function generateJobNumber(vertical: string): string {
   const prefixMap: Record<string, string> = {
@@ -22,6 +26,7 @@ function generateJobNumber(vertical: string): string {
     APPLIANCE_ELECTRONICS: "REP",
     BARBERSHOP: "BARB",
     SALON_BEAUTY: "SAL",
+    PHOTOGRAPHY_EVENTS: "PHOTO",
   };
   const prefix = prefixMap[vertical] || "JOB";
   const randomSuffix = Math.floor(1000 + Math.random() * 9000);
@@ -36,11 +41,13 @@ export const GET = withApiHandler(
     }
 
     const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
     const vertical = searchParams.get("vertical") as any;
     const stage = searchParams.get("stage") as any;
     const jobNumber = searchParams.get("jobNumber");
 
     const whereClause: any = { companyId };
+    if (id && /^[0-9a-fA-F]{24}$/.test(id)) whereClause.id = id;
     if (vertical) whereClause.vertical = vertical;
     if (stage) whereClause.stage = stage;
     if (jobNumber) whereClause.jobNumber = jobNumber;
@@ -57,10 +64,26 @@ export const GET = withApiHandler(
         marketplaceListing: {
           select: { id: true, name: true, finalPrice: true },
         },
+        lineItems: true,
+        quotations: {
+          select: {
+            id: true,
+            quotationNumber: true,
+            status: true,
+            totalAmount: true,
+            convertedInvoiceId: true,
+          },
+          orderBy: { createdAt: "desc" },
+        },
       },
     });
 
-    return NextResponse.json({ success: true, data: jobCards }, { status: 200 });
+    const enriched = jobCards.map((jc) => ({
+      ...jc,
+      trackingToken: buildSignedTrackingToken(companyId, jc.jobNumber),
+    }));
+
+    return NextResponse.json({ success: true, data: enriched }, { status: 200 });
   },
   {
     requireAuth: true,
@@ -90,16 +113,45 @@ export const POST = withApiHandler(
       diagnosticFindings,
       estimatedReadyDate,
       inspectionNotes,
+      intakeNotes,
       estimatedLaborCost = 0,
       estimatedPartsCost = 0,
-      finalAmount = 0,
+      estimatedAmount,
+      finalAmount,
     } = body;
+
+    const resolvedInspectionNotes = inspectionNotes ?? intakeNotes ?? null;
+    const resolvedLabor = Number(estimatedLaborCost || 0);
+    const resolvedParts = Number(estimatedPartsCost || 0);
+    const resolvedFinal =
+      finalAmount !== undefined
+        ? Number(finalAmount)
+        : estimatedAmount !== undefined
+          ? Number(estimatedAmount)
+          : resolvedLabor + resolvedParts;
 
     if (!customerName || !customerPhone) {
       return NextResponse.json(
         { success: false, error: "customerName and customerPhone are required" },
         { status: 400 }
       );
+    }
+
+    if (!isAllowedJobStage(vertical, stage)) {
+      return NextResponse.json(
+        { success: false, error: `Stage '${stage}' is not valid for vertical '${vertical}'` },
+        { status: 400 }
+      );
+    }
+
+    if (assignedStaffId && /^[0-9a-fA-F]{24}$/.test(assignedStaffId)) {
+      const staff = await prisma.staffProfile.findFirst({
+        where: { id: assignedStaffId, companyId },
+        select: { id: true },
+      });
+      if (!staff) {
+        return NextResponse.json({ success: false, error: "Assigned staff not found in this tenant" }, { status: 404 });
+      }
     }
 
     // Verify booking belongs to this tenant if linked
@@ -139,10 +191,10 @@ export const POST = withApiHandler(
         servicePayload: servicePayload || null,
         diagnosticFindings: diagnosticFindings || null,
         estimatedReadyDate: estimatedReadyDate ? new Date(estimatedReadyDate) : null,
-        inspectionNotes: inspectionNotes || null,
-        estimatedLaborCost: Number(estimatedLaborCost),
-        estimatedPartsCost: Number(estimatedPartsCost),
-        finalAmount: Number(finalAmount),
+        inspectionNotes: resolvedInspectionNotes,
+        estimatedLaborCost: resolvedLabor,
+        estimatedPartsCost: resolvedParts,
+        finalAmount: resolvedFinal,
         auditHistory: initialAudit,
       },
       include: {
@@ -171,6 +223,7 @@ export const PATCH = withApiHandler(
     const {
       id: rawId,
       jobCardId,
+      action,
       stage,
       servicePayload,
       diagnosticFindings,
@@ -192,6 +245,7 @@ export const PATCH = withApiHandler(
     // Strict tenant ownership check before mutation (Prevents IDOR)
     const existing = await prisma.serviceJobCard.findFirst({
       where: { id, companyId },
+      include: { lineItems: true },
     });
 
     if (!existing) {
@@ -199,6 +253,215 @@ export const PATCH = withApiHandler(
         { success: false, error: "Job card not found or unauthorized" },
         { status: 404 }
       );
+    }
+
+    const recalculateJobCardTotals = async (jcId: string) => {
+      const items = await prisma.serviceJobCardLineItem.findMany({ where: { jobCardId: jcId } });
+      let parts = 0;
+      let labor = 0;
+      let fees = 0;
+      for (const it of items) {
+        if (it.itemType === "PART") parts += Number(it.totalCost || 0);
+        else if (it.itemType === "LABOR") labor += Number(it.totalCost || 0);
+        else fees += Number(it.totalCost || 0);
+      }
+      const total = Math.round((parts + labor + fees + Number.EPSILON) * 100) / 100;
+      return await prisma.serviceJobCard.update({
+        where: { id: jcId },
+        data: {
+          estimatedPartsCost: Math.round((parts + Number.EPSILON) * 100) / 100,
+          estimatedLaborCost: Math.round(((labor + fees) + Number.EPSILON) * 100) / 100,
+          finalAmount: total,
+        },
+        include: {
+          booking: true,
+          assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
+          marketplaceListing: { select: { id: true, name: true } },
+          lineItems: true,
+          quotations: {
+            select: { id: true, quotationNumber: true, status: true, totalAmount: true, convertedInvoiceId: true },
+            orderBy: { createdAt: "desc" },
+          },
+        },
+      });
+    };
+
+    if (action === "ADD_LINE_ITEM") {
+      const itemType = String(body.itemType || "PART").toUpperCase();
+      const description = String(body.description || "").trim();
+      const quantity = Math.max(0.01, Number(body.quantity || 1));
+      const unitCost = Math.max(0, Number(body.unitCost || 0));
+      const productId = body.productId && /^[0-9a-fA-F]{24}$/.test(body.productId) ? body.productId : null;
+
+      if (!description) {
+        return NextResponse.json({ success: false, error: "Line item description is required" }, { status: 400 });
+      }
+
+      if (itemType === "PART" && productId) {
+        await executeStockMutation({
+          companyId,
+          productId,
+          movementType: "SALE",
+          quantityDelta: -quantity,
+          referenceId: existing.id,
+          referenceType: "SERVICE_JOB_CARD",
+          actorId: context.user?.id || "STAFF",
+          reason: `Part consumed on Job Card ${existing.jobNumber}`,
+        });
+      }
+
+      await prisma.serviceJobCardLineItem.create({
+        data: {
+          jobCardId: existing.id,
+          itemType,
+          productId,
+          description,
+          quantity,
+          unitCost,
+          totalCost: Math.round((quantity * unitCost + Number.EPSILON) * 100) / 100,
+        },
+      });
+
+      const updated = await recalculateJobCardTotals(existing.id);
+      return NextResponse.json({ success: true, data: updated }, { status: 200 });
+    }
+
+    if (action === "REMOVE_LINE_ITEM") {
+      const lineItemId = String(body.lineItemId || "");
+      if (!/^[0-9a-fA-F]{24}$/.test(lineItemId)) {
+        return NextResponse.json({ success: false, error: "Valid lineItemId is required" }, { status: 400 });
+      }
+
+      const lineItem = await prisma.serviceJobCardLineItem.findFirst({
+        where: { id: lineItemId, jobCardId: existing.id },
+      });
+      if (!lineItem) {
+        return NextResponse.json({ success: false, error: "Line item not found" }, { status: 404 });
+      }
+
+      if (lineItem.itemType === "PART" && lineItem.productId) {
+        await executeStockMutation({
+          companyId,
+          productId: lineItem.productId,
+          movementType: "ADJUSTMENT",
+          quantityDelta: Math.abs(Number(lineItem.quantity || 1)),
+          referenceId: existing.id,
+          referenceType: "SERVICE_JOB_CARD_REVERSAL",
+          actorId: context.user?.id || "STAFF",
+          reason: `Part returned from Job Card ${existing.jobNumber}`,
+        });
+      }
+
+      await prisma.serviceJobCardLineItem.delete({ where: { id: lineItem.id } });
+      const updated = await recalculateJobCardTotals(existing.id);
+      return NextResponse.json({ success: true, data: updated }, { status: 200 });
+    }
+
+    if (action === "CREATE_QUOTATION") {
+      const quotationNumber = await generateDocumentNumber(companyId, "QUOTATION");
+      const itemsToQuote =
+        existing.lineItems.length > 0
+          ? existing.lineItems.map((li) => ({
+            description: `${li.itemType}: ${li.description}`,
+            quantity: Math.max(1, Math.round(li.quantity)),
+            unitPrice: li.unitCost,
+            taxRate: 0,
+            discount: 0,
+            totalPrice: li.totalCost,
+            productId: li.productId || null,
+          }))
+          : [
+            {
+              description:
+                existing.diagnosticFindings ||
+                existing.inspectionNotes ||
+                `Service Work Order ${existing.jobNumber}`,
+              quantity: 1,
+              unitPrice: Number(body.amount ?? existing.finalAmount ?? 0),
+              taxRate: 0,
+              discount: 0,
+              totalPrice: Number(body.amount ?? existing.finalAmount ?? 0),
+              productId: null,
+            },
+          ];
+
+      const subtotal = itemsToQuote.reduce((s, i) => s + i.totalPrice, 0);
+      const nextStage = isAllowedJobStage(existing.vertical, "AWAITING_APPROVAL")
+        ? "AWAITING_APPROVAL"
+        : existing.stage;
+      const prevHist = Array.isArray(existing.auditHistory) ? (existing.auditHistory as any[]) : [];
+
+      const [quotation, updated] = await prisma.$transaction([
+        prisma.quotation.create({
+          data: {
+            quotationNumber,
+            companyId,
+            jobCardId: existing.id,
+            bookingId: existing.bookingId || null,
+            customerName: existing.customerName,
+            customerPhone: existing.customerPhone,
+            subtotal,
+            taxAmount: 0,
+            discountAmount: 0,
+            totalAmount: subtotal,
+            status: "SENT",
+            notes: body.notes || existing.diagnosticFindings || undefined,
+            items: { create: itemsToQuote },
+          },
+          include: { items: true },
+        }),
+        prisma.serviceJobCard.update({
+          where: { id: existing.id },
+          data: {
+            stage: nextStage as any,
+            finalAmount: subtotal,
+            isApprovedByCustomer: nextStage === "AWAITING_APPROVAL" ? false : existing.isApprovedByCustomer,
+            auditHistory: [
+              ...prevHist,
+              {
+                actorId: context.user?.id || "STAFF",
+                actorRole: context.user?.role || "STAFF",
+                fromStage: existing.stage,
+                toStage: nextStage,
+                reason: `Quotation ${quotationNumber} generated`,
+                timestamp: new Date().toISOString(),
+              },
+            ],
+          },
+          include: {
+            booking: true,
+            assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
+            marketplaceListing: { select: { id: true, name: true } },
+            lineItems: true,
+            quotations: {
+              select: { id: true, quotationNumber: true, status: true, totalAmount: true, convertedInvoiceId: true },
+              orderBy: { createdAt: "desc" },
+            },
+          },
+        }),
+      ]);
+
+      return NextResponse.json({ success: true, data: updated, quotation }, { status: 201 });
+    }
+
+    if (stage && !isValidJobStageTransition(existing.vertical, existing.stage, stage)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Invalid stage transition from '${existing.stage}' to '${stage}' for vertical '${existing.vertical}'`,
+        },
+        { status: 400 }
+      );
+    }
+
+    if (assignedStaffId && /^[0-9a-fA-F]{24}$/.test(assignedStaffId)) {
+      const staff = await prisma.staffProfile.findFirst({
+        where: { id: assignedStaffId, companyId },
+        select: { id: true },
+      });
+      if (!staff) {
+        return NextResponse.json({ success: false, error: "Assigned staff not found in this tenant" }, { status: 404 });
+      }
     }
 
     const prevHistory = Array.isArray(existing.auditHistory)
@@ -238,6 +501,11 @@ export const PATCH = withApiHandler(
         booking: true,
         assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
         marketplaceListing: { select: { id: true, name: true } },
+        lineItems: true,
+        quotations: {
+          select: { id: true, quotationNumber: true, status: true, totalAmount: true, convertedInvoiceId: true },
+          orderBy: { createdAt: "desc" },
+        },
       },
     });
 

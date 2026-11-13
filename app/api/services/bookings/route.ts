@@ -125,6 +125,15 @@ export const POST = withApiHandler(
       );
     }
 
+    const isAuthorizedStaff =
+      Boolean(context.user) &&
+      (context.companyId === companyId ||
+        context.user?.role === "SUPER_ADMIN" ||
+        context.user?.role === "GHUBA_ADMIN") &&
+      context.user?.role !== "CUSTOMER" &&
+      context.user?.role !== "CONSUMER" &&
+      context.user?.role !== "CLIENT";
+
     try {
       const { booking, alreadyExists } = await createAuthoritativeServiceBooking({
         companyId,
@@ -136,7 +145,7 @@ export const POST = withApiHandler(
         customerEmail,
         assignedStaffId,
         resourceId,
-        items,
+        items: isAuthorizedStaff ? items : undefined,
         vertical,
         pricingModel,
         bookingDate,
@@ -144,13 +153,13 @@ export const POST = withApiHandler(
         endTime,
         durationMinutes,
         bufferTimeMinutes,
-        basePrice,
-        depositRequired,
-        depositAmount,
-        depositPaid,
-        totalAmount,
+        basePrice: isAuthorizedStaff ? basePrice : undefined,
+        depositRequired: isAuthorizedStaff ? depositRequired : undefined,
+        depositAmount: isAuthorizedStaff ? depositAmount : undefined,
+        depositPaid: isAuthorizedStaff ? depositPaid : false,
+        totalAmount: isAuthorizedStaff ? totalAmount : undefined,
         channel: channel || (isWalkIn ? "POS" : "WEBSITE"),
-        isWalkIn,
+        isWalkIn: isAuthorizedStaff ? isWalkIn : false,
         serviceLocationType,
         serviceAddress,
         propertyDetails,

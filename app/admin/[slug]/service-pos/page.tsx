@@ -10,7 +10,7 @@ import { isGhubaMarketplace } from "@/lib/ghuba-helpers";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ page?: string; limit?: string }>;
+  searchParams: Promise<{ page?: string; limit?: string; jobCardId?: string }>;
 }
 
 /**
@@ -20,7 +20,7 @@ interface PageProps {
 export default async function PosPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const session = await getAuthSession();
-  
+
   // 1. Safely resolve the company
   const identifier = slug || session?.user?.id || '';
   const company = await findCompanyCached(identifier, "page");
@@ -38,7 +38,7 @@ export default async function PosPage({ params, searchParams }: PageProps) {
 
   const companyId = company.id;
   const isGhuba = isGhubaMarketplace(slug, company);
-  const { page = "1", limit = "20" } = await searchParams;
+  const { page = "1", limit = "20", jobCardId } = await searchParams;
   const userName = session?.user?.name || "Guest";
 
   const limitNum = Math.min(Math.max(1, parseInt(limit, 10) || 20), 100);
@@ -161,38 +161,7 @@ export default async function PosPage({ params, searchParams }: PageProps) {
       }),
     ]);
 
-    // Fallback: If store has 0 direct marketplace listings, fall back to global active inventory
-    if (total === 0) {
-      whereClause = { isAvailable: true, status: "ACTIVE" };
-      [total, listings] = await Promise.all([
-        prisma.marketplaceListings.count({ where: whereClause }),
-        prisma.marketplaceListings.findMany({
-          where: whereClause,
-          orderBy: { createdAt: "desc" },
-          skip: offset,
-          take: limitNum,
-          select: {
-            id: true,
-            name: true,
-            sellingPrice: true,
-            finalPrice: true,
-            quantity: true,
-            isAvailable: true,
-            images: true,
-            productCategory: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
-            option: true,
-            category: true,
-            productCategoryId: true,
-            description: true,
-          },
-        }),
-      ]);
-    }
+    // Tenant-scoped listings only — never fall back to global cross-tenant inventory
 
     initialProducts = listings.map((item: any) => ({
       ...item,
@@ -228,6 +197,39 @@ export default async function PosPage({ params, searchParams }: PageProps) {
     }
   } catch (error) {
     console.error("[SERVICE_POS_PRODUCTS_FETCH_ERROR]", error);
+  }
+
+  // If launched from /job-cards?jobCardId=..., prepend the job card balance item for immediate POS settlement
+  if (jobCardId && /^[0-9a-fA-F]{24}$/.test(jobCardId)) {
+    try {
+      const jc = await prisma.serviceJobCard.findFirst({
+        where: { id: jobCardId, companyId },
+        include: { booking: { select: { depositPaid: true, depositAmount: true } } },
+      });
+      if (jc) {
+        const depositPaid = jc.booking?.depositPaid ? Number(jc.booking.depositAmount || 0) : 0;
+        const balanceDue = Math.max(0, Number(jc.finalAmount || 0) - depositPaid);
+        initialProducts = [
+          {
+            id: jc.id,
+            name: `Job #${jc.jobNumber} (${jc.customerName})`,
+            sellingPrice: balanceDue,
+            finalPrice: balanceDue,
+            quantity: 1,
+            isAvailable: true,
+            images: [],
+            category: "Job Card Settlement",
+            description: jc.diagnosticFindings || jc.inspectionNotes || "Service work order balance settlement",
+            barcode: jc.jobNumber,
+            sku: jc.jobNumber,
+            categoryId: "job-card-settlement",
+          } as any,
+          ...initialProducts,
+        ];
+      }
+    } catch (jcErr) {
+      console.warn("[SERVICE_POS_JOBCARD_PRELOAD]", jcErr);
+    }
   }
 
   return (

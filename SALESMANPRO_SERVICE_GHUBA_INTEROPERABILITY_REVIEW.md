@@ -1,46 +1,27 @@
-# SalesmanPro & Ghuba Marketplace Service Interoperability Review
+# SalesmanPro Service & Ghuba Interoperability Review
 
-**Phase:** 0 — Discovery, Assessment and Recommendations  
-**Status:** REVIEW AND RECOMMENDATION ONLY (No Implementation Performed)  
-**Scope:** End-to-end interoperability between Ghuba Marketplace (`marketplaceListings`, `/ghuba/...`) and SalesmanPro provider operations (`ServiceBooking`, `ServiceJobCard`, `CustomerOrder`, `Payment`).
-
----
-
-## 1. Current Interoperability Architecture
-
-Ghuba Marketplace operates as a multi-vendor discovery and checkout layer directly on top of SalesmanPro's database:
-- **Discovery & Search:** `app/ghuba/page.tsx`, `app/api/ghuba/search/route.ts`, `app/api/ghuba/listings/route.ts`
-- **Listing Detail:** `app/ghuba/listings/[id]/page.tsx`, `app/ghuba/listings/[id]/GhubaListingDetailClient.tsx`
-- **Checkout:** `app/ghuba/checkout/page.tsx`, `app/api/ghuba/checkout/route.ts`
-- **Merchant Confirmation:** `app/api/ghuba/orders/[orderId]/confirm/route.ts`
-- **Rider/Merchant Chat:** `prisma.ghubaOrderMessage` (`prisma/schema.prisma:4901-4920`)
-
-### What Works Today
-1. **Listing Attribution & Moderation:** `marketplaceListings` carries `companyId`, `sellerId`, `showOnGhuba`, `ghubaAdminApproved`, `ghubaStatus` ("APPROVED"), and `status` ("ACTIVE").
-2. **Commission & Settlement Infrastructure (Orders):** `lib/payments/attribution.ts` (`attributeOrderFinancials`, `DEFAULT_GHUBA_COMMISSION_RATE = 0.05`) and `TransactionLedger` / `StoreSettlementBalance` exist for `CustomerOrder` settlements.
+**Phase:** 0 — Read-Only Audit  
+**Primary Files Inspected:** `lib/marketplace/publicationService.ts`, `app/ghuba/productlist/[id]/ProductPageClient.tsx`, `lib/services/serviceLifecycle.ts`, `app/api/admin/post-market-list/route.ts`, `app/admin/[slug]/service-pos/page.tsx`
 
 ---
 
-## 2. Critical Interoperability Breakages & Risks
+## 1. Catalogue & Ghuba Findings
 
-1. **CRITICAL: Ghuba "Book Service" Routes to Real Estate `Showing` Instead of `ServiceBooking` (`app/ghuba/productlist/[id]/ProductPageClient.tsx`):**
-   - At line 115, `itemType === "SERVICE"` blocks cart addition (`!product.capabilities.canAddToCart`).
-   - Clicking "Book Service" (lines 120–135) calls `handleScheduleSubmit` (lines 24–75), which submits `{ companyId: listing.companyId, propertyId: listing.id }` to `POST /api/admin/showings` (`app/api/admin/showings/route.ts`) — writing into the **Real Estate `Showing`** table.
-   - It **never** creates a `ServiceBooking`, `CustomerOrder`, or `ServiceJobCard`, **never** checks `availabilityEngine.ts`, and **never** collects a deposit/payment or Ghuba commission.
-2. **Service Listings Marked `SOLD` on Publication (`lib/marketplace/publicationService.ts:67-77`):**
-   - `publishProductToMarketplace` sets `isAvailable = Boolean((product.isAvailable ?? true) && authoritativeQty > 0)` and `listingMarketStatus: isAvailable ? "AVAILABLE" : "SOLD"`. Service listings without physical inventory (`authoritativeQty === 0`) are marked `SOLD`.
-3. **Payment Sync Disconnect (`lib/payments/syncPayment.ts`):**
-   - `syncAuthoritativePayment` updates `CustomerOrder.paymentStatus = "COMPLETED"` but never updates `ServiceBooking.depositPaid` or `ServiceBooking.paymentStatus`.
-4. **Catalogue Overloading (`marketplaceListings`):**
-   - Because `marketplaceListings` serves as both the Ghuba commercial listing and the provider's operational service definition, `companyId` is nullable (`String? @db.ObjectId`) and 108 mostly e-commerce columns (`isbn`, `size`, `color`, `buyingPrice`) clutter service configuration.
+### Finding GHU-01 — `normalizeOrderChannel("GHUBA")` Rewrites `"GHUBA"` to `"WEBSITE"`
+- **Category:** Ghuba Attribution | **Severity:** Medium–High | **Priority:** P1 | **Confidence:** High
+- **Evidence:** `app/ghuba/productlist/[id]/ProductPageClient.tsx:476-556` submits `channel: "GHUBA"` to `POST /api/services/bookings`, but `normalizeOrderChannel()` in `lib/services/serviceLifecycle.ts:144-160` omits `"GHUBA"` from `VALID_ORDER_CHANNELS` and silently coerces it to `"WEBSITE"`.
+- **Recommended Solution:** Add `"GHUBA"` to `OrderChannel` / `VALID_ORDER_CHANNELS` (or preserve a `sourceChannel` attribute) so Ghuba-originated bookings retain attribution through `ServiceJobCard` and `CustomerOrder`.
 
----
+### Finding GHU-02 — `syncApprovedSharedFields()` Throws `ReferenceError` (`createdListing`)
+- **Category:** Marketplace Publication | **Severity:** High | **Priority:** P0 | **Confidence:** High
+- **Evidence:** `lib/marketplace/publicationService.ts:388` calls `await invalidatePublicCaches(product.companyId, product.company?.slug, createdListing.id);` inside `syncApprovedSharedFields()`, where `createdListing` is undefined.
+- **Recommended Solution:** Pass the updated listing's `id` instead of `createdListing.id`.
 
-## 3. Recommended Interoperability Boundary (Preserving Ghuba Compatibility)
+### Finding GHU-03 — Duration String Parsing & Missing Booking Reference on Ghuba Confirmation
+- **Category:** Ghuba Booking UX | **Severity:** Medium | **Priority:** P2 | **Confidence:** High
+- **Evidence:** `ProductPageClient.tsx:503` runs `Number((listing as any).duration) || 60`, defaulting `"45 mins"` to `60`. On success (`539-550`), the modal closes after 2s without displaying `result.data.bookingReference` or linking to `/site/[slug]/service-provider/trackorder`.
 
-- **Principle:** Ghuba owns **discovery, attribution, marketplace checkout, and marketplace settlement**; SalesmanPro owns **service definition, availability, booking lifecycle, staff/resource assignment, and job execution**.
-- **Actionable Fixes (for future implementation phase):**
-  1. Keep `marketplaceListings` as the **commercial discovery/channel projection** linked 1:1 (or 1:N) to a clean operational `ServiceDefinition`, preserving all existing Ghuba listing IDs, moderation states, and URLs.
-  2. Fix `lib/marketplace/publicationService.ts` (lines 67–77) so service listings do not require `authoritativeQty > 0` and are not marked `SOLD`.
-  3. Replace the `POST /api/admin/showings` call in `app/ghuba/productlist/[id]/ProductPageClient.tsx` with a real service booking & checkout flow calling `GET /api/services/availability` and `POST /api/shop/serviceOrders` (creating `CustomerOrder` + `ServiceBooking` + `ServiceJobCard` atomically and accruing Ghuba commission).
-
+### Finding GHU-04 — Cross-Tenant Global Fallback in `service-pos/page.tsx` & Missing `itemType` on `marketplaceListings`
+- **Category:** Catalogue Isolation | **Severity:** High | **Priority:** P0 | **Confidence:** High
+- **Evidence:** `prisma/schema.prisma:3919-4169` (`marketplaceListings`) has no `itemType` discriminator. `app/admin/[slug]/service-pos/page.tsx:165-195` falls back to querying **global** active `marketplaceListings` across all companies if the current store has 0 listings.
+- **Recommended Solution:** Remove the global cross-tenant fallback immediately in Phase 1 and add a service/product classification on `marketplaceListings` without duplicating the catalogue.

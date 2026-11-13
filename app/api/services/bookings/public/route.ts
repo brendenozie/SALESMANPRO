@@ -14,7 +14,8 @@ import {
   timeStringToMinutes,
 } from "@/lib/services/availabilityEngine";
 import { transitionServiceBookingStatus } from "@/lib/services/serviceLifecycle";
-import { getStkTransactionStatus } from "@/lib/pos/mpesaService";
+import { getStkTransactionStatus, initiateStkPush } from "@/lib/pos/mpesaService";
+import { verifySignedTrackingToken } from "@/lib/services/trackingToken";
 
 function normalizePhoneDigits(phone?: string | null): string {
   return String(phone || "").replace(/\D/g, "");
@@ -23,20 +24,32 @@ function normalizePhoneDigits(phone?: string | null): string {
 function phonesMatch(stored?: string | null, provided?: string | null): boolean {
   const a = normalizePhoneDigits(stored);
   const b = normalizePhoneDigits(provided);
-  if (!a || !b || b.length < 6) return false;
-  const suffixA = a.slice(-Math.min(9, a.length));
-  const suffixB = b.slice(-Math.min(9, b.length));
-  return a === b || suffixA === suffixB || a.endsWith(b) || b.endsWith(a);
+  if (!a || !b || b.length < 9) return false;
+  const suffixA = a.slice(-9);
+  const suffixB = b.slice(-9);
+  return a === b || suffixA === suffixB;
 }
 
 async function resolveBookingAndJobCard(params: {
-  reference: string;
-  phone: string;
+  reference?: string;
+  phone?: string;
+  token?: string | null;
   companyId?: string | null;
   slug?: string | null;
 }) {
-  const ref = params.reference.trim().toUpperCase();
   let resolvedCompanyId = params.companyId || null;
+  let ref = String(params.reference || "").trim().toUpperCase();
+  let verifiedViaToken = false;
+
+  if (params.token) {
+    const verified = verifySignedTrackingToken(params.token);
+    if (!verified) {
+      return { error: "Invalid or expired tracking token.", status: 403 as const };
+    }
+    resolvedCompanyId = verified.companyId;
+    ref = verified.reference;
+    verifiedViaToken = true;
+  }
 
   if (!resolvedCompanyId && params.slug) {
     const company = await prisma.company.findFirst({
@@ -46,8 +59,15 @@ async function resolveBookingAndJobCard(params: {
     if (company) resolvedCompanyId = company.id;
   }
 
-  const bookingWhere: any = { bookingReference: ref };
-  if (resolvedCompanyId) bookingWhere.companyId = resolvedCompanyId;
+  if (!resolvedCompanyId) {
+    return { error: "Store identifier (slug, companyId, or token) is required.", status: 400 as const };
+  }
+
+  if (!ref) {
+    return { error: "Booking or job reference is required.", status: 400 as const };
+  }
+
+  const bookingWhere: any = { bookingReference: ref, companyId: resolvedCompanyId };
 
   let booking = await prisma.serviceBooking.findFirst({
     where: bookingWhere,
@@ -64,8 +84,7 @@ async function resolveBookingAndJobCard(params: {
       orderBy: { createdAt: "desc" },
     });
   } else {
-    const jobWhere: any = { jobNumber: ref };
-    if (resolvedCompanyId) jobWhere.companyId = resolvedCompanyId;
+    const jobWhere: any = { jobNumber: ref, companyId: resolvedCompanyId };
     jobCard = await prisma.serviceJobCard.findFirst({
       where: jobWhere,
       include: {
@@ -88,9 +107,11 @@ async function resolveBookingAndJobCard(params: {
     return { error: "No booking or job card found with that reference.", status: 404 as const };
   }
 
-  const storedPhone = booking?.customerPhone || jobCard?.customerPhone;
-  if (!phonesMatch(storedPhone, params.phone)) {
-    return { error: "Phone number does not match this booking reference.", status: 403 as const };
+  if (!verifiedViaToken) {
+    const storedPhone = booking?.customerPhone || jobCard?.customerPhone;
+    if (!phonesMatch(storedPhone, params.phone)) {
+      return { error: "Phone number does not match this booking reference.", status: 403 as const };
+    }
   }
 
   return { booking, jobCard };
@@ -107,38 +128,38 @@ function serializeLookup(booking: any, jobCard: any) {
     companyName: company?.name || "",
     booking: booking
       ? {
-          id: booking.id,
-          bookingReference: booking.bookingReference,
-          status: booking.status,
-          vertical: booking.vertical,
-          bookingDate: booking.bookingDate instanceof Date ? booking.bookingDate.toISOString().split("T")[0] : booking.bookingDate,
-          startTime: booking.startTime,
-          endTime: booking.endTime,
-          durationMinutes: booking.durationMinutes,
-          customerName: booking.customerName,
-          serviceName: booking.marketplaceListing?.title || booking.marketplaceListing?.name || booking.notes || "Service Booking",
-          marketplaceListingId: booking.marketplaceListingId,
-          assignedStaffId: booking.assignedStaffId,
-          depositRequired: Boolean(booking.depositRequired),
-          depositAmount: Number(booking.depositAmount || 0),
-          depositPaid: Boolean(booking.depositPaid),
-          totalPrice: Number(booking.totalAmount || booking.marketplaceListing?.price || 0),
-        }
+        id: booking.id,
+        bookingReference: booking.bookingReference,
+        status: booking.status,
+        vertical: booking.vertical,
+        bookingDate: booking.bookingDate instanceof Date ? booking.bookingDate.toISOString().split("T")[0] : booking.bookingDate,
+        startTime: booking.startTime,
+        endTime: booking.endTime,
+        durationMinutes: booking.durationMinutes,
+        customerName: booking.customerName,
+        serviceName: booking.marketplaceListing?.title || booking.marketplaceListing?.name || booking.notes || "Service Booking",
+        marketplaceListingId: booking.marketplaceListingId,
+        assignedStaffId: booking.assignedStaffId,
+        depositRequired: Boolean(booking.depositRequired),
+        depositAmount: Number(booking.depositAmount || 0),
+        depositPaid: Boolean(booking.depositPaid),
+        totalPrice: Number(booking.totalAmount || booking.marketplaceListing?.price || 0),
+      }
       : null,
     jobCard: jobCard
       ? {
-          id: jobCard.id,
-          jobNumber: jobCard.jobNumber,
-          stage: jobCard.stage,
-          vertical: jobCard.vertical,
-          customerName: jobCard.customerName,
-          diagnosticFindings: jobCard.diagnosticFindings,
-          estimatedLaborCost: Number(jobCard.estimatedLaborCost || 0),
-          estimatedPartsCost: Number(jobCard.estimatedPartsCost || 0),
-          finalAmount: Number(jobCard.finalAmount || 0),
-          isApprovedByCustomer: Boolean(jobCard.isApprovedByCustomer),
-          serviceName: jobCard.marketplaceListing?.title || jobCard.marketplaceListing?.name || "Service Work Order",
-        }
+        id: jobCard.id,
+        jobNumber: jobCard.jobNumber,
+        stage: jobCard.stage,
+        vertical: jobCard.vertical,
+        customerName: jobCard.customerName,
+        diagnosticFindings: jobCard.diagnosticFindings,
+        estimatedLaborCost: Number(jobCard.estimatedLaborCost || 0),
+        estimatedPartsCost: Number(jobCard.estimatedPartsCost || 0),
+        finalAmount: Number(jobCard.finalAmount || 0),
+        isApprovedByCustomer: Boolean(jobCard.isApprovedByCustomer),
+        serviceName: jobCard.marketplaceListing?.title || jobCard.marketplaceListing?.name || "Service Work Order",
+      }
       : null,
     policies: {
       allowCustomerReschedule,
@@ -150,19 +171,20 @@ function serializeLookup(booking: any, jobCard: any) {
 export const GET = withApiHandler(
   async (req: NextRequest) => {
     const { searchParams } = new URL(req.url);
+    const token = searchParams.get("token");
     const reference = searchParams.get("bookingReference") || searchParams.get("ref") || "";
     const phone = searchParams.get("phone") || "";
     const companyId = searchParams.get("companyId");
     const slug = searchParams.get("slug");
 
-    if (!reference.trim() || !phone.trim()) {
+    if (!token && (!reference.trim() || !phone.trim())) {
       return NextResponse.json(
-        { success: false, error: "bookingReference and phone are required" },
+        { success: false, error: "Either token or (bookingReference and phone) are required" },
         { status: 400 }
       );
     }
 
-    const resolved = await resolveBookingAndJobCard({ reference, phone, companyId, slug });
+    const resolved = await resolveBookingAndJobCard({ token, reference, phone, companyId, slug });
     if ("error" in resolved) {
       return NextResponse.json({ success: false, error: resolved.error }, { status: resolved.status });
     }
@@ -183,6 +205,7 @@ export const PATCH = withApiHandler(
   async (req: NextRequest) => {
     const body = await req.json();
     const {
+      token,
       bookingReference,
       ref,
       phone,
@@ -195,16 +218,17 @@ export const PATCH = withApiHandler(
     } = body;
 
     const reference = String(bookingReference || ref || "").trim();
-    if (!reference || !phone || !action) {
+    if (!action || (!token && (!reference || !phone))) {
       return NextResponse.json(
-        { success: false, error: "bookingReference, phone, and action are required" },
+        { success: false, error: "action and either token or (bookingReference and phone) are required" },
         { status: 400 }
       );
     }
 
     const resolved = await resolveBookingAndJobCard({
+      token,
       reference,
-      phone: String(phone),
+      phone: phone ? String(phone) : undefined,
       companyId,
       slug,
     });
@@ -333,8 +357,10 @@ export const PATCH = withApiHandler(
         jobCard.vertical === "DRYCLEANING_LAUNDRY"
           ? "WASHING"
           : jobCard.vertical === "CLEANING_MAINTENANCE"
-          ? "CLEANING_IN_PROGRESS"
-          : "IN_REPAIR";
+            ? "CLEANING_IN_PROGRESS"
+            : jobCard.vertical === "PHOTOGRAPHY_EVENTS" || jobCard.vertical === "PLUMBING_ELECTRICAL"
+              ? "DISPATCHED"
+              : "IN_REPAIR";
 
       const prevHistory = Array.isArray(jobCard.auditHistory) ? (jobCard.auditHistory as any[]) : [];
       const updatedJobCard = await prisma.serviceJobCard.update({
@@ -354,6 +380,11 @@ export const PATCH = withApiHandler(
           ],
         },
       });
+
+      await prisma.quotation.updateMany({
+        where: { jobCardId: jobCard.id, companyId: jobCard.companyId, status: { in: ["DRAFT", "SENT"] } },
+        data: { status: "ACCEPTED" },
+      }).catch(() => { });
 
       let updatedBooking = booking;
       if (booking && ["AWAITING_QUOTE", "QUOTE_SENT", "AWAITING_CUSTOMER_ACCEPTANCE"].includes(booking.status)) {
@@ -375,6 +406,78 @@ export const PATCH = withApiHandler(
       });
     }
 
+    if (action === "REJECT_QUOTE") {
+      if (!jobCard) {
+        return NextResponse.json({ success: false, error: "No quote/job card found for this reference" }, { status: 404 });
+      }
+
+      const prevHistory = Array.isArray(jobCard.auditHistory) ? (jobCard.auditHistory as any[]) : [];
+      const updatedJobCard = await prisma.serviceJobCard.update({
+        where: { id: jobCard.id },
+        data: {
+          stage: "CANCELLED",
+          isApprovedByCustomer: false,
+          auditHistory: [
+            ...prevHistory,
+            {
+              actorId: "CUSTOMER",
+              actorRole: "CUSTOMER",
+              fromStage: jobCard.stage,
+              toStage: "CANCELLED",
+              reason: reason || "Customer declined service quote",
+              timestamp: new Date().toISOString(),
+            },
+          ],
+        },
+      });
+
+      await prisma.quotation.updateMany({
+        where: { jobCardId: jobCard.id, companyId: jobCard.companyId, status: { in: ["DRAFT", "SENT"] } },
+        data: { status: "REJECTED" },
+      }).catch(() => { });
+
+      return NextResponse.json({
+        success: true,
+        data: serializeLookup(booking, updatedJobCard),
+      });
+    }
+
+    if (action === "INITIATE_BALANCE_MPESA") {
+      if (!booking) {
+        return NextResponse.json({ success: false, error: "No booking associated with this reference" }, { status: 400 });
+      }
+      const mpesaPhone = String(body.mpesaPhone || phone || booking.customerPhone || "").trim();
+      const totalAmt = Number((jobCard?.finalAmount || 0) > 0 ? jobCard.finalAmount : booking.totalAmount || 0);
+      const paidAmt = booking.depositPaid ? Number(booking.depositAmount || 0) : 0;
+      const balanceDue = Math.max(0, totalAmt - paidAmt);
+      if (balanceDue <= 0) {
+        return NextResponse.json({ success: false, error: "No remaining balance due on this booking" }, { status: 400 });
+      }
+      const stkRes = await initiateStkPush({
+        companyId: booking.companyId,
+        phone: mpesaPhone,
+        amount: Math.ceil(balanceDue),
+        accountReference: booking.bookingReference || jobCard?.jobNumber || "SERVICE",
+        transactionDesc: `Balance for ${booking.bookingReference || jobCard?.jobNumber}`,
+      });
+      return NextResponse.json(stkRes, { status: stkRes.success ? 200 : 400 });
+    }
+
+    if (action === "CHECK_BALANCE_MPESA") {
+      if (!booking) {
+        return NextResponse.json({ success: false, error: "No booking associated with this reference" }, { status: 400 });
+      }
+      const checkoutRequestId = String(body.checkoutRequestId || "").trim();
+      if (!checkoutRequestId) {
+        return NextResponse.json({ success: false, error: "checkoutRequestId is required" }, { status: 400 });
+      }
+      const transaction = await getStkTransactionStatus(checkoutRequestId, booking.companyId);
+      if (!transaction) {
+        return NextResponse.json({ success: false, error: "Transaction not found or expired" }, { status: 404 });
+      }
+      return NextResponse.json({ success: true, transaction });
+    }
+
     if (action === "SETTLE_BALANCE") {
       if (!booking) {
         return NextResponse.json({ success: false, error: "No booking associated with this reference" }, { status: 400 });
@@ -384,7 +487,7 @@ export const PATCH = withApiHandler(
         return NextResponse.json({ success: false, error: "checkoutRequestId is required" }, { status: 400 });
       }
 
-      const txn = getStkTransactionStatus(checkoutRequestId);
+      const txn = await getStkTransactionStatus(checkoutRequestId, booking.companyId);
       if (!txn || txn.companyId !== booking.companyId || txn.status !== "COMPLETED") {
         return NextResponse.json(
           { success: false, error: "M-Pesa payment has not completed yet" },

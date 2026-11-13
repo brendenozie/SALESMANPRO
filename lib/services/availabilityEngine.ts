@@ -54,7 +54,7 @@ export function parseDurationStringToMinutes(duration?: string | null): number |
   let total = 0;
   const hrMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)/);
   const minMatch = lower.match(/(\d+)\s*(?:m|min|mins|minute|minutes)/);
-  if (hrMatch) total += Math.round( parseFloat(hrMatch[1]) * 60 );
+  if (hrMatch) total += Math.round(parseFloat(hrMatch[1]) * 60);
   if (minMatch) total += parseInt(minMatch[1], 10);
   if (total > 0) return total;
   const rawNum = parseInt(lower, 10);
@@ -142,15 +142,15 @@ export async function calculateServiceAvailability({
     }),
     serviceId && /^[0-9a-fA-F]{24}$/.test(serviceId)
       ? prisma.marketplaceListings.findFirst({
-          where: { id: serviceId, companyId },
-          select: {
-            id: true,
-            duration: true,
-            totalCapacity: true,
-            isAvailable: true,
-            minNoticePeriod: true,
-          },
-        })
+        where: { id: serviceId, companyId },
+        select: {
+          id: true,
+          duration: true,
+          totalCapacity: true,
+          isAvailable: true,
+          minNoticePeriod: true,
+        },
+      })
       : Promise.resolve(null),
   ]);
 
@@ -190,7 +190,7 @@ export async function calculateServiceAvailability({
     staffQuery.id = staffId;
   }
 
-  const [staffMembers, staffSchedules, approvedLeaves, existingBookings, legacyAppointments] = await Promise.all([
+  const [staffMembers, staffSchedules, approvedLeaves, approvedLeaveRequests, existingBookings, legacyAppointments] = await Promise.all([
     prisma.staffProfile.findMany({
       where: staffQuery,
       select: {
@@ -216,6 +216,15 @@ export async function calculateServiceAvailability({
       },
       select: { userId: true },
     }).catch(() => [] as Array<{ userId: string }>),
+    prisma.leaveRequest.findMany({
+      where: {
+        companyId,
+        status: "APPROVED",
+        startDate: { lte: dayEnd },
+        endDate: { gte: dayStart },
+      },
+      select: { userId: true },
+    }).catch(() => [] as Array<{ userId: string }>),
     prisma.serviceBooking.findMany({
       where: {
         companyId,
@@ -225,6 +234,7 @@ export async function calculateServiceAvailability({
       select: {
         id: true,
         assignedStaffId: true,
+        resourceId: true,
         startTime: true,
         endTime: true,
         bufferTimeMinutes: true,
@@ -251,7 +261,10 @@ export async function calculateServiceAvailability({
     }
   }
 
-  const leaveUserIds = new Set(approvedLeaves.map((l) => l.userId));
+  const leaveUserIds = new Set([
+    ...approvedLeaves.map((l) => l.userId),
+    ...approvedLeaveRequests.map((l) => l.userId),
+  ]);
   const activeBookableStaff = staffMembers.filter((s) => !s.userId || !leaveUserIds.has(s.userId));
 
   const staffList = activeBookableStaff.map((s) => ({

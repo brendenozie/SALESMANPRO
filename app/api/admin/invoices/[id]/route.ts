@@ -2,12 +2,17 @@ import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { InvoiceStatus } from "@prisma/client";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
+import { NextRequest } from "next/server";
 
 export async function GET(
-  req: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const authUser = await verifyAuth(req);
     const { id } = await params;
     const invoice = await prisma.invoice.findUnique({
       where: { id },
@@ -29,6 +34,11 @@ export async function GET(
       return formatResponse(false, null, "Invoice not found", 404);
     }
 
+    const tenantScope = await resolveAuthorizedCompany(authUser, invoice.companyId);
+    if (!tenantScope.authorized) {
+      return formatResponse(false, null, tenantScope.error || "Forbidden: Tenant isolation check failed", tenantScope.status || 403);
+    }
+
     return formatResponse(true, invoice, "Invoice retrieved successfully", 200);
   } catch (error: any) {
     return formatResponse(false, null, error?.message || "Failed to retrieve invoice", 500);
@@ -36,16 +46,22 @@ export async function GET(
 }
 
 export async function PATCH(
-  req: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const authUser = await verifyAuth(req);
     const { id } = await params;
     const body = await req.json();
 
     const existing = await prisma.invoice.findUnique({ where: { id } });
     if (!existing) {
       return formatResponse(false, null, "Invoice not found", 404);
+    }
+
+    const tenantScope = await resolveAuthorizedCompany(authUser, existing.companyId);
+    if (!tenantScope.authorized) {
+      return formatResponse(false, null, tenantScope.error || "Forbidden: Tenant isolation check failed", tenantScope.status || 403);
     }
 
     // Payment recording flow
@@ -69,20 +85,18 @@ export async function PATCH(
         include: { items: true },
       });
 
-      // Also record payment in payment ledger if orderId exists
+      // Also record payment in authoritative payment ledger if orderId exists
       if (existing.orderId) {
-        await prisma.payment.create({
-          data: {
-            orderId: existing.orderId,
-            companyId: existing.companyId,
-            amount: paymentAmount,
-            provider: body.paymentMethod || "CASH",
-            status: "COMPLETED",
-            transactionId: `PAY-INV-${existing.invoiceNumber}-${Date.now().toString().slice(-4)}`,
-            internalReference: existing.invoiceNumber,
-            paidAt: new Date(),
-          },
-        }).catch(() => null);
+        await syncAuthoritativePayment({
+          orderId: existing.orderId,
+          companyId: existing.companyId,
+          amount: paymentAmount,
+          provider: body.paymentMethod || "CASH",
+          status: "COMPLETED",
+          transactionId: body.transactionId || `PAY-INV-${existing.invoiceNumber}-${Date.now().toString().slice(-4)}`,
+          internalReference: existing.invoiceNumber,
+          paidAt: new Date(),
+        });
       }
 
       return formatResponse(true, updatedInvoice, "Payment recorded successfully", 200);
@@ -178,14 +192,20 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  req: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const authUser = await verifyAuth(req);
     const { id } = await params;
     const existing = await prisma.invoice.findUnique({ where: { id } });
     if (!existing) {
       return formatResponse(false, null, "Invoice not found", 404);
+    }
+
+    const tenantScope = await resolveAuthorizedCompany(authUser, existing.companyId);
+    if (!tenantScope.authorized) {
+      return formatResponse(false, null, tenantScope.error || "Forbidden: Tenant isolation check failed", tenantScope.status || 403);
     }
 
     await prisma.invoice.delete({ where: { id } });

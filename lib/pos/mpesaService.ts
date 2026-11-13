@@ -7,6 +7,7 @@
  */
 
 import { getCompanyPaymentConfig } from '@/lib/paymentsv2/index';
+import prisma from '@/server/db/prismadb';
 
 export interface StkPushRequest {
   companyId: string;
@@ -153,22 +154,53 @@ export async function initiateStkPush(params: StkPushRequest): Promise<StkPushRe
       updatedAt: Date.now(),
     };
     transactionStore.set(mockCheckoutId, record);
+    try {
+      await prisma.posMpesaTransaction.create({
+        data: {
+          checkoutRequestId: mockCheckoutId,
+          merchantRequestId: mockMerchantId,
+          companyId: params.companyId,
+          phone: normalizedPhone,
+          amount: roundedAmount,
+          accountReference: accountRef,
+          status: 'PENDING',
+          isSimulated: true,
+        },
+      });
+    } catch (dbErr) {
+      console.warn('[M-Pesa Service] Failed to persist simulated STK record:', dbErr);
+    }
 
     // Auto-confirm after 3.5 seconds to simulate customer entering their PIN on the phone
-    setTimeout(() => {
+    setTimeout(async () => {
       const existing = transactionStore.get(mockCheckoutId);
-      if (existing && existing.status === 'PENDING') {
-        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-        const randLetters = Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
-        const randDigits = Math.floor(100000 + Math.random() * 900000);
-        const mockReceipt = `Q${randLetters}${randDigits}`;
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const randLetters = Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+      const randDigits = Math.floor(100000 + Math.random() * 900000);
+      const mockReceipt = `Q${randLetters}${randDigits}`;
+      const txDate = new Date().toISOString();
 
+      if (existing && existing.status === 'PENDING') {
         existing.status = 'COMPLETED';
         existing.mpesaReceiptNumber = mockReceipt;
         existing.resultDesc = 'The service request is processed successfully.';
-        existing.transactionDate = new Date().toISOString();
+        existing.transactionDate = txDate;
         existing.updatedAt = Date.now();
         transactionStore.set(mockCheckoutId, existing);
+      }
+
+      try {
+        await prisma.posMpesaTransaction.updateMany({
+          where: { checkoutRequestId: mockCheckoutId, status: 'PENDING' },
+          data: {
+            status: 'COMPLETED',
+            mpesaReceiptNumber: mockReceipt,
+            resultDesc: 'The service request is processed successfully.',
+            transactionDate: txDate,
+          },
+        });
+      } catch (dbErr) {
+        console.warn('[M-Pesa Service] Failed to update simulated STK record:', dbErr);
       }
     }, 3500);
 
@@ -248,6 +280,22 @@ export async function initiateStkPush(params: StkPushRequest): Promise<StkPushRe
         updatedAt: Date.now(),
       };
       transactionStore.set(stkData.CheckoutRequestID, record);
+      try {
+        await prisma.posMpesaTransaction.create({
+          data: {
+            checkoutRequestId: stkData.CheckoutRequestID,
+            merchantRequestId: stkData.MerchantRequestID,
+            companyId: params.companyId,
+            phone: normalizedPhone,
+            amount: roundedAmount,
+            accountReference: accountRef,
+            status: 'PENDING',
+            isSimulated: false,
+          },
+        });
+      } catch (dbErr) {
+        console.warn('[M-Pesa Service] Failed to persist live STK record:', dbErr);
+      }
 
       return {
         success: true,
@@ -276,11 +324,64 @@ export async function initiateStkPush(params: StkPushRequest): Promise<StkPushRe
 }
 
 /**
- * Returns current status of an STK push transaction.
+ * Returns current status of an STK push transaction (DB-backed for multi-instance durability).
  */
-export function getStkTransactionStatus(checkoutRequestId: string): StkTransactionRecord | null {
+export async function getStkTransactionStatus(
+  checkoutRequestId: string,
+  companyId?: string
+): Promise<StkTransactionRecord | null> {
+  try {
+    const dbRecord = await prisma.posMpesaTransaction.findUnique({
+      where: { checkoutRequestId },
+    });
+    if (dbRecord) {
+      if (companyId && dbRecord.companyId !== companyId) {
+        return null;
+      }
+      const createdAtMs = dbRecord.createdAt.getTime();
+      if (dbRecord.status === 'PENDING' && Date.now() - createdAtMs > 90000) {
+        const timeoutDesc = 'Customer failed to complete M-Pesa PIN prompt within 90 seconds.';
+        await prisma.posMpesaTransaction.update({
+          where: { checkoutRequestId },
+          data: { status: 'TIMEOUT', resultDesc: timeoutDesc },
+        });
+        return {
+          checkoutRequestId: dbRecord.checkoutRequestId,
+          merchantRequestId: dbRecord.merchantRequestId || undefined,
+          companyId: dbRecord.companyId,
+          phone: dbRecord.phone,
+          amount: dbRecord.amount,
+          accountReference: dbRecord.accountReference,
+          status: 'TIMEOUT',
+          mpesaReceiptNumber: dbRecord.mpesaReceiptNumber || undefined,
+          resultDesc: timeoutDesc,
+          transactionDate: dbRecord.transactionDate || undefined,
+          createdAt: createdAtMs,
+          updatedAt: Date.now(),
+        };
+      }
+      return {
+        checkoutRequestId: dbRecord.checkoutRequestId,
+        merchantRequestId: dbRecord.merchantRequestId || undefined,
+        companyId: dbRecord.companyId,
+        phone: dbRecord.phone,
+        amount: dbRecord.amount,
+        accountReference: dbRecord.accountReference,
+        status: dbRecord.status as StkTransactionRecord['status'],
+        mpesaReceiptNumber: dbRecord.mpesaReceiptNumber || undefined,
+        resultDesc: dbRecord.resultDesc || undefined,
+        transactionDate: dbRecord.transactionDate || undefined,
+        createdAt: createdAtMs,
+        updatedAt: dbRecord.updatedAt.getTime(),
+      };
+    }
+  } catch (dbErr) {
+    console.warn('[M-Pesa Service] DB status lookup failed, checking memory fallback:', dbErr);
+  }
+
   const record = transactionStore.get(checkoutRequestId);
   if (!record) return null;
+  if (companyId && record.companyId !== companyId) return null;
 
   // Auto-expire after 90 seconds if still pending
   if (record.status === 'PENDING' && Date.now() - record.createdAt > 90000) {
@@ -296,7 +397,9 @@ export function getStkTransactionStatus(checkoutRequestId: string): StkTransacti
 /**
  * Safaricom Daraja Webhook Callback Handler
  */
-export function handleDarajaWebhookCallback(callbackBody: any): { success: boolean; record?: StkTransactionRecord } {
+export async function handleDarajaWebhookCallback(
+  callbackBody: any
+): Promise<{ success: boolean; record?: StkTransactionRecord }> {
   try {
     const stkCallback = callbackBody?.Body?.stkCallback;
     if (!stkCallback) {
@@ -307,6 +410,53 @@ export function handleDarajaWebhookCallback(callbackBody: any): { success: boole
     const resultCode = stkCallback.ResultCode;
     const resultDesc = stkCallback.ResultDesc;
 
+    let receipt = '';
+    let date = '';
+    if (resultCode === 0) {
+      const items = stkCallback.CallbackMetadata?.Item || [];
+      for (const item of items) {
+        if (item.Name === 'MpesaReceiptNumber') receipt = String(item.Value || '');
+        if (item.Name === 'TransactionDate') date = String(item.Value || '');
+      }
+    }
+
+    const nextStatus: StkTransactionRecord['status'] = resultCode === 0 ? 'COMPLETED' : 'FAILED';
+
+    try {
+      const existingDb = await prisma.posMpesaTransaction.findUnique({
+        where: { checkoutRequestId: checkoutId },
+      });
+      if (existingDb) {
+        const updatedDb = await prisma.posMpesaTransaction.update({
+          where: { checkoutRequestId: checkoutId },
+          data: {
+            status: nextStatus,
+            mpesaReceiptNumber: receipt || existingDb.mpesaReceiptNumber,
+            transactionDate: date || existingDb.transactionDate,
+            resultDesc,
+          },
+        });
+        const mapped: StkTransactionRecord = {
+          checkoutRequestId: updatedDb.checkoutRequestId,
+          merchantRequestId: updatedDb.merchantRequestId || undefined,
+          companyId: updatedDb.companyId,
+          phone: updatedDb.phone,
+          amount: updatedDb.amount,
+          accountReference: updatedDb.accountReference,
+          status: updatedDb.status as StkTransactionRecord['status'],
+          mpesaReceiptNumber: updatedDb.mpesaReceiptNumber || undefined,
+          resultDesc: updatedDb.resultDesc || undefined,
+          transactionDate: updatedDb.transactionDate || undefined,
+          createdAt: updatedDb.createdAt.getTime(),
+          updatedAt: updatedDb.updatedAt.getTime(),
+        };
+        transactionStore.set(checkoutId, mapped);
+        return { success: true, record: mapped };
+      }
+    } catch (dbErr) {
+      console.warn('[M-Pesa Callback] DB update failed, using memory fallback:', dbErr);
+    }
+
     const record = transactionStore.get(checkoutId);
     if (!record) {
       console.warn(`[M-Pesa Callback] No pending record found for CheckoutRequestID: ${checkoutId}`);
@@ -314,22 +464,12 @@ export function handleDarajaWebhookCallback(callbackBody: any): { success: boole
     }
 
     if (resultCode === 0) {
-      // Success
-      let receipt = '';
-      let date = '';
-      const items = stkCallback.CallbackMetadata?.Item || [];
-      for (const item of items) {
-        if (item.Name === 'MpesaReceiptNumber') receipt = item.Value;
-        if (item.Name === 'TransactionDate') date = String(item.Value);
-      }
-
       record.status = 'COMPLETED';
       record.mpesaReceiptNumber = receipt;
       record.transactionDate = date;
       record.resultDesc = resultDesc;
       record.updatedAt = Date.now();
     } else {
-      // User cancelled, wrong PIN, or insufficient balance
       record.status = 'FAILED';
       record.resultDesc = resultDesc;
       record.updatedAt = Date.now();

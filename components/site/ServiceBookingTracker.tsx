@@ -66,6 +66,7 @@ export default function ServiceBookingTracker() {
 
   const [reference, setReference] = useState(searchParams.get('ref') || '');
   const [phone, setPhone] = useState(searchParams.get('phone') || '');
+  const [trackingToken, setTrackingToken] = useState(searchParams.get('token') || '');
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -123,13 +124,45 @@ export default function ServiceBookingTracker() {
     [companyId, slug]
   );
 
+  const performTokenLookup = useCallback(async (tokenVal: string) => {
+    if (!tokenVal.trim()) return;
+    setLoading(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      const params = new URLSearchParams({ token: tokenVal.trim() });
+      if (companyId) params.set('companyId', companyId);
+      if (slug) params.set('slug', slug);
+      const res = await fetch(`/api/services/bookings/public?${params.toString()}`);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Booking not found');
+      }
+      setResult(json.data);
+      if (json.data?.booking?.bookingReference) setReference(json.data.booking.bookingReference);
+      else if (json.data?.jobCard?.jobNumber) setReference(json.data.jobCard.jobNumber);
+      if (json.data?.booking?.bookingDate) setNewDate(json.data.booking.bookingDate);
+    } catch (err: any) {
+      setResult(null);
+      setError(err?.message || 'Unable to find booking');
+    } finally {
+      setLoading(false);
+    }
+  }, [companyId, slug]);
+
   useEffect(() => {
+    const qToken = searchParams.get('token');
+    if (qToken) {
+      setTrackingToken(qToken);
+      performTokenLookup(qToken);
+      return;
+    }
     const qRef = searchParams.get('ref');
     const qPhone = searchParams.get('phone');
     if (qRef && qPhone) {
       performLookup(qRef, qPhone);
     }
-  }, [performLookup, searchParams]);
+  }, [performLookup, performTokenLookup, searchParams]);
 
   const loadAvailability = async (dateStr: string) => {
     if (!dateStr || !result?.companyId) return;
@@ -158,7 +191,7 @@ export default function ServiceBookingTracker() {
   };
 
   const handleAction = async (
-    action: 'CANCEL' | 'RESCHEDULE' | 'APPROVE_QUOTE',
+    action: 'CANCEL' | 'RESCHEDULE' | 'APPROVE_QUOTE' | 'REJECT_QUOTE',
     extra: Record<string, string> = {}
   ) => {
     setActionLoading(true);
@@ -169,8 +202,9 @@ export default function ServiceBookingTracker() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          bookingReference: reference.trim(),
-          phone: phone.trim(),
+          token: trackingToken || undefined,
+          bookingReference: reference.trim() || undefined,
+          phone: phone.trim() || undefined,
           companyId: result?.companyId || companyId || undefined,
           slug: slug || undefined,
           action,
@@ -188,6 +222,8 @@ export default function ServiceBookingTracker() {
           ? 'Your booking has been cancelled.'
           : action === 'RESCHEDULE'
           ? 'Your booking has been rescheduled.'
+          : action === 'REJECT_QUOTE'
+          ? 'Quote declined. Our team has been notified.'
           : 'Quote approved! Your booking is confirmed.'
       );
     } catch (err: any) {
@@ -223,15 +259,16 @@ export default function ServiceBookingTracker() {
     setMpesaStatusText('Sending M-Pesa STK Push to your phone...');
 
     try {
-      const res = await fetch('/api/pos/mpesa/stkpush', {
-        method: 'POST',
+      const res = await fetch('/api/services/bookings/public', {
+        method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          token: trackingToken || undefined,
+          bookingReference: booking.bookingReference,
+          phone: phone.trim() || undefined,
           companyId: result.companyId,
-          phone: payPhone,
-          amount: Math.ceil(balanceDue),
-          accountReference: booking.bookingReference,
-          transactionDesc: `Balance for ${booking.bookingReference}`,
+          action: 'INITIATE_BALANCE_MPESA',
+          mpesaPhone: payPhone,
         }),
       });
       const data = await res.json();
@@ -246,7 +283,18 @@ export default function ServiceBookingTracker() {
       const pollTimer = setInterval(async () => {
         attempts += 1;
         try {
-          const pollRes = await fetch(`/api/pos/mpesa/status?checkoutRequestId=${encodeURIComponent(checkoutId)}`);
+          const pollRes = await fetch('/api/services/bookings/public', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              token: trackingToken || undefined,
+              bookingReference: booking.bookingReference,
+              phone: phone.trim() || undefined,
+              companyId: result.companyId,
+              action: 'CHECK_BALANCE_MPESA',
+              checkoutRequestId: checkoutId,
+            }),
+          });
           const pollData = await pollRes.json();
           const txn = pollData.transaction;
 
@@ -256,8 +304,9 @@ export default function ServiceBookingTracker() {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
+                token: trackingToken || undefined,
                 bookingReference: booking.bookingReference,
-                phone: phone.trim(),
+                phone: phone.trim() || undefined,
                 companyId: result.companyId,
                 action: 'SETTLE_BALANCE',
                 checkoutRequestId: checkoutId,
@@ -570,23 +619,34 @@ export default function ServiceBookingTracker() {
                 </div>
               </div>
 
-              {(jobCard.stage === 'QUOTE_SENT' || !jobCard.isApprovedByCustomer) && (
-                <div className="flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-xl p-4">
+              {['ESTIMATED', 'AWAITING_APPROVAL', 'QUOTE_SENT'].includes(jobCard.stage) && !jobCard.isApprovedByCustomer && (
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-emerald-50 border border-emerald-200 rounded-xl p-4">
                   <div className="text-sm text-emerald-900">
                     <span className="font-semibold block">Quote Ready for Approval</span>
                     <span className="text-xs text-emerald-700">
-                      Approve this estimate so our team can proceed with your service.
+                      Approve this estimate so our team can proceed, or decline if you prefer not to continue.
                     </span>
                   </div>
-                  <button
-                    type="button"
-                    disabled={actionLoading}
-                    onClick={() => handleAction('APPROVE_QUOTE')}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60"
-                  >
-                    <DocumentCheckIcon className="w-4 h-4" />
-                    Approve Quote
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => handleAction('REJECT_QUOTE')}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-300 bg-white text-rose-700 text-sm font-semibold hover:bg-rose-50 disabled:opacity-60"
+                    >
+                      <XCircleIcon className="w-4 h-4" />
+                      Decline Quote
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionLoading}
+                      onClick={() => handleAction('APPROVE_QUOTE')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 disabled:opacity-60"
+                    >
+                      <DocumentCheckIcon className="w-4 h-4" />
+                      Approve Quote
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

@@ -6,6 +6,8 @@ import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
 import { calculateServiceAvailability } from "@/lib/services/availabilityEngine";
+import { getVerticalProfile } from "@/lib/services/verticalProfiles";
+import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -52,19 +54,19 @@ export const POST = withApiHandler(
       const rawItems = Array.isArray(incoming.items)
         ? incoming.items
         : [
-            {
-              marketplaceListingId:
-                incoming.listingId ?? incoming.marketplaceListingId,
-              quantity: incoming.quantity ?? 1,
-              price: incoming.price,
-              serviceNotes:
-                incoming.serviceNotes ?? incoming.serviceName ?? null,
-              date: incoming.date ?? appointment.date ?? null,
-              timeSlot: incoming.timeSlot ?? appointment.timeSlot ?? null,
-              selectedOptions:
-                incoming.selectedOptions ?? incoming.variants ?? [],
-            },
-          ];
+          {
+            marketplaceListingId:
+              incoming.listingId ?? incoming.marketplaceListingId,
+            quantity: incoming.quantity ?? 1,
+            price: incoming.price,
+            serviceNotes:
+              incoming.serviceNotes ?? incoming.serviceName ?? null,
+            date: incoming.date ?? appointment.date ?? null,
+            timeSlot: incoming.timeSlot ?? appointment.timeSlot ?? null,
+            selectedOptions:
+              incoming.selectedOptions ?? incoming.variants ?? [],
+          },
+        ];
 
       const normalized = {
         name: billing.name ?? incoming.name,
@@ -160,16 +162,19 @@ export const POST = withApiHandler(
       const preCheckDate = preCheckItem?.date || appointment.date;
       const preCheckRawSlot = String(preCheckItem?.timeSlot || appointment.timeSlot || "");
       const preCheckStartTime = preCheckRawSlot.split(/\s*-\s*/)[0].trim();
+      const requestedStaffId =
+        incoming.assignedStaffId ||
+        appointment.assignedStaffId ||
+        appointment.staffId ||
+        incoming.staffId ||
+        (appointment.provider && /^[0-9a-fA-F]{24}$/.test(String(appointment.provider))
+          ? String(appointment.provider)
+          : undefined);
       if (!isPos && !data.isWalkIn && data.companyId && preCheckDate && preCheckStartTime) {
         const preAvail = await calculateServiceAvailability({
           companyId: data.companyId,
           serviceId: preCheckItem?.marketplaceListingId || undefined,
-          staffId:
-            appointment.staffId ||
-            incoming.staffId ||
-            (appointment.provider && /^[0-9a-fA-F]{24}$/.test(String(appointment.provider))
-              ? String(appointment.provider)
-              : undefined),
+          staffId: requestedStaffId,
           date: preCheckDate,
         });
         const slotOk = preAvail.slots.some((s) => s.startTime === preCheckStartTime && s.available);
@@ -221,34 +226,45 @@ export const POST = withApiHandler(
 
       /**
        * --------------------------------------------------
-       * PAYMENT
+       * PAYMENT (with double M-Pesa STK guard for POS)
        * --------------------------------------------------
        */
-      const payment = await processOrderPayment({
-        order: result.order,
-        companyId: data.companyId,
-        paymentOption: data.paymentOption,
-        email: data.email,
-        phone: data.phone,
-        mpesaPhone: data.mpesaPhone,
-        paymentData: data.paymentData,
-      });
+      let payment: any;
+      if (isPos && incoming.transactionReference && data.paymentOption === "mpesa") {
+        payment = await syncAuthoritativePayment({
+          orderId: result.order.id,
+          companyId: data.companyId,
+          transactionId: String(incoming.transactionReference),
+          providerTransactionId: String(incoming.transactionReference),
+          amount: Number(result.order.totalFinalPrice || 0),
+          provider: "MPESA",
+          channel: "POS",
+          status: "COMPLETED",
+          paidAt: new Date(),
+        });
+      } else {
+        payment = await processOrderPayment({
+          order: result.order,
+          companyId: data.companyId,
+          paymentOption: data.paymentOption,
+          email: data.email,
+          phone: data.phone,
+          mpesaPhone: data.mpesaPhone,
+          paymentData: data.paymentData,
+        });
+      }
 
       // Bridge into authoritative ServiceBooking so Storefront, Ghuba & POS share one source of truth
       let serviceBooking = null;
       let serviceJobCard = null;
+      let bookingWarning: string | null = null;
       const firstItem = data.items?.[0];
       if (!result.alreadyExists && data.companyId && firstItem) {
         try {
           const bookingDate = firstItem.date || appointment.date || new Date().toISOString().split("T")[0];
           const rawTimeSlot = String(firstItem.timeSlot || appointment.timeSlot || "09:00");
           const startTime = rawTimeSlot.split(/\s*-\s*/)[0].trim() || "09:00";
-          const providerStaffId =
-            appointment.staffId ||
-            incoming.staffId ||
-            (appointment.provider && /^[0-9a-fA-F]{24}$/.test(String(appointment.provider))
-              ? String(appointment.provider)
-              : null);
+          const providerStaffId = requestedStaffId || null;
           const resolvedIsWalkIn = Boolean(
             data.isWalkIn || (isPos && (!appointment.date || appointment.mode === "walk-in"))
           );
@@ -266,7 +282,7 @@ export const POST = withApiHandler(
             startTime,
             basePrice: Number(result.order.totalFinalPrice || 0),
             totalAmount: Number(result.order.totalFinalPrice || 0),
-            depositPaid: data.paymentOption !== "cod" && Boolean((payment as any)?.success),
+            depositPaid: data.paymentOption !== "cod" && Boolean((payment as any)?.success !== false),
             channel: isPos ? "POS" : incoming.channel || "WEBSITE",
             isWalkIn: resolvedIsWalkIn,
             serviceLocationType: appointment.locationType === "customer" ? "CUSTOMER_LOCATION" : "ON_SITE",
@@ -276,7 +292,8 @@ export const POST = withApiHandler(
           });
           serviceBooking = created.booking;
 
-          if (serviceBooking && (isPos || incoming.createJobCard)) {
+          const profile = getVerticalProfile(incoming.vertical || "GENERAL_SERVICE");
+          if (serviceBooking && (incoming.createJobCard === true || (isPos && profile.requiresJobCard))) {
             const jobNum = `JOB-${Date.now().toString(36).toUpperCase().slice(-6)}`;
             serviceJobCard = await prisma.serviceJobCard.create({
               data: {
@@ -306,7 +323,8 @@ export const POST = withApiHandler(
             });
           }
         } catch (bkErr: any) {
-          console.warn("[SERVICE_ORDER_BOOKING_BRIDGE]", bkErr?.message);
+          bookingWarning = bkErr?.message || "Service booking bridge failed";
+          console.warn("[SERVICE_ORDER_BOOKING_BRIDGE]", bookingWarning);
         }
       }
 
@@ -324,6 +342,7 @@ export const POST = withApiHandler(
             appointment,
             serviceBooking,
             serviceJobCard,
+            bookingWarning,
             orderType: "SERVICE",
             alreadyExists: result.alreadyExists,
           },

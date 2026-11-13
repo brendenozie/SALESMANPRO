@@ -431,7 +431,33 @@ async function runTests() {
   assert.equal(waCancel.success, true);
   console.log("PASS: 8. WhatsApp book -> confirm -> cancel via bookingReference");
 
-  console.log(`\nALL 8 SERVICE MANAGEMENT TESTS PASSED (${bookings.length} bookings recorded in mock store).`);
+  // 9. Vertical Profiles: PHOTOGRAPHY_EVENTS, requiresJobCard, stage transition validation
+  const {
+    getVerticalProfile,
+    isAllowedJobStage,
+    isValidJobStageTransition,
+  } = await import("../lib/services/verticalProfiles");
+  assert.equal(getVerticalProfile("PHOTOGRAPHY_EVENTS").vertical, "PHOTOGRAPHY_EVENTS");
+  assert.equal(getVerticalProfile("BARBERSHOP").requiresJobCard, false);
+  assert.equal(getVerticalProfile("AUTOMOTIVE_REPAIR").requiresJobCard, true);
+  assert.equal(isAllowedJobStage("BARBERSHOP", "WASHING"), false);
+  assert.equal(isValidJobStageTransition("AUTOMOTIVE_REPAIR", "INTAKE", "DIAGNOSING"), true);
+  assert.equal(isValidJobStageTransition("AUTOMOTIVE_REPAIR", "COMPLETED", "INTAKE"), false);
+  console.log("PASS: 9. Vertical profiles & stage transition validation");
+
+  // 10. Signed Tracking Token round-trip & tamper rejection
+  const { buildSignedTrackingToken, verifySignedTrackingToken } = await import("../lib/services/trackingToken");
+  const tok = buildSignedTrackingToken(mockCompany.id, "AUTO-1234");
+  const verified = verifySignedTrackingToken(tok);
+  assert.deepEqual(verified, { companyId: mockCompany.id, reference: "AUTO-1234" });
+  assert.equal(verifySignedTrackingToken(tok + "tamper"), null);
+  console.log("PASS: 10. Signed tracking token round-trip & tamper rejection");
+
+  // 11. Ghuba channel preservation
+  assert.equal(createdBooking.channel, "GHUBA", "GHUBA channel must be preserved on ServiceBooking");
+  console.log("PASS: 11. Ghuba channel preservation");
+
+  console.log(`\nALL 11 SERVICE MANAGEMENT TESTS PASSED (${bookings.length} bookings recorded in mock store).`);
   process.exit(0);
 }
 

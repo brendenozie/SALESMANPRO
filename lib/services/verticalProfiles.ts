@@ -19,6 +19,7 @@ export interface VerticalProfile {
   jobLabelSingular: string;
   jobLabelPlural: string;
   defaultBookingMode: BookingOperatingMode;
+  requiresJobCard: boolean;
   supportsWalkInQueue: boolean;
   supportsResources: boolean;
   allowedJobStages: string[];
@@ -31,6 +32,7 @@ const DEFAULT_PROFILE: VerticalProfile = {
   jobLabelSingular: "Work Order",
   jobLabelPlural: "Work Orders",
   defaultBookingMode: "TIME_SLOT",
+  requiresJobCard: true,
   supportsWalkInQueue: false,
   supportsResources: false,
   allowedJobStages: [
@@ -56,6 +58,7 @@ export const VERTICAL_PROFILES: Record<string, VerticalProfile> = {
     jobLabelSingular: "Session Ticket",
     jobLabelPlural: "Session Tickets",
     defaultBookingMode: "TIME_SLOT",
+    requiresJobCard: false,
     supportsWalkInQueue: true,
     supportsResources: true,
     allowedJobStages: ["INTAKE", "QUALITY_CONTROL", "COMPLETED", "CANCELLED"],
@@ -69,6 +72,7 @@ export const VERTICAL_PROFILES: Record<string, VerticalProfile> = {
     jobLabelSingular: "Treatment Ticket",
     jobLabelPlural: "Treatment Tickets",
     defaultBookingMode: "TIME_SLOT",
+    requiresJobCard: false,
     supportsWalkInQueue: true,
     supportsResources: true,
     allowedJobStages: ["INTAKE", "QUALITY_CONTROL", "COMPLETED", "CANCELLED"],
@@ -82,6 +86,7 @@ export const VERTICAL_PROFILES: Record<string, VerticalProfile> = {
     jobLabelSingular: "Session",
     jobLabelPlural: "Sessions",
     defaultBookingMode: "TIME_SLOT",
+    requiresJobCard: false,
     supportsWalkInQueue: false,
     supportsResources: true,
     allowedJobStages: ["INTAKE", "COMPLETED", "CANCELLED"],
@@ -95,6 +100,7 @@ export const VERTICAL_PROFILES: Record<string, VerticalProfile> = {
     jobLabelSingular: "Garment Ticket",
     jobLabelPlural: "Garment Tickets",
     defaultBookingMode: "DROP_OFF_INTAKE",
+    requiresJobCard: true,
     supportsWalkInQueue: true,
     supportsResources: false,
     allowedJobStages: [
@@ -121,6 +127,7 @@ export const VERTICAL_PROFILES: Record<string, VerticalProfile> = {
     jobLabelSingular: "Job Card",
     jobLabelPlural: "Job Cards",
     defaultBookingMode: "DROP_OFF_INTAKE",
+    requiresJobCard: true,
     supportsWalkInQueue: false,
     supportsResources: true,
     allowedJobStages: [
@@ -148,6 +155,7 @@ export const VERTICAL_PROFILES: Record<string, VerticalProfile> = {
     jobLabelSingular: "Repair Ticket",
     jobLabelPlural: "Repair Tickets",
     defaultBookingMode: "DROP_OFF_INTAKE",
+    requiresJobCard: true,
     supportsWalkInQueue: true,
     supportsResources: false,
     allowedJobStages: [
@@ -175,6 +183,7 @@ export const VERTICAL_PROFILES: Record<string, VerticalProfile> = {
     jobLabelSingular: "Work Order",
     jobLabelPlural: "Work Orders",
     defaultBookingMode: "SITE_DISPATCH",
+    requiresJobCard: true,
     supportsWalkInQueue: false,
     supportsResources: false,
     allowedJobStages: [
@@ -198,6 +207,7 @@ export const VERTICAL_PROFILES: Record<string, VerticalProfile> = {
     jobLabelSingular: "Work Order",
     jobLabelPlural: "Work Orders",
     defaultBookingMode: "SITE_DISPATCH",
+    requiresJobCard: true,
     supportsWalkInQueue: false,
     supportsResources: false,
     allowedJobStages: [
@@ -223,6 +233,7 @@ export const VERTICAL_PROFILES: Record<string, VerticalProfile> = {
     jobLabelSingular: "Engagement",
     jobLabelPlural: "Engagements",
     defaultBookingMode: "QUOTE_REQUEST",
+    requiresJobCard: false,
     supportsWalkInQueue: false,
     supportsResources: false,
     allowedJobStages: [
@@ -238,10 +249,55 @@ export const VERTICAL_PROFILES: Record<string, VerticalProfile> = {
       { key: "meetingLink", label: "Meeting Mode / Link", placeholder: "e.g. Google Meet / In-Office" },
     ],
   },
+  PHOTOGRAPHY_EVENTS: {
+    vertical: "PHOTOGRAPHY_EVENTS",
+    label: "Photography & Events",
+    jobLabelSingular: "Production Brief",
+    jobLabelPlural: "Production Briefs",
+    defaultBookingMode: "QUOTE_REQUEST",
+    requiresJobCard: true,
+    supportsWalkInQueue: false,
+    supportsResources: true,
+    allowedJobStages: [
+      "INTAKE",
+      "ESTIMATED",
+      "AWAITING_APPROVAL",
+      "DISPATCHED",
+      "QUALITY_CONTROL",
+      "READY_FOR_COLLECTION",
+      "DELIVERED",
+      "COMPLETED",
+      "CANCELLED",
+    ],
+    intakeFields: [
+      { key: "eventVenue", label: "Event Venue / Location", placeholder: "e.g. Windsor Golf Hotel" },
+      { key: "eventDate", label: "Event Date & Call Time", placeholder: "e.g. 2026-12-10 08:00" },
+      { key: "deliverables", label: "Deliverables & Editing Notes", placeholder: "e.g. 300 edited photos + 4K highlight reel" },
+    ],
+  },
   GENERAL_SERVICE: DEFAULT_PROFILE,
 };
 
 export function getVerticalProfile(vertical?: string | null): VerticalProfile {
   if (!vertical) return DEFAULT_PROFILE;
   return VERTICAL_PROFILES[vertical.toUpperCase()] || DEFAULT_PROFILE;
+}
+
+export function isAllowedJobStage(vertical: string | null | undefined, stage: string): boolean {
+  const profile = getVerticalProfile(vertical);
+  return profile.allowedJobStages.includes(stage);
+}
+
+export function isValidJobStageTransition(
+  vertical: string | null | undefined,
+  fromStage: string,
+  toStage: string
+): boolean {
+  if (!isAllowedJobStage(vertical, toStage)) return false;
+  if (fromStage === toStage) return true;
+  // Terminal states cannot transition except reopening to INTAKE if explicitly needed
+  if (fromStage === "CANCELLED" || fromStage === "COMPLETED") {
+    return false;
+  }
+  return true;
 }

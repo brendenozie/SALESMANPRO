@@ -77,52 +77,55 @@ export async function PATCH(
         ? new Date(body.dueDate)
         : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
 
-      // Create linked invoice with exact line items
-      const newInvoice = await prisma.invoice.create({
-        data: {
-          invoiceNumber,
-          companyId: existing.companyId,
-          quotationId: existing.id,
-          customerName: existing.customerName,
-          customerEmail: existing.customerEmail,
-          customerPhone: existing.customerPhone,
-          clientId: existing.clientId,
-          consumerId: existing.consumerId,
-          subtotal: existing.subtotal,
-          taxAmount: existing.taxAmount,
-          discountAmount: existing.discountAmount,
-          amount: existing.totalAmount,
-          amountPaid: 0,
-          amountDue: existing.totalAmount,
-          currency: existing.currency,
-          issueDate: new Date(),
-          dueDate,
-          status: "PENDING" as InvoiceStatus,
-          notes: existing.notes ? `Converted from ${existing.quotationNumber}. ${existing.notes}` : `Converted from ${existing.quotationNumber}`,
-          terms: existing.terms,
-          items: {
-            create: existing.items.map((it) => ({
-              description: it.description,
-              quantity: it.quantity,
-              unitPrice: it.unitPrice,
-              taxRate: it.taxRate,
-              discount: it.discount,
-              totalPrice: it.totalPrice,
-              productId: it.productId,
-              marketplaceListingId: it.marketplaceListingId,
-            })),
+      // Create linked invoice and mark quotation converted atomically
+      const { newInvoice, updatedQuotation } = await prisma.$transaction(async (tx) => {
+        const createdInv = await tx.invoice.create({
+          data: {
+            invoiceNumber,
+            companyId: existing.companyId,
+            quotationId: existing.id,
+            customerName: existing.customerName,
+            customerEmail: existing.customerEmail,
+            customerPhone: existing.customerPhone,
+            clientId: existing.clientId,
+            consumerId: existing.consumerId,
+            subtotal: existing.subtotal,
+            taxAmount: existing.taxAmount,
+            discountAmount: existing.discountAmount,
+            amount: existing.totalAmount,
+            amountPaid: 0,
+            amountDue: existing.totalAmount,
+            currency: existing.currency,
+            issueDate: new Date(),
+            dueDate,
+            status: "PENDING" as InvoiceStatus,
+            notes: existing.notes ? `Converted from ${existing.quotationNumber}. ${existing.notes}` : `Converted from ${existing.quotationNumber}`,
+            terms: existing.terms,
+            items: {
+              create: existing.items.map((it) => ({
+                description: it.description,
+                quantity: it.quantity,
+                unitPrice: it.unitPrice,
+                taxRate: it.taxRate,
+                discount: it.discount,
+                totalPrice: it.totalPrice,
+                productId: it.productId,
+                marketplaceListingId: it.marketplaceListingId,
+              })),
+            },
           },
-        },
-        include: { items: true },
-      });
+          include: { items: true },
+        });
 
-      // Update Quotation status to CONVERTED
-      const updatedQuotation = await prisma.quotation.update({
-        where: { id },
-        data: {
-          status: "CONVERTED" as QuotationStatus,
-          convertedInvoiceId: newInvoice.id,
-        },
+        const updatedQuot = await tx.quotation.update({
+          where: { id },
+          data: {
+            status: "CONVERTED" as QuotationStatus,
+            convertedInvoiceId: createdInv.id,
+          },
+        });
+
+        return { newInvoice: createdInv, updatedQuotation: updatedQuot };
       });
 
       try {
@@ -222,14 +225,20 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  req: Request,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const authUser = await verifyAuth(req);
     const { id } = await params;
     const existing = await prisma.quotation.findUnique({ where: { id } });
     if (!existing) {
       return formatResponse(false, null, "Quotation not found", 404);
+    }
+
+    const tenantScope = await resolveAuthorizedCompany(authUser, existing.companyId);
+    if (!tenantScope.authorized) {
+      return formatResponse(false, null, tenantScope.error || "Forbidden: Tenant isolation check failed", tenantScope.status || 403);
     }
 
     await prisma.quotation.delete({ where: { id } });

@@ -385,7 +385,7 @@ export async function syncApprovedSharedFields(
   }
 
   if (product.companyId) {
-    await invalidatePublicCaches(product.companyId, product.company?.slug, createdListing.id);
+    await invalidatePublicCaches(product.companyId, product.company?.slug, attachedListings[0]?.id);
   }
 
   return {
