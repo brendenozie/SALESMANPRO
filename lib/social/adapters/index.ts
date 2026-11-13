@@ -9,12 +9,18 @@ import { facebookAdapter } from "./facebookAdapter";
 import { instagramAdapter } from "./instagramAdapter";
 import { tiktokAdapter } from "./tiktokAdapter";
 import { youtubeAdapter } from "./youtubeAdapter";
+import { linkedinAdapter } from "./linkedinAdapter";
+import { xAdapter } from "./xAdapter";
+import { whatsappAdapter } from "./whatsappAdapter";
 
 export {
   facebookAdapter,
   instagramAdapter,
   tiktokAdapter,
   youtubeAdapter,
+  linkedinAdapter,
+  xAdapter,
+  whatsappAdapter,
 };
 
 export class SocialPlatformRegistry {
@@ -25,6 +31,9 @@ export class SocialPlatformRegistry {
     this.registerAdapter(instagramAdapter);
     this.registerAdapter(tiktokAdapter);
     this.registerAdapter(youtubeAdapter);
+    this.registerAdapter(linkedinAdapter);
+    this.registerAdapter(xAdapter);
+    this.registerAdapter(whatsappAdapter);
   }
 
   public registerAdapter(adapter: ISocialPlatformAdapter): void {

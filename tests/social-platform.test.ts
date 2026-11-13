@@ -75,16 +75,22 @@ async function runTests() {
   // TEST 4: Registry Introspection
   console.log("\nTest 4: Registry Platform Introspection...");
   const available = socialRegistry.getAvailablePlatforms();
-  assert.strictEqual(available.length, 4);
+  assert.strictEqual(available.length, 7);
   assert.ok(available.includes("FACEBOOK"));
   assert.ok(available.includes("INSTAGRAM"));
   assert.ok(available.includes("TIKTOK"));
   assert.ok(available.includes("YOUTUBE"));
+  assert.ok(available.includes("LINKEDIN"));
+  assert.ok(available.includes("X"));
+  assert.ok(available.includes("WHATSAPP"));
   assert.strictEqual(socialRegistry.hasAdapter("FACEBOOK"), true);
   assert.strictEqual(socialRegistry.hasAdapter("INSTAGRAM"), true);
   assert.strictEqual(socialRegistry.hasAdapter("TIKTOK"), true);
   assert.strictEqual(socialRegistry.hasAdapter("YOUTUBE"), true);
-  console.log("  ✓ Registry introspection correctly identifies all 4 supported platforms.");
+  assert.strictEqual(socialRegistry.hasAdapter("LINKEDIN"), true);
+  assert.strictEqual(socialRegistry.hasAdapter("X"), true);
+  assert.strictEqual(socialRegistry.hasAdapter("WHATSAPP"), true);
+  console.log("  ✓ Registry introspection correctly identifies all 7 supported platforms.");
 
   console.log("\n=================================================");
   console.log("   All SalesmanPro Social Platform Tests PASSED! ");

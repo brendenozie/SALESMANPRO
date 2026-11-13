@@ -185,7 +185,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.8,
       }));
 
-      return [...storeRoutes, ...productRoutes];
+      // Published Blog Articles belonging to this tenant
+      const blogs = await prisma.blog.findMany({
+        where: {
+          companyId: company.id,
+          status: "PUBLISHED",
+          isDeleted: false,
+          visibility: "PUBLIC",
+        },
+        select: {
+          id: true,
+          slug: true,
+          updatedAt: true,
+        },
+        orderBy: { publishedAt: "desc" },
+        take: 1000,
+      });
+
+      const blogRoutes: MetadataRoute.Sitemap = blogs.map((b) => ({
+        url: `${canonicalBase}/blog/listings/${b.slug || b.id}`,
+        lastModified: b.updatedAt ? new Date(b.updatedAt) : new Date(),
+        changeFrequency: "weekly",
+        priority: 0.75,
+      }));
+
+      return [...storeRoutes, ...productRoutes, ...blogRoutes];
     } catch {
       return [{ url: baseUrl, lastModified: new Date(), changeFrequency: "daily", priority: 1.0 }];
     }

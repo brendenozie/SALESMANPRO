@@ -67,6 +67,11 @@ enum ROLES {
   SCHOOL_DRIVER
   STORE_DRIVER
   SUPPLIER
+  EDITORIAL_MANAGER
+  EDITOR
+  CONTRIBUTOR
+  SOCIAL_MANAGER
+  ANALYST
 }
 
 enum StudentLevelStatus {
@@ -442,8 +447,10 @@ model Company {
   courses        Course[]
   departments    Department[]
 
-  blogs    Blog[]
-  seoBlogs SeoBlog[]
+  blogs                 Blog[]
+  seoBlogs              SeoBlog[]
+  newsletterSubscribers NewsletterSubscriber[]
+  newsletterCampaigns   NewsletterCampaign[]
 
   notifications Notification[]
 
@@ -2805,6 +2812,41 @@ model Blog {
   author      User?     @relation(fields: [authorId], references: [id])
   authorId    String?   @db.ObjectId
 
+  // Editorial Lifecycle, Content Types, Scheduling & Governance
+  articleType        String    @default("ARTICLE") // ARTICLE, NEWS, TUTORIAL, REVIEW, INTERVIEW, OPINION, VIDEO, PODCAST, GALLERY, KNOWLEDGE_BASE, LANDING_PAGE, CAMPAIGN, SERIES, EVERGREEN
+  seriesId           String?   @db.ObjectId
+  seriesOrder        Int?
+  language           String    @default("en")
+  visibility         String    @default("PUBLIC") // PUBLIC, PRIVATE, RESTRICTED, MEMBERS_ONLY
+  scheduledAt        DateTime?
+  timezone           String?   @default("Africa/Nairobi")
+  expiresAt          DateTime?
+  canonicalUrl       String?
+  redirectFrom       String[]
+  readingTimeMinutes Int?
+  wordCount          Int?
+  assignedToId       String?   @db.ObjectId
+  reviewerId         String?   @db.ObjectId
+  approvedById       String?   @db.ObjectId
+  approvedAt         DateTime?
+  editorialBrief     String?
+  deadline           DateTime?
+  aiAssisted         Boolean   @default(false)
+  aiModelUsed        String?
+  isDeleted          Boolean   @default(false)
+  deletedAt          DateTime?
+  version            Int       @default(1)
+  blocks             Json?     // Reusable structured content blocks
+
+  // Relations
+  revisions         BlogRevision[]
+  editorialComments BlogEditorialComment[]
+  auditLogs         BlogAuditLog[]
+  reactions         BlogReaction[]
+  bookmarks         BlogBookmark[]
+  polls             BlogPoll[]
+  socialPosts       SocialMediaPost[]
+
   // New relations for albums
   photoAlbum   PhotoAlbum? @relation(fields: [photoAlbumId], references: [id])
   photoAlbumId String?     @db.ObjectId
@@ -2863,20 +2905,204 @@ model Comment {
   blogId String @db.ObjectId
   blog   Blog   @relation(fields: [blogId], references: [id])
 
+  companyId String? @db.ObjectId
+  parentId  String? @db.ObjectId
+  parent    Comment?  @relation("BlogCommentReplies", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  replies   Comment[] @relation("BlogCommentReplies")
+
   userId String? @db.ObjectId
   user   User?   @relation(fields: [userId], references: [id])
 
-  content   String
-  createdAt DateTime @default(now())
+  authorName  String?
+  authorEmail String?
+  content     String
+  status      String    @default("APPROVED") // PENDING, APPROVED, HIDDEN, SPAM, DELETED
+  reportCount Int       @default(0)
+  reports     Json?
+  likes       Int       @default(0)
+  isEdited    Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime? @updatedAt
 
   @@index([blogId])
+  @@index([companyId])
+  @@index([parentId])
+  @@index([status])
   @@index([userId])
 }
 
 enum BlogStatus {
+  IDEA
+  ASSIGNED
   DRAFT
+  SUBMITTED
+  UNDER_REVIEW
+  REVISION_REQUESTED
+  APPROVED
+  SCHEDULED
   PUBLISHED
+  UPDATED
   ARCHIVED
+  REJECTED
+}
+
+model BlogRevision {
+  id            String   @id @default(auto()) @map("_id") @db.ObjectId
+  blogId        String   @db.ObjectId
+  blog          Blog     @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  companyId     String   @db.ObjectId
+  version       Int
+  title         String
+  content       String
+  excerpt       String?
+  blocks        Json?
+  status        String
+  changeSummary String?
+  authorId      String?  @db.ObjectId
+  authorName    String?
+  isAutosave    Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([blogId, version])
+  @@index([companyId])
+}
+
+model BlogEditorialComment {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  blogId     String   @db.ObjectId
+  blog       Blog     @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  companyId  String   @db.ObjectId
+  authorId   String?  @db.ObjectId
+  authorName String?
+  content    String
+  type       String   @default("COMMENT") // COMMENT, REVISION_REQUEST, APPROVAL, REJECTION
+  resolved   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([blogId])
+  @@index([companyId])
+}
+
+model BlogAuditLog {
+  id         String   @id @default(auto()) @map("_id") @db.ObjectId
+  blogId     String   @db.ObjectId
+  blog       Blog     @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  companyId  String   @db.ObjectId
+  actorId    String?  @db.ObjectId
+  actorName  String?
+  actorRole  String?
+  action     String   // CREATED, AUTOSAVED, TRANSITION, PUBLISHED, SCHEDULED, ARCHIVED, RESTORED, DISTRIBUTED
+  fromStatus String?
+  toStatus   String?
+  details    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([blogId, createdAt])
+  @@index([companyId, createdAt])
+}
+
+model BlogReaction {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  blogId    String   @db.ObjectId
+  blog      Blog     @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  companyId String   @db.ObjectId
+  userId    String?  @db.ObjectId
+  visitorId String
+  type      String   @default("LIKE") // LIKE, HEART, INSIGHTFUL, CLAP
+  createdAt DateTime @default(now())
+
+  @@unique([blogId, visitorId, type])
+  @@index([blogId])
+  @@index([companyId])
+}
+
+model BlogBookmark {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  blogId    String   @db.ObjectId
+  blog      Blog     @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  companyId String   @db.ObjectId
+  userId    String?  @db.ObjectId
+  visitorId String
+  createdAt DateTime @default(now())
+
+  @@unique([blogId, visitorId])
+  @@index([blogId])
+  @@index([userId])
+  @@index([companyId])
+}
+
+model BlogPoll {
+  id            String         @id @default(auto()) @map("_id") @db.ObjectId
+  blogId        String         @db.ObjectId
+  blog          Blog           @relation(fields: [blogId], references: [id], onDelete: Cascade)
+  companyId     String         @db.ObjectId
+  question      String
+  options       Json           // [{ id: string, label: string }]
+  allowMultiple Boolean        @default(false)
+  closesAt      DateTime?
+  createdAt     DateTime       @default(now())
+  votes         BlogPollVote[]
+
+  @@index([blogId])
+  @@index([companyId])
+}
+
+model BlogPollVote {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  pollId    String   @db.ObjectId
+  poll      BlogPoll @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  optionId  String
+  visitorId String
+  userId    String?  @db.ObjectId
+  createdAt DateTime @default(now())
+
+  @@unique([pollId, visitorId])
+  @@index([pollId])
+}
+
+model NewsletterSubscriber {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String    @db.ObjectId
+  company          Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  email            String
+  name             String?
+  phone            String?
+  customerId       String?   // Links to Client or Consumer without duplicating
+  status           String    @default("ACTIVE") // PENDING, ACTIVE, UNSUBSCRIBED, BOUNCED
+  preferences      Json?     // { categories: string[], frequency: "DAILY" | "WEEKLY" | "INSTANT", channels: string[] }
+  tags             String[]
+  consentRecordedAt DateTime?
+  consentSource    String?
+  unsubscribeToken String    @unique
+  confirmToken     String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([companyId, email])
+  @@index([companyId, status])
+}
+
+model NewsletterCampaign {
+  id             String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId      String    @db.ObjectId
+  company        Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  blogId         String?   @db.ObjectId
+  subject        String
+  previewText    String?
+  htmlContent    String
+  segmentTags    String[]
+  channels       String[]  @default(["EMAIL"])
+  status         String    @default("DRAFT") // DRAFT, SCHEDULED, SENDING, SENT, FAILED
+  scheduledAt    DateTime?
+  sentAt         DateTime?
+  recipientCount Int       @default(0)
+  deliveredCount Int       @default(0)
+  failedCount    Int       @default(0)
+  createdById    String?   @db.ObjectId
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([companyId, status])
 }
 
 model Task {
@@ -11430,6 +11656,9 @@ enum SocialPlatform {
   INSTAGRAM
   TIKTOK
   YOUTUBE
+  LINKEDIN
+  X
+  WHATSAPP
 }
 
 enum SocialAccountStatus {
@@ -11556,6 +11785,8 @@ model SocialMediaPost {
   campaign            SocialCampaign?     @relation(fields: [campaignId], references: [id], onDelete: SetNull)
   productId           String?             @db.ObjectId
   product             Product?            @relation(fields: [productId], references: [id], onDelete: SetNull)
+  blogId              String?             @db.ObjectId
+  blog                Blog?               @relation(fields: [blogId], references: [id], onDelete: SetNull)
   title               String?
   content             String              // Primary copy / caption
   hashtags            String[]

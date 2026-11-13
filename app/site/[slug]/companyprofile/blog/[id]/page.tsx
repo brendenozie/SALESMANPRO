@@ -1,80 +1,139 @@
 import React from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { extractListingId } from "@/lib/ghuba-slug";
 import BlogReaderClient from "./BlogReaderClient";
 import { findCompanyCached } from "@/lib/company-fetcher";
-import { cookies } from "next/headers";
+import { SEOService } from "@/lib/seo/seo-service";
 
 interface PageProps {
-  params: Promise<{ slug: string, id: string }>;
+  params: Promise<{ slug: string; id: string }>;
 }
 
 async function getBlogRecord(slug: string, id: string) {
-  const cacheKey = `public:blog-detail:${slug}:${id}`;
-  const cookieHeader = (await cookies()).toString();
-  
-    // const baseCompany = await findCompanyCached(slug, "lean");
-    //   if (!baseCompany) notFound();
-    
-  
-  // 1. Check cache tier
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return cached;
-  } catch (e) {}
+  const company = await findCompanyCached(slug, "lean");
+  if (!company) return { company: null, blog: null };
 
-  // 2. Query storage tier
+  const cacheKey = `public:blog-detail:${company.id}:${id}`;
+  try {
+    const cached = await cacheGet<any>(cacheKey);
+    if (cached) return { company, blog: cached };
+  } catch {}
+
   const realId = extractListingId(id);
+  const isObjId = /^[0-9a-fA-F]{24}$/.test(realId);
+  const now = new Date();
+
   const blog = await prisma.blog.findFirst({
-    where: { 
-      OR: [
-        { slug: id },
-        { slug: realId },
-        { id: realId },
+    where: {
+      companyId: company.id,
+      status: "PUBLISHED",
+      isDeleted: false,
+      visibility: { in: ["PUBLIC", "MEMBERS_ONLY"] },
+      AND: [
+        { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+        {
+          OR: [
+            { slug: id },
+            { slug: realId },
+            ...(isObjId ? [{ id: realId }] : []),
+          ],
+        },
       ],
     },
     include: {
       seo: true,
-    }
+      author: { select: { id: true, name: true, image: true } },
+    },
   });
 
-  if (!blog) return null;
+  if (!blog) return { company, blog: null };
 
-  // 3. Increment metric tracking side effect safely asynchronously
-  // try {
-  //   await prisma.blog.update({
-  //     where: { id: blog.id },
-  //     // data: { views: { increment: 1 } }
-  //   });
-  // } catch (e) {
-  //   console.error("[BlogReaderServer] Failed to bump metric telemetry:", e);
-  // }
-
-  // 4. Hydrate cache layer
   try {
-    await cacheSet(cacheKey, blog, 300); // 5 minute validation ring
-  } catch (e) {}
+    await cacheSet(cacheKey, blog, 300);
+  } catch {}
 
-  return blog;
+  return { company, blog };
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { slug, id } = await params;
+  const { company, blog } = await getBlogRecord(slug, id);
+  if (!company || !blog) {
+    return { title: "Article Not Found" };
+  }
+
+  const seoRes = SEOService.generate({
+    siteType: "TENANT_STORE",
+    pageType: "ARTICLE",
+    currentPath: `/companyprofile/blog/${blog.slug || blog.id}`,
+    tenant: {
+      id: company.id,
+      name: company.name,
+      slug: company.slug,
+      domain: company.domain,
+      logoUrl: company.logo,
+    },
+    entity: { ...blog, name: blog.title, image: blog.coverImage },
+    customSEO: blog.seo
+      ? {
+          title: blog.seo.title || undefined,
+          description: blog.seo.description || undefined,
+          image: blog.coverImage || undefined,
+          canonicalUrl: blog.canonicalUrl || undefined,
+        }
+      : {
+          canonicalUrl: blog.canonicalUrl || undefined,
+          image: blog.coverImage || undefined,
+        },
+  });
+
+  return seoRes.metadata;
 }
 
 export default async function BlogDetailPage({ params }: PageProps) {
   const { slug, id } = await params;
-  const blog = await getBlogRecord(slug, id);
+  const { company, blog } = await getBlogRecord(slug, id);
 
-  if (!blog) {
+  if (!company || !blog) {
     notFound();
   }
 
-  // Formatting strings cleanly prior to serialization transmission to client boundaries
+  const seoRes = SEOService.generate({
+    siteType: "TENANT_STORE",
+    pageType: "ARTICLE",
+    currentPath: `/companyprofile/blog/${blog.slug || blog.id}`,
+    tenant: {
+      id: company.id,
+      name: company.name,
+      slug: company.slug,
+      domain: company.domain,
+      logoUrl: company.logo,
+    },
+    entity: { ...blog, name: blog.title, image: blog.coverImage },
+  });
+
   const serializedBlog = {
     ...blog,
-    createdAt: blog.createdAt?.toISOString() || null,
-    updatedAt: blog.updatedAt?.toISOString() || null,
-    publishedAt: blog.publishedAt ? blog.publishedAt?.toISOString() : null,
+    views: blog.views || 0,
+    likes: blog.likes || 0,
+    createdAt: blog.createdAt ? new Date(blog.createdAt).toISOString() : null,
+    updatedAt: blog.updatedAt ? new Date(blog.updatedAt).toISOString() : null,
+    publishedAt: blog.publishedAt ? new Date(blog.publishedAt).toISOString() : null,
   };
 
-  return <BlogReaderClient blog={serializedBlog} />;
+  return (
+    <>
+      {seoRes.jsonLd.map((schema: Record<string, any>, i: number) => (
+        <script
+          key={i}
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+        />
+      ))}
+      <BlogReaderClient blog={serializedBlog} />
+    </>
+  );
 }

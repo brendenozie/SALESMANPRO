@@ -1,0 +1,183 @@
+/**
+ * app/api/site/[slug]/blog/[id]/comments/route.ts
+ * Public & Authenticated Blog Comments API with threaded replies,
+ * XSS sanitization, rate limiting, and abuse reporting.
+ */
+import { NextRequest, NextResponse } from "next/server";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/lib/auth";
+import prisma from "@/server/db/prismadb";
+import { findCompanyCached } from "@/lib/company-fetcher";
+
+const commentRateLimit = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(key: string): boolean {
+  const now = Date.now();
+  const entry = commentRateLimit.get(key);
+  if (!entry || now > entry.resetAt) {
+    commentRateLimit.set(key, { count: 1, resetAt: now + 60_000 });
+    return true;
+  }
+  if (entry.count >= 5) return false;
+  entry.count += 1;
+  return true;
+}
+
+function sanitizeText(input: string): string {
+  return input
+    .replace(/<[^>]*>/g, "")
+    .replace(/javascript:/gi, "")
+    .trim()
+    .slice(0, 2000);
+}
+
+export async function GET(
+  _request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> }
+) {
+  try {
+    const { slug, id } = await params;
+    const company = await findCompanyCached(slug, "lean");
+    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
+
+    const comments = await prisma.comment.findMany({
+      where: {
+        blogId: id,
+        blog: { companyId: company.id, status: "PUBLISHED", isDeleted: false },
+        status: "APPROVED",
+      },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        blogId: true,
+        parentId: true,
+        authorName: true,
+        content: true,
+        likes: true,
+        createdAt: true,
+        user: { select: { id: true, name: true, image: true } },
+      },
+    });
+
+    // Never expose authorEmail publicly
+    const formatted = comments.map((c) => ({
+      id: c.id,
+      blogId: c.blogId,
+      parentId: c.parentId,
+      authorName: c.user?.name || c.authorName || "Reader",
+      authorImage: c.user?.image || null,
+      content: c.content,
+      likes: c.likes,
+      createdAt: c.createdAt.toISOString(),
+    }));
+
+    return NextResponse.json({ success: true, comments: formatted });
+  } catch (error) {
+    console.error("[PUBLIC_BLOG_COMMENTS_GET]", error);
+    return NextResponse.json({ error: "Failed to load comments" }, { status: 500 });
+  }
+}
+
+export async function POST(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> }
+) {
+  try {
+    const { slug, id } = await params;
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!checkRateLimit(`${ip}:${id}`)) {
+      return NextResponse.json({ error: "Rate limit exceeded. Please wait a minute." }, { status: 429 });
+    }
+
+    const company = await findCompanyCached(slug, "lean");
+    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
+
+    const blog = await prisma.blog.findFirst({
+      where: { id, companyId: company.id, status: "PUBLISHED", isDeleted: false },
+      select: { id: true, companyId: true },
+    });
+    if (!blog) return NextResponse.json({ error: "Article not found" }, { status: 404 });
+
+    const session = await getServerSession(authOptions);
+    const user = session?.user as any;
+    const body = await request.json();
+
+    const cleanContent = sanitizeText(String(body.content || ""));
+    if (cleanContent.length < 2) {
+      return NextResponse.json({ error: "Comment cannot be empty" }, { status: 400 });
+    }
+
+    const authorName = user?.name || sanitizeText(String(body.authorName || "Guest Reader")).slice(0, 80);
+    const authorEmail = user?.email || (body.authorEmail ? String(body.authorEmail).trim().slice(0, 120) : null);
+
+    const comment = await prisma.comment.create({
+      data: {
+        blogId: blog.id,
+        companyId: company.id,
+        parentId: body.parentId || null,
+        userId: user?.id || null,
+        authorName,
+        authorEmail,
+        content: cleanContent,
+        status: "APPROVED",
+      },
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        comment: {
+          id: comment.id,
+          blogId: comment.blogId,
+          parentId: comment.parentId,
+          authorName,
+          authorImage: user?.image || null,
+          content: comment.content,
+          likes: 0,
+          createdAt: comment.createdAt.toISOString(),
+        },
+      },
+      { status: 201 }
+    );
+  } catch (error) {
+    console.error("[PUBLIC_BLOG_COMMENTS_POST]", error);
+    return NextResponse.json({ error: "Failed to post comment" }, { status: 500 });
+  }
+}
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ slug: string; id: string }> }
+) {
+  try {
+    const { slug, id } = await params;
+    const company = await findCompanyCached(slug, "lean");
+    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
+
+    const { commentId, reason } = await request.json();
+    if (!commentId) return NextResponse.json({ error: "commentId is required" }, { status: 400 });
+
+    const existing = await prisma.comment.findFirst({
+      where: { id: commentId, blogId: id, blog: { companyId: company.id } },
+    });
+    if (!existing) return NextResponse.json({ error: "Comment not found" }, { status: 404 });
+
+    const nextReportCount = (existing.reportCount || 0) + 1;
+    const prevReports = Array.isArray(existing.reports) ? existing.reports : [];
+
+    await prisma.comment.update({
+      where: { id: commentId },
+      data: {
+        reportCount: nextReportCount,
+        reports: [...prevReports, { reason: String(reason || "Inappropriate"), at: new Date().toISOString() }],
+        ...(nextReportCount >= 3 ? { status: "PENDING" } : {}),
+      },
+    });
+
+    return NextResponse.json({ success: true, reported: true });
+  } catch (error) {
+    console.error("[PUBLIC_BLOG_COMMENTS_REPORT]", error);
+    return NextResponse.json({ error: "Failed to report comment" }, { status: 500 });
+  }
+}
+

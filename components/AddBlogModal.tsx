@@ -24,7 +24,6 @@ import Stepper from "./Stepper";
 
 // Load the new package dynamically, no SSR
 const ReactQuill = dynamic(() => import("react-quill-new"), { ssr: false });
-// @ts-expect-error CSS side-effect import handled by bundler
 import "react-quill-new/dist/quill.snow.css";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -146,7 +145,48 @@ export default function AddEditBlogModal({
     brand: initialData.brand || null,
     companyId: companyId,
     author: initialData.author || "Admin",
+    articleType: initialData.articleType || "ARTICLE",
+    scheduledAt: initialData.scheduledAt || "",
   });
+
+  const draftKey = `salesmanpro_blog_draft_${companyId || "default"}_${initialData.id || "new"}`;
+  const [autosavedAt, setAutosavedAt] = useState<string | null>(null);
+  const [recoveredDraft, setRecoveredDraft] = useState<any | null>(null);
+
+  useEffect(() => {
+    if (!show || typeof window === "undefined") return;
+    try {
+      const raw = localStorage.getItem(draftKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.title || parsed?.content) {
+          setRecoveredDraft(parsed);
+        }
+      }
+    } catch {}
+  }, [show, draftKey]);
+
+  useEffect(() => {
+    if (!show || typeof window === "undefined") return;
+    if (!formData.title && !formData.content) return;
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          draftKey,
+          JSON.stringify({
+            title: formData.title,
+            slug: formData.slug,
+            excerpt: formData.excerpt,
+            content: formData.content,
+            articleType: formData.articleType,
+            savedAt: new Date().toISOString(),
+          })
+        );
+        setAutosavedAt(new Date().toLocaleTimeString());
+      } catch {}
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [show, draftKey, formData.title, formData.slug, formData.excerpt, formData.content, formData.articleType]);
 
   const [images, setImages] = useState<UnifiedMediaItem[]>(
     formData?.images?.map((img: any, idx: number) => ({
@@ -231,13 +271,22 @@ export default function AddEditBlogModal({
         },
         companyId: formData.companyId,
         author: formData.author,
+        articleType: formData.articleType,
+        scheduledAt: formData.scheduledAt || undefined,
       };
 
-      await fetch(`${apiBaseUrl}/admin/post-blog`, {
+      const res = await fetch(`${apiBaseUrl}/admin/post-blog`, {
         method: formData.id ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.message || errData?.error || "Failed to save blog post");
+      }
+      if (typeof window !== "undefined") {
+        localStorage.removeItem(draftKey);
+      }
       onClose();
       onSuccess?.();
     } catch (error) {
@@ -269,6 +318,7 @@ export default function AddEditBlogModal({
               </h2>
               <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mt-0.5">
                 Step {step} of {totalSteps}: {STEP_LABELS[step]}
+                {autosavedAt ? ` · Autosaved at ${autosavedAt}` : ""}
               </p>
             </div>
           </div>
@@ -283,6 +333,33 @@ export default function AddEditBlogModal({
         {/* Stepper Area */}
         <div className="px-8 pt-6 pb-2 border-b border-gray-100 dark:border-gray-800 z-10 bg-white dark:bg-gray-800">
           <Stepper step={step} stepsForCategory={[1, 2, 3, 4, 5]} STEP_LABELS={STEP_LABELS} />
+          {recoveredDraft && (
+            <div className="mt-3 flex items-center justify-between rounded-xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/40 px-4 py-2 text-xs text-amber-800 dark:text-amber-200">
+              <span>Unsaved local draft found ({recoveredDraft.title || "Untitled"}).</span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFormData((prev: any) => ({ ...prev, ...recoveredDraft }));
+                    setRecoveredDraft(null);
+                  }}
+                  className="font-bold underline"
+                >
+                  Recover
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== "undefined") localStorage.removeItem(draftKey);
+                    setRecoveredDraft(null);
+                  }}
+                  className="text-amber-600 dark:text-amber-400"
+                >
+                  Dismiss
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Scrollable Content Body */}

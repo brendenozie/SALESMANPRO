@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { useParams } from "next/navigation";
 import { ThemeTokens, SectionStyle } from "@/types/website-builder";
 import toast from "react-hot-toast";
 
@@ -13,13 +14,17 @@ interface NewsletterProps {
   };
   styles?: SectionStyle;
   theme: ThemeTokens;
+  storeSlug?: string;
 }
 
 export default function NewsletterSection({
   content,
   styles = {},
   theme,
+  storeSlug,
 }: NewsletterProps) {
+  const params = useParams();
+  const resolvedSlug = storeSlug || (typeof params?.slug === "string" ? params.slug : "");
   const {
     title = "Unlock 10% Off Your First Order",
     subtitle = "Sign up for exclusive drops, restock alerts and private promotional codes.",
@@ -29,12 +34,27 @@ export default function NewsletterSection({
 
   const [email, setEmail] = useState("");
   const [subscribed, setSubscribed] = useState(false);
+  const [loading, setLoading] = useState(false);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
-    setSubscribed(true);
-    toast.success("Welcome! Check your email for your welcome discount code.");
+    if (!email || !resolvedSlug) return;
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/site/${encodeURIComponent(resolvedSlug)}/newsletter/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, consentSource: "website_builder_newsletter" }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Subscription failed");
+      setSubscribed(true);
+      toast.success("Subscribed! Welcome to our newsletter.");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to subscribe.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -68,7 +88,7 @@ export default function NewsletterSection({
 
         {subscribed ? (
           <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-bold text-sm">
-            ✓ You're on the VIP list! Use code WELCOME10 at checkout.
+            ✓ You&apos;re subscribed! Thank you for joining.
           </div>
         ) : (
           <form
@@ -81,17 +101,19 @@ export default function NewsletterSection({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Enter your email address"
+              aria-label="Email address"
               className="w-full px-5 py-3.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-sm focus:outline-hidden focus:ring-2 focus:ring-rose-500 shadow-xs"
             />
             <button
               type="submit"
-              className="w-full sm:w-auto shrink-0 px-6 py-3.5 text-sm font-bold text-white shadow-md transition-transform hover:-translate-y-0.5 active:scale-98"
+              disabled={loading}
+              className="w-full sm:w-auto shrink-0 px-6 py-3.5 text-sm font-bold text-white shadow-md transition-transform hover:-translate-y-0.5 active:scale-98 disabled:opacity-60"
               style={{
                 backgroundColor: theme.primaryColor,
                 borderRadius: theme.buttonRadius === "full" ? "9999px" : "12px",
               }}
             >
-              {buttonText}
+              {loading ? "Saving..." : buttonText}
             </button>
           </form>
         )}

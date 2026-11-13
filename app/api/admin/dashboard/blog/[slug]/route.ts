@@ -1,7 +1,8 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 export const GET = withApiHandler(
   async (_request, { params, user }) => {
@@ -22,123 +23,124 @@ export const GET = withApiHandler(
       return formatResponse(false, { message: "Company not found" }, "Not found", 404);
     }
 
-    const companyId = companyRecord.id;
-    const resolvedCompanyId = companyRecord.id;
-    const userId = user?.id;
-
-    if (!userId || !companyId) {
-      return formatResponse(false, { message: "User or Company not identified in session" });
+    const authRes = await resolveAuthorizedCompany(user, companyRecord.id);
+    if (!authRes.authorized || !authRes.companyId) {
+      return formatResponse(false, null, authRes.error || "Forbidden", authRes.status);
     }
+
+    const companyId = authRes.companyId;
+    const userId = user?.id;
 
     try {
       const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-      const todayStart = new Date(now.setHours(0, 0, 0, 0));
-      const weekEnd = new Date(new Date().setDate(todayStart.getDate() + 7));
+      const thirtyDaysAgo = new Date(now);
+      thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+      const startDateStr = thirtyDaysAgo.toISOString().slice(0, 10);
 
-      // --- METRIC CALCULATIONS ---
+      const cacheKey = buildTenantCacheKey(companyId, "blog-dashboard", {});
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch { }
 
-      // 1. Total Posts: All blogs written by the user
-      
-    const cacheKey = buildTenantCacheKey(companyId, "blog", {});
+      const [
+        totalPosts,
+        publishedPosts,
+        draftPosts,
+        pendingReviewPosts,
+        scheduledPosts,
+        subscribers,
+        pendingComments,
+        dailyMetrics,
+        tasks,
+      ] = await Promise.all([
+        prisma.blog.count({ where: { companyId, isDeleted: false } }),
+        prisma.blog.count({ where: { companyId, isDeleted: false, status: "PUBLISHED" } }),
+        prisma.blog.count({ where: { companyId, isDeleted: false, status: "DRAFT" } }),
+        prisma.blog.count({
+          where: {
+            companyId,
+            isDeleted: false,
+            status: { in: ["SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED"] },
+          },
+        }),
+        prisma.blog.count({ where: { companyId, isDeleted: false, status: "SCHEDULED" } }),
+        prisma.newsletterSubscriber.count({ where: { companyId, status: "ACTIVE" } }),
+        prisma.comment.count({ where: { companyId, status: "PENDING" } }),
+        prisma.blogDailyMetric.findMany({
+          where: { companyId, date: { gte: startDateStr } },
+          orderBy: { date: "asc" },
+        }),
+        prisma.task.findMany({
+          where: {
+            assignedToId: userId,
+            companyId,
+            status: { in: ["PENDING", "IN_PROGRESS"] },
+          },
+          take: 5,
+          orderBy: { dueDate: "asc" },
+          select: { id: true, taskName: true, dueDate: true, dueTime: true },
+        }),
+      ]);
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+      // Aggregate real daily metrics
+      const byDate = new Map<string, { views: number; reads: number; likes: number; shares: number }>();
+      let monthlyViews = 0;
+      let totalLikes = 0;
+      let totalShares = 0;
 
-  const totalPosts = await prisma.blog.count({
-        where: { authorId: userId, companyId: companyId },
-      });
+      for (const m of dailyMetrics) {
+        monthlyViews += m.views;
+        totalLikes += m.likes;
+        totalShares += m.shares;
+        const cur = byDate.get(m.date) || { views: 0, reads: 0, likes: 0, shares: 0 };
+        cur.views += m.views;
+        cur.reads += m.reads;
+        cur.likes += m.likes;
+        cur.shares += m.shares;
+        byDate.set(m.date, cur);
+      }
 
-      // 2. Total Categories: All product categories for the company
-      const totalCategories = await prisma.productCategory.count({
-        where: { companyId: companyId },
-      });
+      const labels = Array.from(byDate.keys());
+      const values = labels.map((d) => byDate.get(d)!.views);
+      const likesSeries = labels.map((d) => byDate.get(d)!.likes);
+      const sharesSeries = labels.map((d) => byDate.get(d)!.shares);
 
-      // 3. Subscribers: Total active clients for the company
-      const subscribers = await prisma.client.count({
-        where: { companyId: companyId, membershipStatus: 'ACTIVE' },
-      });
-
-      // 4. Monthly Views: Sum of views on blogs published this month.
-      const blogsThisMonth = await prisma.blog.findMany({
-        where: {
-          authorId: userId,
-          companyId: companyId,
-          publishedAt: { gte: monthStart },
-          status: 'PUBLISHED',
-        },
-        select: { views: true }
-      });
-      const monthlyViews = blogsThisMonth.reduce((sum, post) => sum + post.views, 0);
-
-      // 5. Scheduled Posts: Blogs with a future publish date
-      const scheduledPosts = await prisma.blog.count({
-        where: {
-          authorId: userId,
-          companyId: companyId,
-          status: 'DRAFT', // Assuming scheduled posts are drafts
-          publishedAt: { gte: now },
-        },
-      });
-
-      // --- EDITORIAL TASKS ---
-      const tasks = await prisma.task.findMany({
-        where: {
-          assignedToId: userId,
-          companyId: companyId,
-          status: { in: ['PENDING', 'IN_PROGRESS'] },
-          dueDate: { gte: todayStart, lte: weekEnd },
-        },
-        take: 3,
-        orderBy: { dueDate: 'asc' },
-        select: {
-          id: true,
-          taskName: true,
-          dueDate: true,
-          dueTime: true,
-        },
-      });
-      
-      // --- CHART DATA (Example Queries) ---
-      // This would be replaced with real aggregation queries for charts
-      const trafficOverview = [{ day: 'Mon', views: 150 }, { day: 'Tue', views: 220 }];
-      const engagementMetrics = [{ type: 'Likes', value: 500 }, { type: 'Comments', value: 120 }];
-
-      // --- FINAL RESPONSE ---
       const responseData = {
         metrics: {
           totalPosts,
-          totalCategories,
-          subscribers,
-          monthlyViews,
+          publishedPosts,
+          draftPosts,
+          pendingReviewPosts,
           scheduledPosts,
+          subscribers,
+          pendingComments,
+          monthlyViews,
+          totalLikes,
+          totalShares,
         },
-        tasks: tasks.map(task => ({
+        tasks: tasks.map((task) => ({
           id: task.id,
           name: task.taskName,
-          dueDate: task.dueDate?.toISOString().split('T')[0] || 'N/A',
-          dueTime: task.dueTime || 'Any time',
+          dueDate: task.dueDate?.toISOString().split("T")[0] || "N/A",
+          dueTime: task.dueTime || "Any time",
         })),
         charts: {
-            trafficOverview,
-            engagementMetrics
-        }
+          trafficOverview: { labels, values },
+          engagementMetrics: { labels, likes: likesSeries, shares: sharesSeries },
+        },
       };
 
       try {
         await cacheSet(cacheKey, responseData, 60);
-      } catch (e) {
-        console.error("Failed to cache blog dashboard data:", e);
-      }
+      } catch { }
 
       return formatResponse(true, responseData);
     } catch (error) {
       console.error("Error fetching blog dashboard data:", error);
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
-      return formatResponse(false, { message: "Failed to fetch dashboard data", error: errorMessage });
+      return formatResponse(false, { message: "Failed to fetch dashboard data", error: errorMessage }, "Error", 500);
     }
   },
-  { requireAuth: true } // Middleware to ensure user is authenticated
+  { requireAuth: true }
 );

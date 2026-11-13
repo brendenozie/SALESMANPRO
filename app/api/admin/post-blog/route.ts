@@ -1,11 +1,10 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/blogs/route.ts
 import prisma from "@/server/db/prismadb";
-import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { canMutateArticle, hasEditorialPermission } from "@/lib/blog/permissions";
+import { upsertBlog } from "@/lib/blog/contentService";
 
-// Utility: parse JSON safely
 const parseJsonSafely = (data: any, fallback: any = null) => {
   try {
     return typeof data === "string" ? JSON.parse(data) : data;
@@ -14,10 +13,11 @@ const parseJsonSafely = (data: any, fallback: any = null) => {
   }
 };
 
-const createOrUpdateBlog = async (req: Request) => {
+const createOrUpdateBlog = async (req: Request, context: any) => {
+  const body = await req.json();
   const {
     id,
-    companyId,
+    companyId: rawCompanyId,
     title,
     slug,
     content,
@@ -37,15 +37,69 @@ const createOrUpdateBlog = async (req: Request) => {
     currency,
     previewExcerpt,
     media,
-  } = await req.json();
+    blocks,
+    articleType,
+    visibility,
+    language,
+    scheduledAt,
+    expiresAt,
+    timezone,
+    canonicalUrl,
+    editorialBrief,
+    assignedToId,
+    reviewerId,
+    deadline,
+    aiAssisted,
+    aiModelUsed,
+  } = body;
 
-  if (!companyId || !title || !slug || !content) {
+  const user = context?.user;
+  const authRes = await resolveAuthorizedCompany(user, rawCompanyId);
+  if (!authRes.authorized || !authRes.companyId) {
+    return formatResponse(false, null, authRes.error || "Unauthorized", authRes.status);
+  }
+  const companyId = authRes.companyId;
+  const userRole = user?.role || "USER";
+
+  if (!title || !content) {
     return formatResponse(
       false,
       null,
-      "Missing required fields: companyId, title, slug or content.",
+      "Missing required fields: title or content.",
       400
     );
+  }
+
+  // Enforce granular editorial permissions
+  if (id) {
+    const existing = await prisma.blog.findFirst({
+      where: { id, companyId, isDeleted: false },
+      select: { id: true, authorId: true, assignedToId: true },
+    });
+    if (!existing) {
+      return formatResponse(false, null, "Article not found in tenant scope.", 404);
+    }
+    if (
+      !canMutateArticle({
+        role: userRole,
+        userId: user?.id,
+        articleAuthorId: existing.authorId,
+        articleAssignedToId: existing.assignedToId,
+      })
+    ) {
+      return formatResponse(false, null, "Forbidden: insufficient permissions to edit this article.", 403);
+    }
+  } else if (!hasEditorialPermission(userRole, "CREATE_CONTENT")) {
+    return formatResponse(false, null, "Forbidden: insufficient permissions to create articles.", 403);
+  }
+
+  // Prevent writers/contributors from directly publishing or scheduling without permission
+  let effectiveStatus = status || "DRAFT";
+  if (effectiveStatus === "PUBLISHED" && !hasEditorialPermission(userRole, "PUBLISH_ARTICLE")) {
+    effectiveStatus = "SUBMITTED";
+  }
+  if (effectiveStatus === "SCHEDULED" && !hasEditorialPermission(userRole, "SCHEDULE_ARTICLE")) {
+    effectiveStatus = "SUBMITTED";
   }
 
   const safeCategories = Array.isArray(categories)
@@ -55,106 +109,51 @@ const createOrUpdateBlog = async (req: Request) => {
     : [];
   const safeTags = Array.isArray(tags) ? tags : tags ? [tags] : [];
   const safeAuthor = parseJsonSafely(author, {});
-  const safeSeo = parseJsonSafely(seo, {});
+  const safeSeo = parseJsonSafely(seo, null);
 
-  const pubDate =
-    publishedAt && !isNaN(Date.parse(publishedAt))
-      ? new Date(publishedAt)
-      : undefined;
-
-  // Base payload (everything except SEO)
-  const baseData: any = {
-    company: { connect: { id: companyId } },
+  const blog = await upsertBlog({
+    id,
+    companyId,
     title,
     slug,
     content,
     excerpt: excerpt || null,
+    previewExcerpt: previewExcerpt || excerpt || null,
     coverImage: coverImage || null,
     categories: safeCategories,
-    tags: safeTags,
-    author: Object.keys(safeAuthor).length ? safeAuthor : undefined,
-    status: status || "DRAFT",
-    publishedAt: pubDate,
     category: category || null,
     subCategory: subCategory || null,
+    tags: safeTags,
+    authorId: user?.id || null,
+    authorName: safeAuthor?.name || user?.name || undefined,
+    status: effectiveStatus,
+    articleType: articleType || "ARTICLE",
+    visibility: visibility || "PUBLIC",
+    language: language || "en",
+    scheduledAt: scheduledAt || (effectiveStatus === "SCHEDULED" ? publishedAt : null),
+    expiresAt: expiresAt || null,
+    timezone: timezone || "Africa/Nairobi",
+    canonicalUrl: canonicalUrl || null,
+    editorialBrief: editorialBrief || null,
+    assignedToId: assignedToId || null,
+    reviewerId: reviewerId || null,
+    deadline: deadline || null,
     isFeature: !!isFeature,
     isPremium: isPremium !== undefined ? !!isPremium : false,
     price: price !== undefined ? parseFloat(price) : 0,
     currency: currency || "KES",
-    previewExcerpt: previewExcerpt || excerpt || null,
     media: media || undefined,
-  };
+    blocks: blocks || undefined,
+    seo: safeSeo,
+    aiAssisted: Boolean(aiAssisted),
+    aiModelUsed: aiModelUsed || null,
+    actorId: user?.id || null,
+    actorName: user?.name || null,
+    actorRole: userRole,
+  });
 
-  let blog;
-  if (id) {
-    // --- UPDATE (with nested upsert for SEO) ---
-    blog = await prisma.blog.upsert({
-      where: { id },
-      create: {
-        ...baseData,
-        seo: Object.keys(safeSeo).length
-          ? {
-              create: {
-                title: safeSeo.title || null,
-                description: safeSeo.description || null,
-                keywords: Array.isArray(safeSeo.keywords)
-                  ? safeSeo.keywords
-                  : [],
-              },
-            }
-          : undefined,
-      },
-      update: {
-        ...baseData,
-        seo: Object.keys(safeSeo).length
-          ? {
-              upsert: {
-                create: {
-                  title: safeSeo.title || null,
-                  description: safeSeo.description || null,
-                  keywords: Array.isArray(safeSeo.keywords)
-                    ? safeSeo.keywords
-                    : [],
-                },
-                update: {
-                  title: safeSeo.title ?? undefined,
-                  description: safeSeo.description ?? undefined,
-                  keywords: Array.isArray(safeSeo.keywords)
-                    ? safeSeo.keywords
-                    : undefined,
-                },
-              },
-            }
-          : undefined,
-      },
-    });
-  } else {
-    // --- CREATE ---
-    blog = await prisma.blog.create({
-      data: {
-        ...baseData,
-        seo: Object.keys(safeSeo).length
-          ? {
-              create: {
-                title: safeSeo.title || null,
-                description: safeSeo.description || null,
-                keywords: Array.isArray(safeSeo.keywords)
-                  ? safeSeo.keywords
-                  : [],
-              },
-            }
-          : undefined,
-      },
-    });
-  }
-
-  try {
-    await cacheDel(`tenant:${companyId}:post-blog:*`);
-    await cacheDel(`admin:post-blog:*`);
-  } catch (e) {}
-  return formatResponse(true, { blog }, "Blog saved successfully.", 201);
+  return formatResponse(true, { blog }, "Blog saved successfully.", id ? 200 : 201);
 };
 
-// Export wrapped handler
-export const POST = withApiHandler(createOrUpdateBlog);
-export const PUT = withApiHandler(createOrUpdateBlog);
+export const POST = withApiHandler(createOrUpdateBlog, { requireAuth: true });
+export const PUT = withApiHandler(createOrUpdateBlog, { requireAuth: true });

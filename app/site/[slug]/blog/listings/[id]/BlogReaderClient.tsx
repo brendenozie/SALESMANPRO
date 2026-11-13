@@ -2,10 +2,10 @@
 
 import React, { useState, useEffect } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
-import { 
-  CalendarIcon, 
-  EyeIcon, 
-  HandThumbUpIcon, 
+import {
+  CalendarIcon,
+  EyeIcon,
+  HandThumbUpIcon,
   ChevronLeftIcon,
   LockClosedIcon,
   SparklesIcon,
@@ -17,8 +17,10 @@ import {
 import Link from "next/link";
 import { resolveBlogMedia } from "@/lib/media/content-media-resolver";
 import { useContentTelemetry } from "@/hooks/useContentTelemetry";
+import ArticleEngagementSection from "@/components/blog/ArticleEngagementSection";
 
 interface BlogReaderClientProps {
+  storeSlug?: string;
   blog: {
     id: string;
     title: string;
@@ -40,7 +42,7 @@ interface BlogReaderClientProps {
   };
 }
 
-export default function BlogReaderClient({ blog }: BlogReaderClientProps) {
+export default function BlogReaderClient({ blog, storeSlug = "" }: BlogReaderClientProps) {
   const media = resolveBlogMedia(blog);
   const isPremium = Boolean(blog.isPremium && (blog.price || 0) > 0);
 
@@ -175,7 +177,7 @@ export default function BlogReaderClient({ blog }: BlogReaderClientProps) {
           contentId: blog.id,
         }),
       });
-    } catch {}
+    } catch { }
   };
 
   return (
@@ -204,9 +206,8 @@ export default function BlogReaderClient({ blog }: BlogReaderClientProps) {
             )}
             <button
               onClick={handleBookmark}
-              className={`flex items-center gap-1 transition-colors ${
-                hasBookmarked ? "text-amber-400 font-bold" : "hover:text-white"
-              }`}
+              className={`flex items-center gap-1 transition-colors ${hasBookmarked ? "text-amber-400 font-bold" : "hover:text-white"
+                }`}
             >
               <BookmarkIcon className={`w-3.5 h-3.5 ${hasBookmarked ? "fill-amber-400" : ""}`} />
               {hasBookmarked ? "Saved" : "Save"}
@@ -381,17 +382,24 @@ export default function BlogReaderClient({ blog }: BlogReaderClientProps) {
         )}
 
         {/* Footer & Recommendations Signoff */}
-        <div className="mt-20 pt-8 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4">
+        {storeSlug && (
+          <ArticleEngagementSection
+            blogId={blog.id}
+            blogTitle={blog.title}
+            storeSlug={storeSlug}
+            initialLikes={blog.likes || 0}
+          />
+        )}
+        <div className="mt-12 pt-8 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-[10px] font-mono text-slate-600 uppercase tracking-widest">
             LOG END SECTION // SHUTTING DOWN VIEWPORT LINK
           </div>
           <button
             onClick={handleLike}
-            className={`h-9 px-4 border rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${
-              hasLiked
+            className={`h-9 px-4 border rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${hasLiked
                 ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
                 : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700"
-            }`}
+              }`}
           >
             <HandThumbUpIcon className="h-4 w-4" /> {likesCount} Recommendations
           </button>

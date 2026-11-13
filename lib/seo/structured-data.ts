@@ -355,6 +355,35 @@ export function buildVideoObjectSchema(
   };
 }
 
+export function buildArticleSchema(ctx: SEOContext, canonicalUrl: string): Record<string, any> {
+  const entity = (ctx.entity as any) || {};
+  const authorName = entity.author?.name || entity.authorName || ctx.tenant?.name || "Editorial Team";
+  const image = entity.coverImage || entity.thumbnailUrl || ctx.tenant?.logoUrl;
+
+  return {
+    "@context": "https://schema.org",
+    "@type": entity.articleType === "NEWS" ? "NewsArticle" : "BlogPosting",
+    headline: entity.title || "Article",
+    description: entity.excerpt || entity.description || undefined,
+    ...(image ? { image: [image] } : {}),
+    datePublished: entity.publishedAt ? new Date(entity.publishedAt).toISOString() : undefined,
+    dateModified: entity.updatedAt ? new Date(entity.updatedAt).toISOString() : undefined,
+    mainEntityOfPage: {
+      "@type": "WebPage",
+      "@id": canonicalUrl,
+    },
+    author: {
+      "@type": "Person",
+      name: authorName,
+    },
+    publisher: {
+      "@type": "Organization",
+      name: ctx.tenant?.name || "SalesmanPro",
+      ...(ctx.tenant?.logoUrl ? { logo: { "@type": "ImageObject", url: ctx.tenant.logoUrl } } : {}),
+    },
+  };
+}
+
 /**
  * Master dispatcher resolving all appropriate JSON-LD objects for a given context.
  */
@@ -394,6 +423,12 @@ export function generateStructuredData(ctx: SEOContext, canonicalUrl: string): R
       break;
 
     case "SELLER":
+      schemas.push(buildOrganizationSchema(ctx, canonicalUrl));
+      break;
+
+    case "BLOG":
+    case "ARTICLE":
+      schemas.push(buildArticleSchema(ctx, canonicalUrl));
       schemas.push(buildOrganizationSchema(ctx, canonicalUrl));
       break;
 
