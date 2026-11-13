@@ -15,9 +15,10 @@ export async function GET(req: NextRequest) {
     }
 
     const session = await getServerSession(authOptions);
-    const userId = session?.user?.id;
-    const userRole = session?.user?.role;
-    const userCompanyId = (session?.user as any)?.companyId;
+    const sessionUser = session?.user as any;
+    const userId = sessionUser?.id;
+    const userRole = sessionUser?.role;
+    const userCompanyId = sessionUser?.companyId;
 
     // 1. Resolve content details & price
     let isPremium = false;
@@ -25,11 +26,21 @@ export async function GET(req: NextRequest) {
     let currency = "KES";
     let companyId: string | null = null;
     let title = "";
+    let blogContent: string | null = null;
+    let blogBlocks: any = null;
 
     if (contentType === "BLOG" || contentType === "ARTICLE") {
       const blog = await prisma.blog.findUnique({
         where: { id: contentId },
-        select: { title: true, isPremium: true, price: true, currency: true, companyId: true },
+        select: {
+          title: true,
+          isPremium: true,
+          price: true,
+          currency: true,
+          companyId: true,
+          content: true,
+          blocks: true,
+        },
       });
       if (blog) {
         title = blog.title;
@@ -37,6 +48,8 @@ export async function GET(req: NextRequest) {
         price = blog.price || 0;
         currency = blog.currency || "KES";
         companyId = blog.companyId;
+        blogContent = blog.content ?? null;
+        blogBlocks = blog.blocks ?? null;
       }
     } else if (contentType === "VIDEO") {
       const video = await prisma.video.findUnique({
@@ -111,6 +124,8 @@ export async function GET(req: NextRequest) {
           currency,
           isAdminBypass: true,
           title,
+          content: blogContent,
+          blocks: blogBlocks,
         });
       }
     }
@@ -123,6 +138,8 @@ export async function GET(req: NextRequest) {
         price: 0,
         currency,
         title,
+        content: blogContent,
+        blocks: blogBlocks,
       });
     }
 
@@ -151,14 +168,16 @@ export async function GET(req: NextRequest) {
       },
     });
 
+    const granted = Boolean(accessRecord);
     return NextResponse.json({
-      hasAccess: Boolean(accessRecord),
+      hasAccess: granted,
       isPremium: true,
       price,
       currency,
       title,
       purchasedAt: accessRecord?.createdAt || null,
       accessId: accessRecord?.id || null,
+      ...(granted ? { content: blogContent, blocks: blogBlocks } : {}),
     });
   } catch (error: any) {
     console.error("[ContentAccess] Error verifying access:", error);

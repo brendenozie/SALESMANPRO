@@ -119,8 +119,12 @@ export default async function BlogDetailPage({ params }: PageProps) {
     entity: { ...blog, name: blog.title, image: blog.coverImage },
   });
 
+  const isPaidLocked = Boolean(blog.isPremium && (blog.price || 0) > 0);
   const serializedBlog = {
     ...blog,
+    // Never expose premium article body in SSR HTML/RSC payload before payment verification
+    content: isPaidLocked ? null : blog.content,
+    blocks: isPaidLocked ? null : blog.blocks,
     views: blog.views || 0,
     likes: blog.likes || 0,
     createdAt: blog.createdAt ? new Date(blog.createdAt).toISOString() : null,

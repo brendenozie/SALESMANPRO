@@ -49,6 +49,9 @@ export default function BlogReaderClient({ blog, storeSlug = "" }: BlogReaderCli
   // Paywall & Access State
   const [hasAccess, setHasAccess] = useState(!isPremium);
   const [checkingAccess, setCheckingAccess] = useState(isPremium);
+  const [unlockedContent, setUnlockedContent] = useState<string | null>(
+    isPremium ? null : blog.content || null
+  );
   const [phone, setPhone] = useState("");
   const [purchasing, setPurchasing] = useState(false);
   const [purchaseMessage, setPurchaseMessage] = useState<string | null>(null);
@@ -98,6 +101,7 @@ export default function BlogReaderClient({ blog, storeSlug = "" }: BlogReaderCli
         const res = await fetch(`/api/content/access?contentType=BLOG&contentId=${blog.id}`);
         const data = await res.json();
         if (data.hasAccess) {
+          if (data.content) setUnlockedContent(data.content);
           setHasAccess(true);
         } else {
           setHasAccess(false);
@@ -135,13 +139,35 @@ export default function BlogReaderClient({ blog, storeSlug = "" }: BlogReaderCli
       });
 
       const data = await res.json();
-      if (data.success && data.hasAccess) {
+      if (!res.ok) {
+        throw new Error(data.error || "Failed to initiate payment");
+      }
+
+      if (data.hasAccess) {
+        const accessRes = await fetch(`/api/content/access?contentType=BLOG&contentId=${blog.id}`);
+        const accessData = await accessRes.json();
+        if (accessData.content) setUnlockedContent(accessData.content);
         setHasAccess(true);
         recordBlogPurchase(blog.price || 0);
         setPurchaseMessage("Access granted! Enjoy the full article.");
-      } else {
-        throw new Error(data.error || "Payment prompt sent. Please authorize on your phone.");
+        return;
       }
+
+      // Async M-Pesa STK Push: poll /api/content/access until callback confirms payment
+      setPurchaseMessage("M-Pesa prompt sent to your phone. Waiting for confirmation...");
+      for (let attempt = 0; attempt < 20; attempt++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const accessRes = await fetch(`/api/content/access?contentType=BLOG&contentId=${blog.id}`);
+        const accessData = await accessRes.json();
+        if (accessData.hasAccess) {
+          if (accessData.content) setUnlockedContent(accessData.content);
+          setHasAccess(true);
+          recordBlogPurchase(blog.price || 0);
+          setPurchaseMessage("Payment confirmed! Enjoy the full article.");
+          return;
+        }
+      }
+      setPurchaseMessage("Payment prompt sent. If you already paid, refresh in a few seconds.");
     } catch (err: any) {
       setPurchaseMessage(err.message || "Failed to initiate payment");
     } finally {
@@ -309,6 +335,7 @@ export default function BlogReaderClient({ blog, storeSlug = "" }: BlogReaderCli
               prose-ul:list-disc prose-ol:list-decimal prose-li:text-sm prose-li:text-slate-300"
             dangerouslySetInnerHTML={{
               __html:
+                unlockedContent ||
                 blog.content ||
                 `<p className="text-xs font-mono text-slate-600">No content records compiled for this article.</p>`,
             }}
