@@ -41,6 +41,8 @@ export type OfflinePrismaClient = PrismaClient & {
   ticketMessage: any;
   serviceBooking: any;
   serviceJobCard: any;
+  serviceJobCardLineItem: any;
+  posMpesaTransaction: any;
   staffSchedule: any;
 };
 

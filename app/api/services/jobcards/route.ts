@@ -343,7 +343,7 @@ export const PATCH = withApiHandler(
         await executeStockMutation({
           companyId,
           productId: lineItem.productId,
-          movementType: "ADJUSTMENT",
+          movementType: "RESTOCK",
           quantityDelta: Math.abs(Number(lineItem.quantity || 1)),
           referenceId: existing.id,
           referenceType: "SERVICE_JOB_CARD_REVERSAL",
@@ -407,7 +407,7 @@ export const PATCH = withApiHandler(
             status: "SENT",
             notes: body.notes || existing.diagnosticFindings || undefined,
             items: { create: itemsToQuote },
-          },
+          } as any,
           include: { items: true },
         }),
         prisma.serviceJobCard.update({

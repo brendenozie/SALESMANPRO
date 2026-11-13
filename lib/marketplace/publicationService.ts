@@ -380,7 +380,7 @@ export async function syncApprovedSharedFields(
   for (const listing of attachedListings) {
     await prisma.marketplaceListings.update({
       where: { id: listing.id },
-      data: sanitizedUpdate,
+      data: sanitizedUpdate as any,
     });
   }
 
