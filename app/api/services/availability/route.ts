@@ -16,6 +16,7 @@ export const GET = withApiHandler(
     const date = searchParams.get("date") || new Date().toISOString().split("T")[0];
     const serviceId = searchParams.get("serviceId") || undefined;
     const staffId = searchParams.get("staffId") || undefined;
+    const resourceId = searchParams.get("resourceId") || undefined;
     const duration = Number(searchParams.get("duration") || 30);
     const buffer = Number(searchParams.get("buffer") || 0);
 
@@ -30,6 +31,7 @@ export const GET = withApiHandler(
       companyId,
       serviceId,
       staffId,
+      resourceId,
       date,
       durationMinutes: duration,
       bufferTimeMinutes: buffer,

@@ -28,6 +28,7 @@ export interface AvailabilityRequest {
   companyId: string;
   serviceId?: string;           // Optional marketplaceListingId
   staffId?: string;             // Optional specific staff requested
+  resourceId?: string;          // Optional physical resource (chair, bay, room)
   date: string;                 // "YYYY-MM-DD"
   durationMinutes?: number;     // e.g. 45
   bufferTimeMinutes?: number;   // e.g. 15
@@ -108,6 +109,7 @@ export async function calculateServiceAvailability({
   companyId,
   serviceId,
   staffId,
+  resourceId,
   date,
   durationMinutes = 30,
   bufferTimeMinutes = 0,
@@ -284,6 +286,24 @@ export async function calculateServiceAvailability({
 
     if (isToday && currentMin < nowMinutesLocal + minNoticeMinutes) {
       continue;
+    }
+
+    if (resourceId) {
+      const resourceBusy = existingBookings.some((b: any) => {
+        if (b.resourceId !== resourceId) return false;
+        const bStart = timeStringToMinutes(b.startTime);
+        const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
+        return currentMin < bEnd && slotBlockedUntilMin > bStart;
+      });
+      if (resourceBusy) {
+        generatedSlots.push({
+          startTime: slotStartStr,
+          endTime: slotEndStr,
+          available: false,
+          remainingCapacity: 0,
+        });
+        continue;
+      }
     }
 
     let isSlotAvailable = false;

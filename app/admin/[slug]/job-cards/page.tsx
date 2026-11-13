@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback } from "react";
 import { useParams } from "next/navigation";
+import { getVerticalProfile } from "@/lib/services/verticalProfiles";
 import {
   WrenchScrewdriverIcon,
   PlusIcon,
@@ -368,7 +369,7 @@ export default function AdminJobCardsPage() {
                   onChange={(e) => handleStageChange(jc.id, e.target.value)}
                   className="flex-1 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
                 >
-                  {STAGES.map((s) => (
+                  {Array.from(new Set([jc.stage, ...getVerticalProfile(jc.vertical).allowedJobStages].filter(Boolean))).map((s) => (
                     <option key={s} value={s}>
                       {s.replace(/_/g, " ")}
                     </option>

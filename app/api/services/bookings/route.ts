@@ -104,6 +104,8 @@ export const POST = withApiHandler(
       notes,
       customerInstructions,
       idempotencyKey,
+      resourceId,
+      items,
     } = body;
 
     if (!companyId || !/^[0-9a-fA-F]{24}$/.test(companyId)) {
@@ -133,6 +135,8 @@ export const POST = withApiHandler(
         customerPhone,
         customerEmail,
         assignedStaffId,
+        resourceId,
+        items,
         vertical,
         pricingModel,
         bookingDate,

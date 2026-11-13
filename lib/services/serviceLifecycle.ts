@@ -125,6 +125,15 @@ export interface CreateBookingInput {
   initialStatus?: string;
   actorId?: string;
   actorRole?: string;
+  resourceId?: string | null;
+  items?: Array<{
+    marketplaceListingId?: string | null;
+    addonId?: string | null;
+    title: string;
+    quantity?: number;
+    unitPrice: number;
+    durationMinutes: number;
+  }>;
 }
 
 function generateBookingReference(): string {
@@ -325,6 +334,19 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
         },
       ];
 
+      const bookingItemsInput = Array.isArray(input.items) ? input.items : [];
+      const itemsDurationSum = bookingItemsInput.reduce(
+        (sum, it) => sum + Math.max(0, Number(it.durationMinutes || 0)) * Math.max(1, Number(it.quantity || 1)),
+        0
+      );
+      const itemsPriceSum = bookingItemsInput.reduce(
+        (sum, it) => sum + Number(it.unitPrice || 0) * Math.max(1, Number(it.quantity || 1)),
+        0
+      );
+      const effectiveDurationMin = itemsDurationSum > 0 ? itemsDurationSum : Number(durationMinutes);
+      const effectiveTotal = itemsPriceSum > 0 ? itemsPriceSum : finalTotal;
+      const effectiveEndTime = endTime || minutesToTimeString(timeStringToMinutes(startTime) + effectiveDurationMin);
+
       return await tx.serviceBooking.create({
         data: {
           companyId,
@@ -332,6 +354,7 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
           orderId: orderId || null,
           consumerId: consumerId || null,
           assignedStaffId: assignedStaffId || null,
+          resourceId: input.resourceId || null,
           customerName,
           customerPhone,
           customerEmail: customerEmail || null,
@@ -339,16 +362,16 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
           pricingModel: pricingModel as any,
           bookingDate: dayStart,
           startTime,
-          endTime: computedEndTime,
-          durationMinutes: Number(durationMinutes),
+          endTime: effectiveEndTime,
+          durationMinutes: effectiveDurationMin,
           bufferTimeMinutes: Number(bufferTimeMinutes),
           basePrice: resolvedPrice,
           depositRequired: Boolean(depositRequired),
           depositAmount: Number(depositAmount),
           depositPaid: Boolean(depositPaid),
-          totalAmount: finalTotal,
+          totalAmount: effectiveTotal,
           paymentStatus:
-            depositPaid && Number(depositAmount) >= finalTotal && finalTotal > 0
+            depositPaid && Number(depositAmount) >= effectiveTotal && effectiveTotal > 0
               ? "COMPLETED"
               : "PENDING",
           status: targetStatus as any,
@@ -363,7 +386,26 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
           idempotencyKey: idempotencyKey || null,
           conversationId: conversationId || null,
           auditHistory: initialAudit,
-        },
+          ...(bookingItemsInput.length > 0
+            ? {
+                items: {
+                  create: bookingItemsInput.map((it) => {
+                    const qty = Math.max(1, Number(it.quantity || 1));
+                    const unit = Number(it.unitPrice || 0);
+                    return {
+                      marketplaceListingId: it.marketplaceListingId || null,
+                      addonId: it.addonId || null,
+                      title: it.title,
+                      quantity: qty,
+                      unitPrice: unit,
+                      durationMinutes: Number(it.durationMinutes || 30),
+                      totalPrice: Math.round((qty * unit + Number.EPSILON) * 100) / 100,
+                    };
+                  }),
+                },
+              }
+            : {}),
+        } as any,
         include: {
           marketplaceListing: {
             select: { id: true, name: true, finalPrice: true, images: true },

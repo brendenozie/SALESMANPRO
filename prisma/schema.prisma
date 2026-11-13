@@ -645,6 +645,8 @@ model Company {
   serviceBookings        ServiceBooking[]
   serviceJobCards        ServiceJobCard[]
   staffSchedules         StaffSchedule[]
+  serviceAddons          ServiceAddon[]
+  serviceResources       ServiceResource[]
   serviceBookingPolicies Json? // Configurable booking rules per company
   websiteRevisions       WebsiteRevision[]
   websitePages           WebsitePage[]
@@ -4121,6 +4123,8 @@ model marketplaceListings {
   // Multi-Vertical Service Business Suite & Ghuba Interoperability Relations
   serviceBookings ServiceBooking[]
   serviceJobCards ServiceJobCard[]
+  serviceAddons   ServiceAddon[]
+  bookingItems    ServiceBookingItem[]
 
   // Indexes for performance
   @@index([name])
@@ -14846,7 +14850,10 @@ model ServiceBooking {
   conversationId       String?                 @db.ObjectId
   auditHistory         Json?                   // Array of { actorId, actorRole, fromStatus, toStatus, reason, timestamp }
 
-  // Related Operational Job Card & Quotations
+  // Related Operational Job Card, Resource, Items & Quotations
+  resourceId           String?                 @db.ObjectId
+  resource             ServiceResource?        @relation(fields: [resourceId], references: [id], onDelete: SetNull)
+  items                ServiceBookingItem[]
   jobCards             ServiceJobCard[]
   quotations           Quotation[]
 
@@ -14858,6 +14865,7 @@ model ServiceBooking {
   @@index([status, bookingDate])
   @@index([companyId, vertical])
   @@index([assignedStaffId, bookingDate])
+  @@index([resourceId, bookingDate])
   @@index([marketplaceListingId])
   @@index([customerPhone])
   @@index([orderId])
@@ -14913,9 +14921,10 @@ model ServiceJobCard {
   estimatedLaborCost   Float?                  @default(0.0)
   estimatedPartsCost   Float?                  @default(0.0)
   finalAmount          Float?                  @default(0.0)
-  isApprovedByCustomer Boolean                 @default(true)
+  isApprovedByCustomer Boolean                    @default(true)
   auditHistory         Json?
   quotations           Quotation[]
+  lineItems            ServiceJobCardLineItem[]
 
   createdAt            DateTime                @default(now())
   updatedAt            DateTime                @updatedAt
@@ -14926,6 +14935,73 @@ model ServiceJobCard {
   @@index([companyId, vertical])
   @@index([bookingId])
   @@index([assignedStaffId])
+}
+
+model ServiceAddon {
+  id                   String               @id @default(auto()) @map("_id") @db.ObjectId
+  companyId            String               @db.ObjectId
+  company              Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  marketplaceListingId String?              @db.ObjectId
+  marketplaceListing   marketplaceListings? @relation(fields: [marketplaceListingId], references: [id], onDelete: SetNull)
+  name                 String
+  description          String?
+  price                Float                @default(0.0)
+  durationMinutes      Int                  @default(15)
+  isActive             Boolean              @default(true)
+  bookingItems         ServiceBookingItem[]
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@index([companyId, isActive])
+  @@index([marketplaceListingId])
+}
+
+model ServiceResource {
+  id           String           @id @default(auto()) @map("_id") @db.ObjectId
+  companyId    String           @db.ObjectId
+  company      Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name         String
+  resourceType String           @default("STATION") // CHAIR, ROOM, BAY, EQUIPMENT, STATION
+  capacity     Int              @default(1)
+  isActive     Boolean          @default(true)
+  bookings     ServiceBooking[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([companyId, isActive])
+}
+
+model ServiceBookingItem {
+  id                   String               @id @default(auto()) @map("_id") @db.ObjectId
+  bookingId            String               @db.ObjectId
+  booking              ServiceBooking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  marketplaceListingId String?              @db.ObjectId
+  marketplaceListing   marketplaceListings? @relation(fields: [marketplaceListingId], references: [id], onDelete: SetNull)
+  addonId              String?              @db.ObjectId
+  addon                ServiceAddon?        @relation(fields: [addonId], references: [id], onDelete: SetNull)
+  title                String
+  quantity             Int                  @default(1)
+  unitPrice            Float                @default(0.0)
+  durationMinutes      Int                  @default(30)
+  totalPrice           Float                @default(0.0)
+  createdAt            DateTime             @default(now())
+
+  @@index([bookingId])
+}
+
+model ServiceJobCardLineItem {
+  id          String         @id @default(auto()) @map("_id") @db.ObjectId
+  jobCardId   String         @db.ObjectId
+  jobCard     ServiceJobCard @relation(fields: [jobCardId], references: [id], onDelete: Cascade)
+  itemType    String         @default("PART") // PART, LABOR, FEE
+  productId   String?        @db.ObjectId
+  description String
+  quantity    Float          @default(1)
+  unitCost    Float          @default(0.0)
+  totalCost   Float          @default(0.0)
+  createdAt   DateTime       @default(now())
+
+  @@index([jobCardId])
 }
 
 
