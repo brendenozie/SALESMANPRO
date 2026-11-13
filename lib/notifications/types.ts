@@ -66,7 +66,12 @@ export type NotificationEventType =
   | "STORE_SETTLEMENT_PAID"
   | "ORDER_ADMIN_MESSAGE"
   | "ORDER_STORE_REPLY"
-  | "MARKETPLACE_SOURCING_REQUIRED";
+  | "MARKETPLACE_SOURCING_REQUIRED"
+  // Blog & Editorial Publishing
+  | "BLOG_COMMENT_CREATED"
+  | "BLOG_COMMENT_REPLY"
+  | "BLOG_PUBLISHED"
+  | "BLOG_REVIEW_REQUESTED";
 
 export type NotificationSeverity = "INFO" | "WARNING" | "CRITICAL";
 
@@ -102,7 +107,7 @@ export interface NotificationEventContract {
   title: string;
   message: string;
   actionUrl?: string;
-  resourceType?: "order" | "mascot_task" | "inventory" | "alert" | "user" | "payment" | "staff" | "delivery" | "chat" | "message" | "customer";
+  resourceType?: "order" | "mascot_task" | "inventory" | "alert" | "user" | "payment" | "staff" | "delivery" | "chat" | "message" | "customer" | "blog" | "comment";
   resourceId?: string;
   actorId?: string;
   actorRole?: string;

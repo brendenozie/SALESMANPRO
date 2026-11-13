@@ -13,6 +13,7 @@
 
 import prisma from "@/server/db/prismadb";
 import { BlogStatus } from "@prisma/client";
+import { NotificationService } from "@/lib/notifications/notificationService";
 import { EditorialAction, hasEditorialPermission } from "./permissions";
 
 export const VALID_TRANSITIONS: Record<BlogStatus, BlogStatus[]> = {
@@ -178,6 +179,51 @@ export async function transitionBlogStatus(params: TransitionParams) {
     return saved;
   });
 
+  // Emit unified notifications for editorial reviews and publications
+  void (async () => {
+    try {
+      if (targetStatus === "SUBMITTED" || targetStatus === "REVISION_REQUESTED") {
+        await NotificationService.publishEvent({
+          eventType: "BLOG_REVIEW_REQUESTED",
+          severity: "INFO",
+          scope: "STORE",
+          companyId,
+          title:
+            targetStatus === "SUBMITTED"
+              ? `Article submitted for review: "${updated.title}"`
+              : `Revision requested: "${updated.title}"`,
+          message: note || `Status moved to ${targetStatus}.`,
+          resourceType: "blog",
+          resourceId: updated.id,
+          actorId: actorId || undefined,
+          recipientPolicy:
+            targetStatus === "REVISION_REQUESTED" && updated.authorId
+              ? { type: "SPECIFIC_USERS", userIds: [updated.authorId] }
+              : { type: "COMPANY_ADMINS", ...(actorId ? { excludeUserIds: [actorId] } : {}) },
+          channels: ["IN_APP", "EMAIL"],
+          idempotencyKey: `blog-review:${updated.id}:v${updated.version}`,
+        });
+      } else if (targetStatus === "PUBLISHED") {
+        await NotificationService.publishEvent({
+          eventType: "BLOG_PUBLISHED",
+          severity: "INFO",
+          scope: "STORE",
+          companyId,
+          title: `Article published: "${updated.title}"`,
+          message: `${actorName || "Editorial team"} published "${updated.title}".`,
+          resourceType: "blog",
+          resourceId: updated.id,
+          actorId: actorId || undefined,
+          recipientPolicy: { type: "COMPANY_ADMINS" },
+          channels: ["IN_APP"],
+          idempotencyKey: `blog-published:${updated.id}:v${updated.version}`,
+        });
+      }
+    } catch (notifyErr) {
+      console.warn("[BLOG_LIFECYCLE_NOTIFY_WARN]", notifyErr);
+    }
+  })();
+
   return { blog: updated, transitioned: true, idempotent: false };
 }
 
@@ -224,6 +270,19 @@ export async function executeScheduledPublications(companyId?: string) {
             toStatus: "PUBLISHED",
             details: { automated: true, scheduledAt: blog.scheduledAt },
           },
+        });
+        await NotificationService.publishEvent({
+          eventType: "BLOG_PUBLISHED",
+          severity: "INFO",
+          scope: "STORE",
+          companyId: blog.companyId,
+          title: `Scheduled article published: "${blog.title}"`,
+          message: `"${blog.title}" was automatically published on schedule.`,
+          resourceType: "blog",
+          resourceId: blog.id,
+          recipientPolicy: { type: "COMPANY_ADMINS" },
+          channels: ["IN_APP", "EMAIL"],
+          idempotencyKey: `blog-scheduled-pub:${blog.id}`,
         });
       }
     } catch (err: any) {

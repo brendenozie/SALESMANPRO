@@ -8,6 +8,8 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { NotificationService } from "@/lib/notifications/notificationService";
+import { EmailService } from "@/lib/email/emailService";
 
 const commentRateLimit = new Map<string, { count: number; resetAt: number }>();
 
@@ -94,7 +96,7 @@ export async function POST(
 
     const blog = await prisma.blog.findFirst({
       where: { id, companyId: company.id, status: "PUBLISHED", isDeleted: false },
-      select: { id: true, companyId: true },
+      select: { id: true, companyId: true, title: true, slug: true, authorId: true },
     });
     if (!blog) return NextResponse.json({ error: "Article not found" }, { status: 404 });
 
@@ -122,6 +124,71 @@ export async function POST(
         status: "APPROVED",
       },
     });
+
+    // Fire-and-forget unified notifications for moderators/authors and parent comment replies
+    void (async () => {
+      try {
+        await NotificationService.publishEvent({
+          eventType: "BLOG_COMMENT_CREATED",
+          severity: "INFO",
+          scope: "STORE",
+          companyId: company.id,
+          title: `New comment on "${blog.title}"`,
+          message: `${authorName}: ${cleanContent.slice(0, 140)}`,
+          actionUrl: `/admin/${slug}/blogs?tab=comments`,
+          resourceType: "comment",
+          resourceId: comment.id,
+          actorId: user?.id,
+          recipientPolicy: {
+            type: "COMPANY_ADMINS",
+            ...(user?.id ? { excludeUserIds: [user.id] } : {}),
+          },
+          channels: ["IN_APP"],
+          idempotencyKey: `blog-comment:${comment.id}`,
+        });
+
+        if (body.parentId) {
+          const parent = await prisma.comment.findUnique({
+            where: { id: String(body.parentId) },
+            select: { userId: true, authorEmail: true, authorName: true },
+          });
+          if (parent?.userId && parent.userId !== user?.id) {
+            await NotificationService.publishEvent({
+              eventType: "BLOG_COMMENT_REPLY",
+              severity: "INFO",
+              scope: "STORE",
+              companyId: company.id,
+              title: `New reply on "${blog.title}"`,
+              message: `${authorName} replied: ${cleanContent.slice(0, 140)}`,
+              actionUrl: `/site/${slug}/blog/listings/${blog.slug || blog.id}`,
+              resourceType: "comment",
+              resourceId: comment.id,
+              actorId: user?.id,
+              recipientPolicy: {
+                type: "SPECIFIC_USERS",
+                userIds: [parent.userId],
+              },
+              channels: ["IN_APP", "EMAIL"],
+              idempotencyKey: `blog-reply:${comment.id}`,
+            });
+          } else if (parent?.authorEmail && parent.authorEmail !== authorEmail) {
+            await EmailService.sendEmail({
+              tenantType: "STORE",
+              companyId: company.id,
+              template: "CUSTOM_NEWSLETTER" as any,
+              recipient: parent.authorEmail,
+              data: {
+                subject: `New reply to your comment on "${blog.title}"`,
+                htmlContent: `<p>Hi ${parent.authorName || "Reader"},</p><p><strong>${authorName}</strong> replied to your comment on <em>${blog.title}</em>:</p><blockquote>${cleanContent}</blockquote>`,
+              },
+              idempotencyKey: `blog-reply-email:${comment.id}`,
+            });
+          }
+        }
+      } catch (notifyErr) {
+        console.warn("[BLOG_COMMENT_NOTIFY_WARN]", notifyErr);
+      }
+    })();
 
     return NextResponse.json(
       {
