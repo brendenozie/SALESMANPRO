@@ -3,6 +3,10 @@
     {
       "path": "/api/admin/db/backups/cron",
       "schedule": "0 */6 * * *"
+    },
+    {
+      "path": "/api/cron/blogs/publish",
+      "schedule": "*/5 * * * *"
     }
   ]
 }

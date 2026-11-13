@@ -1,10 +1,8 @@
 import React from "react";
 import BlogsClient from "./BlogsClient";
-import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+import prisma from "@/server/db/prismadb";
 
 export type BlogItem = {
   id: string;
@@ -18,10 +16,17 @@ export type BlogItem = {
   subCategory: string | null;
   tags: string[];
   author: { name: string; profileImage?: string } | null;
-  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  status: string;
+  articleType?: string | null;
+  scheduledAt?: string | null;
   publishedAt: string | null;
   views: number;
   likes: number;
+  wordCount?: number | null;
+  readingTimeMinutes?: number | null;
+  isPremium?: boolean | null;
+  currency?: string | null;
+  price?: number | null;
   createdAt: string;
   updatedAt: string;
   seo?: {
@@ -32,14 +37,6 @@ export type BlogItem = {
   };
 };
 
-type Category = {
-  id: string;
-  name: string;
-  image: string;
-  tags: string[];
-  status: string;
-};
-
 interface PageProps {
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
@@ -48,83 +45,93 @@ interface PageProps {
 export default async function BlogsPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const resolvedSearchParams = await searchParams;
-  const cookieHeader = (await cookies()).toString();
-  
-  // Extract page from URL or default to 1
-  const page = typeof resolvedSearchParams.page === "string" ? parseInt(resolvedSearchParams.page, 10) : 1;
-  const limit = 10;
+  const page =
+    typeof resolvedSearchParams.page === "string"
+      ? Math.max(1, parseInt(resolvedSearchParams.page, 10) || 1)
+      : 1;
+  const limit = 12;
 
-  let blogsData: BlogItem[] = [];
-  let categoriesData: any[] = [];
-  let totalItems = 0;
-  let totalPages = 0;
-    
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const session = await getAuthSession();
+  const identifier = slug || (session?.user as any)?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  try {
-    const res = await fetch(
-      `${apiBaseUrl}/admin/get-all-blogs?companyId=${encodeURIComponent(companyId)}&limit=${limit}&page=${page}`,
-      { next: { revalidate: 60 }, headers: { cookie: cookieHeader } }
-    );
-
-    if (res.ok) {
-      const json = await res.json() as {
-        data: {
-          meta: {
-            totalItems: number;
-            totalPages: number;
-            currentPage: number;
-            perPage: number;
-          };
-          results: BlogItem[];
-        }
-      };
-
-      blogsData = json.data.results;
-      totalItems = json.data.meta.totalItems;
-      totalPages = json.data.meta.totalPages;
-    } else {
-      console.error(
-        "[BlogsPage] Failed to fetch blogs:",
-        res.status,
-        res.statusText
-      );
-    }
-
-    // Fetch all categories for this company
-    const categoriesRes = await fetch(
-      `${apiBaseUrl}/admin/get-store-categories?companyId=${encodeURIComponent(companyId)}`,
-      { next: { revalidate: 60 }, headers: { cookie: cookieHeader } }
-    );
-    if (categoriesRes.ok) {
-      const categoriesJson = (await categoriesRes.json()) as {
-        data: {
-          results: any[];
-        };
-      };
-      categoriesData = categoriesJson.data.results;
-    }
-
-  } catch (err: any) {
-    console.error("[BlogsPage] Error fetching blogs:", err.message);
+  if (!company) {
+    return <div className="p-8 text-center text-gray-500">Company not found</div>;
   }
+
+  const companyId = company.id;
+
+  const [rawBlogs, totalItems, rawCategories] = await Promise.all([
+    prisma.blog.findMany({
+      where: { companyId, isDeleted: false },
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: {
+        seo: true,
+        author: { select: { name: true, image: true } },
+      },
+    }),
+    prisma.blog.count({ where: { companyId, isDeleted: false } }),
+    prisma.storeCategory.findMany({
+      where: { companyId },
+      include: { category: { select: { name: true, image: true, tags: true, status: true } } },
+    }),
+  ]);
+
+  const categoriesData = rawCategories.map((sc) => ({
+    id: sc.id,
+    name: sc.displayName || sc.category?.name || "General",
+    image: sc.image || sc.category?.image || "",
+    tags: sc.category?.tags || [],
+    status: sc.category?.status || "ACTIVE",
+  }));
+
+  const blogsData: BlogItem[] = rawBlogs.map((b: any) => ({
+    id: b.id,
+    companyId: b.companyId,
+    title: b.title,
+    slug: b.slug,
+    excerpt: b.excerpt ?? null,
+    coverImage: b.coverImage ?? null,
+    categories: b.categories ?? [],
+    category: b.category ?? null,
+    subCategory: b.subCategory ?? null,
+    tags: b.tags ?? [],
+    author: b.author
+      ? { name: b.author.name || b.authorName || "Staff", profileImage: b.author.image || undefined }
+      : b.authorName
+      ? { name: b.authorName }
+      : null,
+    status: b.status,
+    articleType: b.articleType ?? "STANDARD",
+    scheduledAt: b.scheduledAt ? b.scheduledAt.toISOString() : null,
+    publishedAt: b.publishedAt ? b.publishedAt.toISOString() : null,
+    views: b.views ?? 0,
+    likes: b.likes ?? 0,
+    wordCount: b.wordCount ?? 0,
+    readingTimeMinutes: b.readingTimeMinutes ?? 1,
+    isPremium: b.isPremium ?? false,
+    currency: b.currency ?? "KES",
+    price: b.price ?? 0,
+    createdAt: b.createdAt.toISOString(),
+    updatedAt: (b.updatedAt || b.createdAt).toISOString(),
+    seo: b.seo
+      ? {
+          id: b.seo.id,
+          title: b.seo.title ?? undefined,
+          description: b.seo.description ?? undefined,
+          keywords: b.seo.keywords ?? [],
+        }
+      : undefined,
+  }));
+
+  const totalPages = Math.max(1, Math.ceil(totalItems / limit));
 
   return (
     <BlogsClient
       companyId={companyId}
+      companySlug={company.slug || slug}
       categoriesData={categoriesData}
       blogs={blogsData}
       totalItems={totalItems}
