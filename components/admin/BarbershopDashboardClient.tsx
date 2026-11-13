@@ -46,6 +46,7 @@ export interface BarbershopDashboardProps {
 
 export default function BarbershopDashboardClient({
   slug,
+  companyId,
   companyName,
   metrics = {
     todayAppointments: 0,

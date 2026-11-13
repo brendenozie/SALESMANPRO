@@ -134,7 +134,8 @@ export const POST = withApiHandler(
     );
     void NotificationService.publishEvent({
       companyId,
-      eventType: "SERVICE_BOOKING_CREATED",
+      eventType: "ORDER_CREATED",
+      severity: "INFO",
       scope: "STORE",
       title: `Walk-In Ticket ${ticketNumber}`,
       message: `${customerName} joined the queue for ${serviceName || "Walk-In Service"} (#${queuePosition}).`,
@@ -184,7 +185,8 @@ export const PATCH = withApiHandler(
       );
       void NotificationService.publishEvent({
         companyId,
-        eventType: "SERVICE_BOOKING_CREATED",
+        eventType: "ORDER_UPDATED",
+        severity: "INFO",
         scope: "STORE",
         title: `Ticket ${existing.ticketNumber} Called`,
         message: `${existing.customerName} has been called for ${existing.serviceName}.`,
