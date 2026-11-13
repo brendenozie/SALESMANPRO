@@ -7,6 +7,7 @@ import AdminAppointmentsClient, {
 import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -48,20 +49,53 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
   let totalItems = 0;
 
   try {
-    const orderRes = await fetch(
-      `${apiBaseUrl}/admin/orders?companyId=${encodeURIComponent(companyId)}&page=${page}&limit=${limit}`,
-      {
-        next: { revalidate: 10 },
-        headers: { cookie: cookieHeader },
-      }
-    );
+    const [bookings, orderRes] = await Promise.all([
+      prisma.serviceBooking.findMany({
+        where: { companyId },
+        orderBy: { bookingDate: "desc" },
+        take: parseInt(limit, 10),
+        include: {
+          marketplaceListing: { select: { title: true } },
+        },
+      }).catch(() => []),
+      fetch(
+        `${apiBaseUrl}/admin/orders?companyId=${encodeURIComponent(companyId)}&page=${page}&limit=${limit}`,
+        {
+          next: { revalidate: 10 },
+          headers: { cookie: cookieHeader },
+        }
+      ),
+    ]);
+
+    fetchedAppointments = bookings.map((b) => {
+      const normalizedStatus: AppointmentItem["status"] =
+        b.status === "COMPLETED"
+          ? "Completed"
+          : ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(b.status)
+          ? "Cancelled"
+          : "Scheduled";
+      return {
+        id: b.id,
+        type: "Appointment",
+        service: b.marketplaceListing?.title || b.notes || b.vertical || "Service Booking",
+        date: b.bookingDate.toISOString().split("T")[0],
+        timeSlot: `${b.startTime}${b.endTime ? ` - ${b.endTime}` : ""}`,
+        client: {
+          name: b.customerName,
+          email: b.customerEmail || "",
+          phone: b.customerPhone,
+        },
+        status: normalizedStatus,
+        notes: b.bookingReference ? `Ref: ${b.bookingReference}${b.notes ? ` • ${b.notes}` : ""}` : b.notes || undefined,
+      };
+    });
 
     if (orderRes.ok) {
       const json = await orderRes.json();
       
       if (json?.data) {
         totalPages = json.data.meta?.totalPages || json.meta?.totalPages || 1;
-        totalItems = json.data.meta?.totalItems || json.meta?.totalItems || 0;
+        totalItems = (json.data.meta?.totalItems || json.meta?.totalItems || 0) + fetchedAppointments.length;
         const ordersArray = json.data.orders || json.data.results || [];
         
         fetchedOrderItems = ordersArray.map((item: any) => ({

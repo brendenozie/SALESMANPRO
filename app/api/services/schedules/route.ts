@@ -1,0 +1,126 @@
+/**
+ * app/api/services/schedules/route.ts
+ *
+ * Tenant-Scoped Staff Shift & Working Hours Management API.
+ * Allows Admins & Staff to configure weekly shifts, breaks, and non-working days
+ * consumed by the dynamic availabilityEngine.
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+
+export const GET = withApiHandler(
+  async (req: NextRequest, context) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const staffId = searchParams.get("staffId");
+
+    const [staff, schedules] = await Promise.all([
+      prisma.staffProfile.findMany({
+        where: {
+          companyId,
+          employmentStatus: "ACTIVE",
+          ...(staffId && /^[0-9a-fA-F]{24}$/.test(staffId) ? { id: staffId } : {}),
+        },
+        select: {
+          id: true,
+          jobTitle: true,
+          department: true,
+          user: { select: { name: true, email: true } },
+        },
+      }),
+      prisma.staffSchedule.findMany({
+        where: {
+          companyId,
+          ...(staffId && /^[0-9a-fA-F]{24}$/.test(staffId) ? { staffId } : {}),
+        },
+        orderBy: { dayOfWeek: "asc" },
+      }),
+    ]);
+
+    const schedulesByStaff = new Map<string, any[]>();
+    for (const sched of schedules) {
+      const list = schedulesByStaff.get(sched.staffId) || [];
+      list.push(sched);
+      schedulesByStaff.set(sched.staffId, list);
+    }
+
+    const enrichedStaff = staff.map((s) => ({
+      ...s,
+      workSchedules: schedulesByStaff.get(s.id) || [],
+    }));
+
+    return NextResponse.json({ success: true, data: enrichedStaff }, { status: 200 });
+  },
+  {
+    requireAuth: true,
+    requireTenant: true,
+    requireRateLimit: true,
+  }
+);
+
+export const POST = withApiHandler(
+  async (req: NextRequest, context) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const { staffId, schedules } = body;
+
+    if (!staffId || !/^[0-9a-fA-F]{24}$/.test(staffId) || !Array.isArray(schedules)) {
+      return NextResponse.json(
+        { success: false, error: "Valid staffId and schedules array are required" },
+        { status: 400 }
+      );
+    }
+
+    const staff = await prisma.staffProfile.findFirst({
+      where: { id: staffId, companyId },
+      select: { id: true },
+    });
+    if (!staff) {
+      return NextResponse.json({ success: false, error: "Staff profile not found in this tenant" }, { status: 404 });
+    }
+
+    await prisma.$transaction(async (tx: any) => {
+      await tx.staffSchedule.deleteMany({
+        where: { companyId, staffId },
+      });
+
+      if (schedules.length > 0) {
+        await tx.staffSchedule.createMany({
+          data: schedules.map((s: any) => ({
+            companyId,
+            staffId,
+            dayOfWeek: Number(s.dayOfWeek),
+            startTime: String(s.startTime || "09:00"),
+            endTime: String(s.endTime || "17:00"),
+            isWorking: s.isWorking !== false,
+            breakStart: s.breakStart || null,
+            breakEnd: s.breakEnd || null,
+          })),
+        });
+      }
+    });
+
+    const updated = await prisma.staffSchedule.findMany({
+      where: { companyId, staffId },
+      orderBy: { dayOfWeek: "asc" },
+    });
+
+    return NextResponse.json({ success: true, data: updated }, { status: 200 });
+  },
+  {
+    requireAuth: true,
+    requireTenant: true,
+    requireRateLimit: true,
+  }
+);
+

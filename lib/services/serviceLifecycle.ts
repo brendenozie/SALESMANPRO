@@ -1,0 +1,504 @@
+/**
+ * lib/services/serviceLifecycle.ts
+ *
+ * Authoritative Service Booking & Job Card Lifecycle Engine.
+ * - Enforces atomic slot reservation with distributed lock + Prisma transaction
+ * - Enforces idempotent booking creation (prevents duplicate WhatsApp/checkout retries)
+ * - Enforces strict state machine transitions and audit history logging
+ * - Dispatches non-blocking tenant-isolated notifications via NotificationService
+ */
+
+import prisma from "../../server/db/prismadb";
+import {
+  parseDateBoundsUTC,
+  timeStringToMinutes,
+  minutesToTimeString,
+} from "./availabilityEngine";
+import {
+  acquireIdempotencyLock,
+  releaseIdempotencyLock,
+} from "../idempotency";
+import { NotificationService } from "../notifications/notificationService";
+
+// In-process fallback mutex in case Redis is offline during local/single-node runs
+const localSlotLocks = new Map<string, Promise<void>>();
+
+async function withSlotLock<T>(lockKey: string, fn: () => Promise<T>): Promise<T> {
+  // Wait for any in-process lock on the same key
+  while (localSlotLocks.has(lockKey)) {
+    await localSlotLocks.get(lockKey);
+  }
+
+  let releaseLocal!: () => void;
+  const localPromise = new Promise<void>((resolve) => {
+    releaseLocal = resolve;
+  });
+  localSlotLocks.set(lockKey, localPromise);
+
+  // Also acquire distributed Redis lock if available
+  const distLock = await acquireIdempotencyLock(lockKey, "slot-lock").catch(() => ({
+    state: "PROCEED" as const,
+  }));
+
+  if (distLock.state === "IN_FLIGHT") {
+    localSlotLocks.delete(lockKey);
+    releaseLocal();
+    throw new SlotConflictError(
+      "This time slot is currently being reserved by another request. Please try again."
+    );
+  }
+
+  try {
+    return await fn();
+  } finally {
+    await releaseIdempotencyLock(lockKey, "slot-lock").catch(() => { });
+    localSlotLocks.delete(lockKey);
+    releaseLocal();
+  }
+}
+
+export class SlotConflictError extends Error {
+  statusCode = 409;
+  constructor(message: string) {
+    super(message);
+    this.name = "SlotConflictError";
+  }
+}
+
+export class StateTransitionError extends Error {
+  statusCode = 400;
+  constructor(message: string) {
+    super(message);
+    this.name = "StateTransitionError";
+  }
+}
+
+export const ALLOWED_BOOKING_TRANSITIONS: Record<string, string[]> = {
+  DRAFT: ["REQUESTED", "PENDING_APPROVAL", "AWAITING_DEPOSIT", "CONFIRMED", "CANCELLED"],
+  REQUESTED: ["PENDING_APPROVAL", "AWAITING_QUOTE", "AWAITING_DEPOSIT", "CONFIRMED", "REJECTED", "CANCELLED"],
+  PENDING_APPROVAL: ["AWAITING_QUOTE", "AWAITING_DEPOSIT", "CONFIRMED", "REJECTED", "CANCELLED"],
+  AWAITING_QUOTE: ["QUOTE_SENT", "CANCELLED"],
+  QUOTE_SENT: ["AWAITING_CUSTOMER_ACCEPTANCE", "AWAITING_DEPOSIT", "CONFIRMED", "REJECTED", "CANCELLED"],
+  AWAITING_CUSTOMER_ACCEPTANCE: ["AWAITING_DEPOSIT", "CONFIRMED", "REJECTED", "CANCELLED"],
+  AWAITING_DEPOSIT: ["CONFIRMED", "EXPIRED", "CANCELLED"],
+  CONFIRMED: ["RESCHEDULE_REQUESTED", "CHECKED_IN", "IN_PROGRESS", "COMPLETED", "CANCELLED", "NO_SHOW"],
+  RESCHEDULE_REQUESTED: ["CONFIRMED", "CANCELLED", "REJECTED"],
+  CHECKED_IN: ["IN_PROGRESS", "COMPLETED", "CANCELLED", "NO_SHOW"],
+  IN_PROGRESS: ["COMPLETED", "CANCELLED"],
+  COMPLETED: [],
+  CANCELLED: [],
+  REJECTED: [],
+  NO_SHOW: [],
+  EXPIRED: [],
+};
+
+export interface CreateBookingInput {
+  companyId: string;
+  marketplaceListingId?: string | null;
+  orderId?: string | null;
+  consumerId?: string | null;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string | null;
+  assignedStaffId?: string | null;
+  vertical?: string;
+  pricingModel?: string;
+  bookingDate: string | Date;
+  startTime: string;
+  endTime?: string;
+  durationMinutes?: number;
+  bufferTimeMinutes?: number;
+  basePrice?: number;
+  depositRequired?: boolean;
+  depositAmount?: number;
+  depositPaid?: boolean;
+  totalAmount?: number;
+  channel?: string;
+  isWalkIn?: boolean;
+  serviceLocationType?: string;
+  serviceAddress?: string | null;
+  propertyDetails?: any;
+  notes?: string | null;
+  customerInstructions?: string | null;
+  idempotencyKey?: string | null;
+  conversationId?: string | null;
+  initialStatus?: string;
+  actorId?: string;
+  actorRole?: string;
+}
+
+function generateBookingReference(): string {
+  const rand = Math.floor(100000 + Math.random() * 900000);
+  return `BK-${rand}`;
+}
+
+const VALID_ORDER_CHANNELS = new Set([
+  "WEBSITE",
+  "MOBILE",
+  "WHATSAPP",
+  "FACEBOOK",
+  "INSTAGRAM",
+  "POS",
+  "API",
+  "AI",
+]);
+
+function normalizeOrderChannel(channel?: string): string {
+  const upper = String(channel || "WEBSITE").trim().toUpperCase();
+  if (VALID_ORDER_CHANNELS.has(upper)) return upper;
+  if (upper === "WALK_IN" || upper === "WALKIN" || upper === "COUNTER") return "POS";
+  return "WEBSITE";
+}
+
+export async function createAuthoritativeServiceBooking(input: CreateBookingInput) {
+  const {
+    companyId,
+    marketplaceListingId,
+    orderId,
+    consumerId,
+    customerName,
+    customerPhone,
+    customerEmail,
+    assignedStaffId,
+    vertical = "GENERAL_SERVICE",
+    pricingModel = "FIXED",
+    bookingDate,
+    startTime,
+    endTime,
+    durationMinutes = 30,
+    bufferTimeMinutes = 0,
+    basePrice = 0,
+    depositRequired = false,
+    depositAmount = 0,
+    depositPaid = false,
+    totalAmount,
+    channel = "WEBSITE",
+    isWalkIn = false,
+    serviceLocationType = "ON_SITE",
+    serviceAddress,
+    propertyDetails,
+    notes,
+    customerInstructions,
+    idempotencyKey,
+    conversationId,
+    initialStatus,
+    actorId = "SYSTEM",
+    actorRole = "CUSTOMER",
+  } = input;
+
+  // 1. Idempotency check before acquiring slot lock
+  if (idempotencyKey) {
+    const existing = await prisma.serviceBooking.findFirst({
+      where: { companyId, idempotencyKey },
+      include: {
+        marketplaceListing: { select: { id: true, name: true, finalPrice: true, images: true } },
+        assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
+      },
+    });
+    if (existing) {
+      return { booking: existing, alreadyExists: true };
+    }
+  }
+
+  const dateStr =
+    bookingDate instanceof Date
+      ? bookingDate.toISOString().split("T")[0]
+      : String(bookingDate);
+  const { valid, dayStart, dayEnd, normalizedDate } = parseDateBoundsUTC(dateStr);
+  if (!valid) {
+    throw new Error("Invalid bookingDate format");
+  }
+
+  const startMins = timeStringToMinutes(startTime);
+  const computedEndTime =
+    endTime || minutesToTimeString(startMins + Number(durationMinutes));
+  const newStart = startMins;
+  const newEndWithBuffer =
+    timeStringToMinutes(computedEndTime) + Number(bufferTimeMinutes || 0);
+
+  // Validate marketplaceListingId belongs to company if provided (Ghuba attribution integrity)
+  let resolvedPrice = Number(basePrice) || 0;
+  let resolvedCapacity = 1;
+  if (marketplaceListingId && /^[0-9a-fA-F]{24}$/.test(marketplaceListingId)) {
+    const listing = await prisma.marketplaceListings.findFirst({
+      where: { id: marketplaceListingId, companyId },
+      select: { id: true, finalPrice: true, sellingPrice: true, totalCapacity: true },
+    });
+    if (!listing) {
+      throw new Error("Referenced marketplace listing does not belong to this company");
+    }
+    if (resolvedPrice === 0) {
+      resolvedPrice = listing.finalPrice ?? listing.sellingPrice ?? 0;
+    }
+    if (listing.totalCapacity && listing.totalCapacity > 1) {
+      resolvedCapacity = listing.totalCapacity;
+    }
+  }
+
+  // Validate assignedStaffId belongs to company if provided
+  if (assignedStaffId && /^[0-9a-fA-F]{24}$/.test(assignedStaffId)) {
+    const staff = await prisma.staffProfile.findFirst({
+      where: { id: assignedStaffId, companyId, employmentStatus: "ACTIVE" },
+      select: { id: true },
+    });
+    if (!staff) {
+      throw new Error("Assigned staff member is not active in this company");
+    }
+  }
+
+  // Determine initial status from company policies if not explicitly set
+  let targetStatus = initialStatus;
+  if (!targetStatus) {
+    const company = await (prisma.company.findUnique as any)({
+      where: { id: companyId },
+      select: { serviceBookingPolicies: true },
+    });
+    const policies = (company?.serviceBookingPolicies as any) || {};
+    if (policies.confirmationMode === "MANUAL" && !isWalkIn) {
+      targetStatus = "PENDING_APPROVAL";
+    } else if (depositRequired && !depositPaid) {
+      targetStatus = "AWAITING_DEPOSIT";
+    } else {
+      targetStatus = "CONFIRMED";
+    }
+  }
+
+  const lockKey = `slot:${companyId}:${assignedStaffId || "general"}:${normalizedDate}:${startTime}`;
+
+  const createdBooking = await withSlotLock(lockKey, async () => {
+    return await prisma.$transaction(async (tx) => {
+      // Re-check idempotency inside transaction
+      if (idempotencyKey) {
+        const dup = await tx.serviceBooking.findFirst({
+          where: { companyId, idempotencyKey },
+        });
+        if (dup) return dup;
+      }
+
+      // Fetch all active bookings on this day for overlap inspection
+      const sameDayBookings = await tx.serviceBooking.findMany({
+        where: {
+          companyId,
+          bookingDate: { gte: dayStart, lte: dayEnd },
+          status: { notIn: ["CANCELLED", "REJECTED", "EXPIRED"] },
+          ...(assignedStaffId ? { assignedStaffId } : {}),
+        },
+        select: {
+          id: true,
+          assignedStaffId: true,
+          startTime: true,
+          endTime: true,
+          bufferTimeMinutes: true,
+        },
+      });
+
+      const overlapping = sameDayBookings.filter((b) => {
+        const bStart = timeStringToMinutes(b.startTime);
+        const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
+        return newStart < bEnd && newEndWithBuffer > bStart;
+      });
+
+      if (assignedStaffId && overlapping.length > 0) {
+        throw new SlotConflictError(
+          "Slot conflict: The selected staff member is already booked for this time window."
+        );
+      }
+
+      if (!assignedStaffId && overlapping.length >= resolvedCapacity) {
+        throw new SlotConflictError(
+          "Slot conflict: No capacity remaining for this time window."
+        );
+      }
+
+      const finalTotal =
+        totalAmount !== undefined ? Number(totalAmount) : resolvedPrice;
+
+      const bookingRef = generateBookingReference();
+      const initialAudit = [
+        {
+          actorId,
+          actorRole,
+          fromStatus: null,
+          toStatus: targetStatus,
+          reason: isWalkIn ? "Walk-in booking created" : `Booking created via ${channel}`,
+          timestamp: new Date().toISOString(),
+        },
+      ];
+
+      return await tx.serviceBooking.create({
+        data: {
+          companyId,
+          marketplaceListingId: marketplaceListingId || null,
+          orderId: orderId || null,
+          consumerId: consumerId || null,
+          assignedStaffId: assignedStaffId || null,
+          customerName,
+          customerPhone,
+          customerEmail: customerEmail || null,
+          vertical: vertical as any,
+          pricingModel: pricingModel as any,
+          bookingDate: dayStart,
+          startTime,
+          endTime: computedEndTime,
+          durationMinutes: Number(durationMinutes),
+          bufferTimeMinutes: Number(bufferTimeMinutes),
+          basePrice: resolvedPrice,
+          depositRequired: Boolean(depositRequired),
+          depositAmount: Number(depositAmount),
+          depositPaid: Boolean(depositPaid),
+          totalAmount: finalTotal,
+          paymentStatus:
+            depositPaid && Number(depositAmount) >= finalTotal && finalTotal > 0
+              ? "COMPLETED"
+              : "PENDING",
+          status: targetStatus as any,
+          channel: normalizeOrderChannel(channel) as any,
+          isWalkIn: Boolean(isWalkIn),
+          serviceLocationType,
+          serviceAddress: serviceAddress || null,
+          propertyDetails: propertyDetails || null,
+          notes: notes || null,
+          customerInstructions: customerInstructions || null,
+          bookingReference: bookingRef,
+          idempotencyKey: idempotencyKey || null,
+          conversationId: conversationId || null,
+          auditHistory: initialAudit,
+        },
+        include: {
+          marketplaceListing: {
+            select: { id: true, name: true, finalPrice: true, images: true },
+          },
+          assignedStaff: {
+            select: { id: true, jobTitle: true, user: { select: { name: true } } },
+          },
+        },
+      });
+    });
+  });
+
+  // Non-blocking notification dispatch
+  NotificationService.publishEvent({
+    companyId,
+    eventType: "ORDER_CREATED",
+    scope: "STORE",
+    severity: "INFO",
+    title: `New Service Booking (${createdBooking.bookingReference || createdBooking.id.slice(-6)})`,
+    message: `${customerName} booked for ${normalizedDate} at ${startTime} (${vertical})`,
+    resourceType: "order",
+    resourceId: createdBooking.id,
+    recipientPolicy: { type: "COMPANY_ADMINS" },
+    idempotencyKey: `notif-booking-created-${createdBooking.id}`,
+    metadata: {
+      bookingId: createdBooking.id,
+      bookingReference: createdBooking.bookingReference,
+      vertical,
+      channel,
+    },
+  }).catch(() => { });
+
+  return { booking: createdBooking, alreadyExists: false };
+}
+
+export async function transitionServiceBookingStatus(params: {
+  bookingId: string;
+  companyId: string;
+  toStatus: string;
+  actorId: string;
+  actorRole: string;
+  reason?: string;
+  assignedStaffId?: string;
+  newDate?: string;
+  newStartTime?: string;
+}) {
+  const {
+    bookingId,
+    companyId,
+    toStatus,
+    actorId,
+    actorRole,
+    reason,
+    assignedStaffId,
+    newDate,
+    newStartTime,
+  } = params;
+
+  const existing = await prisma.serviceBooking.findFirst({
+    where: { id: bookingId, companyId },
+  });
+
+  if (!existing) {
+    throw new Error("Booking not found for this tenant");
+  }
+
+  const allowed = ALLOWED_BOOKING_TRANSITIONS[existing.status] || [];
+  if (toStatus !== existing.status && !allowed.includes(toStatus)) {
+    throw new StateTransitionError(
+      `Invalid status transition from ${existing.status} to ${toStatus}`
+    );
+  }
+
+  const auditEntry = {
+    actorId,
+    actorRole,
+    fromStatus: existing.status,
+    toStatus,
+    reason: reason || `Status updated to ${toStatus}`,
+    timestamp: new Date().toISOString(),
+  };
+
+  const prevHistory = Array.isArray(existing.auditHistory)
+    ? (existing.auditHistory as any[])
+    : [];
+
+  const updateData: any = {
+    status: toStatus as any,
+    auditHistory: [...prevHistory, auditEntry],
+  };
+
+  if (toStatus === "CANCELLED" || toStatus === "REJECTED") {
+    updateData.cancellationReason = reason || toStatus;
+  }
+  if (assignedStaffId) {
+    updateData.assignedStaffId = assignedStaffId;
+  }
+  if (newDate && newStartTime) {
+    const { valid, dayStart } = parseDateBoundsUTC(newDate);
+    if (!valid) throw new Error("Invalid newDate");
+    updateData.bookingDate = dayStart;
+    updateData.startTime = newStartTime;
+    const endMins = timeStringToMinutes(newStartTime) + existing.durationMinutes;
+    updateData.endTime = minutesToTimeString(endMins);
+  }
+
+  const updated = await prisma.serviceBooking.update({
+    where: { id: existing.id },
+    data: updateData,
+    include: {
+      marketplaceListing: { select: { id: true, name: true } },
+      assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
+    },
+  });
+
+  // Notify staff / consumer
+  NotificationService.publishEvent({
+    companyId,
+    eventType:
+      toStatus === "CANCELLED" || toStatus === "REJECTED"
+        ? "ORDER_CANCELLED"
+        : toStatus === "COMPLETED"
+          ? "ORDER_FULFILLED"
+          : "ORDER_UPDATED",
+    scope: "STORE",
+    severity: toStatus === "CANCELLED" || toStatus === "REJECTED" ? "WARNING" : "INFO",
+    title: `Booking ${toStatus.replace(/_/g, " ")}`,
+    message: `Booking ${existing.bookingReference || existing.id.slice(-6)} for ${existing.customerName} is now ${toStatus}.`,
+    resourceType: "order",
+    resourceId: existing.id,
+    recipientPolicy: { type: "COMPANY_ADMINS" },
+    idempotencyKey: `notif-booking-${existing.id}-${toStatus}-${prevHistory.length}`,
+    metadata: { bookingId: existing.id, toStatus },
+  }).catch(() => { });
+
+  return updated;
+}
+

@@ -8,7 +8,8 @@
  * and header/cookie serialization bottlenecks in Next.js Server Components.
  */
 
-import prisma from "@/server/db/prismadb";
+import prismaClient from "@/server/db/prismadb";
+const prisma: any = prismaClient;
 import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 
 // Helper: Start and end of today
@@ -51,42 +52,43 @@ export async function getServiceProviderDashboardData(companyId: string) {
   const last7Days = getLast7DaysRange();
 
   const [
-    totalAppointmentsToday,
-    activeClients,
+    totalBookingsToday,
+    activeStaff,
     totalServices,
     completedMonth,
     pendingTasks,
     upcomingBookingsRaw,
     recentFeedbackRaw,
-    appointmentsByStatusRaw,
-    last7DaysAppointments,
+    bookingsByStatusRaw,
+    last7DaysBookings,
   ] = await Promise.all([
-    prisma.appointment.count({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd } },
+    prisma.serviceBooking.count({
+      where: { companyId, bookingDate: { gte: todayStart, lte: todayEnd } },
     }).catch(() => 0),
-    prisma.client.count({
+    prisma.staffProfile.count({
+      where: { companyId, employmentStatus: "ACTIVE" },
+    }).catch(() => 0),
+    prisma.marketplaceListings.count({
       where: { companyId, status: "ACTIVE" },
     }).catch(() => 0),
-    prisma.service.count({
-      where: { companyId, isActive: true },
-    }).catch(() => 0),
-    prisma.appointment.count({
+    prisma.serviceBooking.count({
       where: { companyId, createdAt: { gte: monthStart }, status: "COMPLETED" },
     }).catch(() => 0),
     prisma.task.count({
       where: { companyId, status: { in: ["PENDING", "IN_PROGRESS"] } },
     }).catch(() => 0),
-    prisma.appointment.findMany({
-      where: { companyId, date: { gte: todayStart } },
-      take: 5,
-      orderBy: { date: "asc" },
+    prisma.serviceBooking.findMany({
+      where: { companyId, bookingDate: { gte: todayStart } },
+      take: 6,
+      orderBy: { bookingDate: "asc" },
       select: {
         id: true,
-        service: true,
-        clientName: true,
-        date: true,
-        time: true,
+        customerName: true,
+        startTime: true,
+        endTime: true,
         status: true,
+        vertical: true,
+        marketplaceListing: { select: { name: true } },
       },
     }).catch(() => []),
     prisma.testimonials.findMany({
@@ -100,15 +102,15 @@ export async function getServiceProviderDashboardData(companyId: string) {
         rating: true,
       },
     }).catch(() => []),
-    prisma.appointment.groupBy({
+    prisma.serviceBooking.groupBy({
       by: ["status"],
       where: { companyId },
       _count: { id: true },
     }).catch(() => []),
     Promise.all(
       last7Days.map(async (day) => {
-        const count = await prisma.appointment.count({
-          where: { companyId, date: { gte: day.start, lte: day.end } },
+        const count = await prisma.serviceBooking.count({
+          where: { companyId, bookingDate: { gte: day.start, lte: day.end } },
         }).catch(() => 0);
         return { name: day.label, value: count };
       })
@@ -121,7 +123,7 @@ export async function getServiceProviderDashboardData(companyId: string) {
     COMPLETED: 0,
     CANCELLED: 0,
   };
-  appointmentsByStatusRaw.forEach((item) => {
+  bookingsByStatusRaw.forEach((item) => {
     if (item.status && item.status in engagementMap) {
       engagementMap[item.status] = item._count.id;
     }
@@ -129,8 +131,8 @@ export async function getServiceProviderDashboardData(companyId: string) {
 
   return {
     stats: {
-      newBookings: totalAppointmentsToday,
-      activeClients,
+      newBookings: totalBookingsToday,
+      activeClients: activeStaff,
       feedbackReceived: recentFeedbackRaw.length,
       hoursWorked: completedMonth * 1.5,
       totalServices,
@@ -142,11 +144,11 @@ export async function getServiceProviderDashboardData(companyId: string) {
     lists: {
       upcomingBookings: upcomingBookingsRaw.map((b) => ({
         id: b.id,
-        title: b.service || "Standard Service",
-        clientName: b.clientName || "Customer",
-        startTime: b.date ? new Date(b.date).toISOString() : new Date().toISOString(),
-        timeSlot: b.time || "Scheduled",
-        status: b.status || "CONFIRMED",
+        title: b.marketplaceListing?.name || `${b.vertical} Service`,
+        clientName: b.customerName,
+        startTime: new Date().toISOString(),
+        timeSlot: `${b.startTime} - ${b.endTime}`,
+        status: b.status,
       })),
       recentFeedback: recentFeedbackRaw.map((f) => ({
         id: f.id,
@@ -156,7 +158,7 @@ export async function getServiceProviderDashboardData(companyId: string) {
       })),
     },
     charts: {
-      serviceTrends: last7DaysAppointments,
+      serviceTrends: last7DaysBookings,
       clientEngagement: engagementMap,
     },
   };
@@ -265,11 +267,11 @@ export async function getBarbershopDashboardData(companyId: string) {
     prisma.appointment.count({
       where: { companyId, date: { gte: todayStart, lte: todayEnd }, status: "IN_PROGRESS" },
     }).catch(() => 0),
-    prisma.staffMember.count({
-      where: { companyId, role: { in: ["BARBER", "STYLIST", "STAFF"] } },
+    prisma.staffProfile.count({
+      where: { companyId, employmentStatus: "ACTIVE" },
     }).catch(() => 4),
-    prisma.service.count({
-      where: { companyId, isActive: true },
+    prisma.marketplaceListings.count({
+      where: { companyId, status: "ACTIVE" },
     }).catch(() => 0),
     prisma.customerOrder.aggregate({
       _sum: { totalFinalPrice: true },
@@ -282,48 +284,50 @@ export async function getBarbershopDashboardData(companyId: string) {
     prisma.product.count({
       where: { companyId },
     }).catch(() => 0),
-    prisma.appointment.findMany({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd } },
+    prisma.serviceBooking.findMany({
+      where: { companyId, bookingDate: { gte: todayStart, lte: todayEnd } },
       take: 6,
-      orderBy: { date: "asc" },
+      orderBy: { startTime: "asc" },
       select: {
         id: true,
-        clientName: true,
-        service: true,
-        time: true,
+        bookingReference: true,
+        customerName: true,
+        notes: true,
+        startTime: true,
         status: true,
-        date: true,
+        bookingDate: true,
+        marketplaceListing: { select: { title: true } },
       },
     }).catch(() => []),
     Promise.all(
       last7Days.map(async (day) => {
-        const count = await prisma.appointment.count({
-          where: { companyId, date: { gte: day.start, lte: day.end } },
+        const count = await prisma.serviceBooking.count({
+          where: { companyId, bookingDate: { gte: day.start, lte: day.end } },
         }).catch(() => 0);
         return { name: day.label, appointments: count };
       })
     ),
   ]);
 
-  const dailyRevenue = todayOrdersRevenue._sum?.totalFinalPrice || todayAppointments * 1200;
+  const dailyRevenue = todayOrdersRevenue._sum?.totalFinalPrice || 0;
 
   return {
     metrics: {
       todayAppointments,
       confirmedToday,
       inChairNow,
-      activeBarbers: Math.max(activeBarbers, 3),
-      availableChairs: Math.max(6 - inChairNow, 1),
+      activeBarbers,
+      availableChairs: Math.max(activeBarbers - inChairNow, 0),
       groomingServices,
       retailProductsCount,
       dailyRevenue,
     },
     queue: upcomingQueueRaw.map((item, idx) => ({
       id: item.id,
-      ticketNumber: `#B-${(idx + 1).toString().padStart(2, "0")}`,
-      clientName: item.clientName || "Walk-In Guest",
-      service: item.service || "Executive Haircut & Beard Groom",
-      time: item.time || "Next in line",
+      ticketNumber: item.bookingReference || `#B-${(idx + 1).toString().padStart(2, "0")}`,
+      clientName: item.customerName || "Walk-In Guest",
+      service: item.marketplaceListing?.title || item.notes || "Grooming Service",
+      time: item.startTime || "Next in line",
       status: item.status || "CONFIRMED",
     })),
     charts: {
@@ -440,42 +444,42 @@ export async function getDrycleaningDashboardData(companyId: string) {
     activeGarmentOrdersRaw,
     last7DaysDeliveries,
   ] = await Promise.all([
-    prisma.customerOrder.count({
-      where: { companyId, createdAt: { gte: todayStart, lte: todayEnd } },
+    prisma.serviceJobCard.count({
+      where: { companyId, vertical: "DRYCLEANING_LAUNDRY", createdAt: { gte: todayStart, lte: todayEnd } },
     }).catch(() => 0),
-    prisma.customerOrder.count({
-      where: { companyId, status: { in: ["PROCESSING", "IN_PROGRESS", "ACCEPTED"] } },
+    prisma.serviceJobCard.count({
+      where: { companyId, vertical: "DRYCLEANING_LAUNDRY", stage: { in: ["INTAKE", "WASHING", "DRYING", "PRESSING"] } },
     }).catch(() => 0),
-    prisma.customerOrder.count({
-      where: { companyId, status: "READY_FOR_PICKUP" },
+    prisma.serviceJobCard.count({
+      where: { companyId, vertical: "DRYCLEANING_LAUNDRY", stage: "READY_FOR_COLLECTION" },
     }).catch(() => 0),
-    prisma.customerOrder.count({
-      where: { companyId, status: { in: ["COMPLETED", "DELIVERED"] }, updatedAt: { gte: todayStart, lte: todayEnd } },
+    prisma.serviceJobCard.count({
+      where: { companyId, vertical: "DRYCLEANING_LAUNDRY", stage: { in: ["COMPLETED", "DELIVERED"] }, updatedAt: { gte: todayStart, lte: todayEnd } },
     }).catch(() => 0),
-    prisma.customerOrder.count({
-      where: { companyId, status: "DELAYED" },
+    prisma.serviceJobCard.count({
+      where: { companyId, vertical: "DRYCLEANING_LAUNDRY", stage: "QUALITY_CONTROL" },
     }).catch(() => 0),
     prisma.customerOrder.aggregate({
       _sum: { totalFinalPrice: true },
       where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: monthStart } },
     }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.customerOrder.findMany({
-      where: { companyId },
+    prisma.serviceJobCard.findMany({
+      where: { companyId, vertical: "DRYCLEANING_LAUNDRY" },
       take: 6,
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
-        orderNumber: true,
+        jobNumber: true,
         customerName: true,
-        status: true,
-        totalFinalPrice: true,
+        stage: true,
+        finalAmount: true,
         createdAt: true,
       },
     }).catch(() => []),
     Promise.all(
       last7Days.map(async (day) => {
-        const count = await prisma.customerOrder.count({
-          where: { companyId, createdAt: { gte: day.start, lte: day.end } },
+        const count = await prisma.serviceJobCard.count({
+          where: { companyId, vertical: "DRYCLEANING_LAUNDRY", createdAt: { gte: day.start, lte: day.end } },
         }).catch(() => 0);
         return { name: day.label, orders: count };
       })
@@ -494,15 +498,15 @@ export async function getDrycleaningDashboardData(companyId: string) {
     pipeline: [
       { step: "Inspection & Tagging", count: totalOrdersToday },
       { step: "Delicate Wash & Dry Clean", count: inWashingCount },
-      { step: "Steam Press & Finishing", count: Math.round(inWashingCount * 0.6) },
+      { step: "Steam Press & Finishing", count: completedTodayCount },
       { step: "Ready on Hanger Rack", count: readyForPickupCount },
     ],
     recentOrders: activeGarmentOrdersRaw.map((o) => ({
       id: o.id,
-      ticket: o.orderNumber ? `#DC-${o.orderNumber}` : `#DC-${o.id.slice(-5).toUpperCase()}`,
+      ticket: `#${o.jobNumber}`,
       customer: o.customerName || "Garment Owner",
-      status: o.status || "PROCESSING",
-      amount: o.totalFinalPrice || 0,
+      status: o.stage || "INTAKE",
+      amount: o.finalAmount || 0,
       received: o.createdAt ? new Date(o.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Today",
     })),
     charts: {

@@ -633,6 +633,12 @@ model Company {
 
   // AI-Powered Dynamic Website Builder
   website                Website?
+
+  // Multi-Vertical Service Business Management Suite
+  serviceBookings        ServiceBooking[]
+  serviceJobCards        ServiceJobCard[]
+  staffSchedules         StaffSchedule[]
+  serviceBookingPolicies Json? // Configurable booking rules per company
   websiteRevisions       WebsiteRevision[]
   websitePages           WebsitePage[]
   websiteSections        WebsiteSection[]
@@ -3886,6 +3892,10 @@ model marketplaceListings {
 
   whatsappLastSyncedAt DateTime?
 
+  // Multi-Vertical Service Business Suite & Ghuba Interoperability Relations
+  serviceBookings ServiceBooking[]
+  serviceJobCards ServiceJobCard[]
+
   // Indexes for performance
   @@index([name])
   @@index([finalPrice])
@@ -4262,6 +4272,9 @@ model Consumer {
   // Delivery relations
   deliveries           Delivery[]
 
+  // Multi-Vertical Service Business Suite
+  serviceBookings      ServiceBooking[]
+
   // --- LOYALTY & CREDIT ---
   loyaltyPoints        Int                    @default(0)
   loyaltyTier          String                 @default("BRONZE")
@@ -4574,6 +4587,10 @@ model CustomerOrder {
   settlementRequestedAt       DateTime?
   settledAt                   DateTime?
   ghubaMessages               GhubaOrderMessage[]
+
+  // Multi-Vertical Service Business Suite Relations
+  serviceBookings             ServiceBooking[]
+  serviceJobCards             ServiceJobCard[]
 
   // ============================================================
   // INDEXES
@@ -7333,6 +7350,11 @@ model StaffProfile {
   // Relations
   backupFor   LeaveRequest[] @relation("BackupCoverage")
   posSessions PosSession[]
+
+  // Multi-Vertical Service Business Scheduling & Assignments
+  assignedBookings ServiceBooking[]
+  assignedJobCards ServiceJobCard[]
+  workSchedules    StaffSchedule[]
 
   @@index([companyId])
   @@index([jobTitle])
@@ -14435,6 +14457,234 @@ model TicketMessage {
   createdAt   DateTime      @default(now())
 
   @@index([ticketId, createdAt])
+}
+
+// =============================================================================
+// MULTI-VERTICAL SERVICE BUSINESS MANAGEMENT MODELS (GHUBA & SALESMANPRO INTEROP)
+// =============================================================================
+
+enum ServiceVerticalCategory {
+  BARBERSHOP
+  SALON_BEAUTY
+  SPA_MASSAGE
+  DRYCLEANING_LAUNDRY
+  CLEANING_MAINTENANCE
+  PLUMBING_ELECTRICAL
+  AUTOMOTIVE_REPAIR
+  APPLIANCE_ELECTRONICS
+  CONSULTING_COACHING
+  PHOTOGRAPHY_EVENTS
+  GENERAL_SERVICE
+}
+
+enum ServicePricingModel {
+  FIXED
+  HOURLY
+  PER_ITEM
+  PER_KG
+  PER_SQFT
+  STARTING_FROM
+  QUOTE_BASED
+  PACKAGE
+}
+
+enum ServiceBookingStatus {
+  DRAFT
+  REQUESTED
+  PENDING_APPROVAL
+  AWAITING_QUOTE
+  QUOTE_SENT
+  AWAITING_CUSTOMER_ACCEPTANCE
+  AWAITING_DEPOSIT
+  CONFIRMED
+  RESCHEDULE_REQUESTED
+  CHECKED_IN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  REJECTED
+  NO_SHOW
+  EXPIRED
+}
+
+enum ServiceJobStage {
+  INTAKE
+  DIAGNOSING
+  ESTIMATED
+  AWAITING_APPROVAL
+  WASHING
+  DRYING
+  PRESSING
+  IN_REPAIR
+  TESTING
+  CLEANING_IN_PROGRESS
+  SUPERVISOR_REVIEW
+  QUALITY_CONTROL
+  READY_FOR_COLLECTION
+  DISPATCHED
+  DELIVERED
+  COMPLETED
+  CANCELLED
+}
+
+model StaffSchedule {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  staffId     String       @db.ObjectId
+  staff       StaffProfile @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  companyId   String       @db.ObjectId
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  dayOfWeek   Int          // 0 = Sunday, 1 = Monday ... 6 = Saturday
+  startTime   String       // e.g. "08:00"
+  endTime     String       // e.g. "17:00"
+  isWorking   Boolean      @default(true)
+  breakStart  String?      // e.g. "13:00"
+  breakEnd    String?      // e.g. "14:00"
+
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([companyId, staffId])
+  @@index([companyId, dayOfWeek])
+}
+
+model ServiceBooking {
+  id                   String                  @id @default(auto()) @map("_id") @db.ObjectId
+  companyId            String                  @db.ObjectId
+  company              Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  // Direct reference to marketplaceListings for seamless Ghuba & Storefront sync
+  marketplaceListingId String?                 @db.ObjectId
+  marketplaceListing   marketplaceListings?    @relation(fields: [marketplaceListingId], references: [id], onDelete: SetNull)
+
+  // Link to CustomerOrder if booking resulted from or generated an order/transaction
+  orderId              String?                 @db.ObjectId
+  order                CustomerOrder?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  // Assigned Staff Member (Barber, Stylist, Technician, Cleaner)
+  assignedStaffId      String?                 @db.ObjectId
+  assignedStaff        StaffProfile?           @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+
+  // Customer Information (Unified across Website, POS, Walk-in, Ghuba, WhatsApp)
+  consumerId           String?                 @db.ObjectId
+  consumer             Consumer?               @relation(fields: [consumerId], references: [id], onDelete: SetNull)
+  customerName         String
+  customerPhone        String
+  customerEmail        String?
+
+  vertical             ServiceVerticalCategory @default(GENERAL_SERVICE)
+  pricingModel         ServicePricingModel     @default(FIXED)
+
+  // Schedule & Timing
+  bookingDate          DateTime
+  startTime            String                  // "10:00"
+  endTime              String                  // "11:00"
+  durationMinutes      Int                     @default(30)
+  bufferTimeMinutes    Int                     @default(0)
+
+  // Financials
+  basePrice            Float                   @default(0.0)
+  depositRequired      Boolean                 @default(false)
+  depositAmount        Float                   @default(0.0)
+  depositPaid          Boolean                 @default(false)
+  totalAmount          Float                   @default(0.0)
+  paymentStatus        PaymentStatus           @default(PENDING)
+
+  // Operational State
+  status               ServiceBookingStatus    @default(CONFIRMED)
+  channel              OrderChannel            @default(WEBSITE)
+  isWalkIn             Boolean                 @default(false)
+  queuePosition        Int?
+
+  // Location / Site Details
+  serviceLocationType  String                  @default("ON_SITE") // "ON_SITE", "CUSTOMER_LOCATION", "REMOTE"
+  serviceAddress       String?
+  propertyDetails      Json?                   // { rooms: 3, sqft: 1200, floor: 2 }
+
+  notes                String?
+  customerInstructions String?
+  cancellationReason   String?
+  bookingReference     String?
+  idempotencyKey       String?
+  conversationId       String?                 @db.ObjectId
+  auditHistory         Json?                   // Array of { actorId, actorRole, fromStatus, toStatus, reason, timestamp }
+
+  // Related Operational Job Card
+  jobCards             ServiceJobCard[]
+
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  @@index([companyId, bookingDate])
+  @@index([companyId, status])
+  @@index([companyId, vertical])
+  @@index([assignedStaffId, bookingDate])
+  @@index([marketplaceListingId])
+  @@index([customerPhone])
+  @@index([orderId])
+  @@index([companyId, idempotencyKey])
+  @@index([bookingReference])
+}
+
+model ServiceJobCard {
+  id                   String                  @id @default(auto()) @map("_id") @db.ObjectId
+  companyId            String                  @db.ObjectId
+  company              Company                 @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  bookingId            String?                 @db.ObjectId
+  booking              ServiceBooking?         @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  orderId              String?                 @db.ObjectId
+  order                CustomerOrder?          @relation(fields: [orderId], references: [id], onDelete: SetNull)
+
+  marketplaceListingId String?                 @db.ObjectId
+  marketplaceListing   marketplaceListings?    @relation(fields: [marketplaceListingId], references: [id], onDelete: SetNull)
+
+  jobNumber            String                  // Human-readable code: "JOB-2026-001" or "DRY-8841"
+  vertical             ServiceVerticalCategory @default(GENERAL_SERVICE)
+  stage                ServiceJobStage         @default(INTAKE)
+
+  // Customer snapshot
+  customerName         String
+  customerPhone        String
+
+  // Assigned Technician / Team / Barber
+  assignedStaffId      String?                 @db.ObjectId
+  assignedStaff        StaffProfile?           @relation(fields: [assignedStaffId], references: [id], onDelete: SetNull)
+
+  // Vertical-Specific Payload:
+  // - Drycleaning / Laundry: { garments: [{ type: "Suit", fabric: "Wool", color: "Navy", stains: "Wine lapel", status: "WASHED" }] }
+  // - Automotive / Mechanic: { vehicle: { plate: "KDJ 123A", make: "Toyota", model: "Prado", mileage: 84000 }, diagnostics: "Brake shudder", parts: [...] }
+  // - Cleaning: { rooms: 4, tasks: ["Deep oven", "Windows"], supervisorVerified: true, checklist: [...] }
+  // - Consulting: { milestone: "Audit Deliverable", deliverables: [...] }
+  servicePayload       Json?
+
+  // Diagnostic & Execution Tracking
+  diagnosticFindings   String?
+  estimatedReadyDate   DateTime?
+  actualCompletedDate  DateTime?
+
+  // Quality & Verification
+  inspectionNotes      String?
+  beforePhotos         String[]
+  afterPhotos          String[]
+  customerSignature    String?
+
+  // Cost tracking
+  estimatedLaborCost   Float?                  @default(0.0)
+  estimatedPartsCost   Float?                  @default(0.0)
+  finalAmount          Float?                  @default(0.0)
+  isApprovedByCustomer Boolean                 @default(true)
+  auditHistory         Json?
+
+  createdAt            DateTime                @default(now())
+  updatedAt            DateTime                @updatedAt
+
+  @@unique([companyId, jobNumber])
+  @@index([companyId, stage])
+  @@index([companyId, vertical])
+  @@index([bookingId])
+  @@index([assignedStaffId])
 }
 
 

@@ -39,6 +39,9 @@ export type OfflinePrismaClient = PrismaClient & {
   helpArticle: any;
   supportTicket: any;
   ticketMessage: any;
+  serviceBooking: any;
+  serviceJobCard: any;
+  staffSchedule: any;
 };
 
 export const client: OfflinePrismaClient = (globalThis.prisma ||

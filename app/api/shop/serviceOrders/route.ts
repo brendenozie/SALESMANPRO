@@ -3,6 +3,7 @@ import { unifiedOrderSchema } from "@/lib/orders/orderSchemas";
 import { createOrder } from "@/lib/orders/centralizedCreateOrder";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -198,6 +199,41 @@ export const POST = withApiHandler(
         paymentData: data.paymentData,
       });
 
+      // Bridge into authoritative ServiceBooking so Storefront, Ghuba & POS share one source of truth
+      let serviceBooking = null;
+      const firstItem = data.items?.[0];
+      if (!result.alreadyExists && data.companyId && firstItem) {
+        try {
+          const bookingDate = firstItem.date || appointment.date || new Date().toISOString().split("T")[0];
+          const startTime = firstItem.timeSlot || appointment.timeSlot || "09:00";
+          const created = await createAuthoritativeServiceBooking({
+            companyId: data.companyId,
+            marketplaceListingId: firstItem.marketplaceListingId || null,
+            orderId: result.order.id,
+            consumerId: result.order.consumerId || data.consumerId || null,
+            customerName: data.name || "Service Customer",
+            customerPhone: data.phone || data.mpesaPhone || "N/A",
+            customerEmail: data.email || null,
+            assignedStaffId: appointment.staffId || incoming.staffId || null,
+            vertical: incoming.vertical || "GENERAL_SERVICE",
+            bookingDate,
+            startTime,
+            basePrice: Number(result.order.totalFinalPrice || 0),
+            totalAmount: Number(result.order.totalFinalPrice || 0),
+            depositPaid: data.paymentOption !== "cod" && Boolean((payment as any)?.success),
+            channel: isPos ? "POS" : incoming.channel || "WEBSITE",
+            isWalkIn: Boolean(data.isWalkIn),
+            serviceLocationType: appointment.locationType === "customer" ? "CUSTOMER_LOCATION" : "ON_SITE",
+            serviceAddress: typeof data.shippingAddress === "string" ? data.shippingAddress : null,
+            notes: data.notes || incoming.serviceName || null,
+            idempotencyKey: data.idempotencyKey ? `order-bk-${data.idempotencyKey}` : `order-bk-${result.order.id}`,
+          });
+          serviceBooking = created.booking;
+        } catch (bkErr: any) {
+          console.warn("[SERVICE_ORDER_BOOKING_BRIDGE]", bkErr?.message);
+        }
+      }
+
       return response(
         {
           success: true,
@@ -210,6 +246,7 @@ export const POST = withApiHandler(
             trackingNumber: result.trackingNumber,
             payment,
             appointment,
+            serviceBooking,
             orderType: "SERVICE",
             alreadyExists: result.alreadyExists,
           },

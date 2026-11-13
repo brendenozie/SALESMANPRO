@@ -57,39 +57,31 @@ export interface ServiceProviderDashboardData {
 
 const mockData: ServiceProviderDashboardData = {
   stats: {
-    newBookings: 24,
-    activeClients: 112,
-    feedbackReceived: 56,
-    hoursWorked: 143,
+    newBookings: 0,
+    activeClients: 0,
+    feedbackReceived: 0,
+    hoursWorked: 0,
   },
   alerts: {
-    pendingTasks: 3,
+    pendingTasks: 0,
   },
   lists: {
-    upcomingBookings: [
-      { id: '1', title: 'Deep Tissue Massage', clientName: 'Jane Doe', startTime: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString() },
-      { id: '2', title: 'Consultation', clientName: 'John Smith', startTime: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
-      { id: '3', title: 'Follow-up Session', clientName: 'Alice Johnson', startTime: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString() },
-    ],
-    recentFeedback: [
-      { id: 'f1', quote: "Absolutely fantastic service, highly recommend!", authorName: 'Emily White', rating: 5 },
-      { id: 'f2', quote: "Very professional and helpful.", authorName: 'Michael Brown', rating: 5 },
-      { id: 'f3', quote: "Good experience overall, will be back.", authorName: 'Sarah Green', rating: 4 },
-    ]
+    upcomingBookings: [],
+    recentFeedback: [],
   },
   charts: {
     serviceTrends: [
-      { name: 'Mon', value: 5 }, { name: 'Tue', value: 8 }, { name: 'Wed', value: 6 },
-      { name: 'Thu', value: 10 }, { name: 'Fri', value: 12 }, { name: 'Sat', value: 15 },
-      { name: 'Sun', value: 7 },
+      { name: 'Mon', value: 0 }, { name: 'Tue', value: 0 }, { name: 'Wed', value: 0 },
+      { name: 'Thu', value: 0 }, { name: 'Fri', value: 0 }, { name: 'Sat', value: 0 },
+      { name: 'Sun', value: 0 },
     ],
     clientEngagement: {
-      PENDING: 15,
-      CONFIRMED: 40,
-      COMPLETED: 120,
-      CANCELLED: 8,
+      PENDING: 0,
+      CONFIRMED: 0,
+      COMPLETED: 0,
+      CANCELLED: 0,
     },
-  }
+  },
 };
 
 // --- CHART COMPONENTS (Self-contained & Responsive) ---

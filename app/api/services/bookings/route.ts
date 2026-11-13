@@ -1,0 +1,227 @@
+/**
+ * app/api/services/bookings/route.ts
+ *
+ * Authoritative Multi-Vertical Service Booking Endpoint.
+ * - GET (Authenticated + Tenant-Scoped): Lists bookings strictly for the authorized companyId.
+ * - POST (Public/Storefront/Ghuba/POS/Admin): Creates ServiceBooking atomically with slot lock & idempotency.
+ * - PATCH (Authenticated + Tenant-Scoped): Transitions booking status with state machine & audit trail.
+ */
+
+import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import {
+  createAuthoritativeServiceBooking,
+  transitionServiceBookingStatus,
+  SlotConflictError,
+  StateTransitionError,
+} from "@/lib/services/serviceLifecycle";
+
+export const GET = withApiHandler(
+  async (req: NextRequest, context) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
+    }
+
+    const { searchParams } = new URL(req.url);
+    const vertical = searchParams.get("vertical") as any;
+    const status = searchParams.get("status") as any;
+    const staffId = searchParams.get("staffId");
+    const date = searchParams.get("date");
+
+    const whereClause: any = { companyId };
+    if (vertical) whereClause.vertical = vertical;
+    if (status) whereClause.status = status;
+    if (staffId && /^[0-9a-fA-F]{24}$/.test(staffId)) whereClause.assignedStaffId = staffId;
+    if (date) {
+      const targetDate = new Date(`${date}T00:00:00.000Z`);
+      if (!isNaN(targetDate.getTime())) {
+        const start = new Date(targetDate);
+        const end = new Date(`${date}T23:59:59.999Z`);
+        whereClause.bookingDate = { gte: start, lte: end };
+      }
+    }
+
+    const bookings = await prisma.serviceBooking.findMany({
+      where: whereClause,
+      orderBy: { bookingDate: "desc" },
+      take: 200,
+      include: {
+        marketplaceListing: {
+          select: { id: true, name: true, finalPrice: true, images: true },
+        },
+        assignedStaff: {
+          select: { id: true, jobTitle: true, user: { select: { name: true, phone: true } } },
+        },
+        jobCards: {
+          select: { id: true, jobNumber: true, stage: true },
+        },
+      },
+    });
+
+    return NextResponse.json({ success: true, data: bookings }, { status: 200 });
+  },
+  {
+    requireAuth: true,
+    requireTenant: true,
+    requireRateLimit: true,
+  }
+);
+
+export const POST = withApiHandler(
+  async (req: NextRequest, context) => {
+    const body = await req.json();
+    const headerIdempotency =
+      req.headers.get("idempotency-key") || req.headers.get("x-idempotency-key");
+
+    const {
+      companyId,
+      marketplaceListingId,
+      orderId,
+      consumerId,
+      customerName,
+      customerPhone,
+      customerEmail,
+      assignedStaffId,
+      vertical,
+      pricingModel,
+      bookingDate,
+      startTime,
+      endTime,
+      durationMinutes,
+      bufferTimeMinutes,
+      basePrice,
+      depositRequired,
+      depositAmount,
+      depositPaid,
+      totalAmount,
+      channel,
+      isWalkIn,
+      serviceLocationType,
+      serviceAddress,
+      propertyDetails,
+      notes,
+      customerInstructions,
+      idempotencyKey,
+    } = body;
+
+    if (!companyId || !/^[0-9a-fA-F]{24}$/.test(companyId)) {
+      return NextResponse.json(
+        { success: false, error: "Valid companyId is required" },
+        { status: 400 }
+      );
+    }
+
+    if (!customerName || !customerPhone || !bookingDate || !startTime) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Missing required booking fields (customerName, customerPhone, bookingDate, startTime)",
+        },
+        { status: 400 }
+      );
+    }
+
+    try {
+      const { booking, alreadyExists } = await createAuthoritativeServiceBooking({
+        companyId,
+        marketplaceListingId,
+        orderId,
+        consumerId,
+        customerName,
+        customerPhone,
+        customerEmail,
+        assignedStaffId,
+        vertical,
+        pricingModel,
+        bookingDate,
+        startTime,
+        endTime,
+        durationMinutes,
+        bufferTimeMinutes,
+        basePrice,
+        depositRequired,
+        depositAmount,
+        depositPaid,
+        totalAmount,
+        channel: channel || (isWalkIn ? "POS" : "WEBSITE"),
+        isWalkIn,
+        serviceLocationType,
+        serviceAddress,
+        propertyDetails,
+        notes,
+        customerInstructions,
+        idempotencyKey: idempotencyKey || headerIdempotency || null,
+        actorId: context.user?.id || "PUBLIC_GUEST",
+        actorRole: context.user?.role || "CUSTOMER",
+      });
+
+      return NextResponse.json(
+        { success: true, data: booking, alreadyExists },
+        { status: alreadyExists ? 200 : 201 }
+      );
+    } catch (error: any) {
+      if (error instanceof SlotConflictError) {
+        return NextResponse.json({ success: false, error: error.message }, { status: 409 });
+      }
+      return NextResponse.json(
+        { success: false, error: error?.message || "Failed to create service booking" },
+        { status: 400 }
+      );
+    }
+  },
+  {
+    requireAuth: false,
+    requireRateLimit: true,
+  }
+);
+
+export const PATCH = withApiHandler(
+  async (req: NextRequest, context) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const { id, status, reason, assignedStaffId, newDate, newStartTime } = body;
+
+    if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) {
+      return NextResponse.json({ success: false, error: "Valid booking id is required" }, { status: 400 });
+    }
+
+    if (!status) {
+      return NextResponse.json({ success: false, error: "Target status is required" }, { status: 400 });
+    }
+
+    try {
+      const updated = await transitionServiceBookingStatus({
+        bookingId: id,
+        companyId,
+        toStatus: status,
+        actorId: context.user?.id || "STAFF",
+        actorRole: context.user?.role || "ADMIN",
+        reason,
+        assignedStaffId,
+        newDate,
+        newStartTime,
+      });
+
+      return NextResponse.json({ success: true, data: updated }, { status: 200 });
+    } catch (error: any) {
+      if (error instanceof StateTransitionError) {
+        return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+      }
+      return NextResponse.json(
+        { success: false, error: error?.message || "Failed to update booking" },
+        { status: 404 }
+      );
+    }
+  },
+  {
+    requireAuth: true,
+    requireTenant: true,
+    requireRateLimit: true,
+  }
+);

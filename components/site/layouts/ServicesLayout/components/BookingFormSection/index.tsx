@@ -102,19 +102,38 @@ export default function BookingFormSection() {
           `;
 
     try {
-      // Logic Integration: Actual API Call
-      const res = await fetch(`${apiBaseUrl}/conversations/send-to-admin`, {
+      // 1. Create Authoritative ServiceBooking Record
+      const bookingRes = await fetch(`${apiBaseUrl}/services/bookings`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId: companyId,
+          customerName: form.name,
+          customerEmail: form.email,
+          customerPhone: form.phone,
+          bookingDate: form.preferredDate,
+          startTime: form.preferredTime,
+          serviceLocationType: "CUSTOMER_LOCATION",
+          serviceAddress: form.address,
+          notes: `Service: ${form.serviceType}. Message: ${form.message}`,
+          channel: "WEBSITE",
+          vertical: "CLEANING_MAINTENANCE",
+        }),
+      });
+
+      // 2. Also send alert notification to admin conversation stream
+      fetch(`${apiBaseUrl}/conversations/send-to-admin`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           companyId: companyId,
           content: formattedMessage,
         }),
-      });
+      }).catch(() => {});
 
-      if (!res.ok) throw new Error("API error");
+      if (!bookingRes.ok) throw new Error("Booking creation failed");
 
-      console.log('Form Submitted Successfully');
+      console.log('Form & ServiceBooking Submitted Successfully');
       setSubmitSuccess(true);
       
       // Reset form

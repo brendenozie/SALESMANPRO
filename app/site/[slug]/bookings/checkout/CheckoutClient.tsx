@@ -389,6 +389,8 @@ export default function ServiceCheckoutPage({ paymentMethods = [] }: CheckoutCli
 
                   <StepWrapper active={currentStep === 1}>
                     <ScheduleStep
+                      companyId={storeFormData?.id}
+                      serviceId={listingId}
                       appointment={appointment}
                       onChange={updateAppointment}
                       price={price}
@@ -559,39 +561,18 @@ function BillingStep({ billing, onChange, errors }: any) {
 
 type Slot = { id: string; label: string; capacity?: number; remaining?: number };
 
-function ScheduleStep({ appointment, onChange, price, productType, preselectedDate, preselectedTime, errors }: any) {
-  // Simple sample available slots — in production, fetch from API per-date/provider
+function ScheduleStep({ companyId, serviceId, appointment, onChange, price, productType, preselectedDate, preselectedTime, errors }: any) {
   const defaultSlots: Slot[] = [
-                                  {
-                                    id: 'morning',
-                                    label: '08:00 AM - 11:00 AM',
-                                    capacity: 10,
-                                    remaining: 10,
-                                  },
-                                  {
-                                    id: 'midday',
-                                    label: '11:00 AM - 02:00 PM',
-                                    capacity: 10,
-                                    remaining: 10,
-                                  },
-                                  {
-                                    id: 'afternoon',
-                                    label: '02:00 PM - 05:00 PM',
-                                    capacity: 10,
-                                    remaining: 10,
-                                  },
-                                  {
-                                    id: 'evening',
-                                    label: '05:00 PM - 08:00 PM',
-                                    capacity: 10,
-                                    remaining: 10,
-                                  },
-                                ];
+    { id: '09:00', label: '09:00 - 10:00', capacity: 1, remaining: 1 },
+    { id: '11:00', label: '11:00 - 12:00', capacity: 1, remaining: 1 },
+    { id: '14:00', label: '14:00 - 15:00', capacity: 1, remaining: 1 },
+    { id: '16:00', label: '16:00 - 17:00', capacity: 1, remaining: 1 },
+  ];
 
   const [availableSlots, setAvailableSlots] = useState<Slot[]>(defaultSlots);
+  const [loadingSlots, setLoadingSlots] = useState(false);
   const [currentMonthOffset, setCurrentMonthOffset] = useState(0);
 
-  // If preselected via URL, set them
   // Pre-fill date and time from URL
   useEffect(() => {
     const updates: any = {};
@@ -609,16 +590,45 @@ function ScheduleStep({ appointment, onChange, price, productType, preselectedDa
     }
   }, [preselectedDate, preselectedTime, onChange]);
 
-  // Mock: disable weekends and past days. Replace unavailableDays with server-provided dates if available.
+  // Fetch live availability from authoritative availabilityEngine API
+  useEffect(() => {
+    if (!companyId || !appointment?.date) return;
+    let cancelled = false;
+    setLoadingSlots(true);
+    const params = new URLSearchParams({
+      companyId,
+      date: appointment.date,
+    });
+    if (serviceId) params.set('serviceId', serviceId);
+
+    fetch(`/api/services/availability?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data) return;
+        const liveSlots: Slot[] = (data.slots || []).map((s: any) => ({
+          id: s.startTime,
+          label: `${s.startTime} - ${s.endTime}`,
+          capacity: s.capacity ?? 1,
+          remaining: s.available ? (s.remainingCapacity ?? 1) : 0,
+        }));
+        setAvailableSlots(liveSlots.length > 0 ? liveSlots : defaultSlots);
+      })
+      .catch(() => {
+        if (!cancelled) setAvailableSlots(defaultSlots);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSlots(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId, serviceId, appointment?.date]);
+
   const isDateDisabled = (d: Date) => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    if (d < today) return true;
-    // disable Sundays (0) and Saturdays (6) as sample
-    const day = d.getDay();
-    if (day === 0 || day === 6) return true;
-    // optionally disable other dates by custom logic
-    return false;
+    return d < today;
   };
 
   const onSelectDate = (d: Date | null) => {
@@ -627,14 +637,11 @@ function ScheduleStep({ appointment, onChange, price, productType, preselectedDa
       return;
     }
     const iso = [
-                  d.getFullYear(),
-                  String(d.getMonth() + 1).padStart(2, '0'),
-                  String(d.getDate()).padStart(2, '0'),
-                ].join('-');
+      d.getFullYear(),
+      String(d.getMonth() + 1).padStart(2, '0'),
+      String(d.getDate()).padStart(2, '0'),
+    ].join('-');
     onChange({ date: iso, timeSlot: '' });
-    // in real app: fetch available slots for `iso` from server -> setAvailableSlots(...)
-    // we simulate slight variation in remaining capacity for fun
-    setAvailableSlots((s) => s.map((slot, i) => ({ ...slot, remaining: Math.max(0, (slot.capacity || 1) - (Math.abs(d.getDate() - i) % 3)) })));
   };
 
   return (
