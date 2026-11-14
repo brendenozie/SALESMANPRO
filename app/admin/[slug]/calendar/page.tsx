@@ -127,12 +127,14 @@ export default async function AppointmentsPage({ params }: Props) {
           Boolean(item.timeSlot) ||
           item.marketplaceListing?.itemType === "SERVICE";
         if (!isServiceOrScheduled) continue;
+        const toDateOnly = (d: Date | string) =>
+          typeof d === "string" ? d.split("T")[0] : d.toISOString().split("T")[0];
         // Only include items with scheduled dates, or fallback to order creation date for service items
         const itemDate = item.date
-          ? item.date.toISOString().split("T")[0]
+          ? toDateOnly(item.date)
           : order.deliveryDate
-            ? order.deliveryDate.toISOString().split("T")[0]
-            : order.createdAt.toISOString().split("T")[0];
+            ? toDateOnly(order.deliveryDate)
+            : toDateOnly(order.createdAt);
 
         const itemTimeSlot = item.timeSlot || order.deliveryTimeSlot || "10:00 AM";
 
