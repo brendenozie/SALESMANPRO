@@ -43,6 +43,7 @@ import POSCustomerSelector from '@/components/pos/POSCustomerSelector';
 import POSHeldOrdersModal from '@/components/pos/POSHeldOrdersModal';
 import ProductBarcodeModal from '@/components/ProductBarcodeModal';
 import POSPriceCheckModal from '@/components/pos/POSPriceCheckModal';
+import { groupProductVariants } from '@/lib/pos/normalizeProductVariants';
 import POSCameraBarcodeScannerModal from '@/components/pos/POSCameraBarcodeScannerModal';
 import POSWeighingScaleModal from '@/components/pos/POSWeighingScaleModal';
 import POSTableLayoutModal, { RestaurantTableItem } from '@/components/pos/POSTableLayoutModal';
@@ -808,7 +809,8 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
       return;
     }
     // Check if product has variants
-    if (product.option && product.option.length > 0) {
+    const grouped = groupProductVariants(product.option);
+    if (Object.keys(grouped).length > 0) {
       setVariantModalProduct(product);
       setSelectedVariants({}); // Reset variants modal state
     } else {
@@ -1652,12 +1654,8 @@ const handleProcessPayment = useCallback(() => {
 
   // Group variants by category for the modal
   const groupedVariants = useMemo(() => {
-    if (!variantModalProduct || !variantModalProduct.option) return {};
-    return variantModalProduct.option.reduce((acc: any, opt: VariantOptionItem) => {
-      if (!acc[opt.category]) acc[opt.category] = [];
-      acc[opt.category].push(opt);
-      return acc;
-    }, {});
+    if (!variantModalProduct) return {};
+    return groupProductVariants(variantModalProduct.option);
   }, [variantModalProduct]);
 
   return (
@@ -2120,7 +2118,7 @@ const handleProcessPayment = useCallback(() => {
                 <h3 className="text-lg font-black text-zinc-900 dark:text-white">Select Options</h3>
                 <p className="text-sm text-zinc-500">{variantModalProduct.name}</p>
               </div>
-              <button onClick={() => setVariantModalProduct(null)} className="p-1 bg-zinc-100 dark:bg-zinc-800 rounded-full text-zinc-500 hover:text-zinc-900">
+              <button type="button" onClick={() => setVariantModalProduct(null)} className="p-1 bg-zinc-100 dark:bg-zinc-800 rounded-full text-zinc-500 hover:text-zinc-900">
                 <XMarkIcon className="w-5 h-5" />
               </button>
             </div>
@@ -2130,12 +2128,13 @@ const handleProcessPayment = useCallback(() => {
                 <div key={category}>
                   <h4 className="text-xs font-bold uppercase tracking-widest text-zinc-400 mb-3">{category}</h4>
                   <div className="flex flex-wrap gap-2">
-                    {groupedVariants[category].map((opt: VariantOptionItem) => {
+                    {groupedVariants[category].map((opt: VariantOptionItem, optIdx: number) => {
                       const isSelected = selectedVariants[category]?.name === opt.name;
                       return (
                         <button
-                          key={opt.name}
-                          onClick={() => setSelectedVariants({ ...selectedVariants, [category]: opt })}
+                          key={`${category}-${opt.name}-${optIdx}`}
+                          type="button"
+                          onClick={() => setSelectedVariants(prev => ({ ...prev, [category]: opt }))}
                           className={`px-4 py-2 rounded-xl text-sm font-bold transition-all border-2 flex items-center gap-2 ${
                             isSelected
                               ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400'
@@ -2168,6 +2167,7 @@ const handleProcessPayment = useCallback(() => {
                 </span>
               </div>
               <button
+                type="button"
                 onClick={() => executeAddToCart(variantModalProduct, Object.values(selectedVariants))}
                 disabled={Object.keys(groupedVariants).length !== Object.keys(selectedVariants).length}
                 className="w-full bg-indigo-600 hover:bg-indigo-700 disabled:bg-zinc-300 disabled:text-zinc-500 text-white py-3 rounded-xl font-bold transition-all active:scale-95"

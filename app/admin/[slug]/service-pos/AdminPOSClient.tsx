@@ -43,6 +43,7 @@ import POSHeldOrdersModal from '@/components/pos/POSHeldOrdersModal';
 import POSWalkInQueuePanel from '@/components/pos/POSWalkInQueueDrawer';
 import { executeUnifiedPrint } from '@/lib/printing/unifiedPrintClient';
 import { useBarcodeScannerWedge, scanAudio } from '@/lib/pos/useBarcodeScannerWedge';
+import { groupProductVariants } from '@/lib/pos/normalizeProductVariants';
 import type { POSCustomerRecord as POSCustomer, POSOperatorInfo as POSOperator, POSSessionInfo as POSSession, POSHeldOrder } from '@/types/pos';
 
 // --- Persistent State Hook ---
@@ -415,6 +416,10 @@ const AdminServicePOSClient: React.FC<{
     // Variants Modal State
     const [variantModalProduct, setVariantModalProduct] = useState<MarketListingForm | null>(null);
     const [selectedVariants, setSelectedVariants] = useState<Record<string, VariantOptionItem>>({});
+    const groupedVariants = useMemo(
+        () => (variantModalProduct ? groupProductVariants(variantModalProduct.option) : {}),
+        [variantModalProduct]
+    );
 
     const [splits, setSplits] = useState<{ method: string; amount: number }[]>([
         { method: 'cash', amount: 0 }
@@ -695,7 +700,8 @@ const AdminServicePOSClient: React.FC<{
     }, []);
 
     const handleAddToCart = useCallback((product: MarketListingForm) => {
-        if (product.option && product.option.length > 0) {
+        const grouped = groupProductVariants(product.option);
+        if (Object.keys(grouped).length > 0) {
             setVariantModalProduct(product);
             setSelectedVariants({});
         } else {
@@ -1486,33 +1492,31 @@ const AdminServicePOSClient: React.FC<{
                                         <h3 className="font-bold text-sm text-zinc-900 dark:text-white">Configure Service Option Variations</h3>
                                         <p className="text-xs text-zinc-400 mt-0.5">{variantModalProduct.name}</p>
                                     </div>
-                                    <button onClick={() => setVariantModalProduct(null)} className="p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400">
+                                    <button type="button" onClick={() => setVariantModalProduct(null)} className="p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-400">
                                         <XMarkIcon className="w-5 h-5" />
                                     </button>
                                 </div>
                                 <div className="p-4 space-y-4 max-h-[350px] overflow-y-auto">
-                                    {(variantModalProduct.option as any[]).map((optGroup: any, idx: number) => (
-                                        <div key={idx} className="space-y-1.5">
-                                            <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">{optGroup.name || 'Modifier'}</label>
+                                    {Object.keys(groupedVariants).map((category) => (
+                                        <div key={category} className="space-y-1.5">
+                                            <label className="text-xs font-bold text-zinc-400 uppercase tracking-wider">{category}</label>
                                             <div className="flex flex-wrap gap-2">
-                                                {(optGroup.values || []).map((val: any, valIdx: number) => {
-                                                    const optionName = typeof val === 'string' ? val : val.name;
-                                                    const extraCost = typeof val === 'string' ? 0 : (val.extraPrice || 0);
-                                                    const isSelected = selectedVariants[optGroup.name]?.name === optionName;
+                                                {groupedVariants[category].map((opt, valIdx) => {
+                                                    const isSelected = selectedVariants[category]?.name === opt.name;
                                                     return (
                                                         <button
-                                                            key={valIdx}
+                                                            key={`${category}-${opt.name}-${valIdx}`}
                                                             type="button"
                                                             onClick={() => setSelectedVariants(prev => ({
                                                                 ...prev,
-                                                                [optGroup.name]: { category: optGroup.name, name: optionName, extraPrice: extraCost }
+                                                                [category]: opt
                                                             }))}
                                                             className={`px-3 py-1.5 text-xs rounded-xl border transition ${isSelected
                                                                 ? 'border-teal-600 bg-teal-50 dark:bg-teal-950/30 text-teal-600 dark:text-teal-400 font-bold'
                                                                 : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300'
                                                                 }`}
                                                         >
-                                                            {optionName} {extraCost > 0 ? `(+${currencySymbol}${extraCost})` : ''}
+                                                            {opt.name} {opt.extraPrice > 0 ? `(+${currencySymbol}${opt.extraPrice.toLocaleString()})` : ''}
                                                         </button>
                                                     );
                                                 })}
@@ -1520,14 +1524,27 @@ const AdminServicePOSClient: React.FC<{
                                         </div>
                                     ))}
                                 </div>
-                                <div className="p-4 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50">
+                                <div className="p-4 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 space-y-3">
+                                    <div className="flex items-center justify-between text-xs">
+                                        <span className="text-zinc-500 font-medium">Item Total</span>
+                                        <span className="text-sm font-black text-teal-600 dark:text-teal-400">
+                                            {currencySymbol}{(
+                                                (variantModalProduct.finalPrice || variantModalProduct.sellingPrice || 0) +
+                                                Object.values(selectedVariants).reduce((sum, o) => sum + (o.extraPrice || 0), 0)
+                                            ).toLocaleString()}
+                                        </span>
+                                    </div>
                                     <button
                                         type="button"
                                         onClick={() => executeAddToCart(variantModalProduct, Object.values(selectedVariants))}
-                                        className="w-full py-2.5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold rounded-xl active:scale-98 transition"
+                                        disabled={Object.keys(groupedVariants).length !== Object.keys(selectedVariants).length}
+                                        className="w-full py-2.5 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 disabled:bg-zinc-300 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-500 text-xs font-bold rounded-xl active:scale-98 transition"
                                     >
                                         Add Selection to Order Line
                                     </button>
+                                    {Object.keys(groupedVariants).length !== Object.keys(selectedVariants).length && (
+                                        <p className="text-[10px] text-center text-red-500">Please select an option for each category.</p>
+                                    )}
                                 </div>
                             </motion.div>
                         </div>
