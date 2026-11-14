@@ -4,6 +4,8 @@ import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { getVerticalProfile } from "@/lib/services/verticalProfiles";
 import POSCustomerSelector, { type POSCustomerRecord } from "@/components/pos/POSCustomerSelector";
+import DocumentPdfPreviewModal from "@/components/documents/DocumentPdfPreviewModal";
+import type { DocumentType } from "@/lib/documents/types";
 import {
   WrenchScrewdriverIcon,
   PlusIcon,
@@ -15,6 +17,7 @@ import {
   MagnifyingGlassIcon,
   XMarkIcon,
   TrashIcon,
+  PrinterIcon,
 } from "@heroicons/react/24/outline";
 
 const VERTICALS = [
@@ -96,6 +99,20 @@ export default function AdminJobCardsPage() {
   });
   const [drawerSaving, setDrawerSaving] = useState(false);
   const [payloadDraft, setPayloadDraft] = useState<Record<string, string>>({});
+  const [printModal, setPrintModal] = useState<{
+    type: DocumentType;
+    id: string;
+    number: string;
+  } | null>(null);
+
+  const getJobDocumentIds = (jc: any) => {
+    const quotations = Array.isArray(jc?.quotations) ? jc.quotations : [];
+    const convertedQuote = quotations.find((q: any) => q.convertedInvoiceId);
+    const latestQuote = quotations[0] || null;
+    const invoiceId: string | null = convertedQuote?.convertedInvoiceId || jc?.orderId || null;
+    const receiptId: string | null = jc?.orderId || null;
+    return { invoiceId, receiptId, latestQuote };
+  };
 
   const fetchJobCards = useCallback(async () => {
     setLoading(true);
@@ -769,6 +786,35 @@ export default function AdminJobCardsPage() {
                     Settle in POS
                   </button>
                 )}
+                {(() => {
+                  const { invoiceId, receiptId } = getJobDocumentIds(jc);
+                  return (
+                    <>
+                      {invoiceId && (
+                        <button
+                          type="button"
+                          onClick={() => setPrintModal({ type: "INVOICE", id: invoiceId, number: jc.jobNumber })}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-medium hover:bg-slate-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                          title="Preview & Print Invoice PDF"
+                        >
+                          <PrinterIcon className="w-3.5 h-3.5" />
+                          Invoice PDF
+                        </button>
+                      )}
+                      {receiptId && (
+                        <button
+                          type="button"
+                          onClick={() => setPrintModal({ type: "SALES_RECEIPT", id: receiptId, number: jc.jobNumber })}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-medium hover:bg-slate-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200"
+                          title="Preview & Print Receipt PDF"
+                        >
+                          <PrinterIcon className="w-3.5 h-3.5" />
+                          Receipt PDF
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
 
               <div className="flex items-center gap-2 pt-1">
@@ -998,6 +1044,55 @@ export default function AdminJobCardsPage() {
               </form>
             </div>
 
+            {/* Documents & PDF Printing */}
+            {(() => {
+              const { invoiceId, receiptId, latestQuote } = getJobDocumentIds(selectedCard);
+              if (!invoiceId && !receiptId && !latestQuote) return null;
+              return (
+                <div className="space-y-2 border-t border-gray-200 dark:border-gray-800 pt-4">
+                  <h4 className="text-sm font-semibold text-gray-900 dark:text-white">Documents &amp; PDF Printing</h4>
+                  <div className="flex flex-wrap gap-2">
+                    {invoiceId && (
+                      <button
+                        type="button"
+                        onClick={() => setPrintModal({ type: "INVOICE", id: invoiceId, number: selectedCard.jobNumber })}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100"
+                      >
+                        <PrinterIcon className="w-4 h-4" />
+                        Print / Download Invoice (A4)
+                      </button>
+                    )}
+                    {receiptId && (
+                      <button
+                        type="button"
+                        onClick={() => setPrintModal({ type: "SALES_RECEIPT", id: receiptId, number: selectedCard.jobNumber })}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100"
+                      >
+                        <PrinterIcon className="w-4 h-4" />
+                        Print / Download Receipt
+                      </button>
+                    )}
+                    {latestQuote && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPrintModal({
+                            type: "QUOTATION",
+                            id: latestQuote.id,
+                            number: latestQuote.quotationNumber || selectedCard.jobNumber,
+                          })
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100"
+                      >
+                        <PrinterIcon className="w-4 h-4" />
+                        Print / Download Quote
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Linked Quotations */}
             {Array.isArray(selectedCard.quotations) && selectedCard.quotations.length > 0 && (
               <div className="space-y-2 border-t border-gray-200 dark:border-gray-800 pt-4">
@@ -1005,11 +1100,43 @@ export default function AdminJobCardsPage() {
                 {selectedCard.quotations.map((q: any) => (
                   <div
                     key={q.id}
-                    className="flex items-center justify-between text-xs p-2.5 rounded-lg bg-slate-50 dark:bg-gray-800"
+                    className="flex items-center justify-between gap-2 text-xs p-2.5 rounded-lg bg-slate-50 dark:bg-gray-800"
                   >
                     <span className="font-mono font-semibold">{q.quotationNumber}</span>
                     <span>{q.status}</span>
                     <span className="font-semibold">KES {Number(q.totalAmount || 0).toLocaleString()}</span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPrintModal({
+                            type: "QUOTATION",
+                            id: q.id,
+                            number: q.quotationNumber || selectedCard.jobNumber,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-gray-300 dark:border-gray-600 text-[11px] hover:bg-gray-100 dark:hover:bg-gray-700"
+                      >
+                        <PrinterIcon className="w-3 h-3" />
+                        PDF
+                      </button>
+                      {q.convertedInvoiceId && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPrintModal({
+                              type: "INVOICE",
+                              id: q.convertedInvoiceId,
+                              number: q.quotationNumber || selectedCard.jobNumber,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-emerald-300 text-emerald-700 text-[11px] hover:bg-emerald-50"
+                        >
+                          <PrinterIcon className="w-3 h-3" />
+                          Invoice
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1069,6 +1196,17 @@ export default function AdminJobCardsPage() {
             </div>
           </form>
         </div>
+      )}
+      {printModal && companyId && (
+        <DocumentPdfPreviewModal
+          isOpen={true}
+          onClose={() => setPrintModal(null)}
+          documentType={printModal.type}
+          documentId={printModal.id}
+          documentNumber={printModal.number}
+          companySlug={slug}
+          companyId={companyId}
+        />
       )}
     </div>
   );
