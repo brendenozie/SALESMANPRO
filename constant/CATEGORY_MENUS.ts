@@ -359,12 +359,12 @@ const commonEcommerce = (
         {
           label: "Delivery",
           href: `/admin/${adminSlug}/deliveries`,
-        // minTier removed: payments dashboard always accessible
+          // minTier removed: payments dashboard always accessible
         },
         {
           label: "Payments",
           href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-        // minTier removed: payments dashboard always accessible
+          // minTier removed: payments dashboard always accessible
         },
       ],
     },
@@ -1333,7 +1333,7 @@ export const getCategoryMenus = (
           {
             label: "Clients",
             href: `/admin/${adminSlug}/consumers`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
           {
             label: "Quotations",
@@ -1348,7 +1348,7 @@ export const getCategoryMenus = (
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -1513,47 +1513,47 @@ export const getCategoryMenus = (
         icon: HomeIcon,
       },
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/service-pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -1628,7 +1628,7 @@ export const getCategoryMenus = (
           {
             label: "Clients",
             href: `/admin/${adminSlug}/consumers`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
           {
             label: "Quotations",
@@ -1643,7 +1643,7 @@ export const getCategoryMenus = (
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -1745,7 +1745,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -1913,50 +1913,50 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/health-pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/health-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -2139,50 +2139,50 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/service-pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -2367,7 +2367,7 @@ export const getCategoryMenus = (
           {
             label: "Clients",
             href: `/admin/${adminSlug}/consumers`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
           {
             label: "Quotations",
@@ -2382,7 +2382,7 @@ export const getCategoryMenus = (
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -2436,50 +2436,50 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/service-pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -2658,7 +2658,7 @@ export const getCategoryMenus = (
           {
             label: "Clients",
             href: `/admin/${adminSlug}/consumers`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
           {
             label: "Quotations",
@@ -2673,7 +2673,7 @@ export const getCategoryMenus = (
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -2733,50 +2733,50 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/service-pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -2961,7 +2961,7 @@ export const getCategoryMenus = (
           {
             label: "Clients",
             href: `/admin/${adminSlug}/consumers`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
           {
             label: "Quotations",
@@ -2976,7 +2976,7 @@ export const getCategoryMenus = (
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -3036,7 +3036,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Blogs",
@@ -3229,7 +3229,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Website Builder",
@@ -3831,7 +3831,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -4048,7 +4048,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -4257,7 +4257,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -4278,47 +4278,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Products",
         icon: ClipboardDocumentListIcon,
@@ -4508,7 +4508,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Website Builder",
@@ -4565,47 +4565,47 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/company-pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/company-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Users",
         icon: UsersIcon,
@@ -4914,7 +4914,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -5053,7 +5053,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "AI Workforce",
@@ -5246,7 +5246,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -5418,7 +5418,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -5602,7 +5602,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -5764,7 +5764,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -5926,7 +5926,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -6088,7 +6088,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -6408,7 +6408,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       }, // Overall view of key metrics
       {
         label: "Categories",
@@ -6663,50 +6663,50 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       }, // Overview of gym activity
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/fitness-pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/fitness-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -6985,7 +6985,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       }, // Overview of key metrics
       {
         label: "Website Builder",
@@ -7178,7 +7178,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       }, // Overview of key metrics
       {
         label: "Website Builder",
@@ -7432,7 +7432,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       }, // Overview of key metrics
       {
         label: "Categories",
@@ -7627,7 +7627,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       }, // Overview of key metrics
       {
         label: "Categories",
@@ -7672,12 +7672,12 @@ export const getCategoryMenus = (
           {
             label: "Delivery",
             href: `/admin/${adminSlug}/deliveries`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-        // minTier removed: payments dashboard always accessible
+            // minTier removed: payments dashboard always accessible
           },
         ],
       },
@@ -7898,7 +7898,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Categories",
@@ -8057,7 +8057,7 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
 
       // Trips & Routes
@@ -9076,50 +9076,50 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/service-pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -9258,50 +9258,50 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/service-pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -9376,50 +9376,50 @@ export const getCategoryMenus = (
         label: "Dashboard",
         href: `/admin/${adminSlug}`,
         icon: HomeIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
-      label: "POS",
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Basic",
-      subItems: [
-        {
-          label: "Store POS Register",
-          href: `/admin/${adminSlug}/service-pos`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Display (CFD)",
-          href: `/pos/cfd`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Hardware Settings",
-          href: `/admin/${adminSlug}/settings/pos-hardware`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Kitchen Display (KDS)",
-          href: `/admin/${adminSlug}/pos/kds`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Loyalty Programme",
-          href: `/admin/${adminSlug}/loyalty`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Customer Credit Accounts",
-          href: `/admin/${adminSlug}/credit-accounts`,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Devices & Sync",
-          href: `/admin/${adminSlug}/settings/devices-sync`,
-          minTier: "Ghuba Basic",
-        },
-      ],
-    },
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
       {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
@@ -9499,7 +9499,7 @@ export const getCategoryMenus = (
         label: "Notifications",
         href: `/admin/${adminSlug}/notifications`,
         icon: BellIcon,
-      // minTier removed: dashboard always accessible
+        // minTier removed: dashboard always accessible
       },
       {
         label: "Settings",

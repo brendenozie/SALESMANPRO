@@ -608,10 +608,10 @@ export default function BlogsClient({
                               setSelectedBlog({ ...blog, ...data.blog });
                               setShowEditModal(true);
                             } else {
-                              toast.error(data?.error || "Failed to load article content");
+                              showToast("err", data?.error || "Failed to load article content");
                             }
                           } catch {
-                            toast.error("Failed to load article content");
+                            showToast("err", "Failed to load article content");
                           } finally {
                             setBusyId(null);
                           }

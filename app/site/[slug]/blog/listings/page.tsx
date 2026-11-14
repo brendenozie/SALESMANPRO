@@ -52,7 +52,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
   const seoRes = SEOService.generate({
     siteType: "TENANT_STORE",
-    pageType: "COLLECTION",
+    pageType: "BLOG",
     currentPath: "/blog/listings",
     requestHost,
     tenant: {

@@ -10,6 +10,7 @@ export type BlogItem = {
   title: string;
   slug: string;
   excerpt: string | null;
+  content?: string | null;
   coverImage: string | null;
   categories: string[];
   category: string | null;

@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
       limit,
     });
 
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({ ...result, success: true });
   } catch (err: any) {
     console.error("[ADMIN_MEDIA_GET_ERROR]", err);
     return NextResponse.json(
@@ -84,7 +84,7 @@ export async function DELETE(req: NextRequest) {
     }
 
     const result = await deleteMediaAsset(mediaId, authRes.companyId, { force });
-    return NextResponse.json({ success: true, ...result });
+    return NextResponse.json({ ...result, success: true });
   } catch (err: any) {
     console.error("[ADMIN_MEDIA_DELETE_ERROR]", err);
     return NextResponse.json(

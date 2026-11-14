@@ -1000,7 +1000,15 @@ export default function AddEditBlogModal({
           if (mediaPickerTarget === "cover") {
             setImages((prev) => [
               ...prev.filter(Boolean),
-              { index: prev.length, url, source: "server" },
+              {
+                id: asset.id || `media-${Date.now()}`,
+                title: asset.filename || formData.title || "Media Asset",
+                author: formData.author || "Media Library",
+                fileName: asset.filename,
+                coverPreviewUrl: url,
+                url,
+                source: "server",
+              },
             ]);
           } else if (mediaPickerTarget === "inline") {
             const safeAlt = (asset.filename || "Image").replace(/"/g, "&quot;");
