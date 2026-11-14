@@ -76,7 +76,7 @@ export class LinkedInAdapter extends BaseSocialPlatformAdapter {
     if (apiRes.status >= 400 || res?.serviceErrorCode) {
       return {
         success: false,
-        errorMessage: res?.message || `LinkedIn API error (${apiRes.status})`,
+        error: res?.message || `LinkedIn API error (${apiRes.status})`,
         rawResponse: res,
       };
     }
