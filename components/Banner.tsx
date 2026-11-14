@@ -305,7 +305,7 @@ export default function HeroSection() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-orange-500/20 bg-orange-500/10 text-orange-600 dark:text-orange-400 text-xs font-bold uppercase tracking-widest backdrop-blur-md"
+            className="inline-flex items-center gap-2 px-3.5 py-1.5 text-orange-600 dark:text-orange-400 text-xs font-bold uppercase tracking-widest backdrop-blur-md"
           >
             <SparklesIcon className="w-3.5 h-3.5" />
             <span>POS · Online Storefront · M-PESA Autopilot</span>
@@ -509,13 +509,13 @@ export default function HeroSection() {
                 </div>
                 <div>
                   <div className="text-xs font-bold tracking-wide text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <span>SalesmanPro OS</span>
+                    <span>SalesmanPro</span>
                     <span className="px-1.5 py-0.5 rounded text-[9px] font-extrabold bg-orange-500/10 text-orange-600 dark:text-orange-400">
-                      PRO
+
                     </span>
                   </div>
                   <div className="text-[10px] text-slate-400 dark:text-slate-500 font-medium tracking-wider uppercase">
-                    Live Workspace Stream
+                    Workspace
                   </div>
                 </div>
               </div>
