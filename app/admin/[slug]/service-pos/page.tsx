@@ -124,11 +124,25 @@ export default async function PosPage({ params, searchParams }: PageProps) {
     console.error("[SERVICE_POS_CATEGORIES_FETCH_ERROR]", error);
   }
 
+  let initialJobCardSettlement: {
+    jobCardId: string;
+    jobNumber: string;
+    customerName: string;
+    customerPhone: string;
+    consumerId: string | null;
+    assignedStaffId: string | null;
+    totalAmount: number;
+    depositPaid: number;
+    balanceDue: number;
+    alreadySettled: boolean;
+  } | null = null;
+
   // 5. Fetch Marketplace Listings (Services) directly from database
   try {
     let whereClause: any = {
       isAvailable: true,
       status: "ACTIVE",
+      itemType: "SERVICE",
       ...(isGhuba ? {} : { companyId }),
     };
 
@@ -199,33 +213,76 @@ export default async function PosPage({ params, searchParams }: PageProps) {
     console.error("[SERVICE_POS_PRODUCTS_FETCH_ERROR]", error);
   }
 
-  // If launched from /job-cards?jobCardId=..., prepend the job card balance item for immediate POS settlement
+  // If launched from /job-cards?jobCardId=..., preload the job card balance item for immediate POS settlement
   if (jobCardId && /^[0-9a-fA-F]{24}$/.test(jobCardId)) {
     try {
       const jc = await prisma.serviceJobCard.findFirst({
         where: { id: jobCardId, companyId },
-        include: { booking: { select: { depositPaid: true, depositAmount: true } } },
+        include: {
+          booking: { select: { depositPaid: true, depositAmount: true } },
+          quotations: {
+            where: { status: { in: ["ACCEPTED", "SENT", "CONVERTED"] } },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
+        },
       });
       if (jc) {
+        const acceptedQuote = jc.quotations?.[0];
+        const authoritativeTotal = Number(
+          acceptedQuote?.totalAmount && Number(acceptedQuote.totalAmount) > 0
+            ? acceptedQuote.totalAmount
+            : jc.finalAmount || 0
+        );
         const depositPaid = jc.booking?.depositPaid ? Number(jc.booking.depositAmount || 0) : 0;
-        const balanceDue = Math.max(0, Number(jc.finalAmount || 0) - depositPaid);
-        initialProducts = [
-          {
-            id: jc.id,
-            name: `Job #${jc.jobNumber} (${jc.customerName})`,
-            sellingPrice: balanceDue,
-            finalPrice: balanceDue,
-            quantity: 1,
-            isAvailable: true,
-            images: [],
-            category: "Job Card Settlement",
-            description: jc.diagnosticFindings || jc.inspectionNotes || "Service work order balance settlement",
-            barcode: jc.jobNumber,
-            sku: jc.jobNumber,
-            categoryId: "job-card-settlement",
-          } as any,
-          ...initialProducts,
-        ];
+        let invoicePaid = 0;
+        if (acceptedQuote?.convertedInvoiceId) {
+          const inv = await prisma.invoice.findUnique({
+            where: { id: acceptedQuote.convertedInvoiceId },
+            select: { amountPaid: true },
+          });
+          invoicePaid = Number(inv?.amountPaid || 0);
+        }
+        const totalAlreadyPaid = depositPaid + invoicePaid;
+        const balanceDue = Math.max(0, authoritativeTotal - totalAlreadyPaid);
+        const alreadySettled =
+          jc.stage === "COMPLETED" || Boolean(jc.orderId) || balanceDue <= 0;
+
+        initialJobCardSettlement = {
+          jobCardId: jc.id,
+          jobNumber: jc.jobNumber,
+          customerName: jc.customerName,
+          customerPhone: jc.customerPhone,
+          consumerId: jc.consumerId || null,
+          assignedStaffId: jc.assignedStaffId || null,
+          totalAmount: authoritativeTotal,
+          depositPaid: totalAlreadyPaid,
+          balanceDue,
+          alreadySettled,
+        };
+
+        if (!alreadySettled) {
+          initialProducts = [
+            {
+              id: jc.id,
+              name: `Job #${jc.jobNumber} (${jc.customerName})`,
+              sellingPrice: balanceDue,
+              finalPrice: balanceDue,
+              quantity: 1,
+              isAvailable: true,
+              images: [],
+              category: "Job Card Settlement",
+              description:
+                jc.diagnosticFindings ||
+                jc.inspectionNotes ||
+                `Work order balance settlement (Total ${authoritativeTotal}, Paid ${totalAlreadyPaid})`,
+              barcode: jc.jobNumber,
+              sku: jc.jobNumber,
+              categoryId: "job-card-settlement",
+            } as any,
+            ...initialProducts,
+          ];
+        }
       }
     } catch (jcErr) {
       console.warn("[SERVICE_POS_JOBCARD_PRELOAD]", jcErr);
@@ -239,6 +296,7 @@ export default async function PosPage({ params, searchParams }: PageProps) {
       initialStaff={initialStaff}
       initialCategories={initialCategories}
       initialProducts={initialProducts}
+      initialJobCardSettlement={initialJobCardSettlement}
       userId={session?.user?.id || null}
       userName={userName}
       totalPages={totalPages}

@@ -1,4 +1,5 @@
 import prisma from "@/server/db/prismadb";
+import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 
 import type { POSCustomerRecord, SearchPOSCustomersInput, CreatePOSCustomerInput } from "@/types/pos";
 
@@ -34,6 +35,10 @@ export async function searchPOSCustomers(
     }
     if (digitsOnly && digitsOnly.length >= 4 && digitsOnly !== escapedQuery) {
       userOr.push({ phone: { contains: digitsOnly, mode: "insensitive" } });
+    }
+    const normalizedSearchPhone = normalizePhoneNumber(cleanQuery);
+    if (normalizedSearchPhone && normalizedSearchPhone.length >= 9 && normalizedSearchPhone !== digitsOnly) {
+      userOr.push({ phone: { contains: normalizedSearchPhone, mode: "insensitive" } });
     }
 
     whereFilter.user = {
@@ -148,14 +153,19 @@ export async function createPOSCustomer(
     throw new Error("Customer name is required");
   }
 
-  const cleanPhone = (phone || "").trim();
+  const rawPhone = (phone || "").trim();
+  const cleanPhone = rawPhone ? normalizePhoneNumber(rawPhone) || rawPhone : "";
   const cleanEmail = (email || "").trim().toLowerCase();
 
   // Deduplication Check:
-  // 1. Look for existing User with phone or email in this company
+  // 1. Look for existing User with normalized or raw phone or email in this company
   if (cleanPhone || cleanEmail) {
     const orConditions: any[] = [];
     if (cleanPhone) orConditions.push({ phone: cleanPhone });
+    if (rawPhone && rawPhone !== cleanPhone) orConditions.push({ phone: rawPhone });
+    if (rawPhone && rawPhone.startsWith("0") && rawPhone.length === 10) {
+      orConditions.push({ phone: `+254${rawPhone.slice(1)}` });
+    }
     if (cleanEmail) orConditions.push({ email: cleanEmail });
 
     const existingUsers = await prisma.user.findMany({

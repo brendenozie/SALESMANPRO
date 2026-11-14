@@ -381,8 +381,17 @@ export const PATCH = withApiHandler(
         },
       });
 
+      const pinnedQuotationId =
+        body.quotationId && /^[0-9a-fA-F]{24}$/.test(String(body.quotationId))
+          ? String(body.quotationId)
+          : null;
       await prisma.quotation.updateMany({
-        where: { jobCardId: jobCard.id, companyId: jobCard.companyId, status: { in: ["DRAFT", "SENT"] } },
+        where: {
+          jobCardId: jobCard.id,
+          companyId: jobCard.companyId,
+          status: { in: ["DRAFT", "SENT"] },
+          ...(pinnedQuotationId ? { id: pinnedQuotationId } : {}),
+        },
         data: { status: "ACCEPTED" },
       }).catch(() => { });
 
@@ -411,11 +420,16 @@ export const PATCH = withApiHandler(
         return NextResponse.json({ success: false, error: "No quote/job card found for this reference" }, { status: 404 });
       }
 
+      const pinnedQuotationId =
+        body.quotationId && /^[0-9a-fA-F]{24}$/.test(String(body.quotationId))
+          ? String(body.quotationId)
+          : null;
+      const nextRejectedStage = body.cancelJob === true ? "CANCELLED" : "DIAGNOSING";
       const prevHistory = Array.isArray(jobCard.auditHistory) ? (jobCard.auditHistory as any[]) : [];
       const updatedJobCard = await prisma.serviceJobCard.update({
         where: { id: jobCard.id },
         data: {
-          stage: "CANCELLED",
+          stage: nextRejectedStage as any,
           isApprovedByCustomer: false,
           auditHistory: [
             ...prevHistory,
@@ -423,7 +437,8 @@ export const PATCH = withApiHandler(
               actorId: "CUSTOMER",
               actorRole: "CUSTOMER",
               fromStage: jobCard.stage,
-              toStage: "CANCELLED",
+              toStage: nextRejectedStage,
+              quotationId: pinnedQuotationId,
               reason: reason || "Customer declined service quote",
               timestamp: new Date().toISOString(),
             },
@@ -432,7 +447,12 @@ export const PATCH = withApiHandler(
       });
 
       await prisma.quotation.updateMany({
-        where: { jobCardId: jobCard.id, companyId: jobCard.companyId, status: { in: ["DRAFT", "SENT"] } },
+        where: {
+          jobCardId: jobCard.id,
+          companyId: jobCard.companyId,
+          status: { in: ["DRAFT", "SENT"] },
+          ...(pinnedQuotationId ? { id: pinnedQuotationId } : {}),
+        },
         data: { status: "REJECTED" },
       }).catch(() => { });
 

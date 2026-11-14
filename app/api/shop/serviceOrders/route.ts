@@ -186,6 +186,47 @@ export const POST = withApiHandler(
         }
       }
 
+      // Phase 1 & 5: If settling an existing ServiceJobCard from Service POS, validate & guard against duplicate settlement
+      const settleJobCardId =
+        incoming.jobCardId && /^[0-9a-fA-F]{24}$/.test(String(incoming.jobCardId))
+          ? String(incoming.jobCardId)
+          : null;
+      let existingJobCardToSettle: any = null;
+      if (settleJobCardId && data.companyId) {
+        existingJobCardToSettle = await prisma.serviceJobCard.findFirst({
+          where: { id: settleJobCardId, companyId: data.companyId },
+          include: {
+            booking: true,
+            lineItems: true,
+            quotations: { include: { items: true }, orderBy: { createdAt: "desc" } },
+          },
+        });
+        if (!existingJobCardToSettle) {
+          return response({ success: false, error: "Job card not found for this store" }, 404);
+        }
+        if (existingJobCardToSettle.stage === "COMPLETED" || existingJobCardToSettle.orderId) {
+          return response(
+            { success: false, error: "This job card has already been settled and completed." },
+            409
+          );
+        }
+      }
+
+      // Resolve User.id -> Consumer.id so ServiceBooking.consumerId & ServiceJobCard.consumerId store canonical Consumer.id
+      let resolvedConsumerId: string | null = null;
+      if (data.consumerId && data.companyId && /^[0-9a-fA-F]{24}$/.test(String(data.consumerId))) {
+        const directConsumer = await prisma.consumer.findFirst({
+          where: {
+            companyId: data.companyId,
+            OR: [{ id: String(data.consumerId) }, { userId: String(data.consumerId) }],
+          },
+          select: { id: true },
+        });
+        resolvedConsumerId = directConsumer?.id || null;
+      } else if (existingJobCardToSettle?.consumerId) {
+        resolvedConsumerId = existingJobCardToSettle.consumerId;
+      }
+
       /**
        * --------------------------------------------------
        * UNIFIED CREATE ORDER
@@ -254,12 +295,85 @@ export const POST = withApiHandler(
         });
       }
 
-      // Bridge into authoritative ServiceBooking so Storefront, Ghuba & POS share one source of truth
+      // Bridge into authoritative ServiceBooking / ServiceJobCard so Storefront, Ghuba & POS share one source of truth
       let serviceBooking = null;
       let serviceJobCard = null;
       let bookingWarning: string | null = null;
       const firstItem = data.items?.[0];
-      if (!result.alreadyExists && data.companyId && firstItem) {
+
+      if (existingJobCardToSettle && !result.alreadyExists && data.companyId) {
+        // Settlement Mode: link CustomerOrder & Invoice to existing ServiceJobCard, do NOT spawn duplicate ServiceBooking
+        try {
+          serviceJobCard = await prisma.$transaction(async (tx) => {
+            const acceptedOrSentQuote = existingJobCardToSettle.quotations?.find(
+              (q: any) => !q.convertedInvoiceId && (q.status === "ACCEPTED" || q.status === "SENT")
+            );
+            if (acceptedOrSentQuote) {
+              const invNum = `INV-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+              const createdInv = await tx.invoice.create({
+                data: {
+                  invoiceNumber: invNum,
+                  companyId: data.companyId,
+                  orderId: result.order.id,
+                  quotationId: acceptedOrSentQuote.id,
+                  consumerId: resolvedConsumerId,
+                  customerName: existingJobCardToSettle.customerName,
+                  customerPhone: existingJobCardToSettle.customerPhone,
+                  subtotal: Number(acceptedOrSentQuote.subtotal || 0),
+                  taxAmount: Number(acceptedOrSentQuote.taxAmount || 0),
+                  discountAmount: Number(acceptedOrSentQuote.discountAmount || 0),
+                  amount: Number(acceptedOrSentQuote.totalAmount || 0),
+                  amountPaid: Number(result.order.totalFinalPrice || 0),
+                  amountDue: 0,
+                  currency: acceptedOrSentQuote.currency || "KES",
+                  issueDate: new Date(),
+                  dueDate: new Date(),
+                  status: "PAID",
+                },
+              });
+              await tx.quotation.update({
+                where: { id: acceptedOrSentQuote.id },
+                data: { status: "CONVERTED", convertedInvoiceId: createdInv.id },
+              });
+            }
+
+            if (existingJobCardToSettle.bookingId) {
+              serviceBooking = await tx.serviceBooking.update({
+                where: { id: existingJobCardToSettle.bookingId },
+                data: { paymentStatus: "COMPLETED" },
+              });
+            }
+
+            const existingAudit = Array.isArray(existingJobCardToSettle.auditHistory)
+              ? existingJobCardToSettle.auditHistory
+              : [];
+            return await tx.serviceJobCard.update({
+              where: { id: existingJobCardToSettle.id },
+              data: {
+                orderId: result.order.id,
+                consumerId: resolvedConsumerId || existingJobCardToSettle.consumerId || null,
+                stage: "COMPLETED",
+                actualCompletedDate: new Date(),
+                auditHistory: [
+                  ...existingAudit,
+                  {
+                    actorId: data.operatorId || "POS",
+                    actorRole: "STAFF",
+                    fromStage: existingJobCardToSettle.stage,
+                    toStage: "COMPLETED",
+                    orderId: result.order.id,
+                    reason: "Settled in Service POS",
+                    timestamp: new Date().toISOString(),
+                  },
+                ],
+              },
+            });
+          });
+        } catch (settleErr: any) {
+          bookingWarning = settleErr?.message || "Job card POS settlement update failed";
+          console.warn("[SERVICE_ORDER_JOBCARD_SETTLE]", bookingWarning);
+        }
+      } else if (!result.alreadyExists && data.companyId && firstItem) {
         try {
           const bookingDate = firstItem.date || appointment.date || new Date().toISOString().split("T")[0];
           const rawTimeSlot = String(firstItem.timeSlot || appointment.timeSlot || "09:00");
@@ -272,7 +386,7 @@ export const POST = withApiHandler(
             companyId: data.companyId,
             marketplaceListingId: firstItem.marketplaceListingId || null,
             orderId: result.order.id,
-            consumerId: result.order.consumerId || data.consumerId || null,
+            consumerId: resolvedConsumerId,
             customerName: data.name || "Service Customer",
             customerPhone: data.phone || data.mpesaPhone || "N/A",
             customerEmail: data.email || null,
@@ -294,33 +408,45 @@ export const POST = withApiHandler(
 
           const profile = getVerticalProfile(incoming.vertical || "GENERAL_SERVICE");
           if (serviceBooking && (incoming.createJobCard === true || (isPos && profile.requiresJobCard))) {
-            const jobNum = `JOB-${Date.now().toString(36).toUpperCase().slice(-6)}`;
-            serviceJobCard = await prisma.serviceJobCard.create({
-              data: {
+            // Prevent duplicate ServiceJobCard for the same bookingId or orderId
+            const existingCard = await prisma.serviceJobCard.findFirst({
+              where: {
                 companyId: data.companyId,
-                bookingId: serviceBooking.id,
-                orderId: result.order.id,
-                marketplaceListingId: firstItem.marketplaceListingId || null,
-                assignedStaffId: providerStaffId,
-                jobNumber: jobNum,
-                vertical: (incoming.vertical || "GENERAL_SERVICE") as any,
-                stage: "INTAKE",
-                customerName: data.name || "Walk-in Guest",
-                customerPhone: data.phone || data.mpesaPhone || "N/A",
-                diagnosticFindings: data.notes || incoming.serviceName || null,
-                finalAmount: Number(result.order.totalFinalPrice || 0),
-                isApprovedByCustomer: true,
-                auditHistory: [
-                  {
-                    actorId: data.operatorId || "POS",
-                    actorRole: isPos ? "STAFF" : "SYSTEM",
-                    fromStage: null,
-                    toStage: "INTAKE",
-                    timestamp: new Date().toISOString(),
-                  },
-                ],
+                OR: [{ bookingId: serviceBooking.id }, { orderId: result.order.id }],
               },
             });
+            if (existingCard) {
+              serviceJobCard = existingCard;
+            } else {
+              const jobNum = `JOB-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+              serviceJobCard = await prisma.serviceJobCard.create({
+                data: {
+                  companyId: data.companyId,
+                  bookingId: serviceBooking.id,
+                  orderId: result.order.id,
+                  consumerId: resolvedConsumerId,
+                  marketplaceListingId: firstItem.marketplaceListingId || null,
+                  assignedStaffId: providerStaffId,
+                  jobNumber: jobNum,
+                  vertical: (incoming.vertical || "GENERAL_SERVICE") as any,
+                  stage: "INTAKE",
+                  customerName: data.name || "Walk-in Guest",
+                  customerPhone: data.phone || data.mpesaPhone || "N/A",
+                  diagnosticFindings: data.notes || incoming.serviceName || null,
+                  finalAmount: Number(result.order.totalFinalPrice || 0),
+                  isApprovedByCustomer: true,
+                  auditHistory: [
+                    {
+                      actorId: data.operatorId || "POS",
+                      actorRole: isPos ? "STAFF" : "SYSTEM",
+                      fromStage: null,
+                      toStage: "INTAKE",
+                      timestamp: new Date().toISOString(),
+                    },
+                  ],
+                },
+              });
+            }
           }
         } catch (bkErr: any) {
           bookingWarning = bkErr?.message || "Service booking bridge failed";

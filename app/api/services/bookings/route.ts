@@ -199,7 +199,8 @@ export const PATCH = withApiHandler(
 
     const body = await req.json();
     const {
-      id,
+      id: rawId,
+      bookingId,
       status,
       reason,
       assignedStaffId,
@@ -210,6 +211,7 @@ export const PATCH = withApiHandler(
       serviceLongitude,
       crewStaffIds,
     } = body;
+    const id = rawId || bookingId;
 
     if (!id || !/^[0-9a-fA-F]{24}$/.test(id)) {
       return NextResponse.json({ success: false, error: "Valid booking id is required" }, { status: 400 });

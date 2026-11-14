@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { getVerticalProfile } from "@/lib/services/verticalProfiles";
+import POSCustomerSelector, { type POSCustomerRecord } from "@/components/pos/POSCustomerSelector";
 import {
   WrenchScrewdriverIcon,
   PlusIcon,
@@ -30,7 +31,7 @@ const VERTICALS = [
   "PHOTOGRAPHY_EVENTS",
 ];
 
-type QueueTab = "ALL" | "INTAKE" | "AWAITING_APPROVAL" | "IN_PROGRESS" | "READY" | "COMPLETED";
+type QueueTab = "ALL" | "INTAKE" | "AWAITING_APPROVAL" | "IN_PROGRESS" | "READY" | "COMPLETED" | "CANCELLED";
 
 const IN_PROGRESS_STAGES = new Set([
   "DIAGNOSING",
@@ -51,6 +52,13 @@ export default function AdminJobCardsPage() {
   const router = useRouter();
   const slug = String(params?.slug || "");
   const [jobCards, setJobCards] = useState<any[]>([]);
+  const [companyId, setCompanyId] = useState<string>("");
+  const [workspaceMeta, setWorkspaceMeta] = useState<{
+    staffList: { id: string; name: string; jobTitle: string }[];
+    bookingsList: any[];
+    serviceListings: { id: string; name: string; finalPrice?: number; sellingPrice?: number }[];
+    inventoryProducts: { id: string; name: string; costPrice: number; sellingPrice: number; availableQuantity: number }[];
+  }>({ staffList: [], bookingsList: [], serviceListings: [], inventoryProducts: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [showCreate, setShowCreate] = useState(false);
@@ -59,8 +67,16 @@ export default function AdminJobCardsPage() {
   const [activeTab, setActiveTab] = useState<QueueTab>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [verticalFilter, setVerticalFilter] = useState("ALL");
+  const [unassignedOnly, setUnassignedOnly] = useState(false);
+  const [overdueOnly, setOverdueOnly] = useState(false);
 
+  const [intakePath, setIntakePath] = useState<"WALK_IN" | "BOOKING">("WALK_IN");
+  const [selectedCustomer, setSelectedCustomer] = useState<POSCustomerRecord | null>(null);
   const [form, setForm] = useState({
+    bookingId: "",
+    consumerId: "",
+    marketplaceListingId: "",
+    assignedStaffId: "",
     customerName: "",
     customerPhone: "",
     vertical: "DRYCLEANING_LAUNDRY",
@@ -73,6 +89,7 @@ export default function AdminJobCardsPage() {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
   const [lineItemForm, setLineItemForm] = useState({
     itemType: "PART",
+    productId: "",
     description: "",
     quantity: "1",
     unitCost: "",
@@ -84,10 +101,12 @@ export default function AdminJobCardsPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await fetch(`/api/services/jobcards`);
+      const res = await fetch(`/api/services/jobcards?includeMeta=true&limit=200`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load job cards");
       setJobCards(data.data || data.jobCards || []);
+      if (data.companyId) setCompanyId(data.companyId);
+      if (data.workspaceMeta) setWorkspaceMeta(data.workspaceMeta);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -119,13 +138,57 @@ export default function AdminJobCardsPage() {
       if (activeTab === "IN_PROGRESS" && !IN_PROGRESS_STAGES.has(jc.stage)) return false;
       if (activeTab === "READY" && !["READY_FOR_COLLECTION", "DELIVERED"].includes(jc.stage)) return false;
       if (activeTab === "COMPLETED" && jc.stage !== "COMPLETED") return false;
+      if (activeTab === "CANCELLED" && jc.stage !== "CANCELLED") return false;
+      if (unassignedOnly && jc.assignedStaffId) return false;
+      if (overdueOnly) {
+        const isTerminal = ["COMPLETED", "CANCELLED", "DELIVERED"].includes(jc.stage);
+        if (isTerminal || !jc.estimatedReadyDate || new Date(jc.estimatedReadyDate) >= new Date()) return false;
+      }
       if (q) {
-        const hay = `${jc.jobNumber || ""} ${jc.customerName || ""} ${jc.customerPhone || ""}`.toLowerCase();
+        const hay = `${jc.jobNumber || ""} ${jc.customerName || ""} ${jc.customerPhone || ""} ${jc.assignedStaff?.user?.name || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [jobCards, activeTab, verticalFilter, searchQuery]);
+  }, [jobCards, activeTab, verticalFilter, searchQuery, unassignedOnly, overdueOnly]);
+
+  const handleSelectCustomer = (cust: POSCustomerRecord | null) => {
+    setSelectedCustomer(cust);
+    if (cust) {
+      setForm((prev) => ({
+        ...prev,
+        consumerId: cust.consumerId || cust.id || "",
+        customerName: cust.name || prev.customerName,
+        customerPhone: cust.phone || prev.customerPhone,
+      }));
+    } else {
+      setForm((prev) => ({ ...prev, consumerId: "" }));
+    }
+  };
+
+  const handleSelectBooking = (bookingId: string) => {
+    const bk = workspaceMeta.bookingsList.find((b) => b.id === bookingId);
+    if (!bk) {
+      setForm((prev) => ({ ...prev, bookingId: "" }));
+      return;
+    }
+    const existingActiveCard = (bk.jobCards || []).find((c: any) => c.stage !== "CANCELLED");
+    if (existingActiveCard) {
+      setShowCreate(false);
+      setSelectedCardId(existingActiveCard.id);
+      return;
+    }
+    setForm((prev) => ({
+      ...prev,
+      bookingId: bk.id,
+      consumerId: bk.consumerId || prev.consumerId,
+      marketplaceListingId: bk.marketplaceListingId || prev.marketplaceListingId,
+      assignedStaffId: bk.assignedStaffId || prev.assignedStaffId,
+      customerName: bk.customerName || prev.customerName,
+      customerPhone: bk.customerPhone || prev.customerPhone,
+      vertical: bk.vertical || prev.vertical,
+    }));
+  };
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -135,6 +198,10 @@ export default function AdminJobCardsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          bookingId: form.bookingId || undefined,
+          consumerId: form.consumerId || undefined,
+          marketplaceListingId: form.marketplaceListingId || undefined,
+          assignedStaffId: form.assignedStaffId || undefined,
           customerName: form.customerName,
           customerPhone: form.customerPhone,
           vertical: form.vertical,
@@ -147,7 +214,12 @@ export default function AdminJobCardsPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create job card");
       setShowCreate(false);
+      setSelectedCustomer(null);
       setForm({
+        bookingId: "",
+        consumerId: "",
+        marketplaceListingId: "",
+        assignedStaffId: "",
         customerName: "",
         customerPhone: "",
         vertical: "DRYCLEANING_LAUNDRY",
@@ -156,6 +228,7 @@ export default function AdminJobCardsPage() {
         servicePayload: {},
       });
       await fetchJobCards();
+      if (data.data?.id) setSelectedCardId(data.data.id);
     } catch (err: any) {
       setError(err.message);
     }
@@ -235,14 +308,16 @@ export default function AdminJobCardsPage() {
           id: selectedCard.id,
           action: "ADD_LINE_ITEM",
           itemType: lineItemForm.itemType,
+          productId: lineItemForm.itemType === "PART" && lineItemForm.productId ? lineItemForm.productId : undefined,
           description: lineItemForm.description,
           quantity: Number(lineItemForm.quantity || 1),
           unitCost: Number(lineItemForm.unitCost || 0),
+          idempotencyKey: `jc-li-${selectedCard.id}-${Date.now()}`,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to add line item");
-      setLineItemForm({ itemType: "PART", description: "", quantity: "1", unitCost: "" });
+      setLineItemForm({ itemType: "PART", productId: "", description: "", quantity: "1", unitCost: "" });
       await fetchJobCards();
     } catch (err: any) {
       setError(err.message);
@@ -348,6 +423,7 @@ export default function AdminJobCardsPage() {
               ["IN_PROGRESS", "In Progress / QA"],
               ["READY", "Ready for Collection"],
               ["COMPLETED", "Completed"],
+              ["CANCELLED", "Cancelled"],
             ] as [QueueTab, string][]
           ).map(([tabKey, tabLabel]) => (
             <button
@@ -362,6 +438,26 @@ export default function AdminJobCardsPage() {
               {tabLabel}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setUnassignedOnly((v) => !v)}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${unassignedOnly
+                ? "bg-amber-100 border-amber-300 text-amber-800"
+                : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300"
+              }`}
+          >
+            Unassigned
+          </button>
+          <button
+            type="button"
+            onClick={() => setOverdueOnly((v) => !v)}
+            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${overdueOnly
+                ? "bg-rose-100 border-rose-300 text-rose-800"
+                : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300"
+              }`}
+          >
+            Overdue
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -402,8 +498,63 @@ export default function AdminJobCardsPage() {
           onSubmit={handleCreate}
           className="p-5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 space-y-4"
         >
-          <h2 className="font-semibold text-gray-900 dark:text-white">Create Work Order / Intake Ticket</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-gray-900 dark:text-white">Create Work Order / Intake Ticket</h2>
+            <div className="inline-flex rounded-lg border border-gray-200 dark:border-gray-700 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setIntakePath("WALK_IN")}
+                className={`px-3 py-1 rounded-md font-medium ${intakePath === "WALK_IN" ? "bg-indigo-600 text-white" : "text-gray-600"}`}
+              >
+                Walk-In / New Service
+              </button>
+              <button
+                type="button"
+                onClick={() => setIntakePath("BOOKING")}
+                className={`px-3 py-1 rounded-md font-medium ${intakePath === "BOOKING" ? "bg-indigo-600 text-white" : "text-gray-600"}`}
+              >
+                Link Existing Booking
+              </button>
+            </div>
+          </div>
+
+          {intakePath === "BOOKING" && workspaceMeta.bookingsList.length > 0 && (
+            <div>
+              <label className="block text-[11px] font-medium text-gray-500 mb-1">
+                Select Scheduled / Ghuba / POS Booking (opens existing job card if already created)
+              </label>
+              <select
+                value={form.bookingId}
+                onChange={(e) => handleSelectBooking(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
+              >
+                <option value="">-- Choose an existing booking --</option>
+                {workspaceMeta.bookingsList.map((bk) => {
+                  const hasCard = (bk.jobCards || []).find((c: any) => c.stage !== "CANCELLED");
+                  return (
+                    <option key={bk.id} value={bk.id}>
+                      {bk.bookingReference || bk.id.slice(-6)} · {bk.customerName} ({bk.marketplaceListing?.name || bk.vertical}) · {bk.channel}{hasCard ? ` [Open #${hasCard.jobNumber}]` : ""}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          )}
+
+          {companyId && (
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-gray-800/50 border border-slate-200 dark:border-gray-700">
+              <label className="block text-[11px] font-medium text-gray-500 mb-1.5">
+                1. Customer Record (Search existing or create new before intake)
+              </label>
+              <POSCustomerSelector
+                companyId={companyId}
+                selectedCustomer={selectedCustomer}
+                onSelectCustomer={handleSelectCustomer}
+              />
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <input
               required
               placeholder="Customer Name"
@@ -426,6 +577,37 @@ export default function AdminJobCardsPage() {
               {VERTICALS.map((v) => (
                 <option key={v} value={v}>
                   {v.replace(/_/g, " ")}
+                </option>
+              ))}
+            </select>
+            <select
+              value={form.marketplaceListingId}
+              onChange={(e) => {
+                const svc = workspaceMeta.serviceListings.find((s) => s.id === e.target.value);
+                setForm((prev) => ({
+                  ...prev,
+                  marketplaceListingId: e.target.value,
+                  estimatedAmount: prev.estimatedAmount || (svc ? String(svc.finalPrice || svc.sellingPrice || "") : ""),
+                }));
+              }}
+              className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
+            >
+              <option value="">-- Select Service (Optional) --</option>
+              {workspaceMeta.serviceListings.map((svc) => (
+                <option key={svc.id} value={svc.id}>
+                  {svc.name} (KES {Number(svc.finalPrice || svc.sellingPrice || 0).toLocaleString()})
+                </option>
+              ))}
+            </select>
+            <select
+              value={form.assignedStaffId}
+              onChange={(e) => setForm({ ...form, assignedStaffId: e.target.value })}
+              className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
+            >
+              <option value="">-- Assign Technician / Staff (Optional) --</option>
+              {workspaceMeta.staffList.map((st) => (
+                <option key={st.id} value={st.id}>
+                  {st.name} ({st.jobTitle})
                 </option>
               ))}
             </select>
@@ -521,7 +703,10 @@ export default function AdminJobCardsPage() {
               )}
 
               <div className="flex items-center justify-between text-xs text-gray-500 pt-2 border-t border-gray-100 dark:border-gray-800">
-                <span>{jc.vertical?.replace(/_/g, " ")}</span>
+                <span>
+                  {jc.vertical?.replace(/_/g, " ")}
+                  {jc.assignedStaff?.user?.name ? ` · ${jc.assignedStaff.user.name}` : " · Unassigned"}
+                </span>
                 <span className="font-semibold text-gray-900 dark:text-white">
                   KES {Number(jc.finalAmount ?? jc.estimatedAmount ?? 0).toLocaleString()}
                 </span>
@@ -589,9 +774,10 @@ export default function AdminJobCardsPage() {
               <div className="flex items-center gap-2 pt-1">
                 <select
                   aria-label="Update stage"
+                  disabled={jc.stage === "COMPLETED" || jc.stage === "CANCELLED"}
                   value={jc.stage}
                   onChange={(e) => handleStageChange(jc.id, e.target.value)}
-                  className="flex-1 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                  className="flex-1 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs disabled:opacity-60"
                 >
                   {Array.from(new Set([jc.stage, ...getVerticalProfile(jc.vertical).allowedJobStages].filter(Boolean))).map((s) => (
                     <option key={s} value={s}>
@@ -634,6 +820,44 @@ export default function AdminJobCardsPage() {
               >
                 <XMarkIcon className="w-5 h-5" />
               </button>
+            </div>
+
+            {/* Staff Assignment / Reassignment */}
+            <div className="flex items-center justify-between gap-3 p-3 rounded-lg bg-slate-50 dark:bg-gray-800/50 border border-slate-200 dark:border-gray-700">
+              <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Assigned Staff</span>
+              <select
+                aria-label="Assign technician"
+                disabled={drawerSaving || selectedCard.stage === "COMPLETED" || selectedCard.stage === "CANCELLED"}
+                value={selectedCard.assignedStaffId || ""}
+                onChange={async (e) => {
+                  const nextStaffId = e.target.value;
+                  setDrawerSaving(true);
+                  try {
+                    const res = await fetch("/api/services/jobcards", {
+                      method: "PATCH",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ id: selectedCard.id, assignedStaffId: nextStaffId || null }),
+                    });
+                    if (!res.ok) {
+                      const d = await res.json();
+                      throw new Error(d.error || "Failed to reassign staff");
+                    }
+                    await fetchJobCards();
+                  } catch (err: any) {
+                    setError(err.message);
+                  } finally {
+                    setDrawerSaving(false);
+                  }
+                }}
+                className="px-2.5 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+              >
+                <option value="">Unassigned</option>
+                {workspaceMeta.staffList.map((st) => (
+                  <option key={st.id} value={st.id}>
+                    {st.name} ({st.jobTitle})
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Vertical Intake Payload */}
@@ -706,31 +930,54 @@ export default function AdminJobCardsPage() {
                 <p className="text-xs text-gray-500">No line items added yet.</p>
               )}
 
-              <form onSubmit={handleAddLineItem} className="grid grid-cols-12 gap-2 pt-2">
+              <form onSubmit={handleAddLineItem} className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-2">
                 <select
                   value={lineItemForm.itemType}
-                  onChange={(e) => setLineItemForm({ ...lineItemForm, itemType: e.target.value })}
-                  className="col-span-3 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                  onChange={(e) => setLineItemForm({ ...lineItemForm, itemType: e.target.value, productId: "" })}
+                  className="sm:col-span-3 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
                 >
                   <option value="PART">PART</option>
                   <option value="LABOR">LABOR</option>
                   <option value="FEE">FEE</option>
                 </select>
+                {lineItemForm.itemType === "PART" && workspaceMeta.inventoryProducts.length > 0 && (
+                  <select
+                    value={lineItemForm.productId}
+                    onChange={(e) => {
+                      const prod = workspaceMeta.inventoryProducts.find((p) => p.id === e.target.value);
+                      setLineItemForm((prev) => ({
+                        ...prev,
+                        productId: e.target.value,
+                        description: prod ? prod.name : prev.description,
+                        unitCost: prod ? String(prod.sellingPrice) : prev.unitCost,
+                      }));
+                    }}
+                    className="sm:col-span-9 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                  >
+                    <option value="">-- Select Inventory Part (deducts stock) or type custom --</option>
+                    {workspaceMeta.inventoryProducts.map((p) => (
+                      <option key={p.id} value={p.id} disabled={p.availableQuantity <= 0}>
+                        {p.name} · Avail: {p.availableQuantity} · KES {Number(p.sellingPrice).toLocaleString()}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <input
                   required
                   placeholder="Description"
                   value={lineItemForm.description}
                   onChange={(e) => setLineItemForm({ ...lineItemForm, description: e.target.value })}
-                  className="col-span-4 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                  className={`${lineItemForm.itemType === "PART" && workspaceMeta.inventoryProducts.length > 0 ? "sm:col-span-6" : "sm:col-span-4"} px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs`}
                 />
                 <input
                   type="number"
                   min={1}
+                  step={lineItemForm.itemType === "PART" && lineItemForm.productId ? 1 : "any"}
                   required
                   placeholder="Qty"
                   value={lineItemForm.quantity}
                   onChange={(e) => setLineItemForm({ ...lineItemForm, quantity: e.target.value })}
-                  className="col-span-2 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                  className="sm:col-span-3 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
                 />
                 <input
                   type="number"
@@ -739,12 +986,12 @@ export default function AdminJobCardsPage() {
                   placeholder="Unit KES"
                   value={lineItemForm.unitCost}
                   onChange={(e) => setLineItemForm({ ...lineItemForm, unitCost: e.target.value })}
-                  className="col-span-3 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
+                  className="sm:col-span-3 px-2 py-1.5 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-xs"
                 />
                 <button
                   type="submit"
                   disabled={drawerSaving}
-                  className="col-span-12 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50"
+                  className="sm:col-span-12 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-50"
                 >
                   + Add Line Item
                 </button>

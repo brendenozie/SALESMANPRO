@@ -55,7 +55,7 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
         orderBy: { bookingDate: "desc" },
         take: parseInt(limit, 10),
         include: {
-          marketplaceListing: { select: { title: true } },
+          marketplaceListing: { select: { name: true } },
         },
       }).catch(() => []),
       fetch(
@@ -77,7 +77,7 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
       return {
         id: b.id,
         type: "Appointment",
-        service: b.marketplaceListing?.title || b.notes || b.vertical || "Service Booking",
+        service: b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
         date: b.bookingDate.toISOString().split("T")[0],
         timeSlot: `${b.startTime}${b.endTime ? ` - ${b.endTime}` : ""}`,
         client: {

@@ -416,7 +416,7 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
           },
         },
       });
-    });
+    }, { timeout: 15000, maxWait: 10000 });
   });
 
   // Non-blocking notification dispatch

@@ -142,12 +142,24 @@ const AdminServicePOSClient: React.FC<{
         name: string;
         role: string;
     }[];
+    initialJobCardSettlement?: {
+        jobCardId: string;
+        jobNumber: string;
+        customerName: string;
+        customerPhone: string;
+        consumerId: string | null;
+        assignedStaffId: string | null;
+        totalAmount: number;
+        depositPaid: number;
+        balanceDue: number;
+        alreadySettled: boolean;
+    } | null;
     companyId: string;
     userName: string;
     userId: string | null;
     currentPage: number;
     totalPages: number;
-}> = ({ companyId, initialProducts, initialCategories, initialCompanyInfo, initialStaff, userName, userId, currentPage, totalPages }) => {
+}> = ({ companyId, initialProducts, initialCategories, initialCompanyInfo, initialStaff, initialJobCardSettlement, userName, userId, currentPage, totalPages }) => {
 
     const { storeFormData } = useStoreContext();
     const primaryColor = storeFormData?.themeSettings?.primaryColor || '#0d9488';
@@ -168,10 +180,40 @@ const AdminServicePOSClient: React.FC<{
     const [discountPercent, setDiscountPercent] = useState(0);
 
     // Client & session details
-    const [clientDetails, setClientDetails] = useState({ name: '', email: '', phone: '' });
+    const [clientDetails, setClientDetails] = useState({
+        name: initialJobCardSettlement?.customerName || '',
+        email: '',
+        phone: initialJobCardSettlement?.customerPhone || '',
+    });
     const [currentCustomer, setCurrentCustomer] = useState<POSCustomer | null>(null);
-    const [serviceNotes, setServiceNotes] = useState('');
-    const [selectedStaffId, setSelectedStaffId] = useState('');
+    const [serviceNotes, setServiceNotes] = useState(
+        initialJobCardSettlement
+            ? `Job #${initialJobCardSettlement.jobNumber} balance settlement`
+            : ''
+    );
+    const [selectedStaffId, setSelectedStaffId] = useState(initialJobCardSettlement?.assignedStaffId || '');
+
+    useEffect(() => {
+        if (initialJobCardSettlement && !initialJobCardSettlement.alreadySettled && initialProducts?.length) {
+            const settlementProduct = initialProducts.find((p: any) => p.id === initialJobCardSettlement.jobCardId);
+            if (settlementProduct) {
+                setCart((prev) => {
+                    if (prev.some((c) => c.id === settlementProduct.id)) return prev;
+                    const price = Number(initialJobCardSettlement.balanceDue || 0);
+                    return [
+                        {
+                            ...(settlementProduct as any),
+                            cartItemId: `jc-${settlementProduct.id}`,
+                            price,
+                            finalPrice: price,
+                            quantity: 1,
+                            subtotal: price,
+                        },
+                    ];
+                });
+            }
+        }
+    }, [initialJobCardSettlement, initialProducts]);
 
     // POS Session & Operator States
     const [operator, setOperator] = useState<POSOperator | null>(null);
@@ -737,7 +779,10 @@ const AdminServicePOSClient: React.FC<{
                     source: "POS",
                     channel: "POS",
                     actorType: "STAFF",
-                    consumerId: currentCustomer?.id || (userId && userId !== 'null' ? userId : undefined),
+                    consumerId: currentCustomer?.consumerId || currentCustomer?.id || initialJobCardSettlement?.consumerId || (userId && userId !== 'null' ? userId : undefined),
+                    jobCardId: (initialJobCardSettlement && !initialJobCardSettlement.alreadySettled && cart.some((c) => c.id === initialJobCardSettlement.jobCardId))
+                        ? initialJobCardSettlement.jobCardId
+                        : undefined,
                     posSessionId: posSession?.id,
                     operatorId: operator?.id || (userId && userId !== 'null' ? userId : undefined),
                     cashierName: operator?.name || userName,

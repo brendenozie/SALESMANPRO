@@ -104,12 +104,12 @@ interface AdminAppointmentsClientProps {
   limit?: number;
 }
 
-export default function AdminAppointmentsClient({ 
-  initialData, 
-  currentPage = 1, 
-  totalPages = 1, 
-  totalItems = 0, 
-  limit = 10 
+export default function AdminAppointmentsClient({
+  initialData,
+  currentPage = 1,
+  totalPages = 1,
+  totalItems = 0,
+  limit = 10
 }: AdminAppointmentsClientProps) {
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#6366f1';
@@ -169,7 +169,7 @@ export default function AdminAppointmentsClient({
       const res = await fetch("/api/services/bookings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ bookingId, status: nextStatus }),
+        body: JSON.stringify({ id: bookingId, status: nextStatus }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json.success === false) {
@@ -258,11 +258,11 @@ export default function AdminAppointmentsClient({
     // 1. Identify which items have been modified or need syncing.
     // If you want to sync ALL items currently visible in the UI layout state:
     setIsSaving(true);
-    
+
     // Extract company slug/ID from the current URL path or context safely
     // segments like "/[companyId]/appointments"
     const pathSegments = pathname.split("/");
-    const companyId = pathSegments[1] || ""; 
+    const companyId = pathSegments[1] || "";
 
     if (!companyId) {
       console.error("Could not parse companyId from pathname configuration");
@@ -280,7 +280,7 @@ export default function AdminAppointmentsClient({
             `/api/admin/orders/${orderItem.id}`,
             window.location.origin
           );
-          
+
           // Append required query parameters for the Prisma transaction endpoint
           targetUrl.searchParams.append("status", orderItem.status.toUpperCase());
           targetUrl.searchParams.append("companyId", companyId);
@@ -303,7 +303,7 @@ export default function AdminAppointmentsClient({
 
       // Trigger hot reload of Next.js server component data grids safely
       setSaveSuccess(true);
-      router.refresh(); 
+      router.refresh();
     } catch (error) {
       console.error("Error committing workspace persistence layer:", error);
       alert("Workspace Sync Failed: One or more records could not be saved.");
@@ -319,21 +319,21 @@ export default function AdminAppointmentsClient({
       if (!item) return false;
       const itemType = (item.type || "").toUpperCase();
       const matchesType = filterType === "ALL" || itemType === filterType;
-      
+
       const isOrder = item.type === "Order";
       const orderItem = item as OrderItem;
       const aptItem = item as AppointmentItem;
 
-      const title = isOrder 
-        ? (orderItem?.marketplaceListing?.title || orderItem?.marketplaceListing?.name || orderItem?.name || "Product Order") 
+      const title = isOrder
+        ? (orderItem?.marketplaceListing?.title || orderItem?.marketplaceListing?.name || orderItem?.name || "Product Order")
         : (aptItem?.service || "Service Booking");
-        
+
       const clientName = isOrder ? (orderItem?.consumer?.name || orderItem?.name || "") : (aptItem?.client?.name || "");
       const clientPhone = isOrder ? (orderItem?.consumer?.phone || orderItem?.phone || "") : (aptItem?.client?.phone || "");
       const itemIdStr = String(item.id || "").toLowerCase();
 
-      return matchesType && (!query || 
-        title.toLowerCase().includes(query) || 
+      return matchesType && (!query ||
+        title.toLowerCase().includes(query) ||
         clientName.toLowerCase().includes(query) ||
         String(clientPhone).includes(query) ||
         itemIdStr.includes(query)
@@ -343,7 +343,7 @@ export default function AdminAppointmentsClient({
 
   const handleCycleStatus = useCallback(async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    
+
     const pathSegments = pathname.split("/");
     const companyId = pathSegments[1] || "";
 
@@ -358,7 +358,7 @@ export default function AdminAppointmentsClient({
           const targetUrl = new URL(`/api/admin/orders/${id}`, window.location.origin);
           targetUrl.searchParams.append("status", updatedStatus.toUpperCase());
           targetUrl.searchParams.append("companyId", companyId);
-          
+
           fetch(targetUrl.toString(), { method: "PUT" })
             .then(res => { if (res.ok) router.refresh(); })
             .catch(err => console.error("Auto-sync background failure:", err));
@@ -368,16 +368,16 @@ export default function AdminAppointmentsClient({
             apt.rawStatus === "CONFIRMED"
               ? "CHECKED_IN"
               : apt.rawStatus === "CHECKED_IN"
-              ? "IN_PROGRESS"
-              : apt.rawStatus === "IN_PROGRESS" || updatedStatus === "Completed"
-              ? "COMPLETED"
-              : updatedStatus === "Cancelled"
-              ? "CANCELLED"
-              : "CONFIRMED";
+                ? "IN_PROGRESS"
+                : apt.rawStatus === "IN_PROGRESS" || updatedStatus === "Completed"
+                  ? "COMPLETED"
+                  : updatedStatus === "Cancelled"
+                    ? "CANCELLED"
+                    : "CONFIRMED";
           fetch("/api/services/bookings", {
             method: "PATCH",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ bookingId: id, status: nextRaw }),
+            body: JSON.stringify({ id, status: nextRaw }),
           })
             .then(res => { if (res.ok) router.refresh(); })
             .catch(err => console.error("Booking status sync failure:", err));
@@ -392,7 +392,7 @@ export default function AdminAppointmentsClient({
 
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-[#070b13] text-slate-800 dark:text-slate-100 font-sans antialiased flex flex-col h-screen max-h-screen overflow-hidden transition-colors duration-300">
-      
+
       {/* Premium ambient backdrop glow layout */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none z-0">
         <div className="absolute top-[-10%] left-[-5%] w-[500px] h-[500px] bg-indigo-500/5 dark:bg-indigo-500/[0.03] blur-[120px] rounded-full" />
@@ -400,7 +400,7 @@ export default function AdminAppointmentsClient({
       </div>
 
       <div className="relative z-10 flex-1 flex flex-col max-w-[1800px] w-full mx-auto p-4 lg:p-6 overflow-hidden min-h-0 gap-4">
-        
+
         {/* Header - Transparent Satin Shell */}
         <header className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shrink-0 bg-white/70 dark:bg-slate-900/60 backdrop-blur-xl border border-white/20 dark:border-slate-800/50 p-5 rounded-2xl shadow-sm">
           <div className="flex items-center gap-4 min-w-0">
@@ -474,19 +474,18 @@ export default function AdminAppointmentsClient({
                 <button
                   key={type}
                   onClick={() => setFilterType(type)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                    filterType === type
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${filterType === type
                       ? "bg-white dark:bg-slate-800 shadow-sm text-slate-900 dark:text-white"
                       : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-300"
-                  }`}
+                    }`}
                 >
                   {type === "ALL" ? "All Activity" : type === "APPOINTMENT" ? "Appointments" : "Orders"}
                 </button>
               ))}
             </div>
-            
+
             <div className="w-px h-6 bg-slate-200 dark:bg-slate-800 hidden sm:block" />
-            
+
             <div className="flex bg-slate-200/50 dark:bg-slate-950 p-1 rounded-xl items-center gap-0.5">
               <button onClick={() => setViewMode("GRID")} className={`p-1.5 rounded-lg transition-all ${viewMode === "GRID" ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm" : "text-slate-400"}`}>
                 <Squares2X2Icon className="w-4.5 h-4.5" />
@@ -500,7 +499,7 @@ export default function AdminAppointmentsClient({
 
         {/* Dynamic Workspace Container */}
         <div className="flex-1 flex gap-5 overflow-hidden min-h-0 relative">
-          
+
           {/* Main List Column */}
           <div className="flex-1 flex flex-col overflow-hidden justify-between h-full min-h-0">
             <div className="flex-1 overflow-y-auto pr-1 custom-scrollbar min-h-0">
@@ -517,7 +516,7 @@ export default function AdminAppointmentsClient({
                       const isOrder = item?.type === "Order";
                       const oItem = item as OrderItem;
                       const aItem = item as AppointmentItem;
-                      
+
                       const title = isOrder ? (oItem?.marketplaceListing?.title || oItem?.name || "Product Order") : aItem?.service;
                       const clientName = isOrder ? (oItem?.consumer?.name || oItem?.name) : aItem?.client?.name;
                       const statusDef = getStatusDetails(item?.status);
@@ -528,20 +527,18 @@ export default function AdminAppointmentsClient({
                           layout="position"
                           key={item?.id}
                           onClick={() => setSelectedId(isSelected ? null : String(item.id))}
-                          className={`group relative bg-white dark:bg-slate-900/40 backdrop-blur-xl border p-5 rounded-xl cursor-pointer transition-all duration-200 flex flex-col justify-between overflow-hidden ${
-                            isSelected
+                          className={`group relative bg-white dark:bg-slate-900/40 backdrop-blur-xl border p-5 rounded-xl cursor-pointer transition-all duration-200 flex flex-col justify-between overflow-hidden ${isSelected
                               ? "border-slate-900 dark:border-slate-100 ring-1 ring-slate-900 dark:ring-slate-100 shadow-md bg-slate-50/40 dark:bg-slate-900/90"
                               : "border-slate-200/70 dark:border-slate-800/60 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm bg-white dark:bg-slate-900/40"
-                          }`}
+                            }`}
                         >
                           <div>
                             <div className="flex justify-between items-center gap-4 mb-4">
-                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider border ${
-                                isOrder ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400" : "bg-indigo-500/10 border-indigo-500/20 text-indigo-600 dark:text-indigo-400"
-                              }`}>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded uppercase tracking-wider border ${isOrder ? "bg-emerald-500/10 border-emerald-500/20 text-emerald-600 dark:text-emerald-400" : "bg-indigo-500/10 border-indigo-500/20 text-indigo-600 dark:text-indigo-400"
+                                }`}>
                                 {item?.type}
                               </span>
-                              
+
                               <button
                                 onClick={(e) => handleCycleStatus(item.id, e)}
                                 className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border transition-all flex items-center gap-1 ${statusDef.bg} ${statusDef.text} ${statusDef.border} hover:scale-105 active:scale-95`}
@@ -603,7 +600,7 @@ export default function AdminAppointmentsClient({
                           const isOrder = item?.type === "Order";
                           const oItem = item as OrderItem;
                           const aItem = item as AppointmentItem;
-                          
+
                           const title = isOrder ? (oItem?.marketplaceListing?.title || oItem?.name || "Product Order") : aItem?.service;
                           const clientName = isOrder ? (oItem?.consumer?.name || oItem?.name) : aItem?.client?.name;
                           const statusDef = getStatusDetails(item?.status);
@@ -613,9 +610,8 @@ export default function AdminAppointmentsClient({
                             <tr
                               key={item?.id}
                               onClick={() => setSelectedId(isSelected ? null : String(item.id))}
-                              className={`cursor-pointer transition-colors text-sm ${
-                                isSelected ? "bg-indigo-500/[0.04] dark:bg-indigo-500/[0.02] font-medium text-indigo-600 dark:text-indigo-400" : "hover:bg-slate-50/50 dark:hover:bg-slate-900/20"
-                              }`}
+                              className={`cursor-pointer transition-colors text-sm ${isSelected ? "bg-indigo-500/[0.04] dark:bg-indigo-500/[0.02] font-medium text-indigo-600 dark:text-indigo-400" : "hover:bg-slate-50/50 dark:hover:bg-slate-900/20"
+                                }`}
                             >
                               <td className="py-3.5 px-4">
                                 <div className="flex items-center gap-2">
@@ -649,7 +645,7 @@ export default function AdminAppointmentsClient({
                       const isOrder = item?.type === "Order";
                       const oItem = item as OrderItem;
                       const aItem = item as AppointmentItem;
-                      
+
                       const title = isOrder ? (oItem?.marketplaceListing?.title || oItem?.name || "Product Order") : aItem?.service;
                       const clientName = isOrder ? (oItem?.consumer?.name || oItem?.name) : aItem?.client?.name;
                       const statusDef = getStatusDetails(item?.status);
@@ -658,9 +654,8 @@ export default function AdminAppointmentsClient({
                         <div
                           key={item?.id}
                           onClick={() => setSelectedId(isSelected ? null : String(item.id))}
-                          className={`p-4 flex items-center justify-between gap-3 text-sm active:bg-slate-50 dark:active:bg-slate-900 ${
-                            isSelected ? "bg-slate-50 dark:bg-slate-800/40" : ""
-                          }`}
+                          className={`p-4 flex items-center justify-between gap-3 text-sm active:bg-slate-50 dark:active:bg-slate-900 ${isSelected ? "bg-slate-50 dark:bg-slate-800/40" : ""
+                            }`}
                         >
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-2 mb-1">
@@ -699,7 +694,7 @@ export default function AdminAppointmentsClient({
                 >
                   <ChevronLeftIcon className="w-4 h-4" />
                 </button>
-                
+
                 <div className="hidden sm:flex items-center gap-1">
                   {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => {
                     if (totalPages > 5 && Math.abs(p - currentPage) > 1 && p !== 1 && p !== totalPages) {
@@ -710,11 +705,10 @@ export default function AdminAppointmentsClient({
                       <button
                         key={p}
                         onClick={() => handlePageChange(p)}
-                        className={`w-7.5 h-7.5 rounded-lg text-xs font-semibold transition-all ${
-                          currentPage === p
+                        className={`w-7.5 h-7.5 rounded-lg text-xs font-semibold transition-all ${currentPage === p
                             ? "bg-slate-900 dark:bg-white text-white dark:text-slate-900 shadow-sm"
                             : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        }`}
+                          }`}
                       >
                         {p}
                       </button>
@@ -761,7 +755,7 @@ export default function AdminAppointmentsClient({
                         REF // {selectedItem.id.slice(-8).toUpperCase()}
                       </span>
                     </div>
-                    <button 
+                    <button
                       onClick={() => setSelectedId(null)}
                       className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
                     >
@@ -771,14 +765,14 @@ export default function AdminAppointmentsClient({
 
                   {/* Operational Management Workspace Fields */}
                   <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
-                    
+
                     <div>
                       <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider block mb-1">
                         {selectedItem.type === "Order" ? "Fulfillment Target" : "Service Stream"}
                       </span>
                       <h3 className="text-lg font-semibold text-slate-900 dark:text-white leading-snug">
-                        {selectedItem.type === "Order" 
-                          ? ((selectedItem as OrderItem).marketplaceListing?.title || (selectedItem as OrderItem).name || "Product Pipeline Order") 
+                        {selectedItem.type === "Order"
+                          ? ((selectedItem as OrderItem).marketplaceListing?.title || (selectedItem as OrderItem).name || "Product Pipeline Order")
                           : (selectedItem as AppointmentItem).service}
                       </h3>
                     </div>
@@ -829,16 +823,15 @@ export default function AdminAppointmentsClient({
                           {ORDER_STATUSES.map((status) => {
                             const config = getStatusDetails(status);
                             const isActive = (selectedItem.status || "").toUpperCase() === status;
-                            
+
                             return (
                               <button
                                 key={status}
                                 onClick={() => handleUpdateField(selectedItem.id, 'status', status)}
-                                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                                  isActive
+                                className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all ${isActive
                                     ? `${config.bg} ${config.text} ${config.border} shadow-xs ring-1 ring-current`
                                     : 'bg-white dark:bg-slate-900/40 border-slate-200 dark:border-slate-800/80 text-slate-400 hover:bg-slate-50'
-                                }`}
+                                  }`}
                               >
                                 {isActive && <CheckCircleIcon className="w-3.5 h-3.5 stroke-[2]" />}
                                 {config.label}
@@ -879,10 +872,10 @@ export default function AdminAppointmentsClient({
                         <label className="text-xs font-medium text-slate-400 block mb-1">Entity / Client Name</label>
                         <div className="relative">
                           <UserCircleIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                          <input 
+                          <input
                             type="text"
-                            value={selectedItem.type === "Order" 
-                              ? ((selectedItem as OrderItem).consumer?.name || (selectedItem as OrderItem).name || "") 
+                            value={selectedItem.type === "Order"
+                              ? ((selectedItem as OrderItem).consumer?.name || (selectedItem as OrderItem).name || "")
                               : ((selectedItem as AppointmentItem).client?.name || "")}
                             onChange={(e) => handleUpdateField(selectedItem.id, selectedItem.type === "Order" ? "consumer.name" : "client.name", e.target.value)}
                             className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
@@ -895,7 +888,7 @@ export default function AdminAppointmentsClient({
                           <label className="text-xs font-medium text-slate-400 block mb-1">Communications Line</label>
                           <div className="relative">
                             <PhoneIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                            <input 
+                            <input
                               type="text"
                               value={selectedItem.type === "Order" ? ((selectedItem as OrderItem).consumer?.phone || "") : ((selectedItem as AppointmentItem).client?.phone || "")}
                               onChange={(e) => handleUpdateField(selectedItem.id, selectedItem.type === "Order" ? "consumer.phone" : "client.phone", e.target.value)}
@@ -907,7 +900,7 @@ export default function AdminAppointmentsClient({
                           <label className="text-xs font-medium text-slate-400 block mb-1">Digital Mailbox</label>
                           <div className="relative">
                             <EnvelopeIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                            <input 
+                            <input
                               type="email"
                               value={selectedItem.type === "Order" ? ((selectedItem as OrderItem).consumer?.email || "") : ((selectedItem as AppointmentItem).client?.email || "")}
                               onChange={(e) => handleUpdateField(selectedItem.id, selectedItem.type === "Order" ? "consumer.email" : "client.email", e.target.value)}
@@ -922,10 +915,10 @@ export default function AdminAppointmentsClient({
                     {selectedItem.type === "Order" && (selectedItem as OrderItem).items && (selectedItem as OrderItem).items!.length > 0 && (
                       <div className="space-y-3 pt-3 border-t border-slate-100 dark:border-slate-800/60">
                         <div className="flex items-center gap-1.5 text-slate-400 dark:text-slate-500">
-                           <ShoppingBagIcon className="w-3.5 h-3.5" />
-                           <h4 className="text-xs font-semibold uppercase tracking-wider">Itemized Breakdown</h4>
+                          <ShoppingBagIcon className="w-3.5 h-3.5" />
+                          <h4 className="text-xs font-semibold uppercase tracking-wider">Itemized Breakdown</h4>
                         </div>
-                        
+
                         <div className="flex flex-col gap-2">
                           {(selectedItem as OrderItem).items!.map((lineItem) => {
                             const itemName = lineItem.marketplaceListing?.name || lineItem.marketplaceListing?.title || "Product Asset Line";

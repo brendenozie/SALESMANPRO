@@ -142,6 +142,13 @@ export async function PATCH(
     }
 
     // General Quotation Update & in-place line-item editing
+    if (Array.isArray(body.items) && ["ACCEPTED", "CONVERTED"].includes(existing.status)) {
+      return NextResponse.json(
+        { error: `Cannot edit items on a ${existing.status} quotation. Create a new revision instead.` },
+        { status: 400 }
+      );
+    }
+
     let subtotalUpdate = existing.subtotal;
     let taxAmountUpdate = existing.taxAmount;
     let discountAmountUpdate = existing.discountAmount;

@@ -4508,6 +4508,7 @@ model Consumer {
 
   // Multi-Vertical Service Business Suite
   serviceBookings      ServiceBooking[]
+  serviceJobCards      ServiceJobCard[]
 
   // --- LOYALTY & CREDIT ---
   loyaltyPoints        Int                    @default(0)
@@ -4602,6 +4603,7 @@ enum AIActionStatus {
 
 enum OrderChannel {
   WEBSITE
+  GHUBA
   MOBILE
   WHATSAPP
   FACEBOOK
@@ -6084,7 +6086,6 @@ model Event {
 
   productCategoryId String?          @db.ObjectId
   productCategory   ProductCategory? @relation(fields: [productCategoryId], references: [id])
-  itemType          String           @default("PRODUCT") // PRODUCT, SERVICE
   category          String? // Consider enum or relation
   subCategory       Json? // Consider specific model if structure is fixed
   subCategoryName   String? // Matches Product model
@@ -8853,6 +8854,7 @@ model Quotation {
   currency           String          @default("KES")
   issueDate          DateTime        @default(now())
   expiryDate         DateTime
+  version            Int             @default(1)
   status             QuotationStatus @default(DRAFT)
   convertedInvoiceId String?         @db.ObjectId
   bookingId          String?         @db.ObjectId
@@ -14933,6 +14935,8 @@ model ServiceJobCard {
   customerSignature    String?
 
   // Cost tracking
+  consumerId           String?                 @db.ObjectId
+  consumer             Consumer?               @relation(fields: [consumerId], references: [id], onDelete: SetNull)
   estimatedLaborCost   Float?                  @default(0.0)
   estimatedPartsCost   Float?                  @default(0.0)
   finalAmount          Float?                  @default(0.0)
@@ -14949,6 +14953,8 @@ model ServiceJobCard {
   @@index([companyId, stage])
   @@index([companyId, vertical])
   @@index([bookingId])
+  @@index([orderId])
+  @@index([consumerId])
   @@index([assignedStaffId])
 }
 

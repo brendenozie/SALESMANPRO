@@ -23,8 +23,15 @@ export function hashTrackingToken(token: string): string {
  * so existing bookings/job cards without a stored random token can still receive
  * a PII-free tracking URL (?token=...).
  */
-export function buildSignedTrackingToken(companyId: string, reference: string): string {
-  const payload = Buffer.from(`${companyId}:${reference.trim().toUpperCase()}`).toString("base64url");
+export function buildSignedTrackingToken(
+  companyId: string,
+  reference: string,
+  ttlSeconds = 30 * 24 * 60 * 60
+): string {
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const payload = Buffer.from(
+    `${companyId}:${reference.trim().toUpperCase()}:${exp}`
+  ).toString("base64url");
   const sig = crypto
     .createHmac("sha256", TRACKING_SECRET)
     .update(payload)
@@ -45,15 +52,25 @@ export function verifySignedTrackingToken(
       .update(payload)
       .digest("base64url")
       .slice(0, 24);
-    if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
+    if (sig.length !== expectedSig.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig))) {
       return null;
     }
     const decoded = Buffer.from(payload, "base64url").toString("utf8");
-    const sepIdx = decoded.indexOf(":");
-    if (sepIdx <= 0) return null;
+    const segments = decoded.split(":");
+    if (segments.length < 2) return null;
+    const companyId = segments[0];
+    // Support 3-segment (companyId:reference:exp) and legacy 2-segment (companyId:reference)
+    if (segments.length >= 3 && /^\d+$/.test(segments[segments.length - 1])) {
+      const exp = Number(segments[segments.length - 1]);
+      if (Math.floor(Date.now() / 1000) > exp) return null;
+      return {
+        companyId,
+        reference: segments.slice(1, -1).join(":"),
+      };
+    }
     return {
-      companyId: decoded.slice(0, sepIdx),
-      reference: decoded.slice(sepIdx + 1),
+      companyId,
+      reference: segments.slice(1).join(":"),
     };
   } catch {
     return null;

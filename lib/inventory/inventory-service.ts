@@ -241,7 +241,7 @@ export async function invalidateInventoryCaches(
     try {
       const { revalidateCompanyCache } = await import("@/lib/company-fetcher");
       await revalidateCompanyCache(slug);
-    } catch {}
+    } catch { }
   }
 }
 
@@ -265,9 +265,9 @@ export function normalizeInventoryProductRecord(p: any) {
   const companyStock =
     inventoryItems.length > 0
       ? inventoryItems.reduce(
-          (sum: number, inv: any) => sum + Math.max(0, Number(inv.quantity || 0)),
-          0,
-        )
+        (sum: number, inv: any) => sum + Math.max(0, Number(inv.quantity || 0)),
+        0,
+      )
       : Math.max(0, Number(p.quantity || 0));
 
   // Authoritative field agent allocated stock
@@ -276,9 +276,9 @@ export function normalizeInventoryProductRecord(p: any) {
       sum +
       (Array.isArray(inv.AgentInventory)
         ? inv.AgentInventory.reduce(
-            (aSum: number, ai: any) => aSum + Math.max(0, Number(ai.quantity || 0)),
-            0,
-          )
+          (aSum: number, ai: any) => aSum + Math.max(0, Number(ai.quantity || 0)),
+          0,
+        )
         : 0),
     0,
   );
@@ -375,8 +375,8 @@ export function normalizeInventoryProductRecord(p: any) {
     isFeatured: Boolean(p.isFeatured),
     showOnGhuba: Boolean(
       p.showOnGhuba ||
-        (Array.isArray(p.marketplaceListings) &&
-          p.marketplaceListings.some((l: any) => l.showOnGhuba || l.status === "ACTIVE")),
+      (Array.isArray(p.marketplaceListings) &&
+        p.marketplaceListings.some((l: any) => l.showOnGhuba || l.status === "ACTIVE")),
     ),
     costPrice: Number(p.costPrice || 0),
     sellingPrice: Number(p.sellingPrice || 0),
@@ -648,6 +648,7 @@ export interface StockMutationInput {
   relatedStocktakeId?: string | null;
   idempotencyKey?: string | null;
   allowNegative?: boolean;
+  tx?: any;
 }
 
 /**
@@ -683,6 +684,7 @@ export async function executeStockMutation(input: StockMutationInput) {
     relatedStocktakeId,
     idempotencyKey,
     allowNegative = false,
+    tx: externalTx,
   } = input;
 
   const resolvedDamaged = Math.max(
@@ -690,154 +692,154 @@ export async function executeStockMutation(input: StockMutationInput) {
     Number(damaged ?? damagedQuantity ?? 0),
   );
 
-  const result = await prisma.$transaction(
-    async (tx) => {
-      const product = await tx.product.findFirst({
-        where: { id: productId, companyId },
-      });
+  const runMutation = async (tx: any) => {
+    const product = await tx.product.findFirst({
+      where: { id: productId, companyId },
+    });
 
-      if (!product) {
+    if (!product) {
+      throw new Error(
+        `Product ${productId} not found in company ${companyId}`,
+      );
+    }
+
+    const invItem = await ensureInventoryItemTx(
+      tx,
+      productId,
+      companyId,
+      product.quantity,
+      reorderThreshold,
+    );
+
+    const previousQuantity = Math.max(
+      0,
+      Number(invItem.quantity ?? product.quantity ?? 0),
+    );
+    let newQuantity = previousQuantity;
+
+    if (targetQuantity !== undefined && targetQuantity !== null) {
+      if (!allowNegative && targetQuantity < 0) {
+        throw new Error("Stock quantity cannot be negative.");
+      }
+      newQuantity = Math.floor(Number(targetQuantity));
+    } else if (quantityDelta !== undefined && quantityDelta !== null) {
+      newQuantity = previousQuantity + Math.floor(Number(quantityDelta));
+      if (!allowNegative && newQuantity < 0) {
         throw new Error(
-          `Product ${productId} not found in company ${companyId}`,
+          `Insufficient stock for "${product.name}". Available: ${previousQuantity}, Requested reduction: ${Math.abs(
+            quantityDelta,
+          )}`,
         );
       }
+    }
 
-      const invItem = await ensureInventoryItemTx(
-        tx,
-        productId,
-        companyId,
-        product.quantity,
-        reorderThreshold,
+    const delta = newQuantity - previousQuantity;
+    const referenceId =
+      inputReferenceId ||
+      generateMovementRef(
+        movementType === "STOCKTAKE_ADJUSTMENT"
+          ? "STK"
+          : movementType.startsWith("TRANSFER")
+            ? "TRF"
+            : "ADJ",
       );
 
-      const previousQuantity = Math.max(
-        0,
-        Number(invItem.quantity ?? product.quantity ?? 0),
-      );
-      let newQuantity = previousQuantity;
+    // 1. Update InventoryItem
+    const updatedInvItem = await tx.inventoryItem.update({
+      where: { id: invItem.id },
+      data: {
+        quantity: newQuantity,
+        ...(reorderThreshold !== undefined && reorderThreshold !== null
+          ? { reorderThreshold: Math.max(0, Number(reorderThreshold)) }
+          : {}),
+        updatedAt: new Date(),
+      },
+    });
 
-      if (targetQuantity !== undefined && targetQuantity !== null) {
-        if (!allowNegative && targetQuantity < 0) {
-          throw new Error("Stock quantity cannot be negative.");
-        }
-        newQuantity = Math.floor(Number(targetQuantity));
-      } else if (quantityDelta !== undefined && quantityDelta !== null) {
-        newQuantity = previousQuantity + Math.floor(Number(quantityDelta));
-        if (!allowNegative && newQuantity < 0) {
-          throw new Error(
-            `Insufficient stock for "${product.name}". Available: ${previousQuantity}, Requested reduction: ${Math.abs(
-              quantityDelta,
-            )}`,
-          );
-        }
-      }
+    // 2. Update Product
+    const updatedProduct = await tx.product.update({
+      where: { id: product.id },
+      data: {
+        quantity: newQuantity,
+        isAvailable: newQuantity > 0,
+        ...(supplierId ? { supplier: { connect: { id: supplierId } } } : {}),
+        ...(supplierName !== undefined
+          ? { supplierName: supplierName || null }
+          : {}),
+        updatedAt: new Date(),
+      },
+    });
 
-      const delta = newQuantity - previousQuantity;
-      const referenceId =
-        inputReferenceId ||
-        generateMovementRef(
-          movementType === "STOCKTAKE_ADJUSTMENT"
-            ? "STK"
-            : movementType.startsWith("TRANSFER")
-              ? "TRF"
-              : "ADJ",
-        );
+    // 3. Synchronize attached Ghuba Marketplace Listings
+    const marketplaceSync = await syncMarketplaceListingsTx(
+      tx,
+      product.id,
+      newQuantity,
+    );
 
-      // 1. Update InventoryItem
-      const updatedInvItem = await tx.inventoryItem.update({
-        where: { id: invItem.id },
-        data: {
-          quantity: newQuantity,
-          ...(reorderThreshold !== undefined && reorderThreshold !== null
-            ? { reorderThreshold: Math.max(0, Number(reorderThreshold)) }
-            : {}),
-          updatedAt: new Date(),
-        },
-      });
+    // 4. Record auditable InventoryLog entry
+    const meta: InventoryLedgerMeta = {
+      referenceId,
+      referenceType: referenceType || "ADJUSTMENT",
+      movementType,
+      productId: product.id,
+      companyId,
+      warehouseName: warehouseName || sourceLocation || "Main Warehouse",
+      locationId: locationId || null,
+      sourceLocation: sourceLocation || warehouseName || "Main Warehouse",
+      destinationLocation: destinationLocation || null,
+      previousQuantity,
+      newQuantity,
+      delta,
+      damaged: resolvedDamaged,
+      damagedQuantity: resolvedDamaged,
+      actorId: actorId || null,
+      actorName: actorName || null,
+      reason: reason || null,
+      relatedOrderId: relatedOrderId || null,
+      relatedTransferId: relatedTransferId || null,
+      relatedStocktakeId: relatedStocktakeId || null,
+      idempotencyKey: idempotencyKey || null,
+      timestamp: new Date().toISOString(),
+    };
 
-      // 2. Update Product
-      const updatedProduct = await tx.product.update({
-        where: { id: product.id },
-        data: {
-          quantity: newQuantity,
-          isAvailable: newQuantity > 0,
-          ...(supplierId ? { supplier: { connect: { id: supplierId } } } : {}),
-          ...(supplierName !== undefined
-            ? { supplierName: supplierName || null }
-            : {}),
-          updatedAt: new Date(),
-        },
-      });
-
-      // 3. Synchronize attached Ghuba Marketplace Listings
-      const marketplaceSync = await syncMarketplaceListingsTx(
-        tx,
-        product.id,
-        newQuantity,
-      );
-
-      // 4. Record auditable InventoryLog entry
-      const meta: InventoryLedgerMeta = {
-        referenceId,
-        referenceType: referenceType || "ADJUSTMENT",
-        movementType,
-        productId: product.id,
-        companyId,
-        warehouseName: warehouseName || sourceLocation || "Main Warehouse",
-        locationId: locationId || null,
-        sourceLocation: sourceLocation || warehouseName || "Main Warehouse",
-        destinationLocation: destinationLocation || null,
-        previousQuantity,
-        newQuantity,
-        delta,
-        damaged: resolvedDamaged,
-        damagedQuantity: resolvedDamaged,
-        actorId: actorId || null,
-        actorName: actorName || null,
-        reason: reason || null,
-        relatedOrderId: relatedOrderId || null,
-        relatedTransferId: relatedTransferId || null,
-        relatedStocktakeId: relatedStocktakeId || null,
-        idempotencyKey: idempotencyKey || null,
-        timestamp: new Date().toISOString(),
-      };
-
-      const sign = delta >= 0 ? `+${delta}` : `${delta}`;
-      const humanSummary = `[${movementType}] ${
-        reason || "Stock update"
+    const sign = delta >= 0 ? `+${delta}` : `${delta}`;
+    const humanSummary = `[${movementType}] ${reason || "Stock update"
       } (${sign} units | ${previousQuantity} → ${newQuantity}) • Ref: ${referenceId}`;
 
-      const logEntry = await tx.inventoryLog.create({
-        data: {
-          inventoryId: invItem.id,
-          action: movementType,
-          quantity: Math.abs(delta),
-          damaged: resolvedDamaged,
-          details: formatLedgerDetails(humanSummary, meta),
-          ...(actorId && /^[0-9a-fA-F]{24}$/.test(actorId)
-            ? { userId: actorId }
-            : {}),
-        },
-      });
-
-      return {
-        referenceId,
-        productId: product.id,
-        productName: product.name,
-        inventoryId: updatedInvItem.id,
-        inventoryItemId: updatedInvItem.id,
-        previousQuantity,
-        newQuantity,
-        delta,
+    const logEntry = await tx.inventoryLog.create({
+      data: {
+        inventoryId: invItem.id,
+        action: movementType,
+        quantity: Math.abs(delta),
         damaged: resolvedDamaged,
-        reorderThreshold: updatedInvItem.reorderThreshold,
-        marketplaceSyncedCount: marketplaceSync.syncedCount,
-        logEntry,
-        product: updatedProduct,
-      };
-    },
-    { maxWait: 10000, timeout: 20000 },
-  );
+        details: formatLedgerDetails(humanSummary, meta),
+        ...(actorId && /^[0-9a-fA-F]{24}$/.test(actorId)
+          ? { userId: actorId }
+          : {}),
+      },
+    });
+
+    return {
+      referenceId,
+      productId: product.id,
+      productName: product.name,
+      inventoryId: updatedInvItem.id,
+      inventoryItemId: updatedInvItem.id,
+      previousQuantity,
+      newQuantity,
+      delta,
+      damaged: resolvedDamaged,
+      reorderThreshold: updatedInvItem.reorderThreshold,
+      marketplaceSyncedCount: marketplaceSync.syncedCount,
+      logEntry,
+      product: updatedProduct,
+    };
+  };
+
+  const result = externalTx
+    ? await runMutation(externalTx)
+    : await prisma.$transaction(runMutation, { maxWait: 10000, timeout: 20000 });
 
   await invalidateInventoryCaches(companyId);
   return result;
