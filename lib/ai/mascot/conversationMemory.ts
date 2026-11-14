@@ -726,6 +726,36 @@ export class MascotConversationMemory {
   }
 
   /**
+   * Clears all messages inside the given conversation in-place without spawning a new thread.
+   */
+  public static async clearConversationMessages(params: {
+    companyId?: string | null;
+    userId: string;
+    storeSlug?: string | null;
+    agentKey?: string;
+    conversationId: string;
+  }): Promise<MascotConversation> {
+    const companyId = params.companyId || null;
+    const userId = params.userId || "anon";
+    const conv = await this.getOrCreateActiveConversation({
+      companyId,
+      userId,
+      storeSlug: params.storeSlug,
+      agentKey: params.agentKey,
+      conversationId: params.conversationId,
+    });
+
+    conv.messages = [];
+    conv.title = "New Conversation";
+    conv.updatedAt = new Date().toISOString();
+    conv.lastActivityAt = conv.updatedAt;
+
+    sessionMemoryStore.delete(this.getSessionKey(companyId || "platform", userId));
+    await this.persistConversationToDatabase(conv);
+    return conv;
+  }
+
+  /**
    * Appends a user or mascot message turn to the conversation, updates Layer A memory,
    * auto-titles the thread from the first user prompt, and persists to database.
    */

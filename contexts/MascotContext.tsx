@@ -384,7 +384,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            action: "ARCHIVE",
+            action: "CLEAR",
             conversationId: targetConversationId || conversationId,
             companyId: cid,
             agentKey: selectedAgentKey,

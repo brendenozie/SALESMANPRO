@@ -148,9 +148,10 @@ export default function PDFEditorClient({
           });
           const json = await res.json();
           if (!res.ok) throw new Error(json.message || "Failed to load source document");
-          const proj = json.data?.project || json.project;
-          if (proj) {
-            await handleSelectProjectFromManager(proj.id);
+          const resolvedProjectId =
+            json.projectId || json.data?.project?.id || json.project?.id;
+          if (resolvedProjectId) {
+            await handleSelectProjectFromManager(resolvedProjectId);
           }
         } catch (err: any) {
           toast.error(err.message || "Failed to open source document in PDF Editor");

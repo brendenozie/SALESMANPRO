@@ -14,6 +14,7 @@
  */
 
 import { useState, useEffect, useRef, useCallback } from "react";
+import toast from "react-hot-toast";
 import { MascotSettings } from "@/lib/ai/mascot/types";
 import {
   VoiceState,
@@ -45,6 +46,7 @@ export function useMascotVoice({
   const isSpeakingRef = useRef(false);
   const followUpTimerRef = useRef<NodeJS.Timeout | null>(null);
   const activeSessionRef = useRef(false); // True while user is actively conversing hands-free
+  const permissionRef = useRef<boolean | null>(null);
 
   const updateState = useCallback(
     (newState: VoiceState) => {
@@ -161,6 +163,7 @@ export function useMascotVoice({
 
     try {
       recognition.onstart = () => {
+        permissionRef.current = true;
         setPermissionGranted(true);
         updateState("listening_wake_word");
       };
@@ -195,6 +198,7 @@ export function useMascotVoice({
 
       recognition.onerror = (err: any) => {
         if (err.error === "not-allowed" || err.error === "service-not-allowed") {
+          permissionRef.current = false;
           setPermissionGranted(false);
           updateState("error");
         }
@@ -207,7 +211,7 @@ export function useMascotVoice({
           settings.wakeWordEnabled &&
           !isSpeakingRef.current &&
           !isMuted &&
-          permissionGranted !== false
+          permissionRef.current !== false
         ) {
           try {
             recognition.start();
@@ -307,21 +311,43 @@ export function useMascotVoice({
   // Explicitly prompt for mic permission via user gesture to unlock continuous wake-word
   const requestMicrophoneAccess = useCallback(async () => {
     if (typeof window === "undefined") return false;
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      toast.error("Voice recognition is not supported in this browser. Try Chrome or Edge.");
+      return false;
+    }
+
     try {
       if (navigator?.mediaDevices?.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach((track) => track.stop());
+      } else if (!window.isSecureContext) {
+        toast.error("Microphone access requires HTTPS or localhost.");
+        return false;
       }
+      permissionRef.current = true;
       setPermissionGranted(true);
       if (settings.wakeWordEnabled && !isMuted) {
         startListeningForWakeWord();
+      } else if (!isMuted) {
+        startListeningForCommand();
       }
+      toast.success("Microphone enabled for voice commands.");
       return true;
-    } catch {
+    } catch (err: any) {
+      permissionRef.current = false;
       setPermissionGranted(false);
+      const msg =
+        err?.name === "NotAllowedError"
+          ? "Microphone permission was blocked. Allow mic access in your browser site settings."
+          : err?.name === "NotFoundError"
+            ? "No microphone device was detected."
+            : "Could not access microphone. Check browser permissions and HTTPS.";
+      toast.error(msg);
       return false;
     }
-  }, [settings.wakeWordEnabled, isMuted, startListeningForWakeWord]);
+  }, [settings.wakeWordEnabled, isMuted, startListeningForWakeWord, startListeningForCommand]);
 
   return {
     voiceState,

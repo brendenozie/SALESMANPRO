@@ -111,7 +111,24 @@ export async function POST(req: NextRequest) {
         agentKey,
         conversationId,
       });
-    } else if (normalizedAction === "ARCHIVE" || normalizedAction === "CLEAR") {
+    } else if (normalizedAction === "CLEAR") {
+      if (conversationId) {
+        activeConversation = await MascotConversationMemory.clearConversationMessages({
+          companyId: context.companyId,
+          userId: context.userId,
+          storeSlug: context.storeSlug,
+          agentKey,
+          conversationId,
+        });
+      } else {
+        activeConversation = await MascotConversationMemory.getOrCreateActiveConversation({
+          companyId: context.companyId,
+          userId: context.userId,
+          storeSlug: context.storeSlug,
+          agentKey,
+        });
+      }
+    } else if (normalizedAction === "ARCHIVE") {
       if (conversationId) {
         await MascotConversationMemory.archiveConversation({
           companyId: context.companyId,

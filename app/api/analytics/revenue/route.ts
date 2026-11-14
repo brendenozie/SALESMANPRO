@@ -105,7 +105,7 @@ export async function GET(req: NextRequest) {
           totalPrice: true,
           serviceNotes: true,
           marketplaceListing: {
-            select: { id: true, name: true, title: true },
+            select: { id: true, name: true },
           },
         },
       });
@@ -119,7 +119,6 @@ export async function GET(req: NextRequest) {
         const id = it.marketplaceListingId || it.productId || it.id;
         const title =
           it.marketplaceListing?.name ||
-          it.marketplaceListing?.title ||
           it.serviceNotes ||
           "Product Item";
         const qty = Number(it.quantity || 1);
