@@ -286,6 +286,9 @@ export default function AdminJobCardsPage() {
   const [quoteCard, setQuoteCard] = useState<any | null>(null);
   const [quoteAmount, setQuoteAmount] = useState("");
   const [quoteNotes, setQuoteNotes] = useState("");
+  const [quoteSubmitting, setQuoteSubmitting] = useState(false);
+  const [quoteError, setQuoteError] = useState("");
+  const [quoteSuccess, setQuoteSuccess] = useState("");
 
   const handleStageChange = async (jobCardId: string, stage: string, extra: Record<string, any> = {}) => {
     setError("");
@@ -316,9 +319,22 @@ export default function AdminJobCardsPage() {
     }
   };
 
+  const openSendQuoteModal = (jc: any) => {
+    const lineItemsTotal = Array.isArray(jc.lineItems)
+      ? jc.lineItems.reduce((sum: number, li: any) => sum + Number(li.totalCost || 0), 0)
+      : 0;
+    const defaultAmount = lineItemsTotal > 0 ? lineItemsTotal : Number(jc.finalAmount || jc.estimatedLaborCost || 0);
+    setQuoteCard(jc);
+    setQuoteAmount(defaultAmount > 0 ? String(defaultAmount) : "0");
+    setQuoteNotes(jc.diagnosticFindings || "");
+    setQuoteError("");
+  };
+
   const handleSendQuoteSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!quoteCard) return;
+    if (!quoteCard || quoteSubmitting) return;
+    setQuoteSubmitting(true);
+    setQuoteError("");
     setError("");
     try {
       const total = Number(quoteAmount) || 0;
@@ -334,12 +350,18 @@ export default function AdminJobCardsPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create quotation");
+      const sentJobNumber = quoteCard.jobNumber;
+      const sentQuoteNum = data.quotation?.quotationNumber || "Quotation";
       setQuoteCard(null);
       setQuoteAmount("");
       setQuoteNotes("");
+      setQuoteSuccess(`${sentQuoteNum} created and sent for #${sentJobNumber}.`);
+      setTimeout(() => setQuoteSuccess(""), 5000);
       await fetchJobCards();
     } catch (err: any) {
-      setError(err.message);
+      setQuoteError(err?.message || "Failed to create quotation");
+    } finally {
+      setQuoteSubmitting(false);
     }
   };
 
@@ -534,6 +556,15 @@ export default function AdminJobCardsPage() {
           </select>
         </div>
       </div>
+
+      {quoteSuccess && (
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm flex items-center justify-between">
+          <span>{quoteSuccess}</span>
+          <button type="button" onClick={() => setQuoteSuccess("")} className="text-xs underline">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
@@ -785,18 +816,14 @@ export default function AdminJobCardsPage() {
                 >
                   Parts &amp; Details ({Array.isArray(jc.lineItems) ? jc.lineItems.length : 0})
                 </button>
-                {["INTAKE", "DIAGNOSING", "ESTIMATED", "IN_REPAIR", "WASHING", "CLEANING_IN_PROGRESS"].includes(jc.stage) && (
+                {jc.stage !== "COMPLETED" && jc.stage !== "CANCELLED" && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setQuoteCard(jc);
-                      setQuoteAmount(String(jc.finalAmount || jc.estimatedLaborCost || ""));
-                      setQuoteNotes(jc.diagnosticFindings || "");
-                    }}
+                    onClick={() => openSendQuoteModal(jc)}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 text-amber-800 text-[11px] font-medium hover:bg-amber-100"
                   >
                     <DocumentTextIcon className="w-3.5 h-3.5" />
-                    Send Quote
+                    {jc.stage === "AWAITING_APPROVAL" ? "Revise Quote" : "Send Quote"}
                   </button>
                 )}
                 <button
@@ -1196,17 +1223,28 @@ export default function AdminJobCardsPage() {
             <h3 className="text-lg font-bold text-gray-900 dark:text-white">
               Create &amp; Send Quote for #{quoteCard.jobNumber}
             </h3>
+            {quoteError && (
+              <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
+                {quoteError}
+              </div>
+            )}
             <div>
               <label className="block text-xs font-semibold text-gray-600 mb-1">
                 Quoted Total Amount (KES)
+                {Array.isArray(quoteCard.lineItems) && quoteCard.lineItems.length > 0 && (
+                  <span className="ml-1 font-normal text-indigo-600">
+                    (auto-calculated from {quoteCard.lineItems.length} line items)
+                  </span>
+                )}
               </label>
               <input
                 type="number"
                 required
                 min={0}
+                readOnly={Array.isArray(quoteCard.lineItems) && quoteCard.lineItems.length > 0}
                 value={quoteAmount}
                 onChange={(e) => setQuoteAmount(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm"
+                className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm read-only:bg-slate-50 dark:read-only:bg-gray-800/50"
               />
             </div>
             <div>
@@ -1224,16 +1262,21 @@ export default function AdminJobCardsPage() {
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setQuoteCard(null)}
-                className="px-4 py-2 rounded-lg border border-gray-300 text-sm"
+                disabled={quoteSubmitting}
+                onClick={() => {
+                  setQuoteCard(null);
+                  setQuoteError("");
+                }}
+                className="px-4 py-2 rounded-lg border border-gray-300 text-sm disabled:opacity-50"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"
+                disabled={quoteSubmitting}
+                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
               >
-                Create Quotation &amp; Send
+                {quoteSubmitting ? "Sending..." : "Create Quotation & Send"}
               </button>
             </div>
           </form>

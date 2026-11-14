@@ -601,7 +601,20 @@ export const PATCH = withApiHandler(
     }
 
     if (action === "CREATE_QUOTATION") {
-      const quotationNumber = await generateDocumentNumber(companyId, "QUOTATION");
+      if (existing.stage === "COMPLETED" || existing.stage === "CANCELLED") {
+        return NextResponse.json(
+          { success: false, error: `Cannot send quote for a ${existing.stage.toLowerCase()} job card.` },
+          { status: 400 }
+        );
+      }
+      let quotationNumber = await generateDocumentNumber(companyId, "QUOTATION");
+      const existingQuoNum = await prisma.quotation.findUnique({
+        where: { quotationNumber },
+        select: { id: true },
+      });
+      if (existingQuoNum) {
+        quotationNumber = `QUO-${companyId.slice(-4).toUpperCase()}-${Date.now().toString().slice(-6)}`;
+      }
       const latestQuote = await prisma.quotation.findFirst({
         where: { companyId, jobCardId: existing.id },
         orderBy: { createdAt: "desc" },
