@@ -72,7 +72,7 @@ async function resolveBookingAndJobCard(params: {
   let booking = await prisma.serviceBooking.findFirst({
     where: bookingWhere,
     include: {
-      marketplaceListing: { select: { id: true, title: true, name: true, price: true } },
+      marketplaceListing: { select: { id: true, name: true, sellingPrice: true, finalPrice: true } },
       company: { select: { id: true, name: true, slug: true, serviceBookingPolicies: true } },
     },
   });
@@ -88,7 +88,7 @@ async function resolveBookingAndJobCard(params: {
     jobCard = await prisma.serviceJobCard.findFirst({
       where: jobWhere,
       include: {
-        marketplaceListing: { select: { id: true, title: true, name: true, price: true } },
+        marketplaceListing: { select: { id: true, name: true, sellingPrice: true, finalPrice: true } },
         company: { select: { id: true, name: true, slug: true, serviceBookingPolicies: true } },
       },
     });
@@ -96,7 +96,7 @@ async function resolveBookingAndJobCard(params: {
       booking = await prisma.serviceBooking.findFirst({
         where: { id: jobCard.bookingId, companyId: jobCard.companyId },
         include: {
-          marketplaceListing: { select: { id: true, title: true, name: true, price: true } },
+          marketplaceListing: { select: { id: true, name: true, sellingPrice: true, finalPrice: true } },
           company: { select: { id: true, name: true, slug: true, serviceBookingPolicies: true } },
         },
       });
@@ -137,13 +137,13 @@ function serializeLookup(booking: any, jobCard: any) {
         endTime: booking.endTime,
         durationMinutes: booking.durationMinutes,
         customerName: booking.customerName,
-        serviceName: booking.marketplaceListing?.title || booking.marketplaceListing?.name || booking.notes || "Service Booking",
+        serviceName: booking.marketplaceListing?.name || booking.notes || "Service Booking",
         marketplaceListingId: booking.marketplaceListingId,
         assignedStaffId: booking.assignedStaffId,
         depositRequired: Boolean(booking.depositRequired),
         depositAmount: Number(booking.depositAmount || 0),
         depositPaid: Boolean(booking.depositPaid),
-        totalPrice: Number(booking.totalAmount || booking.marketplaceListing?.price || 0),
+        totalPrice: Number(booking.totalAmount || booking.marketplaceListing?.finalPrice || booking.marketplaceListing?.sellingPrice || 0),
       }
       : null,
     jobCard: jobCard
@@ -158,7 +158,7 @@ function serializeLookup(booking: any, jobCard: any) {
         estimatedPartsCost: Number(jobCard.estimatedPartsCost || 0),
         finalAmount: Number(jobCard.finalAmount || 0),
         isApprovedByCustomer: Boolean(jobCard.isApprovedByCustomer),
-        serviceName: jobCard.marketplaceListing?.title || jobCard.marketplaceListing?.name || "Service Work Order",
+        serviceName: jobCard.marketplaceListing?.name || "Service Work Order",
       }
       : null,
     policies: {

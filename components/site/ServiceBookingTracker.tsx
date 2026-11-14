@@ -70,6 +70,13 @@ export default function ServiceBookingTracker() {
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const extractError = (raw: unknown, fallback: string) => {
+    if (typeof raw === 'string' && raw.trim()) return raw;
+    if (raw && typeof raw === 'object' && 'message' in raw && typeof (raw as any).message === 'string') {
+      return (raw as any).message;
+    }
+    return fallback;
+  };
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [result, setResult] = useState<LookupResult | null>(null);
 
@@ -136,7 +143,7 @@ export default function ServiceBookingTracker() {
       const res = await fetch(`/api/services/bookings/public?${params.toString()}`);
       const json = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json.error || 'Booking not found');
+        throw new Error(extractError(json.error, 'Booking not found'));
       }
       setResult(json.data);
       if (json.data?.booking?.bookingReference) setReference(json.data.booking.bookingReference);
@@ -213,7 +220,7 @@ export default function ServiceBookingTracker() {
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        throw new Error(json.error || `Failed to ${action.toLowerCase()}`);
+        throw new Error(extractError(json.error, `Failed to ${action.toLowerCase()}`));
       }
       setResult(json.data);
       setRescheduleOpen(false);
@@ -221,10 +228,10 @@ export default function ServiceBookingTracker() {
         action === 'CANCEL'
           ? 'Your booking has been cancelled.'
           : action === 'RESCHEDULE'
-          ? 'Your booking has been rescheduled.'
-          : action === 'REJECT_QUOTE'
-          ? 'Quote declined. Our team has been notified.'
-          : 'Quote approved! Your booking is confirmed.'
+            ? 'Your booking has been rescheduled.'
+            : action === 'REJECT_QUOTE'
+              ? 'Quote declined. Our team has been notified.'
+              : 'Quote approved! Your booking is confirmed.'
       );
     } catch (err: any) {
       setError(err?.message || 'Action failed');
@@ -242,7 +249,7 @@ export default function ServiceBookingTracker() {
   const balanceDue = Math.max(
     0,
     (totalEstimated || booking?.totalPrice || 0) -
-      (booking?.depositPaid ? booking.depositAmount : 0)
+    (booking?.depositPaid ? booking.depositAmount : 0)
   );
 
   const handleMpesaBalancePay = async () => {
@@ -443,8 +450,8 @@ export default function ServiceBookingTracker() {
                     {booking.depositPaid
                       ? `Deposit Paid (KES ${booking.depositAmount.toLocaleString()})`
                       : booking.depositRequired
-                      ? `Deposit Due: KES ${booking.depositAmount.toLocaleString()}`
-                      : `Total: KES ${(booking.totalPrice || totalEstimated).toLocaleString()}`}
+                        ? `Deposit Due: KES ${booking.depositAmount.toLocaleString()}`
+                        : `Total: KES ${(booking.totalPrice || totalEstimated).toLocaleString()}`}
                   </div>
                   {balanceDue > 0 && (
                     <div className="text-xs text-amber-700 font-medium">
@@ -544,11 +551,10 @@ export default function ServiceBookingTracker() {
                             key={slot.startTime}
                             type="button"
                             onClick={() => setSelectedSlot(slot.startTime)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${
-                              selectedSlot === slot.startTime
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition ${selectedSlot === slot.startTime
                                 ? 'bg-indigo-600 text-white border-indigo-600'
                                 : 'bg-white text-slate-700 border-slate-300 hover:border-indigo-400'
-                            }`}
+                              }`}
                           >
                             {slot.startTime}
                           </button>
