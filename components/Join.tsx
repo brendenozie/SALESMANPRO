@@ -2,9 +2,9 @@
 
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  ArrowRightIcon, 
-  CheckCircleIcon, 
+import {
+  ArrowRightIcon,
+  CheckCircleIcon,
   SparklesIcon,
   BoltIcon,
   ShieldCheckIcon
@@ -13,22 +13,39 @@ import {
 export default function Join() {
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
+  const [error, setError] = useState<string | null>(null);
+  const [signupUrl, setSignupUrl] = useState<string>("/auth/signup");
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
 
+    setError(null);
     setStatus("loading");
-    // Simulate API submission delay
-    setTimeout(() => {
+    try {
+      const res = await fetch("/api/public/concierge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "quick_start", email }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setError(data.error || "Could not start workspace signup.");
+        setStatus("idle");
+        return;
+      }
+      setSignupUrl(data.signupUrl || `/auth/signup?email=${encodeURIComponent(email)}`);
       setStatus("success");
       setEmail("");
-    }, 1200);
+    } catch {
+      setError("Network error. Please try again.");
+      setStatus("idle");
+    }
   };
 
   return (
     <section id="join" className="relative py-24 sm:py-32 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white overflow-hidden transition-colors duration-300">
-      
+
       {/* Background Radial Ambient Glow */}
       <div className="absolute inset-0 pointer-events-none z-0 flex items-center justify-center opacity-70 dark:opacity-30">
         <div className="w-[600px] h-[600px] bg-gradient-to-tr from-orange-500 via-amber-400 to-yellow-300 rounded-full blur-[140px]" />
@@ -36,13 +53,13 @@ export default function Join() {
 
       <div className="relative z-10 max-w-5xl mx-auto px-6 lg:px-8">
         <div className="relative p-8 sm:p-14 lg:p-16 rounded-3xl bg-white/90 dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 shadow-2xl backdrop-blur-xl overflow-hidden">
-          
+
           {/* Top Edge Gradient Accent */}
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-orange-500 via-amber-400 to-yellow-400" />
 
           {/* Section Header */}
           <div className="text-center max-w-2xl mx-auto space-y-4">
-            
+
             {/* Pill Badge */}
             <motion.div
               initial={{ opacity: 0, y: -15 }}
@@ -102,44 +119,60 @@ export default function Join() {
                 >
                   <CheckCircleIcon className="w-10 h-10 text-emerald-600 dark:text-emerald-400 mx-auto" />
                   <h3 className="text-lg font-extrabold text-emerald-950 dark:text-emerald-100">
-                    You&apos;re on the access list!
+                    Your workspace invite is ready!
                   </h3>
                   <p className="text-sm text-emerald-700 dark:text-emerald-300 max-w-sm mx-auto">
-                    Check your inbox shortly to complete setting up your SalesmanPro store.
+                    Our onboarding team has logged your request. Launch your store now or ask us for help anytime.
                   </p>
+                  <div className="pt-2">
+                    <a
+                      href={signupUrl}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition"
+                    >
+                      <span>Continue to Workspace Setup</span>
+                      <ArrowRightIcon className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
                 </motion.div>
               ) : (
-                <motion.form
-                  key="form-box"
-                  onSubmit={handleSubmit}
-                  className="flex flex-col sm:flex-row gap-3"
-                >
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="Enter your work email address"
-                    required
-                    className="flex-1 px-5 py-4 text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all duration-200 shadow-inner"
-                  />
-                  <button
-                    type="submit"
-                    disabled={status === "loading"}
-                    className="flex-shrink-0 flex items-center justify-center gap-2 px-8 py-4 text-xs font-black uppercase tracking-wider text-slate-950 bg-gradient-to-r from-orange-500 to-amber-500 rounded-2xl shadow-lg shadow-orange-500/20 hover:shadow-orange-500/35 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-70 disabled:hover:scale-100"
+                <div className="space-y-3">
+                  {error && (
+                    <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 text-center">
+                      {error}
+                    </p>
+                  )}
+                  <motion.form
+                    key="form-box"
+                    onSubmit={handleSubmit}
+                    className="flex flex-col sm:flex-row gap-3"
                   >
-                    {status === "loading" ? (
-                      <div className="flex items-center gap-2">
-                        <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
-                        <span>Processing...</span>
-                      </div>
-                    ) : (
-                      <>
-                        <span>Get Started Free</span>
-                        <ArrowRightIcon className="h-4 w-4 stroke-[3]" />
-                      </>
-                    )}
-                  </button>
-                </motion.form>
+                    <input
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Enter your work email address"
+                      required
+                      className="flex-1 px-5 py-4 text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-transparent transition-all duration-200 shadow-inner"
+                    />
+                    <button
+                      type="submit"
+                      disabled={status === "loading"}
+                      className="flex-shrink-0 flex items-center justify-center gap-2 px-8 py-4 text-xs font-black uppercase tracking-wider text-slate-950 bg-gradient-to-r from-orange-500 to-amber-500 rounded-2xl shadow-lg shadow-orange-500/20 hover:shadow-orange-500/35 hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 disabled:opacity-70 disabled:hover:scale-100"
+                    >
+                      {status === "loading" ? (
+                        <div className="flex items-center gap-2">
+                          <div className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                          <span>Processing...</span>
+                        </div>
+                      ) : (
+                        <>
+                          <span>Get Started Free</span>
+                          <ArrowRightIcon className="h-4 w-4 stroke-[3]" />
+                        </>
+                      )}
+                    </button>
+                  </motion.form>
+                </div>
               )}
             </AnimatePresence>
 
