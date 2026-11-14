@@ -1,3 +1,4 @@
+"use client";
 
 // 5. Help Center (help-center.tsx)
 import React from 'react';

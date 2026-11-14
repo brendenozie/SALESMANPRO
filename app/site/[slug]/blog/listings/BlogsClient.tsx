@@ -35,6 +35,9 @@ interface BlogsClientProps {
   companyId: string;
   blogs: BlogItem[];
   categoriesData: any[];
+  initialSearch?: string;
+  initialCategory?: string;
+  initialTag?: string;
   totalItems: number;
   totalPages: number;
   currentPage: number;
@@ -44,6 +47,10 @@ interface BlogsClientProps {
 export default function BlogsClient({
   companyId,
   blogs,
+  categoriesData = [],
+  initialSearch = "",
+  initialCategory = "",
+  initialTag = "",
   totalItems,
   totalPages,
   currentPage,
@@ -51,6 +58,25 @@ export default function BlogsClient({
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const [searchInput, setSearchInput] = useState(initialSearch);
+
+  const updateFilters = (updates: { q?: string; category?: string; tag?: string }) => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (updates.q !== undefined) {
+      if (updates.q.trim()) params.set("q", updates.q.trim());
+      else params.delete("q");
+    }
+    if (updates.category !== undefined) {
+      if (updates.category) params.set("category", updates.category);
+      else params.delete("category");
+    }
+    if (updates.tag !== undefined) {
+      if (updates.tag) params.set("tag", updates.tag);
+      else params.delete("tag");
+    }
+    params.set("page", "1");
+    router.push(`${pathname}?${params.toString()}`);
+  };
 
   const handlePageChange = (pageNumber: number) => {
     if (pageNumber < 1 || pageNumber > totalPages) return;
@@ -88,6 +114,87 @@ export default function BlogsClient({
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-white uppercase">
             Articles
           </h1>
+
+          {/* Search & Category Discovery Bar */}
+          <div className="w-full mt-6 flex flex-col gap-4">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                updateFilters({ q: searchInput });
+              }}
+              className="flex flex-col sm:flex-row gap-2 max-w-xl"
+            >
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search articles, topics, or keywords..."
+                className="flex-1 px-4 py-2.5 rounded-lg bg-slate-900 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
+              />
+              <button
+                type="submit"
+                className="px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold uppercase tracking-wider transition-colors"
+              >
+                Search
+              </button>
+              {(initialSearch || initialCategory || initialTag) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput("");
+                    updateFilters({ q: "", category: "", tag: "" });
+                  }}
+                  className="px-4 py-2.5 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-slate-400 hover:text-white"
+                >
+                  Clear
+                </button>
+              )}
+            </form>
+
+            {categoriesData.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => updateFilters({ category: "" })}
+                  className={`px-3 py-1 rounded-full text-xs font-mono uppercase tracking-wider border transition-colors ${
+                    !initialCategory
+                      ? "bg-white text-slate-950 border-white font-bold"
+                      : "bg-slate-900 text-slate-400 border-slate-800 hover:text-white"
+                  }`}
+                >
+                  All
+                </button>
+                {categoriesData.map((cat: any) => {
+                  const label = typeof cat === "string" ? cat : cat.displayName || cat.name || "";
+                  if (!label) return null;
+                  const active = initialCategory === label;
+                  return (
+                    <button
+                      key={label}
+                      type="button"
+                      onClick={() => updateFilters({ category: active ? "" : label })}
+                      className={`px-3 py-1 rounded-full text-xs font-mono uppercase tracking-wider border transition-colors ${
+                        active
+                          ? "bg-amber-500 text-slate-950 border-amber-500 font-bold"
+                          : "bg-slate-900 text-slate-400 border-slate-800 hover:text-white"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+                {initialTag && (
+                  <button
+                    type="button"
+                    onClick={() => updateFilters({ tag: "" })}
+                    className="px-3 py-1 rounded-full text-xs font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/40"
+                  >
+                    #{initialTag} ✕
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* ===== MASTER FEED CONTENT MATRIX ===== */}

@@ -86,12 +86,18 @@ const Header = () => {
   }, [pathname]);
 
   // --- Navigation Items ---
-  const navItems = [
-    { label: 'Home', href: `/` },
-    { label: 'Blog', href: `/blog/listings` },
-    { label: 'About', href: `/blog/about` },
-    { label: 'Contact', href: `/blog/contact` },
-  ];
+  const configuredNav = (storeFormData as any)?.navigation?.headerItems || (storeFormData as any)?.websiteConfig?.navigation?.headerItems;
+  const navItems = Array.isArray(configuredNav) && configuredNav.length > 0
+    ? configuredNav.map((item: any) => ({
+        label: item.label,
+        href: item.url || item.href || "/",
+      }))
+    : [
+        { label: 'Home', href: `/` },
+        { label: 'Blog', href: `/blog/listings` },
+        { label: 'About', href: `/blog/about` },
+        { label: 'Contact', href: `/blog/contact` },
+      ];
 
   // --- Handlers ---
   const handleUserAction = () => {

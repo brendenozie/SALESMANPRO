@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { hasEditorialPermission } from "@/lib/blog/permissions";
@@ -42,6 +43,11 @@ export async function POST(
       ? `https://${company.domain.replace(/^https?:\/\//, "")}`
       : `https://${company.slug}.salesmanpro.store`;
 
+    const blogRecord = await prisma.blog.findFirst({
+      where: { id, companyId: authRes.companyId, isDeleted: false },
+      select: { slug: true },
+    });
+
     const result = await distributeBlogToSocial({
       blogId: id,
       companyId: authRes.companyId,
@@ -50,7 +56,7 @@ export async function POST(
       customMessage: body.customMessage,
       hashtags: body.hashtags,
       scheduledAt: body.scheduledAt,
-      articleUrl: body.articleUrl || `${host}/blog/listings/${id}`,
+      articleUrl: body.articleUrl || `${host}/blog/listings/${blogRecord?.slug || id}`,
     });
 
     return NextResponse.json({ success: true, ...result });

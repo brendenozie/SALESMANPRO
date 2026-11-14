@@ -160,9 +160,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           priority: 1.0,
         },
         { url: `${canonicalBase}/products`, lastModified: new Date(), changeFrequency: "daily", priority: 0.9 },
+        { url: `${canonicalBase}/blog/listings`, lastModified: new Date(), changeFrequency: "daily", priority: 0.85 },
         { url: `${canonicalBase}/about`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
         { url: `${canonicalBase}/contact`, lastModified: new Date(), changeFrequency: "monthly", priority: 0.6 },
       ];
+
+      // Custom Website Builder Pages belonging to this tenant
+      const customPages = await prisma.websitePage.findMany({
+        where: {
+          companyId: company.id,
+          isVisible: true,
+          isHomepage: false,
+        },
+        select: {
+          slug: true,
+          updatedAt: true,
+        },
+        take: 200,
+      }).catch(() => []);
+
+      const customPageRoutes: MetadataRoute.Sitemap = customPages.map((p) => ({
+        url: `${canonicalBase}/${p.slug.replace(/^\/+/, "")}`,
+        lastModified: p.updatedAt ? new Date(p.updatedAt) : new Date(),
+        changeFrequency: "weekly",
+        priority: 0.7,
+      }));
 
       // Products belonging to this tenant
       const products = await prisma.marketplaceListings.findMany({
@@ -209,7 +231,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.75,
       }));
 
-      return [...storeRoutes, ...productRoutes, ...blogRoutes];
+      return [...storeRoutes, ...customPageRoutes, ...productRoutes, ...blogRoutes];
     } catch {
       return [{ url: baseUrl, lastModified: new Date(), changeFrequency: "daily", priority: 1.0 }];
     }

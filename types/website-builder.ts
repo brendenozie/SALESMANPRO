@@ -374,6 +374,7 @@ export const SectionTypeEnum = z.enum([
   "contact",
   "map",
   "newsletter",
+  "blogFeed",
   "custom",
 ]);
 
@@ -921,6 +922,33 @@ export const SECTION_REGISTRY: Record<SectionType, RegistryComponentItem> = {
       columnsMobile: 1,
       columnsTablet: 1,
       columnsDesktop: 1,
+      hideOnMobile: false,
+      hideOnDesktop: false,
+    },
+  },
+
+  blogFeed: {
+    type: "blogFeed",
+    title: "Blog & Articles Feed",
+    description: "Dynamic grid of published blog posts, news, and guides from your CMS.",
+    category: "content",
+    icon: "DocumentTextIcon",
+    defaultContent: {
+      title: "Latest Articles & Guides",
+      subtitle: "Insights, updates, and stories from our editorial team.",
+      limit: 3,
+      viewAllText: "View All Articles",
+      viewAllUrl: "/blog/listings",
+    },
+    defaultStyles: {
+      paddingTop: "xl",
+      paddingBottom: "xl",
+      textAlign: "left",
+    },
+    defaultResponsive: {
+      columnsMobile: 1,
+      columnsTablet: 2,
+      columnsDesktop: 3,
       hideOnMobile: false,
       hideOnDesktop: false,
     },

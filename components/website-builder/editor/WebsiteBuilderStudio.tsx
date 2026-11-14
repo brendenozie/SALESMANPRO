@@ -2685,6 +2685,134 @@ export default function WebsiteBuilderStudio({
                   </div>
 
                   <div className="space-y-3 pt-3 border-t border-zinc-200 dark:border-zinc-800">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs uppercase font-bold tracking-wider text-zinc-400">
+                        Header Menu Links ({config.navigation.headerItems?.length || 0})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateConfig((prev) => {
+                            prev.navigation.headerItems = [
+                              ...(prev.navigation.headerItems || []),
+                              { id: `nav-${Date.now()}`, label: "Blog", url: "/blog/listings", isExternal: false },
+                            ];
+                            return prev;
+                          })
+                        }
+                        className="text-[11px] font-bold text-rose-500 hover:underline"
+                      >
+                        + Add Link
+                      </button>
+                    </div>
+
+                    <div className="space-y-2">
+                      {(config.navigation.headerItems || []).map((item, idx) => (
+                        <div
+                          key={item.id || idx}
+                          className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-2"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={item.label}
+                              onChange={(e) =>
+                                updateConfig((prev) => {
+                                  prev.navigation.headerItems[idx].label = e.target.value;
+                                  return prev;
+                                })
+                              }
+                              placeholder="Label"
+                              className="flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-semibold"
+                            />
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() =>
+                                updateConfig((prev) => {
+                                  const arr = [...prev.navigation.headerItems];
+                                  [arr[idx - 1], arr[idx]] = [arr[idx], arr[idx - 1]];
+                                  prev.navigation.headerItems = arr;
+                                  return prev;
+                                })
+                              }
+                              className="px-1.5 py-1 text-[10px] rounded border border-zinc-200 dark:border-zinc-700 disabled:opacity-30"
+                              title="Move Up"
+                            >
+                              ↑
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === (config.navigation.headerItems?.length || 0) - 1}
+                              onClick={() =>
+                                updateConfig((prev) => {
+                                  const arr = [...prev.navigation.headerItems];
+                                  [arr[idx], arr[idx + 1]] = [arr[idx + 1], arr[idx]];
+                                  prev.navigation.headerItems = arr;
+                                  return prev;
+                                })
+                              }
+                              className="px-1.5 py-1 text-[10px] rounded border border-zinc-200 dark:border-zinc-700 disabled:opacity-30"
+                              title="Move Down"
+                            >
+                              ↓
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateConfig((prev) => {
+                                  prev.navigation.headerItems = prev.navigation.headerItems.filter((_, i) => i !== idx);
+                                  return prev;
+                                })
+                              }
+                              className="px-1.5 py-1 text-[10px] rounded text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                              title="Remove"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={item.url}
+                              onChange={(e) =>
+                                updateConfig((prev) => {
+                                  prev.navigation.headerItems[idx].url = e.target.value;
+                                  return prev;
+                                })
+                              }
+                              placeholder="/blog/listings or /about"
+                              className="flex-1 px-2.5 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[11px] font-mono"
+                            />
+                            <select
+                              value=""
+                              onChange={(e) => {
+                                if (!e.target.value) return;
+                                const selectedUrl = e.target.value;
+                                updateConfig((prev) => {
+                                  prev.navigation.headerItems[idx].url = selectedUrl;
+                                  return prev;
+                                });
+                              }}
+                              className="px-2 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[11px]"
+                              title="Quick pick page"
+                            >
+                              <option value="">Page...</option>
+                              <option value="/">Home (/)</option>
+                              <option value="/blog/listings">Blog (/blog/listings)</option>
+                              {(config.pages || []).map((p) => (
+                                <option key={p.id} value={p.isHomepage ? "/" : `/${p.slug}`}>
+                                  {p.title}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 pt-3 border-t border-zinc-200 dark:border-zinc-800">
                     <span className="text-xs uppercase font-bold tracking-wider text-zinc-400">
                       Footer Settings
                     </span>
@@ -2698,6 +2826,114 @@ export default function WebsiteBuilderStudio({
                         onChange={(e) => updateConfig((prev) => { prev.navigation.footerSettings.copyrightText = e.target.value; return prev; })}
                         className="w-full px-3 py-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 text-xs"
                       />
+                    </div>
+                    <div className="space-y-2 pt-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-zinc-500">
+                          Footer Columns ({config.navigation.footerColumns?.length || 0})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateConfig((prev) => {
+                              prev.navigation.footerColumns = [
+                                ...(prev.navigation.footerColumns || []),
+                                { id: `col-${Date.now()}`, title: "Resources", items: [{ id: `f-${Date.now()}`, label: "Blog", url: "/blog/listings", isExternal: false }] },
+                              ];
+                              return prev;
+                            })
+                          }
+                          className="text-[11px] font-bold text-rose-500 hover:underline"
+                        >
+                          + Add Column
+                        </button>
+                      </div>
+                      {(config.navigation.footerColumns || []).map((col, colIdx) => (
+                        <div key={col.id || colIdx} className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60 space-y-2">
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={col.title}
+                              onChange={(e) =>
+                                updateConfig((prev) => {
+                                  prev.navigation.footerColumns[colIdx].title = e.target.value;
+                                  return prev;
+                                })
+                              }
+                              className="flex-1 px-2 py-1 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-xs font-bold"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateConfig((prev) => {
+                                  prev.navigation.footerColumns[colIdx].items.push({
+                                    id: `fi-${Date.now()}`,
+                                    label: "New Link",
+                                    url: "/blog/listings",
+                                    isExternal: false,
+                                  });
+                                  return prev;
+                                })
+                              }
+                              className="text-[10px] font-bold text-indigo-500 hover:underline px-1.5"
+                            >
+                              +Link
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateConfig((prev) => {
+                                  prev.navigation.footerColumns = prev.navigation.footerColumns.filter((_, i) => i !== colIdx);
+                                  return prev;
+                                })
+                              }
+                              className="text-[10px] text-rose-500 px-1"
+                            >
+                              ✕
+                            </button>
+                          </div>
+                          {(col.items || []).map((linkItem, linkIdx) => (
+                            <div key={linkItem.id || linkIdx} className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                value={linkItem.label}
+                                onChange={(e) =>
+                                  updateConfig((prev) => {
+                                    prev.navigation.footerColumns[colIdx].items[linkIdx].label = e.target.value;
+                                    return prev;
+                                  })
+                                }
+                                placeholder="Label"
+                                className="w-1/2 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[11px]"
+                              />
+                              <input
+                                type="text"
+                                value={linkItem.url}
+                                onChange={(e) =>
+                                  updateConfig((prev) => {
+                                    prev.navigation.footerColumns[colIdx].items[linkIdx].url = e.target.value;
+                                    return prev;
+                                  })
+                                }
+                                placeholder="/path"
+                                className="w-1/2 px-2 py-1 rounded border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-[11px] font-mono"
+                              />
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  updateConfig((prev) => {
+                                    prev.navigation.footerColumns[colIdx].items = prev.navigation.footerColumns[colIdx].items.filter((_, i) => i !== linkIdx);
+                                    return prev;
+                                  })
+                                }
+                                className="text-[10px] text-rose-500 px-1"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>

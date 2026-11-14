@@ -23,6 +23,7 @@ import CtaBannerSection from "./sections/CtaBannerSection";
 import FaqSection from "./sections/FaqSection";
 import ContactSection from "./sections/ContactSection";
 import NewsletterSection from "./sections/NewsletterSection";
+import BlogFeedSection from "./sections/BlogFeedSection";
 
 export interface AuthenticTemplateRendererProps {
   config: CompiledWebsiteConfig;
@@ -372,6 +373,16 @@ export default function AuthenticTemplateRenderer({
           <NewsletterSection
             content={section.content}
             theme={config.theme}
+            isEditorPreview={isEditorPreview}
+          />
+        );
+        break;
+      case "blogFeed":
+        component = (
+          <BlogFeedSection
+            content={section.content}
+            theme={config.theme}
+            companyId={companyId}
             isEditorPreview={isEditorPreview}
           />
         );

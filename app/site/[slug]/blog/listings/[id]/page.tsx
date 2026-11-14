@@ -1,5 +1,6 @@
 import React from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { cacheGet, cacheSet } from "@/lib/cache";
@@ -20,7 +21,7 @@ async function getBlogRecord(slug: string, id: string) {
   try {
     const cached = await cacheGet<any>(cacheKey);
     if (cached) return { company, blog: cached };
-  } catch {}
+  } catch { }
 
   const realId = extractListingId(id);
   const isObjId = /^[0-9a-fA-F]{24}$/.test(realId);
@@ -53,7 +54,7 @@ async function getBlogRecord(slug: string, id: string) {
 
   try {
     await cacheSet(cacheKey, blog, 300);
-  } catch {}
+  } catch { }
 
   return { company, blog };
 }
@@ -83,15 +84,15 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
     customSEO: blog.seo
       ? {
-          title: blog.seo.title || undefined,
-          description: blog.seo.description || undefined,
-          image: blog.coverImage || undefined,
-          canonicalUrl: blog.canonicalUrl || undefined,
-        }
+        title: blog.seo.title || undefined,
+        description: blog.seo.description || undefined,
+        image: blog.coverImage || undefined,
+        canonicalUrl: blog.canonicalUrl || undefined,
+      }
       : {
-          canonicalUrl: blog.canonicalUrl || undefined,
-          image: blog.coverImage || undefined,
-        },
+        canonicalUrl: blog.canonicalUrl || undefined,
+        image: blog.coverImage || undefined,
+      },
   });
 
   return seoRes.metadata;
@@ -105,10 +106,16 @@ export default async function BlogDetailPage({ params }: PageProps) {
     notFound();
   }
 
+  let requestHost: string | undefined;
+  try {
+    const h = await headers();
+    requestHost = h.get("x-requested-host") || h.get("host") || undefined;
+  } catch { }
   const seoRes = SEOService.generate({
     siteType: "TENANT_STORE",
     pageType: "ARTICLE",
     currentPath: `/blog/listings/${blog.slug || blog.id}`,
+    requestHost,
     tenant: {
       id: company.id,
       name: company.name,
@@ -117,7 +124,43 @@ export default async function BlogDetailPage({ params }: PageProps) {
       logoUrl: company.logo,
     },
     entity: { ...blog, name: blog.title, image: blog.coverImage },
+    customSEO: blog.seo
+      ? {
+        title: blog.seo.title || undefined,
+        description: blog.seo.description || undefined,
+        keywords: blog.seo.keywords,
+        canonicalUrl: blog.canonicalUrl || undefined,
+      }
+      : undefined,
   });
+
+  const relatedRaw = await prisma.blog
+    .findMany({
+      where: {
+        companyId: company.id,
+        id: { not: blog.id },
+        status: "PUBLISHED",
+        isDeleted: false,
+        visibility: "PUBLIC",
+      },
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        excerpt: true,
+        coverImage: true,
+        categories: true,
+        publishedAt: true,
+      },
+      orderBy: { publishedAt: "desc" },
+      take: 3,
+    })
+    .catch(() => []);
+
+  const relatedBlogs = relatedRaw.map((r: any) => ({
+    ...r,
+    publishedAt: r.publishedAt ? new Date(r.publishedAt).toISOString() : null,
+  }));
 
   const isPaidLocked = Boolean(blog.isPremium && (blog.price || 0) > 0);
   const serializedBlog = {
@@ -141,7 +184,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
         />
       ))}
-      <BlogReaderClient blog={serializedBlog} storeSlug={slug} />
+      <BlogReaderClient blog={serializedBlog} storeSlug={slug} relatedBlogs={relatedBlogs} />
     </>
   );
 }

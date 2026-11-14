@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { motion, useScroll, useSpring } from "framer-motion";
 import {
   CalendarIcon,
@@ -22,6 +22,15 @@ import { sanitizeArticleHtml } from "@/lib/blog/sanitize";
 
 interface BlogReaderClientProps {
   storeSlug?: string;
+  relatedBlogs?: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    excerpt?: string | null;
+    coverImage?: string | null;
+    categories?: string[];
+    publishedAt?: string | null;
+  }>;
   blog: {
     id: string;
     title: string;
@@ -43,7 +52,90 @@ interface BlogReaderClientProps {
   };
 }
 
-export default function BlogReaderClient({ blog, storeSlug = "" }: BlogReaderClientProps) {
+interface TocItem {
+  id: string;
+  text: string;
+  level: 2 | 3;
+}
+
+function buildTocAndInjectIds(sanitizedHtml: string): { htmlWithIds: string; tocItems: TocItem[] } {
+  const tocItems: TocItem[] = [];
+  const usedIds = new Set<string>();
+  const htmlWithIds = sanitizedHtml.replace(
+    /<h([23])([^>]*)>([\s\S]*?)<\/h\1>/gi,
+    (fullMatch, levelStr: string, attrs: string, innerHtml: string) => {
+      const text = innerHtml.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+      if (!text) return fullMatch;
+
+      const existingIdMatch = attrs.match(/\bid\s*=\s*["']([^"']+)["']/i);
+      let id = existingIdMatch ? existingIdMatch[1] : text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+      if (!id) id = `section-${tocItems.length + 1}`;
+      if (usedIds.has(id)) {
+        let n = 2;
+        while (usedIds.has(`${id}-${n}`)) n++;
+        id = `${id}-${n}`;
+      }
+      usedIds.add(id);
+
+      tocItems.push({ id, text, level: levelStr === "3" ? 3 : 2 });
+
+      if (existingIdMatch) {
+        return `<h${levelStr}${attrs}>${innerHtml}</h${levelStr}>`;
+      }
+      return `<h${levelStr}${attrs} id="${id}" class="scroll-mt-20">${innerHtml}</h${levelStr}>`;
+    }
+  );
+  return { htmlWithIds, tocItems };
+}
+
+function ArticleContentWithToc({ rawHtml }: { rawHtml: string }) {
+  const { htmlWithIds, tocItems } = useMemo(() => {
+    const sanitized = sanitizeArticleHtml(rawHtml);
+    return buildTocAndInjectIds(sanitized);
+  }, [rawHtml]);
+
+  return (
+    <>
+      {tocItems.length >= 2 && (
+        <aside
+          aria-label="Table of Contents"
+          className="mb-10 rounded-xl border border-slate-800 bg-slate-900/60 p-5"
+        >
+          <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-3">
+            On this page
+          </p>
+          <ul className="space-y-1.5 text-xs">
+            {tocItems.map((item) => (
+              <li key={item.id} className={item.level === 3 ? "pl-4" : ""}>
+                <a
+                  href={`#${item.id}`}
+                  className="text-slate-300 hover:text-amber-400 transition-colors"
+                >
+                  {item.text}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </aside>
+      )}
+      <article
+        className="prose prose-invert prose-slate max-w-none text-slate-300
+          prose-headings:text-white prose-headings:uppercase prose-headings:tracking-wide prose-headings:font-bold
+          prose-h2:text-lg prose-h2:border-b prose-h2:border-slate-900 prose-h2:pb-2 prose-h2:mt-12
+          prose-h3:text-sm prose-h3:tracking-normal
+          prose-p:text-sm prose-p:leading-relaxed prose-p:mb-6 prose-p:text-slate-300
+          prose-a:text-amber-400 prose-a:underline hover:prose-a:text-amber-300 prose-a:transition-colors
+          prose-code:text-slate-200 prose-code:bg-slate-900 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-xs prose-code:font-mono
+          prose-pre:bg-slate-900 prose-pre:border prose-pre:border-slate-800 prose-pre:rounded-xl prose-pre:p-4
+          prose-blockquote:border-l-amber-500 prose-blockquote:text-slate-400 prose-blockquote:italic
+          prose-ul:list-disc prose-ol:list-decimal prose-li:text-sm prose-li:text-slate-300"
+        dangerouslySetInnerHTML={{ __html: htmlWithIds }}
+      />
+    </>
+  );
+}
+
+export default function BlogReaderClient({ blog, storeSlug = "", relatedBlogs = [] }: BlogReaderClientProps) {
   const media = resolveBlogMedia(blog);
   const isPremium = Boolean(blog.isPremium && (blog.price || 0) > 0);
 
@@ -259,190 +351,242 @@ export default function BlogReaderClient({ blog, storeSlug = "" }: BlogReaderCli
       </nav>
 
       {/* Hero Header */}
-      <header className="max-w-3xl mx-auto px-4 pt-16 sm:pt-24 pb-8">
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          {blog.categories?.map((category) => (
-            <span
-              key={category}
-              className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono tracking-wider text-slate-400 uppercase"
-            >
-              {category}
-            </span>
-          ))}
-          <span className="text-[10px] font-mono text-slate-500">• {media.durationFormatted}</span>
-        </div>
-
-        <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-white uppercase mb-6 leading-tight">
-          {blog.title}
-        </h1>
-
-        {blog.excerpt && (
-          <p className="text-sm sm:text-base text-slate-400 leading-relaxed font-normal mb-8 border-l-2 border-amber-500/60 pl-4">
-            {blog.excerpt}
-          </p>
-        )}
-
-        {/* Metadata Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-slate-900 text-xs font-mono text-slate-500">
-          <div className="flex items-center gap-2.5">
-            {blog.author?.profileImage && (
-              <img
-                src={blog.author.profileImage}
-                alt={blog.author.name}
-                className="w-7 h-7 rounded-full grayscale border border-slate-800 object-cover"
-              />
+        <header className="max-w-3xl mx-auto px-4 pt-12 sm:pt-20 pb-8">
+          {/* Breadcrumbs */}
+          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-slate-500 mb-6">
+            <Link href="/" className="hover:text-slate-200 transition-colors">
+              Home
+            </Link>
+            <span>/</span>
+            <Link href="/blog/listings" className="hover:text-slate-200 transition-colors">
+              Articles
+            </Link>
+            {blog.categories?.[0] && (
+              <>
+                <span>/</span>
+                <Link
+                  href={`/blog/listings?category=${encodeURIComponent(blog.categories[0])}`}
+                  className="hover:text-slate-200 transition-colors uppercase"
+                >
+                  {blog.categories[0]}
+                </Link>
+              </>
             )}
-            <span className="text-slate-300 font-medium">By {blog.author?.name || "Editorial Team"}</span>
-          </div>
-
-          <div className="flex items-center gap-4">
-            <span className="flex items-center gap-1">
-              <CalendarIcon className="h-4 w-4 text-slate-600" />
-              {new Date(blog.publishedAt || blog.createdAt).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              }).toUpperCase()}
+            <span>/</span>
+            <span className="text-slate-400 truncate max-w-[220px] sm:max-w-xs" aria-current="page">
+              {blog.title}
             </span>
-            <span className="flex items-center gap-1">
-              <EyeIcon className="h-4 w-4 text-slate-600" />
-              {blog.views || 0} VIEWS
-            </span>
-          </div>
-        </div>
-      </header>
+          </nav>
 
-      {/* Cover Image Stage */}
-      {media.coverUrl && (
-        <div className="max-w-4xl mx-auto px-4 mb-12">
-          <div className="w-full aspect-[21/10] bg-slate-900 border border-slate-900 rounded-xl overflow-hidden shadow-2xl relative">
-            <img
-              src={media.coverUrl}
-              alt={blog.title}
-              className="w-full h-full object-cover opacity-90 transition duration-700 hover:scale-[1.01]"
-              onError={(e) => {
-                e.currentTarget.onerror = null;
-                e.currentTarget.src = "https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=1080&q=80";
-              }}
-            />
+          <div className="flex flex-wrap items-center gap-2 mb-4">
+            {blog.categories?.map((category) => (
+              <span
+                key={category}
+                className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[10px] font-mono tracking-wider text-slate-400 uppercase"
+              >
+                {category}
+              </span>
+            ))}
+            <span className="text-[10px] font-mono text-slate-500">• {media.durationFormatted}</span>
           </div>
-        </div>
-      )}
 
-      {/* Main Content & Paywall Container */}
-      <main className="max-w-3xl mx-auto px-4 relative">
-        {hasAccess ? (
-          <article
-            className="prose prose-invert prose-slate max-w-none text-slate-300
-              prose-headings:text-white prose-headings:uppercase prose-headings:tracking-wide prose-headings:font-bold
-              prose-h2:text-lg prose-h2:border-b prose-h2:border-slate-900 prose-h2:pb-2 prose-h2:mt-12
-              prose-h3:text-sm prose-h3:tracking-normal
-              prose-p:text-sm prose-p:leading-relaxed prose-p:mb-6 prose-p:text-slate-300
-              prose-a:text-amber-400 prose-a:underline hover:prose-a:text-amber-300 prose-a:transition-colors
-              prose-code:text-slate-200 prose-code:bg-slate-900 prose-code:px-1.5 prose-code:py-0.5 prose-code:rounded prose-code:text-xs prose-code:font-mono
-              prose-pre:bg-slate-900 prose-pre:border prose-pre:border-slate-800 prose-pre:rounded-xl prose-pre:p-4
-              prose-blockquote:border-l-amber-500 prose-blockquote:text-slate-400 prose-blockquote:italic
-              prose-ul:list-disc prose-ol:list-decimal prose-li:text-sm prose-li:text-slate-300"
-            dangerouslySetInnerHTML={{
-              __html: sanitizeArticleHtml(
-                unlockedContent ||
-                  blog.content ||
-                  `<p class="text-xs font-mono text-slate-600">No content records compiled for this article.</p>`
-              ),
-            }}
-          />
-        ) : (
-          <div className="relative">
-            {/* Teaser Preview */}
-            <div className="prose prose-invert prose-slate max-w-none text-slate-300 line-clamp-4">
-              <p>
-                {blog.previewExcerpt ||
-                  blog.excerpt ||
-                  "This is a premium research and editorial publication. Unlock access to continue reading the complete report, including full analysis, strategies, and key takeaways."}
-              </p>
+          <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-white uppercase mb-6 leading-tight">
+            {blog.title}
+          </h1>
+
+          {blog.excerpt && (
+            <p className="text-sm sm:text-base text-slate-400 leading-relaxed font-normal mb-8 border-l-2 border-amber-500/60 pl-4">
+              {blog.excerpt}
+            </p>
+          )}
+
+          {/* Metadata Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-slate-900 text-xs font-mono text-slate-500">
+            <div className="flex items-center gap-2.5">
+              {blog.author?.profileImage && (
+                <img
+                  src={blog.author.profileImage}
+                  alt={blog.author.name}
+                  className="w-7 h-7 rounded-full grayscale border border-slate-800 object-cover"
+                />
+              )}
+              <span className="text-slate-300 font-medium">By {blog.author?.name || "Editorial Team"}</span>
             </div>
 
-            {/* Gradient Mask & Paywall Card */}
-            <div className="relative pt-12 pb-8">
-              <div className="absolute -top-16 inset-x-0 h-28 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent pointer-events-none" />
+            <div className="flex items-center gap-4">
+              <span className="flex items-center gap-1">
+                <CalendarIcon className="h-4 w-4 text-slate-600" />
+                {new Date(blog.publishedAt || blog.createdAt).toLocaleDateString(undefined, {
+                  month: "short",
+                  day: "numeric",
+                  year: "numeric",
+                }).toUpperCase()}
+              </span>
+              <span className="flex items-center gap-1">
+                <EyeIcon className="h-4 w-4 text-slate-600" />
+                {blog.views || 0} VIEWS
+              </span>
+            </div>
+          </div>
+        </header>
 
-              <div className="relative bg-slate-900/90 backdrop-blur-xl border border-amber-500/30 rounded-2xl p-8 text-center shadow-2xl overflow-hidden">
-                <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+        {/* Cover Image Stage */}
+        {media.coverUrl && (
+          <div className="max-w-4xl mx-auto px-4 mb-12">
+            <div className="w-full aspect-[21/10] bg-slate-900 border border-slate-900 rounded-xl overflow-hidden shadow-2xl relative">
+              <img
+                src={media.coverUrl}
+                alt={blog.title}
+                className="w-full h-full object-cover opacity-90 transition duration-700 hover:scale-[1.01]"
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = "https://images.unsplash.com/photo-1499750310107-5fef28a66643?w=1080&q=80";
+                }}
+              />
+            </div>
+          </div>
+        )}
 
-                <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/30 rounded-full flex items-center justify-center mx-auto mb-4 text-amber-400">
-                  <LockClosedIcon className="w-6 h-6" />
-                </div>
-
-                <h3 className="text-xl font-bold text-white mb-2">Premium Member Content</h3>
-                <p className="text-xs text-slate-400 max-w-md mx-auto mb-6">
-                  This exclusive article requires a one-time unlock pass of{" "}
-                  <strong className="text-amber-400 font-bold">
-                    {blog.currency || "KES"} {(blog.price || 0).toLocaleString()}
-                  </strong>
-                  . Complete via M-Pesa to read immediately.
+        {/* Main Content & Paywall Container */}
+        <main className="max-w-3xl mx-auto px-4 relative">
+          {hasAccess ? (
+          <ArticleContentWithToc
+            rawHtml={
+              unlockedContent ||
+              blog.content ||
+              `<p class="text-xs font-mono text-slate-600">No content records compiled for this article.</p>`
+            }
+          />
+          ) : (
+            <div className="relative">
+              {/* Teaser Preview */}
+              <div className="prose prose-invert prose-slate max-w-none text-slate-300 line-clamp-4">
+                <p>
+                  {blog.previewExcerpt ||
+                    blog.excerpt ||
+                    "This is a premium research and editorial publication. Unlock access to continue reading the complete report, including full analysis, strategies, and key takeaways."}
                 </p>
+              </div>
 
-                <form onSubmit={handleUnlock} className="max-w-sm mx-auto space-y-4">
-                  <div>
-                    <label className="block text-[11px] font-mono text-slate-400 mb-1 text-left uppercase">
-                      M-Pesa Phone Number
-                    </label>
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="e.g. 0712345678"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-500"
-                    />
+              {/* Gradient Mask & Paywall Card */}
+              <div className="relative pt-12 pb-8">
+                <div className="absolute -top-16 inset-x-0 h-28 bg-gradient-to-t from-slate-950 via-slate-950/90 to-transparent pointer-events-none" />
+
+                <div className="relative bg-slate-900/90 backdrop-blur-xl border border-amber-500/30 rounded-2xl p-8 text-center shadow-2xl overflow-hidden">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+
+                  <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/30 rounded-full flex items-center justify-center mx-auto mb-4 text-amber-400">
+                    <LockClosedIcon className="w-6 h-6" />
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={purchasing}
-                    className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold text-xs rounded-lg uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 disabled:opacity-50"
-                  >
-                    {purchasing ? (
-                      <>
-                        <ArrowPathIcon className="w-4 h-4 animate-spin" /> Processing STK Push...
-                      </>
-                    ) : (
-                      <>Unlock Full Article ({blog.currency || "KES"} {blog.price})</>
-                    )}
-                  </button>
+                  <h3 className="text-xl font-bold text-white mb-2">Premium Member Content</h3>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto mb-6">
+                    This exclusive article requires a one-time unlock pass of{" "}
+                    <strong className="text-amber-400 font-bold">
+                      {blog.currency || "KES"} {(blog.price || 0).toLocaleString()}
+                    </strong>
+                    . Complete via M-Pesa to read immediately.
+                  </p>
 
-                  {purchaseMessage && (
-                    <p className="text-xs font-mono text-amber-400 pt-2">{purchaseMessage}</p>
-                  )}
-                </form>
+                  <form onSubmit={handleUnlock} className="max-w-sm mx-auto space-y-4">
+                    <div>
+                      <label className="block text-[11px] font-mono text-slate-400 mb-1 text-left uppercase">
+                        M-Pesa Phone Number
+                      </label>
+                      <input
+                        type="tel"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="e.g. 0712345678"
+                        className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-500"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={purchasing}
+                      className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-bold text-xs rounded-lg uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 disabled:opacity-50"
+                    >
+                      {purchasing ? (
+                        <>
+                          <ArrowPathIcon className="w-4 h-4 animate-spin" /> Processing STK Push...
+                        </>
+                      ) : (
+                        <>Unlock Full Article ({blog.currency || "KES"} {blog.price})</>
+                      )}
+                    </button>
+
+                    {purchaseMessage && (
+                      <p className="text-xs font-mono text-amber-400 pt-2">{purchaseMessage}</p>
+                    )}
+                  </form>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Footer & Recommendations Signoff */}
-        {storeSlug && (
-          <ArticleEngagementSection
-            blogId={blog.id}
-            blogTitle={blog.title}
-            storeSlug={storeSlug}
-            initialLikes={blog.likes || 0}
-          />
-        )}
-        <div className="mt-12 pt-8 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="text-[10px] font-mono text-slate-600 uppercase tracking-widest">
-            LOG END SECTION // SHUTTING DOWN VIEWPORT LINK
-          </div>
-          <button
-            onClick={handleLike}
-            className={`h-9 px-4 border rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${hasLiked
+          {/* Footer & Recommendations Signoff */}
+          {storeSlug && (
+            <ArticleEngagementSection
+              blogId={blog.id}
+              blogTitle={blog.title}
+              storeSlug={storeSlug}
+              initialLikes={blog.likes || 0}
+            />
+          )}
+          <div className="mt-12 pt-8 border-t border-slate-900 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="text-[10px] font-mono text-slate-600 uppercase tracking-widest">
+              LOG END SECTION // SHUTTING DOWN VIEWPORT LINK
+            </div>
+            <button
+              onClick={handleLike}
+              className={`h-9 px-4 border rounded-lg text-xs font-mono transition-all flex items-center gap-2 ${hasLiked
                 ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
                 : "bg-slate-950 border-slate-800 text-slate-400 hover:text-white hover:border-slate-700"
-              }`}
-          >
-            <HandThumbUpIcon className="h-4 w-4" /> {likesCount} Recommendations
-          </button>
-        </div>
-      </main>
+                }`}
+            >
+              <HandThumbUpIcon className="h-4 w-4" /> {likesCount} Recommendations
+            </button>
+          </div>
+
+          {/* Related Articles */}
+          {relatedBlogs.length > 0 && (
+            <section className="mt-14 pt-10 border-t border-slate-900">
+              <h2 className="text-sm font-mono uppercase tracking-widest text-slate-400 mb-6">
+                Related Articles
+              </h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                {relatedBlogs.map((rel) => (
+                  <Link
+                    key={rel.id}
+                    href={`/blog/listings/${rel.slug || rel.id}`}
+                    className="group rounded-xl border border-slate-800 bg-slate-900/50 overflow-hidden hover:border-amber-500/50 transition-colors flex flex-col"
+                  >
+                    {rel.coverImage && (
+                      <div className="aspect-[16/10] bg-slate-900 overflow-hidden">
+                        <img
+                          src={rel.coverImage}
+                          alt={rel.title}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      </div>
+                    )}
+                    <div className="p-4 flex-1 flex flex-col">
+                      {rel.categories?.[0] && (
+                        <span className="text-[10px] font-mono uppercase text-amber-400 mb-1">
+                          {rel.categories[0]}
+                        </span>
+                      )}
+                      <h3 className="text-sm font-bold text-white group-hover:text-amber-300 line-clamp-2">
+                        {rel.title}
+                      </h3>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </section>
+          )}
+        </main>
     </div>
   );
 }

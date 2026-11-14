@@ -5273,12 +5273,6 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "Article Management", // Specific for articles
-        href: `/admin/${adminSlug}/media-articles`,
-        icon: NewspaperIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
         label: "Gallery Management", // Specific for galleries
         href: `/admin/${adminSlug}/media-gallery`,
         icon: VideoCameraIcon,

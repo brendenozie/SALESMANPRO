@@ -80,6 +80,7 @@ export async function runEditorialAIAssist(req: EditorialAIRequest) {
     {
       companyId: req.companyId,
       userId: req.userId,
+      feature: "BLOG_CMS",
       actionId: `BLOG_AI_${req.task}`,
     }
   );

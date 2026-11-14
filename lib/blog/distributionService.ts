@@ -85,6 +85,15 @@ export async function distributeBlogToSocial(input: DistributeBlogInput) {
   }> = [];
 
   for (const platform of platforms) {
+    if (platform === "TIKTOK" || platform === "YOUTUBE") {
+      destinationResults.push({
+        platform,
+        status: "UNSUPPORTED_MEDIA",
+        error: `${platform} requires video media; article image/text distribution is not supported.`,
+      });
+      continue;
+    }
+
     const account = accountByPlatform.get(platform);
     if (!account) {
       // Provide clean manual share workflow when OAuth account is not connected
@@ -135,6 +144,12 @@ export async function distributeBlogToSocial(input: DistributeBlogInput) {
       { companyId, postId: socialPost.id },
       { delay: delayMs, jobId: `post_${socialPost.id}` }
     );
+  } else {
+    const hasManual = destinationResults.some((d) => d.status === "MANUAL_REQUIRED");
+    await prisma.socialMediaPost.update({
+      where: { id: socialPost.id },
+      data: { status: hasManual ? "READY" : "FAILED" },
+    });
   }
 
   await prisma.blogAuditLog.create({

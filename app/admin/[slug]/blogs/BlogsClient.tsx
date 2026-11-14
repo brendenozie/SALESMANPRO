@@ -92,6 +92,7 @@ export default function BlogsClient({
   const [socialMessage, setSocialMessage] = useState("");
   const [aiOutput, setAiOutput] = useState<string>("");
   const [editorialNote, setEditorialNote] = useState("");
+  const [compareRevision, setCompareRevision] = useState<any | null>(null);
 
   // Comments Moderation Tab
   const [comments, setComments] = useState<any[]>([]);
@@ -831,14 +832,14 @@ export default function BlogsClient({
                     <CheckCircleIcon className="h-4 w-4 text-indigo-500" /> Publishing Lifecycle
                   </h3>
                   <div className="flex flex-wrap gap-2">
-                    {["SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED", "APPROVED", "PUBLISHED", "ARCHIVED"].map((st) => (
+                    {["DRAFT", "SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED", "APPROVED", "PUBLISHED", "ARCHIVED"].map((st) => (
                       <button
                         key={st}
                         onClick={() => handleTransition(st)}
                         disabled={busyId === inspectorBlog.id || inspectorBlog.status === st}
                         className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-indigo-500 disabled:opacity-40"
                       >
-                        Move to {st}
+                        {st === "DRAFT" && inspectorBlog.status === "PUBLISHED" ? "Unpublish (Draft)" : `Move to ${st}`}
                       </button>
                     ))}
                   </div>
@@ -1000,16 +1001,24 @@ export default function BlogsClient({
                     <h3 className="text-sm font-bold">Revision History ({inspectorBlog.revisions?.length || 0})</h3>
                     <div className="max-h-36 overflow-y-auto space-y-1.5">
                       {(inspectorBlog.revisions || []).map((rev: any) => (
-                        <div key={rev.id} className="flex items-center justify-between text-xs py-1 border-b border-gray-200 dark:border-gray-700">
-                          <span>
-                            v{rev.version} · {rev.summary || "Autosave"} · {new Date(rev.createdAt).toLocaleString()}
+                        <div key={rev.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-gray-200 dark:border-gray-700">
+                          <span className="truncate">
+                            v{rev.version} · {rev.changeSummary || rev.summary || (rev.isAutosave ? "Autosave" : "Snapshot")} · {new Date(rev.createdAt).toLocaleString()}
                           </span>
-                          <button
-                            onClick={() => handleRestoreRevision(rev.id)}
-                            className="text-indigo-600 font-semibold hover:underline"
-                          >
-                            Restore
-                          </button>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              onClick={() => setCompareRevision(rev)}
+                              className="text-gray-600 dark:text-gray-300 font-semibold hover:underline"
+                            >
+                              Compare
+                            </button>
+                            <button
+                              onClick={() => handleRestoreRevision(rev.id)}
+                              className="text-indigo-600 font-semibold hover:underline"
+                            >
+                              Restore
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1041,6 +1050,7 @@ export default function BlogsClient({
           onClose={() => setShowEditModal(false)}
           initialData={selectedBlog}
           companyId={companyId}
+          companySlug={companySlug}
           onSuccess={() => {
             setShowEditModal(false);
             reloadArticles();
@@ -1054,12 +1064,75 @@ export default function BlogsClient({
           categoriesData={categoriesData}
           onClose={() => setShowAddModal(false)}
           companyId={companyId}
+          companySlug={companySlug}
           onSuccess={() => {
             setShowAddModal(false);
             reloadArticles();
             router.refresh();
           }}
         />
+      )}
+
+      {/* Revision Side-by-Side Comparison Modal */}
+      {compareRevision && inspectorBlog && (
+        <div className="fixed inset-0 z-[60] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-gray-900 rounded-2xl max-w-5xl w-full max-h-[88vh] flex flex-col border border-gray-200 dark:border-gray-700 overflow-hidden shadow-2xl">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 dark:border-gray-800">
+              <div>
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">
+                  Compare Revision v{compareRevision.version} vs Current (v{inspectorBlog.version || 1})
+                </h3>
+                <p className="text-xs text-gray-500">
+                  Saved {new Date(compareRevision.createdAt).toLocaleString()}
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={async () => {
+                    const id = compareRevision.id;
+                    setCompareRevision(null);
+                    await handleRestoreRevision(id);
+                  }}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700"
+                >
+                  Restore v{compareRevision.version}
+                </button>
+                <button
+                  onClick={() => setCompareRevision(null)}
+                  className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="space-y-2 border border-amber-200 dark:border-amber-800/40 rounded-xl p-4 bg-amber-50/40 dark:bg-amber-950/10">
+                <div className="text-xs font-bold uppercase text-amber-700 dark:text-amber-400">
+                  Revision v{compareRevision.version}
+                </div>
+                <div className="text-sm font-bold text-gray-900 dark:text-white">{compareRevision.title}</div>
+                {compareRevision.excerpt && (
+                  <p className="text-xs text-gray-600 dark:text-gray-400">{compareRevision.excerpt}</p>
+                )}
+                <pre className="text-xs whitespace-pre-wrap font-mono text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-950 p-3 rounded-lg border border-gray-200 dark:border-gray-800 max-h-96 overflow-y-auto">
+                  {(compareRevision.content || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}
+                </pre>
+              </div>
+              <div className="space-y-2 border border-emerald-200 dark:border-emerald-800/40 rounded-xl p-4 bg-emerald-50/40 dark:bg-emerald-950/10">
+                <div className="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-400">
+                  Current Live Draft (v{inspectorBlog.version || 1})
+                </div>
+                <div className="text-sm font-bold text-gray-900 dark:text-white">{inspectorBlog.title}</div>
+                {inspectorBlog.excerpt && (
+                  <p className="text-xs text-gray-600 dark:text-gray-400">{inspectorBlog.excerpt}</p>
+                )}
+                <pre className="text-xs whitespace-pre-wrap font-mono text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-950 p-3 rounded-lg border border-gray-200 dark:border-gray-800 max-h-96 overflow-y-auto">
+                  {(inspectorBlog.content || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}
+                </pre>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -228,7 +228,7 @@ export async function PATCH(
     const company = await findCompanyCached(slug, "lean");
     if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
-    const { commentId, reason } = await request.json();
+    const { commentId, reason, visitorId } = await request.json();
     if (!commentId) return NextResponse.json({ error: "commentId is required" }, { status: 400 });
 
     const existing = await prisma.comment.findFirst({
@@ -236,14 +236,27 @@ export async function PATCH(
     });
     if (!existing) return NextResponse.json({ error: "Comment not found" }, { status: 404 });
 
+    const ip =
+      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      request.headers.get("x-real-ip") ||
+      "unknown";
+    const reporterKey = String(visitorId || ip);
+    const prevReports = Array.isArray(existing.reports) ? (existing.reports as any[]) : [];
+    const alreadyReported = prevReports.some((r) => r?.reporterKey === reporterKey);
+    if (alreadyReported) {
+      return NextResponse.json({ success: true, message: "Report already recorded." });
+    }
+
     const nextReportCount = (existing.reportCount || 0) + 1;
-    const prevReports = Array.isArray(existing.reports) ? existing.reports : [];
 
     await prisma.comment.update({
       where: { id: commentId },
       data: {
         reportCount: nextReportCount,
-        reports: [...prevReports, { reason: String(reason || "Inappropriate"), at: new Date().toISOString() }],
+        reports: [
+          ...prevReports,
+          { reporterKey, reason: String(reason || "Inappropriate"), at: new Date().toISOString() },
+        ],
         ...(nextReportCount >= 3 ? { status: "PENDING" } : {}),
       },
     });
