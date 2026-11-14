@@ -315,7 +315,7 @@ export default function UserDashboard() {
             </div>
 
             <div className="flex items-center gap-3">
-              <Link href={`/site/${slug}/blog/products`}>
+              <Link href={`/site/${slug}/blog/listings`}>
                 <button className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition">
                   Explore Stories
                 </button>
@@ -497,7 +497,7 @@ export default function UserDashboard() {
                       <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1 mb-4">
                         Discover exclusive premium articles and podcasts unlocked instantly via M-Pesa.
                       </p>
-                      <Link href={`/site/${slug}/blog/products`}>
+                      <Link href={`/site/${slug}/blog/listings`}>
                         <button className="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold rounded-lg shadow-sm">
                           Browse Premium Stories
                         </button>
@@ -538,7 +538,7 @@ export default function UserDashboard() {
                       <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1 mb-4">
                         Tap "Save" while reading any story or listening to podcasts to save them here.
                       </p>
-                      <Link href={`/site/${slug}/blog/products`}>
+                      <Link href={`/site/${slug}/blog/listings`}>
                         <button className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg">
                           Discover Stories
                         </button>
@@ -639,7 +639,7 @@ export default function UserDashboard() {
                   title="No Subscribed Content"
                   description="You haven't purchased or unlocked any premium paywalled articles or episodes yet."
                   actionLabel="Browse Premium Stories"
-                  actionHref={`/site/${slug}/blog/products`}
+                  actionHref={`/site/${slug}/blog/listings`}
                 />
               ) : (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -673,7 +673,7 @@ export default function UserDashboard() {
                   title="No Saved Content"
                   description="Your reading list is empty. Click 'Save' while reading articles or browsing episodes to bookmark them."
                   actionLabel="Discover Content"
-                  actionHref={`/site/${slug}/blog/products`}
+                  actionHref={`/site/${slug}/blog/listings`}
                 />
               ) : (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -711,7 +711,7 @@ export default function UserDashboard() {
                   title="No Liked Content"
                   description="You haven't liked any articles or podcasts yet. Tap the like button on pieces you enjoy."
                   actionLabel="Explore Articles"
-                  actionHref={`/site/${slug}/blog/products`}
+                  actionHref={`/site/${slug}/blog/listings`}
                 />
               ) : (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -745,7 +745,7 @@ export default function UserDashboard() {
                   title="No Shared Content"
                   description="You haven't shared any content yet. Share stories you love directly from the reader."
                   actionLabel="Discover Stories"
-                  actionHref={`/site/${slug}/blog/products`}
+                  actionHref={`/site/${slug}/blog/listings`}
                 />
               ) : (
                 <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
