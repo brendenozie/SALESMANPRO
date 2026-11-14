@@ -604,10 +604,10 @@ export const PATCH = withApiHandler(
       const quotationNumber = await generateDocumentNumber(companyId, "QUOTATION");
       const latestQuote = await prisma.quotation.findFirst({
         where: { companyId, jobCardId: existing.id },
-        orderBy: { version: "desc" },
-        select: { version: true },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, version: true } as any,
       });
-      const nextVersion = Number(latestQuote?.version || 0) + 1;
+      const nextVersion = Number((latestQuote as any)?.version || 0) + 1;
       const itemsToQuote =
         existing.lineItems.length > 0
           ? existing.lineItems.map((li) => ({
