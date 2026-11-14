@@ -13,7 +13,11 @@ import {
   UserCircleIcon,
   ArrowPathIcon,
   InformationCircleIcon,
+  LinkIcon,
+  WrenchScrewdriverIcon,
 } from "@heroicons/react/24/outline";
+import Link from "next/link";
+import POSCustomerSelector, { type POSCustomerRecord } from "@/components/pos/POSCustomerSelector";
 import { useStoreContext } from "@/contexts/StoreContext";
 import FullCalendar from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/daygrid';
@@ -30,6 +34,14 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;//process.env.NEXT
 // Ensure these match your backend and the data passed from the server component
 export interface AppointmentItem {
   id: string;
+  bookingReference?: string;
+  trackingToken?: string;
+  marketplaceListingId?: string;
+  marketplaceListingName?: string;
+  consumerId?: string;
+  assignedStaffId?: string;
+  assignedStaffName?: string;
+  jobCard?: { id: string; jobNumber: string; stage: string } | null;
   service: string; // For direct appointments
   date: string; // YYYY-MM-DD
   timeSlot: string; // e.g. "10:00 AM"
@@ -80,6 +92,7 @@ type UnifiedItem = AppointmentItem | OrderItem;
 
 interface Props {
   companyId?: string;
+  companySlug?: string;
   staffMembers?: { id: string; name: string; jobTitle: string }[];
   services?: { id: string; name: string; price: number; durationMinutes: number }[];
   initialAppointments: AppointmentItem[];
@@ -171,7 +184,7 @@ const mapToFullCalendarEvents = (unifiedItems: UnifiedItem[], primaryColor: stri
 };
 
 
-export default function AdminAppointmentsClient({ companyId, staffMembers = [], services = [], initialAppointments, initialOrderItems }: Props) {
+export default function AdminAppointmentsClient({ companyId, companySlug, staffMembers = [], services = [], initialAppointments, initialOrderItems }: Props) {
   const [unifiedItems, setUnifiedItems] = useState<UnifiedItem[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<UnifiedItem | null>(null);
@@ -183,9 +196,12 @@ export default function AdminAppointmentsClient({ companyId, staffMembers = [], 
   const [availDate, setAvailDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
   const [availSlots, setAvailSlots] = useState<any[]>([]);
   const [showNewBooking, setShowNewBooking] = useState(false);
+  const [selectedCustomer, setSelectedCustomer] = useState<POSCustomerRecord | null>(null);
   const [bookingForm, setBookingForm] = useState({
+    consumerId: "",
     customerName: "",
     customerPhone: "",
+    customerEmail: "",
     serviceId: services[0]?.id || "",
     staffId: "",
     bookingDate: new Date().toISOString().split("T")[0],
@@ -193,6 +209,34 @@ export default function AdminAppointmentsClient({ companyId, staffMembers = [], 
     notes: "",
     isWalkIn: false,
   });
+
+  const handleSelectCustomer = (customer: POSCustomerRecord | null) => {
+    setSelectedCustomer(customer);
+    if (customer) {
+      setBookingForm((prev) => ({
+        ...prev,
+        consumerId: customer.consumerId || customer.id || "",
+        customerName: customer.name || prev.customerName,
+        customerPhone: customer.phone || prev.customerPhone,
+        customerEmail: customer.email || prev.customerEmail,
+      }));
+    } else {
+      setBookingForm((prev) => ({ ...prev, consumerId: "" }));
+    }
+  };
+
+  const handleCopyCustomerLink = async (item: AppointmentItem) => {
+    const slug = companySlug || "";
+    const url = item.trackingToken
+      ? `${window.location.origin}/site/${slug}/service-provider/trackorder?token=${encodeURIComponent(item.trackingToken)}`
+      : `${window.location.origin}/site/${slug}/service-provider/trackorder?ref=${encodeURIComponent(item.bookingReference || item.id)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Customer tracking link copied!");
+    } catch {
+      toast.error("Could not copy customer link");
+    }
+  };
 
   useEffect(() => {
     if (!companyId || !availDate) return;
@@ -212,15 +256,18 @@ export default function AdminAppointmentsClient({ companyId, staffMembers = [], 
     setIsLoading(true);
     try {
       const selectedSvc = services.find((s) => s.id === bookingForm.serviceId);
+      const selectedStaff = staffMembers.find((st) => st.id === bookingForm.staffId);
       const res = await fetch("/api/services/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           companyId,
+          consumerId: bookingForm.consumerId || undefined,
           marketplaceListingId: bookingForm.serviceId || null,
           assignedStaffId: bookingForm.staffId || null,
           customerName: bookingForm.customerName,
           customerPhone: bookingForm.customerPhone,
+          customerEmail: bookingForm.customerEmail || undefined,
           bookingDate: bookingForm.bookingDate,
           startTime: bookingForm.startTime,
           durationMinutes: selectedSvc?.durationMinutes || 60,
@@ -240,10 +287,18 @@ export default function AdminAppointmentsClient({ companyId, staffMembers = [], 
         setUnifiedItems((prev) => [
           {
             id: created.id,
+            bookingReference: created.bookingReference || undefined,
+            trackingToken: json.data?.trackingToken || created.trackingToken || undefined,
+            marketplaceListingId: bookingForm.serviceId || undefined,
+            marketplaceListingName: selectedSvc?.name || undefined,
+            consumerId: created.consumerId || bookingForm.consumerId || undefined,
+            assignedStaffId: bookingForm.staffId || undefined,
+            assignedStaffName: selectedStaff?.name || undefined,
+            jobCard: json.data?.jobCard || null,
             service: selectedSvc?.name || bookingForm.notes || "Service Booking",
             date: bookingForm.bookingDate,
             timeSlot: `${bookingForm.startTime}${created.endTime ? ` - ${created.endTime}` : ""}`,
-            client: { name: bookingForm.customerName, email: "", phone: bookingForm.customerPhone },
+            client: { name: bookingForm.customerName, email: bookingForm.customerEmail || "", phone: bookingForm.customerPhone },
             status: "Scheduled",
             rawStatus: created.status,
             notes: created.bookingReference ? `Ref: ${created.bookingReference}` : undefined,
@@ -253,6 +308,7 @@ export default function AdminAppointmentsClient({ companyId, staffMembers = [], 
       }
       toast.success("Booking scheduled!");
       setShowNewBooking(false);
+      setSelectedCustomer(null);
     } catch (err: any) {
       toast.error(err.message || "Could not create booking");
     } finally {
@@ -509,6 +565,18 @@ export default function AdminAppointmentsClient({ companyId, staffMembers = [], 
                 </button>
               </div>
               <form onSubmit={handleCreateBooking} className="space-y-3 text-sm">
+                {companyId && (
+                  <div className="p-2.5 rounded-xl bg-gray-50 dark:bg-gray-900/50 border border-gray-200 dark:border-gray-700">
+                    <label className="block text-[11px] font-semibold text-gray-500 mb-1">
+                      1. Customer Record (Search existing or create new)
+                    </label>
+                    <POSCustomerSelector
+                      companyId={companyId}
+                      selectedCustomer={selectedCustomer}
+                      onSelectCustomer={handleSelectCustomer}
+                    />
+                  </div>
+                )}
                 <input
                   required
                   placeholder="Customer Name"
@@ -523,16 +591,25 @@ export default function AdminAppointmentsClient({ companyId, staffMembers = [], 
                   onChange={(e) => setBookingForm((p) => ({ ...p, customerPhone: e.target.value }))}
                   className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-transparent"
                 />
-                {services.length > 0 && (
+                {services.length > 0 ? (
                   <select
                     value={bookingForm.serviceId}
                     onChange={(e) => setBookingForm((p) => ({ ...p, serviceId: e.target.value }))}
                     className="w-full px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800"
                   >
                     {services.map((s) => (
-                      <option key={s.id} value={s.id}>{s.name} (KES {s.price})</option>
+                      <option key={s.id} value={s.id}>{s.name} (KES {s.price.toLocaleString()})</option>
                     ))}
                   </select>
+                ) : (
+                  <div className="text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 p-2 rounded-lg">
+                    No active SERVICE marketplace listings found.{" "}
+                    {companySlug && (
+                      <Link href={`/admin/${companySlug}/marketplace`} className="underline font-semibold">
+                        Add a service listing
+                      </Link>
+                    )}
+                  </div>
                 )}
                 {staffMembers.length > 0 && (
                   <select
@@ -700,6 +777,57 @@ export default function AdminAppointmentsClient({ companyId, staffMembers = [], 
                     <p>
                       <span className="font-semibold">Notes:</span> {selectedItem.notes}
                     </p>
+                  )}
+                  {'service' in selectedItem && (
+                    <div className="pt-2 space-y-2 border-t border-gray-200 dark:border-gray-700 text-sm">
+                      {selectedItem.bookingReference && (
+                        <p>
+                          <span className="font-semibold">Booking Ref:</span>{" "}
+                          <span className="font-mono text-teal-600 dark:text-teal-400">{selectedItem.bookingReference}</span>
+                        </p>
+                      )}
+                      {selectedItem.assignedStaffName && (
+                        <p>
+                          <span className="font-semibold">Assigned Staff:</span> {selectedItem.assignedStaffName}
+                        </p>
+                      )}
+                      {selectedItem.marketplaceListingId && (
+                        <p>
+                          <span className="font-semibold">Marketplace Service:</span>{" "}
+                          {companySlug ? (
+                            <Link
+                              href={`/admin/${companySlug}/marketplace`}
+                              className="text-indigo-600 dark:text-indigo-400 underline"
+                            >
+                              {selectedItem.marketplaceListingName || selectedItem.service}
+                            </Link>
+                          ) : (
+                            selectedItem.marketplaceListingName || selectedItem.service
+                          )}
+                        </p>
+                      )}
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {companySlug && (selectedItem.trackingToken || selectedItem.bookingReference) && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopyCustomerLink(selectedItem)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100"
+                          >
+                            <LinkIcon className="w-4 h-4" />
+                            Copy Customer Link
+                          </button>
+                        )}
+                        {companySlug && (
+                          <Link
+                            href={`/admin/${companySlug}/job-cards`}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold hover:bg-amber-100"
+                          >
+                            <WrenchScrewdriverIcon className="w-4 h-4" />
+                            {selectedItem.jobCard ? `Job Card #${selectedItem.jobCard.jobNumber} (${selectedItem.jobCard.stage})` : "Open Job Cards"}
+                          </Link>
+                        )}
+                      </div>
+                    </div>
                   )}
                   {'order' in selectedItem && selectedItem.order && (
                     <>

@@ -3,6 +3,7 @@ import AdminAppointmentsClient, { AppointmentItem, OrderItem } from "./AdminAppo
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
+import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -38,18 +39,18 @@ export default async function AppointmentsPage({ params }: Props) {
         orderBy: { bookingDate: "desc" },
         take: 100,
         include: {
-          marketplaceListing: { select: { name: true, title: true } },
+          marketplaceListing: { select: { id: true, name: true, finalPrice: true, sellingPrice: true } },
+          assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
+          jobCards: {
+            where: { stage: { not: "CANCELLED" } },
+            select: { id: true, jobNumber: true, stage: true },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
         },
       }).catch(() => []),
       prisma.customerOrder.findMany({
-        where: {
-          companyId,
-          OR: [
-            { orderType: "SERVICE" },
-            { items: { some: { date: { not: null } } } },
-            { items: { some: { timeSlot: { not: null } } } },
-          ],
-        },
+        where: { companyId },
         include: {
           items: {
             include: {
@@ -57,6 +58,7 @@ export default async function AppointmentsPage({ params }: Props) {
                 select: {
                   id: true,
                   name: true,
+                  itemType: true,
                 },
               },
             },
@@ -64,15 +66,16 @@ export default async function AppointmentsPage({ params }: Props) {
         },
         orderBy: { createdAt: "desc" },
         take: 100,
-      }),
+      }).catch(() => []),
       prisma.staffProfile.findMany({
         where: { companyId, employmentStatus: "ACTIVE" },
         select: { id: true, jobTitle: true, user: { select: { name: true } } },
       }).catch(() => []),
       prisma.marketplaceListings.findMany({
-        where: { companyId, status: "ACTIVE" },
-        select: { id: true, name: true, title: true, sellingPrice: true, price: true, hourlyRate: true, duration: true },
-        take: 50,
+        where: { companyId, itemType: "SERVICE", status: "ACTIVE", isAvailable: true },
+        select: { id: true, name: true, sellingPrice: true, finalPrice: true, hourlyRate: true },
+        orderBy: { name: "asc" },
+        take: 100,
       }).catch(() => []),
     ]);
 
@@ -84,14 +87,22 @@ export default async function AppointmentsPage({ params }: Props) {
 
     serviceList = listingRows.map((l: any) => ({
       id: l.id,
-      name: l.title || l.name || "Service",
-      price: Number(l.sellingPrice || l.price || l.hourlyRate || 0),
-      durationMinutes: parseInt(String(l.duration || "60"), 10) || 60,
+      name: l.name || "Service",
+      price: Number(l.finalPrice || l.sellingPrice || l.hourlyRate || 0),
+      durationMinutes: 60,
     }));
 
     liveServiceBookings = bookings.map((b: any) => ({
       id: b.id,
-      service: b.marketplaceListing?.title || b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
+      bookingReference: b.bookingReference || undefined,
+      trackingToken: b.bookingReference ? buildSignedTrackingToken(companyId, b.bookingReference) : undefined,
+      marketplaceListingId: b.marketplaceListingId || undefined,
+      marketplaceListingName: b.marketplaceListing?.name || undefined,
+      consumerId: b.consumerId || undefined,
+      assignedStaffId: b.assignedStaffId || undefined,
+      assignedStaffName: b.assignedStaff?.user?.name || b.assignedStaff?.jobTitle || undefined,
+      jobCard: b.jobCards?.[0] || null,
+      service: b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
       date: b.bookingDate.toISOString().split("T")[0],
       timeSlot: `${b.startTime}${b.endTime ? ` - ${b.endTime}` : ""}`,
       client: {
@@ -110,7 +121,12 @@ export default async function AppointmentsPage({ params }: Props) {
     }));
 
     for (const order of ordersWithItems) {
-      for (const item of order.items) {
+      for (const item of order.items || []) {
+        const isServiceOrScheduled =
+          Boolean(item.date) ||
+          Boolean(item.timeSlot) ||
+          item.marketplaceListing?.itemType === "SERVICE";
+        if (!isServiceOrScheduled) continue;
         // Only include items with scheduled dates, or fallback to order creation date for service items
         const itemDate = item.date
           ? item.date.toISOString().split("T")[0]
@@ -159,6 +175,7 @@ export default async function AppointmentsPage({ params }: Props) {
   return (
     <AdminAppointmentsClient
       companyId={companyId}
+      companySlug={company.slug || slug}
       staffMembers={staffList}
       services={serviceList}
       initialAppointments={liveServiceBookings}
