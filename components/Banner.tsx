@@ -543,8 +543,8 @@ export default function HeroSection() {
                   key={dash.industry}
                   onClick={() => handleTabSelect(i)}
                   className={`text-[11px] font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap transition-all duration-200 cursor-pointer ${i === activeIdx
-                      ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-md scale-[1.02]"
-                      : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/50"
+                    ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-md scale-[1.02]"
+                    : "text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/50"
                     }`}
                 >
                   {dash.industry}
@@ -619,8 +619,8 @@ export default function HeroSection() {
                     </div>
                     <span
                       className={`inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full mt-1 ${orderState === "confirmed"
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                          : "bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 animate-pulse"
+                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
+                        : "bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/20 animate-pulse"
                         }`}
                     >
                       {orderState === "confirmed" ? "Verified ✓" : "Processing..."}
@@ -682,7 +682,7 @@ export default function HeroSection() {
               initial={{ opacity: 0, scale: 0.96, y: 8 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 8 }}
-              onClick={(e: ) => e.stopPropagation()}
+              onClick={(e) => e.stopPropagation()}
               className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-2xl relative text-left"
             >
               <button
