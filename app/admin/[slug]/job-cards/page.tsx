@@ -99,11 +99,42 @@ export default function AdminJobCardsPage() {
   });
   const [drawerSaving, setDrawerSaving] = useState(false);
   const [payloadDraft, setPayloadDraft] = useState<Record<string, string>>({});
+  const [convertingQuoteId, setConvertingQuoteId] = useState<string | null>(null);
   const [printModal, setPrintModal] = useState<{
     type: DocumentType;
     id: string;
     number: string;
   } | null>(null);
+
+  const handleConvertQuoteToInvoice = async (q: any, jobNumber: string) => {
+    if (!q?.id) return;
+    setConvertingQuoteId(q.id);
+    setError("");
+    try {
+      const res = await fetch(`/api/admin/quotations/${q.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CONVERT_TO_INVOICE" }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || json.error || "Failed to convert quotation to invoice");
+      }
+      await fetchJobCards();
+      const createdInvoice = json.data?.invoice;
+      if (createdInvoice?.id) {
+        setPrintModal({
+          type: "INVOICE",
+          id: createdInvoice.id,
+          number: createdInvoice.invoiceNumber || jobNumber,
+        });
+      }
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setConvertingQuoteId(null);
+    }
+  };
 
   const getJobDocumentIds = (jc: any) => {
     const quotations = Array.isArray(jc?.quotations) ? jc.quotations : [];
@@ -448,8 +479,8 @@ export default function AdminJobCardsPage() {
               type="button"
               onClick={() => setActiveTab(tabKey)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeTab === tabKey
-                  ? "bg-indigo-600 text-white"
-                  : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
+                ? "bg-indigo-600 text-white"
+                : "text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800"
                 }`}
             >
               {tabLabel}
@@ -459,8 +490,8 @@ export default function AdminJobCardsPage() {
             type="button"
             onClick={() => setUnassignedOnly((v) => !v)}
             className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${unassignedOnly
-                ? "bg-amber-100 border-amber-300 text-amber-800"
-                : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300"
+              ? "bg-amber-100 border-amber-300 text-amber-800"
+              : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300"
               }`}
           >
             Unassigned
@@ -469,8 +500,8 @@ export default function AdminJobCardsPage() {
             type="button"
             onClick={() => setOverdueOnly((v) => !v)}
             className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition ${overdueOnly
-                ? "bg-rose-100 border-rose-300 text-rose-800"
-                : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300"
+              ? "bg-rose-100 border-rose-300 text-rose-800"
+              : "border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300"
               }`}
           >
             Overdue
@@ -1120,22 +1151,33 @@ export default function AdminJobCardsPage() {
                         <PrinterIcon className="w-3 h-3" />
                         PDF
                       </button>
-                      {q.convertedInvoiceId && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setPrintModal({
-                              type: "INVOICE",
-                              id: q.convertedInvoiceId,
-                              number: q.quotationNumber || selectedCard.jobNumber,
-                            })
-                          }
-                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-emerald-300 text-emerald-700 text-[11px] hover:bg-emerald-50"
-                        >
-                          <PrinterIcon className="w-3 h-3" />
-                          Invoice
-                        </button>
-                      )}
+                        {
+                          q.convertedInvoiceId ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPrintModal({
+                                  type: "INVOICE",
+                                  id: q.convertedInvoiceId,
+                                  number: q.quotationNumber || selectedCard.jobNumber,
+                                })
+                              }
+                              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-emerald-300 text-emerald-700 text-[11px] hover:bg-emerald-50"
+                            >
+                              <PrinterIcon className="w-3 h-3" />
+                              Invoice
+                            </button>
+                      ) : q.status === "ACCEPTED" ? (
+                      <button
+                        type="button"
+                        disabled={convertingQuoteId === q.id}
+                        onClick={() => handleConvertQuoteToInvoice(q, selectedCard.jobNumber)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-indigo-300 bg-indigo-50 text-indigo-700 text-[11px] font-medium hover:bg-indigo-100 disabled:opacity-50"
+                      >
+                        <DocumentTextIcon className="w-3 h-3" />
+                        {convertingQuoteId === q.id ? "Converting..." : "Convert to Invoice"}
+                      </button>
+                      ) : null}
                     </div>
                   </div>
                 ))}
