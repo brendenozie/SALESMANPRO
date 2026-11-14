@@ -10,15 +10,18 @@ export const GET = withApiHandler(async (_req, context: any) => {
 
   if (!id) return formatResponse(false, null, "Content ID is required", 400);
 
-  const cacheKey = buildTenantCacheKey(id, "content", {});
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, "Company ID is required", 400);
+
+  const cacheKey = buildTenantCacheKey(companyId, "content", { id });
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
 
-  const content = await prisma.content.findUnique({
-    where: { id },
+  const content = await prisma.content.findFirst({
+    where: { id, companyId },
     include: {
       photoAlbum: {
         include: {
@@ -120,7 +123,18 @@ export const PUT = withApiHandler(async (request, context: any) => {
     videoAlbumId,
   } = body;
 
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, "Company ID is required", 400);
+
   try {
+    const existing = await prisma.content.findFirst({
+      where: { id, companyId },
+      select: { id: true, companyId: true },
+    });
+    if (!existing) {
+      return formatResponse(false, null, "Content not found", 404);
+    }
+
     const updatedContent = await prisma.content.update({
       where: { id },
       data: {
@@ -164,11 +178,17 @@ export const DELETE = withApiHandler(async (_request, context: any) => {
 
   if (!id) return formatResponse(false, null, "Content ID is required", 400);
 
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, "Company ID is required", 400);
+
   try {
-    const existing = await prisma.content.findUnique({
-      where: { id },
+    const existing = await prisma.content.findFirst({
+      where: { id, companyId },
       select: { companyId: true },
     });
+    if (!existing) {
+      return formatResponse(false, null, "Content not found", 404);
+    }
 
     await prisma.content.delete({
       where: { id },

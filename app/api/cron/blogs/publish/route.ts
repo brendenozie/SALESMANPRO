@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { executeScheduledPublications } from "@/lib/blog/lifecycle";
 import { getAuthSession } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 export const dynamic = "force-dynamic";
 
@@ -21,23 +22,41 @@ async function handleScheduledPublishTrigger(req: Request) {
       req.headers.get("x-cron-secret") ||
       bearerSecret ||
       searchParams.get("secret");
-    const configuredSecret =
-      process.env.CRON_SECRET || "salesmanpro-cron-secret-key-2026";
+    const configuredSecret = process.env.CRON_SECRET;
 
-    const session = await getAuthSession();
-    const userRole = (session?.user as any)?.role;
-    const isSuperAdmin = userRole === "SUPER_ADMIN" || userRole === "ADMIN";
+    const requestedCompanyId = searchParams.get("companyId") || undefined;
+    const hasValidCronSecret = Boolean(configuredSecret && cronSecret === configuredSecret);
 
-    // Verify authorization: valid cron secret OR active Super Admin session
-    if (cronSecret !== configuredSecret && !isSuperAdmin) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized: Invalid cron secret or session" },
-        { status: 401 }
-      );
+    if (!hasValidCronSecret) {
+      const session = await getAuthSession();
+      const user = session?.user as any;
+      if (!user) {
+        return NextResponse.json(
+          { success: false, error: "Unauthorized: Invalid cron secret or session" },
+          { status: 401 }
+        );
+      }
+
+      const isSuperAdmin = String(user.role || "").toUpperCase() === "SUPER_ADMIN";
+      if (!requestedCompanyId) {
+        if (!isSuperAdmin) {
+          return NextResponse.json(
+            { success: false, error: "Forbidden: Global scheduled publish requires SUPER_ADMIN" },
+            { status: 403 }
+          );
+        }
+      } else {
+        const authRes = await resolveAuthorizedCompany(user, requestedCompanyId);
+        if (!authRes.authorized || !authRes.companyId) {
+          return NextResponse.json(
+            { success: false, error: authRes.error || "Forbidden" },
+            { status: authRes.status || 403 }
+          );
+        }
+      }
     }
 
-    const companyId = searchParams.get("companyId") || undefined;
-    const report = await executeScheduledPublications(companyId);
+    const report = await executeScheduledPublications(requestedCompanyId);
 
     return NextResponse.json({
       success: true,

@@ -21,6 +21,7 @@ export type EmailTemplateId =
   | "BACKUP_ALERT"
   | "TEST_EMAIL"
   | "PROMOTIONAL_ANNOUNCEMENT"
+  | "CUSTOM_NEWSLETTER"
   | "SYSTEM_COMMUNICATION";
 
 export interface EmailSenderIdentity {

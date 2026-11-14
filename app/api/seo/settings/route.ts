@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { evaluateTenantStoreSEO } from "@/lib/seo/seo-validation";
 import { buildCanonicalUrl } from "@/lib/seo/canonical-builder";
 import { notifySearchEnginesOfUpdate } from "@/lib/seo/update-notifier";
@@ -10,11 +11,21 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
+    const session = (await getServerSession(authOptions as any)) as any;
+    if (!session?.user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get("companyId");
 
     if (!companyId) {
       return NextResponse.json({ error: "companyId parameter is required" }, { status: 400 });
+    }
+
+    const authRes = await resolveAuthorizedCompany(session.user, companyId);
+    if (!authRes.authorized || !authRes.companyId) {
+      return NextResponse.json({ error: authRes.error || "Forbidden" }, { status: authRes.status || 403 });
     }
 
     const company = await prisma.company.findUnique({
@@ -82,6 +93,11 @@ export async function POST(req: Request) {
     const session = await getServerSession(authOptions as any) as any;
     if (!session?.user?.email) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const authRes = await resolveAuthorizedCompany(session.user, companyId);
+    if (!authRes.authorized || !authRes.companyId) {
+      return NextResponse.json({ error: authRes.error || "Forbidden" }, { status: authRes.status || 403 });
     }
 
     const company = await prisma.company.findUnique({

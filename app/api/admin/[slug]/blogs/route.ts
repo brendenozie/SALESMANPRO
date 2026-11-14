@@ -119,6 +119,8 @@ export async function POST(
     let status = body.status || "DRAFT";
     if (status === "PUBLISHED" && !hasEditorialPermission(user?.role, "PUBLISH_ARTICLE")) {
       status = "SUBMITTED";
+    } else if (status === "SCHEDULED" && !hasEditorialPermission(user?.role, "SCHEDULE_ARTICLE")) {
+      status = "SUBMITTED";
     }
 
     const blog = await upsertBlog({

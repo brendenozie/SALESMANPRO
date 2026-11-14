@@ -55,8 +55,9 @@ const PopularBlogsSection = ({ blogs: dynamicNews, themeSettings }: PopularBlogs
     return Array.isArray(dynamicNews) && dynamicNews.length > 0
       ? dynamicNews.slice(0, 4).map((post) => ({
           title: post.title,
+          slug: post.slug,
           img: post.coverImage || "https://placehold.co/600x400/1e293b/ffffff?text=Image+Unavailable",
-          link: post.slug ? `/blogs/${post.slug}` : "#",
+          link: post.slug ? `/blog/listings/${post.slug}` : "#",
           authorName: post.authorName || "System Contributor",
           category: (post.categories && post.categories[0]) || "General",
           id: post.id || Math.random().toString(36).substring(7),

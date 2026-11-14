@@ -8,11 +8,19 @@
 
 import { NextResponse, NextRequest } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { getStoreMediaLibrary, deleteMediaAsset } from "@/lib/media/centralMediaService";
 
 export async function GET(req: NextRequest) {
   try {
     const auth = await verifyAuth(req);
+    if (!auth.success || !auth.user) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
 
     const explicitCompanyId = searchParams.get("companyId");
@@ -22,12 +30,14 @@ export async function GET(req: NextRequest) {
     const cursor = searchParams.get("cursor") || undefined;
     const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!, 10) : 30;
 
-    let companyId = "public";
-    if (auth.success && auth.user) {
-      companyId = (auth.user.companyId || explicitCompanyId || auth.user.id || "seller").toString();
-    } else if (explicitCompanyId) {
-      companyId = explicitCompanyId.replace(/[^a-zA-Z0-9_-]/g, "");
+    const authRes = await resolveAuthorizedCompany(auth.user as any, explicitCompanyId);
+    if (!authRes.authorized || !authRes.companyId) {
+      return NextResponse.json(
+        { success: false, error: authRes.error || "Forbidden" },
+        { status: authRes.status || 403 }
+      );
     }
+    const companyId = authRes.companyId;
 
     const result = await getStoreMediaLibrary({
       companyId,
@@ -54,6 +64,13 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     const auth = await verifyAuth(req);
+    if (!auth.success || !auth.user) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const mediaId = searchParams.get("id");
     const explicitCompanyId = searchParams.get("companyId");
@@ -66,12 +83,14 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    let companyId = "public";
-    if (auth.success && auth.user) {
-      companyId = (auth.user.companyId || explicitCompanyId || auth.user.id || "seller").toString();
-    } else if (explicitCompanyId) {
-      companyId = explicitCompanyId.replace(/[^a-zA-Z0-9_-]/g, "");
+    const authRes = await resolveAuthorizedCompany(auth.user as any, explicitCompanyId);
+    if (!authRes.authorized || !authRes.companyId) {
+      return NextResponse.json(
+        { success: false, error: authRes.error || "Forbidden" },
+        { status: authRes.status || 403 }
+      );
     }
+    const companyId = authRes.companyId;
 
     const result = await deleteMediaAsset(mediaId, companyId, { force });
 

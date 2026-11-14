@@ -14,11 +14,11 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   const search = searchParams.get("search");
   const status = searchParams.get("status");
 
-  // Accept companyId or companyID or context.companyId
-  const companyId =
-    searchParams.get("companyId") ||
-    searchParams.get("companyID") ||
-    context.companyId;
+  // Always enforce tenant-scoped companyId resolved by withApiHandler
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Company ID is required", 400);
+  }
 
   const where: any = {
     ...(companyId ? { companyId } : {}),
@@ -155,7 +155,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     published = false,
   } = body;
 
-  const companyId = body.companyId || context.companyId;
+  const companyId = context.companyId;
 
   if (!title) {
     return formatResponse(false, null, "Title is required", 400);

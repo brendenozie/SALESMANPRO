@@ -8,11 +8,19 @@
 
 import { NextResponse, NextRequest } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { verifyAndProcessUpload } from "@/lib/media/centralMediaService";
 
 export async function POST(req: NextRequest) {
   try {
     const auth = await verifyAuth(req);
+    if (!auth.success || !auth.user) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
 
     const {
@@ -28,15 +36,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let companyId = "public";
-    let userId: string | null = null;
-
-    if (auth.success && auth.user) {
-      userId = auth.user.id || null;
-      companyId = (auth.user.companyId || explicitCompanyId || auth.user.id || "seller").toString();
-    } else if (explicitCompanyId) {
-      companyId = explicitCompanyId.replace(/[^a-zA-Z0-9_-]/g, "");
+    const authRes = await resolveAuthorizedCompany(auth.user as any, explicitCompanyId);
+    if (!authRes.authorized || !authRes.companyId) {
+      return NextResponse.json(
+        { success: false, error: authRes.error || "Forbidden" },
+        { status: authRes.status || 403 }
+      );
     }
+
+    const companyId = authRes.companyId;
+    const userId = auth.user.id || null;
 
     const result = await verifyAndProcessUpload({
       mediaId,

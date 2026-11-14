@@ -159,13 +159,24 @@ export async function PATCH(
     }
 
     if (action === "editorial_comment") {
+      const canComment =
+        hasEditorialPermission(user?.role, "CREATE_CONTENT") ||
+        hasEditorialPermission(user?.role, "REVIEW_ARTICLE") ||
+        hasEditorialPermission(user?.role, "EDIT_ANY_ARTICLE");
+      if (!canComment) {
+        return NextResponse.json({ error: "Forbidden: cannot post editorial notes" }, { status: 403 });
+      }
+      const trimmedContent = String(body.content || "").trim();
+      if (!trimmedContent) {
+        return NextResponse.json({ error: "Editorial comment content is required" }, { status: 400 });
+      }
       const comment = await prisma.blogEditorialComment.create({
         data: {
           blogId: id,
           companyId: authRes.companyId,
           authorId: user?.id || null,
           authorName: user?.name || "Staff",
-          content: String(body.content || "").trim(),
+          content: trimmedContent,
           type: body.type || "COMMENT",
         },
       });

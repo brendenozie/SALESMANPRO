@@ -172,14 +172,21 @@ export async function POST(
               idempotencyKey: `blog-reply:${comment.id}`,
             });
           } else if (parent?.authorEmail && parent.authorEmail !== authorEmail) {
+            const esc = (s: string) =>
+              String(s || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
             await EmailService.sendEmail({
               tenantType: "STORE",
               companyId: company.id,
-              template: "CUSTOM_NEWSLETTER" as any,
+              template: "CUSTOM_NEWSLETTER",
               recipient: parent.authorEmail,
               data: {
                 subject: `New reply to your comment on "${blog.title}"`,
-                htmlContent: `<p>Hi ${parent.authorName || "Reader"},</p><p><strong>${authorName}</strong> replied to your comment on <em>${blog.title}</em>:</p><blockquote>${cleanContent}</blockquote>`,
+                htmlContent: `<p>Hi ${esc(parent.authorName || "Reader")},</p><p><strong>${esc(authorName)}</strong> replied to your comment on <em>${esc(blog.title)}</em>:</p><blockquote>${esc(cleanContent)}</blockquote>`,
               },
               idempotencyKey: `blog-reply-email:${comment.id}`,
             });

@@ -18,6 +18,7 @@ import Link from "next/link";
 import { resolveBlogMedia } from "@/lib/media/content-media-resolver";
 import { useContentTelemetry } from "@/hooks/useContentTelemetry";
 import ArticleEngagementSection from "@/components/blog/ArticleEngagementSection";
+import { sanitizeArticleHtml } from "@/lib/blog/sanitize";
 
 interface BlogReaderClientProps {
   storeSlug?: string;
@@ -193,14 +194,23 @@ export default function BlogReaderClient({ blog, storeSlug = "" }: BlogReaderCli
     const next = !hasBookmarked;
     setHasBookmarked(next);
     if (next) recordBlogBookmark();
+    const targetSlug = storeSlug || blog.companyId;
+    if (!targetSlug) return;
     try {
-      await fetch(`/api/site/${blog.companyId}/me/content`, {
+      let visitorId = "";
+      if (typeof window !== "undefined") {
+        visitorId = window.localStorage.getItem("sp_visitor_id") || "";
+        if (!visitorId) {
+          visitorId = `v_${Math.random().toString(36).slice(2)}_${Date.now()}`;
+          window.localStorage.setItem("sp_visitor_id", visitorId);
+        }
+      }
+      await fetch(`/api/site/${targetSlug}/blog/${blog.id}/engage`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: next ? "bookmark" : "unbookmark",
-          contentType: "BLOG",
-          contentId: blog.id,
+          action: "bookmark",
+          visitorId,
         }),
       });
     } catch { }
@@ -218,7 +228,7 @@ export default function BlogReaderClient({ blog, storeSlug = "" }: BlogReaderCli
       <nav className="w-full border-b border-slate-900 bg-slate-950/80 backdrop-blur sticky top-0 z-40 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto h-14 flex items-center justify-between">
           <Link
-            href="/blog/products"
+            href="/blog/listings"
             className="flex items-center gap-1.5 text-xs font-mono text-slate-500 hover:text-slate-200 transition-colors uppercase tracking-wider group"
           >
             <ChevronLeftIcon className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
@@ -334,10 +344,11 @@ export default function BlogReaderClient({ blog, storeSlug = "" }: BlogReaderCli
               prose-blockquote:border-l-amber-500 prose-blockquote:text-slate-400 prose-blockquote:italic
               prose-ul:list-disc prose-ol:list-decimal prose-li:text-sm prose-li:text-slate-300"
             dangerouslySetInnerHTML={{
-              __html:
+              __html: sanitizeArticleHtml(
                 unlockedContent ||
-                blog.content ||
-                `<p className="text-xs font-mono text-slate-600">No content records compiled for this article.</p>`,
+                  blog.content ||
+                  `<p class="text-xs font-mono text-slate-600">No content records compiled for this article.</p>`
+              ),
             }}
           />
         ) : (

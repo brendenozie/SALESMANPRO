@@ -12,6 +12,7 @@
 import prisma from "@/server/db/prismadb";
 import { SocialPlatform } from "@prisma/client";
 import { socialService } from "@/lib/social/socialService";
+import { socialJobQueue } from "@/lib/social/queue/socialQueue";
 
 export interface DistributeBlogInput {
   blogId: string;
@@ -127,6 +128,13 @@ export async function distributeBlogToSocial(input: DistributeBlogInput) {
   let publishSummary: any = null;
   if (!schedDate && hasConnectedPublications) {
     publishSummary = await socialService.publishNow(companyId, socialPost.id);
+  } else if (schedDate && hasConnectedPublications) {
+    const delayMs = Math.max(0, schedDate.getTime() - Date.now());
+    await socialJobQueue.add(
+      "PUBLISH_SCHEDULED_POST",
+      { companyId, postId: socialPost.id },
+      { delay: delayMs, jobId: `post_${socialPost.id}` }
+    );
   }
 
   await prisma.blogAuditLog.create({

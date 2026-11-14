@@ -593,10 +593,29 @@ export default function BlogsClient({
                     </button>
                     <div className="flex items-center gap-1">
                       <button
-                        onClick={() => {
-                          setSelectedBlog(blog);
-                          setShowEditModal(true);
+                        onClick={async () => {
+                          if (blog.content !== undefined) {
+                            setSelectedBlog(blog);
+                            setShowEditModal(true);
+                            return;
+                          }
+                          setBusyId(blog.id);
+                          try {
+                            const res = await fetch(`/api/admin/${companySlug}/blogs/${blog.id}`);
+                            const data = await res.json();
+                            if (res.ok && data?.blog) {
+                              setSelectedBlog({ ...blog, ...data.blog });
+                              setShowEditModal(true);
+                            } else {
+                              toast.error(data?.error || "Failed to load article content");
+                            }
+                          } catch {
+                            toast.error("Failed to load article content");
+                          } finally {
+                            setBusyId(null);
+                          }
                         }}
+                        disabled={busyId === blog.id}
                         className="p-1.5 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
                         title="Edit"
                       >

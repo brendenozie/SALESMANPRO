@@ -12,6 +12,9 @@ export async function POST(req: Request) {
     if (!session?.user?.email) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    if (String(session.user.role || "").toUpperCase() !== "SUPER_ADMIN") {
+      return NextResponse.json({ error: "Forbidden: SUPER_ADMIN required" }, { status: 403 });
+    }
 
     const body = await req.json().catch(() => ({}));
     const { target = "ALL" } = body;

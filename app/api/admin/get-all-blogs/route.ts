@@ -37,11 +37,11 @@ async function fetchBlogs(req: Request) {
   } catch (e) {}
 
   const totalItems = await prisma.blog.count({
-    where: { companyId }
+    where: { companyId, isDeleted: false }
   });
 
   const results = await prisma.blog.findMany({
-    where: { companyId },
+    where: { companyId, isDeleted: false },
     orderBy: [
       { publishedAt: "desc" },
       { createdAt: "desc" },

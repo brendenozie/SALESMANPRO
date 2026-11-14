@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import { hasDashboardRole } from "@/lib/auth/authorization";
 import prisma from "@/server/db/prismadb";
 import { buildCanonicalUrl, PRIMARY_PLATFORM_DOMAIN, PRIMARY_GHUBA_DOMAIN } from "@/lib/seo/canonical-builder";
 import { evaluateListingSEOReadiness } from "@/lib/seo/seo-validation";
@@ -7,6 +10,10 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+    const session = (await getServerSession(authOptions as any)) as any;
+    if (!session?.user || !hasDashboardRole(session.user.role)) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const [totalActiveStores, totalApprovedListings, sampleListing] = await Promise.all([
       prisma.company.count({
         where: { slug: { not: null } },

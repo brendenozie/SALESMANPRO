@@ -13,6 +13,7 @@
 import prisma from "@/server/db/prismadb";
 import { BlogStatus } from "@prisma/client";
 import { cacheDel } from "@/lib/cache";
+import { revalidateTag } from "next/cache";
 
 export function computeReadingMetrics(htmlOrText: string): { wordCount: number; readingTimeMinutes: number } {
   const plain = (htmlOrText || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -39,6 +40,11 @@ export async function invalidateBlogCaches(companyId: string, slug?: string) {
     await cacheDel(`tenant:${companyId}:blog:*`);
     if (slug) {
       await cacheDel(`public:blog-detail:${slug}:*`);
+    }
+    try {
+      revalidateTag(`blogs-${companyId}`);
+    } catch {
+      // Non-fatal outside Next.js request/cache context (e.g. CLI/worker)
     }
   } catch {
     // Non-fatal if cache is unavailable
