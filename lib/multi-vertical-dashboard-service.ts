@@ -91,10 +91,10 @@ export async function getServiceProviderDashboardData(companyId: string) {
         marketplaceListing: { select: { name: true } },
       },
     }).catch(() => []),
-    prisma.testimonials.findMany({
+    prisma.testimonial.findMany({
       where: { companyId },
       take: 4,
-      orderBy: { createdAt: "desc" },
+      orderBy: { order: "asc" },
       select: {
         id: true,
         quote: true,

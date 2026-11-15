@@ -104,7 +104,11 @@ export function resolveVerticalTaxonomy(
   let templateId = "";
   if (company && (company.category || company.variant || company.website?.templateKey)) {
     try {
-      const resolved = resolveCanonicalTemplate(company);
+      const resolved = resolveCanonicalTemplate(
+        company.category,
+        company.variant,
+        company.website?.templateKey
+      );
       templateId = resolved?.id || "";
     } catch {
       templateId = "";
