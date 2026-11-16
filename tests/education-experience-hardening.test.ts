@@ -14,6 +14,7 @@ import { GET as getWelfare } from "../app/api/school/welfare/route";
 import { GET as getParentMessages } from "../app/api/school/parent-messages/route";
 import { POST as postCourseReview } from "../app/api/lms/reviews/route";
 import { GET as getTrainingCohorts } from "../app/api/training/cohorts/route";
+import { GET as getSessionsPaths } from "../app/api/lms/sessions-paths/route";
 import { getCategoryMenus } from "../constant/CATEGORY_MENUS";
 
 async function main() {
@@ -161,6 +162,10 @@ async function main() {
       name: "GET /api/training/cohorts",
       fn: () => getTrainingCohorts(new Request("http://localhost/api/training/cohorts?companyId=123")),
     },
+    {
+      name: "GET /api/lms/sessions-paths",
+      fn: () => getSessionsPaths(new Request("http://localhost/api/lms/sessions-paths?companyId=123")),
+    },
   ];
 
   for (const check of unauthChecks) {
@@ -185,7 +190,7 @@ async function main() {
   assert.equal(onlineCoursesItems.includes("/certificates"), true, "Online Courses menu must link to /certificates");
 
   console.log("[PASS] CATEGORY_MENUS role & education-model separation verified");
-  console.log("ALL EDUCATION HARDENING TESTS PASSED (19/19)");
+  console.log("ALL EDUCATION HARDENING TESTS PASSED (20/20)");
   process.exit(0);
 }
 

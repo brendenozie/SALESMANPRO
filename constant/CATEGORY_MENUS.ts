@@ -3867,6 +3867,11 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/certificates`,
             minTier: "Ghuba Starter",
           },
+          {
+            label: "Live Sessions & Paths",
+            href: `/admin/${adminSlug}/learning-paths`,
+            minTier: "Ghuba Starter",
+          },
         ],
       },
       {
@@ -3951,6 +3956,11 @@ export const getCategoryMenus = (
           {
             label: "Training Programmes",
             href: `/admin/${adminSlug}/courses`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Cohorts & Practicals",
+            href: `/admin/${adminSlug}/cohorts`,
             minTier: "Ghuba Starter",
           },
           {
@@ -8672,6 +8682,7 @@ export const getCategoryMenus = (
 
     OnlineLearner: filterTiers([
       { label: "My Learning Home", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "Live Sessions & Paths", href: `/admin/${adminSlug}/learning-paths`, icon: CalendarIcon },
       { label: "Certificates", href: `/admin/${adminSlug}/certificates`, icon: AcademicCapIcon },
       { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
       {
@@ -8689,6 +8700,7 @@ export const getCategoryMenus = (
       { label: "Course Catalog", href: `/admin/${adminSlug}/courses`, icon: ClipboardDocumentListIcon },
       { label: "Course Materials", href: `/admin/${adminSlug}/course-materials`, icon: DocumentTextIcon },
       { label: "Quizzes & Assignments", href: `/admin/${adminSlug}/course-assignments`, icon: ChartBarIcon },
+      { label: "Live Sessions & Paths", href: `/admin/${adminSlug}/learning-paths`, icon: CalendarIcon },
       { label: "Certificates", href: `/admin/${adminSlug}/certificates`, icon: PresentationChartBarIcon },
       { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
       {
