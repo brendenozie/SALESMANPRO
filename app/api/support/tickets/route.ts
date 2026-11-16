@@ -1,30 +1,54 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createTicket, getTickets } from "@/lib/support/supportService";
+import {
+  createTicket,
+  getTickets,
+  VALID_TICKET_CHANNELS,
+  VALID_TICKET_PRIORITIES,
+} from "@/lib/support/supportService";
+import { resolveSupportActor } from "@/lib/support/supportAuth";
 import { getAuthSession } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function GET(req: NextRequest) {
   try {
     const session = await getAuthSession();
-    const user = session?.user as any;
-    const searchParams = req.nextUrl.searchParams;
+    const actor = resolveSupportActor(session);
 
+    if (!actor) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+
+    const searchParams = req.nextUrl.searchParams;
     const status = searchParams.get("status") || undefined;
     const priority = searchParams.get("priority") || undefined;
     const search = searchParams.get("search") || undefined;
-    const storeId = searchParams.get("storeId") || undefined;
-    let customerEmail = searchParams.get("email") || undefined;
     const page = parseInt(searchParams.get("page") || "1", 10);
     const limit = parseInt(searchParams.get("limit") || "25", 10);
 
-    // If not super-admin and customer email not specified, restrict to current user's email
-    const isSuperAdmin =
-      user?.role === "SUPER_ADMIN" ||
-      user?.role === "ADMIN";
+    let storeId: string | undefined;
+    let companyId: string | undefined;
+    let customerId: string | undefined;
+    let customerEmail: string | undefined;
 
-    if (!isSuperAdmin && user?.email) {
-      customerEmail = user.email;
+    if (actor.isSuperAdmin) {
+      storeId = searchParams.get("storeId") || undefined;
+      companyId = searchParams.get("companyId") || undefined;
+      customerEmail = searchParams.get("email") || undefined;
+    } else if (actor.isTenantAdmin && actor.companyId) {
+      // Tenant admins are strictly isolated to their own company
+      companyId = actor.companyId;
+      storeId = searchParams.get("storeId") || undefined;
+    } else {
+      // Standard users only see tickets they own
+      customerId = actor.userId;
+      customerEmail = actor.email;
     }
 
     const result = await getTickets({
@@ -32,7 +56,10 @@ export async function GET(req: NextRequest) {
       priority,
       search,
       storeId,
+      companyId,
+      customerId,
       customerEmail,
+      includeInternal: actor.isSuperAdmin,
       page,
       limit,
     });
@@ -49,9 +76,29 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
+    const forwardedFor = req.headers.get("x-forwarded-for");
+    const realIp = req.headers.get("x-real-ip");
+    const clientIp = forwardedFor
+      ? forwardedFor.split(",")[0].trim()
+      : realIp || "127.0.0.1";
 
-    if (!body.subject || !body.message || !body.customerName || !body.customerEmail) {
+    if (!rateLimit(`support:ticket:create:${clientIp}`, 10, 60_000)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Too many ticket submissions. Please wait a minute before trying again.",
+        },
+        { status: 429 }
+      );
+    }
+
+    const body = await req.json();
+    const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+    const message = typeof body.message === "string" ? body.message.trim() : "";
+    const customerName = typeof body.customerName === "string" ? body.customerName.trim() : "";
+    const customerEmail = typeof body.customerEmail === "string" ? body.customerEmail.trim().toLowerCase() : "";
+
+    if (!subject || !message || !customerName || !customerEmail) {
       return NextResponse.json(
         {
           success: false,
@@ -61,23 +108,52 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!EMAIL_REGEX.test(customerEmail)) {
+      return NextResponse.json(
+        { success: false, error: "Invalid customerEmail format" },
+        { status: 400 }
+      );
+    }
+
+    if (subject.length > 200 || message.length > 10_000) {
+      return NextResponse.json(
+        { success: false, error: "Subject or message exceeds maximum allowed length" },
+        { status: 400 }
+      );
+    }
+
+    const priority = VALID_TICKET_PRIORITIES.includes(body.priority)
+      ? body.priority
+      : "MEDIUM";
+    const channel = VALID_TICKET_CHANNELS.includes(body.channel)
+      ? body.channel
+      : "PORTAL";
+
     const session = await getAuthSession();
-    const user = session?.user as any;
-    const customerId = user?.id || body.customerId || undefined;
+    const actor = resolveSupportActor(session);
+
+    // Never trust client-supplied customerId or cross-tenant companyId when unauthenticated
+    const customerId = actor?.userId || undefined;
+    const companyId = actor?.isSuperAdmin
+      ? body.companyId || undefined
+      : actor?.companyId || undefined;
+    const storeId = actor?.isSuperAdmin
+      ? body.storeId || undefined
+      : actor?.storeId || undefined;
 
     const ticket = await createTicket({
-      subject: body.subject,
-      message: body.message,
-      customerName: body.customerName,
-      customerEmail: body.customerEmail,
-      customerPhone: body.customerPhone,
-      priority: body.priority || "MEDIUM",
-      channel: body.channel || "PORTAL",
-      categoryId: body.categoryId,
-      storeId: body.storeId,
-      companyId: body.companyId,
+      subject,
+      message,
+      customerName,
+      customerEmail,
+      customerPhone: typeof body.customerPhone === "string" ? body.customerPhone.trim() : undefined,
+      priority,
+      channel,
+      categoryId: typeof body.categoryId === "string" ? body.categoryId : undefined,
+      storeId,
+      companyId,
       customerId,
-      attachments: body.attachments,
+      attachments: Array.isArray(body.attachments) ? body.attachments : undefined,
     });
 
     return NextResponse.json({ success: true, ticket }, { status: 201 });

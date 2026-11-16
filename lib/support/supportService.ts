@@ -1,6 +1,33 @@
+import * as crypto from "node:crypto";
 import prisma from "@/server/db/prismadb";
 import { superAdminAIService } from "@/lib/ai/superAdminService";
 import { aiService } from "@/lib/ai/aiService";
+
+export const VALID_TICKET_STATUSES = [
+  "NEW",
+  "OPEN",
+  "PENDING_CUSTOMER",
+  "RESOLVED",
+  "CLOSED",
+] as const;
+
+export const VALID_TICKET_PRIORITIES = [
+  "LOW",
+  "MEDIUM",
+  "HIGH",
+  "URGENT",
+] as const;
+
+export const VALID_TICKET_CHANNELS = [
+  "PORTAL",
+  "LIVE_CHAT",
+  "EMAIL",
+  "WHATSAPP",
+] as const;
+
+export type SupportTicketStatusType = (typeof VALID_TICKET_STATUSES)[number];
+export type SupportTicketPriorityType = (typeof VALID_TICKET_PRIORITIES)[number];
+export type SupportChannelType = (typeof VALID_TICKET_CHANNELS)[number];
 
 export interface CreateTicketInput {
   subject: string;
@@ -284,42 +311,66 @@ export async function voteArticle(slug: string, helpful: boolean) {
   });
 }
 
+function generateTicketNumber(): string {
+  const year = new Date().getFullYear();
+  const token = crypto.randomBytes(3).toString("hex").toUpperCase();
+  return `TKT-${year}-${token}`;
+}
+
 export async function createTicket(input: CreateTicketInput) {
-  const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-  const ticketNumber = `TKT-${new Date().getFullYear()}-${randomSuffix}`;
+  const priority = VALID_TICKET_PRIORITIES.includes(input.priority as any)
+    ? input.priority!
+    : "MEDIUM";
+  const channel = VALID_TICKET_CHANNELS.includes(input.channel as any)
+    ? input.channel!
+    : "PORTAL";
 
-  const ticket = await prisma.supportTicket.create({
-    data: {
-      ticketNumber,
-      subject: input.subject,
-      customerName: input.customerName,
-      customerEmail: input.customerEmail.toLowerCase().trim(),
-      customerPhone: input.customerPhone,
-      priority: input.priority || "MEDIUM",
-      channel: input.channel || "PORTAL",
-      categoryId: input.categoryId,
-      storeId: input.storeId,
-      companyId: input.companyId,
-      customerId: input.customerId,
-      status: "NEW",
-      messages: {
-        create: {
-          senderName: input.customerName,
-          senderEmail: input.customerEmail.toLowerCase().trim(),
-          senderRole: "CUSTOMER",
-          isInternal: false,
-          message: input.message,
-          attachments: input.attachments || [],
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const ticketNumber = generateTicketNumber();
+    try {
+      const ticket = await prisma.supportTicket.create({
+        data: {
+          ticketNumber,
+          subject: input.subject.trim(),
+          customerName: input.customerName.trim(),
+          customerEmail: input.customerEmail.toLowerCase().trim(),
+          customerPhone: input.customerPhone?.trim(),
+          priority,
+          channel,
+          categoryId: input.categoryId,
+          storeId: input.storeId,
+          companyId: input.companyId,
+          customerId: input.customerId,
+          status: "NEW",
+          messages: {
+            create: {
+              senderId: input.customerId,
+              senderName: input.customerName.trim(),
+              senderEmail: input.customerEmail.toLowerCase().trim(),
+              senderRole: "CUSTOMER",
+              isInternal: false,
+              message: input.message.trim(),
+              attachments: input.attachments || [],
+            },
+          },
         },
-      },
-    },
-    include: {
-      messages: true,
-      category: true,
-    },
-  });
+        include: {
+          messages: true,
+          category: true,
+        },
+      });
 
-  return ticket;
+      return ticket;
+    } catch (err: any) {
+      lastError = err;
+      // Retry only on unique constraint collision on ticketNumber
+      if (err?.code === "P2002") continue;
+      throw err;
+    }
+  }
+
+  throw lastError;
 }
 
 export async function getTickets(params: {
@@ -327,12 +378,15 @@ export async function getTickets(params: {
   priority?: string;
   search?: string;
   storeId?: string;
+  companyId?: string;
+  customerId?: string;
   customerEmail?: string;
+  includeInternal?: boolean;
   page?: number;
   limit?: number;
 }) {
-  const page = params.page || 1;
-  const limit = params.limit || 25;
+  const page = Math.max(1, params.page || 1);
+  const limit = Math.min(100, Math.max(1, params.limit || 25));
   const skip = (page - 1) * limit;
 
   const where: any = {};
@@ -343,23 +397,61 @@ export async function getTickets(params: {
   if (params.priority && params.priority !== "ALL") {
     where.priority = params.priority;
   }
+  if (params.companyId) {
+    where.companyId = params.companyId;
+  }
   if (params.storeId) {
     where.storeId = params.storeId;
   }
-  if (params.customerEmail) {
+
+  // Ownership / customer scoping
+  if (params.customerId && params.customerEmail) {
+    where.AND = [
+      ...(where.AND || []),
+      {
+        OR: [
+          { customerId: params.customerId },
+          { customerEmail: params.customerEmail.toLowerCase().trim() },
+        ],
+      },
+    ];
+  } else if (params.customerId) {
+    where.customerId = params.customerId;
+  } else if (params.customerEmail) {
     where.customerEmail = params.customerEmail.toLowerCase().trim();
   }
+
   if (params.search && params.search.trim()) {
     const q = params.search.trim();
-    where.OR = [
-      { ticketNumber: { contains: q, mode: "insensitive" } },
-      { subject: { contains: q, mode: "insensitive" } },
-      { customerName: { contains: q, mode: "insensitive" } },
-      { customerEmail: { contains: q, mode: "insensitive" } },
+    where.AND = [
+      ...(where.AND || []),
+      {
+        OR: [
+          { ticketNumber: { contains: q, mode: "insensitive" } },
+          { subject: { contains: q, mode: "insensitive" } },
+          { customerName: { contains: q, mode: "insensitive" } },
+          { customerEmail: { contains: q, mode: "insensitive" } },
+        ],
+      },
     ];
   }
 
-  const [total, tickets] = await Promise.all([
+  // Base tenant/owner scope for accurate KPI counts regardless of status/priority filter
+  const baseWhere: any = {};
+  if (params.companyId) baseWhere.companyId = params.companyId;
+  if (params.storeId) baseWhere.storeId = params.storeId;
+  if (params.customerId && params.customerEmail) {
+    baseWhere.OR = [
+      { customerId: params.customerId },
+      { customerEmail: params.customerEmail.toLowerCase().trim() },
+    ];
+  } else if (params.customerId) {
+    baseWhere.customerId = params.customerId;
+  } else if (params.customerEmail) {
+    baseWhere.customerEmail = params.customerEmail.toLowerCase().trim();
+  }
+
+  const [total, tickets, totalAll, openAll, urgentAll, resolvedAll] = await Promise.all([
     prisma.supportTicket.count({ where }),
     prisma.supportTicket.findMany({
       where,
@@ -369,10 +461,21 @@ export async function getTickets(params: {
       include: {
         category: { select: { name: true, slug: true } },
         messages: {
+          where: params.includeInternal ? undefined : { isInternal: false },
           take: 1,
           orderBy: { createdAt: "desc" },
         },
       },
+    }),
+    prisma.supportTicket.count({ where: baseWhere }),
+    prisma.supportTicket.count({
+      where: { ...baseWhere, status: { in: ["NEW", "OPEN"] } },
+    }),
+    prisma.supportTicket.count({
+      where: { ...baseWhere, priority: "URGENT" },
+    }),
+    prisma.supportTicket.count({
+      where: { ...baseWhere, status: "RESOLVED" },
     }),
   ]);
 
@@ -381,12 +484,22 @@ export async function getTickets(params: {
     page,
     limit,
     totalPages: Math.ceil(total / limit),
+    stats: {
+      total: totalAll,
+      open: openAll,
+      urgent: urgentAll,
+      resolved: resolvedAll,
+    },
     tickets,
   };
 }
 
-export async function getTicketById(ticketIdOrNumber: string) {
+export async function getTicketById(
+  ticketIdOrNumber: string,
+  options?: { includeInternal?: boolean }
+) {
   const isObjectId = /^[0-9a-fA-F]{24}$/.test(ticketIdOrNumber);
+  const includeInternal = Boolean(options?.includeInternal);
 
   return await prisma.supportTicket.findFirst({
     where: isObjectId
@@ -395,6 +508,7 @@ export async function getTicketById(ticketIdOrNumber: string) {
     include: {
       category: true,
       messages: {
+        where: includeInternal ? undefined : { isInternal: false },
         orderBy: { createdAt: "asc" },
       },
     },
@@ -411,14 +525,17 @@ export async function addTicketMessage(
 
   if (!ticket) throw new Error("Ticket not found");
 
+  const senderRole = input.senderRole || "CUSTOMER";
+  const isInternal = Boolean(input.isInternal);
+
   const message = await prisma.ticketMessage.create({
     data: {
       ticketId,
       senderId: input.senderId,
       senderName: input.senderName,
       senderEmail: input.senderEmail,
-      senderRole: input.senderRole || "CUSTOMER",
-      isInternal: input.isInternal || false,
+      senderRole,
+      isInternal,
       message: input.message,
       attachments: input.attachments || [],
     },
@@ -427,14 +544,14 @@ export async function addTicketMessage(
   // Automatically update ticket status and firstResponseAt if applicable
   const updates: any = { updatedAt: new Date() };
 
-  if (input.senderRole === "AGENT") {
+  if (senderRole === "AGENT" && !isInternal) {
     if (!ticket.firstResponseAt) {
       updates.firstResponseAt = new Date();
     }
     if (ticket.status === "NEW") {
       updates.status = "OPEN";
     }
-  } else if (input.senderRole === "CUSTOMER" && ticket.status === "RESOLVED") {
+  } else if (senderRole === "CUSTOMER" && ticket.status === "RESOLVED") {
     // Reopen ticket if customer replies
     updates.status = "OPEN";
   }
@@ -447,26 +564,52 @@ export async function addTicketMessage(
   return message;
 }
 
-export async function updateTicketStatus(
+export async function updateTicket(
   ticketId: string,
-  status: "NEW" | "OPEN" | "PENDING_CUSTOMER" | "RESOLVED" | "CLOSED",
-  assignedToId?: string,
-  assignedToName?: string
-) {
-  const data: any = { status, updatedAt: new Date() };
-
-  if (status === "RESOLVED") {
-    data.resolvedAt = new Date();
+  updates: {
+    status?: SupportTicketStatusType;
+    priority?: SupportTicketPriorityType;
+    assignedToId?: string | null;
+    assignedToName?: string | null;
   }
-  if (assignedToId !== undefined) {
-    data.assignedToId = assignedToId;
-    data.assignedToName = assignedToName;
+) {
+  const data: any = { updatedAt: new Date() };
+
+  if (updates.status !== undefined) {
+    if (!VALID_TICKET_STATUSES.includes(updates.status)) {
+      throw new Error(`Invalid ticket status: ${updates.status}`);
+    }
+    data.status = updates.status;
+    if (updates.status === "RESOLVED") {
+      data.resolvedAt = new Date();
+    }
+  }
+
+  if (updates.priority !== undefined) {
+    if (!VALID_TICKET_PRIORITIES.includes(updates.priority)) {
+      throw new Error(`Invalid ticket priority: ${updates.priority}`);
+    }
+    data.priority = updates.priority;
+  }
+
+  if (updates.assignedToId !== undefined) {
+    data.assignedToId = updates.assignedToId;
+    data.assignedToName = updates.assignedToName ?? null;
   }
 
   return await prisma.supportTicket.update({
     where: { id: ticketId },
     data,
   });
+}
+
+export async function updateTicketStatus(
+  ticketId: string,
+  status: SupportTicketStatusType,
+  assignedToId?: string,
+  assignedToName?: string
+) {
+  return updateTicket(ticketId, { status, assignedToId, assignedToName });
 }
 
 export async function submitTicketCsat(ticketId: string, rating: number, feedback?: string) {

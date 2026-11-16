@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addTicketMessage } from "@/lib/support/supportService";
+import { addTicketMessage, getTicketById } from "@/lib/support/supportService";
+import { resolveSupportActor, canPostTicketMessage } from "@/lib/support/supportAuth";
 import { getAuthSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -9,32 +10,54 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    const body = await req.json();
+    const session = await getAuthSession();
+    const actor = resolveSupportActor(session);
 
-    if (!body.message || !body.message.trim()) {
+    if (!actor) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+
+    const body = await req.json();
+    const content = typeof body.message === "string" ? body.message.trim() : "";
+
+    if (!content) {
       return NextResponse.json(
         { success: false, error: "Message content cannot be empty" },
         { status: 400 }
       );
     }
 
-    const session = await getAuthSession();
-    const user = session?.user as any;
-    const isStaff =
-      user?.role === "SUPER_ADMIN" ||
-      user?.role === "ADMIN";
+    const ticket = await getTicketById(params.id);
+    if (!ticket) {
+      return NextResponse.json(
+        { success: false, error: "Ticket not found" },
+        { status: 404 }
+      );
+    }
 
-    const senderRole = body.senderRole || (isStaff ? "AGENT" : "CUSTOMER");
-    const isInternal = Boolean(body.isInternal && isStaff);
+    if (!canPostTicketMessage(actor, ticket)) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: you do not have access to this ticket" },
+        { status: 403 }
+      );
+    }
 
-    const message = await addTicketMessage(params.id, {
-      senderId: user?.id || body.senderId,
-      senderName: body.senderName || user?.name || "Support Agent",
-      senderEmail: body.senderEmail || user?.email,
+    // Only SUPER_ADMIN support staff may post as AGENT or create internal notes
+    const isStaff = actor.isSuperAdmin;
+    const senderRole = isStaff ? "AGENT" : "CUSTOMER";
+    const isInternal = Boolean(isStaff && body.isInternal);
+
+    const message = await addTicketMessage(ticket.id, {
+      senderId: actor.userId,
+      senderName: actor.name || (isStaff ? "Support Agent" : ticket.customerName),
+      senderEmail: actor.email || ticket.customerEmail,
       senderRole,
       isInternal,
-      message: body.message.trim(),
-      attachments: body.attachments || [],
+      message: content,
+      attachments: Array.isArray(body.attachments) ? body.attachments : [],
     });
 
     return NextResponse.json({ success: true, message }, { status: 201 });

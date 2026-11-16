@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   getTicketById,
-  updateTicketStatus,
+  updateTicket,
   submitTicketCsat,
+  VALID_TICKET_PRIORITIES,
+  VALID_TICKET_STATUSES,
 } from "@/lib/support/supportService";
+import {
+  resolveSupportActor,
+  canViewTicket,
+  canSubmitCsat,
+} from "@/lib/support/supportAuth";
 import { getAuthSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
@@ -13,12 +20,31 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const ticket = await getTicketById(params.id);
+    const session = await getAuthSession();
+    const actor = resolveSupportActor(session);
+
+    if (!actor) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+
+    const ticket = await getTicketById(params.id, {
+      includeInternal: actor.isSuperAdmin,
+    });
 
     if (!ticket) {
       return NextResponse.json(
         { success: false, error: "Ticket not found" },
         { status: 404 }
+      );
+    }
+
+    if (!canViewTicket(actor, ticket)) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: you do not have access to this ticket" },
+        { status: 403 }
       );
     }
 
@@ -37,38 +63,103 @@ export async function PATCH(
   { params }: { params: { id: string } }
 ) {
   try {
-    const body = await req.json();
     const session = await getAuthSession();
+    const actor = resolveSupportActor(session);
 
-    // Check if CSAT submission
+    if (!actor) {
+      return NextResponse.json(
+        { success: false, error: "Authentication required" },
+        { status: 401 }
+      );
+    }
+
+    const ticket = await getTicketById(params.id);
+    if (!ticket) {
+      return NextResponse.json(
+        { success: false, error: "Ticket not found" },
+        { status: 404 }
+      );
+    }
+
+    const body = await req.json();
+
+    // CSAT submission (allowed for ticket owner / tenant admin)
     if (body.csatRating !== undefined) {
+      if (!canSubmitCsat(actor, ticket) && !actor.isSuperAdmin) {
+        return NextResponse.json(
+          { success: false, error: "Forbidden: cannot submit feedback for this ticket" },
+          { status: 403 }
+        );
+      }
+
+      const rating = Number(body.csatRating);
+      if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+        return NextResponse.json(
+          { success: false, error: "csatRating must be between 1 and 5" },
+          { status: 400 }
+        );
+      }
+
       const updated = await submitTicketCsat(
-        params.id,
-        body.csatRating,
-        body.csatFeedback
+        ticket.id,
+        rating,
+        typeof body.csatFeedback === "string" ? body.csatFeedback.trim() : undefined
       );
       return NextResponse.json({ success: true, ticket: updated });
     }
 
-    // Status or assignment update
-    if (body.status) {
-      const user = session?.user as any;
-      const assignedToId = body.assignedToId || user?.id;
-      const assignedToName = body.assignedToName || user?.name || "Support Staff";
-
-      const updated = await updateTicketStatus(
-        params.id,
-        body.status,
-        assignedToId,
-        assignedToName
+    // Administrative updates (status, priority, assignment) require SUPER_ADMIN
+    if (!actor.isSuperAdmin) {
+      return NextResponse.json(
+        { success: false, error: "Forbidden: support staff authorization required" },
+        { status: 403 }
       );
-      return NextResponse.json({ success: true, ticket: updated });
     }
 
-    return NextResponse.json(
-      { success: false, error: "No valid update operation provided" },
-      { status: 400 }
-    );
+    const hasUpdates =
+      body.status !== undefined ||
+      body.priority !== undefined ||
+      body.assignedToId !== undefined;
+
+    if (!hasUpdates) {
+      return NextResponse.json(
+        { success: false, error: "No valid update operation provided" },
+        { status: 400 }
+      );
+    }
+
+    if (body.status !== undefined && !VALID_TICKET_STATUSES.includes(body.status)) {
+      return NextResponse.json(
+        { success: false, error: `Invalid status: ${body.status}` },
+        { status: 400 }
+      );
+    }
+
+    if (body.priority !== undefined && !VALID_TICKET_PRIORITIES.includes(body.priority)) {
+      return NextResponse.json(
+        { success: false, error: `Invalid priority: ${body.priority}` },
+        { status: 400 }
+      );
+    }
+
+    const updated = await updateTicket(ticket.id, {
+      status: body.status,
+      priority: body.priority,
+      assignedToId:
+        body.assignedToId !== undefined
+          ? body.assignedToId
+          : body.status
+            ? ticket.assignedToId || actor.userId
+            : undefined,
+      assignedToName:
+        body.assignedToName !== undefined
+          ? body.assignedToName
+          : body.status
+            ? ticket.assignedToName || actor.name || "Support Staff"
+            : undefined,
+    });
+
+    return NextResponse.json({ success: true, ticket: updated });
   } catch (err: any) {
     console.error(`PATCH /api/support/tickets/${params.id} error:`, err);
     return NextResponse.json(

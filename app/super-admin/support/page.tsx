@@ -38,6 +38,10 @@ export default function SuperAdminSupportPage() {
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [priorityFilter, setPriorityFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [stats, setStats] = useState({ total: 0, open: 0, urgent: 0, resolved: 0 });
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Reply composer state
   const [replyText, setReplyText] = useState("");
@@ -46,34 +50,42 @@ export default function SuperAdminSupportPage() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const fetchTickets = async () => {
+  const fetchTickets = async (targetPage = page) => {
     setLoading(true);
+    setActionError(null);
     try {
       const params = new URLSearchParams();
       if (statusFilter !== "ALL") params.append("status", statusFilter);
       if (priorityFilter !== "ALL") params.append("priority", priorityFilter);
       if (searchQuery.trim()) params.append("search", searchQuery.trim());
+      params.append("page", String(targetPage));
 
       const res = await fetch(`/api/support/tickets?${params.toString()}`);
       const data = await res.json();
       if (data.success) {
         setTickets(data.tickets || []);
+        setTotalPages(data.totalPages || 1);
+        if (data.stats) setStats(data.stats);
         if (selectedTicket) {
           const fresh = data.tickets.find((t: Ticket) => t.id === selectedTicket.id);
           if (fresh) setSelectedTicket(fresh);
         } else if (data.tickets.length > 0) {
           setSelectedTicket(data.tickets[0]);
         }
+      } else {
+        setActionError(data.error || "Failed to load tickets");
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      setActionError(err?.message || "Failed to load tickets");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchTickets();
+    setPage(1);
+    fetchTickets(1);
   }, [statusFilter, priorityFilter]);
 
   const loadTicketDetail = async (ticketId: string) => {
@@ -94,6 +106,7 @@ export default function SuperAdminSupportPage() {
 
   const handleStatusChange = async (newStatus: string) => {
     if (!selectedTicket) return;
+    setActionError(null);
     try {
       const res = await fetch(`/api/support/tickets/${selectedTicket.id}`, {
         method: "PATCH",
@@ -103,15 +116,19 @@ export default function SuperAdminSupportPage() {
       const data = await res.json();
       if (data.success) {
         loadTicketDetail(selectedTicket.id);
-        fetchTickets();
+        fetchTickets(page);
+      } else {
+        setActionError(data.error || "Failed to update status");
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      setActionError(e?.message || "Failed to update status");
     }
   };
 
   const handlePriorityChange = async (newPriority: string) => {
     if (!selectedTicket) return;
+    setActionError(null);
     try {
       const res = await fetch(`/api/support/tickets/${selectedTicket.id}`, {
         method: "PATCH",
@@ -121,10 +138,13 @@ export default function SuperAdminSupportPage() {
       const data = await res.json();
       if (data.success) {
         loadTicketDetail(selectedTicket.id);
-        fetchTickets();
+        fetchTickets(page);
+      } else {
+        setActionError(data.error || "Failed to update priority");
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error(e);
+      setActionError(e?.message || "Failed to update priority");
     }
   };
 
@@ -133,13 +153,12 @@ export default function SuperAdminSupportPage() {
     if (!replyText.trim() || !selectedTicket || isSending) return;
 
     setIsSending(true);
+    setActionError(null);
     try {
       const res = await fetch(`/api/support/tickets/${selectedTicket.id}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          senderName: "Support Engineer",
-          senderRole: "AGENT",
           isInternal: isInternalNote,
           message: replyText.trim(),
         }),
@@ -150,20 +169,22 @@ export default function SuperAdminSupportPage() {
         setReplyText("");
         setIsInternalNote(false);
         loadTicketDetail(selectedTicket.id);
-        fetchTickets();
+        fetchTickets(page);
+      } else {
+        setActionError(data.error || "Failed to send reply");
       }
     } catch (err: any) {
-      alert("Failed to send reply: " + err.message);
+      setActionError("Failed to send reply: " + err.message);
     } finally {
       setIsSending(false);
     }
   };
 
-  // KPIs
-  const totalCount = tickets.length;
-  const urgentCount = tickets.filter((t) => t.priority === "URGENT").length;
-  const openCount = tickets.filter((t) => t.status === "NEW" || t.status === "OPEN").length;
-  const resolvedCount = tickets.filter((t) => t.status === "RESOLVED").length;
+  // Server-aggregated KPIs (with fallback to current list if stats not loaded yet)
+  const totalCount = stats.total || tickets.length;
+  const urgentCount = stats.urgent;
+  const openCount = stats.open;
+  const resolvedCount = stats.resolved;
 
   const getPriorityBadge = (p: string) => {
     switch (p) {
@@ -213,13 +234,22 @@ export default function SuperAdminSupportPage() {
         </div>
 
         <button
-          onClick={fetchTickets}
+          onClick={() => fetchTickets(page)}
           className="px-4 py-2 bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-2 hover:bg-orange-600 transition-colors w-fit"
         >
           <ArrowPathIcon className="w-3.5 h-3.5" />
           Refresh Queue
         </button>
       </div>
+
+      {actionError && (
+        <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center justify-between">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError(null)} className="underline ml-4">
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -261,7 +291,7 @@ export default function SuperAdminSupportPage() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && fetchTickets()}
+                onKeyDown={(e) => e.key === "Enter" && fetchTickets(1)}
                 placeholder="Search ticket #, subject, customer..."
                 className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-slate-800 rounded-xl text-xs outline-none text-slate-900 dark:text-white focus:ring-1 focus:ring-orange-500"
               />
@@ -330,6 +360,37 @@ export default function SuperAdminSupportPage() {
               ))
             )}
           </div>
+
+          {/* Pagination Footer */}
+          {totalPages > 1 && (
+            <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+              <button
+                disabled={page <= 1}
+                onClick={() => {
+                  const prev = Math.max(1, page - 1);
+                  setPage(prev);
+                  fetchTickets(prev);
+                }}
+                className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold disabled:opacity-40"
+              >
+                Prev
+              </button>
+              <span className="text-slate-500 font-medium">
+                Page {page} of {totalPages}
+              </span>
+              <button
+                disabled={page >= totalPages}
+                onClick={() => {
+                  const next = Math.min(totalPages, page + 1);
+                  setPage(next);
+                  fetchTickets(next);
+                }}
+                className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Right Detail Pane (7 cols) */}
