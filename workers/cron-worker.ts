@@ -8,6 +8,7 @@
  * Tasks:
  * - Scheduled blog publication & expiration archival (every 5 minutes)
  * - Service booking 24h pre-appointment WhatsApp reminders (every 30 minutes)
+ * - Weekly learning-impact digest notifications for principals, teachers & instructors (checked every 6 hours, idempotent per ISO week)
  *
  * Uses distributed Redis locks (`acquireLock` / `releaseLock`) so multi-server
  * deployments never execute duplicate runs, and sleeps between ticks to keep
@@ -17,11 +18,13 @@
 import "./resolve-alias";
 import { executeScheduledPublications } from "../lib/blog/lifecycle";
 import { scanAndSendUpcomingBookingReminders } from "../lib/services/bookingReminderNotifier";
+import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weeklyDigestDeliveryService";
 import { acquireLock, releaseLock } from "../lib/lock/distributed-lock";
 
 const TICK_INTERVAL_MS = 60_000; // 1 minute lightweight wake-up check
 const BLOG_PUBLISH_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
 const BOOKING_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
+const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
 
 const BOOKING_REMINDER_HOURS_AHEAD = Math.max(
   1,
@@ -31,6 +34,7 @@ const BOOKING_REMINDER_HOURS_AHEAD = Math.max(
 let isRunning = true;
 let lastBlogPublishAt = 0;
 let lastBookingReminderAt = 0;
+let lastWeeklyDigestAt = 0;
 
 async function runWithLock(
   lockKey: string,
@@ -48,7 +52,7 @@ async function runWithLock(
   } catch (err: any) {
     console.error(`[CronWorker] ${label} failed:`, err?.message || err);
   } finally {
-    await releaseLock(lock).catch(() => {});
+    await releaseLock(lock).catch(() => { });
   }
 }
 
@@ -85,12 +89,31 @@ async function runTick(): Promise<void> {
       }
     );
   }
+
+  if (!isRunning) return;
+
+  if (now - lastWeeklyDigestAt >= WEEKLY_DIGEST_INTERVAL_MS) {
+    lastWeeklyDigestAt = now;
+    await runWithLock(
+      "cron:weekly_learning_impact_digest",
+      1800,
+      "WeeklyLearningDigest",
+      async () => {
+        const res = await deliverWeeklyLearningImpactDigests();
+        if (res.notificationsCreated > 0 || res.companiesProcessed > 0) {
+          console.log(
+            `[CronWorker] WeeklyLearningDigest (${res.weekKey}): companies=${res.companiesProcessed}, created=${res.notificationsCreated}, skipped=${res.skippedDuplicates}`
+          );
+        }
+      }
+    );
+  }
 }
 
 async function startWorker(): Promise<void> {
   console.log("🚀 Starting SalesmanPro Lightweight Cron Worker...");
   console.log(
-    `   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead)`
+      `   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | WeeklyLearningDigest=6h (ISO-week idempotent)`
   );
 
   await runTick();
