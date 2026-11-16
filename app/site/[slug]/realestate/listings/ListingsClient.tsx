@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeftIcon, ArrowRightIcon, HeartIcon, MapPinIcon, Square2StackIcon, StarIcon } from "@heroicons/react/24/outline";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { ArrowLeftIcon, ArrowRightIcon, MapIcon, Squares2X2Icon, ScaleIcon, XMarkIcon } from "@heroicons/react/24/outline";
 import { MarketListingForm } from "@/types/typings";
 import Link from "next/link";
 import Image from "next/image";
 import PropertyCard from "@/components/site/layouts/RealEstateLayout/body/components/PropertyCard";
+import PropertyMapView from "@/components/site/PropertyMapView";
 
 const customLoader = ({ src }: { src: string }) => {
   return src;
@@ -56,7 +57,21 @@ export default function ListingsClient({
   companyId,
 }: ListingsClientProps) {
   const router = useRouter();
+  const routeParams = useParams();
+  const slug = String(routeParams?.slug || "");
   const searchParams = useSearchParams();
+  const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
+  const [compareItems, setCompareItems] = useState<any[]>([]);
+  const [showCompareModal, setShowCompareModal] = useState(false);
+
+  const toggleCompare = (item: any) => {
+    setCompareItems((prev) => {
+      const exists = prev.some((p) => p.id === item.id);
+      if (exists) return prev.filter((p) => p.id !== item.id);
+      if (prev.length >= 3) return prev;
+      return [...prev, item];
+    });
+  };
 
   const totalPages = Math.ceil(totalCount / pageSize);
 
@@ -89,7 +104,7 @@ export default function ListingsClient({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 md:py-16">
       {/* Header section: Stacks on mobile, row on larger screens */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 md:mb-8 gap-2 sm:gap-0">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 md:mb-8 gap-3 sm:gap-0">
         <div>
           <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
             Latest Properties
@@ -98,18 +113,155 @@ export default function ListingsClient({
             Showing {initialListings.length} of {totalCount} properties
           </p>
         </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode("grid")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+              viewMode === "grid"
+                ? "bg-indigo-600 text-white border-indigo-600"
+                : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700"
+            }`}
+          >
+            <Squares2X2Icon className="w-4 h-4" /> Grid
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("map")}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+              viewMode === "map"
+                ? "bg-indigo-600 text-white border-indigo-600"
+                : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700"
+            }`}
+          >
+            <MapIcon className="w-4 h-4" /> Map View
+          </button>
+        </div>
       </div>
 
-      {/* Grid: 1 col on mobile, 2 cols on tablets, 3 cols on desktop */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 mb-12 md:mb-16">
-        {initialListings.map((listing: any, index: number) => (
-          <PropertyCard
-            key={`${listing.id}-${index}`}
-            item={listing}
-            companyId={companyId}
-          />
-        ))}
-      </div>
+      {viewMode === "map" ? (
+        <div className="mb-12">
+          <PropertyMapView listings={initialListings} basePath="realestate" slug={slug} />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 mb-12 md:mb-16">
+          {initialListings.map((listing: any, index: number) => {
+            const isSelected = compareItems.some((c) => c.id === listing.id);
+            return (
+              <div key={`${listing.id}-${index}`} className="relative flex flex-col">
+                <PropertyCard item={listing} companyId={companyId} />
+                <button
+                  type="button"
+                  onClick={() => toggleCompare(listing)}
+                  className={`mt-2 self-end inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold border transition ${
+                    isSelected
+                      ? "bg-indigo-600 text-white border-indigo-600"
+                      : "bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 border-gray-200 dark:border-gray-700 hover:border-indigo-400"
+                  }`}
+                >
+                  <ScaleIcon className="w-3.5 h-3.5" />
+                  {isSelected ? "Added to Compare" : "Compare"}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {compareItems.length > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 bg-slate-900 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-4 border border-slate-700">
+          <span className="text-xs font-bold">
+            {compareItems.length} {compareItems.length === 1 ? "property" : "properties"} selected (max 3)
+          </span>
+          <button
+            type="button"
+            disabled={compareItems.length < 2}
+            onClick={() => setShowCompareModal(true)}
+            className="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-xs font-bold"
+          >
+            Compare Side-by-Side
+          </button>
+          <button
+            type="button"
+            onClick={() => setCompareItems([])}
+            className="text-xs text-slate-400 hover:text-white"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      {showCompareModal && compareItems.length >= 2 && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-4xl w-full p-6 max-h-[85vh] overflow-y-auto space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <ScaleIcon className="w-5 h-5 text-indigo-600" /> Side-by-Side Property Comparison
+              </h3>
+              <button type="button" onClick={() => setShowCompareModal(false)} className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b dark:border-slate-800">
+                    <th className="p-3 text-xs uppercase text-slate-500">Attribute</th>
+                    {compareItems.map((item) => (
+                      <th key={item.id} className="p-3 font-bold text-slate-900 dark:text-white">
+                        {item.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y dark:divide-slate-800 text-xs">
+                  <tr>
+                    <td className="p-3 font-bold text-slate-500">Price</td>
+                    {compareItems.map((item) => (
+                      <td key={item.id} className="p-3 font-black text-indigo-600">
+                        {item.currency || "KES"} {Number(item.finalPrice ?? item.sellingPrice ?? 0).toLocaleString()}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3 font-bold text-slate-500">Transaction</td>
+                    {compareItems.map((item) => (
+                      <td key={item.id} className="p-3">{item.listingTransactionType || "SALE"}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3 font-bold text-slate-500">Location</td>
+                    {compareItems.map((item) => (
+                      <td key={item.id} className="p-3">{item.locationName || stringifyLocation(item.location) || "N/A"}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3 font-bold text-slate-500">Area / Size</td>
+                    {compareItems.map((item) => (
+                      <td key={item.id} className="p-3">{item.area || "N/A"}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3 font-bold text-slate-500">Bathrooms</td>
+                    {compareItems.map((item) => (
+                      <td key={item.id} className="p-3">{item.bathrooms || "N/A"}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3 font-bold text-slate-500">Amenities</td>
+                    {compareItems.map((item) => (
+                      <td key={item.id} className="p-3">
+                        {Array.isArray(item.amenities) && item.amenities.length > 0 ? item.amenities.slice(0, 4).join(", ") : "N/A"}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Pagination */}
       {totalPages > 1 && (

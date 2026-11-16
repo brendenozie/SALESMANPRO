@@ -1,6 +1,7 @@
 import assert from "assert";
 import { normalizeCategory } from "@/lib/features/featureRegistry";
 import { isValidObjectId, buildTenantWhere } from "@/lib/auth/tenantScope";
+import { AgentTaskRegistry } from "@/lib/ai/routing/agentTaskRegistry";
 
 function run() {
   console.log("==================================================================");
@@ -34,6 +35,14 @@ function run() {
   assert.strictEqual(validateSettlement(10000, 20000), false);
   assert.strictEqual(validateSettlement(-100, 20000), false);
   console.log("[PASS] Deposit settlement invariant prevents over-deduction/over-refund");
+
+  // 4. Real Estate AI Advisor Registration (P3)
+  const reAgent = AgentTaskRegistry.getAgent("REAL_ESTATE_ADVISOR");
+  assert.ok(reAgent, "REAL_ESTATE_ADVISOR must be registered in PLATFORM_AGENTS");
+  assert.strictEqual(reAgent?.domain, "REAL_ESTATE");
+  const matched = AgentTaskRegistry.findAgentForAction("REAL_ESTATE_LISTING");
+  assert.strictEqual(matched?.agentKey, "REAL_ESTATE_ADVISOR");
+  console.log("[PASS] Real Estate AI Advisor registered and routed in AgentTaskRegistry");
 
   console.log("==================================================================");
   console.log("ALL REAL ESTATE & PMS HARDENING CHECKS PASSED!");

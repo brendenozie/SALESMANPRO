@@ -540,6 +540,32 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
               </div>
             </section>
 
+            {/* 360° Virtual Tour Section */}
+            {(data.virtualTourUrl || data.tourUrl || data.vrUrl) && (
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">360° Virtual Tour</h2>
+                  <a
+                    href={data.virtualTourUrl || data.tourUrl || data.vrUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-bold text-indigo-600 hover:underline"
+                  >
+                    Open Fullscreen
+                  </a>
+                </div>
+                <div className="w-full aspect-video rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900">
+                  <iframe
+                    src={data.virtualTourUrl || data.tourUrl || data.vrUrl}
+                    title={`${data.name} 360 Virtual Tour`}
+                    className="w-full h-full"
+                    allow="fullscreen; xr-spatial-tracking; gyroscope; accelerometer"
+                    loading="lazy"
+                  />
+                </div>
+              </section>
+            )}
+
             {/* Host Card */}
             <div className="bg-slate-900 dark:bg-slate-800 rounded-3xl md:rounded-[2.5rem] p-6 md:p-12 text-white relative overflow-hidden shadow-xl dark:shadow-none border border-transparent dark:border-slate-700">
               <div className="relative z-10 flex flex-col md:flex-row items-center gap-6 md:gap-8">

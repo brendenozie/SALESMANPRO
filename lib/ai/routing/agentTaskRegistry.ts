@@ -13,7 +13,7 @@ export interface RegisteredAgentDefinition {
   agentKey: string;
   name: string;
   description: string;
-  domain: "COMMERCE" | "WHATSAPP" | "MARKETING" | "SCHOOL" | "DOCUMENTS" | "WORKFORCE" | "MEDIA";
+  domain: "COMMERCE" | "WHATSAPP" | "MARKETING" | "SCHOOL" | "DOCUMENTS" | "WORKFORCE" | "MEDIA" | "REAL_ESTATE";
   primaryCapability: AICapability;
   supportedStages: AIAgentExecutionStage[];
   deterministicSuitable: boolean;
@@ -231,6 +231,28 @@ export const PLATFORM_AGENTS: Record<string, RegisteredAgentDefinition> = {
       CONTENT_GENERATION: { preferredMode: "BALANCED", deterministicEligible: false },
     },
   },
+
+  // 11. Real Estate & Property Management AI Advisor
+  REAL_ESTATE_ADVISOR: {
+    agentKey: "REAL_ESTATE_ADVISOR",
+    name: "Real Estate & Property Management Advisor",
+    description: "Property discovery, listing copy, viewing qualification, lease/rent analysis, and maintenance triage.",
+    domain: "REAL_ESTATE",
+    primaryCapability: "TEXT",
+    supportedStages: ["INTENT_CLASSIFICATION", "TOOL_SELECTION", "CONTENT_GENERATION", "VALIDATION_FORMAT"],
+    deterministicSuitable: false,
+    consequentialAction: false,
+    defaultMode: "BALANCED",
+    defaultPrimaryModel: "gemini-2.0-flash",
+    defaultFallbackModel: "llama-3.3-70b-versatile",
+    maxAcceptableLatencyMs: 3500,
+    stageConfigs: {
+      INTENT_CLASSIFICATION: { preferredMode: "COST_FIRST", deterministicEligible: false },
+      TOOL_SELECTION: { preferredMode: "BALANCED", deterministicEligible: false },
+      CONTENT_GENERATION: { preferredMode: "BALANCED", deterministicEligible: false },
+      VALIDATION_FORMAT: { preferredMode: "COST_FIRST", deterministicEligible: false },
+    },
+  },
 };
 
 export class AgentTaskRegistry {
@@ -268,6 +290,15 @@ export class AgentTaskRegistry {
     if (term.includes("DOCUMENT") || term.includes("INVOICE")) return PLATFORM_AGENTS.DOCUMENT_SYNTHESIZER;
     if (term.includes("SCHOOL") || term.includes("LESSON")) return PLATFORM_AGENTS.SCHOOL_LESSON_PLAN;
     if (term.includes("MASCOT")) return PLATFORM_AGENTS.MASCOT_TASK_PLANNER;
+    if (
+      term.includes("REAL_ESTATE") ||
+      term.includes("PROPERTY") ||
+      term.includes("LEASE") ||
+      term.includes("SHOWING") ||
+      term.includes("PMS")
+    ) {
+      return PLATFORM_AGENTS.REAL_ESTATE_ADVISOR;
+    }
     return undefined;
   }
 }
