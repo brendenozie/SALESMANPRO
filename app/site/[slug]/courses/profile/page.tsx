@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, ChangeEvent } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
 import Section from '@/components/site/Section/Section';
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
@@ -55,20 +56,30 @@ export default function ProfilePage() {
     <div className="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 min-h-screen">
       <Section title=''>
         {/* Tabs */}
-        <div className="flex space-x-4 mb-6">
-          {['profile', 'orders'].map(tab => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab as any)}
-              className={`px-4 py-2 rounded-md font-medium ${
-                activeTab === tab
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'
-              }`}
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div className="flex space-x-4">
+            {['profile', 'orders'].map(tab => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab as any)}
+                className={`px-4 py-2 rounded-md font-medium ${
+                  activeTab === tab
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'
+                }`}
+              >
+                {tab === 'profile' ? 'My Profile' : 'Order History'}
+              </button>
+            ))}
+          </div>
+          {(store as any)?.slug && (
+            <Link
+              href={`/admin/${(store as any).slug}`}
+              className="px-4 py-2 rounded-md font-semibold bg-indigo-600 hover:bg-indigo-700 text-white text-sm transition"
             >
-              {tab === 'profile' ? 'My Profile' : 'Order History'}
-            </button>
-          ))}
+              Open My Learning Hub &amp; Courses →
+            </Link>
+          )}
         </div>
 
         {activeTab === 'profile' && (

@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useParams } from "next/navigation";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { HiArrowLeft, HiSparkles } from "react-icons/hi2";
 import StickerAlbumModal from "@/components/school/StickerAlbumModal";
 import EarlyLearningPassportModal from "@/components/school/EarlyLearningPassportModal";
+import { syncEarnedStarsFromBackend } from "@/lib/school/rewardStore";
 
 interface PlaygroupDashboardProps {
   adminSlug?: string;
@@ -31,7 +32,13 @@ export default function PlaygroupDashboard({
     (Array.isArray(params?.slug) ? params.slug[0] : (params?.slug as string)) ||
     "educational-online-courses";
 
-  const rootPlayPath = basePath || (isStudentPortal ? `/school/${effectiveSlug}/student/play` : `/admin/${effectiveSlug}/play`);
+  const rootPlayPath = basePath || `/admin/${effectiveSlug}/play`;
+
+  useEffect(() => {
+    if (effectiveSlug) {
+      syncEarnedStarsFromBackend(effectiveSlug).catch(() => {});
+    }
+  }, [effectiveSlug]);
 
   // Play a safe audio chime using Web Audio API or fallback audio file
   const playChime = (type: "story" | "song" | "game" | "draw" | "friend") => {

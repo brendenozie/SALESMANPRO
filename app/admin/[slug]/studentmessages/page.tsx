@@ -3,7 +3,8 @@ import Link from "next/link";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
-import { ChatBubbleBottomCenterTextIcon, MegaphoneIcon } from "@heroicons/react/24/outline";
+import { ChatBubbleBottomCenterTextIcon, MegaphoneIcon, ArrowLeftIcon } from "@heroicons/react/24/outline";
+import CollaborationPanel from "@/components/learning/CollaborationPanel";
 
 export default async function StudentMessagesPage({
   params,
@@ -67,6 +68,13 @@ export default async function StudentMessagesPage({
     <div className="p-6 md:p-8 max-w-4xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
+          <Link
+            href={`/admin/${slug}`}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline mb-2"
+          >
+            <ArrowLeftIcon className="w-3.5 h-3.5" />
+            Back to Learning Home
+          </Link>
           <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
             <ChatBubbleBottomCenterTextIcon className="w-7 h-7 text-indigo-600" />
             School Messages &amp; Announcements
@@ -74,10 +82,10 @@ export default async function StudentMessagesPage({
           <p className="text-sm text-slate-500">{company.name}</p>
         </div>
         <Link
-          href={`/admin/${slug}/student-portal`}
+          href={`/admin/${slug}?tab=coach`}
           className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition"
         >
-          Open AI Learning Portal →
+          Open AI Study Coach →
         </Link>
       </div>
 
@@ -107,6 +115,8 @@ export default async function StudentMessagesPage({
           ))}
         </div>
       )}
+
+      <CollaborationPanel companyId={company.id} contextType="SCHOOL" />
     </div>
   );
 }
