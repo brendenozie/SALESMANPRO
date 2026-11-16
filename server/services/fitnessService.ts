@@ -708,3 +708,63 @@ export async function performGymCheckIn(companyId: string, data: {
       recentActivities,
     };
   }
+
+
+export async function dispatchExpiringMembershipReminders(companyId: string, daysAhead = 7) {
+  const now = new Date();
+  const windowEnd = new Date(now);
+  windowEnd.setDate(windowEnd.getDate() + daysAhead);
+
+  const expiring = await prisma.fitnessMembership.findMany({
+    where: {
+      companyId,
+      status: FitnessMembershipStatus.ACTIVE,
+      endDate: { gte: now, lte: windowEnd },
+    },
+    include: {
+      plan: { select: { name: true } },
+      consumer: {
+        select: {
+          id: true,
+          userId: true,
+          user: { select: { name: true, email: true } },
+        },
+      },
+    },
+  });
+
+  let sentCount = 0;
+  for (const m of expiring) {
+    const userId = m.consumer?.userId;
+    if (!userId) continue;
+
+    const title = "Membership Expiring Soon";
+    const recentExists = await prisma.notification.findFirst({
+      where: {
+        userId,
+        companyId,
+        title,
+        createdAt: { gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000) },
+      } as any,
+      select: { id: true },
+    });
+
+    if (!recentExists) {
+      await prisma.notification
+        .create({
+          data: {
+            userId,
+            companyId,
+            title,
+            message: `Your ${m.plan?.name || "gym"} membership expires on ${new Date(m.endDate).toLocaleDateString()}. Renew now to keep uninterrupted access.`,
+            type: "MEMBERSHIP_EXPIRY",
+            isRead: false,
+          } as any,
+        })
+        .catch(() => {});
+      sentCount += 1;
+    }
+  }
+
+  return { checked: expiring.length, sentCount };
+}

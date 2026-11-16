@@ -3,6 +3,7 @@
 "use client";
 
 import React, {
+  useEffect,
   useMemo,
   useState,
 } from "react";
@@ -39,6 +40,27 @@ export default function FitnessWellnessView({
 }: any) {
   const [openModule, setOpenModule] = useState<string | null>(null);
   const [checkedOut, setCheckedOut] = useState(false);
+  const [hasEntitlement, setHasEntitlement] = useState(false);
+
+  useEffect(() => {
+    if (!program?.companyId || !program?.id) return;
+    fetch("/api/fitness/entitlements/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        companyId: program.companyId,
+        targetType: "COURSE",
+        targetId: program.id,
+      }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (json?.success && json?.data?.hasAccess) {
+          setHasEntitlement(true);
+        }
+      })
+      .catch(() => { });
+  }, [program?.companyId, program?.id]);
 
   if (checkedOut) {
     return (
@@ -287,11 +309,10 @@ export default function FitnessWellnessView({
                   </div>
 
                   <ChevronDownIcon
-                    className={`w-6 h-6 transition-transform ${
-                      openModule === module.id
+                    className={`w-6 h-6 transition-transform ${openModule === module.id
                         ? "rotate-180"
                         : ""
-                    }`}
+                      }`}
                   />
                 </button>
 
@@ -329,16 +350,29 @@ export default function FitnessWellnessView({
 
                           {lesson.materials?.length > 0 && (
                             <div className="mt-6 flex flex-wrap gap-3">
-                              {lesson.materials.map((material: any) => (
-                                <div
-                                  key={material.id}
-                                  title="Enroll to access this material"
-                                  className="inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-xs font-black uppercase tracking-widest text-zinc-500 cursor-not-allowed select-none"
-                                >
-                                  <LockClosedIcon className="w-4 h-4 text-zinc-400" />
-                                  {material.title} (Locked)
-                                </div>
-                              ))}
+                              {lesson.materials.map((material: any) =>
+                                hasEntitlement && material.fileUrl ? (
+                                  <a
+                                    key={material.id}
+                                    href={material.fileUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-black uppercase tracking-widest hover:bg-emerald-500/20 transition"
+                                  >
+                                    <ArrowDownTrayIcon className="w-4 h-4" />
+                                    {material.title}
+                                  </a>
+                                ) : (
+                                  <div
+                                    key={material.id}
+                                    title="Enroll or join a membership to access this material"
+                                    className="inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-xs font-black uppercase tracking-widest text-zinc-500 cursor-not-allowed select-none"
+                                  >
+                                    <LockClosedIcon className="w-4 h-4 text-zinc-400" />
+                                    {material.title} (Locked)
+                                  </div>
+                                )
+                              )}
                             </div>
                           )}
                         </div>

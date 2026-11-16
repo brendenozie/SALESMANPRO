@@ -209,6 +209,45 @@ export default async function PosPage({ params, searchParams }: PageProps) {
         categorySlug: name.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
       })) as any;
     }
+
+    // Include active Gym Membership Plans in POS catalog for fitness businesses
+    const membershipPlans = await prisma.membershipPlan.findMany({
+      where: { companyId, isActive: true },
+      orderBy: { price: "asc" },
+    });
+    if (membershipPlans.length > 0) {
+      const planItems = membershipPlans.map((plan) => ({
+        id: plan.id,
+        name: `Membership: ${plan.name} (${plan.durationDays}d)`,
+        sellingPrice: plan.price,
+        finalPrice: plan.price,
+        quantity: 9999,
+        isAvailable: true,
+        images: [],
+        category: "Gym Memberships",
+        description: plan.description || `${plan.interval} membership plan`,
+        barcode: `PLAN-${plan.id.slice(-6).toUpperCase()}`,
+        sku: `MEMBERSHIP_PLAN:${plan.id}`,
+        categoryId: "fitness-memberships",
+      })) as any[];
+      initialProducts = [...planItems, ...initialProducts];
+      initialCategories = [
+        {
+          id: "fitness-memberships",
+          companyId,
+          categoryId: "fitness-memberships",
+          displayName: "Gym Memberships",
+          icon: "🏋️",
+          sortOrder: -1,
+          visible: true,
+          subcategories: [],
+          allBrands: true,
+          categoryName: "Gym Memberships",
+          categorySlug: "gym-memberships",
+        } as any,
+        ...initialCategories,
+      ];
+    }
   } catch (error) {
     console.error("[SERVICE_POS_PRODUCTS_FETCH_ERROR]", error);
   }

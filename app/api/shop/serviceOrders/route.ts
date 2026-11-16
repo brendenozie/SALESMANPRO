@@ -295,6 +295,53 @@ export const POST = withApiHandler(
         });
       }
 
+      // Activate FitnessMembership if any POS/Service item is a MembershipPlan and payment is verified
+      if (data.companyId && resolvedConsumerId && !result.alreadyExists) {
+        try {
+          const refreshedOrder = await prisma.customerOrder.findUnique({
+            where: { id: result.order.id },
+            select: { paymentStatus: true, status: true },
+          });
+          const isPaid =
+            refreshedOrder?.paymentStatus === "COMPLETED" ||
+            refreshedOrder?.status === "PAID" ||
+            payment?.status === "COMPLETED";
+
+          if (isPaid) {
+            const candidateIds = (data.items || [])
+              .map((it: any) => {
+                if (typeof it?.sku === "string" && it.sku.startsWith("MEMBERSHIP_PLAN:")) {
+                  return it.sku.replace("MEMBERSHIP_PLAN:", "");
+                }
+                return it?.marketplaceListingId || null;
+              })
+              .filter((id: any) => typeof id === "string" && /^[0-9a-fA-F]{24}$/.test(id));
+
+            if (candidateIds.length > 0) {
+              const matchedPlans = await prisma.membershipPlan.findMany({
+                where: { companyId: data.companyId, id: { in: candidateIds } },
+                select: { id: true },
+              });
+              if (matchedPlans.length > 0) {
+                const { createConsumerMembership } = await import("@/server/services/fitnessService");
+                for (const p of matchedPlans) {
+                  await createConsumerMembership(data.companyId, {
+                    consumerId: resolvedConsumerId,
+                    planId: p.id,
+                    orderId: result.order.id,
+                    notes: `Activated via ${isPos ? "Fitness POS" : "Service Order"}`,
+                  }).catch((mErr: any) => {
+                    console.warn("[POS_MEMBERSHIP_ACTIVATION_WARN]", mErr?.message);
+                  });
+                }
+              }
+            }
+          }
+        } catch (membershipErr) {
+          console.warn("[POS_MEMBERSHIP_CHECK_WARN]", membershipErr);
+        }
+      }
+
       // Bridge into authoritative ServiceBooking / ServiceJobCard so Storefront, Ghuba & POS share one source of truth
       let serviceBooking = null;
       let serviceJobCard = null;

@@ -6970,6 +6970,11 @@ export const getCategoryMenus = (
             minTier: "Ghuba Starter",
           }, // Manage trainer profiles, availability
           {
+            label: "Trainer Portal",
+            href: `/admin/${adminSlug}/fitness-trainer-portal`,
+            icon: BriefcaseIcon,
+          },
+          {
             label: "Gallery",
             href: `/admin/${adminSlug}/gallery`,
             icon: PhotoIcon,

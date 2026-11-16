@@ -26,6 +26,7 @@ function run() {
     "app/api/admin/fitness-bookings/[bookingId]/route.ts",
     "app/api/admin/dashboard/fitness/[slug]/route.ts",
     "app/api/admin/fitness-workouts/route.ts",
+    "app/api/admin/fitness-memberships/reminders/route.ts",
   ];
 
   for (const apiPath of tenantSecuredApis) {
@@ -63,6 +64,8 @@ function run() {
     "app/admin/[slug]/fitness-check-in/page.tsx",
     "app/admin/[slug]/fitness-workouts/page.tsx",
     "app/admin/[slug]/fitness-equipment/page.tsx",
+    "app/admin/[slug]/fitness-trainer-portal/page.tsx",
+    "app/site/[slug]/fitness/trainers/page.tsx",
   ];
   for (const pagePath of requiredPages) {
     assert(fs.existsSync(path.join(ROOT, pagePath)), `Missing admin page: ${pagePath}`);
@@ -77,9 +80,20 @@ function run() {
     "verifyEntitlement",
     "getFitnessReportData",
     "getFitnessDashboardMetrics",
+    "dispatchExpiringMembershipReminders",
   ]) {
     assert(serviceSrc.includes(`export async function ${fn}`), `fitnessService missing ${fn}`);
   }
+
+  // 6. POS Membership integration & entitlement gating
+  const servicePosSrc = read("app/admin/[slug]/service-pos/page.tsx");
+  assert(servicePosSrc.includes("MEMBERSHIP_PLAN:"), "service-pos must expose MembershipPlans in catalog");
+
+  const serviceOrdersSrc = read("app/api/shop/serviceOrders/route.ts");
+  assert(serviceOrdersSrc.includes("createConsumerMembership"), "serviceOrders must activate FitnessMembership on paid plan");
+
+  const listingViewSrc = read("app/site/[slug]/fitness/listings/[id]/FitnessWellnessView.tsx");
+  assert(listingViewSrc.includes("/api/fitness/entitlements/verify"), "FitnessWellnessView must verify entitlements");
 
   console.log("✅ All SalesmanPro Gym & Fitness verification checks passed!");
 }
