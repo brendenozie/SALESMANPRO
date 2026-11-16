@@ -238,8 +238,8 @@ export default function BlogDashboardClient({
               </h3>
               <EngagementChart
                 labels={charts?.engagementMetrics?.labels || []}
-                likes={charts?.engagementMetrics?.likes || 0}
-                comments={charts?.engagementMetrics?.comments || 0}
+                likes={charts?.engagementMetrics?.likes || []}
+                comments={charts?.engagementMetrics?.comments || []}
               />
             </div>
           </div>

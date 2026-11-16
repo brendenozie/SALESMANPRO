@@ -168,24 +168,38 @@ export async function getServiceProviderDashboardData(companyId: string) {
 // 2. BLOG & CONTENT DATA
 // -------------------------------------------------------------
 export async function getBlogDashboardData(companyId: string) {
-  const monthStart = getMonthStart();
   const last7Days = getLast7DaysRange();
+  const thirtyDaysAgo = new Date();
+  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+  const startDateStr = thirtyDaysAgo.toISOString().slice(0, 10);
 
   const [
     totalPosts,
     publishedPosts,
     draftPosts,
-    categoriesCount,
+    scheduledPosts,
+    subscribers,
+    blogCategoriesRaw,
+    dailyMetrics,
     recentPostsRaw,
     last7DaysArticles,
     openTasks,
   ] = await Promise.all([
-    prisma.blog.count({ where: { companyId } }).catch(() => 0),
-    prisma.blog.count({ where: { companyId, published: true } }).catch(() => 0),
-    prisma.blog.count({ where: { companyId, published: false } }).catch(() => 0),
-    prisma.category.count({ where: { companyId } }).catch(() => 0),
+    prisma.blog.count({ where: { companyId, isDeleted: false } }).catch(() => 0),
+    prisma.blog.count({ where: { companyId, isDeleted: false, published: true } }).catch(() => 0),
+    prisma.blog.count({ where: { companyId, isDeleted: false, published: false } }).catch(() => 0),
+    prisma.blog.count({ where: { companyId, isDeleted: false, status: "SCHEDULED" } }).catch(() => 0),
+    prisma.newsletterSubscriber.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
     prisma.blog.findMany({
-      where: { companyId },
+      where: { companyId, isDeleted: false },
+      select: { category: true, categories: true },
+    }).catch(() => []),
+    prisma.blogDailyMetric.findMany({
+      where: { companyId, date: { gte: startDateStr } },
+      orderBy: { date: "asc" },
+    }).catch(() => []),
+    prisma.blog.findMany({
+      where: { companyId, isDeleted: false },
       take: 6,
       orderBy: { createdAt: "desc" },
       select: {
@@ -199,7 +213,7 @@ export async function getBlogDashboardData(companyId: string) {
     Promise.all(
       last7Days.map(async (day) => {
         const count = await prisma.blog.count({
-          where: { companyId, createdAt: { gte: day.start, lte: day.end } },
+          where: { companyId, isDeleted: false, createdAt: { gte: day.start, lte: day.end } },
         }).catch(() => 0);
         return { name: day.label, value: count };
       })
@@ -212,21 +226,52 @@ export async function getBlogDashboardData(companyId: string) {
     }).catch(() => []),
   ]);
 
+  const categorySet = new Set<string>();
+  for (const row of blogCategoriesRaw as Array<{ category?: string | null; categories?: string[] }>) {
+    if (row.category) categorySet.add(row.category.trim());
+    if (Array.isArray(row.categories)) {
+      for (const c of row.categories) {
+        if (c) categorySet.add(c.trim());
+      }
+    }
+  }
+  const totalCategories = categorySet.size;
+
+  const byDate = new Map<string, { views: number; likes: number; shares: number }>();
+  let monthlyViews = 0;
+  for (const m of dailyMetrics as Array<{ date: string; views: number; likes: number; shares: number }>) {
+    monthlyViews += m.views || 0;
+    const cur = byDate.get(m.date) || { views: 0, likes: 0, shares: 0 };
+    cur.views += m.views || 0;
+    cur.likes += m.likes || 0;
+    cur.shares += m.shares || 0;
+    byDate.set(m.date, cur);
+  }
+
+  const labels = Array.from(byDate.keys());
+  const values = labels.map((d) => byDate.get(d)!.views);
+  const likes = labels.map((d) => byDate.get(d)!.likes);
+  const comments = labels.map((d) => byDate.get(d)!.shares);
+
   return {
     metrics: {
       totalPosts,
       publishedPosts,
       draftPosts,
-      categoriesCount,
-      estimatedReaders: publishedPosts * 240,
+      scheduledPosts,
+      totalCategories,
+      categoriesCount: totalCategories,
+      subscribers,
+      monthlyViews,
+      estimatedReaders: monthlyViews || publishedPosts * 240,
     },
-    tasks: openTasks.map((t) => ({
+    tasks: openTasks.map((t: any) => ({
       id: t.id,
       name: t.taskName,
       dueDate: t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "Immediate",
       dueTime: t.dueTime || "Editorial Review",
     })),
-    recentPosts: recentPostsRaw.map((p) => ({
+    recentPosts: recentPostsRaw.map((p: any) => ({
       id: p.id,
       title: p.title,
       status: p.published ? "PUBLISHED" : "DRAFT",
@@ -234,6 +279,8 @@ export async function getBlogDashboardData(companyId: string) {
       slug: p.slug,
     })),
     charts: {
+      trafficOverview: { labels, values },
+      engagementMetrics: { labels, likes, comments },
       publishingTrend: last7DaysArticles,
     },
   };
