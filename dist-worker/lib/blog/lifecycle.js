@@ -60,8 +60,8 @@ async function transitionBlogStatus(params) {
         throw new Error(`Invalid status transition from ${blog.status} to ${targetStatus}`);
     }
     const requiredPerm = TRANSITION_REQUIRED_PERMISSION[targetStatus];
-    if (requiredPerm && actorRole && !(0, permissions_1.hasEditorialPermission)(actorRole, requiredPerm)) {
-        throw new Error(`Forbidden: role ${actorRole} cannot transition article to ${targetStatus}`);
+    if (requiredPerm && (!actorRole || !(0, permissions_1.hasEditorialPermission)(actorRole, requiredPerm))) {
+        throw new Error(`Forbidden: role ${actorRole || "NONE"} cannot transition article to ${targetStatus}`);
     }
     const now = new Date();
     const updateData = {

@@ -88,7 +88,7 @@ function parseDateBoundsUTC(dateStr) {
     };
 }
 exports.parseDateBoundsUTC = parseDateBoundsUTC;
-async function calculateServiceAvailability({ companyId, serviceId, staffId, date, durationMinutes = 30, bufferTimeMinutes = 0, }) {
+async function calculateServiceAvailability({ companyId, serviceId, staffId, resourceId, date, durationMinutes = 30, bufferTimeMinutes = 0, }) {
     const { valid, dayStart, dayEnd, dayOfWeek, normalizedDate } = parseDateBoundsUTC(date);
     if (!valid) {
         return { success: false, date, slots: [], staffMembers: [] };
@@ -148,7 +148,7 @@ async function calculateServiceAvailability({ companyId, serviceId, staffId, dat
     if (staffId && /^[0-9a-fA-F]{24}$/.test(staffId)) {
         staffQuery.id = staffId;
     }
-    const [staffMembers, staffSchedules, approvedLeaves, existingBookings, legacyAppointments] = await Promise.all([
+    const [staffMembers, staffSchedules, approvedLeaves, approvedLeaveRequests, existingBookings, legacyAppointments] = await Promise.all([
         prismadb_1.default.staffProfile.findMany({
             where: staffQuery,
             select: {
@@ -174,6 +174,15 @@ async function calculateServiceAvailability({ companyId, serviceId, staffId, dat
             },
             select: { userId: true },
         }).catch(() => []),
+        prismadb_1.default.leaveRequest.findMany({
+            where: {
+                companyId,
+                status: "APPROVED",
+                startDate: { lte: dayEnd },
+                endDate: { gte: dayStart },
+            },
+            select: { userId: true },
+        }).catch(() => []),
         prismadb_1.default.serviceBooking.findMany({
             where: {
                 companyId,
@@ -183,6 +192,7 @@ async function calculateServiceAvailability({ companyId, serviceId, staffId, dat
             select: {
                 id: true,
                 assignedStaffId: true,
+                resourceId: true,
                 startTime: true,
                 endTime: true,
                 bufferTimeMinutes: true,
@@ -207,8 +217,11 @@ async function calculateServiceAvailability({ companyId, serviceId, staffId, dat
             scheduleByStaffId.set(sched.staffId, sched);
         }
     }
-    const leaveUserIds = new Set(approvedLeaves.map((l) => l.userId));
-    const activeBookableStaff = staffMembers.filter((s) => !leaveUserIds.has(s.userId));
+    const leaveUserIds = new Set([
+        ...approvedLeaves.map((l) => l.userId),
+        ...approvedLeaveRequests.map((l) => l.userId),
+    ]);
+    const activeBookableStaff = staffMembers.filter((s) => !s.userId || !leaveUserIds.has(s.userId));
     const staffList = activeBookableStaff.map((s) => ({
         id: s.id,
         name: s.user?.name || s.jobTitle || "Service Specialist",
@@ -218,19 +231,38 @@ async function calculateServiceAvailability({ companyId, serviceId, staffId, dat
     const defaultBusinessEnd = timeStringToMinutes(policies.closeTime || "18:00");
     const slotInterval = Number(policies.slotIntervalMinutes) || 30;
     const totalBlockMinutes = effectiveDuration + effectiveBuffer;
-    // Determine today cutoff for past slots + minNotice
-    const now = new Date();
-    const todayUtcStr = now.toISOString().split("T")[0];
-    const isToday = normalizedDate === todayUtcStr;
-    const nowMinutesUtc = now.getUTCHours() * 60 + now.getUTCMinutes();
+    // Determine today cutoff for past slots + minNotice using tenant local timezone (default Africa/Nairobi UTC+3)
+    const tzOffsetMinutes = Number(policies.timezoneOffsetMinutes ?? 180);
+    const nowLocal = new Date(Date.now() + tzOffsetMinutes * 60_000);
+    const todayLocalStr = nowLocal.toISOString().split("T")[0];
+    const isToday = normalizedDate === todayLocalStr;
+    const nowMinutesLocal = nowLocal.getUTCHours() * 60 + nowLocal.getUTCMinutes();
     const generatedSlots = [];
     for (let currentMin = defaultBusinessStart; currentMin + effectiveDuration <= defaultBusinessEnd; currentMin += slotInterval) {
         const slotStartStr = minutesToTimeString(currentMin);
         const slotEndMin = currentMin + effectiveDuration;
         const slotBlockedUntilMin = currentMin + totalBlockMinutes;
         const slotEndStr = minutesToTimeString(slotEndMin);
-        if (isToday && currentMin < nowMinutesUtc + minNoticeMinutes) {
+        if (isToday && currentMin < nowMinutesLocal + minNoticeMinutes) {
             continue;
+        }
+        if (resourceId) {
+            const resourceBusy = existingBookings.some((b) => {
+                if (b.resourceId !== resourceId)
+                    return false;
+                const bStart = timeStringToMinutes(b.startTime);
+                const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
+                return currentMin < bEnd && slotBlockedUntilMin > bStart;
+            });
+            if (resourceBusy) {
+                generatedSlots.push({
+                    startTime: slotStartStr,
+                    endTime: slotEndStr,
+                    available: false,
+                    remainingCapacity: 0,
+                });
+                continue;
+            }
         }
         let isSlotAvailable = false;
         let remainingCapacity = 0;
@@ -238,6 +270,16 @@ async function calculateServiceAvailability({ companyId, serviceId, staffId, dat
         let eligibleStaffName = undefined;
         if (activeBookableStaff.length > 0) {
             let freeStaffCount = 0;
+            let unassignedOverlapCount = 0;
+            if (!staffId) {
+                unassignedOverlapCount = existingBookings.filter((b) => {
+                    if (b.assignedStaffId)
+                        return false;
+                    const bStart = timeStringToMinutes(b.startTime);
+                    const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
+                    return currentMin < bEnd && slotBlockedUntilMin > bStart;
+                }).length;
+            }
             for (const staff of activeBookableStaff) {
                 const schedule = scheduleByStaffId.get(staff.id);
                 if (schedule) {
@@ -259,7 +301,7 @@ async function calculateServiceAvailability({ companyId, serviceId, staffId, dat
                     }
                 }
                 const hasStaffBookingConflict = existingBookings.some((b) => {
-                    if (b.assignedStaffId && b.assignedStaffId !== staff.id)
+                    if (b.assignedStaffId !== staff.id)
                         return false;
                     const bStart = timeStringToMinutes(b.startTime);
                     const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
@@ -273,9 +315,10 @@ async function calculateServiceAvailability({ companyId, serviceId, staffId, dat
                     }
                 }
             }
-            if (freeStaffCount > 0) {
+            const netFreeStaff = Math.max(0, freeStaffCount - unassignedOverlapCount);
+            if (netFreeStaff > 0) {
                 isSlotAvailable = true;
-                remainingCapacity = freeStaffCount;
+                remainingCapacity = netFreeStaff;
             }
         }
         else if (staffMembers.length === 0) {

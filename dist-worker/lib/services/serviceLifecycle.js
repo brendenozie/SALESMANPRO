@@ -87,6 +87,7 @@ function generateBookingReference() {
 }
 const VALID_ORDER_CHANNELS = new Set([
     "WEBSITE",
+    "GHUBA",
     "MOBILE",
     "WHATSAPP",
     "FACEBOOK",
@@ -225,6 +226,12 @@ async function createAuthoritativeServiceBooking(input) {
                     timestamp: new Date().toISOString(),
                 },
             ];
+            const bookingItemsInput = Array.isArray(input.items) ? input.items : [];
+            const itemsDurationSum = bookingItemsInput.reduce((sum, it) => sum + Math.max(0, Number(it.durationMinutes || 0)) * Math.max(1, Number(it.quantity || 1)), 0);
+            const itemsPriceSum = bookingItemsInput.reduce((sum, it) => sum + Number(it.unitPrice || 0) * Math.max(1, Number(it.quantity || 1)), 0);
+            const effectiveDurationMin = itemsDurationSum > 0 ? itemsDurationSum : Number(durationMinutes);
+            const effectiveTotal = itemsPriceSum > 0 ? itemsPriceSum : finalTotal;
+            const effectiveEndTime = endTime || (0, availabilityEngine_1.minutesToTimeString)((0, availabilityEngine_1.timeStringToMinutes)(startTime) + effectiveDurationMin);
             return await tx.serviceBooking.create({
                 data: {
                     companyId,
@@ -232,6 +239,7 @@ async function createAuthoritativeServiceBooking(input) {
                     orderId: orderId || null,
                     consumerId: consumerId || null,
                     assignedStaffId: assignedStaffId || null,
+                    resourceId: input.resourceId || null,
                     customerName,
                     customerPhone,
                     customerEmail: customerEmail || null,
@@ -239,15 +247,15 @@ async function createAuthoritativeServiceBooking(input) {
                     pricingModel: pricingModel,
                     bookingDate: dayStart,
                     startTime,
-                    endTime: computedEndTime,
-                    durationMinutes: Number(durationMinutes),
+                    endTime: effectiveEndTime,
+                    durationMinutes: effectiveDurationMin,
                     bufferTimeMinutes: Number(bufferTimeMinutes),
                     basePrice: resolvedPrice,
                     depositRequired: Boolean(depositRequired),
                     depositAmount: Number(depositAmount),
                     depositPaid: Boolean(depositPaid),
-                    totalAmount: finalTotal,
-                    paymentStatus: depositPaid && Number(depositAmount) >= finalTotal && finalTotal > 0
+                    totalAmount: effectiveTotal,
+                    paymentStatus: depositPaid && Number(depositAmount) >= effectiveTotal && effectiveTotal > 0
                         ? "COMPLETED"
                         : "PENDING",
                     status: targetStatus,
@@ -262,6 +270,25 @@ async function createAuthoritativeServiceBooking(input) {
                     idempotencyKey: idempotencyKey || null,
                     conversationId: conversationId || null,
                     auditHistory: initialAudit,
+                    ...(bookingItemsInput.length > 0
+                        ? {
+                            items: {
+                                create: bookingItemsInput.map((it) => {
+                                    const qty = Math.max(1, Number(it.quantity || 1));
+                                    const unit = Number(it.unitPrice || 0);
+                                    return {
+                                        marketplaceListingId: it.marketplaceListingId || null,
+                                        addonId: it.addonId || null,
+                                        title: it.title,
+                                        quantity: qty,
+                                        unitPrice: unit,
+                                        durationMinutes: Number(it.durationMinutes || 30),
+                                        totalPrice: Math.round((qty * unit + Number.EPSILON) * 100) / 100,
+                                    };
+                                }),
+                            },
+                        }
+                        : {}),
                 },
                 include: {
                     marketplaceListing: {
@@ -272,7 +299,7 @@ async function createAuthoritativeServiceBooking(input) {
                     },
                 },
             });
-        });
+        }, { timeout: 15000, maxWait: 10000 });
     });
     // Non-blocking notification dispatch
     notificationService_1.NotificationService.publishEvent({

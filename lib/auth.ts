@@ -163,11 +163,29 @@ async function findUserByLoginCode(loginCode: string) {
   });
   if (driver) return { user: driver.user, role: driver.user.role };
 
+  const headTeacher = await prisma.headTeacher.findUnique({
+    where: { loginCode },
+    include: { user: true, Company: { select: { id: true, slug: true } } },
+  });
+  if (headTeacher)
+    return {
+      user: headTeacher.user,
+      role: "HEAD_TEACHER",
+      companyId: headTeacher.companyId,
+      companySlug: headTeacher.Company?.slug,
+    };
+
   const parent = await prisma.parent.findUnique({
     where: { loginCode },
-    include: { user: true },
+    include: { user: true, Company: { select: { id: true, slug: true } } },
   });
-  if (parent) return { user: parent.user, role: "PARENT" };
+  if (parent)
+    return {
+      user: parent.user,
+      role: "PARENT",
+      companyId: parent.companyId,
+      companySlug: parent.Company?.slug,
+    };
 
   const staff = await prisma.staffProfile.findUnique({
     where: { loginCode },
@@ -244,7 +262,7 @@ async function resolveFlowContext(
           const decodedVal = decodeURIComponent(rawVal);
           const resolved = await resolveReturnContext(decodedVal);
           if (resolved) return resolved;
-        } catch {}
+        } catch { }
       }
     }
   }
@@ -422,22 +440,22 @@ export const createAuthOptions = (
 
       ...(googleClientId && googleClientSecret
         ? [
-            GoogleProvider({
-              clientId: googleClientId,
-              clientSecret: googleClientSecret,
-              allowDangerousEmailAccountLinking: true,
-              authorization: {
-                params: {
-                  prompt: "select_account",
-                  access_type: "offline",
-                  response_type: "code",
-                },
+          GoogleProvider({
+            clientId: googleClientId,
+            clientSecret: googleClientSecret,
+            allowDangerousEmailAccountLinking: true,
+            authorization: {
+              params: {
+                prompt: "select_account",
+                access_type: "offline",
+                response_type: "code",
               },
-              httpOptions: {
-                timeout: 15000,
-              },
-            }),
-          ]
+            },
+            httpOptions: {
+              timeout: 15000,
+            },
+          }),
+        ]
         : []),
     ],
 
@@ -484,7 +502,7 @@ export const createAuthOptions = (
                 return cleanHandover.toString();
               }
             }
-          } catch {}
+          } catch { }
         }
 
         let finalRedirectUrl = url.startsWith("/") ? `${baseUrl}${url}` : url;
@@ -671,7 +689,7 @@ export const createAuthOptions = (
                 select: { slug: true },
               });
               if (comp) companySlug = comp.slug;
-            } catch {}
+            } catch { }
           }
 
           Object.assign(token, {
@@ -751,7 +769,7 @@ export const createAuthOptions = (
                   select: { slug: true },
                 });
                 if (comp) token.companySlug = comp.slug;
-              } catch {}
+              } catch { }
             }
 
             token.hasTenantAccess = await resolveHasTenantAccess(

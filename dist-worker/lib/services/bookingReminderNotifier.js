@@ -41,7 +41,7 @@ async function scanAndSendUpcomingBookingReminders(hoursAhead = 24) {
         },
         include: {
             company: { select: { id: true, name: true, slug: true } },
-            marketplaceListing: { select: { title: true, name: true } },
+            marketplaceListing: { select: { name: true } },
         },
         take: 250,
     });

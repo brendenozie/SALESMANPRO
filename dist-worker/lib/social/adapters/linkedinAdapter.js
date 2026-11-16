@@ -68,6 +68,13 @@ class LinkedInAdapter extends baseAdapter_1.BaseSocialPlatformAdapter {
             body: JSON.stringify(payload),
         });
         const res = apiRes.data || {};
+        if (apiRes.status >= 400 || res?.serviceErrorCode) {
+            return {
+                success: false,
+                error: res?.message || `LinkedIn API error (${apiRes.status})`,
+                rawResponse: res,
+            };
+        }
         return {
             success: true,
             platformPostId: res?.id,

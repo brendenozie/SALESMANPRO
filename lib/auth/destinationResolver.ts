@@ -105,6 +105,24 @@ export async function resolveUserCompanySlug(
       return { companyId: student.Company.id, slug: student.Company.slug };
     }
 
+    // Check parent
+    const parent = await prisma.parent.findUnique({
+      where: { userId },
+      include: { Company: { select: { id: true, slug: true } } },
+    });
+    if (parent?.Company?.slug) {
+      return { companyId: parent.Company.id, slug: parent.Company.slug };
+    }
+
+    // Check headteacher / principal
+    const headTeacher = await prisma.headTeacher.findUnique({
+      where: { userId },
+      include: { Company: { select: { id: true, slug: true } } },
+    });
+    if (headTeacher?.Company?.slug) {
+      return { companyId: headTeacher.Company.id, slug: headTeacher.Company.slug };
+    }
+
     // Check driver
     const driver = await prisma.transportDriver.findFirst({
       where: { userId },
@@ -237,7 +255,7 @@ export async function resolveUserDestination(
         if (
           opts.preferredDestination &&
           (opts.preferredDestination.startsWith(`/admin/${effectiveCompanySlug}`) ||
-           opts.preferredDestination.startsWith("/admin"))
+            opts.preferredDestination.startsWith("/admin"))
         ) {
           destination = opts.preferredDestination;
         } else {
@@ -293,13 +311,16 @@ export async function resolveUserDestination(
     role === "TEACHER" ||
     role === "HEADTEACHER" ||
     role === "HEAD_TEACHER" ||
+    role === "PRINCIPAL" ||
     role === "STUDENT" ||
+    role === "JUNIOR" ||
+    role === "SENIOR" ||
     role === "PARENT"
   ) {
     if (effectiveCompanySlug) {
       destination = `/admin/${effectiveCompanySlug}`;
     } else {
-      destination = "/school";
+      destination = "/dashboards";
     }
   }
   // 9. Healthcare Roles
@@ -317,10 +338,10 @@ export async function resolveUserDestination(
     if (isGhubaOrigin) {
       destination =
         opts.preferredDestination &&
-        opts.preferredDestination !== "/ghuba" &&
-        opts.preferredDestination !== "/signin" &&
-        opts.preferredDestination !== "/signup" &&
-        opts.preferredDestination !== "/dashboards"
+          opts.preferredDestination !== "/ghuba" &&
+          opts.preferredDestination !== "/signin" &&
+          opts.preferredDestination !== "/signup" &&
+          opts.preferredDestination !== "/dashboards"
           ? opts.preferredDestination
           : "/";
     } else if (role === "CLIENT") {
@@ -357,6 +378,13 @@ export async function resolveUserDestination(
         role === "MANAGER" ||
         role === "TEACHER" ||
         role === "EDUCATOR" ||
+        role === "HEADTEACHER" ||
+        role === "HEAD_TEACHER" ||
+        role === "PRINCIPAL" ||
+        role === "STUDENT" ||
+        role === "JUNIOR" ||
+        role === "SENIOR" ||
+        role === "PARENT" ||
         role === "DRIVER"
       ) {
         // If route specifies a company slug, verify tenant boundary

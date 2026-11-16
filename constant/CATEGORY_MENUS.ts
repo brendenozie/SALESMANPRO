@@ -3288,12 +3288,12 @@ export const getCategoryMenus = (
           },
           {
             label: "Parent Portal (Live View)",
-            href: `/school/${adminSlug}/parent`,
+            href: `/admin/${adminSlug}/parent-portal`,
             minTier: "Ghuba Starter",
           },
           {
             label: "Student Portal (Live View)",
-            href: `/school/${adminSlug}/student`,
+            href: `/admin/${adminSlug}/student-portal`,
             minTier: "Ghuba Starter",
           },
           {
@@ -8630,8 +8630,8 @@ export const getCategoryMenus = (
     ]),
 
     Student: filterTiers([
-      { label: "Learning Portal", href: `/school/${adminSlug}/student`, icon: HomeIcon },
-      { label: "CBC Assessment Progress", href: `/school/${adminSlug}/student`, icon: AcademicCapIcon },
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "CBC & AI Learning Portal", href: `/admin/${adminSlug}/student-portal`, icon: AcademicCapIcon },
       {
         label: "My Classes",
         href: `/admin/${adminSlug}/studentclasses`,
@@ -8671,7 +8671,8 @@ export const getCategoryMenus = (
     ]),
 
     Pupil: filterTiers([
-      { label: "Learning Portal", href: `/school/${adminSlug}/student`, icon: HomeIcon },
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "Learning Portal", href: `/admin/${adminSlug}/student-portal`, icon: AcademicCapIcon },
       {
         label: "Play & Activities",
         icon: PuzzlePieceIcon,
@@ -8726,10 +8727,9 @@ export const getCategoryMenus = (
     ]),
 
     Parent: filterTiers([
-      { label: "Parent Portal", href: `/school/${adminSlug}/parent`, icon: HomeIcon },
-      { label: "My Children & Academics", href: `/school/${adminSlug}/parent`, icon: UsersIcon },
-      { label: "Fees & M-Pesa Direct Pay", href: `/school/${adminSlug}/parent`, icon: BanknotesIcon },
-      { label: "Legacy Children Roster", href: `/admin/${adminSlug}/parentchildren`, icon: UsersIcon },
+      { label: "Family Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "Fees, M-Pesa Pay & Parent Portal", href: `/admin/${adminSlug}/parent-portal`, icon: BanknotesIcon },
+      { label: "Children & Academics", href: `/admin/${adminSlug}/parentchildren`, icon: UsersIcon },
       // { label: "Child Assignments", href: `/admin/${adminSlug}/parentassignments`, icon: DocumentTextIcon },
       // { label: "Child Grades", href: `/admin/${adminSlug}/parentgrades`, icon: ChartBarIcon },
       // { label: "Schedule", href: `/admin/${adminSlug}/parentschedule`, icon: CalendarIcon },

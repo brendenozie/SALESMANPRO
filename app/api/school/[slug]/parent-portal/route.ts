@@ -57,18 +57,19 @@ export async function GET(
       // Find parent by unique login code
       parentRecord = await prisma.parent.findFirst({
         where: {
-          loginCode: queryLoginCode,
+          loginCode: queryLoginCode.trim(),
           companyId: company.id,
         },
       });
     }
 
-    if (!parentRecord && queryParentPhone) {
-      // Find parent by normalized phone number
+    if (!parentRecord && queryParentPhone && queryLoginCode) {
+      // Phone lookup is only permitted alongside a matching loginCode
       const cleanPhone = queryParentPhone.replace(/[\s\-\+]/g, "");
       parentRecord = await prisma.parent.findFirst({
         where: {
           phone: { contains: cleanPhone.slice(-9) },
+          loginCode: queryLoginCode.trim(),
           companyId: company.id,
         },
       });

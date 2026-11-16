@@ -555,6 +555,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       return (
         <StudentDashboard
           {...studentDashboardData}
+          adminSlug={slug}
           companyId={companyId}
           currentUserId={currentUserId}
         />
@@ -599,10 +600,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       return (
         <ParentDashboard
           rawApiData={parentDashboardData}
-          adminSlug={companyId}
-        // {...parentDashboardData}
-        // companyId={companyId}
-        // currentUserId={currentUserId}
+          adminSlug={slug}
         />
       );
     }

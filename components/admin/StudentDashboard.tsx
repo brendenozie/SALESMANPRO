@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import {
   AcademicCapIcon,
   ClipboardDocumentListIcon,
@@ -71,17 +72,13 @@ export interface StudentDashboardData {
 }
 
 interface StudentDashboardProps extends StudentDashboardData {
+  adminSlug?: string;
   companyId: string;
   currentUserId: string;
 }
 
-const quickLinks = [
-  { label: 'Homework Portal', icon: <ClipboardDocumentListIcon className="h-6 w-6" />, href: '#' },
-  { label: 'Library Resources', icon: <BookOpenIcon className="h-6 w-6" />, href: '#' },
-  { label: 'Student Handbook', icon: <LinkIcon className="h-6 w-6" />, href: '#' },
-];
-
 export default function StudentDashboard({
+  adminSlug,
   studentName = "Student",
   studentGradeLevel = "Enrolled",
   studentStats = [
@@ -126,9 +123,33 @@ export default function StudentDashboard({
           </h1>
           <p className="text-sm text-gray-600 mt-1">{studentGradeLevel}</p>
         </div>
-        <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
-          <span>{today}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          {adminSlug && (
+            <>
+              <Link
+                href={`/admin/${adminSlug}/student-portal`}
+                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition"
+              >
+                AI Learning Companion, CBC &amp; Timetable →
+              </Link>
+              <Link
+                href={`/admin/${adminSlug}/studentassignments`}
+                className="px-3 py-2 rounded-lg bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 text-xs font-semibold shadow-sm transition"
+              >
+                Assignments
+              </Link>
+              <Link
+                href={`/admin/${adminSlug}/studentgrades`}
+                className="px-3 py-2 rounded-lg bg-white hover:bg-gray-50 text-gray-700 border border-gray-200 text-xs font-semibold shadow-sm transition"
+              >
+                Grades
+              </Link>
+            </>
+          )}
+          <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
+            <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
+            <span>{today}</span>
+          </div>
         </div>
       </div>
 

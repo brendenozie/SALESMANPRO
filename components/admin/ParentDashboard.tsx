@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import Link from 'next/link';
 import {
   AcademicCapIcon,
   ClipboardDocumentListIcon,
@@ -45,7 +46,7 @@ export default function ParentDashboardClient({ rawApiData, adminSlug }: ParentD
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-[#F8FAFC] min-h-screen font-sans">
-      
+
       {/* HEADER: Welcome & Date */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
         <div>
@@ -54,27 +55,45 @@ export default function ParentDashboardClient({ rawApiData, adminSlug }: ParentD
           </h1>
           <p className="text-slate-500 font-medium">Monitoring {safeStats.totalChildren ?? safeChildren.length} students</p>
         </div>
-        <div className="bg-white text-slate-600 px-5 py-2.5 rounded-2xl shadow-sm border border-slate-200 text-sm font-bold flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-indigo-500" />
-          <span>{today}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          {adminSlug && (
+            <>
+              <Link
+                href={`/admin/${adminSlug}/parent-portal`}
+                className="px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition"
+              >
+                Fees, M-Pesa Pay, Timetable &amp; Parent AI →
+              </Link>
+              <Link
+                href={`/admin/${adminSlug}/parentchildren`}
+                className="px-4 py-2.5 rounded-2xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-sm transition"
+              >
+                Children &amp; Progress
+              </Link>
+            </>
+          )}
+          <div className="bg-white text-slate-600 px-5 py-2.5 rounded-2xl shadow-sm border border-slate-200 text-sm font-bold flex items-center gap-2">
+            <CalendarDaysIcon className="h-5 w-5 text-indigo-500" />
+            <span>{today}</span>
+          </div>
         </div>
       </div>
 
       {/* SECTION 1: Family Pulse Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <StatCard 
+        <StatCard
           icon={<UserGroupIcon className="h-6 w-6" />}
           label="Total Children"
           value={safeStats.totalChildren ?? safeChildren.length}
           color="bg-indigo-600"
         />
-        <StatCard 
+        <StatCard
           icon={<ClipboardDocumentListIcon className="h-6 w-6" />}
           label="Household Tasks"
           value={safeStats.familyPendingTasks ?? 0}
           color="bg-amber-500"
         />
-        <StatCard 
+        <StatCard
           icon={<BellAlertIcon className="h-6 w-6" />}
           label="Alerts"
           value={safeStats.attendanceAlerts ?? 0}
@@ -84,10 +103,10 @@ export default function ParentDashboardClient({ rawApiData, adminSlug }: ParentD
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
-        
+
         {/* SECTION 2: Focused Child View (Left Column) */}
         <div className="xl:col-span-8 space-y-8">
-          
+
           {!activeChild ? (
             <div className="bg-white p-12 rounded-[2rem] shadow-sm border border-slate-100 text-center">
               <UserGroupIcon className="h-12 w-12 text-slate-300 mx-auto mb-4" />
@@ -108,10 +127,10 @@ export default function ParentDashboardClient({ rawApiData, adminSlug }: ParentD
                   </div>
                 </div>
                 {safeChildren.length > 1 && (
-                  <ChildSwitcher 
-                    childrenList={safeChildren} 
-                    selectedChild={activeChild} 
-                    onChildChange={setActiveChild} 
+                  <ChildSwitcher
+                    childrenList={safeChildren}
+                    selectedChild={activeChild}
+                    onChildChange={setActiveChild}
                   />
                 )}
               </div>
@@ -181,7 +200,7 @@ export default function ParentDashboardClient({ rawApiData, adminSlug }: ParentD
 
         {/* SECTION 3: Global Family Feed (Right Column) */}
         <div className="xl:col-span-4 space-y-8">
-          
+
           {/* Unified Calendar View */}
           <SharedFamilyCalendar childrenData={rawApiData.children} />
 

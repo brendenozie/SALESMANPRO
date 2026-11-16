@@ -531,6 +531,36 @@ function renderEmailTemplate(templateId, data, branding) {
                 text: `${headline}\n\nHello ${recipientName},\n\n${rawBody}\n\n${data.ctaLabel ? `${data.ctaLabel}: ${data.ctaUrl}\n\n` : ""}Best regards,\n${branding.brandName} Team`,
             };
         }
+        case "CUSTOM_NEWSLETTER": {
+            const subject = String(data.subject || `Update from ${branding.brandName}`);
+            const previewText = data.previewText ? escapeHtml(String(data.previewText)) : "";
+            const recipientName = data.recipientName ? escapeHtml(String(data.recipientName)) : "";
+            const rawHtml = String(data.htmlContent || data.message || "");
+            const safeBodyHtml = rawHtml
+                .replace(/<\s*script\b[^>]*>[\s\S]*?<\s*\/\s*script\s*>/gi, "")
+                .replace(/\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+            const unsubscribeToken = data.unsubscribeToken ? encodeURIComponent(String(data.unsubscribeToken)) : "";
+            const unsubscribeBlock = unsubscribeToken
+                ? `<p style="margin: 24px 0 0 0; padding-top: 16px; border-top: 1px solid #e2e8f0; font-size: 12px; color: #64748b; text-align: center;">
+             You received this email because you subscribed to updates from ${escapeHtml(branding.brandName)}.
+             ${data.unsubscribeUrl ? `<a href="${escapeHtml(String(data.unsubscribeUrl))}" style="color: #475569; text-decoration: underline;">Unsubscribe</a>` : ""}
+           </p>`
+                : "";
+            const htmlContent = `
+        ${previewText ? `<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${previewText}</div>` : ""}
+        ${recipientName ? `<p style="margin: 0 0 14px 0; font-size: 14px; color: #475569;">Hi ${recipientName},</p>` : ""}
+        <div style="font-size: 15px; line-height: 1.65; color: #1e293b;">
+          ${safeBodyHtml}
+        </div>
+        ${unsubscribeBlock}
+      `;
+            const plainText = safeBodyHtml.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+            return {
+                subject,
+                html: wrapInLayout(htmlContent, branding, subject),
+                text: `${recipientName ? `Hi ${recipientName},\n\n` : ""}${plainText}`,
+            };
+        }
         case "TEST_EMAIL":
         default: {
             const subject = `Test Email from ${branding.brandName}`;

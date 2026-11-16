@@ -49,14 +49,23 @@ export default function LoginPage() {
         // Reset shake after animation
         setTimeout(() => setErrorShake(false), 500);
       } else if (result?.ok) {
-        setMessage({ type: 'success', text: 'Identity verified. entering portal...' });
-        
+        setMessage({ type: 'success', text: 'Identity verified. Entering portal...' });
+
+        let targetSlug = '';
+        try {
+          const sessionRes = await fetch('/api/auth/session');
+          if (sessionRes.ok) {
+            const sessionData = await sessionRes.json();
+            targetSlug = sessionData?.user?.companySlug || '';
+          }
+        } catch {
+          // Safe fallback when session lookup fails
+        }
+
         setTimeout(() => {
-          const destination = codeToSubmit.startsWith('1') 
-            ? '/admin/685018d708b38f9635fb3a03' 
-            : '/admin/685084cc4da288b5c3156e4a';
+          const destination = targetSlug ? `/admin/${targetSlug}` : '/dashboards';
           router.push(destination);
-        }, 1000);
+        }, 600);
       }
     } catch (error) {
       setMessage({ type: 'error', text: 'Connection lost. Please check your internet.' });

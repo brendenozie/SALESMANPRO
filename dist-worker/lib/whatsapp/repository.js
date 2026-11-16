@@ -139,6 +139,19 @@ class WhatsAppRepository {
                 lastMessageAt: "desc",
             },
         });
+        // P2-3: Resolve Consumer linkage by phone number
+        const phoneTail = normalizedPhone.replace(/\D/g, "").slice(-9);
+        let resolvedConsumerId = existing?.consumerId ?? undefined;
+        if (!resolvedConsumerId && phoneTail.length >= 7) {
+            const matchedConsumer = await prismadb_1.default.consumer.findFirst({
+                where: {
+                    companyId,
+                    user: { phone: { contains: phoneTail } },
+                },
+                select: { id: true },
+            });
+            resolvedConsumerId = matchedConsumer?.id;
+        }
         if (existing) {
             const reopenClosed = existing.status === "CLOSED" || existing.status === "RESOLVED";
             return prismadb_1.default.whatsAppConversation.update({
@@ -148,6 +161,9 @@ class WhatsAppRepository {
                     whatsAppContactId: contactId,
                     waId,
                     customerName: customerName ?? existing.customerName,
+                    ...(resolvedConsumerId && !existing.consumerId
+                        ? { consumerId: resolvedConsumerId }
+                        : {}),
                     lastCustomerMessageAt: new Date(),
                     lastMessageAt: new Date(),
                     customerWindowExpiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
@@ -166,6 +182,7 @@ class WhatsAppRepository {
                 waId,
                 phoneNumber: normalizedPhone,
                 customerName: customerName ?? undefined,
+                ...(resolvedConsumerId ? { consumerId: resolvedConsumerId } : {}),
                 status: "OPEN",
                 mode: "AI",
                 aiEnabled: true,

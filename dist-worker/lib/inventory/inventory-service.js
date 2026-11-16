@@ -520,9 +520,9 @@ exports.fetchCompanyInventoryProducts = fetchCompanyInventoryProducts;
  * 4. `InventoryLog` movement ledger entry
  */
 async function executeStockMutation(input) {
-    const { companyId, productId, movementType, quantityDelta, targetQuantity, damaged, damagedQuantity, reorderThreshold, reason, warehouseName, locationId, sourceLocation, destinationLocation, actorId, actorName, supplierId, supplierName, referenceId: inputReferenceId, referenceType, relatedOrderId, relatedTransferId, relatedStocktakeId, idempotencyKey, allowNegative = false, } = input;
+    const { companyId, productId, movementType, quantityDelta, targetQuantity, damaged, damagedQuantity, reorderThreshold, reason, warehouseName, locationId, sourceLocation, destinationLocation, actorId, actorName, supplierId, supplierName, referenceId: inputReferenceId, referenceType, relatedOrderId, relatedTransferId, relatedStocktakeId, idempotencyKey, allowNegative = false, tx: externalTx, } = input;
     const resolvedDamaged = Math.max(0, Number(damaged ?? damagedQuantity ?? 0));
-    const result = await prismadb_1.default.$transaction(async (tx) => {
+    const runMutation = async (tx) => {
         const product = await tx.product.findFirst({
             where: { id: productId, companyId },
         });
@@ -631,7 +631,10 @@ async function executeStockMutation(input) {
             logEntry,
             product: updatedProduct,
         };
-    }, { maxWait: 10000, timeout: 20000 });
+    };
+    const result = externalTx
+        ? await runMutation(externalTx)
+        : await prismadb_1.default.$transaction(runMutation, { maxWait: 10000, timeout: 20000 });
     await invalidateInventoryCaches(companyId);
     return result;
 }
