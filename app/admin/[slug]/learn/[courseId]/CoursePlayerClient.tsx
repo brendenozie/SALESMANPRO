@@ -27,6 +27,7 @@ interface LessonItem {
   order: number;
   isFreePreview: boolean;
   progressPercentage: number;
+  activities?: any[];
 }
 
 interface ModuleItem {
@@ -464,11 +465,14 @@ export default function CoursePlayerClient({
               <h3 className="text-sm font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 Interactive Practice &amp; Reflection
               </h3>
-              {buildDefaultLessonActivities({
-                id: activeLesson.id,
-                title: activeLesson.title,
-                description: activeLesson.description,
-              }).map((act) => (
+              {(Array.isArray(activeLesson.activities) && activeLesson.activities.length > 0
+                ? activeLesson.activities
+                : buildDefaultLessonActivities({
+                    id: activeLesson.id,
+                    title: activeLesson.title,
+                    description: activeLesson.description,
+                  })
+              ).map((act) => (
                 <ActivityRenderer
                   key={act.id}
                   activity={act}

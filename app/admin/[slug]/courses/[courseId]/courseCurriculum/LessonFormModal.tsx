@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { XMarkIcon, PlayCircleIcon, ClockIcon, Bars3BottomLeftIcon } from '@heroicons/react/24/outline';
+import LessonActivityAuthoringEditor from '@/components/learning/LessonActivityAuthoringEditor';
+import { LearningActivityDefinition } from '@/lib/learning-engine/activityEngine';
 
 interface LessonFormModalProps {
   lessonData?: any | null; // Replace with LessonType
@@ -18,11 +20,16 @@ const LessonFormModal: React.FC<LessonFormModalProps> = ({ lessonData, moduleId,
     duration: lessonData?.duration || 0,
     order: lessonData?.order || 0,
     moduleId: moduleId,
+    activities: (Array.isArray(lessonData?.activities) ? lessonData.activities : []) as LearningActivityDefinition[],
   });
 
   useEffect(() => {
     if (lessonData) {
-      setFormData({ ...lessonData, moduleId });
+      setFormData({
+        ...lessonData,
+        moduleId,
+        activities: Array.isArray(lessonData.activities) ? lessonData.activities : [],
+      });
     }
   }, [lessonData, moduleId]);
 
@@ -33,7 +40,7 @@ const LessonFormModal: React.FC<LessonFormModalProps> = ({ lessonData, moduleId,
 
   return (
     <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl relative">
+      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-2xl relative max-h-[90vh] overflow-y-auto">
         <button onClick={onClose} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-2 rounded-full transition-colors">
           <XMarkIcon className="h-6 w-6" />
         </button>
@@ -94,6 +101,13 @@ const LessonFormModal: React.FC<LessonFormModalProps> = ({ lessonData, moduleId,
                 value={formData.description}
                 onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                 className="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500"
+              />
+            </div>
+
+            <div className="md:col-span-2">
+              <LessonActivityAuthoringEditor
+                activities={formData.activities}
+                onChange={(activities) => setFormData({ ...formData, activities })}
               />
             </div>
           </div>

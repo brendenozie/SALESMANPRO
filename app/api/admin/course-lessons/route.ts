@@ -4,6 +4,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheDel } from "@/lib/cache";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
+import { saveLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 
 const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
 
@@ -66,6 +67,10 @@ export const POST = withApiHandler(async (request: Request) => {
       teacherNotes: teacherNotes || null,
     },
   });
+
+  if (Array.isArray(body.activities)) {
+    await saveLessonAuthoredActivities(mod.companyId, created.id, body.activities);
+  }
 
   try {
     await cacheDel(`course:curriculum:${mod.courseId}`);

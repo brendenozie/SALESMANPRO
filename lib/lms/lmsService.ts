@@ -1,4 +1,5 @@
 import prisma from "@/server/db/prismadb";
+import { getBatchLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 
 export async function getOnlineLearnerDashboardData(companyId: string, userId: string) {
   const [enrollments, certificates, progressRecords, publishedCourses] = await Promise.all([
@@ -282,6 +283,9 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
     progressByLesson[row.lessonId] = row.progressPercentage;
   }
 
+  const allLessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
+  const authoredActivitiesMap = await getBatchLessonAuthoredActivities(allLessonIds).catch(() => ({} as Record<string, any[]>));
+
   return {
     course: {
       id: course.id,
@@ -303,6 +307,7 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
           order: l.order,
           isFreePreview: l.isFreePreview,
           progressPercentage: progressByLesson[l.id] ?? 0,
+          activities: authoredActivitiesMap[l.id] || [],
         })),
       })),
       materials: course.materials.map((mat) => ({
