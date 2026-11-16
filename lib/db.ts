@@ -317,6 +317,7 @@ export async function getUserTravel(
 ) {
   const { status, limit = 20, cursor, sort = "desc" } = filters;
 
+  // Get user's bookings as travel data
   let companyId: string | undefined;
   if (slug) {
     const company = await prisma.company.findUnique({
@@ -335,6 +336,7 @@ export async function getUserTravel(
   // Get user's bookings scoped to the tenant
   const bookings = await prisma.booking.findMany({
     where: {
+      consumerId: userId,
       ...(companyId && { companyId }),
       OR: [
         { consumerId: userId },
