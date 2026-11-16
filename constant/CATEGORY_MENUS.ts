@@ -8641,7 +8641,7 @@ export const getCategoryMenus = (
 
     Student: filterTiers([
       { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-      { label: "CBC & AI Learning Portal", href: `/admin/${adminSlug}/student-portal`, icon: AcademicCapIcon },
+      { label: "AI Study Coach", href: `/admin/${adminSlug}?tab=coach`, icon: AcademicCapIcon },
       {
         label: "My Classes",
         href: `/admin/${adminSlug}/studentclasses`,
