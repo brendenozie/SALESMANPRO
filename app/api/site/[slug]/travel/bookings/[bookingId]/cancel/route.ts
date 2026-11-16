@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
+import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
 
 // POST /api/site/[slug]/travel/bookings/[bookingId]/cancel
 export async function POST(
@@ -93,6 +94,12 @@ export async function POST(
         },
       });
     });
+
+    sendTravelBookingNotification({
+      companyId: company.id,
+      event: "BOOKING_CANCELLED",
+      booking: updated,
+    }).catch(() => {});
 
     return NextResponse.json({
       success: true,

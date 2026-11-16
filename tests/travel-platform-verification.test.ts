@@ -100,7 +100,20 @@ function run() {
 
   const travelSite = read("components/site/layouts/TravelLayout/body/TravelSite.tsx");
   assert.ok(!travelSite.includes("Wanderlust Travels"), "TravelSite must not contain hardcoded Wanderlust Travels sample data");
-  console.log("✓ Storefront & Admin UI integration checks passed");
+
+  // 8. Destination Detail, Event-Driven Notifications & Verified Reviews
+  assert.ok(schema.includes("model TourReview"), "TourReview model must exist in schema.prisma");
+  const destPage = read("app/site/[slug]/travel/destinations/[id]/page.tsx");
+  assert.ok(destPage.includes("prisma.destination.findFirst") && destPage.includes("prisma.tourPackage.findMany"), "Destination detail page must load destination and linked tour packages");
+
+  const notifHelper = read("lib/travel/travelNotifications.ts");
+  assert.ok(notifHelper.includes("EmailService.sendEmail") && notifHelper.includes("MetaWhatsAppClient"), "Travel notifications must integrate EmailService and MetaWhatsAppClient");
+  assert.ok(verifyRoute.includes("sendTravelBookingNotification"), "Verify route must trigger booking confirmation notification");
+  assert.ok(cancelRoute.includes("sendTravelBookingNotification"), "Cancel route must trigger booking cancellation notification");
+
+  const reviewsApi = read("app/api/site/[slug]/travel/reviews/route.ts");
+  assert.ok(reviewsApi.includes('status: "COMPLETED"'), "Reviews API must restrict reviews to COMPLETED bookings");
+  console.log("✓ Destination detail, notifications & verified reviews checks passed");
 
   console.log("\nALL TRAVEL PLATFORM VERIFICATION CHECKS PASSED!");
 }

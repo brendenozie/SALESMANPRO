@@ -7,6 +7,7 @@ import { resolvePaymentConfiguration } from "@/lib/payments/resolver";
 import { initializePaystackTransaction } from "@/lib/payments/paystack";
 import { initiateStkPush } from "@/lib/payments/mpesa";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
+import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
 import { z } from "zod";
 import crypto from "crypto";
 
@@ -294,6 +295,14 @@ export async function POST(
         transactionDesc: `Tour: ${pkg.name.slice(0, 20)}`,
         credentials: resolved.credentials as any,
       });
+    }
+
+    if (amountDueNow === 0) {
+      sendTravelBookingNotification({
+        companyId: company.id,
+        event: "BOOKING_REQUESTED",
+        booking,
+      }).catch(() => {});
     }
 
     return NextResponse.json(

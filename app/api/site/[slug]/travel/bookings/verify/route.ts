@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { resolvePaymentConfiguration } from "@/lib/payments/resolver";
 import { verifyPaystackTransaction } from "@/lib/payments/paystack";
+import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
 
 // POST /api/site/[slug]/travel/bookings/verify
 export async function POST(
@@ -35,7 +36,6 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Booking not found" }, { status: 404 });
     }
 
-    // Idempotent guard: already paid for this reference
     if (booking.paymentStatus === "PAID" && booking.status === "CONFIRMED") {
       return NextResponse.json({ success: true, data: booking, message: "Booking already verified" });
     }
@@ -85,6 +85,12 @@ export async function POST(
         ],
       },
     });
+
+    sendTravelBookingNotification({
+      companyId: company.id,
+      event: "BOOKING_CONFIRMED",
+      booking: updated,
+    }).catch(() => { });
 
     return NextResponse.json({
       success: true,

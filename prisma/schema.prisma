@@ -548,6 +548,7 @@ model Company {
   Destination           Destination[]
   TourPackage           TourPackage[]
   TourDeparture         TourDeparture[]
+  TourReview            TourReview[]
   // @@index([slug])
   Delivery              Delivery[]
   deliveryRequests      DeliveryRequest[]
@@ -9345,6 +9346,7 @@ model TourPackage {
   // Relationship with Destination
   destinations Destination[]
   departures   TourDeparture[]
+  reviews      TourReview[]
 
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -9385,6 +9387,27 @@ model TourDeparture {
   @@index([tourPackageId])
   @@index([departureDate])
   @@index([status])
+}
+
+model TourReview {
+  id            String      @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String      @db.ObjectId
+  company       Company     @relation(fields: [companyId], references: [id])
+  tourPackageId String      @db.ObjectId
+  tourPackage   TourPackage @relation(fields: [tourPackageId], references: [id], onDelete: Cascade)
+  bookingId     String      @unique @db.ObjectId
+  userId        String      @db.ObjectId
+  authorName    String
+  rating        Int
+  title         String?
+  body          String
+  status        String      @default("PUBLISHED") // PUBLISHED | HIDDEN
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([companyId])
+  @@index([tourPackageId])
+  @@index([userId])
 }
 
 // Add this enum definition to your schema.prisma file

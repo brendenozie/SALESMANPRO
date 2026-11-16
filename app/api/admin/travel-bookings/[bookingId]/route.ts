@@ -2,6 +2,7 @@ import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
 
 const formatDate = (date?: Date | string | null) =>
   date ? new Date(date).toISOString().split("T")[0] : "N/A";
@@ -179,6 +180,14 @@ const formatDate = (date?: Date | string | null) =>
           await cacheDel(`tenant:${companyId}:travel-bookings:*`);
           await cacheDel(`admin:travel-bookings:${companyId}:*`);
         } catch {}
+
+    if (status === "CONFIRMED" && existingBooking.status !== "CONFIRMED") {
+      sendTravelBookingNotification({ companyId, event: "BOOKING_CONFIRMED", booking: updatedBooking }).catch(() => {});
+    } else if (status === "CANCELLED" && existingBooking.status !== "CANCELLED") {
+      sendTravelBookingNotification({ companyId, event: "BOOKING_CANCELLED", booking: updatedBooking }).catch(() => {});
+    } else if (recordPaymentAmount && Number(recordPaymentAmount) > 0) {
+      sendTravelBookingNotification({ companyId, event: "PAYMENT_RECEIVED", booking: updatedBooking }).catch(() => {});
+    }
 
     return formatResponse(true, {
           id: updatedBooking.id,
