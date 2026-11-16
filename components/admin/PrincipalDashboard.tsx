@@ -3,6 +3,7 @@
 import React from 'react';
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import WeeklyLearningImpactCard from "@/components/learning/WeeklyLearningImpactCard";
 import { 
   UsersIcon, BriefcaseIcon, BookOpenIcon, CalendarDaysIcon, 
   StarIcon, ArrowTrendingUpIcon, ArrowTrendingDownIcon, RocketLaunchIcon, 
@@ -294,6 +295,11 @@ export default function PrincipalDashboard({ data, adminSlug }: { data: any; adm
           
         </div>
       </div>
+
+      {/* Weekly Learning-Impact Digest */}
+      {safeData.companyId && (
+        <WeeklyLearningImpactCard companyId={safeData.companyId} contextType="SCHOOL" />
+      )}
     </div>
   );
 }

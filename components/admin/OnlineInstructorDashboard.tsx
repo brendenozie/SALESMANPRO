@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import WeeklyLearningImpactCard from "@/components/learning/WeeklyLearningImpactCard";
 import {
   AcademicCapIcon,
   PlusCircleIcon,
@@ -273,6 +274,8 @@ export default function OnlineInstructorDashboard({
           </div>
         </section>
       )}
+
+      <WeeklyLearningImpactCard companyId={companyId} contextType="ONLINE_COURSE" />
     </div>
   );
 }
