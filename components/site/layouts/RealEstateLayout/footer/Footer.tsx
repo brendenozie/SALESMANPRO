@@ -30,6 +30,9 @@ interface SocialLink {
 
 export default function Footer() {
   const { storeFormData } = useStoreContext() || {};
+  const [newsletterEmail, setNewsletterEmail] = React.useState("");
+  const [newsletterMsg, setNewsletterMsg] = React.useState<string | null>(null);
+  const [subscribing, setSubscribing] = React.useState(false);
   const {
     name = "Your Business Name",
     slug,
@@ -47,14 +50,14 @@ export default function Footer() {
     addresses?.length > 0
       ? addresses.slice(0, 3)
       : [
-          {
-            id: "primary-fallback",
-            label: "Global Headquarters",
-            address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
-            contactPhone: contactPhone,
-            contactEmail: contactEmail,
-          },
-        ];
+        {
+          id: "primary-fallback",
+          label: "Global Headquarters",
+          address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+          contactPhone: contactPhone,
+          contactEmail: contactEmail,
+        },
+      ];
 
   const primary = themeSettings?.primaryColor || "#10B981"; // emerald-500
   const secondary = themeSettings?.secondaryColor || "#F59E0B"; // amber-500
@@ -100,7 +103,7 @@ export default function Footer() {
                 </p>
               )}
             </EditableElement>
-            
+
             {/* Social Links */}
             {socialLinks && socialLinks.length > 0 && (
               <div className="flex flex-wrap gap-3 pt-2">
@@ -137,7 +140,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  href={`/${baseSlug}/listings`}
+                  href={`/site/${baseSlug}/realestate/listings`}
                   className="flex items-center text-gray-400 hover:text-white transition-colors text-sm"
                 >
                   <BuildingOfficeIcon className="h-5 w-5 mr-2 text-gray-500" />
@@ -146,7 +149,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  href={`/${baseSlug}/about`}
+                  href={`/site/${baseSlug}/realestate/about`}
                   className="flex items-center text-gray-400 hover:text-white transition-colors text-sm"
                 >
                   <InformationCircleIcon className="h-5 w-5 mr-2 text-gray-500" />
@@ -155,7 +158,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  href={`/${baseSlug}/contact`}
+                  href={`/site/${baseSlug}/realestate/contact`}
                   className="flex items-center text-gray-400 hover:text-white transition-colors text-sm"
                 >
                   <BuildingStorefrontIcon className="h-5 w-5 mr-2 text-gray-500" />
@@ -200,21 +203,51 @@ export default function Footer() {
             <p className="text-sm text-gray-400 mb-4">
               Sign up to receive updates on new listings and market insights.
             </p>
-            <form className="flex flex-col space-y-3" onSubmit={(e) => e.preventDefault()}>
-              <input
-                type="email"
-                placeholder="Your email"
-                className="px-4 py-2 rounded-md bg-gray-800 text-gray-200 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm border border-gray-700"
-                aria-label="Email for newsletter"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center justify-center px-4 py-2 text-gray-900 font-semibold rounded-md hover:opacity-90 transition-opacity text-sm"
-                style={{ backgroundColor: secondary }}
+              <form
+                className="flex flex-col space-y-3"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!newsletterEmail.trim() || !baseSlug) return;
+                  setSubscribing(true);
+                  setNewsletterMsg(null);
+                  try {
+                    const res = await fetch(`/api/site/${encodeURIComponent(baseSlug)}/newsletter/subscribe`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ email: newsletterEmail.trim() }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok || json?.success === false) {
+                      throw new Error(json?.message || "Subscription failed");
+                    }
+                    setNewsletterMsg("Subscribed! You will receive new listing alerts.");
+                    setNewsletterEmail("");
+                  } catch (err: any) {
+                    setNewsletterMsg(err.message || "Could not subscribe.");
+                  } finally {
+                    setSubscribing(false);
+                  }
+                }}
               >
-                Subscribe
-              </button>
-            </form>
+                <input
+                  type="email"
+                  required
+                  value={newsletterEmail}
+                  onChange={(e) => setNewsletterEmail(e.target.value)}
+                  placeholder="Your email"
+                  className="px-4 py-2 rounded-md bg-gray-800 text-gray-200 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm border border-gray-700"
+                  aria-label="Email for newsletter"
+                />
+                <button
+                  type="submit"
+                  disabled={subscribing}
+                  className="inline-flex items-center justify-center px-4 py-2 text-gray-900 font-semibold rounded-md hover:opacity-90 disabled:opacity-50 transition-opacity text-sm"
+                  style={{ backgroundColor: secondary }}
+                >
+                  {subscribing ? "Subscribing..." : "Subscribe"}
+                </button>
+                {newsletterMsg && <p className="text-xs text-amber-400">{newsletterMsg}</p>}
+              </form>
           </div>
         </div>
 

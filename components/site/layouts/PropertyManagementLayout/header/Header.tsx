@@ -81,7 +81,7 @@ export default function Header() {
     if (user.role?.toLowerCase() === "admin") {
       router.push(`/dashboards`);
     } else {
-      router.push(`/realestate/profile`);
+      router.push(`/propertymanagement/profile`);
     }
   };
 
@@ -160,7 +160,7 @@ export default function Header() {
           ].map((item) => (
             <Link
               key={item.label}
-              href={`${item.label.toLowerCase()==="home" ? "/" : `/propertymanagement/${item.path}`}`}
+              href={`${item.label.toLowerCase() === "home" ? "/" : `/propertymanagement/${item.path}`}`}
               className="relative text-gray-700 uppercase tracking-wide font-medium text-lg group hover:text-emerald-600"
             >
               {item.label}
@@ -183,14 +183,14 @@ export default function Header() {
               <button onClick={handleUserAction} className="font-medium text-gray-700">
                 {user.name || "Profile"}
               </button>
-              <button onClick={()=> {
-                  const returnTo = window.location.origin;
+              <button onClick={() => {
+                const returnTo = window.location.origin;
 
-                  signOut({
-                    redirect: true,
-                    callbackUrl: `/logout?returnTo=${encodeURIComponent(returnTo)}`,
-                  });
-                }} className="text-red-600 font-semibold">
+                signOut({
+                  redirect: true,
+                  callbackUrl: `/logout?returnTo=${encodeURIComponent(returnTo)}`,
+                });
+              }} className="text-red-600 font-semibold">
                 Logout
               </button>
             </div>
@@ -258,7 +258,7 @@ export default function Header() {
                     Profile
                   </button>
                   <button
-                    onClick={()=> {
+                    onClick={() => {
                       const returnTo = window.location.origin;
 
                       signOut({

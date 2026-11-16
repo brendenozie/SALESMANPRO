@@ -4,6 +4,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { HostelMaintenanceRequestStatus, HostelMaintenanceRequestPriority } from "@prisma/client";
+import { dispatchPropertyNotification } from "@/lib/properties/notifications";
 
   async function getTicket(_req: Request, context: HandlerContext) {
     const companyId = context.companyId;
@@ -91,6 +92,17 @@ import { HostelMaintenanceRequestStatus, HostelMaintenanceRequestPriority } from
               await cacheDel(`tenant:${companyId}:maintenance:*`);
               await cacheDel(`admin:maintenance:*`);
             } catch (e) { }
+
+            if (status && updatedTicket.reporter?.email) {
+              dispatchPropertyNotification({
+                companyId,
+                recipientEmail: updatedTicket.reporter.email,
+                recipientName: updatedTicket.reporter.name,
+                subject: `Maintenance Ticket Updated: ${status}`,
+                message: `Your maintenance request for unit ${updatedTicket.room?.roomNumber || ""} is now ${status}.`,
+                data: { propertyName: `Unit ${updatedTicket.room?.roomNumber || ""}` },
+              }).catch(() => {});
+            }
 
             return formatResponse(true, updatedTicket, "Maintenance ticket updated successfully", 200);
           }

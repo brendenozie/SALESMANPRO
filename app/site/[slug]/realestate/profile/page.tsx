@@ -25,6 +25,7 @@ import {
   ClockIcon,
 } from '@heroicons/react/24/outline';
 import { StarIcon, HeartIcon as HeartSolidIcon } from '@heroicons/react/24/solid';
+import OwnerAndRentPortalSection from '@/components/site/OwnerAndRentPortalSection';
 
 const BedIcon = (props: { className: string }) => (
   <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" {...props}>
@@ -495,6 +496,12 @@ export default function RealEstateDashboard() {
                 </span>
               </div>
             ))}
+            <OwnerAndRentPortalSection
+              slug={slug}
+              basePath="realestate"
+              invoices={dashboardData?.invoices || []}
+              tenancies={dashboardData?.tenancies || []}
+            />
           </div>
         )}
 

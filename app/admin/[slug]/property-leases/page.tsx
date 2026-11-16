@@ -15,7 +15,7 @@ export default async function PropertyLeasesPage({ params }: PageProps) {
   const company = await findCompanyCached(slug, "page");
   if (!company) return <div className="p-8 text-center text-slate-500">Company not found</div>;
 
-  const [leases, owners, rooms, members] = await Promise.all([
+  const [leases, owners, rooms, members, deposits, expenses, inspections] = await Promise.all([
     prisma.propertyLease.findMany({
       where: { companyId: company.id },
       include: { owner: { select: { id: true, name: true } }, deposits: true },
@@ -37,6 +37,21 @@ export default async function PropertyLeasesPage({ params }: PageProps) {
         student: { select: { firstName: true, lastName: true } },
       },
     }),
+    prisma.propertyDeposit.findMany({
+      where: { companyId: company.id },
+      include: { lease: { select: { leaseNumber: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.propertyExpense.findMany({
+      where: { companyId: company.id },
+      include: { owner: { select: { name: true } } },
+      orderBy: { incurredAt: "desc" },
+    }),
+    prisma.propertyInspection.findMany({
+      where: { companyId: company.id },
+      include: { lease: { select: { leaseNumber: true } } },
+      orderBy: { scheduledDate: "desc" },
+    }),
   ]);
 
   return (
@@ -45,6 +60,9 @@ export default async function PropertyLeasesPage({ params }: PageProps) {
       currency={company.currency || "KES"}
       initialLeases={JSON.parse(JSON.stringify(leases))}
       initialOwners={JSON.parse(JSON.stringify(owners))}
+      initialDeposits={JSON.parse(JSON.stringify(deposits))}
+      initialExpenses={JSON.parse(JSON.stringify(expenses))}
+      initialInspections={JSON.parse(JSON.stringify(inspections))}
       rooms={JSON.parse(JSON.stringify(rooms))}
       members={JSON.parse(JSON.stringify(members))}
     />

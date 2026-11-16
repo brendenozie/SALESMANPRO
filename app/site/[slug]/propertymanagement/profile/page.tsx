@@ -18,6 +18,7 @@ import {
   BanknotesIcon,
   KeyIcon,
 } from '@heroicons/react/24/outline';
+import OwnerAndRentPortalSection from '@/components/site/OwnerAndRentPortalSection';
 
 const SidebarItem = ({
   icon: Icon,
@@ -343,6 +344,12 @@ export default function PropertyManagementCustomerDashboard() {
                 No active leases or room allocations recorded.
               </div>
             )}
+            <OwnerAndRentPortalSection
+              slug={slug}
+              basePath="propertymanagement"
+              invoices={dashboardData?.invoices || []}
+              tenancies={dashboardData?.tenancies || []}
+            />
           </div>
         )}
 

@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { dispatchPropertyNotification } from "@/lib/properties/notifications";
 
   async function getShowing(_req: Request, context: HandlerContext) {
     const companyId = context.companyId;
@@ -97,7 +98,20 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
             const updatedShowing = await prisma.showing.update({
               where: { id: showingId },
               data: updateData,
+              include: { consumer: { select: { email: true, phone: true, name: true } } },
             });
+
+            if (status && updatedShowing.consumer) {
+              dispatchPropertyNotification({
+                companyId,
+                recipientEmail: updatedShowing.consumer.email,
+                recipientPhone: updatedShowing.consumer.phone,
+                recipientName: updatedShowing.consumer.name || updatedShowing.clientName,
+                subject: `Property Viewing ${status}: ${updatedShowing.propertyName}`,
+                message: `Your property viewing for ${updatedShowing.propertyName} scheduled on ${updatedShowing.dateTime.toLocaleString()} is now ${status}.`,
+                data: { propertyName: updatedShowing.propertyName },
+              }).catch(() => {});
+            }
 
             try {
               await cacheDel(`tenant:${companyId}:showings:*`);
