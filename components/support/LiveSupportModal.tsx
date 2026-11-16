@@ -12,6 +12,9 @@ import {
   ArrowTopRightOnSquareIcon,
 } from "@heroicons/react/24/outline";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { PaperClipIcon } from "@heroicons/react/24/outline";
+import { uploadMediaFileWithProgress } from "@/lib/media/uploadClient";
 
 interface Message {
   id: string;
@@ -45,14 +48,26 @@ export default function LiveSupportModal({
   const [mode, setMode] = useState<"chat" | "ticket">("chat");
 
   // Ticket creation form state
+  const { data: session } = useSession();
   const [ticketSubject, setTicketSubject] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [customerEmail, setCustomerEmail] = useState("");
   const [ticketPriority, setTicketPriority] = useState<"LOW" | "MEDIUM" | "HIGH" | "URGENT">("MEDIUM");
+  const [environment, setEnvironment] = useState<"SALESMANPRO_PLATFORM" | "GHUBA_MARKETPLACE" | "SCHOOL_INSTITUTION">("SALESMANPRO_PLATFORM");
+  const [productModule, setProductModule] = useState("pos");
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const [ticketError, setTicketError] = useState<string | null>(null);
   const [ticketSuccess, setTicketSuccess] = useState<{ ticketNumber: string; id: string } | null>(null);
   const [isSubmittingTicket, setIsSubmittingTicket] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const u = session?.user as any;
+    if (u?.name && !customerName) setCustomerName(u.name);
+    if (u?.email && !customerEmail) setCustomerEmail(u.email);
+  }, [session]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -117,11 +132,28 @@ export default function LiveSupportModal({
     }
   };
 
+  const handleFileAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploading(true);
+    setTicketError(null);
+    try {
+      const url = await uploadMediaFileWithProgress(file, { type: "document" });
+      setAttachments((prev) => [...prev, url]);
+    } catch (err: any) {
+      setTicketError(err?.message || "Failed to upload attachment.");
+    } finally {
+      setIsUploading(false);
+      e.target.value = "";
+    }
+  };
+
   const handleCreateTicketSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ticketSubject || !customerName || !customerEmail || isSubmittingTicket) return;
 
     setIsSubmittingTicket(true);
+    setTicketError(null);
     try {
       const res = await fetch("/api/support/tickets", {
         method: "POST",
@@ -131,12 +163,15 @@ export default function LiveSupportModal({
           message:
             messages.length > 1
               ? `Chat History:\n` +
-                messages.map((m) => `[${m.sender.toUpperCase()}]: ${m.text}`).join("\n") +
-                `\n\nLatest Request:\n${ticketSubject}`
+              messages.map((m) => `[${m.sender.toUpperCase()}]: ${m.text}`).join("\n") +
+              `\n\nLatest Request:\n${ticketSubject}`
               : ticketSubject,
           customerName,
           customerEmail,
           priority: ticketPriority,
+          environment,
+          productModule,
+          attachments,
           channel: "LIVE_CHAT",
         }),
       });
@@ -147,11 +182,12 @@ export default function LiveSupportModal({
           ticketNumber: data.ticket.ticketNumber,
           id: data.ticket.id,
         });
+        setAttachments([]);
       } else {
-        alert(data.error || "Failed to create ticket");
+        setTicketError(data.error || "Failed to create ticket");
       }
     } catch (err: any) {
-      alert("Network error: " + err.message);
+      setTicketError("Network error: " + err.message);
     } finally {
       setIsSubmittingTicket(false);
     }
@@ -203,9 +239,8 @@ export default function LiveSupportModal({
               {messages.map((m) => (
                 <div
                   key={m.id}
-                  className={`flex gap-3 ${
-                    m.sender === "user" ? "justify-end" : "justify-start"
-                  }`}
+                  className={`flex gap-3 ${m.sender === "user" ? "justify-end" : "justify-start"
+                    }`}
                 >
                   {m.sender !== "user" && (
                     <div className="w-8 h-8 rounded-full bg-orange-600 text-white flex items-center justify-center flex-shrink-0 text-xs font-bold mt-1 shadow-sm">
@@ -214,11 +249,10 @@ export default function LiveSupportModal({
                   )}
 
                   <div
-                    className={`max-w-[80%] rounded-2xl p-4 text-sm leading-relaxed ${
-                      m.sender === "user"
+                    className={`max-w-[80%] rounded-2xl p-4 text-sm leading-relaxed ${m.sender === "user"
                         ? "bg-orange-600 text-white rounded-br-sm shadow-md"
                         : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 rounded-bl-sm shadow-sm"
-                    }`}
+                      }`}
                   >
                     <div className="whitespace-pre-wrap">{m.text}</div>
 
@@ -243,9 +277,8 @@ export default function LiveSupportModal({
                     )}
 
                     <span
-                      className={`text-[10px] block mt-1.5 ${
-                        m.sender === "user" ? "text-orange-200 text-right" : "text-slate-400"
-                      }`}
+                      className={`text-[10px] block mt-1.5 ${m.sender === "user" ? "text-orange-200 text-right" : "text-slate-400"
+                        }`}
                     >
                       {m.timestamp}
                     </span>
@@ -397,9 +430,52 @@ export default function LiveSupportModal({
                       {ticketPriority === "URGENT"
                         ? "< 1 hour"
                         : ticketPriority === "HIGH"
-                        ? "< 4 hours"
-                        : "< 24 hours"}
+                          ? "< 4 hours"
+                          : "< 24 hours"}
                     </div>
+                  </div>
+                </div>
+
+                {ticketError && (
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs font-bold">
+                    {ticketError}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                      Environment
+                    </label>
+                    <select
+                      value={environment}
+                      onChange={(e: any) => setEnvironment(e.target.value)}
+                      className="w-full px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm outline-none focus:ring-2 focus:ring-orange-500"
+                    >
+                      <option value="SALESMANPRO_PLATFORM">SalesmanPro Platform</option>
+                      <option value="GHUBA_MARKETPLACE">Ghuba Marketplace</option>
+                      <option value="SCHOOL_INSTITUTION">School & Institution</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                      Affected Module / App
+                    </label>
+                    <select
+                      value={productModule}
+                      onChange={(e) => setProductModule(e.target.value)}
+                      className="w-full px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm outline-none focus:ring-2 focus:ring-orange-500"
+                    >
+                      <option value="pos">POS & Checkout</option>
+                      <option value="website-builder">Website Builder</option>
+                      <option value="payments-mpesa">Payments & M-Pesa</option>
+                      <option value="inventory">Inventory & Stock</option>
+                      <option value="orders-fulfillment">Orders & Delivery</option>
+                      <option value="android-app">Android App</option>
+                      <option value="desktop-app">Desktop App</option>
+                      <option value="printing-hardware">Printers & Hardware</option>
+                      <option value="billing-account">Account & Billing</option>
+                    </select>
                   </div>
                 </div>
 
@@ -415,6 +491,33 @@ export default function LiveSupportModal({
                     placeholder="e.g. M-Pesa STK Push timeout during checkout"
                     className="w-full px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm outline-none focus:ring-2 focus:ring-orange-500"
                   />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Attach Screenshot / Document (Optional)
+                  </label>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer hover:border-orange-500">
+                      <PaperClipIcon className="w-4 h-4 text-orange-500" />
+                      {isUploading ? "Uploading..." : "Attach File"}
+                      <input
+                        type="file"
+                        accept="image/*,application/pdf"
+                        onChange={handleFileAttach}
+                        disabled={isUploading}
+                        className="hidden"
+                      />
+                    </label>
+                    {attachments.map((url, idx) => (
+                      <span
+                        key={idx}
+                        className="text-[11px] px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-medium"
+                      >
+                        File #{idx + 1} attached
+                      </span>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="pt-3">

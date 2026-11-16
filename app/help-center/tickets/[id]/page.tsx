@@ -11,9 +11,11 @@ import {
   CheckCircleIcon,
   TagIcon,
   StarIcon,
+  PaperClipIcon,
 } from "@heroicons/react/24/outline";
 import { StarIcon as StarFilled } from "@heroicons/react/24/solid";
 import MainLayout from "@/components/MainLayout";
+import { uploadMediaFileWithProgress } from "@/lib/media/uploadClient";
 
 export default function CustomerTicketPage() {
   const params = useParams();
@@ -22,6 +24,9 @@ export default function CustomerTicketPage() {
   const [ticket, setTicket] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [replyText, setReplyText] = useState("");
+  const [attachments, setAttachments] = useState<string[]>([]);
+  const [isUploading, setIsUploading] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [senderName, setSenderName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [csatRating, setCsatRating] = useState<number>(5);
@@ -56,32 +61,48 @@ export default function CustomerTicketPage() {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [ticket?.messages]);
 
+  const handleFileAttach = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsUploading(true);
+    setActionError(null);
+    try {
+      const url = await uploadMediaFileWithProgress(file, { type: "document" });
+      setAttachments((prev) => [...prev, url]);
+    } catch (err: any) {
+      setActionError(err?.message || "Failed to upload attachment.");
+    } finally {
+      setIsUploading(false);
+      e.target.value = "";
+    }
+  };
+
   const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!replyText.trim() || isSubmitting) return;
 
     setIsSubmitting(true);
+    setActionError(null);
     try {
       const res = await fetch(`/api/support/tickets/${ticket.id}/messages`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          senderName: senderName || ticket.customerName,
-          senderEmail: ticket.customerEmail,
-          senderRole: "CUSTOMER",
           message: replyText.trim(),
+          attachments,
         }),
       });
 
       const data = await res.json();
       if (data.success) {
         setReplyText("");
+        setAttachments([]);
         fetchTicket();
       } else {
-        alert(data.error || "Failed to submit reply");
+        setActionError(data.error || "Failed to submit reply");
       }
     } catch (e: any) {
-      alert("Error: " + e.message);
+      setActionError("Error: " + e.message);
     } finally {
       setIsSubmitting(false);
     }
@@ -194,6 +215,15 @@ export default function CustomerTicketPage() {
                   <span>Customer: <strong className="text-slate-800 dark:text-slate-200">{ticket.customerName}</strong></span>
                   <span>Email: <strong className="text-slate-800 dark:text-slate-200">{ticket.customerEmail}</strong></span>
                   <span>Priority: <strong className="text-slate-800 dark:text-slate-200">{ticket.priority}</strong></span>
+                  {ticket.environment && (
+                    <span>Environment: <strong className="text-slate-800 dark:text-slate-200">{ticket.environment.replace(/_/g, " ")}</strong></span>
+                  )}
+                  {ticket.productModule && (
+                    <span>Module: <strong className="text-slate-800 dark:text-slate-200">{ticket.productModule}</strong></span>
+                  )}
+                  {ticket.assignedToName && (
+                    <span>Agent: <strong className="text-slate-800 dark:text-slate-200">{ticket.assignedToName}</strong></span>
+                  )}
                 </div>
               </div>
 
@@ -261,11 +291,10 @@ export default function CustomerTicketPage() {
                     .map((msg: any) => (
                       <div
                         key={msg.id}
-                        className={`flex gap-3 ${
-                          msg.senderRole === "CUSTOMER"
+                        className={`flex gap-3 ${msg.senderRole === "CUSTOMER"
                             ? "justify-end"
                             : "justify-start"
-                        }`}
+                          }`}
                       >
                         {msg.senderRole !== "CUSTOMER" && (
                           <div className="w-8 h-8 rounded-full bg-orange-600 text-white flex items-center justify-center flex-shrink-0 text-xs font-bold mt-1">
@@ -274,17 +303,32 @@ export default function CustomerTicketPage() {
                         )}
 
                         <div
-                          className={`max-w-[80%] rounded-2xl p-4 text-sm leading-relaxed ${
-                            msg.senderRole === "CUSTOMER"
+                          className={`max-w-[80%] rounded-2xl p-4 text-sm leading-relaxed ${msg.senderRole === "CUSTOMER"
                               ? "bg-orange-600 text-white rounded-br-sm shadow-sm"
                               : "bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-bl-sm"
-                          }`}
+                            }`}
                         >
                           <div className="flex items-center justify-between gap-4 mb-1 text-xs opacity-80">
                             <span className="font-bold">{msg.senderName}</span>
                             <span>{new Date(msg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                           </div>
                           <div className="whitespace-pre-wrap">{msg.message}</div>
+                          {Array.isArray(msg.attachments) && msg.attachments.length > 0 && (
+                            <div className="mt-2 pt-2 border-t border-white/20 flex flex-wrap gap-2">
+                              {msg.attachments.map((url: string, idx: number) => (
+                                <a
+                                  key={idx}
+                                  href={url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[11px] font-bold underline"
+                                >
+                                  <PaperClipIcon className="w-3.5 h-3.5" />
+                                  Attachment {idx + 1}
+                                </a>
+                              ))}
+                            </div>
+                          )}
                         </div>
 
                         {msg.senderRole === "CUSTOMER" && (
@@ -298,34 +342,65 @@ export default function CustomerTicketPage() {
                 </div>
 
                 {/* Reply Form */}
-                {ticket.status !== "CLOSED" ? (
-                  <form
-                    onSubmit={handleSendReply}
-                    className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3"
-                  >
-                    <textarea
-                      rows={3}
-                      value={replyText}
-                      onChange={(e) => setReplyText(e.target.value)}
-                      placeholder="Type your message or follow-up details..."
-                      className="w-full p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-orange-500"
-                    />
-                    <div className="flex justify-end">
-                      <button
-                        type="submit"
-                        disabled={!replyText.trim() || isSubmitting}
-                        className="px-6 py-2.5 bg-orange-600 text-white font-bold rounded-xl hover:bg-orange-700 transition-colors shadow-md disabled:opacity-50 text-xs flex items-center gap-2"
-                      >
-                        <PaperAirplaneIcon className="w-4 h-4" />
-                        {isSubmitting ? "Sending..." : "Send Reply"}
-                      </button>
+                {/* Reply / Reopen Form */}
+                <form
+                  onSubmit={handleSendReply}
+                  className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-3"
+                >
+                  {actionError && (
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-xs font-bold">
+                      {actionError}
                     </div>
-                  </form>
-                ) : (
-                  <div className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-center text-xs text-slate-500">
-                    This ticket is closed. If you have new questions, please open a new ticket or start a live chat.
+                  )}
+                  {(ticket.status === "RESOLVED" || ticket.status === "CLOSED") && (
+                    <p className="text-xs text-amber-600 dark:text-amber-400 font-semibold">
+                      Still need help? Sending a reply will automatically reopen this ticket.
+                    </p>
+                  )}
+                  <textarea
+                    rows={3}
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    placeholder="Type your message or follow-up details..."
+                    className="w-full p-4 bg-slate-50 dark:bg-slate-800/60 rounded-2xl border border-slate-200 dark:border-slate-700 text-sm outline-none focus:ring-2 focus:ring-orange-500"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 cursor-pointer hover:bg-slate-200">
+                        <PaperClipIcon className="w-4 h-4 text-orange-500" />
+                        {isUploading ? "Uploading..." : "Attach Evidence"}
+                        <input
+                          type="file"
+                          accept="image/*,application/pdf"
+                          onChange={handleFileAttach}
+                          disabled={isUploading}
+                          className="hidden"
+                        />
+                      </label>
+                      {attachments.map((_, idx) => (
+                        <span
+                          key={idx}
+                          className="text-[11px] px-2 py-1 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold"
+                        >
+                          File #{idx + 1}
+                        </span>
+                      ))}
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={!replyText.trim() || isSubmitting || isUploading}
+                      className="px-6 py-2.5 bg-orange-600 text-white font-bold rounded-xl hover:bg-orange-700 transition-colors shadow-md disabled:opacity-50 text-xs flex items-center gap-2"
+                    >
+                      <PaperAirplaneIcon className="w-4 h-4" />
+                      {isSubmitting
+                        ? "Sending..."
+                        : ticket.status === "RESOLVED" || ticket.status === "CLOSED"
+                          ? "Reopen & Send Reply"
+                          : "Send Reply"}
+                    </button>
                   </div>
-                )}
+                </form>
               </div>
             </div>
           )}

@@ -223,17 +223,17 @@ export default function HelpCenter() {
             </section>
 
             {/* Quick Ticket Lookup Bar */}
-            <div className="max-w-xl mx-auto mb-16 p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex items-center justify-between gap-3">
+            <div className="max-w-2xl mx-auto mb-16 p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300 pl-2">
                 <TicketIcon className="w-4 h-4 text-orange-500" />
                 Track Ticket:
               </div>
-              <form onSubmit={handleTicketLookup} className="flex-1 flex gap-2">
+              <form onSubmit={handleTicketLookup} className="flex-1 flex gap-2 min-w-[200px]">
                 <input
                   type="text"
                   value={ticketLookup}
                   onChange={(e) => setTicketLookup(e.target.value)}
-                  placeholder="e.g. TKT-2026-1042"
+                  placeholder="e.g. TKT-2026-A1B2C3"
                   className="w-full px-3 py-1.5 bg-slate-50 dark:bg-slate-800 rounded-xl text-xs outline-none uppercase font-mono"
                 />
                 <button
@@ -243,6 +243,12 @@ export default function HelpCenter() {
                   Lookup
                 </button>
               </form>
+              <Link
+                href="/help-center/tickets"
+                className="px-4 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 text-xs font-bold hover:bg-orange-100 transition-colors"
+              >
+                My Tickets →
+              </Link>
             </div>
 
             {/* Category Bento Grid */}
