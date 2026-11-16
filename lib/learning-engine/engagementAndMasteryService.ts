@@ -28,6 +28,7 @@ export interface LearningMission {
 export interface LearnerEngagementState {
   xp: number;
   level: number;
+  weeklyGoalLessons?: number;
   badges: string[];
   missions: LearningMission[];
   topicMastery: Record<string, TopicMasteryEntry>;
@@ -76,6 +77,7 @@ export async function getLearnerEngagementState(
   return {
     xp,
     level: Math.max(1, Math.floor(xp / 100) + 1),
+    weeklyGoalLessons: typeof raw.weeklyGoalLessons === "number" ? raw.weeklyGoalLessons : 5,
     badges: Array.isArray(raw.badges) ? raw.badges : [],
     missions: Array.isArray(raw.missions) && raw.missions.length > 0 ? raw.missions : DEFAULT_MISSIONS,
     topicMastery:
@@ -223,9 +225,46 @@ export async function getAdaptiveRecommendations(
   return {
     xp: state.xp,
     level: state.level,
+    weeklyGoalLessons: state.weeklyGoalLessons ?? 5,
     badges: state.badges,
     missions: state.missions,
     needsPractice,
     readyForChallenge,
   };
+}
+
+export async function updateLearnerWeeklyGoal(
+  companyId: string,
+  userId: string,
+  contextType: LearningContextType,
+  weeklyGoalLessons: number
+) {
+  const clamped = Math.min(50, Math.max(1, Math.round(Number(weeklyGoalLessons) || 5)));
+  const state = await getLearnerEngagementState(companyId, userId, contextType);
+  state.weeklyGoalLessons = clamped;
+
+  const memoryKey = getContextKey(contextType, userId);
+  const existing = await prisma.aIAgentMemory.findFirst({
+    where: { companyId, scope: "CONVERSATION", key: memoryKey },
+    select: { id: true },
+  });
+
+  if (existing) {
+    await prisma.aIAgentMemory.update({
+      where: { id: existing.id },
+      data: { metadata: state as any },
+    });
+  } else {
+    await prisma.aIAgentMemory.create({
+      data: {
+        companyId,
+        scope: "CONVERSATION",
+        key: memoryKey,
+        content: `Learning Engine (${contextType}) — Goal ${clamped} lessons/week`,
+        metadata: state as any,
+      },
+    });
+  }
+
+  return state;
 }

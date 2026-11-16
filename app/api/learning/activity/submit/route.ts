@@ -5,6 +5,7 @@ import {
   getAdaptiveRecommendations,
   LearningContextType,
   recordActivityOutcome,
+  updateLearnerWeeklyGoal,
 } from "@/lib/learning-engine/engagementAndMasteryService";
 import { LearningActivityDefinition } from "@/lib/learning-engine/activityEngine";
 
@@ -36,26 +37,44 @@ export const POST = withApiHandler(async (request: Request) => {
   const {
     companyId,
     contextType = "ONLINE_COURSE",
+    action,
+    weeklyGoalLessons,
     activity,
     response,
   }: {
     companyId?: string;
     contextType?: LearningContextType;
+    action?: string;
+    weeklyGoalLessons?: number;
     activity?: LearningActivityDefinition;
     response?: any;
   } = body;
 
-  if (!companyId || !activity || !activity.type) {
-    return formatResponse(false, null, "companyId and activity definition are required", 400);
-  }
+    if (!companyId) {
+      return formatResponse(false, null, "companyId is required", 400);
+    }
 
-  const outcome = await recordActivityOutcome({
-    companyId,
-    userId: auth.user.id,
-    contextType,
-    activity,
-    response,
+    if (action === "SET_WEEKLY_GOAL") {
+      const state = await updateLearnerWeeklyGoal(
+        companyId,
+        auth.user.id,
+        contextType,
+        Number(weeklyGoalLessons) || 5
+      );
+      return formatResponse(true, state, "Weekly learning goal saved", 200);
+    }
+
+    if (!activity || !activity.type) {
+      return formatResponse(false, null, "activity definition is required", 400);
+    }
+
+    const outcome = await recordActivityOutcome({
+      companyId,
+      userId: auth.user.id,
+      contextType,
+      activity,
+      response,
+    });
+
+    return formatResponse(true, outcome, "Activity outcome recorded", 200);
   });
-
-  return formatResponse(true, outcome, "Activity outcome recorded", 200);
-});
