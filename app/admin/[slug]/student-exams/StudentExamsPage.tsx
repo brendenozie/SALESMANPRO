@@ -1,410 +1,210 @@
-'use client';
+"use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
-  CalendarDaysIcon, // For date
-  ClipboardDocumentCheckIcon, // Main icon for exams
-  BookOpenIcon, // For course
-  UsersIcon, // For teacher
-  ClockIcon, // For time
-  MapPinIcon, // For location
-  ChartBarIcon, // For results/grades
-  EyeIcon, // For view details
-  MagnifyingGlassIcon, // For search
-  TrophyIcon, // For good grades
-  ExclamationCircleIcon, // For upcoming/due soon
-} from '@heroicons/react/24/outline';
+  AcademicCapIcon,
+  CalendarDaysIcon,
+  ClockIcon,
+  CheckCircleIcon,
+  ArrowLeftIcon,
+  SparklesIcon,
+} from "@heroicons/react/24/outline";
+import LearningEmptyState from "@/components/learning/LearningEmptyState";
 
-// Sample Data for the Student's Exams Page
-const studentName = "Jane Wanjiru"; // Placeholder for logged-in student's name
-const studentGradeLevel = "Grade 8";
+export interface RealStudentExamItem {
+  id: string;
+  title: string;
+  subject: string;
+  category: string;
+  examDate: string;
+  durationMinutes: number;
+  maxScore: number;
+  isOnline: boolean;
+  status: "Upcoming" | "Submitted" | "Graded" | "Completed";
+  score: number | null;
+  feedback: string | null;
+}
 
-const sampleStudentExams = [
-  {
-    id: 'EX001',
-    name: 'Mathematics Midterm Exam',
-    className: 'Grade 7 Mathematics',
-    teacher: 'Mr. John Doe',
-    date: '2025-07-07',
-    time: '9:00 AM - 10:30 AM',
-    location: 'School Hall A',
-    notes: 'Covers Chapters 1-5. Bring pencils and calculator.',
-    status: 'Upcoming', // Upcoming, Completed
-    score: null,
-    totalPoints: 100,
-    feedback: null,
-  },
-  {
-    id: 'EX002',
-    name: 'English Essay Final Draft Submission',
-    className: 'Grade 8 English Language',
-    teacher: 'Mrs. Jane Smith',
-    date: '2025-07-05',
-    time: '4:00 PM', // Due time for submission
-    location: 'Online Submission',
-    notes: 'Submit via LMS. Refer to rubric for grading criteria.',
-    status: 'Upcoming',
-    score: null,
-    totalPoints: 50,
-    feedback: null,
-  },
-  {
-    id: 'EX003',
-    name: 'Science Unit 2 Test',
-    className: 'Grade 8 Science',
-    teacher: 'Ms. Emily White',
-    date: '2025-06-25', // Past date
-    time: '11:00 AM - 12:00 PM',
-    location: 'Lab 2',
-    notes: 'Covering cell biology and photosynthesis.',
-    status: 'Completed',
-    score: 85,
-    totalPoints: 100,
-    feedback: 'Good understanding of concepts, review cellular respiration.',
-  },
-  {
-    id: 'EX004',
-    name: 'History Pop Quiz - WWI',
-    className: 'Grade 8 History',
-    teacher: 'Mr. David Green',
-    date: '2025-06-20', // Past date
-    time: 'During Class',
-    location: 'Room 203',
-    notes: 'Short quiz on causes of WWI.',
-    status: 'Completed',
-    score: 9,
-    totalPoints: 10,
-    feedback: 'Excellent recall of key events!',
-  },
-  {
-    id: 'EX005',
-    name: 'Physical Education Midterm Practical',
-    className: 'Physical Education (PE)',
-    teacher: 'Coach Alex',
-    date: '2025-07-12',
-    time: '1:00 PM - 2:00 PM',
-    location: 'Gymnasium',
-    notes: 'Practical assessment of fitness and skills.',
-    status: 'Upcoming',
-    score: null,
-    totalPoints: 100,
-    feedback: null,
-  },
-];
+interface StudentExamsPageProps {
+  slug: string;
+  studentName: string;
+  gradeLevel: string;
+  exams: RealStudentExamItem[];
+}
 
-const sampleClassesForFilter = [
-  { id: 'CL101', name: 'Grade 7 Mathematics' },
-  { id: 'CL102', name: 'Grade 8 English Language' },
-  { id: 'CL103', name: 'Grade 8 Science' },
-  { id: 'CL104', name: 'Grade 8 History' },
-  { id: 'CL105', name: 'Physical Education (PE)' },
-];
+export default function StudentExamsPage({
+  slug,
+  studentName,
+  gradeLevel,
+  exams,
+}: StudentExamsPageProps) {
+  const [filterStatus, setFilterStatus] = useState<string>("ALL");
+  const [search, setSearch] = useState("");
 
-export default function StudentExamsPage() {
-  const [exams, setExams] = useState(sampleStudentExams);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterClass, setFilterClass] = useState('All');
-  const [filterStatus, setFilterStatus] = useState('All');
-  const [showDetailModal, setShowDetailModal] = useState(false);
-  const [selectedExam, setSelectedExam] = useState<typeof sampleStudentExams[number] | null>(null);
+  const filteredExams = useMemo(() => {
+    return exams.filter((ex) => {
+      const matchesStatus = filterStatus === "ALL" || ex.status === filterStatus;
+      const matchesSearch =
+        !search.trim() ||
+        ex.title.toLowerCase().includes(search.toLowerCase()) ||
+        ex.subject.toLowerCase().includes(search.toLowerCase());
+      return matchesStatus && matchesSearch;
+    });
+  }, [exams, filterStatus, search]);
 
-  const today = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  });
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'Upcoming': return 'bg-blue-100 text-blue-800';
-      case 'Completed': return 'bg-green-100 text-green-800';
-      default: return 'bg-gray-100 text-gray-800';
-    }
-  };
-
-  const getGradeColor = (gradePercentage: number | null) => {
-    if (gradePercentage === null || isNaN(gradePercentage)) return 'bg-gray-100 text-gray-800';
-    if (gradePercentage >= 90) return 'bg-green-100 text-green-800';
-    if (gradePercentage >= 80) return 'bg-blue-100 text-blue-800';
-    if (gradePercentage >= 70) return 'bg-yellow-100 text-yellow-800';
-    return 'bg-red-100 text-red-800';
-  };
-
-  const calculatePercentage = (grade: number | null, totalPoints: number): string => {
-    if (grade === null || totalPoints === 0) return 'N/A';
-    return ((grade / totalPoints) * 100).toFixed(0);
-  };
-
-  const filteredExams = exams.filter(exam => {
-    const matchesSearch = exam.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          exam.className.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          exam.teacher.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesClass = filterClass === 'All' || exam.className === filterClass;
-    const matchesStatus = filterStatus === 'All' || exam.status === filterStatus;
-    return matchesSearch && matchesClass && matchesStatus;
-  }).sort((a, b) => {
-    // Sort upcoming exams first by date (ascending), then completed exams by date (descending)
-    if (a.status === 'Upcoming' && b.status !== 'Upcoming') return -1;
-    if (a.status !== 'Upcoming' && b.status === 'Upcoming') return 1;
-    if (a.status === 'Upcoming' && b.status === 'Upcoming') {
-      return new Date(a.date).getTime() - new Date(b.date).getTime();
-    }
-    return new Date(b.date).getTime() - new Date(a.date).getTime();
-  });
-
-  const totalExams = exams.length;
-  const upcomingExamsCount = exams.filter(e => e.status === 'Upcoming').length;
-  const completedExamsCount = exams.filter(e => e.status === 'Completed').length;
-
-  // Calculate overall exam average for completed exams
-  const completedExamScores = exams.filter(e => e.status === 'Completed' && e.score !== null && e.totalPoints > 0);
-  const overallExamAverage = useMemo(() => {
-    if (completedExamScores.length === 0) return 'N/A';
-    const totalScoreSum = completedExamScores.reduce((sum, exam) => sum + (exam.score ?? 0), 0);
-    const totalPointsSum = completedExamScores.reduce((sum, exam) => sum + exam.totalPoints, 0);
-    return ((totalScoreSum / totalPointsSum) * 100).toFixed(1) + '%';
-  }, [completedExamScores]);
-
-
-  const handleViewDetails = (exam: typeof sampleStudentExams[number]) => {
-    setSelectedExam(exam);
-    setShowDetailModal(true);
-  };
-
-  // --- Exam Detail Modal ---
-  const ExamDetailModal = ({
-    exam,
-    onClose,
-  }: {
-    exam: typeof sampleStudentExams[number] | null;
-    onClose: () => void;
-  }) => {
-    if (!exam) return null;
-
-    return (
-      <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-xl shadow-lg p-6 w-full max-w-2xl">
-          <h2 className="text-2xl font-bold mb-4 text-gray-800">{exam.name}</h2>
-          <div className="space-y-3 text-gray-700 mb-6">
-            <p><span className="font-semibold">Class:</span> {exam.className}</p>
-            <p><span className="font-semibold">Teacher:</span> {exam.teacher}</p>
-            <p><span className="font-semibold">Date:</span> {new Date(exam.date).toLocaleDateString()}</p>
-            <p><span className="font-semibold">Time:</span> {exam.time}</p>
-            <p><span className="font-semibold">Location:</span> {exam.location}</p>
-            <p><span className="font-semibold">Notes:</span> {exam.notes || 'N/A'}</p>
-            <p><span className="font-semibold">Status:</span>
-              <span className={`ml-2 px-2 py-0.5 rounded-full text-xs font-semibold ${getStatusColor(exam.status)}`}>
-                {exam.status}
-              </span>
-            </p>
-
-            {exam.status === 'Completed' && (
-              <>
-                <p><span className="font-semibold">Your Score:</span> <span className="font-bold text-lg">{exam.score}/{exam.totalPoints} ({calculatePercentage(exam.score, exam.totalPoints)}%)</span></p>
-                <p><span className="font-semibold">Feedback:</span> {exam.feedback || 'No feedback provided.'}</p>
-              </>
-            )}
-          </div>
-
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  };
-  // --- End Modal Component ---
+  const upcomingCount = exams.filter((e) => e.status === "Upcoming").length;
+  const gradedCount = exams.filter((e) => e.status === "Graded").length;
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-100 min-h-screen font-sans">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
-            My Exams
-            <span className="ml-2 text-indigo-600 text-base sm:text-xl">📝</span>
-          </h1>
-          <p className="text-sm text-gray-600 mt-1">Keep track of your upcoming tests and past results, {studentName}.</p>
-        </div>
-        <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
-          <span>{today}</span>
-        </div>
-      </div>
-
-      {/* Overview Stats */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-blue-50">
-          <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <ClipboardDocumentCheckIcon className="h-7 w-7 text-blue-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Total Exams</p>
-              <h2 className="text-3xl font-bold text-gray-800">{totalExams}</h2>
-            </div>
-          </div>
-        </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-yellow-50">
-          <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <ExclamationCircleIcon className="h-7 w-7 text-yellow-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Upcoming Exams</p>
-              <h2 className="text-3xl font-bold text-gray-800">{upcomingExamsCount}</h2>
-            </div>
-          </div>
-        </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-green-50">
-          <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <TrophyIcon className="h-7 w-7 text-green-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Completed Exams</p>
-              <h2 className="text-3xl font-bold text-gray-800">{completedExamsCount}</h2>
-            </div>
-          </div>
-        </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-purple-50">
-          <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <ChartBarIcon className="h-7 w-7 text-purple-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Overall Exam Avg.</p>
-              <h2 className="text-3xl font-bold text-gray-800">{overallExamAverage}</h2>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Exams List Section */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-          <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
-            <ClipboardDocumentCheckIcon className="h-5 w-5 text-indigo-500" /> All Exams
-          </h3>
-        </div>
-
-        {/* Search and Filter */}
-        <div className="flex flex-col sm:flex-row gap-4 mb-6">
-          <div className="relative flex-grow">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
-            </div>
-            <input
-              type="text"
-              placeholder="Search by exam name, class, or teacher..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500
-                         focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-            />
-          </div>
-          <div className="flex-shrink-0">
-            <select
-              value={filterClass}
-              onChange={(e) => setFilterClass(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 space-y-6 font-sans">
+      <div className="max-w-6xl mx-auto space-y-6">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <Link
+              href={`/admin/${slug}`}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline mb-2"
             >
-              <option value="All">All Classes</option>
-              {sampleClassesForFilter.map(cls => (
-                <option key={cls.id} value={cls.name}>{cls.name}</option>
-              ))}
-            </select>
+              <ArrowLeftIcon className="w-3.5 h-3.5" />
+              Back to Learning Home
+            </Link>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Examinations &amp; Assessments
+            </h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+              {studentName} &bull; {gradeLevel}
+            </p>
           </div>
-          <div className="flex-shrink-0">
-            <select
-              value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
-            >
-              <option value="All">All Statuses</option>
-              <option value="Upcoming">Upcoming</option>
-              <option value="Completed">Completed</option>
-            </select>
+
+          <Link
+            href={`/admin/${slug}/student-portal`}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition self-start sm:self-auto"
+          >
+            <SparklesIcon className="w-4 h-4" />
+            Revise with AI Study Coach
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Total Exams</p>
+            <p className="text-2xl font-extrabold text-slate-900 dark:text-white mt-1">{exams.length}</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Upcoming</p>
+            <p className="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1">{upcomingCount}</p>
+          </div>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
+            <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Graded Results</p>
+            <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">{gradedCount}</p>
           </div>
         </div>
 
-        {/* Exams Table */}
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Exam Name</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Class (Teacher)</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Your Score</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                <th scope="col" className="relative px-6 py-3">
-                  <span className="sr-only">Actions</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredExams.length > 0 ? (
-                filteredExams.map((exam) => (
-                  <tr key={exam.id}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{exam.name}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {exam.className} <br />
-                      <span className="text-xs text-gray-400">({exam.teacher})</span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {new Date(exam.date).toLocaleDateString()} <br />
-                      <span className="text-xs text-gray-400">({exam.time})</span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {exam.status === 'Completed' ? (
-                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${getGradeColor(
-                          exam.score !== null && exam.totalPoints > 0
-                            ? (exam.score / exam.totalPoints) * 100
-                            : null
-                        )}`}>
-                          {exam.score}/{exam.totalPoints} ({calculatePercentage(exam.score, exam.totalPoints)}%)
-                        </span>
-                      ) : (
-                        <span className="text-gray-400">--</span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(exam.status)}`}>
-                        {exam.status}
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="flex flex-wrap gap-2">
+            {["ALL", "Upcoming", "Submitted", "Graded", "Completed"].map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setFilterStatus(st)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                  filterStatus === st
+                    ? "bg-indigo-600 text-white"
+                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                {st === "ALL" ? "All" : st}
+              </button>
+            ))}
+          </div>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by exam or subject..."
+            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          />
+        </div>
+
+        {filteredExams.length === 0 ? (
+          <LearningEmptyState
+            title="No examinations match this view"
+            description="Your scheduled exams and assessment results will appear here once published by your teachers."
+            ctaLabel="Open AI Revision Coach"
+            ctaHref={`/admin/${slug}/student-portal`}
+            icon={<AcademicCapIcon className="w-5 h-5" />}
+          />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredExams.map((ex) => {
+              const formattedDate = new Date(ex.examDate).toLocaleDateString("en-US", {
+                weekday: "short",
+                month: "short",
+                day: "numeric",
+              });
+              const statusBadge =
+                ex.status === "Graded"
+                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                  : ex.status === "Upcoming"
+                  ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                  : "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300";
+
+              return (
+                <div
+                  key={ex.id}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                        {ex.subject} &bull; {ex.category}
                       </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <button
-                        onClick={() => handleViewDetails(exam)}
-                        className="text-blue-600 hover:text-blue-900 flex items-center justify-end"
-                        title="View Details"
-                      >
-                        <EyeIcon className="h-4 w-4 mr-1" /> View
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-gray-500">No exams found matching your criteria.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                      <h2 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
+                        {ex.title}
+                      </h2>
+                    </div>
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusBadge}`}>
+                      {ex.status}
+                    </span>
+                  </div>
 
-      {/* Modals */}
-      {showDetailModal && selectedExam && (
-        <ExamDetailModal exam={selectedExam} onClose={() => setShowDetailModal(false)} />
-      )}
+                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center gap-1">
+                      <CalendarDaysIcon className="w-4 h-4" />
+                      {formattedDate}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <ClockIcon className="w-4 h-4" />
+                      {ex.durationMinutes} mins
+                    </span>
+                    {ex.score !== null && (
+                      <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
+                        <CheckCircleIcon className="w-4 h-4" />
+                        Score: {ex.score} / {ex.maxScore}
+                      </span>
+                    )}
+                  </div>
+
+                  {ex.feedback && (
+                    <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3">
+                      <span className="font-semibold">Teacher Feedback:</span> {ex.feedback}
+                    </p>
+                  )}
+
+                  <div className="pt-2 flex items-center justify-between">
+                    <Link
+                      href={`/admin/${slug}/student-portal`}
+                      className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                    >
+                      {ex.isOnline && ex.status === "Upcoming" ? "Launch Online Exam →" : "Practice Topic →"}
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

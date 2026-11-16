@@ -199,24 +199,23 @@ const educatorRoles = [
 function getFallbackDashboardData(type: 'student' | 'principal' | 'tutor' | 'parent' | 'default') {
   if (type === 'student') {
     return {
+      studentName: 'Student',
+      studentGradeLevel: 'Enrolled',
       studentStats: [
-        { title: 'Courses Enrolled', value: '5', description: 'Total active courses', color: 'bg-blue-50' },
-        { title: 'Assignments Due', value: '3', description: 'Upcoming deadlines', color: 'bg-red-50' },
-        { title: 'Average Grade', value: 'B+', description: 'Overall academic performance', color: 'bg-green-50' },
-        { title: 'Completed Lessons', value: '45', description: 'Lessons finished this week', color: 'bg-purple-50' },
+        { title: 'CBC Standing', value: 'ME', description: 'Meeting Expectation', color: 'bg-blue-50' },
+        { title: 'Assignments Due', value: '0', description: 'Pending tasks', color: 'bg-purple-50' },
+        { title: 'Classes Today', value: '0', description: 'Scheduled sessions', color: 'bg-yellow-50' },
+        { title: 'Attendance', value: '100%', description: 'Current term', color: 'bg-green-50' },
       ],
-      enrolledCourses: [
-        { id: 'mock-c1', title: 'Mathematics I', progress: 75 },
-        { id: 'mock-c2', title: 'Physics Basics', progress: 50 },
-      ],
-      recentGrades: [
-        { subject: 'Math', score: 88, date: '2025-06-28' },
-        { subject: 'English', score: 92, date: '2025-06-25' },
-      ],
-      upcomingAssignments: [
-        { id: 'mock-a1', title: 'Algebra Homework', dueDate: '2025-07-05', course: 'Mathematics I' },
-        { id: 'mock-a2', title: 'Physics Lab Report', dueDate: '2025-07-08', course: 'Physics Basics' },
-      ],
+      nextLesson: null,
+      upcomingAssignments: [],
+      upcomingExams: [],
+      myCourses: [],
+      recentGrades: [],
+      teacherFeedback: [],
+      personalTimetable: [],
+      studentAnnouncements: [],
+      learningAchievements: { xp: 0, level: 1, badges: [], completedGradesCount: 0 },
     };
   }
   if (type === 'parent') {

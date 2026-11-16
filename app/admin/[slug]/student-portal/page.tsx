@@ -104,7 +104,7 @@ export default async function SchoolStudentPortalPage({ params, searchParams }: 
             <p className="text-xs text-slate-400 mt-1">Student Learning Portal Access</p>
           </div>
 
-          <form method="GET" action={`/school/${slug}/student`} className="space-y-4 text-left">
+          <form method="GET" action={`/admin/${slug}/student-portal`} className="space-y-4 text-left">
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
                 Admission Number

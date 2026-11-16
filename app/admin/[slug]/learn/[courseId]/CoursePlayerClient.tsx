@@ -14,6 +14,8 @@ import {
   SparklesIcon,
   ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
+import ActivityRenderer from "@/components/learning/ActivityRenderer";
+import { buildDefaultLessonActivities } from "@/lib/learning-engine/activityEngine";
 
 interface LessonItem {
   id: string;
@@ -455,6 +457,43 @@ export default function CoursePlayerClient({
 
             <div className="prose dark:prose-invert max-w-none text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line">
               {activeLesson.content || "Review the lesson video and attached materials below, then mark this lesson complete."}
+            </div>
+
+            {/* Interactive Practice & Concept Check */}
+            <div className="space-y-4 pt-2">
+              <h3 className="text-sm font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                Interactive Practice &amp; Reflection
+              </h3>
+              {buildDefaultLessonActivities({
+                id: activeLesson.id,
+                title: activeLesson.title,
+                description: activeLesson.description,
+              }).map((act) => (
+                <ActivityRenderer
+                  key={act.id}
+                  activity={act}
+                  onComplete={async (evalRes, response) => {
+                    try {
+                      const res = await fetch("/api/learning/activity/submit", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          companyId,
+                          contextType: "ONLINE_COURSE",
+                          activity: act,
+                          response,
+                        }),
+                      });
+                      const json = await res.json();
+                      if (json.success && json.data?.newlyEarnedBadges?.length > 0) {
+                        setStatusMsg(
+                          `Badge unlocked: ${json.data.newlyEarnedBadges.join(", ")}! (+${evalRes.earnedPoints} XP)`
+                        );
+                      }
+                    } catch {}
+                  }}
+                />
+              ))}
             </div>
 
             {/* Navigation & Completion Controls */}

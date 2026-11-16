@@ -8653,6 +8653,11 @@ export const getCategoryMenus = (
         icon: DocumentTextIcon,
       },
       {
+        label: "Exams",
+        href: `/admin/${adminSlug}/student-exams`,
+        icon: AcademicCapIcon,
+      },
+      {
         label: "Grades",
         href: `/admin/${adminSlug}/studentgrades`,
         icon: ChartBarIcon,
@@ -8739,6 +8744,11 @@ export const getCategoryMenus = (
         label: "Assignments",
         href: `/admin/${adminSlug}/studentassignments`,
         icon: DocumentTextIcon,
+      },
+      {
+        label: "Exams",
+        href: `/admin/${adminSlug}/student-exams`,
+        icon: AcademicCapIcon,
       },
       {
         label: "Grades",

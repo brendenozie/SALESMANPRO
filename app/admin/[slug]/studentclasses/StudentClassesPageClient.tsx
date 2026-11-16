@@ -14,7 +14,7 @@ import {
   MapPinIcon, // For room
   ArrowRightIcon, // For navigation buttons
 } from '@heroicons/react/24/outline';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 
 // Import types from the server component file
 import type { EnrolledClassData } from './page';
@@ -41,6 +41,8 @@ export default function StudentClassesPageClient({
   companyId,
 }: StudentClassesPageClientProps) {
   const router = useRouter();
+  const params = useParams();
+  const adminSlug = typeof params?.slug === 'string' ? params.slug : companyId;
   const { primaryColor, accentColor } = useMockThemeSettings();
 
   const today = new Date().toLocaleDateString('en-US', {
@@ -64,17 +66,15 @@ export default function StudentClassesPageClient({
     return 'bg-red-100 text-red-800';
   }, []);
 
-  const handleViewDetails = useCallback((classId: string, section: 'assignments' | 'grades' | 'schedule') => {
-    // Navigate to the specific page for assignments, grades, or schedule
-    // Adjust these paths based on your actual routing structure
+  const handleViewDetails = useCallback((_classId: string, section: 'assignments' | 'grades' | 'schedule') => {
     if (section === 'assignments') {
-      router.push(`/student/${companyId}/my-classes/${classId}/assignments`);
+      router.push(`/admin/${adminSlug}/studentassignments`);
     } else if (section === 'grades') {
-      router.push(`/student/${companyId}/my-classes/${classId}/grades`);
+      router.push(`/admin/${adminSlug}/studentgrades`);
     } else if (section === 'schedule') {
-      router.push(`/student/${companyId}/my-classes/${classId}/schedule`);
+      router.push(`/admin/${adminSlug}/studentschedule`);
     }
-  }, [router, companyId]);
+  }, [router, adminSlug]);
 
   // Framer Motion Variants
   const containerVariants = {

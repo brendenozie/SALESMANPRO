@@ -1,4 +1,4 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { scoreToCbcRating } from "@/lib/school/cbcEngine";
@@ -6,8 +6,10 @@ import { NextResponse } from "next/server";
 
 export async function GET(
   request: Request,
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> | { slug: string } }
 ) {
+  const resolvedParams = await Promise.resolve(params);
+  const slug = resolvedParams.slug;
   const { searchParams } = new URL(request.url);
   const userId = searchParams.get("userId");
 
@@ -16,179 +18,361 @@ export async function GET(
   }
 
   try {
-    // 1. Fetch Student and their current Classroom Anchor
-    
-    const cacheKey = buildTenantCacheKey(`${params.slug}:${userId}`, "student", {});
+    const cacheKey = buildTenantCacheKey(`${slug}:${userId}`, "student-v2", {});
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch {}
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
-  const student = await prisma.student.findUnique({
-      where: { userId: userId },
+    const company = await prisma.company.findUnique({
+      where: { slug },
+      select: { id: true, name: true },
+    });
+
+    const student = await prisma.student.findFirst({
+      where: {
+        userId,
+        ...(company ? { companyId: company.id } : {}),
+      },
       include: {
-        user: true,
+        user: { select: { name: true, email: true } },
         StudentAcademicLevel: {
           include: {
             academicLevel: true,
             classRoom: true,
           },
-          orderBy: { assignedAt: 'desc' },
+          orderBy: { assignedAt: "desc" },
           take: 1,
         },
         Grade: {
           include: { course: true },
-          orderBy: { createdAt: 'desc' },
-          take: 5
-        }
-      }
+          orderBy: { createdAt: "desc" },
+          take: 8,
+        },
+        enrolledCourses: {
+          include: {
+            course: {
+              include: {
+                assignments: {
+                  where: { status: "Published", dueDate: { gte: new Date() } },
+                  orderBy: { dueDate: "asc" },
+                  take: 3,
+                },
+              },
+            },
+          },
+        },
+      },
     });
 
-    if (!student || !student.StudentAcademicLevel[0]) {
-      return NextResponse.json({ error: "Student or Classroom assignment not found" }, { status: 404 });
+    if (!student) {
+      return NextResponse.json({ error: "Student profile not found" }, { status: 404 });
     }
 
-    const currentLevelEntry = student.StudentAcademicLevel[0];
-    const classroomId = currentLevelEntry.classRoomId;
-    const academicLevelId = currentLevelEntry.academicLevelId;
-    const companyId = student.companyId;
+    const companyId = company?.id || student.companyId;
+    const currentLevelEntry = student.StudentAcademicLevel[0] || null;
+    const classroomId = currentLevelEntry?.classRoomId || null;
+    const academicLevelId = currentLevelEntry?.academicLevelId || null;
 
-    // 2. Load Courses assigned to this CLASSROOM (instead of enrollment table)
-    // We use CourseEducatorAssignment because it links Courses + Educators to specific Classrooms
-    const classroomCourses = await prisma.courseEducatorAssignment.findMany({
-      where: { classRoomId: classroomId as string },
-      include: {
-        course: {
+    // Classroom-assigned courses (or fallback to CourseEnrollment)
+    const classroomCourses = classroomId
+      ? await prisma.courseEducatorAssignment.findMany({
+          where: { classRoomId: classroomId },
           include: {
-            assignments: {
-              where: {
-                status: "Published",
-                dueDate: { gte: new Date() }
+            course: {
+              include: {
+                assignments: {
+                  where: { status: "Published", dueDate: { gte: new Date() } },
+                  orderBy: { dueDate: "asc" },
+                  take: 4,
+                },
               },
-              orderBy: { dueDate: 'asc' },
-              take: 3
-            }
-          }
+            },
+            educator: { include: { user: { select: { name: true } } } },
+          },
+        })
+      : [];
+
+    const courseIds = Array.from(
+      new Set([
+        ...classroomCourses.map((c) => c.courseId),
+        ...student.enrolledCourses.map((e) => e.courseId),
+      ])
+    );
+
+    const [
+      timetable,
+      announcements,
+      attendanceRecords,
+      upcomingExams,
+      recentSubmissions,
+      activeTerm,
+      companionMemory,
+    ] = await Promise.all([
+      classroomId && companyId
+        ? prisma.classSchedule.findMany({
+            where: { classroomId, companyId },
+            include: { course: true, classroom: true },
+            orderBy: { startTime: "asc" },
+          })
+        : Promise.resolve([]),
+      companyId
+        ? prisma.announcement.findMany({
+            where: {
+              companyId,
+              status: "PUBLISHED",
+              OR: [
+                { audience: "ALL" },
+                { audience: "STUDENT" },
+                { audience: "STUDENT", targetStudentIds: { has: student.id } },
+                ...(academicLevelId
+                  ? [{ audience: "ACADEMIC_LEVEL", targetAcademicLevelIds: { has: academicLevelId } }]
+                  : []),
+              ],
+            },
+            orderBy: { createdAt: "desc" },
+            take: 5,
+          })
+        : Promise.resolve([]),
+      prisma.attendanceRecord.findMany({
+        where: { studentId: student.id },
+        orderBy: { date: "desc" },
+        take: 40,
+        select: { status: true },
+      }),
+      companyId && (courseIds.length > 0 || academicLevelId)
+        ? prisma.exam.findMany({
+            where: {
+              companyId,
+              status: { in: ["PUBLISHED", "SCHEDULED", "ACTIVE", "Published"] },
+              examDate: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+              OR: [
+                ...(courseIds.length > 0 ? [{ courseId: { in: courseIds } }] : []),
+                ...(academicLevelId ? [{ academicLevelId }] : []),
+              ],
+            },
+            include: { course: { select: { title: true } } },
+            orderBy: { examDate: "asc" },
+            take: 4,
+          })
+        : Promise.resolve([]),
+      prisma.assignmentSubmission.findMany({
+        where: {
+          studentId: student.id,
+          OR: [{ feedback: { not: null } }, { grade: { not: null } }],
         },
-        educator: { include: { user: true } }
+        include: {
+          assignment: {
+            select: { title: true, maxGrade: true, course: { select: { title: true } } },
+          },
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 4,
+      }),
+      companyId
+        ? prisma.term.findFirst({
+            where: { companyId, isActive: true },
+            include: { academicYear: { select: { name: true } } },
+          })
+        : Promise.resolve(null),
+      companyId
+        ? prisma.aIAgentMemory.findFirst({
+            where: {
+              companyId,
+              agentType: "SCHOOL_STUDENT_COMPANION",
+              contextKey: `student:${student.id}`,
+            },
+            select: { memoryData: true },
+          }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    // Attendance calculation
+    const totalAtt = attendanceRecords.length;
+    const presentAtt = attendanceRecords.filter(
+      (a) => a.status === "PRESENT" || a.status === "TARDY"
+    ).length;
+    const attendanceRate = totalAtt > 0 ? `${Math.round((presentAtt / totalAtt) * 100)}%` : "100%";
+
+    // CBC Standing
+    const avgScore =
+      student.Grade.length > 0
+        ? student.Grade.reduce(
+            (acc, curr) => acc + (Number(curr.score ?? curr.gradeValue) || 0),
+            0
+          ) / student.Grade.length
+        : null;
+    const cbc = avgScore !== null ? scoreToCbcRating(avgScore) : { code: "ME", descriptor: "Meeting Expectation" };
+
+    // Merge classroom courses + enrolled courses uniquely
+    const courseMap = new Map<
+      string,
+      { id: string; name: string; teacher: string; schedule: string; currentGrade: string; progress?: number }
+    >();
+    for (const cc of classroomCourses) {
+      const latestGrade = student.Grade.find((g) => g.courseId === cc.course.id);
+      courseMap.set(cc.course.id, {
+        id: cc.course.id,
+        name: cc.course.title,
+        teacher: cc.educator?.user?.name || "Class Teacher",
+        schedule: "Classroom Session",
+        currentGrade: latestGrade ? `${latestGrade.score ?? latestGrade.gradeValue ?? 0}%` : cbc.code,
+      });
+    }
+    for (const ec of student.enrolledCourses) {
+      if (!courseMap.has(ec.course.id)) {
+        courseMap.set(ec.course.id, {
+          id: ec.course.id,
+          name: ec.course.title,
+          teacher: "Course Instructor",
+          schedule: "Enrolled Subject",
+          currentGrade: `${ec.progress ?? 0}%`,
+          progress: ec.progress ?? 0,
+        });
       }
-    });
+    }
 
-    const courseIds = classroomCourses.map(c => c.courseId);
-
-    // 3. Fetch Timetable specifically for this Classroom
-    const timetable = await prisma.classSchedule.findMany({
-      where: {
-        classroomId: classroomId,
-        companyId: companyId as string,
-      },
-      include: { 
-        course: true, 
-        classroom: true 
-      },
-      orderBy: { startTime: 'asc' }
-    });
-
-    // 4. Fetch Targeted Announcements
-    const announcements = await prisma.announcement.findMany({
-      where: {
-        companyId: companyId as string,
-        status: "PUBLISHED",
-        OR: [
-          { audience: "ALL" },
-          { audience: "STUDENT", targetStudentIds: { has: student.id } },
-          { audience: "ACADEMIC_LEVEL", targetAcademicLevelIds: { has: academicLevelId } }
-        ]
-      },
-      orderBy: { publishedAt: 'desc' },
-      take: 4
-    });
-
-    // 5. Data Transformation
-    const responseData = {
-      studentName: `${student.firstName} ${student.lastName}`,
-      studentGradeLevel: `${currentLevelEntry.classRoom?.name || "No Classroom"} - ${currentLevelEntry.academicLevel?.name}`,
-      
-      studentStats: [
-        { 
-          title: 'CBC Standing', 
-          value: student.Grade.length > 0 ? scoreToCbcRating(student.Grade.reduce((acc, curr) => acc + (Number(curr.score ?? curr.gradeValue) || 0), 0) / student.Grade.length).code : "ME", 
-          description: student.Grade.length > 0 ? scoreToCbcRating(student.Grade.reduce((acc, curr) => acc + (Number(curr.score ?? curr.gradeValue) || 0), 0) / student.Grade.length).descriptor : 'CBC Competency', 
-          color: 'bg-blue-50' 
-        },
-        { 
-          title: 'Assignments Due', 
-          value: classroomCourses.reduce((acc, curr) => acc + curr.course.assignments.length, 0).toString(), 
-          description: 'Across all subjects', 
-          color: 'bg-purple-50' 
-        },
-        { 
-          title: 'Classroom Hours', 
-          value: timetable.length.toString(), 
-          description: 'Daily sessions', 
-          color: 'bg-yellow-50' 
-        },
-        { 
-          title: 'Attendance', 
-          value: '98%', // You would query AttendanceRecord where studentId and classroomId match
-          description: 'Current term', 
-          color: 'bg-green-50' 
-        },
-      ],
-
-      // Map assignments from the classroom courses
-      upcomingAssignments: classroomCourses.flatMap(cc => 
-        cc.course.assignments.map(a => ({
+    const upcomingAssignmentsRaw = [
+      ...classroomCourses.flatMap((cc) =>
+        cc.course.assignments.map((a) => ({
           id: a.id,
           title: a.title,
           class: cc.course.title,
-          dueDate: a.dueDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          status: 'Pending'
+          rawDate: a.dueDate,
+          dueDate: a.dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+          status: "Pending",
         }))
-      ).sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime()).slice(0, 4),
+      ),
+      ...student.enrolledCourses.flatMap((ec) =>
+        ec.course.assignments.map((a) => ({
+          id: a.id,
+          title: a.title,
+          class: ec.course.title,
+          rawDate: a.dueDate,
+          dueDate: a.dueDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+          status: "Pending",
+        }))
+      ),
+    ];
 
-      // Map courses based on the Classroom context
-      myCourses: classroomCourses.map(cc => ({
-        id: cc.course.id,
-        name: cc.course.title,
-        teacher: cc.educator.user?.name || "TBD",
-        schedule: "Classroom Session",
-        // Note: For grades, you might still check CourseEnrollment if you keep it for grade storage,
-        // otherwise query student.Grade filtered by courseId.
-        currentGrade: "See details" 
+    const seenAssign = new Set<string>();
+    const upcomingAssignments = upcomingAssignmentsRaw
+      .filter((a) => {
+        if (seenAssign.has(a.id)) return false;
+        seenAssign.add(a.id);
+        return true;
+      })
+      .sort((a, b) => a.rawDate.getTime() - b.rawDate.getTime())
+      .slice(0, 5)
+      .map(({ rawDate, ...rest }) => rest);
+
+    // Next upcoming lesson
+    const todayDayNames = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+    const todayDay = todayDayNames[new Date().getDay()];
+    const todaySlots = timetable.filter(
+      (s) => String(s.dayOfWeek || "").toUpperCase() === todayDay
+    );
+    const activeDaySlots = todaySlots.length > 0 ? todaySlots : timetable;
+    const nextSlot = activeDaySlots[0] || null;
+
+    const mem: any = companionMemory?.memoryData || {};
+    const xp = typeof mem.xp === "number" ? mem.xp : 0;
+    const level = typeof mem.level === "number" ? mem.level : Math.max(1, Math.floor(xp / 100) + 1);
+    const badges: string[] = Array.isArray(mem.badges) ? mem.badges : [];
+
+    const responseData = {
+      studentName: `${student.firstName} ${student.lastName}`.trim(),
+      studentGradeLevel: currentLevelEntry
+        ? `${currentLevelEntry.classRoom?.name || "Class"} · ${currentLevelEntry.academicLevel?.name || ""}`
+        : student.currentClass || "Enrolled Student",
+      academicTermLabel: activeTerm
+        ? `${activeTerm.academicYear?.name || ""} · ${activeTerm.name}`
+        : undefined,
+      studentStats: [
+        {
+          title: "CBC Standing",
+          value: cbc.code,
+          description: cbc.descriptor,
+          color: "bg-blue-50",
+        },
+        {
+          title: "Assignments Due",
+          value: upcomingAssignments.length.toString(),
+          description: "Pending tasks",
+          color: "bg-purple-50",
+        },
+        {
+          title: "Classes Today",
+          value: activeDaySlots.length.toString(),
+          description: todaySlots.length > 0 ? "Scheduled today" : "Weekly sessions",
+          color: "bg-yellow-50",
+        },
+        {
+          title: "Attendance",
+          value: attendanceRate,
+          description: totalAtt > 0 ? `${totalAtt} recorded days` : "Current term",
+          color: "bg-green-50",
+        },
+      ],
+      nextLesson: nextSlot
+        ? {
+            courseId: nextSlot.courseId,
+            title: nextSlot.course.title,
+            topic: nextSlot.topic || "Classroom Lesson",
+            time: new Date(nextSlot.startTime).toLocaleTimeString([], {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
+            location: nextSlot.classroom?.name || "Assigned Room",
+            dayOfWeek: String(nextSlot.dayOfWeek || todayDay),
+          }
+        : null,
+      upcomingAssignments,
+      upcomingExams: upcomingExams.map((ex) => ({
+        id: ex.id,
+        title: ex.title,
+        subject: ex.course?.title || "General",
+        date: ex.examDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        durationMinutes: ex.durationMinutes || 60,
       })),
-
-      recentGrades: student.Grade.map(g => ({
+      myCourses: Array.from(courseMap.values()),
+      recentGrades: student.Grade.slice(0, 5).map((g) => ({
         id: g.id,
         assignment: g.course.title + " Assessment",
         subject: g.course.title,
-        grade: `${g.gradeValue}%`,
-        date: g.createdAt?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+        grade: `${g.score ?? g.gradeValue ?? 0}%`,
+        date: g.createdAt?.toLocaleDateString("en-US", { month: "short", day: "numeric" }) || "",
       })),
-
-      personalTimetable: timetable.map(slot => ({
-        time: `${new Date(slot.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`,
+      teacherFeedback: recentSubmissions.map((sub) => ({
+        id: sub.id,
+        assignmentTitle: sub.assignment.title,
+        subject: sub.assignment.course.title,
+        grade: sub.grade !== null ? `${sub.grade}/${sub.assignment.maxGrade || 100}` : "Graded",
+        feedback: sub.feedback || "Work reviewed by your teacher.",
+      })),
+      personalTimetable: activeDaySlots.slice(0, 6).map((slot) => ({
+        time: new Date(slot.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         event: slot.course.title,
-        location: slot.classroom?.name || "Room assigned"
+        location: slot.classroom?.name || "Room assigned",
       })),
-
-      studentAnnouncements: announcements.map(ann => ({
+      studentAnnouncements: announcements.map((ann) => ({
         id: ann.id,
         text: ann.title,
-        type: ann.type === 'ALERT' ? 'warning' : 'info'
-      }))
+        type: ann.type === "ALERT" ? ("warning" as const) : ("info" as const),
+      })),
+      learningAchievements: {
+        xp,
+        level,
+        badges,
+        completedGradesCount: student.Grade.length,
+      },
     };
 
-    // --- CACHE THE RESPONSE ---
     try {
-      await cacheSet(cacheKey, responseData, 60); // Cache for 60 seconds
-    } catch (e) {
-      console.error("Cache Set Error:", e);
-    }
+      await cacheSet(cacheKey, responseData, 60);
+    } catch {}
 
     return formatResponse(true, responseData, "Student dashboard data fetched successfully", 200);
-
   } catch (error) {
     console.error("Student Dashboard Error:", error);
     return formatResponse(false, { error: "Internal Server Error" }, "Failed to fetch student dashboard data", 500);
