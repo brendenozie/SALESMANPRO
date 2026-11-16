@@ -84,6 +84,22 @@ function run() {
   const categoryMenus = read("constant/CATEGORY_MENUS.ts");
   const travelMenuSection = categoryMenus.slice(categoryMenus.indexOf('"Travel & Tourism"'), categoryMenus.indexOf('"Property Management"'));
   assert.ok(!travelMenuSection.includes('label: "Showings"'), "Travel menu must not contain Real Estate Showings");
+
+  // 7. Departures, Financial Reconciliation, Persistent Settings & Storefront Cleanup
+  const pkgClient = read("app/admin/[slug]/travel-packages/AdminPackagesClient.tsx");
+  assert.ok(pkgClient.includes("/admin/travel-departures"), "AdminPackagesClient must manage departures");
+  assert.ok(pkgClient.includes("depositPercent") && pkgClient.includes("Structured Itinerary Days"), "AdminPackagesClient must support deposit & itinerary fields");
+
+  assert.ok(bookingsClient.includes("recordPaymentAmount") && bookingsClient.includes("refundAmount"), "TravelBookingsClient must support recording payments and refunds");
+
+  const dashApi = read("app/api/admin/dashboard/travel/[slug]/route.ts");
+  assert.ok(dashApi.includes("amountCollected") && dashApi.includes("outstandingBalance") && dashApi.includes("totalRefunds"), "Travel dashboard API must compute reconciled financials");
+
+  const settingsClient = read("app/admin/[slug]/travel-settings/AdminSettingsClient.tsx");
+  assert.ok(settingsClient.includes("/api/admin/settings/company") && !settingsClient.includes("alert("), "AdminSettingsClient must persist to company settings API");
+
+  const travelSite = read("components/site/layouts/TravelLayout/body/TravelSite.tsx");
+  assert.ok(!travelSite.includes("Wanderlust Travels"), "TravelSite must not contain hardcoded Wanderlust Travels sample data");
   console.log("✓ Storefront & Admin UI integration checks passed");
 
   console.log("\nALL TRAVEL PLATFORM VERIFICATION CHECKS PASSED!");

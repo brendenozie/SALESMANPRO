@@ -1,213 +1,191 @@
 "use client";
 
-import React, { useState } from 'react';
-import {
-  KeyIcon, GlobeAltIcon, UserPlusIcon, TrashIcon
-} from '@heroicons/react/24/solid';
+import React, { useState, useEffect } from 'react';
+import { GlobeAltIcon, CheckCircleIcon } from '@heroicons/react/24/solid';
 import { motion } from 'framer-motion';
-
-// Dummy Data
-const initialAdminUsers = [
-  { id: 'ADM001', name: 'Super Admin', email: 'super@admin.com', role: 'Super Admin' },
-  { id: 'ADM002', name: 'Content Manager', email: 'content@admin.com', role: 'Content Editor' },
-  { id: 'ADM003', name: 'Booking Manager', email: 'booking@admin.com', role: 'Booking Manager' },
-];
+import toast from 'react-hot-toast';
 
 interface AdminSettingsClientProps {
   companyId: string;
   slug: string;
 }
 
-export default function AdminSettingsClient({ companyId, slug }: AdminSettingsClientProps) {
-  const [siteName, setSiteName] = useState('TravelSitePro');
-  const [contactEmail, setContactEmail] = useState('info@travelsite.com');
-  const [adminUsers, setAdminUsers] = useState(initialAdminUsers);
+export default function AdminSettingsClient({ companyId }: AdminSettingsClientProps) {
+  const [siteName, setSiteName] = useState('');
+  const [contactEmail, setContactEmail] = useState('');
+  const [contactPhone, setContactPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [currency, setCurrency] = useState('KES');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
 
-  const handleSaveGeneralSettings = (e: any) => {
+  useEffect(() => {
+    if (!companyId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/admin/settings/company?companyId=${companyId}`, {
+          credentials: 'include',
+        });
+        const json = await res.json();
+        if (!cancelled && json?.success && json?.data) {
+          setSiteName(json.data.name || '');
+          setContactEmail(json.data.contactEmail || '');
+          setContactPhone(json.data.contactPhone || '');
+          setAddress(json.data.address || '');
+          setCurrency(json.data.currency || 'KES');
+        }
+      } catch (err) {
+        console.error('Failed to load travel settings:', err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId]);
+
+  const handleSaveGeneralSettings = async (e: React.FormEvent) => {
     e.preventDefault();
-    alert(`General settings saved for company ID: ${companyId}!`);
-    // console.log({ siteName, contactEmail, companyId, slug });
-  };
-
-  const handleAddAdmin = (e: any) => {
-    e.preventDefault();
-    const newAdminName = e.target.elements.newAdminName.value;
-    const newAdminEmail = e.target.elements.newAdminEmail.value;
-    const newAdminRole = e.target.elements.newAdminRole.value;
-    const newId = `ADM${String(adminUsers.length + 1).padStart(3, '0')}`;
-    setAdminUsers([...adminUsers, { id: newId, name: newAdminName, email: newAdminEmail, role: newAdminRole }]);
-    alert(`Admin ${newAdminName} added!`);
-    e.target.reset();
-  };
-
-  const handleDeleteAdmin = (id: any) => {
-    if (confirm(`Are you sure you want to delete this admin user?`)) {
-      setAdminUsers(adminUsers.filter(admin => admin.id !== id));
-      alert('Admin user deleted!');
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/settings/company?companyId=${companyId}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: siteName,
+          contactEmail,
+          contactPhone,
+          address,
+          currency,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || 'Failed to save settings');
+      }
+      toast.success('Travel business settings saved!');
+    } catch (err: any) {
+      toast.error(err.message || 'Could not save settings');
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-100 p-8">
+    <div className="min-h-screen bg-gray-50 p-6 md:p-8">
       <motion.h1
-        initial={{ opacity: 0, y: -20 }}
+        initial={{ opacity: 0, y: -12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="text-4xl font-extrabold text-gray-900 mb-8"
+        className="text-3xl font-extrabold text-gray-900 mb-8"
       >
-        Admin Settings
+        Travel Agency Settings
       </motion.h1>
 
-      {/* General Settings */}
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.2 }}
-        className="bg-white rounded-xl shadow-md p-8 mb-12"
+        className="max-w-2xl bg-white rounded-2xl shadow-sm border border-gray-200 p-6 md:p-8"
       >
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center space-x-2">
-          <GlobeAltIcon className="h-7 w-7 text-indigo-600" />
-          <span>General Site Settings</span>
-        </h2>
-        <form onSubmit={handleSaveGeneralSettings} className="space-y-6">
-          <div>
-            <label htmlFor="siteName" className="block text-sm font-medium text-gray-700">Website Name</label>
-            <input
-              type="text"
-              id="siteName"
-              value={siteName}
-              onChange={(e) => setSiteName(e.target.value)}
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="contactEmail" className="block text-sm font-medium text-gray-700">Contact Email</label>
-            <input
-              type="email"
-              id="contactEmail"
-              value={contactEmail}
-              onChange={(e) => setContactEmail(e.target.value)}
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-              required
-            />
-          </div>
-          <div className="flex justify-end">
-            <motion.button
-              type="submit"
-              className="px-6 py-2 border border-transparent rounded-md shadow-sm text-base font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              Save Settings
-            </motion.button>
-          </div>
-        </form>
-      </motion.div>
-
-      {/* Admin User Management */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.4 }}
-        className="bg-white rounded-xl shadow-md p-8"
-      >
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center space-x-2">
-          <KeyIcon className="h-7 w-7 text-purple-600" />
-          <span>Admin User Management</span>
+        <h2 className="text-xl font-bold text-gray-900 mb-6 flex items-center space-x-2">
+          <GlobeAltIcon className="h-6 w-6 text-indigo-600" />
+          <span>General Business &amp; Currency Settings</span>
         </h2>
 
-        <h3 className="text-xl font-semibold text-gray-800 mb-4">Existing Admin Users</h3>
-        <div className="overflow-x-auto mb-8">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Email</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {adminUsers.length > 0 ? (
-                adminUsers.map((admin) => (
-                  <tr key={admin.id}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{admin.id}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{admin.name}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{admin.email}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{admin.role}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <motion.button
-                        onClick={() => handleDeleteAdmin(admin.id)}
-                        className="text-gray-400 hover:text-gray-600 p-1 rounded-full hover:bg-gray-50 transition"
-                        title="Delete Admin"
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.9 }}
-                      >
-                        <TrashIcon className="h-5 w-5" />
-                      </motion.button>
-                    </td>
-                  </tr>
-                ))
-              ) : (
-                <tr>
-                  <td className="px-6 py-4 text-center text-gray-500">No admin users found.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+        {loading ? (
+          <p className="text-sm text-gray-500">Loading settings...</p>
+        ) : (
+          <form onSubmit={handleSaveGeneralSettings} className="space-y-5">
+            <div>
+              <label htmlFor="siteName" className="block text-sm font-medium text-gray-700">
+                Agency / Store Name
+              </label>
+              <input
+                type="text"
+                id="siteName"
+                required
+                value={siteName}
+                onChange={(e) => setSiteName(e.target.value)}
+                className="mt-1 block w-full border border-gray-300 rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
 
-        <h3 className="text-xl font-semibold text-gray-800 mb-4 flex items-center space-x-2">
-          <UserPlusIcon className="h-6 w-6 text-green-600" />
-          <span>Add New Admin User</span>
-        </h3>
-        <form onSubmit={handleAddAdmin} className="space-y-4">
-          <div>
-            <label htmlFor="newAdminName" className="block text-sm font-medium text-gray-700">Name</label>
-            <input
-              type="text"
-              id="newAdminName"
-              name="newAdminName"
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="newAdminEmail" className="block text-sm font-medium text-gray-700">Email</label>
-            <input
-              type="email"
-              id="newAdminEmail"
-              name="newAdminEmail"
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="newAdminRole" className="block text-sm font-medium text-gray-700">Role</label>
-            <select
-              id="newAdminRole"
-              name="newAdminRole"
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500"
-              required
-            >
-              <option value="Content Editor">Content Editor</option>
-              <option value="Booking Manager">Booking Manager</option>
-              <option value="Super Admin">Super Admin</option>
-            </select>
-          </div>
-          <div className="flex justify-end">
-            <motion.button
-              type="submit"
-              className="px-6 py-2 border border-transparent rounded-md shadow-sm text-base font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              Add Admin
-            </motion.button>
-          </div>
-        </form>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="contactEmail" className="block text-sm font-medium text-gray-700">
+                  Contact Email
+                </label>
+                <input
+                  type="email"
+                  id="contactEmail"
+                  value={contactEmail}
+                  onChange={(e) => setContactEmail(e.target.value)}
+                  className="mt-1 block w-full border border-gray-300 rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="contactPhone" className="block text-sm font-medium text-gray-700">
+                  Contact Phone / WhatsApp
+                </label>
+                <input
+                  type="tel"
+                  id="contactPhone"
+                  value={contactPhone}
+                  onChange={(e) => setContactPhone(e.target.value)}
+                  className="mt-1 block w-full border border-gray-300 rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label htmlFor="address" className="block text-sm font-medium text-gray-700">
+                  Operating Location / Address
+                </label>
+                <input
+                  type="text"
+                  id="address"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="mt-1 block w-full border border-gray-300 rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label htmlFor="currency" className="block text-sm font-medium text-gray-700">
+                  Default Currency
+                </label>
+                <select
+                  id="currency"
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value)}
+                  className="mt-1 block w-full border border-gray-300 rounded-xl py-2.5 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                >
+                  <option value="KES">KES (Kenyan Shilling)</option>
+                  <option value="USD">USD (US Dollar)</option>
+                  <option value="EUR">EUR (Euro)</option>
+                  <option value="GBP">GBP (British Pound)</option>
+                  <option value="TZS">TZS (Tanzanian Shilling)</option>
+                  <option value="UGX">UGX (Ugandan Shilling)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white text-sm font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+              >
+                <CheckCircleIcon className="w-4 h-4" />
+                {saving ? 'Saving...' : 'Save Settings'}
+              </button>
+            </div>
+          </form>
+        )}
       </motion.div>
     </div>
   );

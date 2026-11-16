@@ -21,9 +21,14 @@ export default function AdminDashboardClient({ slug }: AdminDashboardClientProps
   const adminSlug = slug;
   const [loading, setLoading] = useState(true);
   const [statsData, setStatsData] = useState({
+    currency: 'KES',
     totalDestinations: 0,
     totalBookings: 0,
     monthlyRevenue: 0,
+    grossBookingValue: 0,
+    amountCollected: 0,
+    outstandingBalance: 0,
+    totalRefunds: 0,
     activeTourGuides: 0,
     upcomingTours: 0,
   });
@@ -51,6 +56,7 @@ export default function AdminDashboardClient({ slug }: AdminDashboardClientProps
     };
   }, [slug]);
 
+  const currency = statsData.currency || 'KES';
   const stats = [
     {
       id: 1,
@@ -61,16 +67,16 @@ export default function AdminDashboardClient({ slug }: AdminDashboardClientProps
     },
     {
       id: 2,
-      name: 'Monthly Revenue (Confirmed)',
-      value: loading ? '...' : `KES ${Number(statsData.monthlyRevenue || 0).toLocaleString()}`,
+      name: 'Amount Collected',
+      value: loading ? '...' : `${currency} ${Number(statsData.amountCollected || 0).toLocaleString()}`,
       icon: CurrencyDollarIcon,
       color: 'text-green-500',
     },
     {
       id: 3,
-      name: 'Destinations',
-      value: loading ? '...' : statsData.totalDestinations.toLocaleString(),
-      icon: GlobeAltIcon,
+      name: 'Outstanding Balance',
+      value: loading ? '...' : `${currency} ${Number(statsData.outstandingBalance || 0).toLocaleString()}`,
+      icon: CurrencyDollarIcon,
       color: 'text-amber-500',
     },
     {

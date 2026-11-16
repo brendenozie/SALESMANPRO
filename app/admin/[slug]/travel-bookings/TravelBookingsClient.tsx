@@ -66,11 +66,12 @@ const cardVariants = {
 };
 
 // --- REDESIGNED COMPACT SUB-CARD COMPONENT ---
-const BookingCard = ({ booking, onEdit, onDelete, onUpdateStatus }: {
+const BookingCard = ({ booking, onEdit, onDelete, onUpdateStatus, onFinancialAction }: {
   booking: TravelBookingData;
   onEdit: (booking: TravelBookingData) => void;
   onDelete: (booking: TravelBookingData) => void;
   onUpdateStatus: (id: string, newStatus: TravelBookingData['status']) => void;
+  onFinancialAction: (booking: TravelBookingData, mode: 'payment' | 'refund') => void;
 }) => {
   const statusStyles = {
     CONFIRMED: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 ring-emerald-600/10 dark:ring-emerald-500/20',
@@ -186,6 +187,25 @@ const BookingCard = ({ booking, onEdit, onDelete, onUpdateStatus }: {
             </button>
           )}
 
+          {(booking.balanceDue ?? 0) > 0 && booking.status !== 'CANCELLED' && (
+            <button
+              onClick={() => onFinancialAction(booking, 'payment')}
+              className="inline-flex items-center justify-center gap-1.5 py-2 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400 hover:bg-emerald-100 rounded-xl font-bold text-xs transition-all active:scale-[0.98]"
+            >
+              <CurrencyDollarIcon className='w-3.5 h-3.5' />
+              Record Pay
+            </button>
+          )}
+
+          {(booking.amountPaid ?? 0) > 0 && (
+            <button
+              onClick={() => onFinancialAction(booking, 'refund')}
+              className="inline-flex items-center justify-center gap-1.5 py-2 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400 hover:bg-amber-100 rounded-xl font-bold text-xs transition-all active:scale-[0.98]"
+            >
+              Refund
+            </button>
+          )}
+
           <button
             onClick={() => onDelete(booking)}
             className="col-span-1 inline-flex items-center justify-center gap-1.5 py-2 bg-white text-slate-400 dark:bg-slate-900 dark:text-slate-500 hover:text-red-500 dark:hover:text-red-400 rounded-xl font-bold text-xs border border-transparent hover:border-red-100 dark:hover:border-red-950/50 transition-all active:scale-[0.98]"
@@ -213,6 +233,11 @@ export default function TravelBookingsClient({ slug, companyId }: TravelBookings
   const [currentBooking, setCurrentBooking] = useState<TravelBookingData | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [bookingToDelete, setBookingToDelete] = useState<TravelBookingData | null>(null);
+  const [financialModal, setFinancialModal] = useState<{ booking: TravelBookingData; mode: 'payment' | 'refund' } | null>(null);
+  const [finAmount, setFinAmount] = useState('');
+  const [finMethod, setFinMethod] = useState('MPESA');
+  const [finReference, setFinReference] = useState('');
+  const [finSubmitting, setFinSubmitting] = useState(false);
 
   const fetchBookings = useCallback(async () => {
     if (!companyId) return;
@@ -419,6 +444,11 @@ export default function TravelBookingsClient({ slug, companyId }: TravelBookings
                     onEdit={openEditModal}
                     onDelete={handleDeleteBookingClick}
                     onUpdateStatus={handleUpdateBookingStatus}
+                    onFinancialAction={(b, mode) => {
+                      setFinancialModal({ booking: b, mode });
+                      setFinAmount(mode === 'payment' ? String(b.balanceDue ?? b.totalPrice) : String(b.amountPaid ?? 0));
+                      setFinReference('');
+                    }}
                   />
                 ))}
               </motion.div>
@@ -443,6 +473,117 @@ export default function TravelBookingsClient({ slug, companyId }: TravelBookings
         message={`Are you completely sure you want to permanently unmap booking index reference "${bookingToDelete?.title || 'N/A'}"? This action modifies production indices.`}
         confirmText="Confirm Erasure"
       />
+
+      {financialModal && (
+        <div className="fixed inset-0 z-[1200] flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={() => setFinancialModal(null)} />
+          <div className="relative w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl">
+            <h3 className="text-lg font-bold mb-1">
+              {financialModal.mode === 'payment' ? 'Record Offline Payment' : 'Issue Booking Refund'}
+            </h3>
+            <p className="text-xs text-slate-500 mb-4">
+              {financialModal.booking.bookingRef || financialModal.booking.title} • {financialModal.booking.customerName}
+            </p>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setFinSubmitting(true);
+                try {
+                  const payload =
+                    financialModal.mode === 'payment'
+                      ? {
+                          recordPaymentAmount: Number(finAmount),
+                          paymentMethod: finMethod,
+                          paymentReference: finReference || undefined,
+                          status: 'CONFIRMED',
+                        }
+                      : {
+                          refundAmount: Number(finAmount),
+                          refundReference: finReference || undefined,
+                          status: 'CANCELLED',
+                          cancellationReason: 'Refunded by administrator',
+                        };
+                  const res = await fetch(
+                    `${apiBaseUrl}/admin/travel-bookings/${financialModal.booking.id}?companyId=${companyId}`,
+                    {
+                      method: 'PUT',
+                      credentials: 'include',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify(payload),
+                    },
+                  );
+                  const json = await res.json();
+                  if (!res.ok || !json.success) throw new Error(json.message || 'Action failed');
+                  toast.success(financialModal.mode === 'payment' ? 'Payment recorded!' : 'Refund recorded!');
+                  setFinancialModal(null);
+                  await fetchBookings();
+                } catch (err: any) {
+                  toast.error(err.message);
+                } finally {
+                  setFinSubmitting(false);
+                }
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase">
+                  Amount ({financialModal.booking.currency || 'KES'})
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="1"
+                  required
+                  value={finAmount}
+                  onChange={(e) => setFinAmount(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm font-bold"
+                />
+              </div>
+              {financialModal.mode === 'payment' && (
+                <div>
+                  <label className="text-xs font-bold text-slate-500 uppercase">Payment Method</label>
+                  <select
+                    value={finMethod}
+                    onChange={(e) => setFinMethod(e.target.value)}
+                    className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm"
+                  >
+                    <option value="MPESA">M-Pesa</option>
+                    <option value="BANK_TRANSFER">Bank Transfer</option>
+                    <option value="CASH">Cash</option>
+                    <option value="CARD">Card / POS</option>
+                  </select>
+                </div>
+              )}
+              <div>
+                <label className="text-xs font-bold text-slate-500 uppercase">Transaction Reference</label>
+                <input
+                  type="text"
+                  placeholder="e.g., QWE123XYZ"
+                  value={finReference}
+                  onChange={(e) => setFinReference(e.target.value)}
+                  className="mt-1 w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 text-sm"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setFinancialModal(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={finSubmitting}
+                  className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50"
+                >
+                  {finSubmitting ? 'Saving...' : financialModal.mode === 'payment' ? 'Save Payment' : 'Confirm Refund'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

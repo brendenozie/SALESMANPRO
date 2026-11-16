@@ -27,9 +27,14 @@ interface UpcomingTour {
 }
 
 interface TourStats {
+  currency?: string;
   totalDestinations: number;
   totalBookings: number;
   monthlyRevenue: number;
+  grossBookingValue?: number;
+  amountCollected?: number;
+  outstandingBalance?: number;
+  totalRefunds?: number;
   activeTourGuides: number;
   upcomingTours: number;
 }
@@ -67,7 +72,7 @@ const BookingTrendsChart = ({ data }: { data?: any }) => {
   return <Chart options={options} series={series} type="area" height={250} />;
 };
 
-const DestinationRevenueChart = ({ data }: { data?: any }) => {
+const DestinationRevenueChart = ({ data, currency = "KES" }: { data?: any; currency?: string }) => {
   const series = [
     {
       name: "Revenue",
@@ -82,7 +87,7 @@ const DestinationRevenueChart = ({ data }: { data?: any }) => {
     xaxis: {
       categories: data?.labels ?? [],
       labels: {
-        formatter: (val: number) => `KES ${val}`
+        formatter: (val: number) => `${currency} ${val}`
       }
     }
   };
@@ -120,17 +125,23 @@ const MetricCard = ({
 /* ================= MAIN COMPONENT ================= */
 
 export default function TravelDashboardClient({ slug, stats, tours }: Props) {
+  const currency = stats.currency || "KES";
 
   const statsCards = [
     { title: "Destinations", value: stats.totalDestinations, icon: GlobeAltIcon, color: "text-sky-600" },
     { title: "Bookings", value: stats.totalBookings, icon: TicketIcon, color: "text-green-600" },
     {
-      title: "Revenue",
-      value: `KES ${stats.monthlyRevenue.toLocaleString()}`,
+      title: "Collected",
+      value: `${currency} ${(stats.amountCollected ?? stats.monthlyRevenue).toLocaleString()}`,
       icon: CurrencyDollarIcon,
-      color: "text-yellow-600"
+      color: "text-emerald-600"
     },
-    { title: "Guides", value: stats.activeTourGuides, icon: UsersIcon, color: "text-indigo-600" },
+    {
+      title: "Outstanding",
+      value: `${currency} ${(stats.outstandingBalance ?? 0).toLocaleString()}`,
+      icon: CurrencyDollarIcon,
+      color: "text-amber-600"
+    },
     { title: "Upcoming Tours", value: stats.upcomingTours, icon: CalendarDaysIcon, color: "text-pink-600" }
   ];
 
@@ -170,7 +181,7 @@ export default function TravelDashboardClient({ slug, stats, tours }: Props) {
               <CurrencyDollarIcon className="w-6 h-6 text-green-500" />
               Revenue by Destination
             </h3>
-            <DestinationRevenueChart />
+            <DestinationRevenueChart currency={currency} />
           </div>
         </section>
 

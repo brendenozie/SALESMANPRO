@@ -7,7 +7,7 @@ import Image from 'next/image';
 import {
   BriefcaseIcon, ClockIcon, MapPinIcon,
   PencilSquareIcon, PlusIcon, StarIcon, TrashIcon,
-  XMarkIcon, CloudArrowUpIcon, PhotoIcon, MagnifyingGlassIcon
+  XMarkIcon, CloudArrowUpIcon, PhotoIcon, MagnifyingGlassIcon, CalendarDaysIcon
 } from '@heroicons/react/24/solid';
 import toast from 'react-hot-toast';
 
@@ -59,6 +59,27 @@ async function uploadFiles(
   return Promise.all(uploads);
 }
 
+interface ItineraryDay {
+  day: number;
+  title: string;
+  description: string;
+  location?: string;
+  meals?: string;
+  accommodation?: string;
+}
+
+interface TourDeparture {
+  id: string;
+  departureDate: string;
+  returnDate?: string | null;
+  cutoffDate?: string | null;
+  totalCapacity: number;
+  bookedSeats: number;
+  priceOverride?: number | null;
+  status: string;
+  guideName?: string | null;
+}
+
 interface TourPackage {
   id: string;
   name: string;
@@ -66,10 +87,25 @@ interface TourPackage {
   description: string;
   longDescription?: string;
   duration: string;
+  durationDays?: number;
+  durationNights?: number;
+  category?: string;
+  tourType?: string;
+  minParticipants?: number;
+  maxParticipants?: number;
   price: number;
+  childPrice?: number | null;
+  currency?: string;
+  bookingMode?: string;
+  depositPercent?: number;
+  inclusions?: string[];
+  exclusions?: string[];
+  itinerary?: ItineraryDay[];
+  cancellationPolicy?: string;
   status: 'ACTIVE' | 'DRAFT' | 'ARCHIVED' | 'INACTIVE' | 'FEATURED';
   imageUrl: string;
   destinations: Destination[];
+  departures?: TourDeparture[];
 }
 
 interface Destination {
@@ -81,6 +117,7 @@ interface TourPackageCardProps {
   pkg: TourPackage;
   onEdit: (pkg: TourPackage) => void;
   onDelete: (id: string, name: string) => void;
+  onManageDepartures: (pkg: TourPackage) => void;
 }
 
 interface TourPackageModalProps {
@@ -98,7 +135,21 @@ interface TourPackageFormData {
   description: string;
   longDescription?: string;
   duration: string;
+  durationDays: number;
+  durationNights: number;
+  category: string;
+  tourType: string;
+  minParticipants: number;
+  maxParticipants: number;
   price: number;
+  childPrice: string;
+  currency: string;
+  bookingMode: string;
+  depositPercent: number;
+  inclusionsText: string;
+  exclusionsText: string;
+  cancellationPolicy: string;
+  itinerary: ItineraryDay[];
   status: 'ACTIVE' | 'DRAFT' | 'ARCHIVED' | 'INACTIVE' | 'FEATURED';
   imageUrl: string;
   destinationIds: string[];
@@ -109,7 +160,7 @@ const loader = ({ src, width, quality }: { src: string; width: number; quality?:
 // =======================================================================
 // TourPackageCard Component
 // =======================================================================
-const TourPackageCard: React.FC<TourPackageCardProps> = ({ pkg, onEdit, onDelete }) => {
+const TourPackageCard: React.FC<TourPackageCardProps> = ({ pkg, onEdit, onDelete, onManageDepartures }) => {
   const getStatusStyle = (status: TourPackage['status']) => {
     switch (status) {
       case 'ACTIVE': return 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20';
@@ -185,11 +236,19 @@ const TourPackageCard: React.FC<TourPackageCardProps> = ({ pkg, onEdit, onDelete
           </div>
           <span className="text-slate-300 dark:text-slate-700">|</span>
           <span className="text-sm font-black text-slate-950 dark:text-white">
-            {pkg.price.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+            {pkg.currency || 'KES'} {pkg.price.toLocaleString('en-US', { maximumFractionDigits: 0 })}
           </span>
         </div>
 
         <div className="flex items-center gap-1.5">
+          <button
+            onClick={() => onManageDepartures(pkg)}
+            className="rounded-lg px-2 py-1 text-[11px] font-bold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-400 transition-colors inline-flex items-center gap-1"
+            title="Manage Departures & Seats"
+          >
+            <CalendarDaysIcon className="h-3.5 w-3.5" />
+            Departures ({pkg.departures?.length ?? 0})
+          </button>
           <button
             onClick={() => onEdit(pkg)}
             className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
@@ -220,7 +279,21 @@ const TourPackageModal: React.FC<TourPackageModalProps> = ({ pkg, onSave, onClos
     description: pkg?.description || '',
     longDescription: pkg?.longDescription || '',
     duration: pkg?.duration || '',
+    durationDays: pkg?.durationDays ?? 1,
+    durationNights: pkg?.durationNights ?? 0,
+    category: pkg?.category || 'Safari',
+    tourType: pkg?.tourType || 'GROUP',
+    minParticipants: pkg?.minParticipants ?? 1,
+    maxParticipants: pkg?.maxParticipants ?? 20,
     price: pkg?.price || 0,
+    childPrice: pkg?.childPrice !== undefined && pkg?.childPrice !== null ? String(pkg.childPrice) : '',
+    currency: pkg?.currency || 'KES',
+    bookingMode: pkg?.bookingMode || 'INSTANT',
+    depositPercent: pkg?.depositPercent ?? 0,
+    inclusionsText: Array.isArray(pkg?.inclusions) ? pkg.inclusions.join(', ') : '',
+    exclusionsText: Array.isArray(pkg?.exclusions) ? pkg.exclusions.join(', ') : '',
+    cancellationPolicy: pkg?.cancellationPolicy || '',
+    itinerary: Array.isArray(pkg?.itinerary) ? pkg.itinerary : [],
     status: pkg?.status || 'DRAFT',
     imageUrl: pkg?.imageUrl || '',
     destinationIds: pkg?.destinations?.map(d => d.id) || [],
@@ -322,8 +395,8 @@ const TourPackageModal: React.FC<TourPackageModalProps> = ({ pkg, onSave, onClos
                     type="button"
                     onClick={() => handleDestinationToggle(dest.id)}
                     className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${isSelected
-                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
-                        : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700'
+                      ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                      : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700'
                       }`}
                   >
                     {dest.name}
@@ -339,8 +412,8 @@ const TourPackageModal: React.FC<TourPackageModalProps> = ({ pkg, onSave, onClos
               <input type="text" name="duration" value={formData.duration} onChange={handleChange} placeholder="e.g., 7 Days, 6 Nights" required className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all" />
             </div>
             <div className="space-y-1">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Base Price (USD)</label>
-              <input type="number" name="price" value={formData.price} onChange={handleChange} placeholder="e.g., 1850" required className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all" />
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Base Price ({formData.currency})</label>
+              <input type="number" name="price" value={formData.price} onChange={handleChange} placeholder="e.g., 25000" required className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-white text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all" />
             </div>
             <div className="space-y-1">
               <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Visibility Status</label>
@@ -352,6 +425,121 @@ const TourPackageModal: React.FC<TourPackageModalProps> = ({ pkg, onSave, onClos
                 <option value="ARCHIVED">Archived</option>
               </select>
             </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Category</label>
+              <input type="text" name="category" value={formData.category} onChange={handleChange} placeholder="Safari / Beach" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Tour Type</label>
+              <select name="tourType" value={formData.tourType} onChange={handleChange} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white">
+                <option value="GROUP">Group</option>
+                <option value="PRIVATE">Private</option>
+                <option value="CUSTOM">Custom</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Child Price</label>
+              <input type="number" name="childPrice" value={formData.childPrice} onChange={handleChange} placeholder="Optional" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Currency</label>
+              <select name="currency" value={formData.currency} onChange={handleChange} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white">
+                <option value="KES">KES</option>
+                <option value="USD">USD</option>
+                <option value="EUR">EUR</option>
+                <option value="GBP">GBP</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Booking Mode</label>
+              <select name="bookingMode" value={formData.bookingMode} onChange={handleChange} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white">
+                <option value="INSTANT">Instant</option>
+                <option value="DEPOSIT">Deposit</option>
+                <option value="REQUEST_TO_BOOK">Request to Book</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Deposit %</label>
+              <input type="number" min={0} max={100} name="depositPercent" value={formData.depositPercent} onChange={handleChange} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Days</label>
+              <input type="number" min={1} name="durationDays" value={formData.durationDays} onChange={handleChange} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Max Guests</label>
+              <input type="number" min={1} name="maxParticipants" value={formData.maxParticipants} onChange={handleChange} className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white" />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Inclusions (comma-separated)</label>
+              <input type="text" name="inclusionsText" value={formData.inclusionsText} onChange={handleChange} placeholder="Park fees, Meals, Transport" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white" />
+            </div>
+            <div className="space-y-1">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Exclusions (comma-separated)</label>
+              <input type="text" name="exclusionsText" value={formData.exclusionsText} onChange={handleChange} placeholder="Flights, Tips, Visas" className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs dark:border-slate-800 dark:bg-slate-950 dark:text-white" />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Structured Itinerary Days</label>
+              <button
+                type="button"
+                onClick={() => setFormData(prev => ({
+                  ...prev,
+                  itinerary: [...prev.itinerary, { day: prev.itinerary.length + 1, title: '', description: '' }],
+                }))}
+                className="text-xs font-bold text-indigo-600 hover:underline"
+              >
+                + Add Day
+              </button>
+            </div>
+            {formData.itinerary.map((dayItem, idx) => (
+              <div key={idx} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-indigo-600">Day {dayItem.day}</span>
+                  <button
+                    type="button"
+                    onClick={() => setFormData(prev => ({
+                      ...prev,
+                      itinerary: prev.itinerary.filter((_, i) => i !== idx).map((d, i) => ({ ...d, day: i + 1 })),
+                    }))}
+                    className="text-[11px] text-rose-500 font-semibold"
+                  >
+                    Remove
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Day Title (e.g., Arrival & Sunset Game Drive)"
+                  value={dayItem.title}
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
+                    itinerary: prev.itinerary.map((d, i) => i === idx ? { ...d, title: e.target.value } : d),
+                  }))}
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs"
+                />
+                <textarea
+                  rows={2}
+                  placeholder="Activities, accommodation, meals..."
+                  value={dayItem.description}
+                  onChange={(e) => setFormData(prev => ({
+                    ...prev,
+                    itinerary: prev.itinerary.map((d, i) => i === idx ? { ...d, description: e.target.value } : d),
+                  }))}
+                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs resize-none"
+                />
+              </div>
+            ))}
           </div>
 
           <div className="space-y-2">
@@ -426,6 +614,9 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
   const [tourPackages, setTourPackages] = useState<TourPackage[]>([]);
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [departuresPackage, setDeparturesPackage] = useState<TourPackage | null>(null);
+  const [depForm, setDepForm] = useState({ departureDate: '', returnDate: '', totalCapacity: 12, priceOverride: '', guideName: '' });
+  const [depSaving, setDepSaving] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [currentPackage, setCurrentPackage] = useState<TourPackage | null>(null);
 
@@ -486,6 +677,9 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
 
       const submissionPayload = {
         ...formData,
+        inclusions: formData.inclusionsText.split(',').map(s => s.trim()).filter(Boolean),
+        exclusions: formData.exclusionsText.split(',').map(s => s.trim()).filter(Boolean),
+        childPrice: formData.childPrice === '' ? null : Number(formData.childPrice),
         imageUrl: finalImageUrl,
       };
 
@@ -527,13 +721,13 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
     const toastId = toast.loading(`Purging "${name}" instance files...`);
 
     try {
-        const response = await fetch(`${apiBaseUrl}/admin/travel-packages/${id}?companyId=${companyId}`, {
-          method: 'DELETE',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-        });
+      const response = await fetch(`${apiBaseUrl}/admin/travel-packages/${id}?companyId=${companyId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+      });
 
-        if(!response.ok) throw new Error('Data reference removal block rejected execution.');
+      if (!response.ok) throw new Error('Data reference removal block rejected execution.');
 
       toast.success('Experience record deleted from database.', { id: toastId });
       await fetchData();
@@ -592,8 +786,8 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
                 key={tab}
                 onClick={() => setStatusFilter(tab)}
                 className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${statusFilter === tab
-                    ? 'bg-white text-slate-950 shadow-sm dark:bg-slate-900 dark:text-white'
-                    : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'
+                  ? 'bg-white text-slate-950 shadow-sm dark:bg-slate-900 dark:text-white'
+                  : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'
                   }`}
               >
                 {tab}
@@ -619,6 +813,7 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
                   pkg={pkg}
                   onEdit={(p) => { setCurrentPackage(p); setIsModalOpen(true); }}
                   onDelete={(id, name) => { setPackageToDeleteId(id); setPackageToDeleteName(name); }}
+                  onManageDepartures={(p) => setDeparturesPackage(p)}
                 />
               ))}
             </motion.div>
@@ -641,6 +836,123 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
             destinations={destinations}
             isLoading={isLoading}
           />
+        )}
+
+        {departuresPackage && (
+          <div className="fixed inset-0 z-[1150] flex items-center justify-center p-4">
+            <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm" onClick={() => setDeparturesPackage(null)} />
+            <div className="relative w-full max-w-xl rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 shadow-2xl max-h-[88vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-4">
+                <div>
+                  <h3 className="text-lg font-bold">Manage Departures</h3>
+                  <p className="text-xs text-slate-500">{departuresPackage.name}</p>
+                </div>
+                <button onClick={() => setDeparturesPackage(null)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
+                  <XMarkIcon className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setDepSaving(true);
+                  try {
+                    const res = await fetch(`${apiBaseUrl}/admin/travel-departures?companyId=${companyId}`, {
+                      method: 'POST',
+                      credentials: 'include',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        tourPackageId: departuresPackage.id,
+                        departureDate: depForm.departureDate,
+                        returnDate: depForm.returnDate || null,
+                        totalCapacity: Number(depForm.totalCapacity),
+                        priceOverride: depForm.priceOverride ? Number(depForm.priceOverride) : null,
+                        guideName: depForm.guideName || null,
+                      }),
+                    });
+                    const json = await res.json();
+                    if (!res.ok || !json.success) throw new Error(json.message || 'Failed to add departure');
+                    toast.success('Departure scheduled!');
+                    setDepForm({ departureDate: '', returnDate: '', totalCapacity: 12, priceOverride: '', guideName: '' });
+                    await fetchData();
+                    setDeparturesPackage(prev => prev ? { ...prev, departures: [...(prev.departures || []), json.data] } : null);
+                  } catch (err: any) {
+                    toast.error(err.message);
+                  } finally {
+                    setDepSaving(false);
+                  }
+                }}
+                className="grid grid-cols-2 sm:grid-cols-3 gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-950/50 border border-slate-200/60 dark:border-slate-800 mb-5"
+              >
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400">Departure Date</label>
+                  <input type="date" required value={depForm.departureDate} onChange={(e) => setDepForm({ ...depForm, departureDate: e.target.value })} className="mt-1 w-full px-2.5 py-1.5 rounded-lg border text-xs bg-white dark:bg-slate-900 dark:border-slate-800" />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400">Return Date</label>
+                  <input type="date" value={depForm.returnDate} onChange={(e) => setDepForm({ ...depForm, returnDate: e.target.value })} className="mt-1 w-full px-2.5 py-1.5 rounded-lg border text-xs bg-white dark:bg-slate-900 dark:border-slate-800" />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400">Capacity (Seats)</label>
+                  <input type="number" min={1} required value={depForm.totalCapacity} onChange={(e) => setDepForm({ ...depForm, totalCapacity: Number(e.target.value) })} className="mt-1 w-full px-2.5 py-1.5 rounded-lg border text-xs bg-white dark:bg-slate-900 dark:border-slate-800" />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400">Price Override</label>
+                  <input type="number" placeholder="Optional" value={depForm.priceOverride} onChange={(e) => setDepForm({ ...depForm, priceOverride: e.target.value })} className="mt-1 w-full px-2.5 py-1.5 rounded-lg border text-xs bg-white dark:bg-slate-900 dark:border-slate-800" />
+                </div>
+                <div>
+                  <label className="text-[10px] font-bold uppercase text-slate-400">Assigned Guide</label>
+                  <input type="text" placeholder="Guide name" value={depForm.guideName} onChange={(e) => setDepForm({ ...depForm, guideName: e.target.value })} className="mt-1 w-full px-2.5 py-1.5 rounded-lg border text-xs bg-white dark:bg-slate-900 dark:border-slate-800" />
+                </div>
+                <div className="flex items-end">
+                  <button type="submit" disabled={depSaving} className="w-full py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 disabled:opacity-50">
+                    {depSaving ? 'Adding...' : '+ Add Departure'}
+                  </button>
+                </div>
+              </form>
+
+              <div className="space-y-2.5">
+                {(departuresPackage.departures || []).length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-6">No departures scheduled yet.</p>
+                ) : (
+                  (departuresPackage.departures || []).map((dep) => (
+                    <div key={dep.id} className="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-800 text-xs">
+                      <div>
+                        <p className="font-bold">
+                          {new Date(dep.departureDate).toLocaleDateString()}
+                          {dep.returnDate ? ` → ${new Date(dep.returnDate).toLocaleDateString()}` : ''}
+                        </p>
+                        <p className="text-slate-500">
+                          Seats: {dep.bookedSeats}/{dep.totalCapacity} booked • Status: <span className="font-semibold">{dep.status}</span>
+                          {dep.guideName ? ` • Guide: ${dep.guideName}` : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch(`${apiBaseUrl}/admin/travel-departures/${dep.id}?companyId=${companyId}`, {
+                            method: 'DELETE',
+                            credentials: 'include',
+                          });
+                          const json = await res.json();
+                          if (!res.ok || !json.success) {
+                            toast.error(json.message || 'Cannot delete departure');
+                            return;
+                          }
+                          toast.success('Departure removed');
+                          setDeparturesPackage(prev => prev ? { ...prev, departures: (prev.departures || []).filter(d => d.id !== dep.id) } : null);
+                          await fetchData();
+                        }}
+                        className="text-rose-500 hover:underline font-semibold"
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
         )}
 
         {packageToDeleteId && (

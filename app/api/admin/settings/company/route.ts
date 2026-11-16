@@ -9,7 +9,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 // GET company settings
 async function getCompanySettings(req: Request) {
-  
+
   const url = new URL(req.url);
   const companyId = url.searchParams.get("companyId");
 
@@ -20,12 +20,12 @@ async function getCompanySettings(req: Request) {
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   try {
     const companySettings = await prisma.company.findUnique({
       where: { id: companyId },
-      select: { name: true, contactEmail: true, contactPhone: true, address: true, logoUrl: true },
+      select: { name: true, contactEmail: true, contactPhone: true, address: true, logoUrl: true, currency: true },
     });
 
     if (!companySettings) return formatResponse(false, null, "Company not found", 404);
@@ -34,7 +34,7 @@ async function getCompanySettings(req: Request) {
       if (companySettings) {
         await cacheSet(cacheKey, companySettings, 60);
       }
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, companySettings, "Company settings fetched successfully", 200);
   } catch (error: any) {
@@ -53,11 +53,18 @@ async function updateCompanySettings(req: Request) {
 
   try {
     const body = await req.json();
-    const { name, contactEmail, contactPhone, address, logoUrl } = body;
+    const { name, contactEmail, contactPhone, address, logoUrl, currency } = body;
 
     const updatedSettings = await prisma.company.update({
       where: { id: companyId },
-      data: { name, contactEmail, contactPhone, address, logoUrl },
+      data: {
+        ...(name !== undefined && { name }),
+        ...(contactEmail !== undefined && { contactEmail }),
+        ...(contactPhone !== undefined && { contactPhone }),
+        ...(address !== undefined && { address }),
+        ...(logoUrl !== undefined && { logoUrl }),
+        ...(currency !== undefined && { currency }),
+      },
     });
 
     try {
@@ -66,7 +73,7 @@ async function updateCompanySettings(req: Request) {
       await cacheDel(`tenant:${companyId}:storefront:*`);
       await cacheDel(`admin:company:*`);
       await revalidateCompanyCache(companyId);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, updatedSettings, "Company settings updated successfully", 200);
   } catch (error: any) {
@@ -76,5 +83,5 @@ async function updateCompanySettings(req: Request) {
 }
 
 // Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(getCompanySettings);
-export const PUT = withApiHandler(updateCompanySettings);
+export const GET = withApiHandler(getCompanySettings, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const PUT = withApiHandler(updateCompanySettings, { requireAuth: true, requireTenant: true, requireRateLimit: true });
