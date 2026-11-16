@@ -1,6 +1,7 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
+import { scoreToCbcRating } from "@/lib/school/cbcEngine";
 import { NextResponse } from "next/server";
 
 export async function GET(
@@ -111,9 +112,9 @@ export async function GET(
       
       studentStats: [
         { 
-          title: 'GPA', 
-          value: student.Grade.length > 0 ? (student.Grade.reduce((acc, curr) => acc + (Number(curr.gradeValue) || 0), 0) / student.Grade.length).toFixed(1) : "N/A", 
-          description: 'Overall performance', 
+          title: 'CBC Standing', 
+          value: student.Grade.length > 0 ? scoreToCbcRating(student.Grade.reduce((acc, curr) => acc + (Number(curr.score ?? curr.gradeValue) || 0), 0) / student.Grade.length).code : "ME", 
+          description: student.Grade.length > 0 ? scoreToCbcRating(student.Grade.reduce((acc, curr) => acc + (Number(curr.score ?? curr.gradeValue) || 0), 0) / student.Grade.length).descriptor : 'CBC Competency', 
           color: 'bg-blue-50' 
         },
         { 

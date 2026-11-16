@@ -56,6 +56,15 @@ export interface StaffDashboardProps {
       students: number; 
       schedule: string 
     }[];
+    pendingMarkingQueue?: {
+      id: string;
+      studentName: string;
+      assignmentTitle: string;
+      assignmentId: string;
+      courseId: string;
+      courseTitle: string;
+      submittedAt: string;
+    }[];
   };
 }
 
@@ -75,6 +84,7 @@ export default function StaffDashboard({ companyId, adminSlug, currentUserId, da
   const assignments = safeData.assignments || [];
   const recentAnnouncements = safeData.recentAnnouncements || [];
   const myClasses = safeData.myClasses || [];
+  const pendingMarkingQueue = safeData.pendingMarkingQueue || [];
 
   // Attendance & Scanner States
   const [attendanceStatus, setAttendanceStatus] = useState<"NOT_STARTED" | "CLOCKED_IN" | "CLOCKED_OUT">("NOT_STARTED");
@@ -257,6 +267,38 @@ export default function StaffDashboard({ companyId, adminSlug, currentUserId, da
 
           {/* AI TEACHING COPILOT */}
           <TeacherAIPanel companyId={companyId} currentUserId={currentUserId} />
+
+          {/* PENDING MARKING QUEUE */}
+          <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="p-6 border-b border-slate-50 flex justify-between items-center">
+              <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <ClipboardDocumentListIcon className="h-5 w-5 text-purple-600" /> Pending Marking Queue ({pendingMarkingQueue.length})
+              </h3>
+              <Link href={schoolSlug ? `/admin/${schoolSlug}/teachergrades` : '#'} className="text-xs font-bold text-indigo-600 hover:underline">
+                Open Grading Desk →
+              </Link>
+            </div>
+            <div className="divide-y divide-slate-100">
+              {pendingMarkingQueue.length === 0 ? (
+                <p className="p-6 text-center text-sm text-slate-400">All submitted assignments are marked!</p>
+              ) : (
+                pendingMarkingQueue.map((item: any) => (
+                  <div key={item.id} className="px-6 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/50">
+                    <div>
+                      <p className="text-sm font-bold text-slate-800">{item.assignmentTitle}</p>
+                      <p className="text-xs text-slate-500">{item.studentName} &bull; {item.courseTitle} &bull; Submitted {item.submittedAt}</p>
+                    </div>
+                    <Link
+                      href={schoolSlug ? `/admin/${schoolSlug}/teachersubjectlist/${item.courseId}/manage-course-assignments/${item.assignmentId}/submissions` : '#'}
+                      className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex-shrink-0"
+                    >
+                      Mark Now
+                    </Link>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
 
           {/* LIVE ASSIGNMENTS */}
           <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">

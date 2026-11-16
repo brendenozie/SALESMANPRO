@@ -29,6 +29,7 @@ export default function PrincipalDashboard({ data, adminSlug }: { data: any; adm
     { title: 'Upcoming Events', value: '0', description: 'Events this week', color: 'text-amber-600' },
   ];
   const impactReport = safeData.impactReport || [];
+  const actionableAlerts = safeData.actionableAlerts || [];
   const spotlight = safeData.spotlight || { student: 'None recorded this week', teacher: 'None recorded this week' };
   const announcements = safeData.announcements || [];
   const recentStaffMessages = safeData.recentStaffMessages || [];
@@ -81,6 +82,29 @@ export default function PrincipalDashboard({ data, adminSlug }: { data: any; adm
           </div>
         ))}
       </div>
+
+      {/* Actionable Leadership Alerts */}
+      {actionableAlerts.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+          {actionableAlerts.map((alert: any, idx: number) => (
+            <Link
+              key={idx}
+              href={alert.href}
+              className={`p-4 rounded-2xl border flex items-center justify-between gap-3 transition hover:shadow-md ${
+                alert.severity === 'warning'
+                  ? 'bg-amber-50 border-amber-200 text-amber-900'
+                  : 'bg-blue-50 border-blue-200 text-blue-900'
+              }`}
+            >
+              <div>
+                <p className="text-xs font-extrabold">{alert.title}</p>
+                <p className="text-[11px] opacity-80 mt-0.5 line-clamp-1">{alert.detail}</p>
+              </div>
+              <span className="text-xs font-bold flex-shrink-0">Inspect →</span>
+            </Link>
+          ))}
+        </div>
+      )}
       
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

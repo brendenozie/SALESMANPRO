@@ -7,7 +7,7 @@ import {
   getEcommerceDashboardData,
   isEcommerceRetailCategory,
 } from '@/lib/admin-dashboard-service';
-import { getSchoolDashboardStats } from '@/lib/school/schoolService';
+import { getSchoolDashboardStats, getPrincipalActionableInsights } from '@/lib/school/schoolService';
 
 import EcomDashboardClient from '@/components/admin/EcomDashboardClient';
 import RealEstateDashboardClient from '@/components/admin/RealEstateDashboardClient';
@@ -687,8 +687,9 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       if (isPrincipalLike) {
         let principalDashboardData: any;
         try {
-          const [schoolStats, eventsCount, announcementsRaw] = await Promise.all([
+          const [schoolStats, insights, eventsCount, announcementsRaw] = await Promise.all([
             getSchoolDashboardStats(companyId).catch(() => null),
+            getPrincipalActionableInsights(companyId).catch(() => null),
             prisma.event.count({ where: { companyId, startDateTime: { gte: new Date() } } }).catch(() => 0),
             prisma.announcement.findMany({
               where: { companyId },
@@ -699,6 +700,32 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
           const staffMessagesRaw: any[] = [];
 
           if (schoolStats) {
+            const actionableAlerts: Array<{ title: string; detail: string; href: string; severity: 'warning' | 'info' }> = [];
+            if (insights && insights.unmarkedClassroomsToday.length > 0) {
+              actionableAlerts.push({
+                title: `${insights.unmarkedClassroomsToday.length} Unmarked Attendance Register(s) Today`,
+                detail: insights.unmarkedClassroomsToday.slice(0, 3).map((c) => c.name).join(", "),
+                href: `/admin/${slug}/attendance`,
+                severity: 'warning',
+              });
+            }
+            if (insights && insights.markingBacklogCount > 0) {
+              actionableAlerts.push({
+                title: `${insights.markingBacklogCount} Ungraded Assignment Submission(s)`,
+                detail: "Pending teacher review across active courses",
+                href: `/admin/${slug}/assignments`,
+                severity: 'warning',
+              });
+            }
+            if (schoolStats.pendingFees > 0) {
+              actionableAlerts.push({
+                title: `Fee Collection: ${insights?.feeCollectionRate ?? 0}% Collected`,
+                detail: `Outstanding balance: KES ${schoolStats.pendingFees.toLocaleString()}`,
+                href: `/admin/${slug}/fee`,
+                severity: 'info',
+              });
+            }
+
             principalDashboardData = {
               principalStats: [
                 {
@@ -726,6 +753,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
                   color: 'text-amber-600',
                 },
               ],
+              actionableAlerts,
               trendData: {
                 categories: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
                 series: [
@@ -737,10 +765,9 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
                 student: 'Honor Roll Scholar',
                 teacher: 'Senior Faculty',
               },
-              impactReport: [
-                { courseName: "Core Curriculum", change: 3.5, currentAvg: 85, keyExam: "Continuous Assessment" },
-                { courseName: "Active Courses", change: 2.1, currentAvg: 82, keyExam: "Practical Labs" },
-              ],
+              impactReport: insights?.subjectPerformance && insights.subjectPerformance.length > 0
+                ? insights.subjectPerformance
+                : [],
               announcements: announcementsRaw.map((a: any) => ({
                 id: a.id,
                 text: a.summary || a.title || a.content || 'Announcement',

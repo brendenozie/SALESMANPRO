@@ -1,0 +1,109 @@
+import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { formatResponse } from "@/lib/formatResponse";
+import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
+
+export const POST = withApiHandler(
+  async (request: Request, context: { params: Promise<{ courseId: string }> | { courseId: string } }) => {
+    const auth = await verifyAuth(request);
+    if (!auth.success || !auth.user?.id) {
+      return formatResponse(false, null, auth.error || "Unauthorized", 401);
+    }
+
+    const { courseId } = await Promise.resolve(context.params);
+    const body = await request.json();
+    const { companyId, action, notes } = body;
+
+    if (!companyId || !courseId || !action) {
+      return formatResponse(false, null, "companyId, courseId, and action are required", 400);
+    }
+
+    try {
+      await assertEducationModel(
+        companyId,
+        ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"],
+        "Course publication review"
+      );
+    } catch (err: any) {
+      if (err instanceof EducationModelError) {
+        return formatResponse(false, null, err.message, err.statusCode);
+      }
+      throw err;
+    }
+
+    const course = await prisma.course.findFirst({
+      where: { id: courseId, companyId },
+      include: { modules: { include: { lessons: { select: { id: true } } } } },
+    });
+
+    if (!course) {
+      return formatResponse(false, null, "Course not found", 404);
+    }
+
+    const userRole = (auth.user.role || "").toUpperCase();
+
+    if (action === "SUBMIT_FOR_REVIEW") {
+      if (course.modules.length === 0) {
+        return formatResponse(
+          false,
+          null,
+          "Add at least one module and lesson before submitting for review.",
+          400
+        );
+      }
+      const approval = await prisma.aIAgentApproval.create({
+        data: {
+          companyId,
+          requestedById: auth.user.id,
+          actionType: "COURSE_PUBLISH_REVIEW",
+          targetEntityType: "Course",
+          targetEntityId: course.id,
+          summary: `Course "${course.title}" submitted for publication review`,
+          payload: { courseTitle: course.title, modulesCount: course.modules.length, notes: notes || "" },
+          status: "PENDING",
+        },
+      });
+      return formatResponse(true, approval, "Course submitted for academy admin review", 201);
+    }
+
+    if (action === "APPROVE" || action === "REQUEST_CHANGES") {
+      if (!["SUPER_ADMIN", "ADMIN"].includes(userRole)) {
+        return formatResponse(false, null, "Forbidden: Only Academy Admins can approve or reject courses", 403);
+      }
+
+      const newStatus = action === "APPROVE" ? "PUBLISHED" : "DRAFT";
+      const updated = await prisma.course.update({
+        where: { id: course.id },
+        data: {
+          status: newStatus,
+          ...(action === "APPROVE" ? { isPublicStorefront: true } : {}),
+        },
+      });
+
+      await prisma.aIAgentApproval.updateMany({
+        where: {
+          companyId,
+          targetEntityId: course.id,
+          actionType: "COURSE_PUBLISH_REVIEW",
+          status: "PENDING",
+        },
+        data: {
+          status: action === "APPROVE" ? "APPROVED" : "REJECTED",
+          reviewedById: auth.user.id,
+          reviewedAt: new Date(),
+          reviewNotes: notes || null,
+        },
+      });
+
+      return formatResponse(
+        true,
+        updated,
+        action === "APPROVE" ? "Course approved and published" : "Changes requested; course returned to draft",
+        200
+      );
+    }
+
+    return formatResponse(false, null, "Invalid review action", 400);
+  }
+);

@@ -236,6 +236,28 @@ export async function POST(req: Request) {
     const endOfDay = new Date(recordedDate);
     endOfDay.setHours(23, 59, 59, 999);
 
+    // Attendance lock: past dates (>24 hours old) require Principal/Admin approval
+    const ageMs = Date.now() - startOfDay.getTime();
+    const userRole = (auth.user.role || "").toUpperCase();
+    const canAmendLocked = [
+      "SUPER_ADMIN",
+      "ADMIN",
+      "PRINCIPAL",
+      "HEAD_TEACHER",
+      "HEADTEACHER",
+      "SCHOOL_HEAD",
+      "HEAD_OF_SCHOOL",
+      "EDUCATIONAL_ADMIN",
+    ].includes(userRole);
+    if (ageMs > 24 * 60 * 60 * 1000 && !canAmendLocked) {
+      return formatResponse(
+        false,
+        null,
+        "Attendance register for past dates is locked. Request Principal approval to amend.",
+        403
+      );
+    }
+
     // Resolve recorder educator id
     let educator = await prisma.educator.findFirst({
       where: { companyId },

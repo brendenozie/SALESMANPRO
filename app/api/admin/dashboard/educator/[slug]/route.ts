@@ -82,6 +82,21 @@ export async function GET(
       (acc, curr) => acc + (curr.course.enrollments.length || 0), 0
     );
 
+    const assignedCourseIds = educator.CourseEducatorAssignment.map((c) => c.courseId);
+    const pendingSubmissionsRaw =
+      assignedCourseIds.length > 0
+        ? await prisma.assignmentSubmission.findMany({
+            where: { courseId: { in: assignedCourseIds }, grade: null },
+            include: {
+              student: { select: { firstName: true, lastName: true } },
+              assignment: { select: { id: true, title: true } },
+              course: { select: { id: true, title: true } },
+            },
+            orderBy: { submittedAt: "asc" },
+            take: 8,
+          })
+        : [];
+
     // 6. Final Transform
     const responseData = {
       teacherName: educator.user?.name || "Educator",
@@ -103,6 +118,15 @@ export async function GET(
         id: ann.id,
         text: ann.summary || ann.title,
         type: ann.type === 'ALERT' ? 'warning' : 'info'
+      })),
+      pendingMarkingQueue: pendingSubmissionsRaw.map((sub) => ({
+        id: sub.id,
+        studentName: `${sub.student?.firstName || ""} ${sub.student?.lastName || ""}`.trim() || "Student",
+        assignmentTitle: sub.assignment?.title || "Assignment",
+        assignmentId: sub.assignmentId,
+        courseId: sub.courseId,
+        courseTitle: sub.course?.title || "Subject",
+        submittedAt: sub.submittedAt.toLocaleDateString(),
       })),
       myClasses: educator.CourseEducatorAssignment.map(cea => ({
         id: cea.course.id,

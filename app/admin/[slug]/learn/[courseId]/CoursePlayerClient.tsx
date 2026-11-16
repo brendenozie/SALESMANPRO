@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   CheckCircleIcon,
@@ -11,6 +11,8 @@ import {
   CheckBadgeIcon,
   ArrowDownTrayIcon,
   ClipboardDocumentListIcon,
+  SparklesIcon,
+  ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
 
 interface LessonItem {
@@ -100,6 +102,70 @@ export default function CoursePlayerClient({
   const [certificate, setCertificate] = useState(data.certificate);
   const [saving, setSaving] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [aiQuestion, setAiQuestion] = useState("");
+  const [aiAnswer, setAiAnswer] = useState<string | null>(null);
+  const [aiLoading, setAiLoading] = useState(false);
+  const [qaPosts, setQaPosts] = useState<Array<{ id: string; content: string; authorName: string; authorRole: string; createdAt: string }>>([]);
+  const [qaInput, setQaInput] = useState("");
+  const [qaPosting, setQaPosting] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/lms/discussions?companyId=${encodeURIComponent(companyId)}&courseId=${encodeURIComponent(data.course.id)}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && Array.isArray(j.data)) setQaPosts(j.data);
+      })
+      .catch(() => {});
+  }, [companyId, data.course.id]);
+
+  const handleAskAI = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!aiQuestion.trim()) return;
+    setAiLoading(true);
+    try {
+      const res = await fetch("/api/lms/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          action: "LEARNER_ASK",
+          courseId: data.course.id,
+          lessonId: activeLesson?.id,
+          question: aiQuestion.trim(),
+        }),
+      });
+      const json = await res.json();
+      setAiAnswer(json.success ? json.data?.answer : json.message || "Unable to get AI response.");
+    } catch {
+      setAiAnswer("Network error reaching AI Course Tutor.");
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handlePostQA = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!qaInput.trim()) return;
+    setQaPosting(true);
+    try {
+      const res = await fetch("/api/lms/discussions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          courseId: data.course.id,
+          content: qaInput.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        setQaPosts((prev) => [json.data, ...prev]);
+        setQaInput("");
+      }
+    } finally {
+      setQaPosting(false);
+    }
+  };
 
   const activeIndex = flatLessons.findIndex((l) => l.id === activeLessonId);
   const activeLesson = activeIndex >= 0 ? flatLessons[activeIndex] : null;
@@ -380,6 +446,74 @@ export default function CoursePlayerClient({
             )}
           </div>
         )}
+        {/* AI Course Tutor & Course Q&A */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <SparklesIcon className="w-4 h-4 text-purple-600" />
+              AI Course Tutor
+            </h3>
+            <form onSubmit={handleAskAI} className="flex gap-2">
+              <input
+                type="text"
+                value={aiQuestion}
+                onChange={(e) => setAiQuestion(e.target.value)}
+                placeholder="Ask a question about this lesson..."
+                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={aiLoading}
+                className="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {aiLoading ? "..." : "Ask"}
+              </button>
+            </form>
+            {aiAnswer && (
+              <div className="p-3 rounded-xl bg-purple-50 dark:bg-purple-950/30 border border-purple-200 dark:border-purple-800 text-xs text-slate-700 dark:text-slate-200 whitespace-pre-line">
+                {aiAnswer}
+              </div>
+            )}
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 className="font-bold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+              <ChatBubbleLeftRightIcon className="w-4 h-4 text-indigo-600" />
+              Course Q&amp;A ({qaPosts.length})
+            </h3>
+            <form onSubmit={handlePostQA} className="flex gap-2">
+              <input
+                type="text"
+                value={qaInput}
+                onChange={(e) => setQaInput(e.target.value)}
+                placeholder="Post a question for the instructor & peers..."
+                className="flex-1 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+              />
+              <button
+                type="submit"
+                disabled={qaPosting}
+                className="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {qaPosting ? "..." : "Post"}
+              </button>
+            </form>
+            <div className="space-y-2 max-h-48 overflow-y-auto">
+              {qaPosts.length === 0 ? (
+                <p className="text-xs text-slate-400">No questions yet. Start the discussion!</p>
+              ) : (
+                qaPosts.map((p) => (
+                  <div key={p.id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-0.5">
+                    <div className="flex justify-between text-[10px] text-slate-400 font-bold">
+                      <span>{p.authorName}</span>
+                      <span>{new Date(p.createdAt).toLocaleDateString()}</span>
+                    </div>
+                    <p className="text-slate-700 dark:text-slate-200">{p.content}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   );
