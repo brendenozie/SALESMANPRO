@@ -151,10 +151,10 @@ export default function StudentLearningCompanion({
   const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
 
   useEffect(() => {
-    if (studentId || admissionNumber) {
+    if (slug) {
       fetchProfile();
     }
-  }, [studentId, admissionNumber]);
+  }, [slug, studentId, admissionNumber]);
 
   async function fetchProfile() {
     try {
@@ -704,4 +704,7 @@ export default function StudentLearningCompanion({
     </div>
   );
 }
+
+export { StudentLearningCompanion };
+
 

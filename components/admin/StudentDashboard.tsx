@@ -140,10 +140,14 @@ export default function StudentDashboard({
 }: StudentDashboardProps) {
   const searchParams = useSearchParams();
   const initialTab = searchParams?.get("tab") === "coach" ? "coach" : "overview";
+  const selectedSubjectParam = searchParams?.get("subject") || undefined;
   const [activeView, setActiveView] = useState<"overview" | "coach">(initialTab);
+  const [activeSubject, setActiveSubject] = useState<string | undefined>(selectedSubjectParam);
 
   useEffect(() => {
     if (searchParams?.get("tab") === "coach") setActiveView("coach");
+    const subj = searchParams?.get("subject");
+    if (subj) setActiveSubject(subj);
   }, [searchParams]);
 
   const base = adminSlug ? `/admin/${adminSlug}` : "";
@@ -238,7 +242,7 @@ export default function StudentDashboard({
             companyId={companyId}
             studentName={studentName}
             gradeLevel={studentGradeLevel}
-            defaultSubject={nextLesson?.title || myCourses[0]?.name}
+            defaultSubject={activeSubject || nextLesson?.title || myCourses[0]?.name}
             defaultTopic={nextLesson?.topic}
           />
         ) : (
@@ -314,7 +318,7 @@ export default function StudentDashboard({
                     </div>
                     {base && (
                       <Link
-                        href={`${base}/student-portal`}
+                        href={`${base}?tab=coach&subject=${encodeURIComponent(nextLesson.title)}`}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 self-start sm:self-center transition"
                       >
                         <PlayCircleIcon className="w-4 h-4" />
@@ -454,8 +458,8 @@ export default function StudentDashboard({
                       badgeText={course.currentGrade}
                       progress={course.progress}
                       metaText={course.schedule}
-                      href={base ? `${base}/student-portal` : "#"}
-                      ctaLabel="Continue"
+                      href={base ? `${base}?tab=coach&subject=${encodeURIComponent(course.name)}` : "#"}
+                      ctaLabel="Practice & Learn"
                     />
                   ))}
                 </div>
@@ -464,7 +468,7 @@ export default function StudentDashboard({
                   title="Your subjects are being set up"
                   description="Once your class subjects are assigned, each subject will appear here as an interactive learning journey."
                   ctaLabel={base ? "Open Study Coach" : undefined}
-                  ctaHref={base ? `${base}/student-portal` : undefined}
+                  ctaHref={base ? `${base}?tab=coach` : undefined}
                 />
               )}
             </section>

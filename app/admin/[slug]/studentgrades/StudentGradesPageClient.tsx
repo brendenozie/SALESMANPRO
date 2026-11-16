@@ -1,30 +1,19 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useEffect, useMemo } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import {
   AcademicCapIcon,
-  CalendarDaysIcon,
   ChartBarIcon,
   BookOpenIcon,
-  ClipboardDocumentCheckIcon,
   SparklesIcon,
-  EyeIcon,
   MagnifyingGlassIcon,
   ArrowLeftIcon,
-  CheckCircleIcon,
-  ExclamationCircleIcon,
-} from '@heroicons/react/24/outline';
-import { useRouter } from 'next/navigation';
-
-// Import the updated types from the server component file
-import type { CourseGradeData, DetailedGradeData, CourseInfo } from './page';
-
-// Mocking context data for demonstration purposes
-const useMockThemeSettings = () => ({
-  primaryColor: "#4F46E5", // Indigo-600
-  accentColor: "#818CF8", // Indigo-300
-});
+} from "@heroicons/react/24/outline";
+import type { CourseGradeData, DetailedGradeData, CourseInfo } from "./page";
+import LearningEmptyState from "@/components/learning/LearningEmptyState";
+import LearningProgressRing from "@/components/learning/LearningProgressRing";
 
 interface StudentGradesPageClientProps {
   studentName: string;
@@ -45,20 +34,17 @@ export default function StudentGradesPageClient({
   overallAverage,
   initialCourseGrades,
   initialDetailedGrades,
-  studentId,
   companyId,
   courseInfo,
 }: StudentGradesPageClientProps) {
-  const router = useRouter();
-  const { primaryColor, accentColor } = useMockThemeSettings();
+  const params = useParams();
+  const adminSlug = typeof params?.slug === "string" ? params.slug : companyId;
 
   const [courseGrades, setCourseGrades] = useState<CourseGradeData[]>(initialCourseGrades);
   const [detailedGrades, setDetailedGrades] = useState<DetailedGradeData[]>(initialDetailedGrades);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [filterCourse, setFilterCourse] = useState(courseInfo?.title || 'All');
-  const [filterType, setFilterType] = useState('All');
-  const [showFeedbackModal, setShowFeedbackModal] = useState(false);
-  const [selectedFeedback, setSelectedFeedback] = useState<string | null>(null);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [filterCourse, setFilterCourse] = useState(courseInfo?.title || "All");
+  const [filterType, setFilterType] = useState("All");
 
   useEffect(() => {
     setCourseGrades(initialCourseGrades);
@@ -68,302 +54,207 @@ export default function StudentGradesPageClient({
     }
   }, [initialCourseGrades, initialDetailedGrades, courseInfo]);
 
-  const today = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  });
-
-  const getGradeColor = useCallback((gradePercentage: number | null) => {
-    if (gradePercentage === null) return 'bg-gray-100 text-gray-800';
-    if (gradePercentage >= 90) return 'bg-green-100 text-green-800';
-    if (gradePercentage >= 80) return 'bg-blue-100 text-blue-800';
-    if (gradePercentage >= 70) return 'bg-yellow-100 text-yellow-800';
-    return 'bg-red-100 text-red-800';
-  }, []);
+  const numericAvg = parseInt(String(overallAverage || "0").replace("%", ""), 10) || 0;
 
   const allClassesForFilter = useMemo(() => {
     const classes = new Set<string>();
-    detailedGrades.forEach(grade => {
-      classes.add(grade.courseName);
-    });
+    detailedGrades.forEach((g) => classes.add(g.courseName));
     return Array.from(classes);
   }, [detailedGrades]);
 
   const allItemTypesForFilter = useMemo(() => {
     const types = new Set<string>();
-    detailedGrades.forEach(grade => {
-      types.add(grade.itemType);
-    });
+    detailedGrades.forEach((g) => types.add(g.itemType));
     return Array.from(types);
   }, [detailedGrades]);
 
   const filteredDetailedGrades = useMemo(() => {
-    return detailedGrades.filter(grade => {
-      const matchesSearch = grade.itemName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            grade.courseName.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesCourse = filterCourse === 'All' || grade.courseName === filterCourse;
-      const matchesType = filterType === 'All' || grade.itemType === filterType;
-      return matchesSearch && matchesCourse && matchesType;
-    }).sort((a, b) => new Date(b.gradedDate).getTime() - new Date(a.gradedDate).getTime());
+    return detailedGrades
+      .filter((g) => {
+        const matchesSearch =
+          g.itemName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          g.courseName.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchesCourse = filterCourse === "All" || g.courseName === filterCourse;
+        const matchesType = filterType === "All" || g.itemType === filterType;
+        return matchesSearch && matchesCourse && matchesType;
+      })
+      .sort((a, b) => new Date(b.gradedDate).getTime() - new Date(a.gradedDate).getTime());
   }, [detailedGrades, searchTerm, filterCourse, filterType]);
 
-  const FeedbackModal = ({ feedback, onClose }: { feedback: string; onClose: () => void }) => (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.9, opacity: 0 }}
-        className="bg-white rounded-xl shadow-lg p-6 w-full max-w-md"
-        onClick={(e: React.MouseEvent) => e.stopPropagation()}
-      >
-        <h2 className="text-xl font-bold mb-4 text-gray-800">Feedback</h2>
-        <p className="text-gray-700 leading-relaxed">{feedback}</p>
-        <div className="flex justify-end mt-6">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
-          >
-            Close
-          </button>
-        </div>
-      </motion.div>
-    </motion.div>
-  );
-
-  const containerVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: {
-      opacity: 1,
-      y: 0,
-      transition: { staggerChildren: 0.08, delayChildren: 0.1 },
-    },
-  };
-
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0 },
-  };
-
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen font-sans">
-      {/* Header */}
-      <motion.div
-        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-200"
-        initial="hidden"
-        animate="visible"
-        variants={containerVariants}
-      >
-        <motion.div variants={itemVariants} className="flex items-center gap-4">
-          <button
-            onClick={() => router.back()}
-            className={`p-2 rounded-full text-gray-600 hover:bg-gray-200 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
-            aria-label="Back"
-          >
-            <ArrowLeftIcon className="h-6 w-6" />
-          </button>
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-6 lg:p-8 font-sans">
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Header */}
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
           <div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
-              My Grades {courseInfo ? `for ${courseInfo.title}` : ''}
-              <span className="ml-2 text-indigo-600 text-base sm:text-xl">💯</span>
+            <Link
+              href={`/admin/${adminSlug}`}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline mb-2"
+            >
+              <ArrowLeftIcon className="w-3.5 h-3.5" />
+              Back to Learning Home
+            </Link>
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+              Academic Performance &amp; Progress
             </h1>
-            <p className="text-sm text-gray-600 mt-1">Track your academic progress, {studentName}.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+              {studentName} &bull; {studentGradeLevel}
+            </p>
           </div>
-        </motion.div>
-        <motion.div variants={itemVariants} className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
-          <span>{today}</span>
-        </motion.div>
-      </motion.div>
+          <Link
+            href={`/admin/${adminSlug}?tab=coach`}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition self-start sm:self-auto"
+          >
+            <SparklesIcon className="w-4 h-4" />
+            Practice Weak Topics with AI Coach
+          </Link>
+        </header>
 
-      {/* Overall Performance Stats */}
-      <motion.div
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
-        initial="hidden"
-        animate="visible"
-        variants={containerVariants}
-      >
-        <motion.div variants={itemVariants} className="p-5 rounded-xl shadow-md border border-gray-200 bg-blue-50">
-          <div className="flex items-center">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <AcademicCapIcon className="h-7 w-7 text-blue-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Overall GPA</p>
-              <h2 className="text-3xl font-bold text-gray-800">{overallGPA}</h2>
-            </div>
-          </div>
-        </motion.div>
-        <motion.div variants={itemVariants} className="p-5 rounded-xl shadow-md border border-gray-200 bg-green-50">
-          <div className="flex items-center">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <ChartBarIcon className="h-7 w-7 text-green-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Overall Average</p>
-              <h2 className="text-3xl font-bold text-gray-800">{overallAverage}</h2>
-            </div>
-          </div>
-        </motion.div>
-        <motion.div variants={itemVariants} className="p-5 rounded-xl shadow-md border border-gray-200 bg-purple-50">
-          <div className="flex items-center">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <BookOpenIcon className="h-7 w-7 text-purple-600" />
-            </div>
-            <div>
-              <p className="text-sm font-medium text-gray-600">Enrolled Courses</p>
-              <h2 className="text-3xl font-bold text-gray-800">{courseGrades.length}</h2>
-            </div>
-          </div>
-        </motion.div>
-      </motion.div>
-
-      {/* Grades by Course Section */}
-      <motion.div variants={itemVariants} className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
-        <h3 className="text-xl font-semibold mb-5 text-gray-800 flex items-center gap-2">
-          <BookOpenIcon className="h-5 w-5 text-indigo-500" /> Course Summaries
-        </h3>
-        {courseGrades.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {courseGrades.map((course) => (
-              <motion.div
-                key={course.id}
-                className="p-5 bg-gray-50 rounded-lg border border-gray-200 flex flex-col items-center text-center"
-                variants={itemVariants}
-              >
-                <h4 className="font-semibold text-gray-800 text-lg mb-2">{course.name}</h4>
-                <p className="text-sm text-gray-600">Teacher: {course.teacher}</p>
-                <div className="mt-4">
-                  <p className="text-sm font-medium text-gray-600">Final Grade:</p>
-                  <span className={`px-4 py-2 rounded-full text-xl font-bold ${getGradeColor(course.finalNumericGrade)}`}>
-                    {course.finalLetterGrade} {course.finalNumericGrade !== null && `(${course.finalNumericGrade.toFixed(1)}%)`}
-                  </span>
-                </div>
-                {!courseInfo && (
-                  <button
-                    onClick={() => router.push(`/student/${studentId}/my-grades?courseId=${course.id}`)}
-                    className="mt-4 text-sm text-blue-600 hover:underline flex items-center gap-1"
-                  >
-                    View Detailed Grades <EyeIcon className="h-4 w-4" />
-                  </button>
-                )}
-              </motion.div>
-            ))}
-          </div>
-        ) : (
-          <div className="p-8 text-center text-gray-500">
-            <BookOpenIcon className="h-16 w-16 mx-auto mb-4 text-gray-300" />
-            <p className="text-lg">No course grades available yet.</p>
-          </div>
-        )}
-      </motion.div>
-
-      {/* All Graded Items Section */}
-      <motion.div variants={itemVariants} className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
-        <h3 className="text-xl font-semibold text-gray-800 flex items-center gap-2 mb-5">
-          <ClipboardDocumentCheckIcon className="h-5 w-5 text-teal-500" /> Detailed Grades
-        </h3>
-
-        {/* Search and Filter */}
-        <div className="flex flex-col sm:flex-row gap-4 mb-6">
-          <div className="relative flex-grow">
-            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-              <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" />
-            </div>
-            <input
-              type="text"
-              placeholder="Search by item or course name..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className={`block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500 focus:outline-none focus:ring-1 focus:ring-[${accentColor}] focus:border-[${accentColor}] sm:text-sm`}
+        {/* Summary Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex items-center gap-4 shadow-sm">
+            <LearningProgressRing
+              value={numericAvg}
+              size={64}
+              strokeWidth={6}
+              accentColor="emerald"
+              label={overallAverage || "N/A"}
+              sublabel="Overall Average"
             />
           </div>
-          {!courseInfo && (
-            <div className="flex-shrink-0">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex items-center gap-4 shadow-sm">
+            <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400">
+              <AcademicCapIcon className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Standing / GPA</p>
+              <p className="text-2xl font-extrabold text-slate-900 dark:text-white">{overallGPA}</p>
+            </div>
+          </div>
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex items-center gap-4 shadow-sm">
+            <div className="p-3 rounded-xl bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400">
+              <ChartBarIcon className="w-6 h-6" />
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">Recorded Assessments</p>
+              <p className="text-2xl font-extrabold text-slate-900 dark:text-white">{detailedGrades.length}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Subject Averages */}
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold flex items-center gap-2">
+            <BookOpenIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
+            Subject Mastery Summary
+          </h2>
+          {courseGrades.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {courseGrades.map((c) => (
+                <div
+                  key={c.id}
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 flex flex-col justify-between gap-3 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-white">{c.name}</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Teacher: {c.teacher}</p>
+                    </div>
+                    <span className="px-2.5 py-1 rounded-full text-xs font-extrabold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                      {c.finalNumericGrade !== null ? `${c.finalNumericGrade}% (${c.finalLetterGrade})` : c.finalLetterGrade}
+                    </span>
+                  </div>
+                  <Link
+                    href={`/admin/${adminSlug}?tab=coach&subject=${encodeURIComponent(c.name)}`}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline pt-2 border-t border-slate-100 dark:border-slate-800"
+                  >
+                    <SparklesIcon className="w-3.5 h-3.5" />
+                    Revise {c.name} with AI Coach →
+                  </Link>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <LearningEmptyState
+              title="No subject summaries yet"
+              description="As your teachers record assessment grades, your subject mastery averages will appear here."
+            />
+          )}
+        </section>
+
+        {/* Detailed Assessment History */}
+        <section className="space-y-4">
+          <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+            <h2 className="text-lg font-bold">Assessment History</h2>
+            <div className="flex flex-wrap gap-2">
+              <div className="relative">
+                <MagnifyingGlassIcon className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="search"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  placeholder="Search assessments..."
+                  className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs"
+                />
+              </div>
               <select
                 value={filterCourse}
                 onChange={(e) => setFilterCourse(e.target.value)}
-                className={`block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-[${accentColor}] focus:border-[${accentColor}] sm:text-sm`}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold"
               >
-                <option value="All">All Courses</option>
-                {allClassesForFilter.map(cls => (
-                  <option key={cls} value={cls}>{cls}</option>
+                <option value="All">All Subjects</option>
+                {allClassesForFilter.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={filterType}
+                onChange={(e) => setFilterType(e.target.value)}
+                className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold"
+              >
+                <option value="All">All Types</option>
+                {allItemTypesForFilter.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
                 ))}
               </select>
             </div>
-          )}
-          <div className="flex-shrink-0">
-            <select
-              value={filterType}
-              onChange={(e) => setFilterType(e.target.value)}
-              className={`block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-1 focus:ring-[${accentColor}] focus:border-[${accentColor}] sm:text-sm`}
-            >
-              <option value="All">All Types</option>
-              {allItemTypesForFilter.map(type => (
-                <option key={type} value={type}>{type}</option>
-              ))}
-            </select>
           </div>
-        </div>
 
-        {/* Grades Table */}
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
-              <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Item Name</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Course</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Grade</th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Graded On</th>
-                <th scope="col" className="relative px-6 py-3"><span className="sr-only">Actions</span></th>
-              </tr>
-            </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {filteredDetailedGrades.length > 0 ? (
-                filteredDetailedGrades.map((item) => (
-                  <motion.tr key={item.id} variants={itemVariants}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{item.itemName}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.courseName}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{item.itemType}</td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {(() => {
-                        const percent = item.totalPoints && item.totalPoints > 0 ? (item.score / item.totalPoints) * 100 : null;
-                        return (
-                          <span className={`px-2 inline-flex text-sm leading-5 font-semibold rounded-full ${getGradeColor(percent)}`}>
-                            {item.score}/{item.totalPoints || 'N/A'} {percent !== null && `(${percent.toFixed(0)}%)`}
-                          </span>
-                        );
-                      })()}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{new Date(item.gradedDate).toLocaleDateString()}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      {/* Placeholder for feedback button if feedback is added to DetailedGradeData */}
-                    </td>
-                  </motion.tr>
-                ))
-              ) : (
-                <tr>
-                  <td colSpan={6} className="px-6 py-8 text-center text-gray-500">No graded items found matching your criteria.</td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </motion.div>
-
-      {/* Modals */}
-      <AnimatePresence>
-        {showFeedbackModal && selectedFeedback && (
-          <FeedbackModal feedback={selectedFeedback} onClose={() => setShowFeedbackModal(false)} />
-        )}
-      </AnimatePresence>
+          {filteredDetailedGrades.length > 0 ? (
+            <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-sm">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredDetailedGrades.map((g) => (
+                  <div
+                    key={g.id}
+                    className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-slate-900 dark:text-white">{g.itemName}</p>
+                      <p className="text-slate-500 dark:text-slate-400">
+                        {g.courseName} &bull; {g.itemType} &bull; {new Date(g.gradedDate).toLocaleDateString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="px-3 py-1 rounded-full font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
+                        {g.score}{g.totalPoints ? ` / ${g.totalPoints}` : "%"} {g.gradeValue ? `(${g.gradeValue})` : ""}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <LearningEmptyState
+              title="No graded assessments match your filter"
+              description="Completed quizzes, assignments, and exams will appear here once graded."
+            />
+          )}
+        </section>
+      </div>
     </div>
   );
 }
