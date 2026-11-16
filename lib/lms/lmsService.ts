@@ -234,7 +234,24 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
         assignments: {
           where: { status: "Published" },
           orderBy: { dueDate: "asc" },
-          select: { id: true, title: true, description: true, dueDate: true, maxGrade: true },
+          select: {
+            id: true,
+            title: true,
+            description: true,
+            dueDate: true,
+            maxGrade: true,
+            type: true,
+            questions: {
+              orderBy: { order: "asc" },
+              select: {
+                id: true,
+                questionText: true,
+                questionType: true,
+                options: true,
+                points: true,
+              },
+            },
+          },
         },
         CourseEducatorAssignment: {
           include: { educator: { include: { user: { select: { name: true } } } } },
@@ -301,6 +318,14 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
         description: a.description || "",
         dueDate: a.dueDate.toISOString(),
         maxGrade: a.maxGrade ?? 100,
+        type: a.type,
+        questions: a.questions.map((q) => ({
+          id: q.id,
+          questionText: q.questionText,
+          questionType: q.questionType,
+          options: q.options || [],
+          points: q.points ?? 1,
+        })),
       })),
     },
     enrollment: enrollment
@@ -319,5 +344,69 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
           issuedAt: certificate.issuedAt.toISOString(),
         }
       : null,
+  };
+}
+
+export async function getCourseAnalytics(companyId: string, courseId: string) {
+  const course = await prisma.course.findFirst({
+    where: { id: courseId, companyId },
+    include: {
+      modules: {
+        orderBy: { order: "asc" },
+        include: {
+          lessons: { orderBy: { order: "asc" }, select: { id: true, title: true } },
+        },
+      },
+      enrollments: { select: { id: true, progress: true, status: true } },
+    },
+  });
+
+  if (!course) return null;
+
+  const totalEnrolments = course.enrollments.length;
+  const completedCount = course.enrollments.filter(
+    (e) => e.status === "COMPLETED" || e.progress >= 100
+  ).length;
+  const avgProgress =
+    totalEnrolments > 0
+      ? Math.round(course.enrollments.reduce((s, e) => s + (e.progress || 0), 0) / totalEnrolments)
+      : 0;
+
+  const lessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
+  const completedByLesson =
+    lessonIds.length > 0
+      ? await prisma.userProgress.groupBy({
+          by: ["lessonId"],
+          where: {
+            companyId,
+            lessonId: { in: lessonIds },
+            progressPercentage: { gte: 100 },
+          },
+          _count: { lessonId: true },
+        })
+      : [];
+
+  const countMap = new Map(completedByLesson.map((r) => [r.lessonId, r._count.lessonId]));
+
+  const funnel = course.modules.flatMap((m) =>
+    m.lessons.map((l) => {
+      const completed = countMap.get(l.id) ?? 0;
+      return {
+        lessonId: l.id,
+        lessonTitle: l.title,
+        moduleTitle: m.title,
+        completedCount: completed,
+        completionRate: totalEnrolments > 0 ? Math.min(100, Math.round((completed / totalEnrolments) * 100)) : 0,
+      };
+    })
+  );
+
+  return {
+    courseId: course.id,
+    courseTitle: course.title,
+    totalEnrolments,
+    completedCount,
+    avgProgress,
+    funnel,
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   AcademicCapIcon,
@@ -14,6 +14,7 @@ import {
 
 export interface OnlineInstructorDashboardProps {
   slug: string;
+  companyId?: string;
   companyName?: string;
   data: {
     instructorName: string;
@@ -40,9 +41,31 @@ export interface OnlineInstructorDashboardProps {
 
 export default function OnlineInstructorDashboard({
   slug,
+  companyId,
   companyName = "Online Learning Academy",
   data,
 }: OnlineInstructorDashboardProps) {
+  const [funnelData, setFunnelData] = useState<{
+    courseTitle: string;
+    totalEnrolments: number;
+    completedCount: number;
+    funnel: Array<{ lessonId: string; lessonTitle: string; moduleTitle: string; completedCount: number; completionRate: number }>;
+  } | null>(null);
+  const [loadingFunnel, setLoadingFunnel] = useState(false);
+
+  const handleLoadFunnel = async (courseId: string) => {
+    if (!companyId) return;
+    setLoadingFunnel(true);
+    try {
+      const res = await fetch(`/api/lms/courses/${courseId}/analytics?companyId=${encodeURIComponent(companyId)}`);
+      const json = await res.json();
+      if (json.success && json.data) {
+        setFunnelData(json.data);
+      }
+    } finally {
+      setLoadingFunnel(false);
+    }
+  };
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 md:p-8 space-y-8 font-sans">
       <header className="rounded-3xl p-6 md:p-8 bg-gradient-to-r from-slate-900 via-indigo-950 to-purple-950 text-white shadow-xl border border-indigo-900/40">
@@ -178,6 +201,15 @@ export default function OnlineInstructorDashboard({
                       </div>
                     </td>
                     <td className="py-3.5 pl-4 text-right space-x-2">
+                      {companyId && (
+                        <button
+                          type="button"
+                          onClick={() => handleLoadFunnel(course.id)}
+                          className="text-xs font-bold text-emerald-600 hover:underline"
+                        >
+                          {loadingFunnel ? "..." : "Funnel"}
+                        </button>
+                      )}
                       <Link
                         href={`/admin/${slug}/learn/${course.id}`}
                         className="text-xs font-bold text-indigo-600 hover:underline"
@@ -198,6 +230,49 @@ export default function OnlineInstructorDashboard({
           </div>
         )}
       </section>
+
+      {funnelData && (
+        <section className="bg-white dark:bg-slate-900 border border-emerald-200 dark:border-emerald-800 rounded-3xl p-6 shadow-sm space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Lesson Completion Funnel: {funnelData.courseTitle}
+              </h3>
+              <p className="text-xs text-slate-500">
+                {funnelData.completedCount} of {funnelData.totalEnrolments} enrolled learners completed
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setFunnelData(null)}
+              className="text-xs font-bold text-slate-400 hover:text-slate-700"
+            >
+              Close
+            </button>
+          </div>
+          <div className="space-y-2.5">
+            {funnelData.funnel.length === 0 ? (
+              <p className="text-xs text-slate-400">No lessons in this course yet.</p>
+            ) : (
+              funnelData.funnel.map((row) => (
+                <div key={row.lessonId} className="space-y-1">
+                  <div className="flex justify-between text-xs">
+                    <span className="font-semibold text-slate-700 dark:text-slate-200">
+                      {row.moduleTitle} &bull; {row.lessonTitle}
+                    </span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      {row.completionRate}% ({row.completedCount} learners)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div className="h-full bg-emerald-500 rounded-full" style={{ width: `${row.completionRate}%` }} />
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

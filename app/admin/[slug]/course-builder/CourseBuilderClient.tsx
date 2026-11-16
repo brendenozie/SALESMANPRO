@@ -83,6 +83,66 @@ export default function CourseBuilderClient({
   const [newCourseTitle, setNewCourseTitle] = useState("");
   const [newModuleTitle, setNewModuleTitle] = useState("");
   const [newLessonTitle, setNewLessonTitle] = useState("");
+  const [aiOutlineTopic, setAiOutlineTopic] = useState("");
+  const [aiOutlineDraft, setAiOutlineDraft] = useState<string | null>(null);
+  const [aiGenerating, setAiGenerating] = useState(false);
+
+  const handleGenerateAIOutline = async () => {
+    const topic = aiOutlineTopic.trim() || course?.title || newCourseTitle.trim();
+    if (!topic) {
+      setStatusMessage("Enter a topic or select a course first.");
+      return;
+    }
+    setAiGenerating(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch("/api/lms/ai", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          action: "INSTRUCTOR_OUTLINE",
+          topic,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setStatusMessage(json.message || "Unable to generate AI outline.");
+        return;
+      }
+      setAiOutlineDraft(json.data?.outline || "");
+    } catch {
+      setStatusMessage("Network error generating AI outline.");
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
+  const handleSubmitForReview = async () => {
+    if (!course) return;
+    setSaving(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch(`/api/lms/courses/${course.id}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          action: "SUBMIT_FOR_REVIEW",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setStatusMessage(json.message || "Could not submit course for review.");
+        return;
+      }
+      setStatusMessage("Course submitted for Academy Admin review!");
+    } catch {
+      setStatusMessage("Network error submitting course for review.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const course = useMemo(
     () => courses.find((c) => c.id === selectedCourseId) || null,
@@ -371,24 +431,64 @@ export default function CourseBuilderClient({
           </p>
         </div>
 
-        <form onSubmit={handleCreateCourse} className="flex items-center gap-2">
-          <input
-            type="text"
-            value={newCourseTitle}
-            onChange={(e) => setNewCourseTitle(e.target.value)}
-            placeholder="New course title..."
-            className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <form onSubmit={handleCreateCourse} className="flex items-center gap-2">
+            <input
+              type="text"
+              value={newCourseTitle}
+              onChange={(e) => setNewCourseTitle(e.target.value)}
+              placeholder="New course title..."
+              className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold flex items-center gap-1.5"
+            >
+              <PlusCircleIcon className="w-4 h-4" />
+              New Course
+            </button>
+          </form>
+          {course && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleSubmitForReview}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold"
+            >
+              Submit for Review
+            </button>
+          )}
           <button
-            type="submit"
-            disabled={saving}
-            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold flex items-center gap-1.5"
+            type="button"
+            disabled={aiGenerating}
+            onClick={handleGenerateAIOutline}
+            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white text-sm font-semibold"
           >
-            <PlusCircleIcon className="w-4 h-4" />
-            New Course
+            {aiGenerating ? "Generating..." : "AI Outline"}
           </button>
-        </form>
+        </div>
       </div>
+
+      {aiOutlineDraft && (
+        <div className="bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 rounded-2xl p-5 space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-purple-600">
+              AI Course Outline (Editable Draft)
+            </p>
+            <button
+              type="button"
+              onClick={() => setAiOutlineDraft(null)}
+              className="text-xs font-bold text-slate-400 hover:text-slate-700"
+            >
+              Dismiss
+            </button>
+          </div>
+          <pre className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap font-sans leading-relaxed">
+            {aiOutlineDraft}
+          </pre>
+        </div>
+      )}
 
       {statusMessage && (
         <div className="px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-sm border border-indigo-200 dark:border-indigo-800">

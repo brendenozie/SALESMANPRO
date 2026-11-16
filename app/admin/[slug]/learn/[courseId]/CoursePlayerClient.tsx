@@ -60,6 +60,14 @@ export interface CoursePlayerClientProps {
         description: string;
         dueDate: string;
         maxGrade: number;
+        type?: string;
+        questions?: Array<{
+          id: string;
+          questionText: string;
+          questionType: string;
+          options: string[];
+          points: number;
+        }>;
       }>;
     };
     enrollment: {
@@ -108,6 +116,38 @@ export default function CoursePlayerClient({
   const [qaPosts, setQaPosts] = useState<Array<{ id: string; content: string; authorName: string; authorRole: string; createdAt: string }>>([]);
   const [qaInput, setQaInput] = useState("");
   const [qaPosting, setQaPosting] = useState(false);
+  const [quizAnswers, setQuizAnswers] = useState<Record<string, Record<string, string>>>({});
+  const [quizResults, setQuizResults] = useState<Record<string, { scorePercent: number; passed: boolean; message: string }>>({});
+  const [submittingQuizId, setSubmittingQuizId] = useState<string | null>(null);
+
+  const handleQuizSubmit = async (assignmentId: string) => {
+    setSubmittingQuizId(assignmentId);
+    try {
+      const res = await fetch("/api/lms/quizzes/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          courseId: data.course.id,
+          assignmentId,
+          answers: quizAnswers[assignmentId] || {},
+        }),
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        setQuizResults((prev) => ({
+          ...prev,
+          [assignmentId]: {
+            scorePercent: json.data.scorePercent,
+            passed: json.data.passed,
+            message: json.message || (json.data.passed ? "Passed!" : "Retry available"),
+          },
+        }));
+      }
+    } finally {
+      setSubmittingQuizId(null);
+    }
+  };
 
   useEffect(() => {
     fetch(`/api/lms/discussions?companyId=${encodeURIComponent(companyId)}&courseId=${encodeURIComponent(data.course.id)}`)
@@ -432,15 +472,86 @@ export default function CoursePlayerClient({
                   <ClipboardDocumentListIcon className="w-4 h-4 text-purple-600" />
                   Course Assignments
                 </h3>
-                <div className="space-y-2">
-                  {data.course.assignments.map((a) => (
-                    <div key={a.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-1">
-                      <p className="text-xs font-bold text-slate-900 dark:text-white">{a.title}</p>
-                      <p className="text-[11px] text-slate-500">
-                        Due {new Date(a.dueDate).toLocaleDateString()} &bull; Max {a.maxGrade} pts
-                      </p>
-                    </div>
-                  ))}
+                <div className="space-y-3">
+                  {data.course.assignments.map((a) => {
+                    const qList = a.questions || [];
+                    const qRes = quizResults[a.id];
+                    return (
+                      <div key={a.id} className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-bold text-slate-900 dark:text-white">{a.title}</p>
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300">
+                            {a.type || "ASSIGNMENT"}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-500">
+                          Due {new Date(a.dueDate).toLocaleDateString()} &bull; Max {a.maxGrade} pts
+                        </p>
+
+                        {qList.length > 0 && (
+                          <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                            {qList.map((q, qIdx) => (
+                              <div key={q.id} className="space-y-1">
+                                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                                  {qIdx + 1}. {q.questionText}
+                                </p>
+                                {q.options.length > 0 ? (
+                                  <div className="space-y-1">
+                                    {q.options.map((opt) => (
+                                      <label key={opt} className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                                        <input
+                                          type="radio"
+                                          name={`quiz-${a.id}-${q.id}`}
+                                          value={opt}
+                                          checked={(quizAnswers[a.id]?.[q.id] || "") === opt}
+                                          onChange={() =>
+                                            setQuizAnswers((prev) => ({
+                                              ...prev,
+                                              [a.id]: { ...(prev[a.id] || {}), [q.id]: opt },
+                                            }))
+                                          }
+                                        />
+                                        <span>{opt}</span>
+                                      </label>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <input
+                                    type="text"
+                                    value={quizAnswers[a.id]?.[q.id] || ""}
+                                    onChange={(e) =>
+                                      setQuizAnswers((prev) => ({
+                                        ...prev,
+                                        [a.id]: { ...(prev[a.id] || {}), [q.id]: e.target.value },
+                                      }))
+                                    }
+                                    placeholder="Your answer..."
+                                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                                  />
+                                )}
+                              </div>
+                            ))}
+
+                            <div className="flex items-center justify-between gap-2 pt-1">
+                              <button
+                                type="button"
+                                disabled={submittingQuizId === a.id}
+                                onClick={() => handleQuizSubmit(a.id)}
+                                className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold disabled:opacity-50"
+                              >
+                                {submittingQuizId === a.id ? "Grading..." : "Submit Quiz"}
+                              </button>
+                              {qRes && (
+                                <span className={`text-xs font-bold ${qRes.passed ? "text-emerald-600" : "text-amber-600"}`}>
+                                  {qRes.scorePercent}% — {qRes.message}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

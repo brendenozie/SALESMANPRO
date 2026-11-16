@@ -812,6 +812,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
           return (
             <OnlineInstructorDashboard
               slug={slug}
+              companyId={companyId}
               companyName={company?.name || undefined}
               data={instructorData}
             />

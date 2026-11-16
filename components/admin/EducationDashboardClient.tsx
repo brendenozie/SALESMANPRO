@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   AcademicCapIcon,
@@ -31,10 +31,17 @@ export interface EducationDashboardProps {
     dueDate: string;
     dueTime: string;
   }[];
+  pendingApprovals?: {
+    id: string;
+    courseId: string;
+    summary: string;
+    createdAt: string;
+  }[];
 }
 
 export default function EducationDashboardClient({
   slug,
+  companyId,
   companyName,
   metrics = {
     totalCourses: 14,
@@ -43,8 +50,28 @@ export default function EducationDashboardClient({
     revenueThisMonth: 64200,
   },
   tasks = [],
+  pendingApprovals = [],
 }: EducationDashboardProps) {
   const effectiveSlug = slug || "educational-online-courses";
+  const [approvals, setApprovals] = useState(pendingApprovals);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+
+  const handleReviewCourse = async (approvalId: string, courseId: string, action: "APPROVE" | "REQUEST_CHANGES") => {
+    if (!companyId || !courseId) return;
+    setReviewingId(approvalId);
+    try {
+      const res = await fetch(`/api/lms/courses/${courseId}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId, action }),
+      });
+      if (res.ok) {
+        setApprovals((prev) => prev.filter((a) => a.id !== approvalId));
+      }
+    } finally {
+      setReviewingId(null);
+    }
+  };
 
   const cards = [
     {
@@ -178,11 +205,35 @@ export default function EducationDashboardClient({
             </Link>
           </div>
           <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {(tasks && tasks.length > 0 ? tasks : [
-              { id: "1", name: "Review and publish: Python Data Analytics Module 3", dueDate: "Tomorrow", dueTime: "10:00 AM" },
-              { id: "2", name: "Grade submissions for Mid-Term Web Development Capstone", dueDate: "Nov 12", dueTime: "02:00 PM" },
-              { id: "3", name: "Verify student certification requirements for Cohort 8", dueDate: "Nov 15", dueTime: "04:30 PM" },
-            ]).map((t) => (
+            {approvals.map((app) => (
+              <div key={app.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                <div>
+                  <p className="font-bold text-slate-900 dark:text-white text-sm">{app.summary}</p>
+                  <p className="text-slate-400 mt-0.5">Submitted: {app.createdAt || "Recently"}</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={reviewingId === app.id}
+                    onClick={() => handleReviewCourse(app.id, app.courseId, "APPROVE")}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold disabled:opacity-50"
+                  >
+                    Approve &amp; Publish
+                  </button>
+                  <button
+                    type="button"
+                    disabled={reviewingId === app.id}
+                    onClick={() => handleReviewCourse(app.id, app.courseId, "REQUEST_CHANGES")}
+                    className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold disabled:opacity-50"
+                  >
+                    Request Changes
+                  </button>
+                </div>
+              </div>
+            ))}
+            {(tasks && tasks.length > 0 ? tasks : approvals.length === 0 ? [
+              { id: "1", name: "No pending course reviews or tasks", dueDate: "Up to date", dueTime: "Ready" },
+            ] : []).map((t) => (
               <div key={t.id} className="py-3 flex items-center justify-between text-xs">
                 <div>
                   <p className="font-bold text-slate-900 dark:text-white text-sm">{t.name}</p>

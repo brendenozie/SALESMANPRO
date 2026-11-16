@@ -1235,6 +1235,7 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
     enrolmentCount,
     revenueAggregate,
     openTasksRaw,
+    pendingCourseApprovals,
   ] = await Promise.all([
     prisma.course.count({ where: { companyId } }).catch(() => 0),
     prisma.student.count({ where: { user: { companyId } } }).catch(() => 0),
@@ -1248,6 +1249,12 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
       where: { companyId, status: "PENDING" },
       take: 4,
       select: { id: true, taskName: true, dueDate: true, dueTime: true },
+    }).catch(() => []),
+    prisma.aIAgentApproval.findMany({
+      where: { companyId, actionType: "COURSE_PUBLISH_REVIEW", status: "PENDING" },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: { id: true, targetEntityId: true, summary: true, createdAt: true },
     }).catch(() => []),
   ]);
 
@@ -1263,6 +1270,12 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
       name: t.taskName,
       dueDate: t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "This Term",
       dueTime: t.dueTime || "Pending Review",
+    })),
+    pendingApprovals: pendingCourseApprovals.map((a) => ({
+      id: a.id,
+      courseId: a.targetEntityId || "",
+      summary: a.summary || "Course review requested",
+      createdAt: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : "",
     })),
   };
 }

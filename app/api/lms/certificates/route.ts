@@ -113,6 +113,44 @@ export const POST = withApiHandler(async (request: Request) => {
     );
   }
 
+  // Gate on published QUIZ assessments if the course has any
+  const requiredQuizzes = await prisma.courseAssignment.findMany({
+    where: { courseId, type: "QUIZ", status: "Published" },
+    select: { id: true, title: true, maxGrade: true },
+  });
+
+  if (requiredQuizzes.length > 0 && targetUserId) {
+    const linkedStudent = await prisma.student.findFirst({
+      where: { userId: targetUserId, companyId },
+      select: { id: true },
+    });
+    const effectiveStudentId = studentId || linkedStudent?.id;
+    const submissions = effectiveStudentId
+      ? await prisma.assignmentSubmission.findMany({
+          where: {
+            studentId: effectiveStudentId,
+            assignmentId: { in: requiredQuizzes.map((q) => q.id) },
+          },
+          select: { assignmentId: true, grade: true },
+        })
+      : [];
+
+    const subMap = new Map(submissions.map((s) => [s.assignmentId, s.grade ?? 0]));
+    const unpassed = requiredQuizzes.filter((q) => {
+      const passingMark = (q.maxGrade || 100) * 0.5;
+      return (subMap.get(q.id) ?? -1) < passingMark;
+    });
+
+    if (unpassed.length > 0) {
+      return formatResponse(
+        false,
+        { unpassedQuizzes: unpassed.map((q) => q.title) },
+        `Complete and pass all required quizzes (${unpassed.map((q) => q.title).join(", ")}) before claiming your certificate.`,
+        403
+      );
+    }
+  }
+
   // Prevent duplicate active certificates for the same learner + course
   const existingCert = await prisma.courseCertificate.findFirst({
     where: {

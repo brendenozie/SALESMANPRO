@@ -9,6 +9,7 @@ import prisma from '@/server/db/prismadb'; // This import is for server-side
 import { StoreForm, MarketListingForm } from '@/types/typings'; // Import relevant types
 import { findCompanyCached } from '@/lib/company-fetcher';
 import ProductDetail from './ProductDetail';
+import CourseDetailView from './CourseDetailView';
 
 interface PageProps {
   params: Promise<{ slug: string; productId: string }>;
@@ -33,6 +34,33 @@ export default async function ProductPage({ params }: any) {
   if (!slug || !rawId) notFound();
 
   const targetId = extractListingId(rawId);
+
+  // Check if this ID matches a published LMS Course first
+  const company = await findCompanyCached(slug, "page");
+  if (company && /^[0-9a-fA-F]{24}$/.test(targetId)) {
+    const lmsCourse = await prisma.course.findFirst({
+      where: { id: targetId, companyId: company.id, status: "PUBLISHED" },
+      include: {
+        modules: {
+          orderBy: { order: "asc" },
+          include: { lessons: { orderBy: { order: "asc" }, select: { id: true, title: true } } },
+        },
+        _count: { select: { enrollments: true } },
+      },
+    });
+    if (lmsCourse) {
+      return (
+        <CourseDetailView
+          course={{
+            ...lmsCourse,
+            enrolledStudents: lmsCourse._count.enrollments,
+          }}
+          storeFormData={company}
+        />
+      );
+    }
+  }
+
   const data = await getTenantProductDetail(slug, targetId);
   if (!data) notFound();
 

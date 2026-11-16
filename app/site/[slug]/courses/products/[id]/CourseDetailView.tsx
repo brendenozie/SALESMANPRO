@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
+import { useRouter } from 'next/navigation';
 import { 
   AcademicCapIcon, 
   CheckBadgeIcon, 
@@ -11,8 +12,6 @@ import {
   UsersIcon, 
   GlobeAltIcon,
   ChevronDownIcon,
-  ArrowRightIcon,
-  HeartIcon
 } from '@heroicons/react/24/outline';
 import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
 
@@ -20,15 +19,51 @@ const loader = ({ src, width, quality }: { src: string; width: number; quality?:
   `${src}?w=${width}&q=${quality || 75}`;
 
 export default function CourseDetailView({ course, storeFormData }: any) {
+  const router = useRouter();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#1e3a8a';
   const [activeModule, setActiveModule] = useState<number | null>(0);
+  const [enrolling, setEnrolling] = useState(false);
+  const [enrollError, setEnrollError] = useState<string | null>(null);
 
-  // Mock curriculum if none provided
-  const curriculum = [
-    { title: "Foundations & Theory", duration: "4 Weeks", topics: ["Core Concepts", "Historical Context", "Safety Protocols"] },
-    { title: "Advanced Methodologies", duration: "6 Weeks", topics: ["Applied Techniques", "Case Studies", "Collaborative Projects"] },
-    { title: "Capstone & Certification", duration: "2 Weeks", topics: ["Final Assessment", "Portfolio Review", "Industry Integration"] },
-  ];
+  const curriculum = Array.isArray(course?.modules) && course.modules.length > 0
+    ? course.modules.map((m: any) => ({
+        title: m.title,
+        duration: `${m.lessons?.length || 0} Lessons`,
+        topics: (m.lessons || []).map((l: any) => l.title),
+      }))
+    : [];
+
+  const totalLessons = curriculum.reduce((acc: number, m: any) => acc + (m.topics?.length || 0), 0);
+  const priceLabel = course?.price && Number(course.price) > 0 ? `KSh ${Number(course.price).toLocaleString()}` : "Free";
+
+  const handleEnroll = async () => {
+    const companyId = course?.companyId || storeFormData?.id;
+    const slug = storeFormData?.slug;
+    if (!companyId || !course?.id) return;
+    setEnrolling(true);
+    setEnrollError(null);
+    try {
+      const res = await fetch("/api/lms/enroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId, courseId: course.id }),
+      });
+      if (res.status === 401) {
+        router.push(`/signin`);
+        return;
+      }
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setEnrollError(json.message || "Unable to enrol in this course.");
+        return;
+      }
+      router.push(slug ? `/admin/${slug}/learn/${course.id}` : `/dashboards`);
+    } catch {
+      setEnrollError("Network error while enrolling.");
+    } finally {
+      setEnrolling(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-white dark:bg-[#050505] font-sans selection:bg-blue-100">
@@ -66,7 +101,7 @@ export default function CourseDetailView({ course, storeFormData }: any) {
                 </div>
                 <div>
                   <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Enrolled</p>
-                  <p className="font-bold dark:text-white">{course.enrolledStudents?.toLocaleString() || '850'}</p>
+                  <p className="font-bold dark:text-white">{course.enrolledStudents?.toLocaleString() || '0'}</p>
                 </div>
               </div>
               <div className="flex items-center gap-3">
@@ -74,23 +109,33 @@ export default function CourseDetailView({ course, storeFormData }: any) {
                   <GlobeAltIcon className="w-5 h-5 text-slate-400" />
                 </div>
                 <div>
-                  <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Language</p>
-                  <p className="font-bold dark:text-white">English / French</p>
+                  <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Structure</p>
+                  <p className="font-bold dark:text-white">{curriculum.length} Modules &bull; {totalLessons} Lessons</p>
                 </div>
               </div>
             </div>
+
+            {enrollError && (
+              <p className="text-xs font-semibold text-rose-600 mb-4">{enrollError}</p>
+            )}
 
             <div className="flex flex-col sm:flex-row gap-4">
               <motion.button 
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="px-10 py-5 rounded-2xl text-white font-bold uppercase text-[11px] tracking-[0.2em] shadow-2xl shadow-blue-500/20"
+                disabled={enrolling}
+                onClick={handleEnroll}
+                className="px-10 py-5 rounded-2xl text-white font-bold uppercase text-[11px] tracking-[0.2em] shadow-2xl shadow-blue-500/20 disabled:opacity-50"
                 style={{ backgroundColor: primaryColor }}
               >
-                Enroll in Program
+                {enrolling ? "Enrolling..." : `Enroll Now (${priceLabel})`}
               </motion.button>
-              <button className="px-10 py-5 rounded-2xl border border-slate-200 dark:border-zinc-800 font-bold uppercase text-[11px] tracking-[0.2em] hover:bg-slate-50 transition-colors flex items-center justify-center gap-2">
-                <PlayIcon className="w-4 h-4 fill-current" /> Watch Trailer
+              <button
+                type="button"
+                onClick={() => document.getElementById("course-outline-section")?.scrollIntoView({ behavior: "smooth" })}
+                className="px-10 py-5 rounded-2xl border border-slate-200 dark:border-zinc-800 font-bold uppercase text-[11px] tracking-[0.2em] hover:bg-slate-50 transition-colors flex items-center justify-center gap-2"
+              >
+                <PlayIcon className="w-4 h-4 fill-current" /> View Syllabus
               </button>
             </div>
           </motion.div>
@@ -122,7 +167,7 @@ export default function CourseDetailView({ course, storeFormData }: any) {
       </section>
 
       {/* --- CURRICULUM SECTION: INTERACTIVE ACCORDION --- */}
-      <section className="py-32 px-6 lg:px-24 max-w-7xl mx-auto">
+      <section id="course-outline-section" className="py-32 px-6 lg:px-24 max-w-7xl mx-auto">
         <div className="grid lg:grid-cols-12 gap-20">
           
           {/* Left: Content Info */}
@@ -206,14 +251,17 @@ export default function CourseDetailView({ course, storeFormData }: any) {
       <div className="lg:hidden fixed bottom-6 left-6 right-6 z-[100]">
         <div className="bg-white/80 dark:bg-black/80 backdrop-blur-2xl p-4 rounded-[2.5rem] border border-white/20 shadow-2xl flex items-center gap-4">
           <div className="flex-1">
-            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Limited Access</p>
-            <p className="text-lg font-bold dark:text-white">KSh 14,500</p>
+            <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Course Access</p>
+            <p className="text-lg font-bold dark:text-white">{priceLabel}</p>
           </div>
           <button 
-            className="px-8 py-4 rounded-2xl text-white font-bold uppercase text-[10px] tracking-widest shadow-xl"
+            type="button"
+            disabled={enrolling}
+            onClick={handleEnroll}
+            className="px-8 py-4 rounded-2xl text-white font-bold uppercase text-[10px] tracking-widest shadow-xl disabled:opacity-50"
             style={{ backgroundColor: primaryColor }}
           >
-            Enroll Now
+            {enrolling ? "Enrolling..." : "Enroll Now"}
           </button>
         </div>
       </div>
