@@ -1,130 +1,278 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/admin/[adminSlug]/travel-bookings/[bookingId]/route.ts
-import prisma from '@/server/db/prismadb';
-
+import { cacheDel } from "@/lib/cache";
+import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
-// Helper function to format dates
-const formatDate = (date?: Date | string) =>
-  date ? new Date(date).toISOString().split('T')[0] : 'N/A';
+const formatDate = (date?: Date | string | null) =>
+  date ? new Date(date).toISOString().split("T")[0] : "N/A";
 
-// PUT /api/admin/[adminSlug]/travel-bookings/[bookingId]
-async function handlePUT(request: Request, { params }: { params: { adminSlug: string; bookingId: string } }) {
-  
+  // PUT /api/admin/travel-bookings/[bookingId]
+  async function handlePUT(request: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    const bookingId = context.params?.bookingId;
+    if (!companyId) return formatResponse(false, null, "Company context is required", 400);
+    if (!bookingId) return formatResponse(false, null, "Booking ID is required", 400);
 
-  const { adminSlug, bookingId } = params;
-
-  try {
-    const body = await request.json();
-    const {
-      title,
-      description,
-      bookingType,
-      startDate,
-      endDate,
-      totalPrice,
-      status,
-      clientId,
-      tourPackageId,
-      destinationId,
-      notes,
-    } = body;
-
-    const company = await prisma.company.findUnique({ where: { slug: adminSlug }, select: { id: true } });
-    if (!company) return formatResponse(false, null, 'Company not found', 404);
-
-    const existingBooking = await prisma.booking.findUnique({ where: { id: bookingId }, select: { companyId: true } });
-    if (!existingBooking || existingBooking.companyId !== company.id)
-      return formatResponse(false, null, 'Booking not found or does not belong to this company', 404);
-
-    if (new Date(startDate) > new Date(endDate))
-      return formatResponse(false, null, 'Start date cannot be after end date', 400);
-
-    const updatedBooking = await prisma.booking.update({
-      where: { id: bookingId },
-      data: {
-        title,
-        description: description || null,
-        bookingType,
-        startDate: new Date(startDate),
-        endDate: new Date(endDate),
-        totalPrice: parseFloat(totalPrice),
-        status,
-        notes: notes || null,
-        clientId,
-        tourPackageId: tourPackageId || null,
-        destinationId: destinationId || null,
-      },
-      include: {
-        client: { select: { user: { select: { name: true, email: true } } } },
-        tourPackage: { select: { name: true } },
-        destination: { select: { name: true } },
-      },
-    });
-
-    const formatted = {
-      id: updatedBooking.id,
-      title: updatedBooking.title,
-      description: updatedBooking.description || '',
-      bookingType: updatedBooking.bookingType,
-      startDate: formatDate(updatedBooking.startDate || ''),
-      endDate: formatDate(updatedBooking.endDate || ''),
-      totalPrice: updatedBooking.totalPrice,
-      status: updatedBooking.status,
-      notes: updatedBooking.notes || '',
-      clientId: updatedBooking.clientId,
-      customerName: updatedBooking.client.user?.name || 'Unknown Client',
-      customerEmail: updatedBooking.client.user?.email || 'N/A',
-      tourPackageId: updatedBooking.tourPackageId || null,
-      tourPackageName: updatedBooking.tourPackage?.name || 'N/A',
-      destinationId: updatedBooking.destinationId || null,
-      destinationName: updatedBooking.destination?.name || 'N/A',
-    };
-
-    
     try {
-      await cacheDel(`tenant:${companyId}:travel-bookings:*`);
-      await cacheDel(`admin:travel-bookings:*`);
-    } catch (e) {}
-    return formatResponse(true, formatted);
-  } catch (error: any) {
-    console.error(`Error updating travel booking ${bookingId}:`, error);
-    if (error.code === 'P2025') return formatResponse(false, null, 'Booking not found', 404);
-    return formatResponse(false, null, error.message || 'Failed to update travel booking', 500);
+      const existingBooking = await prisma.booking.findFirst({
+        where: { id: bookingId, companyId },
+      });
+
+        if (!existingBooking) {
+          return formatResponse(false, null, "Booking not found or unauthorized", 404);
+        }
+
+        const body = await request.json();
+        const {
+          title,
+          description,
+          bookingType,
+          startDate,
+          endDate,
+          totalPrice,
+          status,
+          clientId,
+          tourPackageId,
+          destinationId,
+          notes,
+          recordPaymentAmount,
+          paymentMethod,
+          paymentReference,
+          refundAmount,
+          refundReference,
+          cancellationReason,
+        } = body;
+
+        if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
+          return formatResponse(false, null, "Start date cannot be after end date", 400);
+        }
+
+        const nextTotalPrice =
+          totalPrice !== undefined ? parseFloat(totalPrice) : existingBooking.totalPrice ?? 0;
+
+        let nextAmountPaid = existingBooking.amountPaid ?? 0;
+        if (recordPaymentAmount !== undefined && Number(recordPaymentAmount) > 0) {
+          nextAmountPaid += Number(recordPaymentAmount);
+        }
+
+          let nextRefundAmount = existingBooking.refundAmount ?? 0;
+          if(refundAmount !== undefined && Number(refundAmount) > 0) {
+            nextRefundAmount += Number(refundAmount);
+      }
+
+    const nextBalanceDue = Math.max(0, nextTotalPrice - nextAmountPaid);
+      let nextPaymentStatus = existingBooking.paymentStatus || "UNPAID";
+
+      if (nextRefundAmount > 0) {
+        nextPaymentStatus =
+          nextRefundAmount >= nextAmountPaid ? "REFUNDED" : "PARTIALLY_REFUNDED";
+      } else if (nextAmountPaid >= nextTotalPrice && nextTotalPrice > 0) {
+        nextPaymentStatus = "PAID";
+      } else if (nextAmountPaid > 0) {
+        nextPaymentStatus = "PARTIALLY_PAID";
+      }
+
+      const prevAudit = Array.isArray(existingBooking.auditLog)
+        ? (existingBooking.auditLog as any[])
+        : [];
+      const newAuditEntries: any[] = [];
+
+      if (status && status !== existingBooking.status) {
+        newAuditEntries.push({
+          timestamp: new Date().toISOString(),
+          actorId: context.user?.id || "admin",
+          actorName: context.user?.name || "Admin",
+          action: "STATUS_CHANGED",
+          fromStatus: existingBooking.status,
+          toStatus: status,
+          note: cancellationReason || undefined,
+        });
+      }
+      if (recordPaymentAmount && Number(recordPaymentAmount) > 0) {
+        newAuditEntries.push({
+          timestamp: new Date().toISOString(),
+          actorId: context.user?.id || "admin",
+          actorName: context.user?.name || "Admin",
+          action: "OFFLINE_PAYMENT_RECORDED",
+          note: `Amount: ${recordPaymentAmount} (${paymentMethod || "MANUAL"}) Ref: ${paymentReference || "N/A"}`,
+        });
+      }
+      if (refundAmount && Number(refundAmount) > 0) {
+        newAuditEntries.push({
+          timestamp: new Date().toISOString(),
+          actorId: context.user?.id || "admin",
+          actorName: context.user?.name || "Admin",
+          action: "REFUND_RECORDED",
+          note: `Refund: ${refundAmount} Ref: ${refundReference || "N/A"}`,
+        });
+      }
+
+      const updatedBooking = await prisma.$transaction(async (tx) => {
+        // Release departure seats if transitioning to CANCELLED
+        if (
+          status === "CANCELLED" &&
+          existingBooking.status !== "CANCELLED" &&
+          existingBooking.departureId
+        ) {
+          const seatsToRelease =
+            (existingBooking.adultsCount ?? 1) + (existingBooking.childrenCount ?? 0);
+          const dep = await tx.tourDeparture.findUnique({
+            where: { id: existingBooking.departureId },
+          });
+          if (dep) {
+            const nextBooked = Math.max(0, dep.bookedSeats - seatsToRelease);
+            await tx.tourDeparture.update({
+              where: { id: dep.id },
+              data: {
+                bookedSeats: nextBooked,
+                status: dep.status === "FULL" && nextBooked < dep.totalCapacity ? "OPEN" : dep.status,
+              },
+            });
+          }
+        }
+
+        return tx.booking.update({
+          where: { id: bookingId },
+          data: {
+            ...(title !== undefined && { title }),
+            ...(description !== undefined && { description: description || null }),
+            ...(bookingType !== undefined && { bookingType }),
+            ...(startDate !== undefined && { startDate: new Date(startDate) }),
+            ...(endDate !== undefined && { endDate: new Date(endDate) }),
+            totalPrice: nextTotalPrice,
+            ...(status !== undefined && { status }),
+            ...(notes !== undefined && { notes: notes || null }),
+            ...(clientId !== undefined && clientId && { clientId }),
+            ...(tourPackageId !== undefined && { tourPackageId: tourPackageId || null }),
+            ...(destinationId !== undefined && { destinationId: destinationId || null }),
+            amountPaid: nextAmountPaid,
+            balanceDue: nextBalanceDue,
+            paymentStatus: nextPaymentStatus,
+            ...(paymentMethod && { paymentMethod }),
+            ...(paymentReference && { paymentReference }),
+            ...(status === "CANCELLED" &&
+              existingBooking.status !== "CANCELLED" && {
+              cancelledAt: new Date(),
+              cancellationReason: cancellationReason || null,
+            }),
+            ...(refundAmount &&
+              Number(refundAmount) > 0 && {
+              refundAmount: nextRefundAmount,
+              refundedAt: new Date(),
+              refundReference: refundReference || null,
+            }),
+            ...(newAuditEntries.length > 0 && {
+              auditLog: [...prevAudit, ...newAuditEntries],
+            }),
+          },
+          include: {
+            client: { select: { user: { select: { name: true, email: true, phone: true } } } },
+            consumer: { select: { name: true, email: true, phone: true } },
+            tourPackage: { select: { name: true } },
+            departure: { select: { departureDate: true } },
+            destination: { select: { name: true } },
+          },
+        });
+      });
+
+        try {
+          await cacheDel(`tenant:${companyId}:travel-bookings:*`);
+          await cacheDel(`admin:travel-bookings:${companyId}:*`);
+        } catch {}
+
+    return formatResponse(true, {
+          id: updatedBooking.id,
+          bookingRef: updatedBooking.bookingRef || `TRV-${updatedBooking.id.slice(-6).toUpperCase()}`,
+          title: updatedBooking.title,
+          description: updatedBooking.description || "",
+          bookingType: updatedBooking.bookingType,
+          startDate: formatDate(updatedBooking.startDate),
+          endDate: formatDate(updatedBooking.endDate),
+          totalPrice: updatedBooking.totalPrice ?? 0,
+          status: updatedBooking.status,
+          notes: updatedBooking.notes || "",
+          clientId: updatedBooking.clientId || null,
+          customerName:
+            updatedBooking.contactName ||
+            updatedBooking.client?.user?.name ||
+            updatedBooking.consumer?.name ||
+            "Guest Traveler",
+          customerEmail:
+            updatedBooking.contactEmail ||
+            updatedBooking.client?.user?.email ||
+            updatedBooking.consumer?.email ||
+            "N/A",
+          tourPackageId: updatedBooking.tourPackageId || null,
+          tourPackageName: updatedBooking.tourPackage?.name || "N/A",
+          destinationId: updatedBooking.destinationId || null,
+        destinationName: updatedBooking.destination?.name || "N/A",
+        paymentStatus: updatedBooking.paymentStatus || "UNPAID",
+        amountPaid: updatedBooking.amountPaid ?? 0,
+        balanceDue: updatedBooking.balanceDue ?? 0,
+        refundAmount: updatedBooking.refundAmount ?? 0,
+      });
+    } catch (error: any) {
+      console.error(`Error updating travel booking ${bookingId}:`, error);
+      return formatResponse(false, null, error.message || "Failed to update travel booking", 500);
+    }
   }
-}
 
-// DELETE /api/admin/[adminSlug]/travel-bookings/[bookingId]
-async function handleDELETE(request: Request, { params }: { params: { adminSlug: string; bookingId: string } }) {
-  
+    // DELETE /api/admin/travel-bookings/[bookingId]
+    async function handleDELETE(_request: Request, context: HandlerContext) {
+      const companyId = context.companyId;
+      const bookingId = context.params?.bookingId;
+      if (!companyId) return formatResponse(false, null, "Company context is required", 400);
+      if (!bookingId) return formatResponse(false, null, "Booking ID is required", 400);
+
+      try {
+        const booking = await prisma.booking.findFirst({
+          where: { id: bookingId, companyId },
+          select: { id: true, departureId: true, status: true, adultsCount: true, childrenCount: true },
+        });
+
+        if (!booking) {
+          return formatResponse(false, null, "Booking not found or unauthorized", 404);
+        }
+
+        await prisma.$transaction(async (tx) => {
+          if (booking.departureId && booking.status !== "CANCELLED") {
+            const seatsToRelease = (booking.adultsCount ?? 1) + (booking.childrenCount ?? 0);
+            const dep = await tx.tourDeparture.findUnique({ where: { id: booking.departureId } });
+            if (dep) {
+              const nextBooked = Math.max(0, dep.bookedSeats - seatsToRelease);
+              await tx.tourDeparture.update({
+                where: { id: dep.id },
+                data: {
+                  bookedSeats: nextBooked,
+                  status: dep.status === "FULL" && nextBooked < dep.totalCapacity ? "OPEN" : dep.status,
+                },
+              });
+            }
+          }
+          await tx.booking.delete({ where: { id: bookingId } });
+        });
 
 
-  const { adminSlug, bookingId } = params;
+        try {
+          await cacheDel(`tenant:${companyId}:travel-bookings:*`);
+        await cacheDel(`admin:travel-bookings:${companyId}:*`);
+      } catch { }
 
-  try {
-    const company = await prisma.company.findUnique({ where: { slug: adminSlug }, select: { id: true } });
-    if (!company) return formatResponse(false, null, 'Company not found', 404);
-
-    const booking = await prisma.booking.findUnique({ where: { id: bookingId }, select: { companyId: true } });
-    if (!booking || booking.companyId !== company.id)
-      return formatResponse(false, null, 'Booking not found or does not belong to this company', 404);
-
-    await prisma.booking.delete({ where: { id: bookingId } });
-
-    
-    try {
-      await cacheDel(`tenant:${companyId}:travel-bookings:*`);
-      await cacheDel(`admin:travel-bookings:*`);
-    } catch (e) {}
-    return formatResponse(true, { message: 'Booking deleted successfully.' });
-  } catch (error: any) {
-    console.error(`Error deleting travel booking ${bookingId}:`, error);
-    if (error.code === 'P2025') return formatResponse(false, null, 'Booking not found', 404);
-    return formatResponse(false, null, error.message || 'Failed to delete travel booking', 500);
+      return formatResponse(true, { message: "Booking deleted successfully." });
+    } catch (error: any) {
+      console.error(`Error deleting travel booking ${bookingId}:`, error);
+      return formatResponse(false, null, error.message || "Failed to delete travel booking", 500);
+    }
   }
-}
 
-// Export with handlers wrapped
-export const PUT = withApiHandler(handlePUT);
-export const DELETE = withApiHandler(handleDELETE);
+  export const PUT = withApiHandler(handlePUT, {
+    requireAuth: true,
+    requireTenant: true,
+    requireRateLimit: true,
+  });
+
+  export const DELETE = withApiHandler(handleDELETE, {
+    requireAuth: true,
+    requireTenant: true,
+    requireRateLimit: true,
+  });

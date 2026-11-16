@@ -547,6 +547,7 @@ model Company {
   CoreValues            CoreValues[]
   Destination           Destination[]
   TourPackage           TourPackage[]
+  TourDeparture         TourDeparture[]
   // @@index([slug])
   Delivery              Delivery[]
   deliveryRequests      DeliveryRequest[]
@@ -9274,7 +9275,7 @@ model Settings {
 model Destination {
   id              String   @id @default(auto()) @map("_id") @db.ObjectId
   name            String
-  slug            String   @unique // A URL-friendly name for better SEO and unique links
+  slug            String   // Tenant-scoped URL slug
   country         String
   continent       String // Categorize destinations by continent
   description     String
@@ -9298,9 +9299,9 @@ model Destination {
   TourPackage   TourPackage? @relation(fields: [tourPackageId], references: [id])
   tourPackageId String?      @db.ObjectId
   Booking       Booking[]
-  // @@index([slug])
 
   @@index([companyId])
+  @@index([companyId, slug])
   @@index([locationId])
   @@index([tourPackageId])
   @@index([images])
@@ -9308,32 +9309,81 @@ model Destination {
 
 // TourPackage model: Represents a travel package or tour.
 model TourPackage {
-  id              String        @id @default(auto()) @map("_id") @db.ObjectId
-  name            String
-  slug            String        @unique
-  description     String
-  longDescription String?
-  duration        String // e.g., "7 Days, 6 Nights"
-  price           Float
-  status          PackageStatus @default(DRAFT)
-  imageUrl        String
-  images          String[]
+  id                String        @id @default(auto()) @map("_id") @db.ObjectId
+  name              String
+  slug              String
+  description       String
+  longDescription   String?
+  duration          String // e.g., "7 Days, 6 Nights"
+  durationDays      Int?          @default(1)
+  durationNights    Int?          @default(0)
+  category          String?       // e.g., "Safari", "Beach", "Cultural", "Adventure"
+  tourType          String?       @default("GROUP") // GROUP | PRIVATE | CUSTOM
+  minParticipants   Int?          @default(1)
+  maxParticipants   Int?          @default(20)
+  price             Float
+  childPrice        Float?
+  currency          String?       @default("KES")
+  departureLocation String?
+  returnLocation    String?
+  difficulty        String?
+  inclusions        String[]
+  exclusions        String[]
+  highlights        String[]
+  itinerary         Json?         // Array of { day, title, description, location, accommodation, meals, activities }
+  cancellationPolicy String?
+  bookingMode       String?       @default("INSTANT") // INSTANT | REQUEST_TO_BOOK | DEPOSIT
+  depositPercent    Float?        @default(0)
+  status            PackageStatus @default(DRAFT)
+  imageUrl          String
+  images            String[]
+  destinationIds    String[]      @db.ObjectId
 
   companyId String?  @db.ObjectId
   company   Company? @relation(fields: [companyId], references: [id])
 
-  // Many-to-many relationship with Destination
+  // Relationship with Destination
   destinations Destination[]
+  departures   TourDeparture[]
 
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   Location   Location? @relation(fields: [locationId], references: [id])
   locationId String?   @db.ObjectId
   Booking    Booking[]
-  // @@index([slug])
 
+  @@index([companyId])
+  @@index([companyId, slug])
   @@index([locationId])
   @@index([images])
+  @@index([status])
+}
+
+model TourDeparture {
+  id            String      @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String      @db.ObjectId
+  company       Company     @relation(fields: [companyId], references: [id])
+  tourPackageId String      @db.ObjectId
+  tourPackage   TourPackage @relation(fields: [tourPackageId], references: [id], onDelete: Cascade)
+
+  departureDate DateTime
+  returnDate    DateTime?
+  cutoffDate    DateTime?
+  totalCapacity Int
+  bookedSeats   Int         @default(0)
+  priceOverride Float?
+  status        String      @default("OPEN") // OPEN | FULL | CANCELLED | COMPLETED | CLOSED
+  guideId       String?     @db.ObjectId
+  guideName     String?
+  notes         String?
+
+  bookings      Booking[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([companyId])
+  @@index([tourPackageId])
+  @@index([departureDate])
   @@index([status])
 }
 
@@ -9402,8 +9452,8 @@ model Booking {
   companyId String  @db.ObjectId
   company   Company @relation(fields: [companyId], references: [id])
 
-  clientId String @db.ObjectId // The client making the booking
-  client   Client @relation(fields: [clientId], references: [id])
+  clientId String? @db.ObjectId // The client making the booking (optional for self-service guest/consumer)
+  client   Client? @relation(fields: [clientId], references: [id])
 
   educatorId String?   @db.ObjectId // Optional: The trainer/educator assigned
   educator   Educator? @relation(fields: [educatorId], references: [id])
@@ -9411,24 +9461,50 @@ model Booking {
   locationId String?   @db.ObjectId // Optional: The location of the booking
   location   Location? @relation(fields: [locationId], references: [id])
 
-  title       String? // e.g., "Personal Training Session", "Yoga Class"
+  bookingRef  String? // Human-readable reference e.g. TRV-20261116-ABCD
+  title       String? // e.g., "Personal Training Session", "Maasai Mara Safari"
   description String? // Optional detailed description
-  bookingType BookingType // e.g., CLASS, PERSONAL_TRAINING, VIRTUAL_TOUR
+  bookingType BookingType // e.g., CLASS, PERSONAL_TRAINING, TOUR_PACKAGE_BOOKING
   startTime   DateTime?
   endTime     DateTime?
-  price       Float? // ADD THIS FIELD for revenue calculation (e.g., 50.00)
+  price       Float? // Unit/base price
   status      BookingStatus @default(PENDING) // Current status of the booking
   notes       String? // Any internal notes for the booking
 
   tourPackageId String?      @db.ObjectId // Link to TourPackage for travel bookings
   tourPackage   TourPackage? @relation(fields: [tourPackageId], references: [id])
 
-  destinationId String?      @db.ObjectId // Optional: If a booking is directly for a destination (e.g., a specific activity)
+  departureId String?        @db.ObjectId // Link to scheduled TourDeparture
+  departure   TourDeparture? @relation(fields: [departureId], references: [id])
+
+  destinationId String?      @db.ObjectId // Optional: If a booking is directly for a destination
   destination   Destination? @relation(fields: [destinationId], references: [id])
 
   startDate  DateTime? // Start date of the trip/service
   endDate    DateTime? // End date of the trip/service
   totalPrice Float? // Total price of the booking
+
+  // Travel-specific traveler, payment, cancellation & audit fields
+  adultsCount        Int?      @default(1)
+  childrenCount      Int?      @default(0)
+  travelers          Json?     // Array of { fullName, type, email?, phone?, dietaryOrAccessibility? }
+  contactName        String?
+  contactEmail       String?
+  contactPhone       String?
+  specialRequests    String?
+  paymentStatus      String?   @default("UNPAID") // UNPAID | PARTIALLY_PAID | PAID | REFUNDED | PARTIALLY_REFUNDED
+  amountPaid         Float?    @default(0)
+  balanceDue         Float?    @default(0)
+  depositAmount      Float?    @default(0)
+  currency           String?   @default("KES")
+  paymentMethod      String?
+  paymentReference   String?
+  cancellationReason String?
+  cancelledAt        DateTime?
+  refundAmount       Float?    @default(0)
+  refundedAt         DateTime?
+  refundReference    String?
+  auditLog           Json?     // Array of { timestamp, actorId, actorName, action, fromStatus?, toStatus?, note? }
 
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
@@ -9438,7 +9514,10 @@ model Booking {
   @@index([companyId])
   @@index([clientId])
   @@index([tourPackageId])
+  @@index([departureId])
   @@index([destinationId])
+  @@index([bookingRef])
+  @@index([paymentStatus])
   @@index([startDate])
   @@index([status])
   @@index([educatorId])

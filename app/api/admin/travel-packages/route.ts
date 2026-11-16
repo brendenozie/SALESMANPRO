@@ -1,12 +1,8 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/tour-packages/route.ts
 import prisma from "@/server/db/prismadb";
-import { NextResponse } from "next/server";
-
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
-// Slugify function
 const slugify = (text: string) =>
   text
     .toString()
@@ -18,97 +14,163 @@ const slugify = (text: string) =>
     .replace(/[^\w-]+/g, "")
     .replace(/--+/g, "-");
 
-// =======================================================================
-// GET /api/tour-packages
-// Fetch all tour packages with their destinations
-// =======================================================================
-async function handleGET(request: Request) {
-  
-
-
-  try {
-    
-    const cacheKey = buildTenantCacheKey('global', "travel-packages", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
-  const tourPackages = await prisma.tourPackage.findMany({
-      include: { destinations: true },
-      orderBy: { createdAt: "desc" },
-    });
-
-  try {
-    if (tourPackages) {
-      await cacheSet(cacheKey, tourPackages, 60);
-    }
-  } catch (e) {}
-
-    return formatResponse(true, tourPackages);
-  } catch (error: any) {
-    console.error("Error fetching tour packages:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch tour packages", 500);
-  }
-}
-
-// =======================================================================
-// POST /api/tour-packages
-// Create a new tour package and associate it with destinations
-// =======================================================================
-async function handlePOST(request: Request) {
-  
-
-
-  try {
-    const body = await request.json();
-    const { name, description, longDescription, duration, price, status, imageUrl, images, destinationIds } = body;
-
-    if (!name || !description || !duration || price === undefined || !imageUrl) {
-      return formatResponse(false, null, "Missing required fields", 400);
-    }
-
-    const newTourPackage = await prisma.$transaction(async (tx) => {
-      const newPackage = await tx.tourPackage.create({
-        data: {
-          name,
-          slug: slugify(name),
-          description,
-          longDescription,
-          duration,
-          price: parseFloat(price),
-          status,
-          imageUrl,
-          images: images || [],
-        },
-      });
-
-      if (destinationIds?.length) {
-        await tx.destination.updateMany({
-          where: { id: { in: destinationIds } },
-          data: { tourPackageId: newPackage.id },
-        });
-      }
-
-      return newPackage;
-    });
+  // GET /api/admin/travel-packages
+  async function handleGET(_request: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Company context is required", 400);
 
     try {
-      if (newTourPackage) {
-        await cacheSet(`admin:travel-packages:${'global' || 'global'}:${newTourPackage.id}`, newTourPackage, 60);
-      }
-    } catch (e) {
-      console.error("Error caching new tour package:", e);
-    }
-    
-    return formatResponse(true, newTourPackage, "Tour package created successfully");
-  } catch (error: any) {
-    console.error("Error creating tour package:", error);
-    return formatResponse(false, null, error.message || "Failed to create tour package", 500);
-  }
-}
+      const cacheKey = buildTenantCacheKey(companyId, "travel-packages", {});
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch { }
 
-// Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(handleGET);
-export const POST = withApiHandler(handlePOST);
+        const tourPackages = await prisma.tourPackage.findMany({
+          where: { companyId },
+          include: {
+            destinations: true,
+            departures: {
+              orderBy: { departureDate: "asc" },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+        });
+
+            try {
+              await cacheSet(cacheKey, tourPackages, 60);
+        } catch {}
+
+    return formatResponse(true, tourPackages);
+      } catch (error: any) {
+        console.error("Error fetching tour packages:", error);
+        return formatResponse(false, null, error.message || "Failed to fetch tour packages", 500);
+      }
+    }
+
+      // POST /api/admin/travel-packages
+      async function handlePOST(request: Request, context: HandlerContext) {
+        const companyId = context.companyId;
+        if (!companyId) return formatResponse(false, null, "Company context is required", 400);
+
+        try {
+          const body = await request.json();
+          const {
+            name,
+            description,
+            longDescription,
+            duration,
+            durationDays,
+            durationNights,
+            category,
+            tourType,
+            minParticipants,
+            maxParticipants,
+            price,
+            childPrice,
+            currency,
+            departureLocation,
+            returnLocation,
+            difficulty,
+            inclusions,
+            exclusions,
+            highlights,
+            itinerary,
+            cancellationPolicy,
+            bookingMode,
+            depositPercent,
+            status,
+            imageUrl,
+            images,
+            destinationIds,
+          } = body;
+
+          if (!name || !description || !duration || price === undefined || !imageUrl) {
+            return formatResponse(false, null, "Missing required fields: name, description, duration, price, imageUrl", 400);
+          }
+
+          const parsedPrice = parseFloat(price);
+          if (Number.isNaN(parsedPrice) || parsedPrice < 0) {
+            return formatResponse(false, null, "Price must be a valid non-negative number", 400);
+          }
+
+          const validDestinationIds: string[] = Array.isArray(destinationIds)
+            ? destinationIds.filter((id: any) => typeof id === "string" && /^[0-9a-fA-F]{24}$/.test(id))
+            : [];
+
+          const baseSlug = slugify(name) || `package-${Date.now()}`;
+          const existingSlug = await prisma.tourPackage.findFirst({
+            where: { companyId, slug: baseSlug },
+            select: { id: true },
+          });
+          const uniqueSlug = existingSlug ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
+
+          const newTourPackage = await prisma.$transaction(async (tx) => {
+            const newPackage = await tx.tourPackage.create({
+              data: {
+                companyId,
+                name,
+                slug: uniqueSlug,
+                description,
+                longDescription: longDescription || null,
+                duration,
+                durationDays: durationDays ? parseInt(durationDays, 10) : 1,
+                durationNights: durationNights !== undefined ? parseInt(durationNights, 10) : 0,
+                category: category || null,
+                tourType: tourType || "GROUP",
+                minParticipants: minParticipants ? parseInt(minParticipants, 10) : 1,
+                maxParticipants: maxParticipants ? parseInt(maxParticipants, 10) : 20,
+                price: parsedPrice,
+                childPrice: childPrice !== undefined && childPrice !== null && childPrice !== "" ? parseFloat(childPrice) : null,
+                currency: currency || "KES",
+                departureLocation: departureLocation || null,
+                returnLocation: returnLocation || null,
+                difficulty: difficulty || null,
+                inclusions: Array.isArray(inclusions) ? inclusions : [],
+                exclusions: Array.isArray(exclusions) ? exclusions : [],
+                highlights: Array.isArray(highlights) ? highlights : [],
+                itinerary: Array.isArray(itinerary) ? itinerary : undefined,
+                cancellationPolicy: cancellationPolicy || null,
+                bookingMode: bookingMode || "INSTANT",
+                depositPercent: depositPercent !== undefined ? parseFloat(depositPercent) : 0,
+                status: status || "DRAFT",
+                imageUrl,
+                images: Array.isArray(images) ? images : [],
+                destinationIds: validDestinationIds,
+              },
+              include: { destinations: true, departures: true },
+            });
+
+              if (validDestinationIds.length > 0) {
+                await tx.destination.updateMany({
+                  where: { id: { in: validDestinationIds }, companyId },
+                  data: { tourPackageId: newPackage.id },
+                });
+              }
+
+              return newPackage;
+            });
+
+          try {
+          await cacheDel(`tenant:${companyId}:travel-packages:*`);
+          await cacheDel(`admin:travel-packages:${companyId}:*`);
+        } catch { }
+
+        return formatResponse(true, newTourPackage, "Tour package created successfully", 201);
+      } catch (error: any) {
+        console.error("Error creating tour package:", error);
+        return formatResponse(false, null, error.message || "Failed to create tour package", 500);
+      }
+    }
+
+    export const GET = withApiHandler(handleGET, {
+      requireAuth: true,
+      requireTenant: true,
+      requireRateLimit: true,
+    });
+
+    export const POST = withApiHandler(handlePOST, {
+      requireAuth: true,
+      requireTenant: true,
+      requireRateLimit: true,
+    });

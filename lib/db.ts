@@ -317,10 +317,30 @@ export async function getUserTravel(
 ) {
   const { status, limit = 20, cursor, sort = "desc" } = filters;
 
-  // Get user's bookings as travel data
+  let companyId: string | undefined;
+  if (slug) {
+    const company = await prisma.company.findUnique({
+      where: { slug },
+      select: { id: true },
+    });
+    if (!company) return [];
+    companyId = company.id;
+  }
+
+  const userRecord = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { email: true },
+  });
+
+  // Get user's bookings scoped to the tenant
   const bookings = await prisma.booking.findMany({
     where: {
-      consumerId: userId,
+      ...(companyId && { companyId }),
+      OR: [
+        { consumerId: userId },
+        { client: { is: { userId } } },
+        ...(userRecord?.email ? [{ contactEmail: userRecord.email }] : []),
+      ],
       ...(status && { status: status as BookingStatus }),
     },
     take: limit,
@@ -328,11 +348,25 @@ export async function getUserTravel(
     orderBy: { createdAt: sort },
     select: {
       id: true,
+      bookingRef: true,
+      title: true,
+      bookingType: true,
       startDate: true,
       endDate: true,
       status: true,
       totalPrice: true,
+      amountPaid: true,
+      balanceDue: true,
+      depositAmount: true,
+      paymentStatus: true,
+      currency: true,
+      adultsCount: true,
+      childrenCount: true,
+      travelers: true,
       notes: true,
+      tourPackage: { select: { id: true, name: true, slug: true, imageUrl: true, duration: true } },
+      departure: { select: { id: true, departureDate: true, returnDate: true } },
+      destination: { select: { id: true, name: true, country: true } },
       createdAt: true,
       updatedAt: true,
     },

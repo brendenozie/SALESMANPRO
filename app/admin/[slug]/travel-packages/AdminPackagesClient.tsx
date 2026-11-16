@@ -5,8 +5,8 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Image from 'next/image';
 import {
-  BriefcaseIcon, ClockIcon, MapPinIcon, 
-  PencilSquareIcon, PlusIcon, StarIcon, TrashIcon, 
+  BriefcaseIcon, ClockIcon, MapPinIcon,
+  PencilSquareIcon, PlusIcon, StarIcon, TrashIcon,
   XMarkIcon, CloudArrowUpIcon, PhotoIcon, MagnifyingGlassIcon
 } from '@heroicons/react/24/solid';
 import toast from 'react-hot-toast';
@@ -140,7 +140,7 @@ const TourPackageCard: React.FC<TourPackageCardProps> = ({ pkg, onEdit, onDelete
             loader={loader}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/40 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-          
+
           <div className="absolute top-3 left-3 right-3 flex items-center justify-between pointer-events-none">
             <span className={`rounded-lg border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md ${getStatusStyle(pkg.status)}`}>
               {pkg.status}
@@ -237,7 +237,7 @@ const TourPackageModal: React.FC<TourPackageModalProps> = ({ pkg, onSave, onClos
   const handleDestinationToggle = (id: string) => {
     setFormData(prev => {
       const exists = prev.destinationIds.includes(id);
-      const updated = exists 
+      const updated = exists
         ? prev.destinationIds.filter(item => item !== id)
         : [...prev.destinationIds, id];
       return { ...prev, destinationIds: updated };
@@ -321,11 +321,10 @@ const TourPackageModal: React.FC<TourPackageModalProps> = ({ pkg, onSave, onClos
                     key={dest.id}
                     type="button"
                     onClick={() => handleDestinationToggle(dest.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                      isSelected 
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${isSelected
                         ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
                         : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300 dark:bg-slate-900 dark:border-slate-800 dark:text-slate-400 dark:hover:border-slate-700'
-                    }`}
+                      }`}
                   >
                     {dest.name}
                   </button>
@@ -358,9 +357,9 @@ const TourPackageModal: React.FC<TourPackageModalProps> = ({ pkg, onSave, onClos
           <div className="space-y-2">
             <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Display Cover Photo</label>
             <input type="file" ref={fileInputRef} onChange={handleFileChange} accept="image/*" className="hidden" />
-            
+
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-4 items-center">
-              <div 
+              <div
                 onClick={() => fileInputRef.current?.click()}
                 className="sm:col-span-3 border-2 border-dashed border-slate-200 hover:border-indigo-500 dark:border-slate-800 dark:hover:border-indigo-400 bg-slate-50 dark:bg-slate-950 rounded-2xl p-5 text-center cursor-pointer transition-colors flex flex-col items-center justify-center space-y-1"
               >
@@ -429,7 +428,7 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
   const [currentPackage, setCurrentPackage] = useState<TourPackage | null>(null);
-  
+
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
 
@@ -471,8 +470,8 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
     setIsLoading(true);
     const isEditing = !!formData.id;
     const method = isEditing ? 'PUT' : 'POST';
-    const url = isEditing ? `${apiBaseUrl}/admin/travel-packages/${formData.id}` : `${apiBaseUrl}/admin/travel-packages?companyId=${companyId}`;
-    
+    const url = isEditing ? `${apiBaseUrl}/admin/travel-packages/${formData.id}?companyId=${companyId}` : `${apiBaseUrl}/admin/travel-packages?companyId=${companyId}`;
+
     const toastId = toast.loading(attachedFile ? "Uploading image asset..." : "Saving catalog configuration...");
 
     try {
@@ -517,10 +516,10 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
       toast.error("Please match confirmation string to authorize process.");
       return;
     }
-    
+
     const id = packageToDeleteId;
     const name = packageToDeleteName;
-    
+
     setPackageToDeleteId(null);
     setPackageToDeleteName(null);
     setDeleteConfirmationInput('');
@@ -528,12 +527,13 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
     const toastId = toast.loading(`Purging "${name}" instance files...`);
 
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/travel-packages/${id}`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-      });
+        const response = await fetch(`${apiBaseUrl}/admin/travel-packages/${id}?companyId=${companyId}`, {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+        });
 
-      if (!response.ok) throw new Error('Data reference removal block rejected execution.');
+        if(!response.ok) throw new Error('Data reference removal block rejected execution.');
 
       toast.success('Experience record deleted from database.', { id: toastId });
       await fetchData();
@@ -543,15 +543,15 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
   };
 
   const filteredPackages = tourPackages.filter(pkg => {
-    const matchesSearch = pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-                          pkg.description?.toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSearch = pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      pkg.description?.toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = statusFilter === 'ALL' || pkg.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
 
   return (
     <div className="min-h-screen bg-slate-50/50 p-4 sm:p-6 md:p-8 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
-      
+
       <div className="mx-auto max-w-7xl border border-slate-200/60 bg-white/60 dark:border-slate-800/50 dark:bg-slate-900/40 rounded-[28px] p-6 backdrop-blur-md mb-6">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
@@ -577,7 +577,7 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
         <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800/60 flex flex-col sm:flex-row gap-3 items-center">
           <div className="relative w-full sm:max-w-xs">
             <MagnifyingGlassIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input 
+            <input
               type="text"
               placeholder="Search catalog titles..."
               value={searchQuery}
@@ -591,11 +591,10 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
               <button
                 key={tab}
                 onClick={() => setStatusFilter(tab)}
-                className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${
-                  statusFilter === tab
+                className={`flex-1 sm:flex-initial px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all ${statusFilter === tab
                     ? 'bg-white text-slate-950 shadow-sm dark:bg-slate-900 dark:text-white'
                     : 'text-slate-500 hover:text-slate-900 dark:hover:text-slate-300'
-                }`}
+                  }`}
               >
                 {tab}
               </button>
@@ -650,15 +649,15 @@ export default function AdminPackagesClient({ slug, companyId }: AdminPackagesCl
             <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80">
               <h3 className="text-base font-bold text-slate-950 dark:text-white">Authorize Action Pipeline</h3>
               <p className="text-xs text-slate-500 mt-1">To drop <span className="font-semibold text-slate-800 dark:text-slate-300 font-mono">&quot;{packageToDeleteName}&quot;</span> write <span className="font-bold text-rose-500">DELETE</span> below.</p>
-              
-              <input 
-                type="text" 
-                value={deleteConfirmationInput} 
+
+              <input
+                type="text"
+                value={deleteConfirmationInput}
                 onChange={(e) => setDeleteConfirmationInput(e.target.value)}
                 placeholder="DELETE"
                 className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50 text-slate-900 font-bold tracking-widest mt-4 focus:outline-none dark:border-slate-800 dark:bg-slate-950 dark:text-white"
               />
-              
+
               <div className="flex justify-end gap-2 mt-5">
                 <button type="button" onClick={() => setPackageToDeleteId(null)} className="px-3 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800">Abort</button>
                 <button type="button" onClick={confirmDelete} className="px-4 py-1.5 rounded-lg text-[11px] font-bold text-white bg-rose-600 hover:bg-rose-500 disabled:opacity-40" disabled={deleteConfirmationInput !== 'DELETE'}>Confirm Drop</button>

@@ -167,10 +167,20 @@ export interface AutomotiveListDTO {
 
 export interface TravelBookingDTO {
   id: string;
+  bookingRef?: string | null;
+  title?: string | null;
   startDate: string;
   endDate: string | null;
   status: string;
   totalPrice: number | null;
+  amountPaid?: number | null;
+  balanceDue?: number | null;
+  paymentStatus?: string | null;
+  currency?: string | null;
+  adultsCount?: number | null;
+  childrenCount?: number | null;
+  tourPackage?: { id: string; name: string; slug: string; imageUrl: string; duration: string } | null;
+  destination?: { id: string; name: string; country: string } | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;
@@ -633,10 +643,20 @@ export function mapToFitnessProgramDTO(enrollment: any): FitnessProgramDTO {
 export function mapToTravelBookingDTO(booking: any): TravelBookingDTO {
   return {
     id: booking.id,
+    bookingRef: booking.bookingRef || null,
+    title: booking.title || booking.tourPackage?.name || null,
     startDate: formatDate(booking.startDate) || new Date().toISOString(),
     endDate: formatDate(booking.endDate),
     status: booking.status,
     totalPrice: booking.totalPrice,
+    amountPaid: booking.amountPaid ?? 0,
+    balanceDue: booking.balanceDue ?? Math.max(0, (booking.totalPrice ?? 0) - (booking.amountPaid ?? 0)),
+    paymentStatus: booking.paymentStatus || "UNPAID",
+    currency: booking.currency || "KES",
+    adultsCount: booking.adultsCount ?? 1,
+    childrenCount: booking.childrenCount ?? 0,
+    tourPackage: booking.tourPackage || null,
+    destination: booking.destination || null,
     notes: booking.notes,
     createdAt: formatDate(booking.createdAt) || new Date().toISOString(),
     updatedAt: formatDate(booking.updatedAt) || new Date().toISOString(),

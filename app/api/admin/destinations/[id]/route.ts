@@ -1,97 +1,138 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextRequest } from 'next/server';
 import prisma from "@/server/db/prismadb";
-import { verifyAuth } from '@/lib/verifyAuth';
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+// GET /api/admin/destinations/[id]
+async function getDestination(_req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  const id = context.params?.id;
+  if (!companyId) return formatResponse(false, null, "Company context is required", 400);
+  if (!id) return formatResponse(false, null, "Destination ID is required", 400);
 
-// Define the type for the dynamic segment 'id' from the URL
-interface Params {
-  params: { id: string };
-}
+    const cacheKey = buildTenantCacheKey(companyId, "destinations", { id });
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+  } catch { }
 
-// =======================================================================
-// GET: Fetch a single destination by ID
-// =======================================================================
-async function getDestination(req: Request, { params }: Params) {
-  const auth = await verifyAuth(req);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+    const destination = await prisma.destination.findFirst({
+      where: { id, companyId },
+      include: { location: true },
+    });
 
-  const { id } = params;
-
-  
-    const cacheKey = buildTenantCacheKey(id, "destinations", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-
-  const destination = await prisma.destination.findUnique({
-    where: { id },
-  });
-
-
-  if (!destination) {
-    return formatResponse(false, null, 'Destination not found', 404);
-  }
-
-  
-  try {
-    if (destination) {
-      await cacheSet(cacheKey, { data: destination }, 60);
+    if(!destination) {
+      return formatResponse(false, null, "Destination not found", 404);
     }
-  } catch (e) {}
-  
+
+  try {
+    await cacheSet(cacheKey, { data: destination }, 60);
+  } catch { }
+
   return formatResponse(true, { data: destination }, null, 200);
 }
 
-// =======================================================================
-// PATCH: Update an existing destination by ID
-// =======================================================================
-async function updateDestination(req: Request, { params }: Params) {
-  const auth = await verifyAuth(req);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+  // PATCH /api/admin/destinations/[id]
+  async function updateDestination(req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    const id = context.params?.id;
+    if (!companyId) return formatResponse(false, null, "Company context is required", 400);
+    if (!id) return formatResponse(false, null, "Destination ID is required", 400);
 
-  const { id } = params;
-  const body = await req.json();
+    const existing = await prisma.destination.findFirst({
+      where: { id, companyId },
+      select: { id: true },
+    });
+    if (!existing) {
+      return formatResponse(false, null, "Destination not found or unauthorized", 404);
+    }
 
-  const updatedDestination = await prisma.destination.update({
-    where: { id },
-    data: body,
-  });
+    const body = await req.json();
+    const {
+      name,
+      country,
+      continent,
+      description,
+      longDescription,
+      bannerImage,
+      images,
+      activities,
+      bestTimeToVisit,
+      averageRating,
+      published,
+      locationId,
+    } = body;
 
-  
+    const updatedDestination = await prisma.destination.update({
+      where: { id },
+      data: {
+        ...(name !== undefined && { name }),
+        ...(country !== undefined && { country }),
+        ...(continent !== undefined && { continent }),
+        ...(description !== undefined && { description }),
+        ...(longDescription !== undefined && { longDescription }),
+        ...(bannerImage !== undefined && { bannerImage }),
+        ...(Array.isArray(images) && { images }),
+        ...(Array.isArray(activities) && { activities }),
+        ...(bestTimeToVisit !== undefined && { bestTimeToVisit }),
+        ...(averageRating !== undefined && {
+          averageRating: averageRating === null ? null : Number(averageRating),
+        }),
+        ...(published !== undefined && { published: Boolean(published) }),
+        ...(locationId && { location: { connect: { id: locationId } } }),
+      },
+      include: { location: true },
+    });
+
     try {
-      await cacheDel(`tenant:${id}:destinations:*`);
-      await cacheDel(`admin:destinations:*`);
-    } catch (e) {}
+      await cacheDel(`tenant:${companyId}:destinations:*`);
+      await cacheDel(`admin:destinations:${companyId}:*`);
+    } catch { }
+
     return formatResponse(true, { data: updatedDestination }, null, 200);
-}
+  }
 
-// =======================================================================
-// DELETE: Delete a destination by ID
-// =======================================================================
-async function deleteDestination(req: Request, { params }: Params) {
-  const auth = await verifyAuth(req);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+    // DELETE /api/admin/destinations/[id]
+    async function deleteDestination(_req: Request, context: HandlerContext) {
+      const companyId = context.companyId;
+      const id = context.params?.id;
+      if (!companyId) return formatResponse(false, null, "Company context is required", 400);
+      if (!id) return formatResponse(false, null, "Destination ID is required", 400);
 
-  const { id } = params;
+      const existing = await prisma.destination.findFirst({
+        where: { id, companyId },
+        select: { id: true },
+      });
+      if (!existing) {
+        return formatResponse(false, null, "Destination not found or unauthorized", 404);
+      }
 
-  await prisma.destination.delete({
-    where: { id },
-  });
+      await prisma.destination.delete({
+        where: { id },
+      });
 
-  
-    try {
-      await cacheDel(`tenant:${id}:destinations:*`);
-      await cacheDel(`admin:destinations:*`);
-    } catch (e) {}
-    return formatResponse(true, { message: "Destination deleted successfully" }, null, 200);
-}
+      try {
+        await cacheDel(`tenant:${companyId}:destinations:*`);
+        await cacheDel(`admin:destinations:${companyId}:*`);
+      } catch { }
 
-// Export handlers with standardized wrapper
-export const GET = withApiHandler(getDestination);
-export const PATCH = withApiHandler(updateDestination);
-export const DELETE = withApiHandler(deleteDestination);
+      return formatResponse(true, { message: "Destination deleted successfully" }, null, 200);
+    }
+
+    export const GET = withApiHandler(getDestination, {
+      requireAuth: true,
+      requireTenant: true,
+      requireRateLimit: true,
+    });
+
+    export const PATCH = withApiHandler(updateDestination, {
+      requireAuth: true,
+      requireTenant: true,
+      requireRateLimit: true,
+    });
+
+    export const DELETE = withApiHandler(deleteDestination, {
+      requireAuth: true,
+      requireTenant: true,
+      requireRateLimit: true,
+    });

@@ -6443,12 +6443,6 @@ export const getCategoryMenus = (
         ],
       },
       {
-        label: "Showings",
-        href: `/admin/${adminSlug}/showings`,
-        icon: CalendarDaysIcon,
-        minTier: "Ghuba Growth",
-      }, // Schedule and manage property viewings
-      {
         label: "Travel Experts",
         href: `/admin/${adminSlug}/travel-experts`,
         icon: UserGroupIcon,
@@ -6514,61 +6508,6 @@ export const getCategoryMenus = (
             label: "Reports",
             href: `/admin/${adminSlug}/transport-reports`,
             minTier: "Ghuba Growth",
-          },
-        ],
-      },
-      {
-        label: "WhatsApp Engine",
-        // href: `/admin/${adminSlug}/whatsapp-inbox`,
-        icon: ChatBubbleLeftRightIcon,
-        minTier: "Ghuba Pro",
-        subItems: [
-          {
-            label: "Live Inbox",
-            href: `/admin/${adminSlug}/whatsapp-inbox`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Conversations & Logs",
-            href: `/admin/${adminSlug}/whatsapp-conversations`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Templates & Broadcasts",
-            href: `/admin/${adminSlug}/whatsapp-templates`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "AI Automation & Rules",
-            href: `/admin/${adminSlug}/whatsapp-settings`,
-            minTier: "Ghuba Pro",
-          },
-        ],
-      },
-      {
-        label: "AI Media Studio",
-        icon: SparklesIcon,
-        minTier: "Ghuba Pro",
-        subItems: [
-          {
-            label: "Image Generation",
-            href: `/admin/${adminSlug}/ai-images`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Video Generation",
-            href: `/admin/${adminSlug}/ai-videos`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Generated Library",
-            href: `/admin/${adminSlug}/ai-media-library`,
-            minTier: "Ghuba Pro",
-          },
-          {
-            label: "Integration Settings",
-            href: `/admin/${adminSlug}/ai-settings`,
-            minTier: "Ghuba Pro",
           },
         ],
       },

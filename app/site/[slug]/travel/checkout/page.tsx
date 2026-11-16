@@ -1,146 +1,146 @@
-// app/[slug]/checkout/page.tsx
 'use client';
 
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useEffect, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import Section from '@/components/site/Section/Section';
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
-import { CreditCardIcon, MapPinIcon, CheckIcon } from '@heroicons/react/24/outline';
-import { useStore } from '@/contexts/StoreContext';
-import { useStateContext } from '@/contexts/ContextProvider';
+import { CheckCircleIcon, ExclamationTriangleIcon, ArrowPathIcon } from '@heroicons/react/24/outline';
 
-export default function CheckoutPage() {
-  const store  = useStore();
-  const { cart } = useStateContext();
-  const [step, setStep] = useState(1);
+  export default function TravelCheckoutPage() {
+    const { slug } = useParams() as { slug: string };
+    const searchParams = useSearchParams();
+    const bookingId = searchParams.get('bookingId');
+    const reference = searchParams.get('reference') || searchParams.get('trxref');
 
-  // Shipping form state
-  const [address, setAddress] = useState({ fullName: '', street: '', city: '', postal: '' });
-  // Payment form state
-  const [payment, setPayment] = useState({ cardNumber: '', expiry: '', cvv: '' });
-
-  const total = 100;//cart.reduce(({sum, item}:any) => sum + item.price * item.quantity, 0);
-
-  const next = () => setStep(s => Math.min(s + 1, 3));
-  const prev = () => setStep(s => Math.max(s - 1, 1));
-
-  if (!store) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-xl">Store not found</p>
-      </div>
+    const [status, setStatus] = useState<'verifying' | 'confirmed' | 'error' | 'idle'>(
+      bookingId && reference ? 'verifying' : 'idle',
     );
-  }
+    const [booking, setBooking] = useState<any>(null);
+    const [message, setMessage] = useState<string>('');
 
-  return (
-    <div className="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 min-h-screen">
-      <Section title="Checkout" background="none">
-        {/* Stepper */}
-        <div className="flex justify-center space-x-4 mb-8">
-          {[1, 2, 3].map(s => (
-            <div key={s} className="flex items-center">
-              <motion.div
-                animate={{ scale: step === s ? 1.2 : 1 }}
-                className={
-                  `w-8 h-8 rounded-full flex items-center justify-center text-sm font-semibold transition-colors ` +
-                  (step >= s ? 'bg-blue-600 text-white' : 'bg-gray-300 text-gray-600')
-                }
-              >{s}</motion.div>
-              {s < 3 && <div className="w-12 h-px bg-gray-300"></div>}
+    useEffect(() => {
+      if (!bookingId || !reference || !slug) return;
+
+      let cancelled = false;
+      (async () => {
+        try {
+          const res = await fetch(`/api/site/${slug}/travel/bookings/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ bookingId, reference }),
+          });
+          const data = await res.json();
+          if (cancelled) return;
+
+          if (!res.ok || !data.success) {
+            setStatus('error');
+            setMessage(data.message || 'Payment verification failed');
+          } else {
+            setStatus('confirmed');
+            setBooking(data.data);
+            setMessage(data.message || 'Booking confirmed!');
+          }
+        } catch (err: any) {
+          if (!cancelled) {
+            setStatus('error');
+            setMessage(err.message || 'Unable to verify payment');
+          }
+        }
+      })();
+
+      return () => {
+        cancelled = true;
+      };
+    }, [bookingId, reference, slug]);
+
+    return (
+      <div className="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 min-h-screen">
+                <Section title="Travel Checkout & Confirmation" background="none">
+                  <div className="max-w-2xl mx-auto bg-white dark:bg-gray-800 rounded-2xl shadow-md p-8 text-center">
+                    {status === 'verifying' && (
+                      <div className="py-10 space-y-4">
+                        <ArrowPathIcon className="w-12 h-12 mx-auto text-indigo-600 animate-spin" />
+                        <h2 className="text-2xl font-bold">Verifying Your Payment...</h2>
+                        <p className="text-sm text-gray-500">Please wait while we confirm your transaction with the payment provider.</p>
+                      </div>
+                    )}
+
+          {status === 'confirmed' && booking && (
+            <div className="py-6 space-y-4">
+              <CheckCircleIcon className="w-16 h-16 mx-auto text-emerald-500" />
+              <h2 className="text-3xl font-black text-slate-900 dark:text-white">Booking Confirmed!</h2>
+              <p className="text-slate-600 dark:text-slate-300">{message}</p>
+              <div className="mt-6 bg-slate-50 dark:bg-slate-900/50 rounded-xl p-5 text-left space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Booking Reference:</span>
+                  <span className="font-bold">{booking.bookingRef || booking.id}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Package:</span>
+                  <span className="font-bold">{booking.title}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Amount Paid:</span>
+                  <span className="font-bold text-emerald-600">
+                    {booking.currency || 'KES'} {Number(booking.amountPaid ?? 0).toLocaleString()}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">Balance Due:</span>
+                  <span className="font-bold">
+                    {booking.currency || 'KES'} {Number(booking.balanceDue ?? 0).toLocaleString()}
+                  </span>
+                </div>
+              </div>
+              <div className="pt-6 flex justify-center gap-4">
+                <Link
+                  href="/travel/profile"
+                  className="px-6 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-colors"
+                >
+                  View My Trips
+                </Link>
+                <Link
+                  href="/travel/listings"
+                  className="px-6 py-3 border border-slate-200 font-bold rounded-xl hover:bg-slate-50 transition-colors"
+                >
+                  Explore More Tours
+                </Link>
+              </div>
             </div>
-          ))}
-        </div>
-
-        {/* Steps */}
-        <div className="max-w-3xl mx-auto bg-white dark:bg-gray-800 rounded-xl shadow-md p-6">
-          {step === 1 && (
-            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-              <h2 className="text-xl font-semibold mb-4 flex items-center">
-                <MapPinIcon className="w-6 h-6 mr-2" /> Shipping Address
-              </h2>
-              <div className="space-y-4">
-                {['fullName', 'street', 'city', 'postal'].map(field => (
-                  <input
-                    key={field}
-                    type="text"
-                    placeholder={field.replace(/([A-Z])/g, ' $1').trim()}
-                    value={address[field as keyof typeof address]}
-                    onChange={e => setAddress({ ...address, [field]: e.target.value })}
-                    className="w-full border border-gray-300 rounded px-4 py-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                ))}
-              </div>
-            </motion.div>
           )}
 
-          {step === 2 && (
-            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-              <h2 className="text-xl font-semibold mb-4 flex items-center">
-                <CreditCardIcon className="w-6 h-6 mr-2" /> Payment Details
-              </h2>
-              <div className="space-y-4">
-                <input
-                  type="text"
-                  placeholder="Card Number"
-                  value={payment.cardNumber}
-                  onChange={e => setPayment({ ...payment, cardNumber: e.target.value })}
-                  className="w-full border border-gray-300 rounded px-4 py-2 focus:ring-blue-500 focus:border-blue-500"
-                />
-                <div className="flex space-x-4">
-                  <input
-                    type="text"
-                    placeholder="MM/YY"
-                    value={payment.expiry}
-                    onChange={e => setPayment({ ...payment, expiry: e.target.value })}
-                    className="flex-1 border border-gray-300 rounded px-4 py-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                  <input
-                    type="text"
-                    placeholder="CVV"
-                    value={payment.cvv}
-                    onChange={e => setPayment({ ...payment, cvv: e.target.value })}
-                    className="w-24 border border-gray-300 rounded px-4 py-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
-              </div>
-            </motion.div>
+          {status === 'error' && (
+            <div className="py-8 space-y-4">
+              <ExclamationTriangleIcon className="w-14 h-14 mx-auto text-rose-500" />
+              <h2 className="text-2xl font-bold text-rose-600">Verification Issue</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-300">{message}</p>
+              <Link
+                href="/travel/profile"
+                className="inline-block mt-4 px-6 py-3 bg-slate-900 text-white font-bold rounded-xl"
+              >
+                Check My Trips
+              </Link>
+            </div>
           )}
 
-          {step === 3 && (
-            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}>
-              <h2 className="text-xl font-semibold mb-4 flex items-center">
-                <CheckIcon className="w-6 h-6 mr-2" /> Review & Confirm
-              </h2>
-              <div className="space-y-4">
-                {cart.map((item:any) => (
-                  <div key={item.id} className="flex justify-between items-center">
-                    <span>{item.name} x{item.quantity}</span>
-                    <span>${(item.price * item.quantity).toFixed(2)}</span>
-                  </div>
-                ))}
-                <div className="flex justify-between font-semibold border-t pt-2">
-                  <span>Total</span>
-                  <span>${total.toFixed(2)}</span>
-                </div>
-              </div>
-            </motion.div>
+          {status === 'idle' && (
+            <div className="py-8 space-y-4">
+              <h2 className="text-2xl font-bold">Ready to Book a Journey?</h2>
+              <p className="text-sm text-slate-500">
+                Select any tour package and departure date to complete your reservation securely.
+              </p>
+              <Link
+                href="/travel/listings"
+                className="inline-block mt-2 px-6 py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700"
+              >
+                Browse Tour Packages
+              </Link>
+            </div>
           )}
-
-          {/* Navigation Buttons */}
-          <div className="flex justify-between mt-6">
-            {step > 1 ? (
-              <button onClick={prev} className="px-4 py-2 border rounded">Back</button>
-            ) : <div />}
-
-            {step < 3 ? (
-              <button onClick={next} className="px-4 py-2 bg-blue-600 text-white rounded">Next</button>
-            ) : (
-              <button className="px-4 py-2 bg-green-600 text-white rounded">Place Order</button>
-            )}
-          </div>
         </div>
       </Section>
       <NewsletterSection />
     </div>
-  );
+                  );
 }

@@ -26,6 +26,7 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export interface TravelBookingData {
   id: string;
+  bookingRef?: string;
   title: string;
   description: string | null;
   bookingType: 'TOUR_PACKAGE_BOOKING' | 'CUSTOM_TRIP_BOOKING' | 'ACCOMMODATION_BOOKING' | 'FLIGHT_BOOKING' | 'OTHER_TRAVEL_SERVICE';
@@ -41,6 +42,10 @@ export interface TravelBookingData {
   tourPackageName: string;
   destinationId: string | null;
   destinationName: string;
+  paymentStatus?: string;
+  amountPaid?: number;
+  balanceDue?: number;
+  currency?: string;
 }
 
 const containerVariants = {
@@ -137,13 +142,20 @@ const BookingCard = ({ booking, onEdit, onDelete, onUpdateStatus }: {
       </div>
 
       <div className="border-t border-slate-100 dark:border-slate-800/60 pt-4 mt-auto">
-        <div className="flex items-center justify-between mb-4">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">Aggregate Valuation</span>
+        <div className="flex items-center justify-between mb-2">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+            {booking.bookingRef || 'Valuation'} • {booking.paymentStatus || 'UNPAID'}
+          </span>
           <div className="flex items-center font-mono font-bold text-base text-emerald-600 dark:text-emerald-400">
-            <CurrencyDollarIcon className="w-4 h-4 mr-0.5 shrink-0" />
-            <span>{booking.totalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            <span className="text-xs mr-1">{booking.currency || 'KES'}</span>
+            <span>{Number(booking.totalPrice || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
           </div>
         </div>
+        {(booking.balanceDue ?? 0) > 0 && (
+          <p className="text-[11px] text-amber-600 dark:text-amber-400 font-semibold mb-3 text-right">
+            Paid: {Number(booking.amountPaid || 0).toLocaleString()} • Balance: {Number(booking.balanceDue || 0).toLocaleString()}
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-2">
           <button
@@ -203,26 +215,27 @@ export default function TravelBookingsClient({ slug, companyId }: TravelBookings
   const [bookingToDelete, setBookingToDelete] = useState<TravelBookingData | null>(null);
 
   const fetchBookings = useCallback(async () => {
-    if (!slug) return;
+    if (!companyId) return;
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/travel-bookings?companyId=${slug}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/travel-bookings?companyId=${companyId}`, {
         method: 'GET',
-        headers: { 'Content-Type': 'application/json', 'Credentials': 'include' }
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' }
       });
       if (!response.ok) {
         throw new Error(`HTTP network error rejection code: ${response.status}`);
       }
       const data: TravelBookingData[] = (await response.json()).data;
-      setBookings(data);
+      setBookings(data || []);
     } catch (err: any) {
       setError(err.message);
       console.error("Failed structural synchronization fetch:", err);
     } finally {
       setLoading(false);
     }
-  }, [slug]);
+  }, [companyId]);
 
   useEffect(() => {
     fetchBookings();
@@ -265,9 +278,10 @@ export default function TravelBookingsClient({ slug, companyId }: TravelBookings
     const toastId = toast.loading(`Erasure cycle executing for "${bookingToDelete.title}"...`);
 
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/travel-bookings/${bookingToDelete.id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/travel-bookings/${bookingToDelete.id}?companyId=${companyId}`, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json', 'Credentials': 'include' }
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' }
       });
 
       if (!response.ok) {
@@ -290,9 +304,10 @@ export default function TravelBookingsClient({ slug, companyId }: TravelBookings
 
     const toastId = toast.loading(`Patching status mapping values...`);
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/travel-bookings/${id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/travel-bookings/${id}?companyId=${companyId}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'Credentials': 'include' },
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...bookingToUpdate, status: newStatus }),
       });
 

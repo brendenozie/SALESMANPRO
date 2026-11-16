@@ -12,7 +12,7 @@ const formatDate = (date: Date | null) => (date ? date.toISOString().split("T")[
 
 // GET /api/admin/[adminSlug]/clients
 async function handleGET(request: Request) {
-  
+
 
 
   const { searchParams } = new URL(request.url);
@@ -20,15 +20,15 @@ async function handleGET(request: Request) {
   if (!companyId) return formatResponse(false, null, "Missing companyId", 400);
 
   try {
-    
+
     const cacheKey = buildTenantCacheKey(companyId, "travel-users", {});
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) { }
 
-  const company = await prisma.company.findUnique({
+    const company = await prisma.company.findUnique({
       where: { id: companyId },
       select: { id: true },
     });
@@ -66,7 +66,7 @@ async function handleGET(request: Request) {
 
 // POST /api/admin/[adminSlug]/clients
 async function handlePOST(request: Request) {
-  
+
 
 
   const { searchParams } = new URL(request.url);
@@ -151,5 +151,5 @@ async function handlePOST(request: Request) {
 }
 
 // Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(handleGET);
-export const POST = withApiHandler(handlePOST);
+export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true, requireRateLimit: true });

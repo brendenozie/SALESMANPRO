@@ -1,19 +1,16 @@
-// app/admin/[slug]/dashboard/AdminDashboardClient.tsx
 "use client";
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
-  QuestionMarkCircleIcon, UsersIcon, CalendarDaysIcon, GlobeAltIcon, CurrencyDollarIcon, BriefcaseIcon
+  QuestionMarkCircleIcon,
+  UsersIcon,
+  CalendarDaysIcon,
+  GlobeAltIcon,
+  CurrencyDollarIcon,
+  BriefcaseIcon,
 } from '@heroicons/react/24/solid';
 import { motion } from 'framer-motion';
-
-// Dummy Data
-const stats = [
-  { id: 1, name: 'Total Bookings', value: '1,245', icon: CalendarDaysIcon, color: 'text-blue-500' },
-  { id: 2, name: 'Total Revenue', value: '$1.5M', icon: CurrencyDollarIcon, color: 'text-green-500' },
-  { id: 3, name: 'New Users This Month', value: '189', icon: UsersIcon, color: 'text-purple-500' },
-  { id: 4, name: 'Popular Destinations', value: 'Bali, Paris, Kyoto', icon: GlobeAltIcon, color: 'text-yellow-500' },
-];
 
 interface AdminDashboardClientProps {
   slug: string;
@@ -21,13 +18,76 @@ interface AdminDashboardClientProps {
 }
 
 export default function AdminDashboardClient({ slug }: AdminDashboardClientProps) {
-  const adminSlug = slug || 'your-admin-id';
+  const adminSlug = slug;
+  const [loading, setLoading] = useState(true);
+  const [statsData, setStatsData] = useState({
+    totalDestinations: 0,
+    totalBookings: 0,
+    monthlyRevenue: 0,
+    activeTourGuides: 0,
+    upcomingTours: 0,
+  });
+
+  useEffect(() => {
+    if (!slug) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/admin/dashboard/travel/${slug}`, {
+          credentials: 'include',
+        });
+        const json = await res.json();
+        if (!cancelled && json?.success && json?.data?.stats) {
+          setStatsData(json.data.stats);
+        }
+      } catch (err) {
+        console.error('Failed to load travel dashboard stats:', err);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+
+  const stats = [
+    {
+      id: 1,
+      name: 'Total Bookings',
+      value: loading ? '...' : statsData.totalBookings.toLocaleString(),
+      icon: CalendarDaysIcon,
+      color: 'text-blue-500',
+    },
+    {
+      id: 2,
+      name: 'Monthly Revenue (Confirmed)',
+      value: loading ? '...' : `KES ${Number(statsData.monthlyRevenue || 0).toLocaleString()}`,
+      icon: CurrencyDollarIcon,
+      color: 'text-green-500',
+    },
+    {
+      id: 3,
+      name: 'Destinations',
+      value: loading ? '...' : statsData.totalDestinations.toLocaleString(),
+      icon: GlobeAltIcon,
+      color: 'text-amber-500',
+    },
+    {
+      id: 4,
+      name: 'Upcoming Tours',
+      value: loading ? '...' : statsData.upcomingTours.toLocaleString(),
+      icon: BriefcaseIcon,
+      color: 'text-purple-500',
+    },
+  ];
 
   const quickLinks = [
-    { label: 'Manage Bookings', href: `/admin/${adminSlug}/bookings`, icon: CalendarDaysIcon },
-    { label: 'Add New Package', href: `/admin/${adminSlug}/packages?action=add`, icon: BriefcaseIcon },
+    { label: 'Manage Bookings', href: `/admin/${adminSlug}/travel-bookings`, icon: CalendarDaysIcon },
+    { label: 'Tour Packages', href: `/admin/${adminSlug}/travel-packages`, icon: BriefcaseIcon },
+    { label: 'Destinations', href: `/admin/${adminSlug}/travel-destinations`, icon: GlobeAltIcon },
     { label: 'View Inquiries', href: `/admin/${adminSlug}/inquiries`, icon: QuestionMarkCircleIcon },
-    { label: 'Manage Users', href: `/admin/${adminSlug}/users`, icon: UsersIcon },
+    { label: 'Travel Users', href: `/admin/${adminSlug}/travel-users`, icon: UsersIcon },
   ];
 
   return (
@@ -35,24 +95,23 @@ export default function AdminDashboardClient({ slug }: AdminDashboardClientProps
       <motion.h1
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="text-4xl font-extrabold text-gray-900 mb-8"
+        transition={{ duration: 0.4 }}
+        className="text-3xl font-extrabold text-gray-900 mb-8"
       >
-        Admin Dashboard
+        Travel &amp; Tourism Dashboard
       </motion.h1>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
         {stats.map((stat) => (
           <motion.div
             key={stat.id}
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: stat.id * 0.1 }}
+            transition={{ duration: 0.3, delay: stat.id * 0.05 }}
             className="bg-white rounded-xl shadow-md p-6 flex items-center space-x-4"
           >
-            <div className={`p-3 rounded-full bg-opacity-20 ${stat.color.replace('text-', 'bg-')}`}>
-              <stat.icon className={`h-8 w-8 ${stat.color}`} />
+            <div className="p-3 rounded-full bg-slate-100">
+              <stat.icon className={`h-7 w-7 ${stat.color}`} />
             </div>
             <div>
               <p className="text-gray-500 text-sm font-medium">{stat.name}</p>
@@ -62,40 +121,21 @@ export default function AdminDashboardClient({ slug }: AdminDashboardClientProps
         ))}
       </div>
 
-      {/* Quick Actions */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.5 }}
-        className="bg-white rounded-xl shadow-md p-8 mb-12"
-      >
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">Quick Actions</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {quickLinks.map((link, index) => (
-            <motion.a
-              key={index}
+      <div className="bg-white rounded-xl shadow-md p-6">
+        <h2 className="text-lg font-bold text-gray-900 mb-4">Quick Operations</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          {quickLinks.map((link) => (
+            <Link
+              key={link.href}
               href={link.href}
-              className="flex items-center justify-center space-x-2 bg-indigo-50 text-indigo-700 font-semibold py-3 px-4 rounded-lg hover:bg-indigo-100 transition-colors duration-200"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
+              className="flex items-center gap-3 p-4 rounded-xl border border-slate-200 hover:border-indigo-500 hover:bg-indigo-50/40 transition-colors"
             >
-              <link.icon className="h-5 w-5" />
-              <span>{link.label}</span>
-            </motion.a>
+              <link.icon className="h-5 w-5 text-indigo-600 shrink-0" />
+              <span className="font-semibold text-sm text-slate-800">{link.label}</span>
+            </Link>
           ))}
         </div>
-      </motion.div>
-
-      {/* Recent Activity (Placeholder) */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5, delay: 0.7 }}
-        className="bg-white rounded-xl shadow-md p-8"
-      >
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">Recent Activity</h2>
-        <p className="text-gray-600">No recent activity to display.</p>
-      </motion.div>
+      </div>
     </div>
   );
 }

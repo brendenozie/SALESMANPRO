@@ -1,77 +1,42 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse, NextRequest } from 'next/server';
 import prisma from "@/server/db/prismadb";
-import { verifyAuth } from '@/lib/verifyAuth';
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+// GET /api/admin/destinations
+async function getDestinations(_request: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, "Company context is required", 400);
 
+    const cacheKey = buildTenantCacheKey(companyId, "destinations", {});
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+  } catch { }
 
-// =======================================================================
-// GET: Fetch all destinations with their associated location data
-// =======================================================================
-async function getDestinations(request: Request) {
-  
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get('companyId');
-
-  const cacheKey = buildTenantCacheKey(companyId, "destinations", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
   const destinations = await prisma.destination.findMany({
-    where: { companyId: companyId },
+    where: { companyId },
     include: {
       location: true,
     },
+    orderBy: { createdAt: "desc" },
   });
 
   try {
-    if (destinations) {
-      await cacheSet(cacheKey, { data: destinations }, 60);
-    }
-  } catch (e) {}
+  await cacheSet(cacheKey, { data: destinations }, 60);
+} catch { }
 
-  return formatResponse(true, { data: destinations }, null, 200);
+return formatResponse(true, { data: destinations }, null, 200);
 }
 
-// =======================================================================
-// POST: Create a new destination
-// =======================================================================
-async function createDestination(req: Request) {
-  const auth = await verifyAuth(req);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+  // POST /api/admin/destinations
+  async function createDestination(req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Company context is required", 400);
 
-  const body = await req.json();
-  const {
-    name,
-    country,
-    continent,
-    description,
-    longDescription,
-    bannerImage,
-    images,
-    activities,
-    bestTimeToVisit,
-    averageRating,
-    published,
-    locationId,
-    companyId
-  } = body;
-
-  if (!name || !country || !continent || !description || !locationId || !companyId) {
-    return formatResponse(false, null, 'Missing required fields', 400);
-  }
-
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-
-  const newDestination = await prisma.destination.create({
-    data: {
+    const body = await req.json();
+    const {
       name,
-      slug,
       country,
       continent,
       description,
@@ -82,21 +47,58 @@ async function createDestination(req: Request) {
       bestTimeToVisit,
       averageRating,
       published,
-      companyId,
-      location: {
-        connect: { id: locationId },
-      },
-    },
-  });
+      locationId,
+    } = body;
 
-  
-    try {
-      await cacheDel(`tenant:${companyId}:destinations:*`);
-      await cacheDel(`admin:destinations:*`);
-    } catch (e) {}
-    return formatResponse(true, { data: newDestination }, null, 201);
-}
+      if (!name || !country || !continent || !description || !locationId) {
+        return formatResponse(false, null, "Missing required fields", 400);
+      }
 
-// Export handlers with standardized wrapper
-export const GET = withApiHandler(getDestinations);
-export const POST = withApiHandler(createDestination);
+      const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || `dest-${Date.now()}`;
+      const existing = await prisma.destination.findFirst({
+        where: { companyId, slug: baseSlug },
+        select: { id: true },
+      });
+      const slug = existing ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
+
+      const newDestination = await prisma.destination.create({
+        data: {
+          name,
+          slug,
+          country,
+          continent,
+          description,
+          longDescription: longDescription || null,
+          bannerImage: bannerImage || "",
+          images: Array.isArray(images) ? images : [],
+          activities: Array.isArray(activities) ? activities : [],
+          bestTimeToVisit: bestTimeToVisit || null,
+          averageRating: averageRating !== undefined && averageRating !== null ? Number(averageRating) : null,
+          published: Boolean(published),
+          companyId,
+          location: {
+            connect: { id: locationId },
+          },
+        },
+        include: { location: true },
+      });
+
+      try {
+        await cacheDel(`tenant:${companyId}:destinations:*`);
+        await cacheDel(`admin:destinations:${companyId}:*`);
+      } catch { }
+
+      return formatResponse(true, { data: newDestination }, null, 201);
+    }
+
+    export const GET = withApiHandler(getDestinations, {
+      requireAuth: true,
+      requireTenant: true,
+      requireRateLimit: true,
+    });
+
+    export const POST = withApiHandler(createDestination, {
+      requireAuth: true,
+      requireTenant: true,
+      requireRateLimit: true,
+    });
