@@ -1,0 +1,30 @@
+[
+  {
+    "id": "683581bba1bdf6ca3624b530",
+    "name": "Educational & Online Courses",
+    "slug": "educational-online-courses",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  },
+  {
+    "id": "685086104da288b5c3156e52",
+    "name": "School Head",
+    "slug": "school-head",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  },
+  {
+    "id": "6aeed5850049a2caf9d70696",
+    "name": "St. Mary's AI Academy E2E 120076",
+    "slug": "st-marys-ai-e2e-120076",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  },
+  {
+    "id": "6aeed5860049a2caf9d70697",
+    "name": "Other Tenant Academy 120076",
+    "slug": "other-academy-120076",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  }
+]

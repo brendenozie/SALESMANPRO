@@ -16,6 +16,10 @@ const COURSE_SELECT = {
   credits: true,
   code: true,
   rating: true,
+  price: true,
+  status: true,
+  courseType: true,
+  isPublicStorefront: true,
   companyId: true,
   departmentId: true,
   createdAt: true,
@@ -96,7 +100,7 @@ export const POST = withApiHandler(async (request: Request) => {
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const body = await request.json();
-  const { title, description, imageUrl, code, credits, rating, departmentId, companyId, academicLevelIds, educatorIds } = body;
+  const { title, description, imageUrl, code, credits, rating, price, status, courseType, isPublicStorefront, departmentId, companyId, academicLevelIds, educatorIds } = body;
 
   if (!title || !companyId || !code) {
     return formatResponse(false, null, "Title, Company ID, and Code are required.", 400);
@@ -111,6 +115,10 @@ export const POST = withApiHandler(async (request: Request) => {
         code,
         credits,
         rating,
+        ...(price !== undefined ? { price: Number(price) } : {}),
+        ...(status !== undefined ? { status } : {}),
+        ...(courseType !== undefined ? { courseType } : {}),
+        ...(isPublicStorefront !== undefined ? { isPublicStorefront: Boolean(isPublicStorefront) } : {}),
         companyId,
         departmentId,
         // Atomic relationship creation

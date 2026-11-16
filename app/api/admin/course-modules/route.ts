@@ -1,65 +1,96 @@
-// app/api/modules/route.ts
 import prisma from "@/server/db/prismadb";
 import { withAuthAndRateLimit } from "@/lib/hooks/withAuthAndRateLimit";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheDel } from "@/lib/cache";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
-export const POST = withAuthAndRateLimit(async (request, context) => {
+const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
+
+export const GET = withApiHandler(async (request: Request) => {
+  const auth = await verifyAuth(request);
+  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+
+  const { searchParams } = new URL(request.url);
+  const courseId = searchParams.get("courseId");
+  const companyId = searchParams.get("companyId");
+
+  if (!courseId && !companyId) {
+    return formatResponse(false, null, "courseId or companyId is required", 400);
+  }
+
+  const modules = await prisma.module.findMany({
+    where: {
+      ...(courseId ? { courseId } : {}),
+      ...(companyId ? { companyId } : {}),
+    },
+    include: {
+      lessons: {
+        orderBy: { order: "asc" },
+      },
+    },
+    orderBy: { order: "asc" },
+  });
+
+  return formatResponse(true, modules, "Modules fetched", 200);
+});
+
+export const POST = withAuthAndRateLimit(async (request) => {
   const body = await request.json();
-  const { 
-    title, 
-    description, 
-    order, 
-    courseId, 
-    companyId, 
-    lessons // This should be an array of lesson objects
-  } = body;
+  const { title, description, order, courseId, companyId, isPublished, lessons } = body;
 
-  // 1. Validation
   if (!title || !courseId || !companyId) {
-    return formatResponse(false, null, "Missing required Module fields", 400);
+    return formatResponse(false, null, "Missing required Module fields (title, courseId, companyId)", 400);
   }
 
   try {
-    // 2. Atomic Transaction (Nested Write)
+    await assertEducationModel(companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
+    const existingCount = await prisma.module.count({ where: { courseId } });
+    const nextOrder = typeof order === "number" ? order : existingCount + 1;
+
     const newModule = await prisma.module.create({
       data: {
         title,
         description,
-        order: order || 0,
+        order: nextOrder,
+        isPublished: Boolean(isPublished ?? false),
         courseId,
         companyId,
-        // Nested creation of lessons
-        lessons: {
-          create: lessons?.map((lesson: any, index: number) => ({
-            title: lesson.title,
-            description: lesson.description,
-            content: lesson.content,
-            videoUrl: lesson.videoUrl,
-            duration: lesson.duration,
-            order: lesson.order ?? index, // Use provided order or fallback to array index
-            objectives: lesson.objectives || [],
-            teacherNotes: lesson.teacherNotes,
-          }))
-        }
+        ...(Array.isArray(lessons) && lessons.length > 0
+          ? {
+            lessons: {
+              create: lessons.map((lesson: any, index: number) => ({
+                title: lesson.title,
+                description: lesson.description,
+                content: lesson.content,
+                videoUrl: lesson.videoUrl,
+                duration: lesson.duration ? Number(lesson.duration) : null,
+                order: typeof lesson.order === "number" ? lesson.order : index + 1,
+                isFreePreview: Boolean(lesson.isFreePreview ?? false),
+                isPublished: Boolean(lesson.isPublished ?? false),
+                objectives: lesson.objectives || [],
+                teacherNotes: lesson.teacherNotes,
+              })),
+            },
+          }
+          : {}),
       },
       include: {
-        lessons: true // Return the lessons so the frontend can update immediately
-      }
+        lessons: { orderBy: { order: "asc" } },
+      },
     });
 
-    // 3. Cache Invalidation
-    // We must clear the curriculum cache for this course so the new module shows up
     try {
       await cacheDel(`course:curriculum:${courseId}`);
-    } catch (e) {
-      console.warn("Cache invalidation failed, but module was created.");
-    }
+    } catch { }
 
-    return formatResponse(true, newModule, "Module and Lessons created successfully", 201);
-
+    return formatResponse(true, newModule, "Module created successfully", 201);
   } catch (error: any) {
+    if (error instanceof EducationModelError) {
+      return formatResponse(false, null, error.message, error.statusCode);
+    }
     console.error("Module Creation Error:", error);
-    return formatResponse(false, null, error.message || "Failed to create curriculum", 500);
+    return formatResponse(false, null, error.message || "Failed to create module", 500);
   }
 });

@@ -1,0 +1,75 @@
+import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { formatResponse } from "@/lib/formatResponse";
+import { cacheDel } from "@/lib/cache";
+import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
+
+const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
+
+export const POST = withApiHandler(async (request: Request) => {
+  const auth = await verifyAuth(request);
+  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+
+  const body = await request.json();
+  const {
+    moduleId,
+    companyId,
+    title,
+    description,
+    content,
+    videoUrl,
+    duration,
+    order,
+    isFreePreview,
+    isPublished,
+    objectives,
+    teacherNotes,
+  } = body;
+
+  if (!moduleId || !title) {
+    return formatResponse(false, null, "moduleId and title are required", 400);
+  }
+
+  const mod = await prisma.module.findUnique({
+    where: { id: moduleId },
+    select: { id: true, companyId: true, courseId: true },
+  });
+
+  if (!mod) return formatResponse(false, null, "Module not found", 404);
+  if (companyId && mod.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: cross-tenant lesson creation", 403);
+  }
+
+  try {
+    await assertEducationModel(mod.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
+  } catch (error: any) {
+    if (error instanceof EducationModelError) {
+      return formatResponse(false, null, error.message, error.statusCode);
+    }
+    throw error;
+  }
+
+  const existingCount = await prisma.lesson.count({ where: { moduleId } });
+  const created = await prisma.lesson.create({
+    data: {
+      moduleId,
+      title,
+      description: description || null,
+      content: content || null,
+      videoUrl: videoUrl || null,
+      duration: duration !== undefined && duration !== null ? Number(duration) : null,
+      order: typeof order === "number" ? order : existingCount + 1,
+      isFreePreview: Boolean(isFreePreview ?? false),
+      isPublished: Boolean(isPublished ?? false),
+      objectives: Array.isArray(objectives) ? objectives : [],
+      teacherNotes: teacherNotes || null,
+    },
+  });
+
+  try {
+    await cacheDel(`course:curriculum:${mod.courseId}`);
+  } catch {}
+
+  return formatResponse(true, created, "Lesson created", 201);
+});

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "683581bba1bdf6ca3624b530",
+    "name": "Mount Moriah International School",
+    "slug": "educational-online-courses",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  },
+  {
+    "id": "685086104da288b5c3156e52",
+    "name": "School Head",
+    "slug": "school-head",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  },
+  {
+    "id": "699c1b8a93aaa138e0428082",
+    "name": "Mount Moriah International School3",
+    "slug": "3educational-online-courses",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  },
+  {
+    "id": "699c1b9e93aaa138e0428083",
+    "name": "Mount Moriah International School2",
+    "slug": "2educational-online-courses",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  },
+  {
+    "id": "69dea845ca510013073d8a9f",
+    "name": "Checptulu School2",
+    "slug": "2cheptulu",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  },
+  {
+    "id": "69dea860ca510013073d8aa0",
+    "name": "1Cheptulu School",
+    "slug": "cheptulu",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  },
+  {
+    "id": "69dea89eca510013073d8aa1",
+    "name": "cheptulu school3",
+    "slug": "cheptulu-3",
+    "previousEducationModel": null,
+    "previousEducationModules": []
+  }
+]

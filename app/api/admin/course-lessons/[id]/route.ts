@@ -1,0 +1,110 @@
+import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { formatResponse } from "@/lib/formatResponse";
+import { cacheDel } from "@/lib/cache";
+import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
+
+const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
+
+export const PATCH = withApiHandler(
+  async (request: Request, context: { params: Promise<{ id: string }> }) => {
+    const auth = await verifyAuth(request);
+    if (!auth.success) return formatResponse(false, null, auth.error, 401);
+
+    const { id } = await context.params;
+    const body = await request.json();
+    const {
+      companyId,
+      title,
+      description,
+      content,
+      videoUrl,
+      duration,
+      order,
+      isFreePreview,
+      isPublished,
+      objectives,
+      teacherNotes,
+    } = body;
+
+    const existing = await prisma.lesson.findUnique({
+      where: { id },
+      include: { module: { select: { companyId: true, courseId: true } } },
+    });
+
+    if (!existing) return formatResponse(false, null, "Lesson not found", 404);
+    if (companyId && existing.module.companyId !== companyId) {
+      return formatResponse(false, null, "Forbidden: cross-tenant lesson access", 403);
+    }
+
+    try {
+      await assertEducationModel(existing.module.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
+    } catch (error: any) {
+      if (error instanceof EducationModelError) {
+        return formatResponse(false, null, error.message, error.statusCode);
+      }
+      throw error;
+    }
+
+    const updated = await prisma.lesson.update({
+      where: { id },
+      data: {
+        ...(title !== undefined ? { title } : {}),
+        ...(description !== undefined ? { description } : {}),
+        ...(content !== undefined ? { content } : {}),
+        ...(videoUrl !== undefined ? { videoUrl } : {}),
+        ...(duration !== undefined ? { duration: duration === null ? null : Number(duration) } : {}),
+        ...(order !== undefined ? { order: Number(order) } : {}),
+        ...(isFreePreview !== undefined ? { isFreePreview: Boolean(isFreePreview) } : {}),
+        ...(isPublished !== undefined ? { isPublished: Boolean(isPublished) } : {}),
+        ...(objectives !== undefined ? { objectives } : {}),
+        ...(teacherNotes !== undefined ? { teacherNotes } : {}),
+      },
+    });
+
+    try {
+      await cacheDel(`course:curriculum:${existing.module.courseId}`);
+    } catch {}
+
+    return formatResponse(true, updated, "Lesson updated", 200);
+  }
+);
+
+export const DELETE = withApiHandler(
+  async (request: Request, context: { params: Promise<{ id: string }> }) => {
+    const auth = await verifyAuth(request);
+    if (!auth.success) return formatResponse(false, null, auth.error, 401);
+
+    const { id } = await context.params;
+    const { searchParams } = new URL(request.url);
+    const companyId = searchParams.get("companyId");
+
+    const existing = await prisma.lesson.findUnique({
+      where: { id },
+      include: { module: { select: { companyId: true, courseId: true } } },
+    });
+
+    if (!existing) return formatResponse(false, null, "Lesson not found", 404);
+    if (companyId && existing.module.companyId !== companyId) {
+      return formatResponse(false, null, "Forbidden: cross-tenant lesson access", 403);
+    }
+
+    try {
+      await assertEducationModel(existing.module.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
+    } catch (error: any) {
+      if (error instanceof EducationModelError) {
+        return formatResponse(false, null, error.message, error.statusCode);
+      }
+      throw error;
+    }
+
+    await prisma.lesson.delete({ where: { id } });
+
+    try {
+      await cacheDel(`course:curriculum:${existing.module.courseId}`);
+    } catch {}
+
+    return formatResponse(true, { deletedId: id }, "Lesson deleted", 200);
+  }
+);

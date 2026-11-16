@@ -20,7 +20,7 @@ const TARGET_VERTICALS: {
 }[] = [
   { index: 1, slug: "service-provider", expectedVerticalKey: "service-provider", expectedMenuCategory: "Service Provider" },
   { index: 2, slug: "blog-content", expectedVerticalKey: "blog-content", expectedMenuCategory: "Blog & Content" },
-  { index: 3, slug: "educational-online-courses", expectedVerticalKey: "educational-online-courses", expectedMenuCategory: "Educational & Online Courses" },
+  { index: 3, slug: "educational-online-courses", expectedVerticalKey: "school-management", expectedMenuCategory: "School Management" },
   { index: 4, slug: "nonprofit-community", expectedVerticalKey: "nonprofit-community", expectedMenuCategory: "Nonprofit & Community" },
   { index: 5, slug: "restaurant-food-delivery", expectedVerticalKey: "restaurant-food-delivery", expectedMenuCategory: "Restaurant & Food Delivery" },
   { index: 6, slug: "event-ticketing", expectedVerticalKey: "event-ticketing", expectedMenuCategory: "Event & Ticketing" },
@@ -116,8 +116,32 @@ const ARBITRARY_MERCHANT_COMPANIES: {
   {
     label: "Arbitrary Online Courses Academy (Not K-12 Physical School)",
     company: { name: "Zenith Tech Online Academy", slug: "zenith-online-academy", category: "Educational & Online Courses", variant: "Courses Layout 2" },
-    expectedVerticalKey: "educational-online-courses",
-    expectedMenuCategory: "Educational & Online Courses",
+    expectedVerticalKey: "online-courses",
+    expectedMenuCategory: "Online Courses",
+  },
+  {
+    label: "Explicit EducationModel: SCHOOL overrides Online Learning variant",
+    company: { name: "Mount Moriah International School", slug: "educational-online-courses", category: "Educational & Online Courses", variant: "Online Learning", educationModel: "SCHOOL" } as any,
+    expectedVerticalKey: "school-management",
+    expectedMenuCategory: "School Management",
+  },
+  {
+    label: "Explicit EducationModel: ONLINE_COURSES",
+    company: { name: "SkillForge Digital", slug: "skillforge-digital", category: "Online Courses", variant: "Online Learning", educationModel: "ONLINE_COURSES" } as any,
+    expectedVerticalKey: "online-courses",
+    expectedMenuCategory: "Online Courses",
+  },
+  {
+    label: "Explicit EducationModel: TRAINING_INSTITUTE",
+    company: { name: "Nairobi Tech Bootcamp", slug: "nairobi-tech-bootcamp", category: "Training Institute", variant: "Training Programmes", educationModel: "TRAINING_INSTITUTE" } as any,
+    expectedVerticalKey: "training-institute",
+    expectedMenuCategory: "Training Institute",
+  },
+  {
+    label: "Explicit EducationModel: HYBRID",
+    company: { name: "Premier Hybrid Academy", slug: "premier-hybrid-academy", category: "Hybrid Education", variant: "Hybrid Academy", educationModel: "HYBRID" } as any,
+    expectedVerticalKey: "hybrid-education",
+    expectedMenuCategory: "Hybrid Education",
   },
   {
     label: "Regression Guard: Digital Goods Store (v2) NOT hijacked to Automotive-2",

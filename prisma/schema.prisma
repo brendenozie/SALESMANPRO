@@ -348,6 +348,8 @@ model Company {
   companyCategory   CompanyCategory? @relation(fields: [companyCategoryId], references: [id])
   category          String?
   variant           String?
+  educationModel    EducationModel?
+  educationModules  String[]
   logoUrl           String?
   bannerUrl         String?
   videoUrl          String? // Added field for company video URL
@@ -5579,12 +5581,14 @@ model Course {
 
   credits Float?
 
-  code String @unique // e.g., "MATH101"
+  code String // e.g., "MATH101" (scoped per company via @@unique([companyId, code]))
 
-  rating    Float? // Can still be stored as an average, or calculated from a separate Rating model
-  price     Float? // Add this field
-  duration  String? // Add this field
-  status    CourseStatus @default(DRAFT) // Add this enum and field
+  rating             Float? // Can still be stored as an average, or calculated from a separate Rating model
+  price              Float? // Add this field
+  duration           String? // Add this field
+  status             CourseStatus @default(DRAFT) // Add this enum and field
+  courseType         CourseType   @default(ACADEMIC)
+  isPublicStorefront Boolean      @default(false)
   // NEW: Company relation for multi-tenancy
   company   Company      @relation(fields: [companyId], references: [id])
   companyId String       @db.ObjectId
@@ -5615,9 +5619,11 @@ model Course {
   modules                  Module[]
   fitnessEntitlements      FitnessEntitlement[]
 
+  @@unique([companyId, code])
   @@index([companyId])
   @@index([departmentId])
   @@index([status])
+  @@index([courseType])
 }
 
 // --- NEW MODELS ---
@@ -5768,9 +5774,13 @@ model CourseAcademicLevel {
 
 // Course Enrollment Model 
 model CourseEnrollment {
-  id        String  @id @default(auto()) @map("_id") @db.ObjectId
-  studentId String  @db.ObjectId
-  student   Student @relation(fields: [studentId], references: [id])
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  studentId String?  @db.ObjectId
+  student   Student? @relation(fields: [studentId], references: [id])
+
+  // Online learner identifiers (when enrolled outside K-12 Student model)
+  userId     String? @db.ObjectId
+  consumerId String? @db.ObjectId
 
   courseId String @db.ObjectId
   course   Course @relation(fields: [courseId], references: [id])
@@ -5797,9 +5807,44 @@ model CourseEnrollment {
   // Uniqueness for a specific term or class instance should be managed by application logic
   // or a more specific unique constraint if a 'termId' is added to this model.
   @@index([studentId])
+  @@index([userId])
+  @@index([consumerId])
   @@index([courseId])
   @@index([companyId])
   @@index([status])
+}
+
+enum EducationModel {
+  SCHOOL
+  ONLINE_COURSES
+  TRAINING_INSTITUTE
+  HYBRID
+}
+
+enum CourseType {
+  ACADEMIC
+  ONLINE_COURSE
+  TRAINING_PROGRAM
+}
+
+model CourseCertificate {
+  id            String    @id @default(auto()) @map("_id") @db.ObjectId
+  certificateNo String    @unique
+  companyId     String    @db.ObjectId
+  courseId      String    @db.ObjectId
+  enrollmentId  String?   @db.ObjectId
+  userId        String?   @db.ObjectId
+  studentId     String?   @db.ObjectId
+  recipientName String
+  courseTitle   String
+  issuedAt      DateTime  @default(now())
+  revokedAt     DateTime?
+  metadata      Json?
+
+  @@index([companyId])
+  @@index([courseId])
+  @@index([userId])
+  @@index([studentId])
 }
 
 // Add this enum definition to your schema.txt

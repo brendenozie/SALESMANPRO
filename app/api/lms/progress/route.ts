@@ -1,0 +1,98 @@
+import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { formatResponse } from "@/lib/formatResponse";
+import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
+
+export const POST = withApiHandler(async (request: Request) => {
+  const auth = await verifyAuth(request);
+  if (!auth.success || !auth.user?.id) {
+    return formatResponse(false, null, auth.error || "Unauthorized", 401);
+  }
+
+  const body = await request.json();
+  const { lessonId, courseId, companyId, progressPercentage = 100 } = body;
+
+  if (!lessonId || !courseId || !companyId) {
+    return formatResponse(false, null, "lessonId, courseId, and companyId are required", 400);
+  }
+
+  try {
+    await assertEducationModel(
+      companyId,
+      ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"],
+      "LMS progress tracking"
+    );
+  } catch (err: any) {
+    if (err instanceof EducationModelError) {
+      return formatResponse(false, null, err.message, err.statusCode);
+    }
+    throw err;
+  }
+
+  const lesson = await prisma.lesson.findUnique({
+    where: { id: lessonId },
+    include: { module: { select: { courseId: true, companyId: true } } },
+  });
+
+  if (!lesson || lesson.module.courseId !== courseId || lesson.module.companyId !== companyId) {
+    return formatResponse(false, null, "Lesson not found for this course and tenant", 404);
+  }
+
+  const userId = auth.user.id;
+  const pct = Math.min(100, Math.max(0, Number(progressPercentage)));
+
+  const existing = await prisma.userProgress.findFirst({
+    where: { userId, lessonId, companyId },
+  });
+
+  const progress = existing
+    ? await prisma.userProgress.update({
+        where: { id: existing.id },
+        data: { progressPercentage: pct, lastAccessed: new Date() },
+      })
+    : await prisma.userProgress.create({
+        data: { userId, lessonId, companyId, progressPercentage: pct },
+      });
+
+  const totalLessons = await prisma.lesson.count({
+    where: { module: { courseId } },
+  });
+
+  const completedLessons = await prisma.userProgress.count({
+    where: {
+      userId,
+      companyId,
+      progressPercentage: { gte: 100 },
+      lesson: { module: { courseId } },
+    },
+  });
+
+  const overallProgress = totalLessons > 0 ? Math.round((completedLessons / totalLessons) * 100) : 0;
+
+  const enrollment = await prisma.courseEnrollment.findFirst({
+    where: {
+      courseId,
+      companyId,
+      OR: [{ userId }, ...(body.studentId ? [{ studentId: body.studentId }] : [])],
+    },
+  });
+
+  if (enrollment) {
+    await prisma.courseEnrollment.update({
+      where: { id: enrollment.id },
+      data: {
+        progress: overallProgress,
+        lessonsCompleted: completedLessons,
+        status: overallProgress >= 100 ? "COMPLETED" : "IN_PROGRESS",
+      },
+    });
+  }
+
+  return formatResponse(
+    true,
+    { progress, overallProgress, completedLessons, totalLessons },
+    "Lesson progress recorded",
+    200
+  );
+});

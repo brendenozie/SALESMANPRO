@@ -120,8 +120,13 @@ export const ALIAS_TO_CANONICAL_ID: Record<string, string> = {
   "furniture-store": "furniture@v1",
   "modern-furniture-store": "furniture@v1",
 
-  // Courses
+  // Education: School Management vs Online Courses
+  "school": "school@v1",
+  "schools": "school@v1",
+  "school-management": "school@v1",
+  "school-administration": "school@v1",
   "courses": "courses@v1",
+  "online-courses": "courses@v1",
   "educational": "courses@v1",
   "educational-online-courses": "courses@v1",
   "online-learning": "courses@v1",

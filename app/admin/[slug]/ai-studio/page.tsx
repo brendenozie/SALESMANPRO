@@ -1,5 +1,6 @@
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import AiStudioPageClient from "./AiStudioPageClient";
 
 interface PageProps {
@@ -20,15 +21,14 @@ export default async function AiStudioPage({ params, searchParams }: PageProps) 
     return <div className="p-8 text-slate-500">Company configuration not found.</div>;
   }
 
-  // Detect whether this organization or logged in user is in the Educational domain
+  const userRole = (session?.user as any)?.role || "";
+  const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);
+
+  // Detect whether this organization or logged in user is in the School / Academic domain
   const isEducational =
-    [
-      "Educational & Online Courses",
-      "Head Teacher",
-      "School Head",
-      "School",
-      "Education",
-    ].includes(company?.category || "") ||
+    taxonomy.isPhysicalSchoolCategory ||
+    taxonomy.educationModel === "SCHOOL" ||
+    taxonomy.educationModel === "HYBRID" ||
     [
       "HEADTEACHER",
       "HEAD_TEACHER",
@@ -36,7 +36,7 @@ export default async function AiStudioPage({ params, searchParams }: PageProps) 
       "TEACHER",
       "EDUCATOR",
       "SCHOOL_HEAD",
-    ].includes((session?.user as any)?.role || "");
+    ].includes(userRole);
 
   const initialProductContext = {
     productId: resolvedSearchParams?.productId as string | undefined,

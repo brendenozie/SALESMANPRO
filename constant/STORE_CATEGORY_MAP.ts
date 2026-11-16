@@ -516,6 +516,32 @@ export const STORE_CATEGORY_MAP: Record<string, string[]> = {
 
   "Directory & Listings": ["Directory & Listings"],
 
+  "School Management": [
+    "Subjects",
+    "Books",
+    "Book Store",
+  ],
+
+  "Online Courses": [
+    "Online Courses",
+    "Courses",
+    "Digital Goods & Subscriptions",
+    "Books",
+  ],
+
+  "Training Institute": [
+    "Education & Training",
+    "Online Courses",
+    "Services",
+  ],
+
+  "Hybrid Education": [
+    "Subjects",
+    "Online Courses",
+    "Books",
+    "Book Store",
+  ],
+
   "Educational & Online Courses": [
     "Subjects",
     "Books", // maybe also sell books/resources

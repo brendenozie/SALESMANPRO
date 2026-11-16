@@ -66,6 +66,7 @@ export type MascotModule =
   | "marketplace"
   | "staff"
   | "education"
+  | "lms"
   | "property"
   | "restaurant"
   | "service"
@@ -92,6 +93,7 @@ export interface MascotCapability {
   storeCategories: string[]; // Supported store categories, ["*"] for all
   requiredPermissions: string[];
   requiresApproval: boolean;
+  requiresConfirmation?: boolean;
   creditCost: number;
   sensitive: boolean;
   suggestedPrompts: string[];

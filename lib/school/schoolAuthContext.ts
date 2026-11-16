@@ -45,11 +45,11 @@ export interface SchoolActorContext {
   actorEmail?: string;
   role: SchoolActorRole;
   safetyProfile:
-    | "SCHOOL_ADMIN"
-    | "SCHOOL_TEACHER"
-    | "SCHOOL_FINANCE"
-    | "SCHOOL_STUDENT_SOCRATIC"
-    | "SCHOOL_PARENT";
+  | "SCHOOL_ADMIN"
+  | "SCHOOL_TEACHER"
+  | "SCHOOL_FINANCE"
+  | "SCHOOL_STUDENT_SOCRATIC"
+  | "SCHOOL_PARENT";
   // Role-specific scoped IDs
   userId?: string;
   educatorId?: string;
@@ -122,18 +122,25 @@ export async function resolveSchoolActorContext(
   const targetCompanyId = headerCompanyId || sessionUser?.companyId;
   const targetSlug = headerSlug || sessionUser?.companySlug;
 
-  let company = null;
+  let company: { id: string; slug: string; name: string; userId: string | null; educationModel?: string | null } | null = null;
   if (targetCompanyId && /^[0-9a-fA-F]{24}$/.test(targetCompanyId)) {
     company = await prisma.company.findUnique({
       where: { id: targetCompanyId },
-      select: { id: true, slug: true, name: true, userId: true },
+      select: { id: true, slug: true, name: true, userId: true, educationModel: true },
     });
   }
   if (!company && targetSlug) {
     company = await prisma.company.findUnique({
       where: { slug: targetSlug },
-      select: { id: true, slug: true, name: true, userId: true },
+      select: { id: true, slug: true, name: true, userId: true, educationModel: true },
     });
+  }
+
+  if (company?.educationModel === "ONLINE_COURSES") {
+    throw new SchoolAuthorizationError(
+      "School-specific AI and administration actions are disabled for Online Courses workspaces.",
+      403
+    );
   }
 
   if (!company) {
@@ -164,9 +171,9 @@ export async function resolveSchoolActorContext(
         ...(headerStudentId
           ? { id: headerStudentId }
           : {
-              admissionNumber: headerAdmissionNo,
-              ...(headerStudentCode ? { loginCode: headerStudentCode } : {}),
-            }),
+            admissionNumber: headerAdmissionNo,
+            ...(headerStudentCode ? { loginCode: headerStudentCode } : {}),
+          }),
       },
       include: {
         StudentAcademicLevel: {
@@ -430,8 +437,8 @@ export async function resolveSchoolActorContext(
   const headTeacherRecord = dbUser.HeadTeacher?.[0];
   const activeStaffForCompany =
     dbUser.staffProfile &&
-    dbUser.staffProfile.companyId === company.id &&
-    dbUser.staffProfile.status === "ACTIVE"
+      dbUser.staffProfile.companyId === company.id &&
+      dbUser.staffProfile.employmentStatus === "ACTIVE"
       ? dbUser.staffProfile
       : null;
 
@@ -514,31 +521,31 @@ export async function resolveSchoolActorContext(
   const courseIds = educatorRecord
     ? Array.from(new Set(educatorRecord.CourseEducatorAssignment.map((ca) => ca.courseId)))
     : studentRecord
-    ? studentRecord.enrolledCourses.map((ce) => ce.courseId)
-    : [];
+      ? studentRecord.enrolledCourses.map((ce) => ce.courseId)
+      : [];
 
   const levelIds = educatorRecord
     ? Array.from(new Set(educatorRecord.academicLevelAssignments.map((a) => a.academicLevelId)))
     : studentRecord
-    ? studentRecord.StudentAcademicLevel.map((al) => al.academicLevelId)
-    : [];
+      ? studentRecord.StudentAcademicLevel.map((al) => al.academicLevelId)
+      : [];
 
   const classroomIds = educatorRecord
     ? Array.from(
-        new Set([
-          ...educatorRecord.CourseEducatorAssignment
-            .map((ca) => ca.classRoomId)
-            .filter((id): id is string => Boolean(id)),
-          ...educatorRecord.academicLevelAssignments
-            .map((a) => a.classRoomId)
-            .filter((id): id is string => Boolean(id)),
-        ]),
-      )
+      new Set([
+        ...educatorRecord.CourseEducatorAssignment
+          .map((ca) => ca.classRoomId)
+          .filter((id): id is string => Boolean(id)),
+        ...educatorRecord.academicLevelAssignments
+          .map((a) => a.classRoomId)
+          .filter((id): id is string => Boolean(id)),
+      ]),
+    )
     : studentRecord
-    ? studentRecord.StudentAcademicLevel
+      ? studentRecord.StudentAcademicLevel
         .map((al) => al.classRoomId)
         .filter((id): id is string => Boolean(id))
-    : [];
+      : [];
 
   return {
     companyId: company.id,

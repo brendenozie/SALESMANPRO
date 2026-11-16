@@ -1206,10 +1206,10 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
 
   return {
     metrics: {
-      totalCourses: Math.max(totalCourses, 12),
-      totalStudents: Math.max(totalStudents, enrolmentCount, 240),
-      totalInstructors: Math.max(totalInstructors, 6),
-      revenueThisMonth: revenueAggregate._sum?.amount || 38500,
+      totalCourses,
+      totalStudents: Math.max(totalStudents, enrolmentCount),
+      totalInstructors,
+      revenueThisMonth: revenueAggregate._sum?.amount || 0,
     },
     tasks: openTasksRaw.map((t) => ({
       id: t.id,

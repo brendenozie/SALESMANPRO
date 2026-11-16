@@ -1,385 +1,659 @@
 "use client";
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo } from "react";
 import {
-  BookOpenIcon,
   ArchiveBoxIcon,
-  ChevronDownIcon,
-  ChevronUpIcon,
   PlusCircleIcon,
-  PencilSquareIcon,
   TrashIcon,
-  ArrowPathIcon,
   VideoCameraIcon,
   DocumentTextIcon,
   CheckCircleIcon,
   ClipboardDocumentIcon,
-  ArrowDownTrayIcon, // <-- FIX: Renamed from DownloadIcon
+  ArrowDownTrayIcon,
   GlobeAltIcon,
-} from '@heroicons/react/24/outline';
+} from "@heroicons/react/24/outline";
 
-// --- INTERFACES & MOCK DATA ---
-
-interface Lesson {
+export interface BuilderLesson {
   id: string;
   title: string;
-  type: 'Video' | 'Text' | 'Quiz' | 'Download';
+  description?: string;
+  content?: string;
+  videoUrl?: string;
+  type: "Video" | "Text" | "Quiz" | "Download";
   duration: string;
+  order?: number;
+  isFreePreview?: boolean;
+  isPublished?: boolean;
 }
 
-interface Module {
+export interface BuilderModule {
   id: string;
   title: string;
-  lessons: Lesson[];
+  description?: string;
+  order?: number;
+  isPublished?: boolean;
+  lessons: BuilderLesson[];
 }
 
-interface Course {
+export interface BuilderCourse {
   id: string;
   title: string;
   description: string;
-  modules: Module[];
-  status: 'Draft' | 'Published';
+  code?: string;
+  price?: number;
+  status: string;
+  modules: BuilderModule[];
 }
 
-const initialCourse: Course = {
-  id: 'c-growth',
-  title: 'High-Impact Growth Strategy Masterclass',
-  description: 'A 12-module program designed to turn solo consultants into agency owners.',
-  status: 'Draft',
-  modules: [
-    {
-      id: 'm1',
-      title: 'Module 1: The Foundation',
-      lessons: [
-        { id: 'l1', title: 'Welcome & Program Overview', type: 'Video', duration: '5 min' },
-        { id: 'l2', title: 'Defining Your Niche Statement', type: 'Text', duration: '10 min' },
-      ],
-    },
-    {
-      id: 'm2',
-      title: 'Module 2: Lead Generation Systems',
-      lessons: [
-        { id: 'l3', title: 'Automating Outreach Workflow', type: 'Video', duration: '15 min' },
-        { id: 'l4', title: 'The Cold Outreach Template Pack', type: 'Download', duration: '—' },
-        { id: 'l5', title: 'End of Module Quiz', type: 'Quiz', duration: '15 min' },
-      ],
-    },
-  ],
-};
+interface CourseBuilderClientProps {
+  companyId: string;
+  slug: string;
+  initialCourses?: BuilderCourse[];
+}
 
-const getLessonIcon = (type: Lesson['type']) => {
+const getLessonIcon = (type: BuilderLesson["type"]) => {
   switch (type) {
-    case 'Video': return VideoCameraIcon;
-    case 'Text': return DocumentTextIcon;
-    case 'Quiz': return ClipboardDocumentIcon;
-    case 'Download': return ArrowDownTrayIcon; // <-- FIX: Changed to ArrowDownTrayIcon
-    default: return DocumentTextIcon;
+    case "Video":
+      return VideoCameraIcon;
+    case "Text":
+      return DocumentTextIcon;
+    case "Quiz":
+      return ClipboardDocumentIcon;
+    case "Download":
+      return ArrowDownTrayIcon;
+    default:
+      return DocumentTextIcon;
   }
 };
 
-// --- HELPER COMPONENTS ---
+export default function CourseBuilderClient({
+  companyId,
+  slug,
+  initialCourses = [],
+}: CourseBuilderClientProps) {
+  const [courses, setCourses] = useState<BuilderCourse[]>(initialCourses);
+  const [selectedCourseId, setSelectedCourseId] = useState<string>(
+    initialCourses[0]?.id || ""
+  );
+  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(
+    initialCourses[0]?.modules?.[0]?.lessons?.[0]?.id || null
+  );
+  const [saving, setSaving] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [newCourseTitle, setNewCourseTitle] = useState("");
+  const [newModuleTitle, setNewModuleTitle] = useState("");
+  const [newLessonTitle, setNewLessonTitle] = useState("");
 
-// Card for course settings overview
-const CourseSettingsCard: React.FC<{ course: Course, onPublish: () => void }> = ({ course, onPublish }) => (
-    <div className="p-6 bg-white rounded-xl shadow-md border border-gray-100 flex flex-col gap-3">
-        <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
-            <ArchiveBoxIcon className="w-5 h-5 text-indigo-500" /> Course Details
-        </h3>
-        <p className="2xl font-extrabold text-indigo-600">{course.title}</p>
-        <p className="text-sm text-gray-600 italic">{course.description}</p>
-        <div className="flex justify-between items-center pt-3 border-t border-gray-100">
-            <span className={`px-3 py-1 text-xs font-semibold rounded-full ${course.status === 'Published' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'}`}>
-                {course.status}
-            </span>
-            <button
-                onClick={onPublish}
-                disabled={course.status === 'Published'}
-                className="flex items-center gap-1 text-sm px-4 py-2 bg-amber-500 text-white font-semibold rounded-lg hover:bg-amber-600 transition disabled:opacity-50"
-            >
-                {course.status === 'Published' ? <CheckCircleIcon className="w-4 h-4" /> : <GlobeAltIcon className="w-4 h-4" />}
-                {course.status === 'Published' ? 'Live' : 'Publish Course'}
-            </button>
-        </div>
-    </div>
-);
-
-
-// --- MAIN COMPONENT ---
-export default function CourseBuilderClient() {
-  const [course, setCourse] = useState<Course>(initialCourse);
-  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(course.modules[0]?.lessons[0]?.id || null);
-
-  // Derive the currently selected module and lesson
-  const { selectedModule, selectedLesson } = useMemo(() => {
-    let currentModule: Module | undefined;
-    let currentLesson: Lesson | undefined;
-
-    for (const mod of course.modules) {
-      currentLesson = mod.lessons.find(l => l.id === selectedLessonId);
-      if (currentLesson) {
-        currentModule = mod;
-        break;
-      }
-    }
-    return { selectedModule: currentModule, selectedLesson: currentLesson };
-  }, [course, selectedLessonId]);
-
-  // --- HANDLERS ---
-
-  const handlePublish = () => {
-      setCourse(prev => ({ ...prev, status: 'Published' }));
-      // NOTE: Replaced standard alert() with a console log for better compatibility.
-    //   console.log('Course published! Go to the Programs page to view it live.'); 
-  };
-
-  const handleUpdateLessonTitle = (newTitle: string) => {
-    if (!selectedModule || !selectedLesson) return;
-
-    setCourse(prevCourse => ({
-        ...prevCourse,
-        modules: prevCourse.modules.map(mod => 
-            mod.id === selectedModule.id 
-                ? { 
-                    ...mod, 
-                    lessons: mod.lessons.map(lesson => 
-                        lesson.id === selectedLesson.id ? { ...lesson, title: newTitle } : lesson
-                    ) 
-                } 
-                : mod
-        ),
-        status: 'Draft',
-    }));
-  };
-
-  const handleAddModule = () => {
-    const newModule: Module = {
-        id: `m${Date.now()}`,
-        title: `New Module ${course.modules.length + 1}`,
-        lessons: [],
-    };
-    setCourse(prev => ({ ...prev, modules: [...prev.modules, newModule], status: 'Draft' }));
-  };
-  
-  const handleAddLesson = (moduleId: string) => {
-      const newLesson: Lesson = {
-          id: `l${Date.now()}`,
-          title: 'New Video Lesson',
-          type: 'Video',
-          duration: '10 min',
-      };
-      setCourse(prevCourse => {
-          const updatedModules = prevCourse.modules.map(mod => {
-              if (mod.id === moduleId) {
-                  return { ...mod, lessons: [...mod.lessons, newLesson] };
-              }
-              return mod;
-          });
-          return { ...prevCourse, modules: updatedModules, status: 'Draft' };
-      });
-      setSelectedLessonId(newLesson.id);
-  };
-  
-  const handleDeleteLesson = (moduleId: string, lessonId: string) => {
-      setCourse(prevCourse => {
-          const updatedModules = prevCourse.modules.map(mod => {
-              if (mod.id === moduleId) {
-                  return { ...mod, lessons: mod.lessons.filter(l => l.id !== lessonId) };
-              }
-              return mod;
-          });
-          return { ...prevCourse, modules: updatedModules, status: 'Draft' };
-      });
-      if (selectedLessonId === lessonId) setSelectedLessonId(null);
-  };
-
-  // --- RENDER LOGIC: Structure Panel (Left) ---
-
-  const StructurePanel = () => (
-    <div className="p-6 h-full bg-white rounded-3xl shadow-xl overflow-y-auto">
-        <div className="flex justify-between items-center mb-6 pb-4 border-b border-gray-200">
-            <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                <BookOpenIcon className="w-6 h-6 text-indigo-500" /> Course Structure
-            </h2>
-            <button 
-                onClick={handleAddModule}
-                className="flex items-center gap-1 text-sm px-3 py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition"
-            >
-                <PlusCircleIcon className="w-4 h-4" /> Add Module
-            </button>
-        </div>
-
-        {course.modules.map((mod, modIndex) => (
-            <div key={mod.id} className="mb-6 p-4 bg-gray-50 rounded-xl border border-gray-200">
-                {/* Module Header */}
-                <div className="flex justify-between items-center font-bold text-gray-800 cursor-pointer mb-3">
-                    <span className="truncate">{mod.title}</span>
-                    <div className="flex items-center gap-1 shrink-0">
-                        <button onClick={() => handleAddLesson(mod.id)} title="Add Lesson" className="p-1 rounded-full text-indigo-500 hover:bg-indigo-100 transition">
-                            <PlusCircleIcon className="w-4 h-4" />
-                        </button>
-                        <button title="Edit Module" className="p-1 rounded-full text-gray-500 hover:bg-gray-200 transition">
-                            <PencilSquareIcon className="w-4 h-4" />
-                        </button>
-                        <button title="Move Down" className="p-1 rounded-full text-gray-500 hover:bg-gray-200 transition">
-                            <ChevronDownIcon className="w-4 h-4" />
-                        </button>
-                    </div>
-                </div>
-
-                {/* Lessons List */}
-                <ul className="space-y-1 ml-2 border-l border-gray-200 pl-3">
-                    {mod.lessons.map((lesson) => {
-                        const Icon = getLessonIcon(lesson.type);
-                        const isSelected = lesson.id === selectedLessonId;
-                        return (
-                            <li 
-                                key={lesson.id} 
-                                onClick={() => setSelectedLessonId(lesson.id)}
-                                className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition ${
-                                    isSelected ? 'bg-amber-100 text-amber-800 font-semibold border-l-4 border-amber-500' : 'text-gray-700 hover:bg-gray-100'
-                                }`}
-                            >
-                                <div className="flex items-center gap-2 truncate">
-                                    <Icon className={`w-4 h-4 ${isSelected ? 'text-amber-500' : 'text-indigo-500'}`} />
-                                    <span className="truncate">{lesson.title}</span>
-                                </div>
-                                <div className="flex items-center gap-2 text-xs shrink-0">
-                                    {lesson.type !== 'Download' && <span className="text-gray-500">{lesson.duration}</span>}
-                                    <button 
-                                        onClick={(e) => { e.stopPropagation(); handleDeleteLesson(mod.id, lesson.id); }} 
-                                        title="Delete Lesson"
-                                        className={`p-1 rounded-full ${isSelected ? 'text-red-600 hover:bg-red-200' : 'text-gray-400 hover:text-red-500'}`}
-                                    >
-                                        <TrashIcon className="w-4 h-4" />
-                                    </button>
-                                </div>
-                            </li>
-                        );
-                    })}
-                </ul>
-            </div>
-        ))}
-    </div>
+  const course = useMemo(
+    () => courses.find((c) => c.id === selectedCourseId) || null,
+    [courses, selectedCourseId]
   );
 
-  // --- RENDER LOGIC: Content Editor (Right) ---
-
-  const ContentEditor = () => {
-    if (!selectedLesson) {
-        return (
-            <div className="flex items-center justify-center h-full min-h-[500px] bg-white rounded-3xl shadow-xl border-2 border-dashed border-gray-300">
-                <p className="text-xl text-gray-500 flex items-center gap-2">
-                    <PencilSquareIcon className="w-6 h-6" /> Select a lesson to begin editing.
-                </p>
-            </div>
-        );
+  const { selectedModule, selectedLesson } = useMemo(() => {
+    if (!course) return { selectedModule: undefined, selectedLesson: undefined };
+    for (const mod of course.modules) {
+      const found = mod.lessons.find((l) => l.id === selectedLessonId);
+      if (found) return { selectedModule: mod, selectedLesson: found };
     }
-    
-    const Icon = getLessonIcon(selectedLesson.type);
+    return { selectedModule: undefined, selectedLesson: undefined };
+  }, [course, selectedLessonId]);
 
-    return (
-      <div className="p-8 h-full bg-white rounded-3xl shadow-xl overflow-y-auto">
-        <header className="mb-6 pb-4 border-b border-gray-200">
-            <h2 className="text-3xl font-extrabold text-gray-900 flex items-center gap-3">
-                <Icon className="w-8 h-8 text-amber-500" /> {selectedLesson.type} Editor
-            </h2>
-            <p className="text-sm text-gray-500 mt-1">Editing in **{selectedModule?.title}**</p>
-        </header>
+  const handleCreateCourse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCourseTitle.trim()) return;
+    setSaving(true);
+    setStatusMessage(null);
+    try {
+      const code = `${newCourseTitle
+        .replace(/[^A-Za-z0-9]/g, "")
+        .slice(0, 6)
+        .toUpperCase() || "CRS"}-${Math.floor(100 + Math.random() * 900)}`;
+      const res = await fetch("/api/admin/courses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newCourseTitle.trim(),
+          code,
+          companyId,
+          courseType: "ONLINE_COURSE",
+          status: "DRAFT",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || "Failed to create course");
+      }
+      const created: BuilderCourse = {
+        id: json.data.id,
+        title: json.data.title,
+        description: json.data.description || "",
+        code: json.data.code,
+        price: json.data.price ?? 0,
+        status: json.data.status || "DRAFT",
+        modules: [],
+      };
+      setCourses((prev) => [created, ...prev]);
+      setSelectedCourseId(created.id);
+      setSelectedLessonId(null);
+      setNewCourseTitle("");
+      setStatusMessage("Course created.");
+    } catch (err: any) {
+      setStatusMessage(err.message || "Error creating course");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-        {/* Lesson Title Input */}
-        <div className="mb-6">
-            <label htmlFor="lesson-title" className="block text-sm font-medium text-gray-700 mb-1">Lesson Title</label>
-            <input
-                type="text"
-                id="lesson-title"
-                value={selectedLesson.title}
-                onChange={(e) => handleUpdateLessonTitle(e.target.value)}
-                className="w-full px-4 py-3 border border-gray-300 rounded-xl text-lg font-semibold focus:ring-amber-500 focus:border-amber-500 transition"
-            />
-        </div>
+  const handleAddModule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!course || !newModuleTitle.trim()) return;
+    setSaving(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch("/api/admin/course-modules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newModuleTitle.trim(),
+          courseId: course.id,
+          companyId,
+          order: course.modules.length + 1,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to create module");
+      const createdMod: BuilderModule = {
+        id: json.data.id,
+        title: json.data.title,
+        description: json.data.description || "",
+        order: json.data.order,
+        isPublished: json.data.isPublished,
+        lessons: [],
+      };
+      setCourses((prev) =>
+        prev.map((c) => (c.id === course.id ? { ...c, modules: [...c.modules, createdMod] } : c))
+      );
+      setNewModuleTitle("");
+      setStatusMessage("Module added.");
+    } catch (err: any) {
+      setStatusMessage(err.message || "Error adding module");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-        {/* Content Area based on Type */}
-        <div className="bg-gray-50 p-6 rounded-xl border border-gray-200 min-h-[300px]">
-            <h3 className="text-lg font-bold text-gray-700 mb-4">
-                {selectedLesson.type} Content
-            </h3>
-            {selectedLesson.type === 'Video' && (
-                <div className="space-y-4">
-                    <label htmlFor="video-url" className="block text-sm font-medium text-gray-700">Video URL (e.g., YouTube/Vimeo)</label>
-                    <input type="url" id="video-url" placeholder="https://..." className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500" />
-                    <label htmlFor="duration" className="block text-sm font-medium text-gray-700">Duration (min)</label>
-                    <input type="number" id="duration" defaultValue={5} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500" />
-                    <div className="text-center pt-4 text-gray-500 italic">
-                        [Placeholder for Video Player or Upload Widget]
-                    </div>
-                </div>
-            )}
-            {selectedLesson.type === 'Text' && (
-                <div className="space-y-4">
-                    <label htmlFor="text-content" className="block text-sm font-medium text-gray-700">Detailed Text Content (Markdown Supported)</label>
-                    <textarea id="text-content" rows={10} placeholder="Write your lesson notes here..." className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500"></textarea>
-                </div>
-            )}
-            {selectedLesson.type === 'Quiz' && (
-                <div className="space-y-4 text-gray-600">
-                    <p className="font-semibold">Quiz Configuration</p>
-                    <div className="p-4 border border-dashed border-purple-300 rounded-lg text-sm text-center">
-                        [Placeholder for Question Builder Interface]
-                    </div>
-                    <label htmlFor="passing-score" className="block text-sm font-medium text-gray-700">Passing Score (%)</label>
-                    <input type="number" id="passing-score" defaultValue={80} className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-indigo-500" />
-                </div>
-            )}
-            {selectedLesson.type === 'Download' && (
-                 <div className="space-y-4 text-gray-600">
-                    <p className="font-semibold">Resource File Upload</p>
-                    <div className="p-4 border border-dashed border-amber-300 rounded-lg text-sm text-center">
-                        [Placeholder for File Upload Widget (PDF, Spreadsheet, etc.)]
-                    </div>
-                    <button className="w-full py-2 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 transition">Upload File</button>
-                </div>
-            )}
-        </div>
-        
-        <div className="mt-8 flex justify-end">
-             <button className="flex items-center gap-2 px-6 py-3 bg-indigo-600 text-white font-semibold rounded-xl shadow-lg hover:bg-indigo-700 transition">
-                Save Lesson Changes
-            </button>
-        </div>
+  const handleAddLesson = async (moduleId: string) => {
+    if (!course || !newLessonTitle.trim()) return;
+    setSaving(true);
+    setStatusMessage(null);
+    try {
+      const res = await fetch("/api/admin/course-lessons", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          moduleId,
+          companyId,
+          title: newLessonTitle.trim(),
+          duration: 10,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to add lesson");
+      const createdLesson: BuilderLesson = {
+        id: json.data.id,
+        title: json.data.title,
+        description: json.data.description || "",
+        content: json.data.content || "",
+        videoUrl: json.data.videoUrl || "",
+        duration: json.data.duration ? `${json.data.duration} min` : "10 min",
+        type: json.data.videoUrl ? "Video" : "Text",
+      };
+      setCourses((prev) =>
+        prev.map((c) =>
+          c.id === course.id
+            ? {
+              ...c,
+              modules: c.modules.map((m) =>
+                m.id === moduleId ? { ...m, lessons: [...m.lessons, createdLesson] } : m
+              ),
+            }
+            : c
+        )
+      );
+      setSelectedLessonId(createdLesson.id);
+      setNewLessonTitle("");
+      setStatusMessage("Lesson created.");
+    } catch (err: any) {
+      setStatusMessage(err.message || "Error adding lesson");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-      </div>
+  const handleDeleteModule = async (moduleId: string) => {
+    if (!course) return;
+    setSaving(true);
+    try {
+      const res = await fetch(
+        `/api/admin/course-modules/${moduleId}?companyId=${encodeURIComponent(companyId)}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to delete module");
+      setCourses((prev) =>
+        prev.map((c) =>
+          c.id === course.id ? { ...c, modules: c.modules.filter((m) => m.id !== moduleId) } : c
+        )
+      );
+      setStatusMessage("Module deleted.");
+    } catch (err: any) {
+      setStatusMessage(err.message || "Error deleting module");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveLesson = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!course || !selectedLesson) return;
+    setSaving(true);
+    try {
+      const numericDuration = parseFloat(selectedLesson.duration) || 10;
+      const res = await fetch(`/api/admin/course-lessons/${selectedLesson.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          title: selectedLesson.title,
+          description: selectedLesson.description,
+          content: selectedLesson.content,
+          videoUrl: selectedLesson.videoUrl,
+          duration: numericDuration,
+          isPublished: selectedLesson.isPublished,
+          isFreePreview: selectedLesson.isFreePreview,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to save lesson");
+      setStatusMessage("Lesson saved to database.");
+    } catch (err: any) {
+      setStatusMessage(err.message || "Error saving lesson");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const updateSelectedLessonField = (patch: Partial<BuilderLesson>) => {
+    if (!course || !selectedLesson) return;
+    setCourses((prev) =>
+      prev.map((c) =>
+        c.id === course.id
+          ? {
+            ...c,
+            modules: c.modules.map((m) => ({
+              ...m,
+              lessons: m.lessons.map((l) => (l.id === selectedLesson.id ? { ...l, ...patch } : l)),
+            })),
+          }
+          : c
+      )
     );
   };
 
+  const handleTogglePublishCourse = async () => {
+    if (!course) return;
+    const nextStatus = course.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/courses/${course.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          status: nextStatus,
+          isPublicStorefront: nextStatus === "PUBLISHED",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to update course status");
+      setCourses((prev) =>
+        prev.map((c) => (c.id === course.id ? { ...c, status: nextStatus } : c))
+      );
+      setStatusMessage(nextStatus === "PUBLISHED" ? "Course published." : "Course unpublished to draft.");
+    } catch (err: any) {
+      setStatusMessage(err.message || "Error updating course status");
+    } finally {
+      setSaving(false);
+    }
+  };
 
-  // --- MAIN RENDER ---
+  const updateSelectedCourseField = (patch: Partial<BuilderCourse>) => {
+    if (!course) return;
+    setCourses((prev) =>
+      prev.map((c) => (c.id === course.id ? { ...c, ...patch } : c))
+    );
+  };
+
+  const handleSaveCourseDetails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!course) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/admin/courses/${course.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          title: course.title,
+          description: course.description,
+          price: Number(course.price || 0),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to save course details");
+      setStatusMessage("Course details updated.");
+    } catch (err: any) {
+      setStatusMessage(err.message || "Error updating course details");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-gray-100 font-sans">
-      <div className="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
-        
-        {/* --- Header --- */}
-        <header className="mb-8">
-            <h1 className="text-4xl sm:text-5xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
-                Program & Course <span className="text-amber-600">Builder</span>
-            </h1>
-            <p className="text-base text-gray-500 font-medium mt-1">Design, organize, and publish your digital learning programs.</p>
-        </header>
-        
-        <CourseSettingsCard course={course} onPublish={handlePublish} />
-        
-        <div className="mt-8 grid grid-cols-1 lg:grid-cols-5 gap-8" style={{ minHeight: '800px' }}>
-          {/* Left Column: Course Structure */}
-          <div className="lg:col-span-2">
-            <StructurePanel />
-          </div>
-
-          {/* Right Column: Content Editor */}
-          <div className="lg:col-span-3">
-            <ContentEditor />
-          </div>
+    <div className="p-6 md:p-8 space-y-6 bg-slate-50 dark:bg-slate-950 min-h-screen">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white">
+            Online Course Builder
+          </h1>
+          <p className="text-sm text-slate-500">
+            Create courses, structure curriculum modules, and publish lessons ({slug}).
+          </p>
         </div>
 
+        <form onSubmit={handleCreateCourse} className="flex items-center gap-2">
+          <input
+            type="text"
+            value={newCourseTitle}
+            onChange={(e) => setNewCourseTitle(e.target.value)}
+            placeholder="New course title..."
+            className="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm"
+          />
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold flex items-center gap-1.5"
+          >
+            <PlusCircleIcon className="w-4 h-4" />
+            New Course
+          </button>
+        </form>
       </div>
+
+      {statusMessage && (
+        <div className="px-4 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-sm border border-indigo-200 dark:border-indigo-800">
+          {statusMessage}
+        </div>
+      )}
+
+      {courses.length === 0 ? (
+        <div className="p-10 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-center space-y-2">
+          <p className="font-semibold text-slate-800 dark:text-slate-200">No courses yet</p>
+          <p className="text-sm text-slate-500">Create your first online course above to start building modules and lessons.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="space-y-4">
+            <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-3">
+              <label className="text-xs font-bold uppercase text-slate-500">Select Course</label>
+              <select
+                value={selectedCourseId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedCourseId(nextId);
+                  const nextCourse = courses.find((c) => c.id === nextId);
+                  setSelectedLessonId(nextCourse?.modules?.[0]?.lessons?.[0]?.id || null);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm"
+              >
+                {courses.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.title} ({c.status})
+                  </option>
+                ))}
+              </select>
+
+              {course && (
+                <>
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-800">
+                      {course.status}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleTogglePublishCourse}
+                      disabled={saving}
+                      className={`flex items-center gap-1 text-xs px-3 py-1.5 text-white font-semibold rounded-lg disabled:opacity-50 ${
+                        course.status === "PUBLISHED"
+                          ? "bg-slate-600 hover:bg-slate-700"
+                          : "bg-amber-500 hover:bg-amber-600"
+                      }`}
+                    >
+                      {course.status === "PUBLISHED" ? (
+                        <CheckCircleIcon className="w-4 h-4" />
+                      ) : (
+                        <GlobeAltIcon className="w-4 h-4" />
+                      )}
+                      {course.status === "PUBLISHED" ? "Unpublish" : "Publish Course"}
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleSaveCourseDetails} className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
+                    <input
+                      type="text"
+                      value={course.title}
+                      onChange={(e) => updateSelectedCourseField({ title: e.target.value })}
+                      placeholder="Course title"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    />
+                    <textarea
+                      rows={2}
+                      value={course.description || ""}
+                      onChange={(e) => updateSelectedCourseField({ description: e.target.value })}
+                      placeholder="Course description"
+                      className="w-full px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                    />
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={course.price ?? 0}
+                        onChange={(e) => updateSelectedCourseField({ price: Number(e.target.value) })}
+                        placeholder="Price"
+                        className="w-28 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      />
+                      <button
+                        type="submit"
+                        disabled={saving}
+                        className="ml-auto px-3 py-1.5 rounded-lg bg-slate-800 dark:bg-slate-700 text-white text-xs font-semibold hover:bg-slate-900"
+                      >
+                        Save Course
+                      </button>
+                    </div>
+                  </form>
+                </>
+              )}
+            </div>
+
+            {course && (
+              <div className="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <ArchiveBoxIcon className="w-5 h-5 text-purple-500" /> Curriculum Modules
+                  </h2>
+                </div>
+
+                <form onSubmit={handleAddModule} className="flex gap-2">
+                  <input
+                    type="text"
+                    value={newModuleTitle}
+                    onChange={(e) => setNewModuleTitle(e.target.value)}
+                    placeholder="Add module title..."
+                    className="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                  />
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-purple-600 text-white text-xs font-semibold"
+                  >
+                    Add
+                  </button>
+                </form>
+
+                <div className="space-y-3">
+                  {course.modules.map((mod) => (
+                    <div
+                      key={mod.id}
+                      className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-semibold text-sm text-slate-800 dark:text-slate-200">
+                          {mod.title}
+                        </span>
+                        <button
+                          onClick={() => handleDeleteModule(mod.id)}
+                          className="text-red-500 hover:text-red-600 p-1"
+                          title="Delete module"
+                        >
+                          <TrashIcon className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      <div className="space-y-1">
+                        {mod.lessons.map((lesson) => {
+                          const Icon = getLessonIcon(lesson.type);
+                          const isSelected = lesson.id === selectedLessonId;
+                          return (
+                            <button
+                              key={lesson.id}
+                              onClick={() => setSelectedLessonId(lesson.id)}
+                              className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between ${isSelected
+                                  ? "bg-purple-100 text-purple-900 dark:bg-purple-900/40 dark:text-purple-200 font-semibold"
+                                  : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-400"
+                                }`}
+                            >
+                              <span className="flex items-center gap-1.5 truncate">
+                                <Icon className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{lesson.title}</span>
+                              </span>
+                              <span className="text-[10px] opacity-70">{lesson.duration}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="flex gap-1.5 pt-1">
+                        <input
+                          type="text"
+                          value={newLessonTitle}
+                          onChange={(e) => setNewLessonTitle(e.target.value)}
+                          placeholder="New lesson title..."
+                          className="flex-1 px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-transparent text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleAddLesson(mod.id)}
+                          disabled={saving}
+                          className="px-2.5 py-1 rounded bg-purple-600 text-white text-xs font-semibold"
+                        >
+                          + Lesson
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+            {selectedLesson && selectedModule ? (
+              <form onSubmit={handleSaveLesson} className="space-y-4">
+                <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+                  <div>
+                    <p className="text-xs text-purple-600 font-semibold uppercase">
+                      {selectedModule.title}
+                    </p>
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                      Edit Lesson
+                    </h2>
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-sm font-semibold"
+                  >
+                    {saving ? "Saving..." : "Save Lesson"}
+                  </button>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1">Title</label>
+                  <input
+                    type="text"
+                    value={selectedLesson.title}
+                    onChange={(e) => updateSelectedLessonField({ title: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-500 mb-1">
+                      Video URL
+                    </label>
+                    <input
+                      type="url"
+                      value={selectedLesson.videoUrl || ""}
+                      onChange={(e) => updateSelectedLessonField({ videoUrl: e.target.value })}
+                      placeholder="https://..."
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-500 mb-1">
+                      Duration (minutes)
+                    </label>
+                    <input
+                      type="text"
+                      value={selectedLesson.duration}
+                      onChange={(e) => updateSelectedLessonField({ duration: e.target.value })}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-500 mb-1">
+                    Lesson Content (Markdown / Notes)
+                  </label>
+                  <textarea
+                    rows={8}
+                    value={selectedLesson.content || ""}
+                    onChange={(e) => updateSelectedLessonField({ content: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
+                  />
+                </div>
+              </form>
+            ) : (
+              <div className="py-20 text-center text-slate-400 text-sm">
+                Select or create a lesson on the left to edit its content.
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

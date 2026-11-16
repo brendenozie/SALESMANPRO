@@ -769,7 +769,7 @@ export const getCategoryMenus = (
     );
   };
 
-  return {
+  const menus: Record<string, MenuItem[]> = {
     "E-commerce": filterTiers([
       ...commonEcommerce(
         adminSlug,
@@ -3817,6 +3817,195 @@ export const getCategoryMenus = (
         href: `/admin/${adminSlug}/notifications`,
         icon: BellIcon,
         minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+        minTier: "Ghuba Starter",
+      },
+    ]),
+
+    "Online Courses": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Courses & Curriculum",
+        icon: AcademicCapIcon,
+        subItems: [
+          {
+            label: "Course Catalog",
+            href: `/admin/${adminSlug}/courses`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Course Builder",
+            href: `/admin/${adminSlug}/course-builder`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Course Materials",
+            href: `/admin/${adminSlug}/course-materials`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Quizzes & Assignments",
+            href: `/admin/${adminSlug}/course-assignments`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Certificates & Grades",
+            href: `/admin/${adminSlug}/grading-report-card`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
+      {
+        label: "Learners & Instructors",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "Enrolled Learners",
+            href: `/admin/${adminSlug}/students`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Instructors",
+            href: `/admin/${adminSlug}/teachers`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
+      {
+        label: "Sales & Monetisation",
+        icon: BanknotesIcon,
+        subItems: [
+          {
+            label: "Course Transactions",
+            href: `/admin/${adminSlug}/fee-transactions`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Subscriptions",
+            href: `/admin/${adminSlug}/subscriptions`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Analytics",
+            href: `/admin/${adminSlug}/analytics`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
+      {
+        label: "AI Studio",
+        href: `/admin/${adminSlug}/ai-studio`,
+        icon: PresentationChartBarIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Messages",
+        href: `/admin/${adminSlug}/messages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+        minTier: "Ghuba Starter",
+      },
+    ]),
+
+    "Training Institute": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Programmes & Cohorts",
+        icon: AcademicCapIcon,
+        subItems: [
+          {
+            label: "Training Programmes",
+            href: `/admin/${adminSlug}/courses`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Curriculum Builder",
+            href: `/admin/${adminSlug}/course-builder`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Training Materials",
+            href: `/admin/${adminSlug}/course-materials`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Schedule & Sessions",
+            href: `/admin/${adminSlug}/calendar`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Assessments & Certifications",
+            href: `/admin/${adminSlug}/grading-report-card`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
+      {
+        label: "Trainees & Trainers",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "Trainees",
+            href: `/admin/${adminSlug}/students`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Trainers",
+            href: `/admin/${adminSlug}/teachers`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
+      {
+        label: "Billing & Reports",
+        icon: BanknotesIcon,
+        subItems: [
+          {
+            label: "Transactions",
+            href: `/admin/${adminSlug}/fee-transactions`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Invoices",
+            href: `/admin/${adminSlug}/invoices`,
+            minTier: "Ghuba Starter",
+          },
+        ],
       },
       {
         label: "Settings",
@@ -9508,4 +9697,23 @@ export const getCategoryMenus = (
       },
     ]),
   };
+
+  // Dedicated School Management key & Hybrid Education composition (non-duplicated)
+  menus["School Management"] = menus["Educational & Online Courses"];
+  menus["Hybrid Education"] = [
+    ...(menus["School Management"] || []).slice(0, 2),
+    {
+      label: "Online Academy (LMS)",
+      icon: AcademicCapIcon,
+      subItems: [
+        { label: "Course Builder", href: `/admin/${adminSlug}/course-builder` },
+        { label: "Course Catalog", href: `/admin/${adminSlug}/courses` },
+        { label: "Course Materials", href: `/admin/${adminSlug}/course-materials` },
+        { label: "Certificates & Grades", href: `/admin/${adminSlug}/grading-report-card` },
+      ],
+    },
+    ...(menus["School Management"] || []).slice(2),
+  ];
+
+  return menus;
 };

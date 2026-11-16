@@ -136,6 +136,8 @@ const PricingModal = ({
 
 const capitalize = (str: string) => str.charAt(0).toUpperCase() + str.slice(1);
 const principalCategories = [
+  "School Management",
+  "Hybrid Education",
   "Educational & Online Courses",
   "Head Teacher",
   "School Head",

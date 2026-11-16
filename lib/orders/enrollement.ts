@@ -13,7 +13,9 @@ import { createPaypalOrder } from "@/lib/paymentsv2/paypal";
 
 interface CheckoutEnrollmentPayload {
   courseId: string;
-  studentId: string;
+  studentId?: string;
+  userId?: string;
+  consumerId?: string;
   companyId: string;
 
   paymentOption:
@@ -31,6 +33,8 @@ interface CheckoutEnrollmentPayload {
 export async function checkoutAndEnrollStudent({
   courseId,
   studentId,
+  userId,
+  consumerId,
   companyId,
   paymentOption,
   email,
@@ -41,10 +45,10 @@ export async function checkoutAndEnrollStudent({
     // -----------------------------------
     // VALIDATION
     // -----------------------------------
-    if (!courseId || !studentId || !companyId) {
+    if (!courseId || !companyId || (!studentId && !userId && !consumerId)) {
       return {
         success: false,
-        error: "Missing required enrollment metadata.",
+        error: "Missing required enrollment metadata (courseId, companyId, and learner ID).",
       };
     }
 
@@ -72,9 +76,13 @@ export async function checkoutAndEnrollStudent({
       await prisma.courseEnrollment.findFirst({
         where: {
           courseId,
-          studentId,
           companyId,
           status: "ENROLLED",
+          OR: [
+            ...(studentId ? [{ studentId }] : []),
+            ...(userId ? [{ userId }] : []),
+            ...(consumerId ? [{ consumerId }] : []),
+          ],
         },
       });
 
@@ -92,7 +100,9 @@ export async function checkoutAndEnrollStudent({
       await prisma.courseEnrollment.create({
         data: {
           courseId,
-          studentId,
+          studentId: studentId || null,
+          userId: userId || null,
+          consumerId: consumerId || null,
           companyId,
 
           // IMPORTANT:
@@ -110,7 +120,7 @@ export async function checkoutAndEnrollStudent({
     const order = await prisma.customerOrder.create({
       data: {
         companyId,
-        consumerId: studentId,
+        consumerId: consumerId || studentId || userId || "",
 
         totalPrice: course.price,
         totalFinalPrice: course.price,

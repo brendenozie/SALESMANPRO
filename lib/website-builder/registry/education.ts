@@ -270,4 +270,31 @@ export const EDUCATION_TEMPLATES: Record<string, TemplateDefinition> = {
       { id: "nav-contact", label: "Contact", url: "/contact" },
     ]),
   },
+  // 26. PHYSICAL K-12 SCHOOL MANAGEMENT TEMPLATE
+  "school@v1": {
+    id: "school@v1",
+    version: "1.0.0",
+    name: "School & Institutional Portal (v1)",
+    category: "school",
+    variant: "default",
+    shellLayout: "CoursesLayout",
+    bodyComponent: "CoursesSite",
+    capabilities: ["courses", "reviews"],
+    defaultTheme: {
+      primaryColor: "#1E3A8A",
+      secondaryColor: "#0EA5E9",
+      accentColor: "#F59E0B",
+      headingFont: "Inter, sans-serif",
+      bodyFont: "Inter, sans-serif",
+      buttonRadius: "lg",
+      cardRadius: "xl",
+    },
+    defaultPages: makeCoursePages("courses"),
+    authenticSections: COURSES_SECTIONS,
+    shell: makeShell("Header", "Footer", [
+      { id: "nav-academics", label: "Academics", url: "/courses" },
+      { id: "nav-admissions", label: "Admissions", url: "/about" },
+      { id: "nav-contact", label: "Contact", url: "/contact" },
+    ]),
+  },
 };

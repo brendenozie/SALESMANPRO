@@ -1,67 +1,98 @@
-// app/admin/clients/page.tsx
-
 import React from "react";
-import { cookies } from "next/headers";
+import Link from "next/link";
+import prisma from "@/server/db/prismadb";
 import CourseBuilderClient from "./CourseBuilderClient";
-
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-export type Client = {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  totalSales: number;
-  recentTransactionAmount: number;
-  recentTransactionDate: string;
-  status: "new" | "active";
-};
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-/**
- * Server Component that fetches clients on every request
- * (next: { revalidate: 60 }) and passes the array down to the client side.
- */
-export default async function ClientsPage({ params }: PageProps) {
-  let clientsData: Client[] = [];
-  const cookieHeader = (await cookies()).toString();
-  
-    const { slug } = await params;
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+export default async function CourseBuilderPage({ params }: PageProps) {
+  const { slug } = await params;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  // try {
-  //   const res = await fetch(`${apiBaseUrl}/admin/clients`, { next: { revalidate: 60 }, headers: { cookie: cookieHeader } });
-  //   if (res.ok) {
-  //     clientsData = (await res.json()).data as Client[];
-  //   } else {
-  //     console.error(
-  //       "[ClientsPage] Failed to fetch clients →",
-  //       res.status,
-  //       res.statusText
-  //     );
-  //   }
-  // } catch (err: any) {
-  //   console.error("[ClientsPage] Error fetching clients →", err.message);
-  // }
+  if (!company) {
+    return <div className="p-8 text-slate-500">Company not found</div>;
+  }
 
-  return <CourseBuilderClient  />;
+  const userRole = (session?.user as any)?.role || "";
+  const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);
+
+  if (
+    taxonomy.educationModel === "SCHOOL" &&
+    userRole !== "SUPER_ADMIN"
+  ) {
+    return (
+      <div className="p-8 max-w-2xl mx-auto mt-10 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 space-y-4">
+        <h1 className="text-xl font-bold text-slate-900 dark:text-white">
+          Online Course Builder Not Enabled
+        </h1>
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          This workspace is configured as a <strong>School Management (SMS)</strong> institution. Use Academic Courses and Lesson Plans, or enable Hybrid Education in settings.
+        </p>
+        <Link
+          href={`/admin/${slug}`}
+          className="inline-block px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700"
+        >
+          Return to School Dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  const courses = await prisma.course.findMany({
+    where: { companyId: company.id },
+    include: {
+      modules: {
+        orderBy: { order: "asc" },
+        include: {
+          lessons: {
+            orderBy: { order: "asc" },
+          },
+        },
+      },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const serializedCourses = courses.map((c) => ({
+    id: c.id,
+    title: c.title,
+    description: c.description || "",
+    code: c.code || undefined,
+    price: c.price ?? 0,
+    status: c.status,
+    modules: c.modules.map((m) => ({
+      id: m.id,
+      title: m.title,
+      description: m.description || "",
+      order: m.order,
+      isPublished: m.isPublished,
+      lessons: m.lessons.map((l) => ({
+        id: l.id,
+        title: l.title,
+        description: l.description || "",
+        content: l.content || "",
+        videoUrl: l.videoUrl || "",
+        duration: l.duration ? `${l.duration} min` : "10 min",
+        order: l.order,
+        isFreePreview: l.isFreePreview,
+        isPublished: l.isPublished,
+        type: (l.videoUrl ? "Video" : "Text") as "Video" | "Text" | "Quiz" | "Download",
+      })),
+    })),
+  }));
+
+  return (
+    <CourseBuilderClient
+      companyId={company.id}
+      slug={slug}
+      initialCourses={serializedCourses}
+    />
+  );
 }

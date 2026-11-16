@@ -1,10 +1,20 @@
 import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
 import { normalizeCategory } from "@/utils/normalizeCategory";
 
+export type EducationModelType =
+  | "SCHOOL"
+  | "ONLINE_COURSES"
+  | "TRAINING_INSTITUTE"
+  | "HYBRID";
+
 export type CanonicalVerticalKey =
   | "service-provider"
   | "blog-content"
   | "educational-online-courses"
+  | "school-management"
+  | "online-courses"
+  | "training-institute"
+  | "hybrid-education"
   | "school-principal"
   | "nonprofit-community"
   | "restaurant-food-delivery"
@@ -40,6 +50,7 @@ export interface VerticalTaxonomyResolution {
   templateId: string;
   categoryKey: string;
   variantLower: string;
+  educationModel?: EducationModelType | null;
   isOnlineCoursesAcademy: boolean;
   isPhysicalSchoolCategory: boolean;
   isLastMileDelivery: boolean;
@@ -86,6 +97,8 @@ export function resolveVerticalTaxonomy(
     slug?: string | null;
     category?: string | null;
     variant?: string | null;
+    educationModel?: EducationModelType | string | null;
+    educationModules?: string[] | null;
     website?: { templateKey?: string | null } | null;
   } | null,
   fallbackSlug?: string,
@@ -100,6 +113,7 @@ export function resolveVerticalTaxonomy(
   const categoryLower = rawCategory.toLowerCase();
   const variantLower = rawVariant.toLowerCase();
   const nameLower = rawName.toLowerCase();
+  const explicitEducationModel = (company?.educationModel || "").toUpperCase() as EducationModelType | "";
 
   let templateId = "";
   if (company && (company.category || company.variant || company.website?.templateKey)) {
@@ -115,32 +129,109 @@ export function resolveVerticalTaxonomy(
     }
   }
 
-  // 1. Distinguish Online Courses / LMS Academies from Physical K-12 Schools
-  const isOnlineCoursesAcademy =
-    templateId === "courses@v1" ||
-    templateId === "courses-2@v1" ||
-    templateId === "courses-3@v1" ||
-    categoryKey === "educational & online courses" ||
-    variantLower.includes("online course") ||
-    variantLower.includes("courses layout") ||
-    effectiveSlug === "educational-online-courses";
+  // 0. Authoritative Explicit EducationModel Classification (Takes Precedence Over Shared Slugs/Templates)
+  if (explicitEducationModel === "SCHOOL") {
+    return {
+      verticalKey: "school-management",
+      menuCategoryType: "School Management",
+      templateId: templateId || "school@v1",
+      categoryKey,
+      variantLower,
+      educationModel: "SCHOOL",
+      isOnlineCoursesAcademy: false,
+      isPhysicalSchoolCategory: true,
+      isLastMileDelivery: false,
+      isCommoditiesDesk: false,
+      isSecurityConsulting: false,
+    };
+  }
 
+  if (explicitEducationModel === "ONLINE_COURSES") {
+    return {
+      verticalKey: "online-courses",
+      menuCategoryType: "Online Courses",
+      templateId: templateId || "courses@v1",
+      categoryKey,
+      variantLower,
+      educationModel: "ONLINE_COURSES",
+      isOnlineCoursesAcademy: true,
+      isPhysicalSchoolCategory: false,
+      isLastMileDelivery: false,
+      isCommoditiesDesk: false,
+      isSecurityConsulting: false,
+    };
+  }
+
+  if (explicitEducationModel === "TRAINING_INSTITUTE") {
+    return {
+      verticalKey: "training-institute",
+      menuCategoryType: "Training Institute",
+      templateId: templateId || "courses@v1",
+      categoryKey,
+      variantLower,
+      educationModel: "TRAINING_INSTITUTE",
+      isOnlineCoursesAcademy: true,
+      isPhysicalSchoolCategory: false,
+      isLastMileDelivery: false,
+      isCommoditiesDesk: false,
+      isSecurityConsulting: false,
+    };
+  }
+
+  if (explicitEducationModel === "HYBRID") {
+    return {
+      verticalKey: "hybrid-education",
+      menuCategoryType: "Hybrid Education",
+      templateId: templateId || "courses@v1",
+      categoryKey,
+      variantLower,
+      educationModel: "HYBRID",
+      isOnlineCoursesAcademy: true,
+      isPhysicalSchoolCategory: true,
+      isLastMileDelivery: false,
+      isCommoditiesDesk: false,
+      isSecurityConsulting: false,
+    };
+  }
+
+  // 1. Legacy & Category-Based Distinction (When educationModel is not yet set)
+  const hasExplicitSchoolSignal =
+    templateId === "school@v1" ||
+    effectiveSlug === "educational-online-courses" ||
+    nameLower.includes("school") ||
+    [
+      "school",
+      "schools",
+      "school management",
+      "education",
+      "head teacher",
+      "school head",
+      "high school",
+      "primary school",
+      "academy",
+      "college",
+      "kindergarten",
+      "daycare",
+    ].includes(categoryKey);
+
+  const isExplicitOnlineCourses =
+    categoryKey === "online courses" ||
+    categoryKey === "online-courses" ||
+    (!hasExplicitSchoolSignal &&
+      (templateId === "courses@v1" ||
+        templateId === "courses-2@v1" ||
+        templateId === "courses-3@v1" ||
+        variantLower.includes("online course") ||
+        variantLower.includes("courses layout")));
+
+  const isExplicitTraining = categoryKey === "training institute" || categoryKey === "training-institute";
+  const isExplicitHybrid = categoryKey === "hybrid education" || categoryKey === "hybrid-education";
+
+  const isOnlineCoursesAcademy = isExplicitOnlineCourses || isExplicitTraining || isExplicitHybrid;
   const isPhysicalSchoolCategory =
-    !isOnlineCoursesAcademy &&
-    (templateId === "school@v1" ||
-      [
-        "school",
-        "schools",
-        "education",
-        "head teacher",
-        "school head",
-        "high school",
-        "primary school",
-        "academy",
-        "college",
-        "kindergarten",
-        "daycare",
-      ].includes(categoryKey));
+    !isExplicitOnlineCourses &&
+    !isExplicitTraining &&
+    (hasExplicitSchoolSignal || categoryKey === "educational & online courses");
 
   // 2. Sub-vertical & Specialized Vertical Resolution (Template + Variant + Category First)
 
@@ -461,14 +552,31 @@ export function resolveVerticalTaxonomy(
     };
   }
 
-  // 2.12 Educational & Online Courses (LMS / Online Academy)
-  if (isOnlineCoursesAcademy) {
+  // 2.12 Online Courses / Training Institute / Hybrid Education
+  if (isExplicitHybrid) {
     return {
-      verticalKey: "educational-online-courses",
-      menuCategoryType: "Educational & Online Courses",
+      verticalKey: "hybrid-education",
+      menuCategoryType: "Hybrid Education",
       templateId: templateId || "courses@v1",
       categoryKey,
       variantLower,
+      educationModel: "HYBRID",
+      isOnlineCoursesAcademy: true,
+      isPhysicalSchoolCategory: true,
+      isLastMileDelivery: false,
+      isCommoditiesDesk: false,
+      isSecurityConsulting: false,
+    };
+  }
+
+  if (isExplicitTraining) {
+    return {
+      verticalKey: "training-institute",
+      menuCategoryType: "Training Institute",
+      templateId: templateId || "courses@v1",
+      categoryKey,
+      variantLower,
+      educationModel: "TRAINING_INSTITUTE",
       isOnlineCoursesAcademy: true,
       isPhysicalSchoolCategory: false,
       isLastMileDelivery: false,
@@ -477,14 +585,31 @@ export function resolveVerticalTaxonomy(
     };
   }
 
-  // 2.13 Physical K-12 Schools
+  if (isOnlineCoursesAcademy) {
+    return {
+      verticalKey: "online-courses",
+      menuCategoryType: "Online Courses",
+      templateId: templateId || "courses@v1",
+      categoryKey,
+      variantLower,
+      educationModel: "ONLINE_COURSES",
+      isOnlineCoursesAcademy: true,
+      isPhysicalSchoolCategory: false,
+      isLastMileDelivery: false,
+      isCommoditiesDesk: false,
+      isSecurityConsulting: false,
+    };
+  }
+
+  // 2.13 Physical K-12 Schools (including legacy "Educational & Online Courses" schools)
   if (isPhysicalSchoolCategory) {
     return {
-      verticalKey: "school-principal",
-      menuCategoryType: "School Head",
+      verticalKey: "school-management",
+      menuCategoryType: "School Management",
       templateId: templateId || "school@v1",
       categoryKey,
       variantLower,
+      educationModel: "SCHOOL",
       isOnlineCoursesAcademy: false,
       isPhysicalSchoolCategory: true,
       isLastMileDelivery: false,

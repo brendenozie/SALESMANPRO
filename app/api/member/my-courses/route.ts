@@ -101,10 +101,17 @@ export async function GET(req: Request) {
       }
     }
 
-    // 2. Query by CourseEnrollment if studentId
-    if (studentId) {
+    // 2. Query by CourseEnrollment (studentId, userId, or consumerId)
+    const enrollmentOrConditions: any[] = [];
+    if (studentId) enrollmentOrConditions.push({ studentId });
+    if (userId) enrollmentOrConditions.push({ userId });
+    if (effectiveConsumerIds.length > 0) {
+      enrollmentOrConditions.push({ consumerId: { in: effectiveConsumerIds } });
+    }
+
+    if (enrollmentOrConditions.length > 0) {
       const enrollments = await prisma.courseEnrollment.findMany({
-        where: { studentId },
+        where: { OR: enrollmentOrConditions },
         include: { course: { include: courseInclude } },
         orderBy: { updatedAt: "desc" },
       });

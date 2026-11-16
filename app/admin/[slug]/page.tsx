@@ -44,6 +44,7 @@ import AutomotiveStoreDashboardClient from '@/components/admin/AutomotiveStoreDa
 import PublicSpeakingDashboardClient from '@/components/admin/PublicSpeakingDashboardClient';
 import ExecutiveCoachDashboardClient from '@/components/admin/ExecutiveCoachDashboardClient';
 import EducationDashboardClient from '@/components/admin/EducationDashboardClient';
+import HybridEducationDashboardClient from '@/components/admin/HybridEducationDashboardClient';
 
 import {
   getServiceProviderDashboardData,
@@ -94,7 +95,7 @@ function ErrorDashboard({ error }: { error: string }) {
 // --- Centralized Dashboard Component Mapping ---
 const dashboardComponents: Record<string, React.ComponentType<any>> = {
   'e-commerce': EcomDashboardClient,
-  'ecommerce': EcomDashboardClient,  
+  'ecommerce': EcomDashboardClient,
   'agrovet': EcomDashboardClient,
   'baby store': EcomDashboardClient,
   'bike store': EcomDashboardClient,
@@ -158,8 +159,14 @@ const dashboardComponents: Record<string, React.ComponentType<any>> = {
   'executive coach': ExecutiveCoachDashboardClient,
   'school': PrincipalDashboard,
   'schools': PrincipalDashboard,
+  'school management': PrincipalDashboard,
+  'school-management': PrincipalDashboard,
   'education': PrincipalDashboard,
-  'educational & online courses': EducationDashboardClient,
+  'educational & online courses': PrincipalDashboard,
+  'online courses': EducationDashboardClient,
+  'online-courses': EducationDashboardClient,
+  'training institute': EducationDashboardClient,
+  'training-institute': EducationDashboardClient,
   'academy': PrincipalDashboard,
   'high school': PrincipalDashboard,
   'primary school': PrincipalDashboard,
@@ -301,7 +308,7 @@ async function fetchServerInternal(path: string, cookiesHeader?: string) {
     const headersList = await headers();
     const host = headersList.get("x-forwarded-host") || headersList.get("host") || "localhost:3000";
     const port = process.env.PORT || 3000;
-    
+
     // In server environment, calling http://127.0.0.1:${port} directly avoids hairpinning through Nginx SSL
     // which consumes duplicate worker sockets and causes deadlocks / 502 bad gateway spikes
     let targetUrl: string;
@@ -472,7 +479,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
 
   // Company fetch (simulate loading)
   isLoading = true;
-  
+
   // 4. Cached company fetch using the page strategy
   const company = await findCompanyCached(slug, "page");
 
@@ -486,7 +493,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
   ];
 
   const companyId = company?.id || (session.user as any)?.companyId || slug;
-      
+
   isLoading = false;
 
   if (
@@ -502,7 +509,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
     const isPhysicalSchoolCategory = taxonomy.isPhysicalSchoolCategory;
 
     const isPrincipalLike =
-      isPhysicalSchoolCategory ||
+      (isPhysicalSchoolCategory && taxonomy.verticalKey !== 'hybrid-education') ||
       [
         'PRINCIPAL', 'HEAD_OF_SCHOOL', 'SCHOOL_HEAD', 'HEAD_TEACHER', 'HEADTEACHER',
         'EDUCATIONAL_ADMIN', 'EDUCATIONAL_LEADER', 'EDUCATIONAL_MANAGER',
@@ -555,50 +562,50 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
     }
 
     if (userRole === 'PARENT') {
-        let parentDashboardData: any;
-        let isLoading = true;
+      let parentDashboardData: any;
+      let isLoading = true;
 
-        try {
-          // 1. Using the new optimized summary API that traverses the Classroom-Subject link
-          // We pass currentUserId which is the Parent's ID
-          const res = await fetchServerInternal(
-            `${apiBaseUrl}/admin/dashboard/parent/${slug}?userId=${encodeURIComponent(currentUserId)}`,
-            cookiesHeader
-          );
+      try {
+        // 1. Using the new optimized summary API that traverses the Classroom-Subject link
+        // We pass currentUserId which is the Parent's ID
+        const res = await fetchServerInternal(
+          `${apiBaseUrl}/admin/dashboard/parent/${slug}?userId=${encodeURIComponent(currentUserId)}`,
+          cookiesHeader
+        );
 
-          if (res && res.ok) {
-            const contentType = res.headers.get("content-type") || "";
-            if (contentType.includes("application/json")) {
-              const responseJson = await res.json();
-              parentDashboardData = responseJson.data || responseJson;
-            } else {
-              parentDashboardData = getFallbackDashboardData('parent');
-            }
+        if (res && res.ok) {
+          const contentType = res.headers.get("content-type") || "";
+          if (contentType.includes("application/json")) {
+            const responseJson = await res.json();
+            parentDashboardData = responseJson.data || responseJson;
           } else {
-            error = `Failed to fetch parent dashboard: ${res?.statusText || 'Network Error'}`;
-            logError(error);
             parentDashboardData = getFallbackDashboardData('parent');
           }
-        } catch (err) {
-          error = 'Parent dashboard fetch error';
-          logError(err instanceof Error ? err.message : 'Unknown error');
+        } else {
+          error = `Failed to fetch parent dashboard: ${res?.statusText || 'Network Error'}`;
+          logError(error);
           parentDashboardData = getFallbackDashboardData('parent');
-        } finally {
-          isLoading = false;
         }
-
-        if (isLoading) return <LoadingDashboard />;
-
-        return (
-          <ParentDashboard
-            rawApiData={parentDashboardData}
-            adminSlug={companyId}
-            // {...parentDashboardData}
-            // companyId={companyId}
-            // currentUserId={currentUserId}
-          />
-        );
+      } catch (err) {
+        error = 'Parent dashboard fetch error';
+        logError(err instanceof Error ? err.message : 'Unknown error');
+        parentDashboardData = getFallbackDashboardData('parent');
+      } finally {
+        isLoading = false;
       }
+
+      if (isLoading) return <LoadingDashboard />;
+
+      return (
+        <ParentDashboard
+          rawApiData={parentDashboardData}
+          adminSlug={companyId}
+        // {...parentDashboardData}
+        // companyId={companyId}
+        // currentUserId={currentUserId}
+        />
+      );
+    }
     // if (userRole === 'PARENT') {
     //   // For simplicity, we'll reuse the StudentDashboard with a different prop to indicate parent view
     //   let studentDashboardData: any;
@@ -780,9 +787,9 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
           logError(error, err);
           tutorDashboardData = getFallbackDashboardData('tutor');
         }
-        
+
         if (isLoading) return <LoadingDashboard />;
-        
+
         // if (error) return <ErrorDashboard error={error} />;
 
         return (
@@ -800,7 +807,11 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
     const verticalComponentMap: Record<CanonicalVerticalKey, React.ComponentType<any> | undefined> = {
       'service-provider': ServiceProviderDashboard,
       'blog-content': BlogDashboardClient,
-      'educational-online-courses': EducationDashboardClient,
+      'educational-online-courses': PrincipalDashboard,
+      'school-management': PrincipalDashboard,
+      'online-courses': EducationDashboardClient,
+      'training-institute': EducationDashboardClient,
+      'hybrid-education': HybridEducationDashboardClient,
       'school-principal': PrincipalDashboard,
       'nonprofit-community': NonprofitDashboardClient,
       'restaurant-food-delivery': RestaurantDashboardClient,
@@ -859,6 +870,35 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         dashboardCategoryData = await getExecutiveCoachingDashboardData(companyId);
       } else if (SelectedDashboardComponent === EducationDashboardClient) {
         dashboardCategoryData = await getOnlineCoursesDashboardData(companyId);
+      } else if (SelectedDashboardComponent === HybridEducationDashboardClient) {
+        const [lmsData, schoolStats] = await Promise.all([
+          getOnlineCoursesDashboardData(companyId),
+          getSchoolDashboardStats(companyId).catch(() => null),
+        ]);
+        dashboardCategoryData = {
+          ...lmsData,
+          schoolData: schoolStats
+            ? {
+              principalStats: [
+                { title: 'Total Students', value: schoolStats.totalStudents.toLocaleString(), description: 'Enrolled students', color: 'text-blue-600' },
+                { title: 'Total Teachers', value: schoolStats.totalTeachers.toLocaleString(), description: 'Active faculty members', color: 'text-emerald-600' },
+                { title: 'Total Classes', value: schoolStats.totalClassrooms.toLocaleString(), description: `${schoolStats.totalCourses} published courses`, color: 'text-violet-600' },
+                { title: 'Attendance Today', value: `${schoolStats.attendanceRateToday}%`, description: 'Daily attendance rate', color: 'text-amber-600' },
+              ],
+              trendData: { categories: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"], series: [{ name: "Attendance Rate", data: [80, 85, 88, 86, 92, schoolStats.attendanceRateToday || 90] }] },
+              spotlight: { student: 'Honor Roll Scholar', teacher: 'Senior Faculty' },
+              impactReport: [],
+              announcements: [],
+              recentStaffMessages: [],
+              quickActions: [
+                { label: 'Student Admissions', href: `/admin/${slug}/students` },
+                { label: 'Staff Management', href: `/admin/${slug}/school-staff` },
+                { label: 'Course Builder', href: `/admin/${slug}/course-builder` },
+                { label: 'Fee Collection', href: `/admin/${slug}/student-fees` },
+              ],
+            }
+            : getFallbackDashboardData('principal'),
+        };
       } else if (SelectedDashboardComponent === ServiceProviderDashboard) {
         dashboardCategoryData = await getServiceProviderDashboardData(companyId);
       } else if (SelectedDashboardComponent === BlogDashboardClient) {
