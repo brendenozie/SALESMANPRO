@@ -21,6 +21,10 @@ import {
   VALID_TICKET_PRIORITIES,
   VALID_TICKET_STATUSES,
   VALID_TICKET_CHANNELS,
+  VALID_TICKET_ENVIRONMENTS,
+  VALID_TICKET_SEVERITIES,
+  sanitizeTicketAttachments,
+  computeDefaultSlaDeadlines,
   updateTicket,
 } from "@/lib/support/supportService";
 
@@ -126,13 +130,30 @@ async function main() {
     assert.equal(canPostTicketMessage(superAdmin, tenantBTicket), true);
   });
 
-  await check("updateTicket validates status and priority enums", async () => {
+  await check("Phase 2 enums, attachment sanitization, and SLA deadlines work", () => {
     assert.deepEqual([...VALID_TICKET_STATUSES], [
       "NEW",
       "OPEN",
+      "ASSIGNED",
+      "IN_PROGRESS",
       "PENDING_CUSTOMER",
+      "AWAITING_THIRD_PARTY",
+      "ESCALATED",
       "RESOLVED",
       "CLOSED",
+      "REOPENED",
+    ]);
+    assert.deepEqual([...VALID_TICKET_ENVIRONMENTS], [
+      "SALESMANPRO_PLATFORM",
+      "GHUBA_MARKETPLACE",
+      "SCHOOL_INSTITUTION",
+      "INTERNAL_OPS",
+    ]);
+    assert.deepEqual([...VALID_TICKET_SEVERITIES], [
+      "S1_OUTAGE",
+      "S2_MAJOR",
+      "S3_MINOR",
+      "S4_COSMETIC",
     ]);
     assert.deepEqual([...VALID_TICKET_PRIORITIES], [
       "LOW",
@@ -147,6 +168,48 @@ async function main() {
       "WHATSAPP",
     ]);
 
+    const cleaned = sanitizeTicketAttachments([
+      "https://cdn.salesmanpro.store/img.png",
+      "/uploads/log.txt",
+      "javascript:alert(1)",
+      "data:text/html,<script>",
+      "",
+      123,
+    ]);
+    assert.deepEqual(cleaned, [
+      "https://cdn.salesmanpro.store/img.png",
+      "/uploads/log.txt",
+    ]);
+
+    const base = new Date("2026-11-16T10:00:00Z");
+    const urgentSla = computeDefaultSlaDeadlines("URGENT", base);
+    assert.equal(urgentSla.firstResponseDueAt.getTime() - base.getTime(), 3600_000);
+    assert.equal(urgentSla.resolutionDueAt.getTime() - base.getTime(), 4 * 3600_000);
+  });
+
+  await check("Phase 2 WhatsApp, Ghuba, and NotificationService wiring verified", () => {
+    const root = path.resolve(__dirname, "..");
+    const supportSvc = fs.readFileSync(
+      path.join(root, "lib/support/supportService.ts"),
+      "utf8"
+    );
+    const waSupport = fs.readFileSync(
+      path.join(root, "lib/whatsapp/actions/support/escalateToHuman.ts"),
+      "utf8"
+    );
+    const ghubaSupport = fs.readFileSync(
+      path.join(root, "components/communicationSupport/index.tsx"),
+      "utf8"
+    );
+
+    assert.ok(supportSvc.includes("NotificationService.publishEvent"), "supportService must dispatch via NotificationService");
+    assert.ok(supportSvc.includes("TICKET_CREATED"), "supportService must publish TICKET_CREATED");
+    assert.ok(supportSvc.includes("TICKET_AGENT_REPLIED"), "supportService must publish TICKET_AGENT_REPLIED");
+    assert.ok(waSupport.includes("createTicket("), "WhatsApp createSupportRequest must create SupportTicket");
+    assert.ok(ghubaSupport.includes("/api/support/tickets"), "Ghuba CommunicationSupport must post to /api/support/tickets");
+  });
+
+  await check("updateTicket validates status and priority enums", async () => {
     await assert.rejects(
       () => updateTicket("65f000000000000000000001", { status: "INVALID" as any }),
       /Invalid ticket status/

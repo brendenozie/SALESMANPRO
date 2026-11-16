@@ -3,7 +3,9 @@ import {
   createTicket,
   getTickets,
   VALID_TICKET_CHANNELS,
+  VALID_TICKET_ENVIRONMENTS,
   VALID_TICKET_PRIORITIES,
+  VALID_TICKET_SEVERITIES,
 } from "@/lib/support/supportService";
 import { resolveSupportActor } from "@/lib/support/supportAuth";
 import { getAuthSession } from "@/lib/auth";
@@ -28,6 +30,10 @@ export async function GET(req: NextRequest) {
     const searchParams = req.nextUrl.searchParams;
     const status = searchParams.get("status") || undefined;
     const priority = searchParams.get("priority") || undefined;
+    const environment = searchParams.get("environment") || undefined;
+    const assignedToId = actor.isSuperAdmin
+      ? searchParams.get("assignedToId") || undefined
+      : undefined;
     const search = searchParams.get("search") || undefined;
     const page = parseInt(searchParams.get("page") || "1", 10);
     const limit = parseInt(searchParams.get("limit") || "25", 10);
@@ -54,6 +60,8 @@ export async function GET(req: NextRequest) {
     const result = await getTickets({
       status,
       priority,
+      environment,
+      assignedToId,
       search,
       storeId,
       companyId,
@@ -125,6 +133,12 @@ export async function POST(req: NextRequest) {
     const priority = VALID_TICKET_PRIORITIES.includes(body.priority)
       ? body.priority
       : "MEDIUM";
+    const severity = VALID_TICKET_SEVERITIES.includes(body.severity)
+      ? body.severity
+      : "S3_MINOR";
+    const environment = VALID_TICKET_ENVIRONMENTS.includes(body.environment)
+      ? body.environment
+      : "SALESMANPRO_PLATFORM";
     const channel = VALID_TICKET_CHANNELS.includes(body.channel)
       ? body.channel
       : "PORTAL";
@@ -148,7 +162,13 @@ export async function POST(req: NextRequest) {
       customerEmail,
       customerPhone: typeof body.customerPhone === "string" ? body.customerPhone.trim() : undefined,
       priority,
+      severity,
+      environment,
       channel,
+      productModule: typeof body.productModule === "string" ? body.productModule.trim() : undefined,
+      departmentId: typeof body.departmentId === "string" ? body.departmentId : undefined,
+      resourceType: typeof body.resourceType === "string" ? body.resourceType.trim() : undefined,
+      resourceId: typeof body.resourceId === "string" ? body.resourceId.trim() : undefined,
       categoryId: typeof body.categoryId === "string" ? body.categoryId : undefined,
       storeId,
       companyId,

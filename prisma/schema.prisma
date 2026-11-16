@@ -14647,9 +14647,14 @@ model DeviceSyncJob {
 enum SupportTicketStatus {
   NEW
   OPEN
+  ASSIGNED
+  IN_PROGRESS
   PENDING_CUSTOMER
+  AWAITING_THIRD_PARTY
+  ESCALATED
   RESOLVED
   CLOSED
+  REOPENED
 }
 
 enum SupportTicketPriority {
@@ -14659,11 +14664,39 @@ enum SupportTicketPriority {
   URGENT
 }
 
+enum SupportTicketSeverity {
+  S1_OUTAGE
+  S2_MAJOR
+  S3_MINOR
+  S4_COSMETIC
+}
+
+enum SupportEnvironment {
+  SALESMANPRO_PLATFORM
+  GHUBA_MARKETPLACE
+  SCHOOL_INSTITUTION
+  INTERNAL_OPS
+}
+
 enum SupportChannel {
   PORTAL
   LIVE_CHAT
   EMAIL
   WHATSAPP
+}
+
+model SupportDepartment {
+  id          String             @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  slug        String             @unique
+  environment SupportEnvironment @default(SALESMANPRO_PLATFORM)
+  description String?
+  isActive    Boolean            @default(true)
+  tickets     SupportTicket[]
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@index([environment, isActive])
 }
 
 model SupportCategory {
@@ -14707,33 +14740,67 @@ model HelpArticle {
 }
 
 model SupportTicket {
-  id              String                @id @default(auto()) @map("_id") @db.ObjectId
-  ticketNumber    String                @unique
-  companyId       String?               @db.ObjectId
-  storeId         String?               @db.ObjectId
-  customerId      String?               @db.ObjectId
-  customerName    String
-  customerEmail   String
-  customerPhone   String?
-  subject         String
-  status          SupportTicketStatus   @default(NEW)
-  priority        SupportTicketPriority @default(MEDIUM)
-  channel         SupportChannel        @default(PORTAL)
-  assignedToId    String?               @db.ObjectId
-  assignedToName  String?
-  categoryId      String?               @db.ObjectId
-  category        SupportCategory?      @relation(fields: [categoryId], references: [id])
-  firstResponseAt DateTime?
-  resolvedAt      DateTime?
-  messages        TicketMessage[]
-  csatRating      Int?
-  csatFeedback    String?
-  createdAt       DateTime              @default(now())
-  updatedAt       DateTime              @updatedAt
+  id                 String                @id @default(auto()) @map("_id") @db.ObjectId
+  ticketNumber       String                @unique
+  environment        SupportEnvironment    @default(SALESMANPRO_PLATFORM)
+  companyId          String?               @db.ObjectId
+  storeId            String?               @db.ObjectId
+  customerId         String?               @db.ObjectId
+  customerName       String
+  customerEmail      String
+  customerPhone      String?
+  subject            String
+  status             SupportTicketStatus   @default(NEW)
+  priority           SupportTicketPriority @default(MEDIUM)
+  severity           SupportTicketSeverity @default(S3_MINOR)
+  channel            SupportChannel        @default(PORTAL)
+  productModule      String?
+  resourceType       String?
+  resourceId         String?
+  departmentId       String?               @db.ObjectId
+  department         SupportDepartment?    @relation(fields: [departmentId], references: [id])
+  assignedToId       String?               @db.ObjectId
+  assignedToName     String?
+  categoryId         String?               @db.ObjectId
+  category           SupportCategory?      @relation(fields: [categoryId], references: [id])
+  firstResponseAt    DateTime?
+  firstResponseDueAt DateTime?
+  resolutionDueAt    DateTime?
+  slaPausedAt        DateTime?
+  slaPausedMinutes   Int                   @default(0)
+  slaBreachedAt      DateTime?
+  resolvedAt         DateTime?
+  closedAt           DateTime?
+  reopenedAt         DateTime?
+  messages           TicketMessage[]
+  auditLogs          TicketAuditLog[]
+  csatRating         Int?
+  csatFeedback       String?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
 
   @@index([status, priority])
   @@index([customerEmail])
   @@index([companyId, storeId])
+  @@index([assignedToId, status])
+  @@index([customerId, createdAt])
+  @@index([environment, status, createdAt])
+}
+
+model TicketAuditLog {
+  id        String        @id @default(auto()) @map("_id") @db.ObjectId
+  ticketId  String        @db.ObjectId
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actorId   String?       @db.ObjectId
+  actorName String
+  actorRole String
+  action    String        // CREATED | STATUS_CHANGED | PRIORITY_CHANGED | ASSIGNED | REOPENED | ESCALATED | CSAT_SUBMITTED
+  fromValue String?
+  toValue   String?
+  note      String?
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
 }
 
 model TicketMessage {

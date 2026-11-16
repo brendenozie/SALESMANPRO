@@ -35,24 +35,47 @@ const faqs = [
 
 const CommunicationSupport: React.FC<CommunicationSupportProps> = ({ slug = "ghuba" }) => {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [customerName, setCustomerName] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
   const [ticketSubject, setTicketSubject] = useState("");
   const [ticketMessage, setTicketMessage] = useState("");
-  const [ticketSent, setTicketSent] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [createdTicket, setCreatedTicket] = useState<{ id: string; ticketNumber: string } | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const handleTicketSubmit = (e: React.FormEvent) => {
+  const handleTicketSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!ticketSubject || !ticketMessage) return;
+    if (!ticketSubject || !ticketMessage || !customerName || !customerEmail || isSubmitting) return;
 
-    // Simulate ticket submission or open WhatsApp support with prefilled message
-    const supportMessage = encodeURIComponent(
-      `[Support Request]\nSubject: ${ticketSubject}\nMessage: ${ticketMessage}`
-    );
-    window.open(`https://wa.me/254700000000?text=${supportMessage}`, "_blank");
-
-    setTicketSent(true);
-    setTicketSubject("");
-    setTicketMessage("");
-    setTimeout(() => setTicketSent(false), 5000);
+    setIsSubmitting(true);
+    setSubmitError(null);
+    try {
+      const res = await fetch("/api/support/tickets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: ticketSubject,
+          message: ticketMessage,
+          customerName,
+          customerEmail,
+          environment: "GHUBA_MARKETPLACE",
+          channel: "PORTAL",
+          productModule: "ghuba-marketplace",
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.ticket) {
+        setCreatedTicket({ id: data.ticket.id, ticketNumber: data.ticket.ticketNumber });
+        setTicketSubject("");
+        setTicketMessage("");
+      } else {
+        setSubmitError(data.error || "Could not submit support ticket.");
+      }
+    } catch (err: any) {
+      setSubmitError(err?.message || "Network error submitting support ticket.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -116,12 +139,52 @@ const CommunicationSupport: React.FC<CommunicationSupportProps> = ({ slug = "ghu
           <ChatBubbleLeftRightIcon className="w-5 h-5 text-yellow-500" />
           Send a Message to Support
         </h3>
-        {ticketSent ? (
-          <div className="p-4 bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 rounded-xl text-sm font-medium">
-            Thank you! Your message has been routed to our WhatsApp and email support channel.
+        {createdTicket ? (
+          <div className="p-4 bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 rounded-xl text-sm font-medium space-y-2">
+            <p>
+              Ticket <strong className="font-mono">{createdTicket.ticketNumber}</strong> created! Our Ghuba support team has been notified.
+            </p>
+            <div className="flex items-center gap-3">
+              <Link
+                href={`/help-center/tickets/${createdTicket.id}`}
+                className="text-xs font-bold underline"
+              >
+                Track Ticket
+              </Link>
+              <button
+                type="button"
+                onClick={() => setCreatedTicket(null)}
+                className="text-xs font-bold underline"
+              >
+                Submit Another
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleTicketSubmit} className="space-y-3 mt-3">
+            {submitError && (
+              <div className="p-3 bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 rounded-xl text-xs font-bold">
+                {submitError}
+              </div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input
+                type="text"
+                placeholder="Your Name"
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                className="w-full p-3 text-sm border rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white outline-none focus:ring-2 focus:ring-yellow-400"
+                required
+              />
+              <input
+                type="email"
+                placeholder="Your Email"
+                value={customerEmail}
+                onChange={(e) => setCustomerEmail(e.target.value)}
+                className="w-full p-3 text-sm border rounded-xl dark:bg-gray-800 dark:border-gray-600 dark:text-white outline-none focus:ring-2 focus:ring-yellow-400"
+                required
+              />
+            </div>
             <input
               type="text"
               placeholder="What do you need help with? (e.g. Order #1234 delivery)"
@@ -140,9 +203,10 @@ const CommunicationSupport: React.FC<CommunicationSupportProps> = ({ slug = "ghu
             ></textarea>
             <button
               type="submit"
-              className="px-5 py-2.5 bg-yellow-500 hover:bg-yellow-600 text-white rounded-xl text-sm font-bold shadow-md transition-all active:scale-95 flex items-center gap-2"
+              disabled={isSubmitting}
+              className="px-5 py-2.5 bg-yellow-500 hover:bg-yellow-600 text-white rounded-xl text-sm font-bold shadow-md transition-all active:scale-95 flex items-center gap-2 disabled:opacity-50"
             >
-              <span>Submit to Support</span>
+              <span>{isSubmitting ? "Submitting..." : "Submit to Support"}</span>
               <ArrowTopRightOnSquareIcon className="w-4 h-4" />
             </button>
           </form>
@@ -169,9 +233,8 @@ const CommunicationSupport: React.FC<CommunicationSupportProps> = ({ slug = "ghu
                 >
                   <span>{faq.q}</span>
                   <ChevronDownIcon
-                    className={`w-4 h-4 transition-transform duration-200 ${
-                      isOpen ? "transform rotate-180 text-yellow-500" : ""
-                    }`}
+                    className={`w-4 h-4 transition-transform duration-200 ${isOpen ? "transform rotate-180 text-yellow-500" : ""
+                      }`}
                   />
                 </button>
                 <AnimatePresence>

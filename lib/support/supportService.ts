@@ -2,13 +2,19 @@ import * as crypto from "node:crypto";
 import prisma from "@/server/db/prismadb";
 import { superAdminAIService } from "@/lib/ai/superAdminService";
 import { aiService } from "@/lib/ai/aiService";
+import { NotificationService } from "@/lib/notifications/notificationService";
 
 export const VALID_TICKET_STATUSES = [
   "NEW",
   "OPEN",
+  "ASSIGNED",
+  "IN_PROGRESS",
   "PENDING_CUSTOMER",
+  "AWAITING_THIRD_PARTY",
+  "ESCALATED",
   "RESOLVED",
   "CLOSED",
+  "REOPENED",
 ] as const;
 
 export const VALID_TICKET_PRIORITIES = [
@@ -16,6 +22,20 @@ export const VALID_TICKET_PRIORITIES = [
   "MEDIUM",
   "HIGH",
   "URGENT",
+] as const;
+
+export const VALID_TICKET_SEVERITIES = [
+  "S1_OUTAGE",
+  "S2_MAJOR",
+  "S3_MINOR",
+  "S4_COSMETIC",
+] as const;
+
+export const VALID_TICKET_ENVIRONMENTS = [
+  "SALESMANPRO_PLATFORM",
+  "GHUBA_MARKETPLACE",
+  "SCHOOL_INSTITUTION",
+  "INTERNAL_OPS",
 ] as const;
 
 export const VALID_TICKET_CHANNELS = [
@@ -27,6 +47,8 @@ export const VALID_TICKET_CHANNELS = [
 
 export type SupportTicketStatusType = (typeof VALID_TICKET_STATUSES)[number];
 export type SupportTicketPriorityType = (typeof VALID_TICKET_PRIORITIES)[number];
+export type SupportTicketSeverityType = (typeof VALID_TICKET_SEVERITIES)[number];
+export type SupportEnvironmentType = (typeof VALID_TICKET_ENVIRONMENTS)[number];
 export type SupportChannelType = (typeof VALID_TICKET_CHANNELS)[number];
 
 export interface CreateTicketInput {
@@ -35,8 +57,14 @@ export interface CreateTicketInput {
   customerName: string;
   customerEmail: string;
   customerPhone?: string;
-  priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT";
-  channel?: "PORTAL" | "LIVE_CHAT" | "EMAIL" | "WHATSAPP";
+  priority?: SupportTicketPriorityType;
+  severity?: SupportTicketSeverityType;
+  environment?: SupportEnvironmentType;
+  channel?: SupportChannelType;
+  productModule?: string;
+  departmentId?: string;
+  resourceType?: string;
+  resourceId?: string;
   categoryId?: string;
   storeId?: string;
   companyId?: string;
@@ -311,6 +339,34 @@ export async function voteArticle(slug: string, helpful: boolean) {
   });
 }
 
+export function sanitizeTicketAttachments(raw?: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const clean: string[] = [];
+  for (const item of raw.slice(0, 10)) {
+    if (typeof item !== "string") continue;
+    const trimmed = item.trim();
+    if (!trimmed || trimmed.length > 512) continue;
+    if (trimmed.startsWith("https://") || trimmed.startsWith("http://") || trimmed.startsWith("/")) {
+      clean.push(trimmed);
+    }
+  }
+  return clean;
+}
+
+export function computeDefaultSlaDeadlines(priority: SupportTicketPriorityType, from = new Date()) {
+  const hoursByPriority: Record<SupportTicketPriorityType, { firstResponse: number; resolution: number }> = {
+    URGENT: { firstResponse: 1, resolution: 4 },
+    HIGH: { firstResponse: 4, resolution: 24 },
+    MEDIUM: { firstResponse: 12, resolution: 48 },
+    LOW: { firstResponse: 24, resolution: 72 },
+  };
+  const cfg = hoursByPriority[priority] || hoursByPriority.MEDIUM;
+  return {
+    firstResponseDueAt: new Date(from.getTime() + cfg.firstResponse * 3600_000),
+    resolutionDueAt: new Date(from.getTime() + cfg.resolution * 3600_000),
+  };
+}
+
 function generateTicketNumber(): string {
   const year = new Date().getFullYear();
   const token = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -321,9 +377,17 @@ export async function createTicket(input: CreateTicketInput) {
   const priority = VALID_TICKET_PRIORITIES.includes(input.priority as any)
     ? input.priority!
     : "MEDIUM";
+  const severity = VALID_TICKET_SEVERITIES.includes(input.severity as any)
+    ? input.severity!
+    : "S3_MINOR";
+  const environment = VALID_TICKET_ENVIRONMENTS.includes(input.environment as any)
+    ? input.environment!
+    : "SALESMANPRO_PLATFORM";
   const channel = VALID_TICKET_CHANNELS.includes(input.channel as any)
     ? input.channel!
     : "PORTAL";
+  const attachments = sanitizeTicketAttachments(input.attachments);
+  const sla = computeDefaultSlaDeadlines(priority);
 
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -332,16 +396,24 @@ export async function createTicket(input: CreateTicketInput) {
       const ticket = await prisma.supportTicket.create({
         data: {
           ticketNumber,
+          environment,
           subject: input.subject.trim(),
           customerName: input.customerName.trim(),
           customerEmail: input.customerEmail.toLowerCase().trim(),
           customerPhone: input.customerPhone?.trim(),
           priority,
+          severity,
           channel,
+          productModule: input.productModule?.trim() || undefined,
+          departmentId: input.departmentId || undefined,
+          resourceType: input.resourceType?.trim() || undefined,
+          resourceId: input.resourceId?.trim() || undefined,
           categoryId: input.categoryId,
           storeId: input.storeId,
           companyId: input.companyId,
           customerId: input.customerId,
+          firstResponseDueAt: sla.firstResponseDueAt,
+          resolutionDueAt: sla.resolutionDueAt,
           status: "NEW",
           messages: {
             create: {
@@ -351,20 +423,66 @@ export async function createTicket(input: CreateTicketInput) {
               senderRole: "CUSTOMER",
               isInternal: false,
               message: input.message.trim(),
-              attachments: input.attachments || [],
+              attachments,
+            },
+          },
+          auditLogs: {
+            create: {
+              actorId: input.customerId,
+              actorName: input.customerName.trim(),
+              actorRole: "CUSTOMER",
+              action: "CREATED",
+              toValue: "NEW",
+              note: `Created via ${channel} (${environment})`,
             },
           },
         },
         include: {
           messages: true,
           category: true,
+          department: true,
         },
       });
+
+      // Notify support operators via unified NotificationService (non-blocking)
+      NotificationService.publishEvent({
+        eventType: "TICKET_CREATED",
+        severity: priority === "URGENT" ? "CRITICAL" : priority === "HIGH" ? "WARNING" : "INFO",
+        scope: environment === "GHUBA_MARKETPLACE" ? "GHUBA" : "PLATFORM",
+        companyId: ticket.companyId,
+        storeId: ticket.storeId,
+        title: `New Support Ticket ${ticket.ticketNumber}`,
+        message: `[${priority}] ${ticket.subject} — submitted by ${ticket.customerName}`,
+        actionUrl: `/super-admin/support`,
+        resourceType: "ticket",
+        resourceId: ticket.id,
+        recipientPolicy: { type: "SUPER_ADMINS" },
+        channels: ["IN_APP", "EMAIL", "PUSH_ANDROID", "PUSH_DESKTOP"],
+        idempotencyKey: `ticket:${ticket.id}:created`,
+      }).catch(() => {});
+
+      // Notify authenticated submitter of confirmation
+      if (ticket.customerId) {
+        NotificationService.publishEvent({
+          eventType: "TICKET_CREATED",
+          severity: "INFO",
+          scope: environment === "GHUBA_MARKETPLACE" ? "GHUBA" : "PLATFORM",
+          companyId: ticket.companyId,
+          storeId: ticket.storeId,
+          title: `Ticket Received: ${ticket.ticketNumber}`,
+          message: `We received your request "${ticket.subject}". Our support team will respond shortly.`,
+          actionUrl: `/help-center/tickets/${ticket.id}`,
+          resourceType: "ticket",
+          resourceId: ticket.id,
+          recipientPolicy: { type: "SPECIFIC_USERS", userIds: [ticket.customerId] },
+          channels: ["IN_APP", "EMAIL", "PUSH_ANDROID", "PUSH_DESKTOP"],
+          idempotencyKey: `ticket:${ticket.id}:customer_ack`,
+        }).catch(() => {});
+      }
 
       return ticket;
     } catch (err: any) {
       lastError = err;
-      // Retry only on unique constraint collision on ticketNumber
       if (err?.code === "P2002") continue;
       throw err;
     }
@@ -376,6 +494,8 @@ export async function createTicket(input: CreateTicketInput) {
 export async function getTickets(params: {
   status?: string;
   priority?: string;
+  environment?: string;
+  assignedToId?: string;
   search?: string;
   storeId?: string;
   companyId?: string;
@@ -396,6 +516,12 @@ export async function getTickets(params: {
   }
   if (params.priority && params.priority !== "ALL") {
     where.priority = params.priority;
+  }
+  if (params.environment && params.environment !== "ALL") {
+    where.environment = params.environment;
+  }
+  if (params.assignedToId) {
+    where.assignedToId = params.assignedToId === "UNASSIGNED" ? null : params.assignedToId;
   }
   if (params.companyId) {
     where.companyId = params.companyId;
@@ -507,10 +633,19 @@ export async function getTicketById(
       : { ticketNumber: ticketIdOrNumber },
     include: {
       category: true,
+      department: true,
       messages: {
         where: includeInternal ? undefined : { isInternal: false },
         orderBy: { createdAt: "asc" },
       },
+      ...(includeInternal
+        ? {
+            auditLogs: {
+              orderBy: { createdAt: "desc" },
+              take: 50,
+            },
+          }
+        : {}),
     },
   });
 }
@@ -527,6 +662,7 @@ export async function addTicketMessage(
 
   const senderRole = input.senderRole || "CUSTOMER";
   const isInternal = Boolean(input.isInternal);
+  const attachments = sanitizeTicketAttachments(input.attachments);
 
   const message = await prisma.ticketMessage.create({
     data: {
@@ -537,29 +673,82 @@ export async function addTicketMessage(
       senderRole,
       isInternal,
       message: input.message,
-      attachments: input.attachments || [],
+      attachments,
     },
   });
 
-  // Automatically update ticket status and firstResponseAt if applicable
-  const updates: any = { updatedAt: new Date() };
+  const now = new Date();
+  const updates: any = { updatedAt: now };
 
   if (senderRole === "AGENT" && !isInternal) {
     if (!ticket.firstResponseAt) {
-      updates.firstResponseAt = new Date();
+      updates.firstResponseAt = now;
     }
-    if (ticket.status === "NEW") {
-      updates.status = "OPEN";
+    if (ticket.status === "NEW" || ticket.status === "ASSIGNED") {
+      updates.status = "IN_PROGRESS";
     }
-  } else if (senderRole === "CUSTOMER" && ticket.status === "RESOLVED") {
-    // Reopen ticket if customer replies
-    updates.status = "OPEN";
+  } else if (senderRole === "CUSTOMER") {
+    if (ticket.status === "RESOLVED" || ticket.status === "CLOSED") {
+      updates.status = "REOPENED";
+      updates.reopenedAt = now;
+    } else if (
+      ticket.status === "PENDING_CUSTOMER" ||
+      ticket.status === "AWAITING_THIRD_PARTY"
+    ) {
+      updates.status = "IN_PROGRESS";
+      if (ticket.slaPausedAt) {
+        const pausedMins = Math.max(
+          0,
+          Math.round((now.getTime() - new Date(ticket.slaPausedAt).getTime()) / 60_000)
+        );
+        updates.slaPausedMinutes = (ticket.slaPausedMinutes || 0) + pausedMins;
+        updates.slaPausedAt = null;
+      }
+    }
   }
 
   await prisma.supportTicket.update({
     where: { id: ticketId },
     data: updates,
   });
+
+  // Never notify customers for internal staff notes
+  if (!isInternal) {
+    if (senderRole === "AGENT" && ticket.customerId) {
+      NotificationService.publishEvent({
+        eventType: "TICKET_AGENT_REPLIED",
+        severity: "INFO",
+        companyId: ticket.companyId,
+        storeId: ticket.storeId,
+        title: `New Reply on ${ticket.ticketNumber}`,
+        message: `${input.senderName} replied to "${ticket.subject}".`,
+        actionUrl: `/help-center/tickets/${ticket.id}`,
+        resourceType: "ticket",
+        resourceId: ticket.id,
+        recipientPolicy: { type: "SPECIFIC_USERS", userIds: [ticket.customerId] },
+        channels: ["IN_APP", "EMAIL", "PUSH_ANDROID", "PUSH_DESKTOP"],
+        idempotencyKey: `ticket:${ticket.id}:msg:${message.id}`,
+      }).catch(() => {});
+    } else if (senderRole === "CUSTOMER") {
+      const policy = ticket.assignedToId
+        ? { type: "SPECIFIC_USERS" as const, userIds: [ticket.assignedToId] }
+        : { type: "SUPER_ADMINS" as const };
+      NotificationService.publishEvent({
+        eventType: updates.status === "REOPENED" ? "TICKET_REOPENED" : "TICKET_CUSTOMER_REPLIED",
+        severity: updates.status === "REOPENED" ? "WARNING" : "INFO",
+        companyId: ticket.companyId,
+        storeId: ticket.storeId,
+        title: `${updates.status === "REOPENED" ? "Ticket Reopened" : "Customer Replied"}: ${ticket.ticketNumber}`,
+        message: `${input.senderName} sent a message on "${ticket.subject}".`,
+        actionUrl: `/super-admin/support`,
+        resourceType: "ticket",
+        resourceId: ticket.id,
+        recipientPolicy: policy,
+        channels: ["IN_APP", "EMAIL", "PUSH_ANDROID", "PUSH_DESKTOP"],
+        idempotencyKey: `ticket:${ticket.id}:msg:${message.id}`,
+      }).catch(() => {});
+    }
+  }
 
   return message;
 }
@@ -569,38 +758,184 @@ export async function updateTicket(
   updates: {
     status?: SupportTicketStatusType;
     priority?: SupportTicketPriorityType;
+    severity?: SupportTicketSeverityType;
     assignedToId?: string | null;
     assignedToName?: string | null;
+    departmentId?: string | null;
+    actorId?: string;
+    actorName?: string;
+    actorRole?: string;
   }
 ) {
-  const data: any = { updatedAt: new Date() };
+  if (updates.status !== undefined && !VALID_TICKET_STATUSES.includes(updates.status)) {
+    throw new Error(`Invalid ticket status: ${updates.status}`);
+  }
+  if (updates.priority !== undefined && !VALID_TICKET_PRIORITIES.includes(updates.priority)) {
+    throw new Error(`Invalid ticket priority: ${updates.priority}`);
+  }
+  if (updates.severity !== undefined && !VALID_TICKET_SEVERITIES.includes(updates.severity)) {
+    throw new Error(`Invalid ticket severity: ${updates.severity}`);
+  }
 
-  if (updates.status !== undefined) {
+  const existing = await prisma.supportTicket.findUnique({
+    where: { id: ticketId },
+  });
+  if (!existing) throw new Error("Ticket not found");
+
+  const now = new Date();
+  const data: any = { updatedAt: now };
+  const auditEntries: Array<{
+    action: string;
+    fromValue?: string | null;
+    toValue?: string | null;
+  }> = [];
+
+  if (updates.status !== undefined && updates.status !== existing.status) {
     if (!VALID_TICKET_STATUSES.includes(updates.status)) {
       throw new Error(`Invalid ticket status: ${updates.status}`);
     }
     data.status = updates.status;
-    if (updates.status === "RESOLVED") {
-      data.resolvedAt = new Date();
+    auditEntries.push({
+      action:
+        updates.status === "ESCALATED"
+          ? "ESCALATED"
+          : updates.status === "REOPENED"
+          ? "REOPENED"
+          : "STATUS_CHANGED",
+      fromValue: existing.status,
+      toValue: updates.status,
+    });
+
+    if (updates.status === "RESOLVED") data.resolvedAt = now;
+    if (updates.status === "CLOSED") data.closedAt = now;
+    if (updates.status === "REOPENED") data.reopenedAt = now;
+
+    // SLA Pause / Resume
+    const pausing =
+      updates.status === "PENDING_CUSTOMER" ||
+      updates.status === "AWAITING_THIRD_PARTY";
+    if (pausing && !existing.slaPausedAt) {
+      data.slaPausedAt = now;
+    } else if (!pausing && existing.slaPausedAt) {
+      const pausedMins = Math.max(
+        0,
+        Math.round((now.getTime() - new Date(existing.slaPausedAt).getTime()) / 60_000)
+      );
+      data.slaPausedMinutes = (existing.slaPausedMinutes || 0) + pausedMins;
+      data.slaPausedAt = null;
     }
   }
 
-  if (updates.priority !== undefined) {
+  if (updates.priority !== undefined && updates.priority !== existing.priority) {
     if (!VALID_TICKET_PRIORITIES.includes(updates.priority)) {
       throw new Error(`Invalid ticket priority: ${updates.priority}`);
     }
     data.priority = updates.priority;
+    auditEntries.push({
+      action: "PRIORITY_CHANGED",
+      fromValue: existing.priority,
+      toValue: updates.priority,
+    });
   }
 
-  if (updates.assignedToId !== undefined) {
+  if (updates.severity !== undefined && updates.severity !== existing.severity) {
+    if (!VALID_TICKET_SEVERITIES.includes(updates.severity)) {
+      throw new Error(`Invalid ticket severity: ${updates.severity}`);
+    }
+    data.severity = updates.severity;
+  }
+
+  if (updates.assignedToId !== undefined && updates.assignedToId !== existing.assignedToId) {
     data.assignedToId = updates.assignedToId;
     data.assignedToName = updates.assignedToName ?? null;
+    if (!updates.status && existing.status === "NEW" && updates.assignedToId) {
+      data.status = "ASSIGNED";
+    }
+    auditEntries.push({
+      action: "ASSIGNED",
+      fromValue: existing.assignedToName || existing.assignedToId || null,
+      toValue: updates.assignedToName || updates.assignedToId || null,
+    });
   }
 
-  return await prisma.supportTicket.update({
+  if (updates.departmentId !== undefined) {
+    data.departmentId = updates.departmentId;
+  }
+
+  const updated = await prisma.supportTicket.update({
     where: { id: ticketId },
-    data,
+    data: {
+      ...data,
+      ...(auditEntries.length > 0
+        ? {
+            auditLogs: {
+              createMany: {
+                data: auditEntries.map((a) => ({
+                  actorId: updates.actorId,
+                  actorName: updates.actorName || "Support Staff",
+                  actorRole: updates.actorRole || "SUPER_ADMIN",
+                  action: a.action,
+                  fromValue: a.fromValue ?? undefined,
+                  toValue: a.toValue ?? undefined,
+                })),
+              },
+            },
+          }
+        : {}),
+    },
   });
+
+  // Dispatch lifecycle notifications
+  if (updates.assignedToId && updates.assignedToId !== existing.assignedToId) {
+    NotificationService.publishEvent({
+      eventType: "TICKET_ASSIGNED",
+      severity: "INFO",
+      companyId: existing.companyId,
+      storeId: existing.storeId,
+      title: `Ticket Assigned: ${existing.ticketNumber}`,
+      message: `You were assigned "${existing.subject}".`,
+      actionUrl: `/super-admin/support`,
+      resourceType: "ticket",
+      resourceId: existing.id,
+      recipientPolicy: { type: "SPECIFIC_USERS", userIds: [updates.assignedToId] },
+      channels: ["IN_APP", "EMAIL", "PUSH_ANDROID", "PUSH_DESKTOP"],
+      idempotencyKey: `ticket:${existing.id}:assigned:${updates.assignedToId}:${now.getTime()}`,
+    }).catch(() => {});
+  }
+
+  if (updates.status === "RESOLVED" && existing.customerId) {
+    NotificationService.publishEvent({
+      eventType: "TICKET_RESOLVED",
+      severity: "INFO",
+      companyId: existing.companyId,
+      storeId: existing.storeId,
+      title: `Ticket Resolved: ${existing.ticketNumber}`,
+      message: `Your ticket "${existing.subject}" has been marked as resolved.`,
+      actionUrl: `/help-center/tickets/${existing.id}`,
+      resourceType: "ticket",
+      resourceId: existing.id,
+      recipientPolicy: { type: "SPECIFIC_USERS", userIds: [existing.customerId] },
+      channels: ["IN_APP", "EMAIL", "PUSH_ANDROID", "PUSH_DESKTOP"],
+      idempotencyKey: `ticket:${existing.id}:resolved:${now.toISOString().slice(0, 16)}`,
+    }).catch(() => {});
+  } else if (updates.status === "ESCALATED") {
+    NotificationService.publishEvent({
+      eventType: "TICKET_ESCALATED",
+      severity: "CRITICAL",
+      companyId: existing.companyId,
+      storeId: existing.storeId,
+      title: `Ticket Escalated: ${existing.ticketNumber}`,
+      message: `Ticket "${existing.subject}" was escalated and requires supervisor attention.`,
+      actionUrl: `/super-admin/support`,
+      resourceType: "ticket",
+      resourceId: existing.id,
+      recipientPolicy: { type: "SUPER_ADMINS" },
+      channels: ["IN_APP", "EMAIL", "PUSH_ANDROID", "PUSH_DESKTOP"],
+      idempotencyKey: `ticket:${existing.id}:escalated:${now.toISOString().slice(0, 16)}`,
+    }).catch(() => {});
+  }
+
+  return updated;
 }
 
 export async function updateTicketStatus(

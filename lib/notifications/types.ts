@@ -71,7 +71,17 @@ export type NotificationEventType =
   | "BLOG_COMMENT_CREATED"
   | "BLOG_COMMENT_REPLY"
   | "BLOG_PUBLISHED"
-  | "BLOG_REVIEW_REQUESTED";
+  | "BLOG_REVIEW_REQUESTED"
+  // Support & Ticketing
+  | "TICKET_CREATED"
+  | "TICKET_ASSIGNED"
+  | "TICKET_AGENT_REPLIED"
+  | "TICKET_CUSTOMER_REPLIED"
+  | "TICKET_STATUS_CHANGED"
+  | "TICKET_ESCALATED"
+  | "TICKET_RESOLVED"
+  | "TICKET_REOPENED"
+  | "TICKET_SLA_WARNING";
 
 export type NotificationSeverity = "INFO" | "WARNING" | "CRITICAL";
 
@@ -107,7 +117,7 @@ export interface NotificationEventContract {
   title: string;
   message: string;
   actionUrl?: string;
-  resourceType?: "order" | "mascot_task" | "inventory" | "alert" | "user" | "payment" | "staff" | "delivery" | "chat" | "message" | "customer" | "blog" | "comment";
+  resourceType?: "order" | "mascot_task" | "inventory" | "alert" | "user" | "payment" | "staff" | "delivery" | "chat" | "message" | "customer" | "blog" | "comment" | "ticket";
   resourceId?: string;
   actorId?: string;
   actorRole?: string;

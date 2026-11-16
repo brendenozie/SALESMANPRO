@@ -119,6 +119,8 @@ export async function PATCH(
     const hasUpdates =
       body.status !== undefined ||
       body.priority !== undefined ||
+      body.severity !== undefined ||
+      body.departmentId !== undefined ||
       body.assignedToId !== undefined;
 
     if (!hasUpdates) {
@@ -145,6 +147,8 @@ export async function PATCH(
     const updated = await updateTicket(ticket.id, {
       status: body.status,
       priority: body.priority,
+      severity: body.severity,
+      departmentId: body.departmentId,
       assignedToId:
         body.assignedToId !== undefined
           ? body.assignedToId
@@ -157,6 +161,9 @@ export async function PATCH(
           : body.status
             ? ticket.assignedToName || actor.name || "Support Staff"
             : undefined,
+      actorId: actor.userId,
+      actorName: actor.name || "Support Staff",
+      actorRole: actor.role,
     });
 
     return NextResponse.json({ success: true, ticket: updated });

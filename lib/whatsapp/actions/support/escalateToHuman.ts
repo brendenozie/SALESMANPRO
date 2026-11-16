@@ -6,6 +6,7 @@
 
 import { whatsappRepository } from "../../repository";
 import prisma from "@/server/db/prismadb";
+import { createTicket } from "@/lib/support/supportService";
 import type {
   WhatsAppActionContext,
   WhatsAppActionResult,
@@ -65,21 +66,25 @@ export async function createSupportRequest(
   args: { subject: string; description: string; priority?: "LOW" | "MEDIUM" | "HIGH" | "URGENT" },
   context: WhatsAppActionContext,
 ): Promise<WhatsAppActionResult> {
-  // Create an inquiry or notification for store support
-  await prisma.inquiry.create({
-    data: {
-      clientName: context.customerName ?? context.phoneNumber,
-      clientPhone: context.phoneNumber,
-      clientEmail: context.customerEmail ?? `wa-${context.waId}@support.local`,
-      message: `[${args.priority ?? "MEDIUM"}] ${args.subject}: ${args.description}`,
-      companyId: context.companyId,
-    },
-  }).catch(() => undefined);
+  const ticket = await createTicket({
+    subject: args.subject,
+    message: args.description,
+    customerName: context.customerName ?? context.phoneNumber,
+    customerEmail: context.customerEmail ?? `wa-${context.waId}@support.local`,
+    customerPhone: context.phoneNumber,
+    priority: args.priority ?? "MEDIUM",
+    channel: "WHATSAPP",
+    environment: "SALESMANPRO_PLATFORM",
+    companyId: context.companyId,
+    productModule: "whatsapp-support",
+  }).catch(() => null);
 
   return {
     success: true,
     action: "create_support_request",
-    message: `Your support request ("${args.subject}") has been logged with reference to your phone number. Our team will review it and reply soon.`,
-    data: { created: true },
+    message: ticket
+      ? `Your support ticket **${ticket.ticketNumber}** ("${args.subject}") has been created. Our team will review it and reply soon.`
+      : `Your support request ("${args.subject}") has been logged with reference to your phone number. Our team will review it and reply soon.`,
+    data: { created: true, ticketId: ticket?.id, ticketNumber: ticket?.ticketNumber },
   };
 }
