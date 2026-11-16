@@ -3287,16 +3287,6 @@ export const getCategoryMenus = (
             minTier: "Ghuba Starter",
           },
           {
-            label: "Parent Portal (Live View)",
-            href: `/admin/${adminSlug}/parent-portal`,
-            minTier: "Ghuba Starter",
-          },
-          {
-            label: "Student Portal (Live View)",
-            href: `/admin/${adminSlug}/student-portal`,
-            minTier: "Ghuba Starter",
-          },
-          {
             label: "Courses",
             href: `/admin/${adminSlug}/courses`,
             minTier: "Ghuba Starter",
