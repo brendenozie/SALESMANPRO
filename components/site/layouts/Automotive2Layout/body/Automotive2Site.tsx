@@ -38,20 +38,20 @@ const tours = [
   {
     id: 'tour1',
     thumbnail: '/assets/tour1-thumb.jpg',
-    videoId: 'XxVg_s8xAms', // e.g. YouTube ID or internal asset
-    title: 'Modern Loft in Downtown',
+    videoId: 'XxVg_s8xAms',
+    title: 'Executive SUV 360° Walkaround',
   },
   {
     id: 'tour2',
     thumbnail: '/assets/tour2-thumb.jpg',
     videoId: 'L61p2uyiMSo',
-    title: 'Beachfront Villa Tour',
+    title: 'Luxury Sedan Interior & Cockpit',
   },
   {
     id: 'tour3',
     thumbnail: '/assets/tour3-thumb.jpg',
     videoId: '3fumBcKC6RE',
-    title: 'Suburban Family Home',
+    title: '4x4 Off-Road & Performance Test',
   },
 ];
 
@@ -72,7 +72,7 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
 
   // Use pageData for all content
   const siteData = pageData || storeFormData;
-  
+
   // marketplaceListings from siteData → map to VehicleCardProps
   const listings = siteData?.marketplaceListings || [];
 
@@ -86,7 +86,7 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
       setTestimonials(testimonialsData.data);
     }
   }, [testimonialsData]);
-  
+
   const [filters, setFilters] = useState<SearchFilters>({
     location: "",
     vehicleType: "",
@@ -108,11 +108,11 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
     if (filters.minPrice) queryParams.append("minPrice", filters.minPrice);
     if (filters.maxPrice) queryParams.append("maxPrice", filters.maxPrice);
     queryParams.append("isBuy", String(filters.isBuy));
-    // Navigate to search results page with query params
-    window.location.href = `/search?${queryParams.toString()}`;
+    // Navigate to automotive listings page with query params
+    window.location.href = `/automotive/listings?${queryParams.toString()}`;
   }, [filters]);
 
-  
+
   const heroNode = (
     <HeroSection
       store={storeFormData}
@@ -125,26 +125,26 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
           parentId: loc.parentId || null,
           ...loc,
         }))
-        : []} 
-      onSearch={() => {}}
+        : []}
+      onSearch={() => { }}
     />
   );
 
-  const featuredNode = <AutomotiveFeaturedListingsWrapper companyId={pageData.id}/>;
+  const featuredNode = <AutomotiveFeaturedListingsWrapper companyId={pageData.id} />;
   const howItWorksNode = <HowItWorks />;
-  const categoriesNode = <BrowseByCategory store={storeFormData}/>;
+  const categoriesNode = <BrowseByCategory store={storeFormData} />;
   const locationsNode = (
     <TrendingLocations
       locations={
         storeFormData?.CompanyLocation
           ? storeFormData?.CompanyLocation.map((loc: any) => ({
-              name: loc.name,
-              slug: loc.slug || loc.name?.toLowerCase().replace(/\s+/g, "-"),
-              metaKeywords: loc.metaKeywords || "",
-              status: loc.status || "active",
-              parentId: loc.parentId || null,
-              ...loc,
-            }))
+            name: loc.name,
+            slug: loc.slug || loc.name?.toLowerCase().replace(/\s+/g, "-"),
+            metaKeywords: loc.metaKeywords || "",
+            status: loc.status || "active",
+            parentId: loc.parentId || null,
+            ...loc,
+          }))
           : []
       }
       slug={"slug"}
@@ -201,7 +201,7 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
       </div>
       <div id="section-trending-locations" data-editor-section="trending-locations" data-editor-component="TrendingLocations">
         {locationsNode}
-      </div>      
+      </div>
       <div id="section-popular-vehicles" data-editor-section="popular-vehicles" data-editor-component="PopularVehiclesWrapper">
         {popularVehiclesNode}
       </div>

@@ -19,7 +19,7 @@ interface FilterBarSectionProps {
   trendingLocations?: TrendingLocation[];
   filters: Partial<IFilters>; // Use the explicit interface
   // setFilters: (filters: Partial<IFilters>) => void;
-  
+
   setFilters: (filters: IFilters) => void;
   onSearch: (e: React.FormEvent) => void;
 }
@@ -43,8 +43,11 @@ const FilterInput: React.FC<{
         <select value={value || ""} onChange={(e) => onChange(e.target.value)} className={selectStyle}>
           <option value="">{label}</option>
           {options.map((item) => (
-            <option key={('id' in item ? item.id : item.slug || item.name)} value={('displayName' in item ? item.displayName || "" : "")}>
-              {'displayName' in item ? item.displayName : "item.name"}
+            <option
+              key={('id' in item ? item.id : item.slug || item.name)}
+              value={('displayName' in item ? item.displayName || "" : item.name || "")}
+            >
+              {'displayName' in item ? item.displayName : item.name}
             </option>
           ))}
         </select>
@@ -87,11 +90,11 @@ export default function FilterBarSection({
   };
 
   const handleSetFilters = (key: keyof IFilters, value: string | boolean) => {
-    // setFilters({ ...filters, [key]: value });
+    setFilters({ ...(filters as IFilters), [key]: value });
   };
-  
+
   // Default isBuy to true if undefined
-  const isBuy = filters.isBuy ?? true; 
+  const isBuy = filters.isBuy ?? true;
 
   return (
     <motion.form
@@ -102,10 +105,10 @@ export default function FilterBarSection({
       className="sticky top-0 z-40 bg-white shadow-lg px-4 py-3 rounded-b-2xl md:rounded-none"
     >
       <div className="max-w-7xl mx-auto flex flex-col gap-3">
-        
+
         {/* --- ROW 1: PRIMARY FILTERS (Mobile Compact) --- */}
         <div className="flex items-stretch justify-between gap-3">
-          
+
           {/* 1. Toggle Buy / Rent */}
           <div className="flex items-center flex-shrink-0 gap-2">
             <button
@@ -136,12 +139,12 @@ export default function FilterBarSection({
 
           {/* 2. Location (Primary Mobile Filter) */}
           <div className="hidden md:block flex-1">
-             <FilterInput
-                label="Location"
-                value={filters.location || ''}
-                onChange={(v) => handleSetFilters('location', v)}
-                options={trendingLocations}
-              />
+            <FilterInput
+              label="Location"
+              value={filters.location || ''}
+              onChange={(v) => handleSetFilters('location', v)}
+              options={trendingLocations}
+            />
           </div>
 
           {/* 3. Mobile/Tablet Collapse Button */}
@@ -153,7 +156,7 @@ export default function FilterBarSection({
             <FunnelIcon className="w-5 h-5" />
             {showMobileFilters ? "Hide" : "More"} Filters
           </button>
-          
+
           {/* 4. Apply Button (Always Visible) */}
           <button
             type="submit"
@@ -165,50 +168,50 @@ export default function FilterBarSection({
 
         {/* --- ROW 2: DESKTOP FULL GRID --- */}
         {/* This row uses a compact 4-column layout for better desktop space utilization */}
-        <div className="hidden md:grid grid-cols-4 gap-3"> 
-           {/* Location is already here for desktop view */}
-            <div className="col-span-1">
-             <FilterInput
-                label="Location"
-                value={filters.location || ''}
-                onChange={(v) => handleSetFilters('location', v)}
-                options={trendingLocations}
-              />
-            </div>
-          
-            <div className="col-span-1">
-              <FilterInput
-                label="Vehicle Type"
-                value={filters.vehicleType || ''}
-                onChange={(v) => handleSetFilters('vehicleType', v)}
-                options={categories}
-              />
-            </div>
+        <div className="hidden md:grid grid-cols-4 gap-3">
+          {/* Location is already here for desktop view */}
+          <div className="col-span-1">
+            <FilterInput
+              label="Location"
+              value={filters.location || ''}
+              onChange={(v) => handleSetFilters('location', v)}
+              options={trendingLocations}
+            />
+          </div>
 
-            <div className="col-span-1 grid grid-cols-2 gap-3">
-              <FilterInput
-                label="Min Price"
-                value={filters.minPrice || ''}
-                onChange={(v) => handleSetFilters('minPrice', v)}
-                type="number"
-              />
-              <FilterInput
-                label="Max Price"
-                value={filters.maxPrice || ''}
-                onChange={(v) => handleSetFilters('maxPrice', v)}
-                type="number"
-              />
-            </div>
+          <div className="col-span-1">
+            <FilterInput
+              label="Vehicle Type"
+              value={filters.vehicleType || ''}
+              onChange={(v) => handleSetFilters('vehicleType', v)}
+              options={categories}
+            />
+          </div>
 
-             <div className="col-span-1 grid grid-cols-2 gap-3">
-                 <FilterInput
-                    label="Year"
-                    value={filters.year || ''}
-                    onChange={(v) => handleSetFilters('year', v)}
-                    type="number"
-                  />
-                  {/* Empty slot or small button if needed */}
-             </div>
+          <div className="col-span-1 grid grid-cols-2 gap-3">
+            <FilterInput
+              label="Min Price"
+              value={filters.minPrice || ''}
+              onChange={(v) => handleSetFilters('minPrice', v)}
+              type="number"
+            />
+            <FilterInput
+              label="Max Price"
+              value={filters.maxPrice || ''}
+              onChange={(v) => handleSetFilters('maxPrice', v)}
+              type="number"
+            />
+          </div>
+
+          <div className="col-span-1 grid grid-cols-2 gap-3">
+            <FilterInput
+              label="Year"
+              value={filters.year || ''}
+              onChange={(v) => handleSetFilters('year', v)}
+              type="number"
+            />
+            {/* Empty slot or small button if needed */}
+          </div>
         </div>
 
         {/* --- Mobile Collapsible Panel --- */}
@@ -235,7 +238,7 @@ export default function FilterBarSection({
                 onChange={(v) => handleSetFilters('maxPrice', v)}
                 type="number"
               />
-              
+
               <FilterInput
                 label="Vehicle Type"
                 value={filters.vehicleType || ''}
@@ -249,13 +252,13 @@ export default function FilterBarSection({
                 onChange={(v) => handleSetFilters('year', v)}
                 type="number"
               />
-              
+
               {/* Separate Apply button for mobile panel for clear action */}
               <button
-                  type="submit"
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition duration-300 ease-in-out shadow-md"
+                type="submit"
+                className="w-full bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg font-semibold text-sm transition duration-300 ease-in-out shadow-md"
               >
-                  Apply Filters
+                Apply Filters
               </button>
 
             </motion.div>

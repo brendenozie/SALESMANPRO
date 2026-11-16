@@ -3,12 +3,13 @@
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
-import { 
-  MapPinIcon, StarIcon, WifiIcon, SunIcon, TruckIcon, ShieldCheckIcon, 
-  CheckCircleIcon, BeakerIcon, Square2StackIcon, ChatBubbleLeftRightIcon, 
+import {
+  MapPinIcon, StarIcon, WifiIcon, SunIcon, TruckIcon, ShieldCheckIcon,
+  CheckCircleIcon, BeakerIcon, Square2StackIcon, ChatBubbleLeftRightIcon,
   PhoneIcon, CalendarDaysIcon, XMarkIcon, ChevronLeftIcon, ChevronRightIcon,
   ShareIcon, HeartIcon, HomeIcon, UserIcon, InformationCircleIcon,
-  FireIcon, BoltIcon, KeyIcon, VideoCameraIcon, CalendarIcon, ClockIcon , EnvelopeIcon, UsersIcon } from "@heroicons/react/24/outline";
+  FireIcon, BoltIcon, KeyIcon, VideoCameraIcon, CalendarIcon, ClockIcon, EnvelopeIcon, UsersIcon
+} from "@heroicons/react/24/outline";
 
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
@@ -17,7 +18,7 @@ import { resolveProductMedia } from '@/lib/product-media-resolver';
 import { useSession } from "next-auth/react";
 
 // Internal Helper for consistent input styling
-const FormField = ({ label, icon: Icon, children }:any) => (
+const FormField = ({ label, icon: Icon, children }: any) => (
   <div className="space-y-1.5">
     {label && (
       <label className="text-[11px] font-bold uppercase tracking-wider text-slate-400 ml-1">
@@ -44,7 +45,7 @@ const getAmenityIcon = (value: string) => {
   if (v.includes("generator")) return FireIcon;
   if (v.includes("lock")) return KeyIcon;
   if (v.includes("cctv")) return VideoCameraIcon;
-  return CheckCircleIcon; 
+  return CheckCircleIcon;
 };
 
 const customLoader = ({ src }: { src: string }) => src;
@@ -129,83 +130,83 @@ export default function AutoDetailsClient({ data }: { data: any }) {
     );
 
     const response = await fetch("/api/admin/showings", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          companyId: data.companyId,
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        companyId: data.companyId,
 
-          propertyId: data.id,
-          propertyName: data.name,
+        propertyId: data.id,
+        propertyName: data.name,
 
-          consumerId: formData.consumerId || "",
-          clientId: formData.consumerId || data.userId || "",
+        consumerId: formData.consumerId || "",
+        clientId: formData.consumerId || data.userId || "",
 
-          clientName: formData.clientName,
+        clientName: formData.clientName,
 
-          agentId: data.agentId,
-          agentName: data.contactName,
+        agentId: data.agentId,
+        agentName: data.contactName,
 
-          dateTime: combinedDate.toISOString(),
+        dateTime: combinedDate.toISOString(),
 
-          notes: `Guest Count: ${formData.guests}
+        notes: `Guest Count: ${formData.guests}
           Phone: ${formData.clientPhone}
           Message: ${formData.message}`,
-              }),
-      });
+      }),
+    });
 
     return response.json();
   };
 
   const handleSchedule = async (e: React.FormEvent) => {
-        e.preventDefault();
+    e.preventDefault();
 
-        setError("");
-        setIsSubmitting(true);
+    setError("");
+    setIsSubmitting(true);
 
-        try {
-          let result;
+    try {
+      let result;
 
-          if (modalType === "showing") {
-            result = await submitShowing();
-          } else {
-            result = await submitInquiry();
-          }
+      if (modalType === "showing") {
+        result = await submitShowing();
+      } else {
+        result = await submitInquiry();
+      }
 
-          if (!result.success) {
-            throw new Error(result.message || "Something went wrong");
-          }
+      if (!result.success) {
+        throw new Error(result.message || "Something went wrong");
+      }
 
-          setIsSuccess(true);
+      setIsSuccess(true);
 
-          setTimeout(() => {
-            setIsSuccess(false);
-            setIsScheduleOpen(false);
+      setTimeout(() => {
+        setIsSuccess(false);
+        setIsScheduleOpen(false);
 
-            setFormData({
-              ...formData,
-              message: "",
-              preferredDate: "",
-              preferredTime: "09:00",
-              guests: 1,
-            });
-          }, 2000);
-        } catch (err: any) {
-          setError(err.message);
-        } finally {
-          setIsSubmitting(false);
-        }
-      };
+        setFormData({
+          ...formData,
+          message: "",
+          preferredDate: "",
+          preferredTime: "09:00",
+          guests: 1,
+        });
+      }, 2000);
+    } catch (err: any) {
+      setError(err.message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   // Universal Media Resolution
   const resolvedMedia = React.useMemo(() => resolveProductMedia(data), [data]);
   const gallery = resolvedMedia.gallery;
-  
+
   // Mapping host from root contact fields
   const host = {
     name: data.contactName || "Authorized Agent",
-    role: "Autotmotive Consultant",
+    role: "Automotive Consultant",
     phone: data.contact,
     email: data.email
   };
@@ -230,11 +231,11 @@ export default function AutoDetailsClient({ data }: { data: any }) {
   return (
     <div className="min-h-screen font-sans pb-20 bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-50 transition-colors duration-300">
 
-      
+
       {/* --- PREMIUM LIGHTBOX --- */}
       <AnimatePresence>
         {isGalleryOpen && (
-          <motion.div 
+          <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -244,12 +245,12 @@ export default function AutoDetailsClient({ data }: { data: any }) {
             <button className="absolute top-8 right-8 text-white/70 hover:text-white z-[110]">
               <XMarkIcon className="w-10 h-10" />
             </button>
-            
+
             <button onClick={prevImage} className="absolute left-4 md:left-8 p-3 text-white bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-md z-[110]">
               <ChevronLeftIcon className="w-8 h-8" />
             </button>
 
-            <motion.div 
+            <motion.div
               key={currentImageIndex}
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
@@ -267,11 +268,11 @@ export default function AutoDetailsClient({ data }: { data: any }) {
                   />
                 </div>
               ) : (
-                <Image 
-                  src={gallery[currentImageIndex]?.url || resolvedMedia.primaryImageUrl} 
-                  alt="Gallery" 
-                  fill 
-                  className="object-contain" 
+                <Image
+                  src={gallery[currentImageIndex]?.url || resolvedMedia.primaryImageUrl}
+                  alt="Gallery"
+                  fill
+                  className="object-contain"
                   loader={customLoader}
                   priority
                 />
@@ -286,7 +287,7 @@ export default function AutoDetailsClient({ data }: { data: any }) {
       </AnimatePresence>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pt-8 md:pt-14 bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-50 min-h-screen transition-colors duration-300 pb-24 md:pb-12">
-      
+
         {/* --- BREADCRUMB / ACTION ROW --- */}
         <div className="flex items-center justify-between mb-4 text-xs md:text-sm font-medium text-slate-500 dark:text-zinc-400">
           <span className="bg-white dark:bg-zinc-900 px-3 py-1 rounded-full border border-slate-100 dark:border-zinc-800 shadow-sm">
@@ -348,7 +349,7 @@ export default function AutoDetailsClient({ data }: { data: any }) {
               <Square2StackIcon className="w-4 h-4" /> {gallery.length} Media
             </button>
           </div>
-          
+
           {gallery.slice(1, 5).map((item, idx: number) => (
             <div key={idx} className="relative group cursor-pointer hidden md:block overflow-hidden" onClick={() => { setCurrentImageIndex(idx + 1); setIsGalleryOpen(true); }}>
               <img src={item.thumbnailUrl || item.posterUrl || item.url} alt={`View ${idx + 1}`} className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
@@ -370,7 +371,7 @@ export default function AutoDetailsClient({ data }: { data: any }) {
         {/* --- CONTENT LAYOUT --- */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 lg:gap-12 items-start">
           <div className="lg:col-span-2 space-y-10 md:space-y-12">
-            
+
             {/* --- VEHICLE QUICK STATS GRID --- */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 md:p-6 bg-white dark:bg-zinc-900 rounded-2xl md:rounded-3xl border border-slate-100 dark:border-zinc-800/80 shadow-sm">
               {[
@@ -464,10 +465,10 @@ export default function AutoDetailsClient({ data }: { data: any }) {
               <div>
                 <p className="text-slate-400 dark:text-zinc-500 text-[10px] font-bold uppercase tracking-wider mb-1">Total Pricing</p>
                 <div className="text-3xl font-extrabold text-slate-900 dark:text-zinc-50 tracking-tight">
-                  {new Intl.NumberFormat('en-KE', { 
-                    style: 'currency', 
+                  {new Intl.NumberFormat('en-KE', {
+                    style: 'currency',
                     currency: 'KES',
-                    maximumFractionDigits: 0 
+                    maximumFractionDigits: 0
                   }).format(data.finalPrice || data.sellingPrice || 0)}
                 </div>
               </div>
@@ -475,18 +476,32 @@ export default function AutoDetailsClient({ data }: { data: any }) {
               <div className="p-3.5 rounded-xl border border-slate-100 dark:border-zinc-800 bg-slate-50 dark:bg-zinc-950 flex justify-between items-center">
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase block tracking-wider">Availability</span>
-                  <p className="text-slate-900 dark:text-zinc-200 font-bold text-sm">{data.status === "ACTIVE" ? "Immediate Inspection" : "Unavailable"}</p>
+                  <p className="text-slate-900 dark:text-zinc-200 font-bold text-sm">
+                    {data.status === "SOLD" || data.isAvailable === false
+                      ? "Sold"
+                      : data.fulfillmentStatus === "RESERVED" || data.status === "RESERVED"
+                        ? "Reserved"
+                        : "Available for Inspection"}
+                  </p>
                 </div>
                 <CalendarDaysIcon className="w-5 h-5 text-indigo-500" />
               </div>
 
               <div className="space-y-2">
                 <button onClick={() => { setModalType("showing"); setIsScheduleOpen(true); }} className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-bold transition-all text-sm shadow-md shadow-indigo-600/10">
-                  Schedule a Tour
+                  Schedule Test Drive
                 </button>
                 <button onClick={() => { setModalType("inquiry"); setIsScheduleOpen(true); }} className="w-full py-3.5 border border-slate-200 dark:border-zinc-800 text-slate-800 dark:text-zinc-200 hover:bg-slate-50 dark:hover:bg-zinc-800/50 rounded-xl font-bold transition-all text-sm">
-                  Place an Offer
+                  Enquire / Request Quote
                 </button>
+                {data.status !== "SOLD" && data.isAvailable !== false && data.fulfillmentStatus !== "RESERVED" && data.status !== "RESERVED" && (
+                  <a
+                    href={`/automotive/checkout?vehicleId=${data.id}`}
+                    className="block w-full text-center py-3.5 bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 text-white rounded-xl font-bold transition-all text-sm"
+                  >
+                    Reserve Vehicle
+                  </a>
+                )}
               </div>
             </div>
           </div>
@@ -513,28 +528,28 @@ export default function AutoDetailsClient({ data }: { data: any }) {
       </main>
 
       {/* --- SCHEDULING MODAL --- */}
-      
+
       <AnimatePresence>
         {isScheduleOpen && (
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6">
             {/* Backdrop */}
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setIsScheduleOpen(false)}
               className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
             />
-            
+
             {/* Modal Card */}
-            <motion.div 
+            <motion.div
               initial={{ scale: 0.95, opacity: 0, y: 30 }}
               animate={{ scale: 1, opacity: 1, y: 0 }}
               exit={{ scale: 0.95, opacity: 0, y: 30 }}
               transition={{ type: "spring", damping: 25, stiffness: 300 }}
               className="relative w-full max-w-xl bg-white rounded-[2.5rem] shadow-[0_20px_50px_rgba(0,0,0,0.2)] overflow-auto max-h-[90vh]"
             >
-              <button 
+              <button
                 onClick={() => setIsScheduleOpen(false)}
                 className="absolute top-6 right-6 z-10 p-2 bg-slate-50 hover:bg-slate-100 rounded-full transition-all active:scale-90"
               >
@@ -543,7 +558,7 @@ export default function AutoDetailsClient({ data }: { data: any }) {
 
               <div className="p-8 md:p-12">
                 {isSuccess ? (
-                  <motion.div 
+                  <motion.div
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
                     className="text-center py-12"
@@ -566,7 +581,7 @@ export default function AutoDetailsClient({ data }: { data: any }) {
                         {data.name} • <span className="text-indigo-600">Available Daily</span>
                       </p>
                     </header>
-                    
+
                     <form onSubmit={handleSchedule} className="space-y-6">
                       {/* Contact Section */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -608,29 +623,29 @@ export default function AutoDetailsClient({ data }: { data: any }) {
 
                       {/* Conditional Scheduling Section */}
                       {modalType === "showing" && (
-                        <motion.div 
+                        <motion.div
                           initial={{ opacity: 0, y: 10 }}
                           animate={{ opacity: 1, y: 0 }}
                           className="p-5 bg-slate-50 rounded-[2rem] space-y-4"
                         >
                           <FormField label="Preferred Date" icon={CalendarIcon}>
-                            <input 
+                            <input
                               name="preferredDate"
                               value={formData.preferredDate}
                               onChange={handleChange}
                               required
-                              type="date" 
+                              type="date"
                               className="w-full pl-12 pr-4 py-4 bg-white border-2 border-transparent focus:border-indigo-600 rounded-xl outline-none transition-all font-bold"
                             />
                           </FormField>
 
                           <div className="grid grid-cols-2 gap-4">
                             <FormField label="Time Slot" icon={ClockIcon}>
-                              <select 
+                              <select
                                 name="preferredTime"
                                 value={formData.preferredTime}
                                 onChange={handleChange}
-                              className="w-full pl-12 pr-4 py-4 bg-white border-2 border-transparent focus:border-indigo-600 rounded-xl outline-none transition-all font-bold appearance-none">
+                                className="w-full pl-12 pr-4 py-4 bg-white border-2 border-transparent focus:border-indigo-600 rounded-xl outline-none transition-all font-bold appearance-none">
                                 <option>Morning</option>
                                 <option>Afternoon</option>
                                 <option>Evening</option>
@@ -638,22 +653,22 @@ export default function AutoDetailsClient({ data }: { data: any }) {
                             </FormField>
 
                             <FormField label="Guests" icon={UsersIcon}>
-                              <input 
+                              <input
                                 name="guests"
                                 value={formData.guests}
                                 onChange={handleChange}
                                 required
-                                type="number" 
+                                type="number"
                                 min="1"
-                                defaultValue={1} 
-                                className="w-full pl-12 pr-4 py-4 bg-white border-2 border-transparent focus:border-indigo-600 rounded-xl outline-none transition-all font-bold" 
+                                defaultValue={1}
+                                className="w-full pl-12 pr-4 py-4 bg-white border-2 border-transparent focus:border-indigo-600 rounded-xl outline-none transition-all font-bold"
                               />
                             </FormField>
                           </div>
                         </motion.div>
                       )}
 
-                      <FormField label={''}  icon={ChatBubbleLeftRightIcon}>
+                      <FormField label={''} icon={ChatBubbleLeftRightIcon}>
                         <textarea
                           value={formData.message}
                           onChange={handleChange}
@@ -664,7 +679,7 @@ export default function AutoDetailsClient({ data }: { data: any }) {
                         />
                       </FormField>
 
-                      <button 
+                      <button
                         disabled={isSubmitting}
                         type="submit"
                         className="group relative w-full py-5 bg-slate-900 text-white rounded-2xl font-black text-lg shadow-xl hover:bg-indigo-600 transition-all active:scale-[0.98] disabled:opacity-70 overflow-hidden"
@@ -683,11 +698,11 @@ export default function AutoDetailsClient({ data }: { data: any }) {
         )}
       </AnimatePresence>
 
-      <WhatsAppInquiry 
+      <WhatsAppInquiry
         productName={data.name}
         productPrice={data.finalPrice || data.sellingPrice || 0}
         productUrl={window.location.href}
-        phoneNumber = "254712345678"
+        phoneNumber="254712345678"
       />
 
     </div>
@@ -704,7 +719,7 @@ function StatItem({ icon, label, value }: { icon: React.ReactNode, label: string
   );
 }
 
-{/* --- HELPER COMPONENT: UnitCard --- */}
+{/* --- HELPER COMPONENT: UnitCard --- */ }
 function UnitCard({ unit, type }: { unit: any; type: string }) {
   // Format price to KES
   const formattedPrice = new Intl.NumberFormat('en-KE', {
@@ -714,7 +729,7 @@ function UnitCard({ unit, type }: { unit: any; type: string }) {
   }).format(Number(unit.price));
 
   return (
-    <motion.div 
+    <motion.div
       whileHover={{ y: -5 }}
       className="p-6 rounded-[2rem] bg-white border border-slate-100 shadow-sm hover:shadow-xl hover:shadow-indigo-50 transition-all group"
     >
@@ -735,7 +750,7 @@ function UnitCard({ unit, type }: { unit: any; type: string }) {
           <span className="text-slate-400 font-medium">Total Area</span>
           <span className="text-slate-900 font-bold">{Number(unit.size).toLocaleString()} sqft</span>
         </div>
-        
+
         <div className="h-px bg-slate-50" />
 
         <div className="flex items-center justify-between">

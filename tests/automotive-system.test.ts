@@ -1,0 +1,111 @@
+import assert from "node:assert";
+import fs from "node:fs";
+import path from "node:path";
+
+const root = process.cwd();
+const read = (rel: string) => fs.readFileSync(path.join(root, rel), "utf8");
+
+function run() {
+  // 1. Tenant isolation & security checks
+  const autoDashApi = read("app/api/admin/dashboard/automotive/[slug]/route.ts");
+  assert(
+    autoDashApi.includes("resolveAuthorizedCompany(user, rawCompanyIdentifier)"),
+    "automotive dashboard API must enforce resolveAuthorizedCompany"
+  );
+
+  const adminVehiclesApi = read("app/api/admin/vehicles/route.ts");
+  assert(
+    adminVehiclesApi.includes("resolveAuthorizedCompany(auth.user, requestedCompanyId)"),
+    "admin vehicles API must enforce resolveAuthorizedCompany"
+  );
+
+  const productsPage = read("app/site/[slug]/automotive/products/page.tsx");
+  assert(
+    productsPage.includes("where: { companyId: baseCompany.id }"),
+    "automotive/products must scope productCategory by companyId"
+  );
+  assert(
+    !productsPage.includes("imageUrl: 'p.images[0]?.url '"),
+    "automotive/products must not contain hardcoded literal imageUrl string"
+  );
+  assert(
+    !productsPage.includes("where.title ="),
+    "automotive/products must not query non-existent where.title field"
+  );
+
+  // 2. Storefront FilterBar & Search routing
+  for (const layout of ["AutomotiveLayout", "Automotive2Layout"]) {
+    const filterBar = read(
+      `components/site/layouts/${layout}/body/components/FilterBarSection/index.tsx`
+    );
+    assert(
+      !filterBar.includes("// setFilters({ ...filters, [key]: value });"),
+      `${layout} FilterBarSection must not have setFilters commented out`
+    );
+    assert(
+      !filterBar.includes('"item.name"'),
+      `${layout} FilterBarSection must not render literal "item.name"`
+    );
+
+    const siteBody = read(
+      layout === "AutomotiveLayout"
+        ? "components/site/layouts/AutomotiveLayout/body/AutomotiveSite.tsx"
+        : "components/site/layouts/Automotive2Layout/body/Automotive2Site.tsx"
+    );
+    assert(
+      siteBody.includes("/automotive/listings?"),
+      `${layout} search must route to /automotive/listings`
+    );
+    assert(
+      !siteBody.includes("Modern Loft in Downtown"),
+      `${layout} must not contain Real Estate tour copy`
+    );
+  }
+
+  // 3. Multi-vertical dashboard service Prisma field alignment
+  const multiVertical = read("lib/multi-vertical-dashboard-service.ts");
+  assert(
+    !multiVertical.includes("imageUrl: true,\n      },\n    }).catch(() => [])"),
+    "getAutomotive2DashboardData must select images instead of non-existent imageUrl"
+  );
+
+  // 4. VehicleManagementClient delete persistence
+  const vehicleMgmt = read("app/admin/[slug]/vehicles/VehicleManagementClient.tsx");
+  assert(
+    vehicleMgmt.includes("/admin/my-market-place/delete/"),
+    "VehicleManagementClient handleDeleteVehicle must call DELETE API"
+  );
+
+  // 5. Automotive menu links Quotations & Service Job Cards
+  const menus = read("constant/CATEGORY_MENUS.ts");
+  assert(
+    menus.includes("/admin/${adminSlug}/quotations"),
+    "CATEGORY_MENUS must expose quotations"
+  );
+  assert(
+    menus.includes("/admin/${adminSlug}/job-cards"),
+    "CATEGORY_MENUS must expose job-cards"
+  );
+
+  // 6. Atomic reservation endpoint & real checkout
+  const reserveApi = read("app/api/site/[slug]/automotive/reserve/route.ts");
+  assert(
+    reserveApi.includes("prisma.marketplaceListings.updateMany") &&
+      reserveApi.includes('fulfillmentStatus: "RESERVED"'),
+    "automotive/reserve must perform atomic conditional lock"
+  );
+
+  const checkoutPage = read("app/site/[slug]/automotive/checkout/page.tsx");
+  assert(
+    !checkoutPage.includes("const total = 100;"),
+    "automotive/checkout must not use hardcoded total = 100"
+  );
+  assert(
+    checkoutPage.includes("/automotive/reserve"),
+    "automotive/checkout must submit to /automotive/reserve"
+  );
+
+  console.log("✅ All automotive system audit & repair checks passed.");
+}
+
+run();

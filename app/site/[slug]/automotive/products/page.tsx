@@ -7,12 +7,13 @@ import Section from '@/components/site/Section/Section';
 import ProductGrid from '@/components/site/productGrid/ProductGrid';
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { resolveProductMedia } from '@/lib/product-media-resolver';
 
 type Category = { id: string; name: string };
 type Product = { id: string; name: string; price: number; imageUrl: string; slug?: string };
 
 interface PageProps {
-  params:Promise<{ slug: string }>
+  params: Promise<{ slug: string }>
   searchParams: Promise<{
     page?: string;
     search?: string;
@@ -25,30 +26,42 @@ export const revalidate = 60;
 
 export default async function ProductListPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
-  
+
   const { page, search, category, sort } = await searchParams;
-  
+
   let pageSize = 12;
   const pageNum = parseInt(page || '1', 10);
   const categoryId = category || undefined;
   const sortOption = sort || 'newest';
   // Ensure store exists
-  
+
   const baseCompany = await findCompanyCached(slug, "lean");
   if (!baseCompany) notFound();
 
   // Build filters
   const where: any = { companyId: baseCompany.id };
-  if (search) where.title = { contains: search, mode: 'insensitive' };
+  if (search) {
+    where.OR = [
+      { name: { contains: search, mode: 'insensitive' } },
+      { make: { contains: search, mode: 'insensitive' } },
+      { model: { contains: search, mode: 'insensitive' } },
+      { description: { contains: search, mode: 'insensitive' } },
+    ];
+  }
   if (categoryId) {
     if (/^[0-9a-fA-F]{24}$/.test(categoryId)) {
       where.productCategoryId = categoryId;
     } else {
-      where.OR = [
-        { category: { equals: categoryId, mode: "insensitive" } },
-        { subCategoryName: { equals: categoryId, mode: "insensitive" } },
-        { productCategory: { is: { OR: [{ slug: categoryId }, { name: { equals: categoryId, mode: "insensitive" } }] } } },
-      ];
+        where.AND = [
+          ...(where.AND || []),
+          {
+            OR: [
+              { category: { equals: categoryId, mode: "insensitive" } },
+              { subCategoryName: { equals: categoryId, mode: "insensitive" } },
+              { productCategory: { is: { OR: [{ slug: categoryId }, { name: { equals: categoryId, mode: "insensitive" } }] } } },
+            ],
+          },
+        ];
     }
   }
 
@@ -65,19 +78,24 @@ export default async function ProductListPage({ params, searchParams }: PageProp
       skip: (pageNum - 1) * pageSize,
       take: pageSize,
       orderBy,
-      // include: { images: true }
     }),
     prisma.marketplaceListings.count({ where }),
-    prisma.productCategory.findMany({ orderBy: { name: 'asc' } }),
+    prisma.productCategory.findMany({
+      where: { companyId: baseCompany.id },
+      orderBy: { name: 'asc' },
+    }),
   ]);
 
-  const products: Product[] = listings.map(p => ({
-    id: p.id,
-    name: p.name,
-    price: p.finalPrice ?? 0,
-    imageUrl: 'p.images[0]?.url ',//|| '/placeholder.png',
-    slug: "",//p.slug || undefined,
-  }));
+  const products: Product[] = listings.map((p: any) => {
+    const media = resolveProductMedia(p);
+    return {
+      id: p.id,
+      name: p.name,
+      price: p.finalPrice ?? p.sellingPrice ?? 0,
+      imageUrl: media.cover || '/assets/placeholder.png',
+      slug: p.slug || undefined,
+    };
+  });
 
   const cats: Category[] = categories.map(c => ({ id: c.id, name: c.name }));
   const totalPages = Math.ceil(totalCount / pageSize);

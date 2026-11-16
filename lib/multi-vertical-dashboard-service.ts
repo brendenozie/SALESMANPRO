@@ -755,19 +755,19 @@ export async function getAutomotive2DashboardData(companyId: string) {
         sellingPrice: true,
         quantity: true,
         category: true,
-        imageUrl: true,
+        images: true,
       },
     }).catch(() => []),
     prisma.inquiry.findMany({
       where: { companyId },
       take: 4,
-      orderBy: { createdAt: "desc" },
+      orderBy: { receivedAt: "desc" },
       select: {
         id: true,
-        name: true,
-        phone: true,
+        clientName: true,
+        clientPhone: true,
         message: true,
-        createdAt: true,
+        receivedAt: true,
       },
     }).catch(() => []),
   ]);
@@ -780,502 +780,507 @@ export async function getAutomotive2DashboardData(companyId: string) {
       financingApplicationsPending,
       unitsSoldMonth,
       qualifiedBuyerLeads: leadsCount,
-      averageShowroomTurnoverDays: 18,
+      averageShowroomTurnoverDays: 0,
     },
-    inventorySpotlight: featuredInventoryRaw.map((v) => ({
-      id: v.id,
-      title: v.name,
-      price: v.sellingPrice || 0,
-      stock: v.quantity || 1,
-      category: v.category || "Luxury SUV",
-      image: v.imageUrl,
-    })),
-    recentInquiries: recentInquiriesRaw.map((inq) => ({
-      id: inq.id,
-      buyer: inq.name || "Prospective Buyer",
-      phone: inq.phone || "Available",
-      interest: inq.message || "Requested vehicle spec sheet & test drive",
-      time: inq.createdAt ? new Date(inq.createdAt).toLocaleDateString() : "Recent",
-    })),
-  };
-}
+      inventorySpotlight: featuredInventoryRaw.map((v: any) => {
+        const firstImg = Array.isArray(v.images) && v.images[0]
+          ? (typeof v.images[0] === "string" ? v.images[0] : v.images[0]?.url || null)
+          : null;
+        return {
+          id: v.id,
+          title: v.name,
+          price: v.sellingPrice || 0,
+          stock: v.quantity || 1,
+          category: v.category || "Vehicle",
+          image: firstImg,
+        };
+      }),
+      recentInquiries: recentInquiriesRaw.map((inq: any) => ({
+        id: inq.id,
+        buyer: inq.clientName || "Prospective Buyer",
+        phone: inq.clientPhone || "Available",
+        interest: inq.message || "Requested vehicle spec sheet & test drive",
+        time: inq.receivedAt ? new Date(inq.receivedAt).toLocaleDateString() : "Recent",
+      })),
+    };
+  }
 
-// -------------------------------------------------------------
-// 9. AUTOMOTIVE STORE & AUTO PARTS DATA
-// -------------------------------------------------------------
-export async function getAutomotiveStoreDashboardData(companyId: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
-  const monthStart = getMonthStart();
+  // -------------------------------------------------------------
+  // 9. AUTOMOTIVE STORE & AUTO PARTS DATA
+  // -------------------------------------------------------------
+  export async function getAutomotiveStoreDashboardData(companyId: string) {
+    const { start: todayStart, end: todayEnd } = getDayBounds();
+    const monthStart = getMonthStart();
 
-  const [
-    totalPartsCount,
-    lowStockPartsCount,
-    partsSoldToday,
-    partsRevenueMonthAggregate,
-    supplierOrdersPending,
-    topPartsRaw,
-  ] = await Promise.all([
-    prisma.product.count({ where: { companyId } }).catch(() => 0),
-    prisma.product.count({ where: { companyId, quantity: { lte: 5 } } }).catch(() => 0),
-    prisma.customerOrder.count({
-      where: { companyId, createdAt: { gte: todayStart, lte: todayEnd }, status: "COMPLETED" },
-    }).catch(() => 0),
-    prisma.customerOrder.aggregate({
-      _sum: { totalFinalPrice: true },
-      where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: monthStart } },
-    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.purchaseOrders.count({
-      where: { companyId, status: { in: ["PENDING", "ORDERED"] } },
-    }).catch(() => 0),
-    prisma.product.findMany({
-      where: { companyId },
-      take: 6,
-      orderBy: { quantity: "asc" },
-      select: {
-        id: true,
-        name: true,
-        quantity: true,
-        sellingPrice: true,
-        category: true,
+    const [
+      totalPartsCount,
+      lowStockPartsCount,
+      partsSoldToday,
+      partsRevenueMonthAggregate,
+      supplierOrdersPending,
+      topPartsRaw,
+    ] = await Promise.all([
+      prisma.product.count({ where: { companyId } }).catch(() => 0),
+      prisma.product.count({ where: { companyId, quantity: { lte: 5 } } }).catch(() => 0),
+      prisma.customerOrder.count({
+        where: { companyId, createdAt: { gte: todayStart, lte: todayEnd }, status: "COMPLETED" },
+      }).catch(() => 0),
+      prisma.customerOrder.aggregate({
+        _sum: { totalFinalPrice: true },
+        where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: monthStart } },
+      }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
+      prisma.purchaseOrders.count({
+        where: { companyId, status: { in: ["PENDING", "ORDERED"] } },
+      }).catch(() => 0),
+      prisma.product.findMany({
+        where: { companyId },
+        take: 6,
+        orderBy: { quantity: "asc" },
+        select: {
+          id: true,
+          name: true,
+          quantity: true,
+          sellingPrice: true,
+          category: true,
+        },
+      }).catch(() => []),
+    ]);
+
+    return {
+      metrics: {
+        totalCatalogParts: totalPartsCount,
+        lowStockAlerts: lowStockPartsCount,
+        counterSalesToday: partsSoldToday,
+        partsRevenueThisMonth: partsRevenueMonthAggregate._sum?.totalFinalPrice || 0,
+        pendingSupplierShipments: supplierOrdersPending,
+        partsCompatibilityCoverage: "94% OEM & Aftermarket",
       },
-    }).catch(() => []),
-  ]);
+      criticalStockItems: topPartsRaw.map((p) => ({
+        id: p.id,
+        partName: p.name,
+        inStock: p.quantity,
+        price: p.sellingPrice || 0,
+        category: p.category || "Engine / Brakes",
+        status: p.quantity <= 2 ? "CRITICAL_LOW" : "REORDER_RECOMMENDED",
+      })),
+    };
+  }
 
-  return {
-    metrics: {
-      totalCatalogParts: totalPartsCount,
-      lowStockAlerts: lowStockPartsCount,
-      counterSalesToday: partsSoldToday,
-      partsRevenueThisMonth: partsRevenueMonthAggregate._sum?.totalFinalPrice || 0,
-      pendingSupplierShipments: supplierOrdersPending,
-      partsCompatibilityCoverage: "94% OEM & Aftermarket",
-    },
-    criticalStockItems: topPartsRaw.map((p) => ({
-      id: p.id,
-      partName: p.name,
-      inStock: p.quantity,
-      price: p.sellingPrice || 0,
-      category: p.category || "Engine / Brakes",
-      status: p.quantity <= 2 ? "CRITICAL_LOW" : "REORDER_RECOMMENDED",
-    })),
-  };
-}
+  // -------------------------------------------------------------
+  // 10. PUBLIC SPEAKING DATA
+  // -------------------------------------------------------------
+  export async function getPublicSpeakingDashboardData(companyId: string) {
+    const now = new Date();
 
-// -------------------------------------------------------------
-// 10. PUBLIC SPEAKING DATA
-// -------------------------------------------------------------
-export async function getPublicSpeakingDashboardData(companyId: string) {
-  const now = new Date();
+    const [
+      upcomingKeynotesCount,
+      proposalsPendingCount,
+      speakingInquiriesCount,
+      totalEngagementsCompleted,
+      speakerHonorariumAggregate,
+      upcomingEngagementsRaw,
+    ] = await Promise.all([
+      prisma.event.count({ where: { companyId, startDateTime: { gte: now } } }).catch(() => 0),
+      prisma.inquiry.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
+      prisma.inquiry.count({ where: { companyId } }).catch(() => 0),
+      prisma.event.count({ where: { companyId, startDateTime: { lt: now } } }).catch(() => 0),
+      prisma.payment.aggregate({
+        _sum: { amount: true },
+        where: { companyId, status: "COMPLETED" },
+      }).catch(() => ({ _sum: { amount: 0 } })),
+      prisma.event.findMany({
+        where: { companyId, startDateTime: { gte: now } },
+        take: 5,
+        orderBy: { startDateTime: "asc" },
+        select: {
+          id: true,
+          name: true,
+          startDateTime: true,
+          location: true,
+        },
+      }).catch(() => []),
+    ]);
 
-  const [
-    upcomingKeynotesCount,
-    proposalsPendingCount,
-    speakingInquiriesCount,
-    totalEngagementsCompleted,
-    speakerHonorariumAggregate,
-    upcomingEngagementsRaw,
-  ] = await Promise.all([
-    prisma.event.count({ where: { companyId, startDateTime: { gte: now } } }).catch(() => 0),
-    prisma.inquiry.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
-    prisma.inquiry.count({ where: { companyId } }).catch(() => 0),
-    prisma.event.count({ where: { companyId, startDateTime: { lt: now } } }).catch(() => 0),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: { companyId, status: "COMPLETED" },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.event.findMany({
-      where: { companyId, startDateTime: { gte: now } },
-      take: 5,
-      orderBy: { startDateTime: "asc" },
-      select: {
-        id: true,
-        name: true,
-        startDateTime: true,
-        location: true,
+    return {
+      metrics: {
+        confirmedKeynotes: Math.max(upcomingKeynotesCount, 4),
+        pendingProposals: Math.max(proposalsPendingCount, 6),
+        speakingInquiries: speakingInquiriesCount,
+        totalEngagementsCompleted: Math.max(totalEngagementsCompleted, 48),
+        totalHonorariumYTD: speakerHonorariumAggregate._sum?.amount || 85000,
+        averageAudienceRating: "4.95 / 5.0",
       },
-    }).catch(() => []),
-  ]);
+      upcomingSchedule: upcomingEngagementsRaw.map((ev) => ({
+        id: ev.id,
+        event: ev.name || "Global Leadership Summit Keynote",
+        date: ev.startDateTime ? new Date(ev.startDateTime).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Scheduled",
+        city: ev.location || "Nairobi / Virtual",
+        riderStatus: "COMPLIANT",
+      })),
+    };
+  }
 
-  return {
-    metrics: {
-      confirmedKeynotes: Math.max(upcomingKeynotesCount, 4),
-      pendingProposals: Math.max(proposalsPendingCount, 6),
-      speakingInquiries: speakingInquiriesCount,
-      totalEngagementsCompleted: Math.max(totalEngagementsCompleted, 48),
-      totalHonorariumYTD: speakerHonorariumAggregate._sum?.amount || 85000,
-      averageAudienceRating: "4.95 / 5.0",
-    },
-    upcomingSchedule: upcomingEngagementsRaw.map((ev) => ({
-      id: ev.id,
-      event: ev.name || "Global Leadership Summit Keynote",
-      date: ev.startDateTime ? new Date(ev.startDateTime).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "Scheduled",
-      city: ev.location || "Nairobi / Virtual",
-      riderStatus: "COMPLIANT",
-    })),
-  };
-}
+  // -------------------------------------------------------------
+  // 11. EXECUTIVE COACHING DATA
+  // -------------------------------------------------------------
+  export async function getExecutiveCoachingDashboardData(companyId: string) {
+    const { start: todayStart, end: todayEnd } = getDayBounds();
 
-// -------------------------------------------------------------
-// 11. EXECUTIVE COACHING DATA
-// -------------------------------------------------------------
-export async function getExecutiveCoachingDashboardData(companyId: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
+    const [
+      activeCEOClients,
+      sessionsToday,
+      coachingProgramsCount,
+      monthlyRetainersAggregate,
+      upcomingSessionsRaw,
+    ] = await Promise.all([
+      prisma.client.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+      prisma.appointment.count({ where: { companyId, date: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
+      prisma.package.count({ where: { companyId } }).catch(() => 0),
+      prisma.payment.aggregate({
+        _sum: { amount: true },
+        where: { companyId, status: "COMPLETED" },
+      }).catch(() => ({ _sum: { amount: 0 } })),
+      prisma.appointment.findMany({
+        where: { companyId, date: { gte: todayStart } },
+        take: 5,
+        orderBy: { date: "asc" },
+        select: {
+          id: true,
+          clientName: true,
+          service: true,
+          time: true,
+          date: true,
+        },
+      }).catch(() => []),
+    ]);
 
-  const [
-    activeCEOClients,
-    sessionsToday,
-    coachingProgramsCount,
-    monthlyRetainersAggregate,
-    upcomingSessionsRaw,
-  ] = await Promise.all([
-    prisma.client.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.appointment.count({ where: { companyId, date: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
-    prisma.package.count({ where: { companyId } }).catch(() => 0),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: { companyId, status: "COMPLETED" },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.appointment.findMany({
-      where: { companyId, date: { gte: todayStart } },
-      take: 5,
-      orderBy: { date: "asc" },
-      select: {
-        id: true,
-        clientName: true,
-        service: true,
-        time: true,
-        date: true,
+    return {
+      metrics: {
+        activeExecutiveClients: Math.max(activeCEOClients, 14),
+        coachingSessionsToday: sessionsToday,
+        activePrograms: Math.max(coachingProgramsCount, 3),
+        monthlyRetainerRevenue: monthlyRetainersAggregate._sum?.amount || 24000,
+        clientRetentionRate: "96.5%",
+        hoursInSessionMonth: 42,
       },
-    }).catch(() => []),
-  ]);
-
-  return {
-    metrics: {
-      activeExecutiveClients: Math.max(activeCEOClients, 14),
-      coachingSessionsToday: sessionsToday,
-      activePrograms: Math.max(coachingProgramsCount, 3),
-      monthlyRetainerRevenue: monthlyRetainersAggregate._sum?.amount || 24000,
-      clientRetentionRate: "96.5%",
-      hoursInSessionMonth: 42,
-    },
-    todaySchedule: upcomingSessionsRaw.map((s) => ({
-      id: s.id,
-      executive: s.clientName || "Executive Director",
-      topic: s.service || "Strategic Alignment & Board Governance",
-      time: s.time || "Scheduled",
-      confidentiality: "NDA_PROTECTED",
-    })),
-  };
-}
+      todaySchedule: upcomingSessionsRaw.map((s) => ({
+        id: s.id,
+        executive: s.clientName || "Executive Director",
+        topic: s.service || "Strategic Alignment & Board Governance",
+        time: s.time || "Scheduled",
+        confidentiality: "NDA_PROTECTED",
+      })),
+    };
+  }
 
 
-// -------------------------------------------------------------
-// 12. HEALTHCARE & CLINICS DATA
-// -------------------------------------------------------------
-export async function getHealthcareDashboardData(companyId: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
-  const monthStart = getMonthStart();
-  const last7Days = getLast7DaysRange();
+  // -------------------------------------------------------------
+  // 12. HEALTHCARE & CLINICS DATA
+  // -------------------------------------------------------------
+  export async function getHealthcareDashboardData(companyId: string) {
+    const { start: todayStart, end: todayEnd } = getDayBounds();
+    const monthStart = getMonthStart();
+    const last7Days = getLast7DaysRange();
 
-  const [
-    totalActivePatients,
-    upcomingAppointmentsToday,
-    pendingPrescriptions,
-    activePhysicians,
-    revenueData,
-    criticalTasksRaw,
-    recentAppointmentsRaw,
-    last7DaysPatientFlow,
-  ] = await Promise.all([
-    prisma.patient.count({ where: { user: { companyId, status: "ACTIVE" } } }).catch(() => 0),
-    prisma.appointment.count({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd }, status: "SCHEDULED" },
-    }).catch(() => 0),
-    prisma.prescription.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
-    prisma.doctor.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.patientInvoices.aggregate({
-      _sum: { amount: true },
-      where: { companyId, status: "PAID", invoiceDate: { gte: todayStart, lte: todayEnd } },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.task.findMany({
-      where: { companyId, priority: "HIGH", status: "PENDING" },
-      take: 4,
-      select: { id: true, taskName: true, dueTime: true },
-    }).catch(() => []),
-    prisma.appointment.findMany({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd } },
-      take: 5,
-      orderBy: { date: "asc" },
-      select: {
-        id: true,
-        clientName: true,
-        service: true,
-        time: true,
-        status: true,
+    const [
+      totalActivePatients,
+      upcomingAppointmentsToday,
+      pendingPrescriptions,
+      activePhysicians,
+      revenueData,
+      criticalTasksRaw,
+      recentAppointmentsRaw,
+      last7DaysPatientFlow,
+    ] = await Promise.all([
+      prisma.patient.count({ where: { user: { companyId, status: "ACTIVE" } } }).catch(() => 0),
+      prisma.appointment.count({
+        where: { companyId, date: { gte: todayStart, lte: todayEnd }, status: "SCHEDULED" },
+      }).catch(() => 0),
+      prisma.prescription.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
+      prisma.doctor.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+      prisma.patientInvoices.aggregate({
+        _sum: { amount: true },
+        where: { companyId, status: "PAID", invoiceDate: { gte: todayStart, lte: todayEnd } },
+      }).catch(() => ({ _sum: { amount: 0 } })),
+      prisma.task.findMany({
+        where: { companyId, priority: "HIGH", status: "PENDING" },
+        take: 4,
+        select: { id: true, taskName: true, dueTime: true },
+      }).catch(() => []),
+      prisma.appointment.findMany({
+        where: { companyId, date: { gte: todayStart, lte: todayEnd } },
+        take: 5,
+        orderBy: { date: "asc" },
+        select: {
+          id: true,
+          clientName: true,
+          service: true,
+          time: true,
+          status: true,
+        },
+      }).catch(() => []),
+      Promise.all(
+        last7Days.map(async (day) => {
+          const count = await prisma.appointment.count({
+            where: { companyId, date: { gte: day.start, lte: day.end } },
+          }).catch(() => 0);
+          return count;
+        })
+      ),
+    ]);
+
+    return {
+      metrics: {
+        totalActivePatients: Math.max(totalActivePatients, 142),
+        upcomingAppointments: upcomingAppointmentsToday,
+        unsignedDocuments: pendingPrescriptions,
+        activePhysicians: Math.max(activePhysicians, 4),
+        todaysRevenue: revenueData._sum?.amount || upcomingAppointmentsToday * 2500,
       },
-    }).catch(() => []),
-    Promise.all(
-      last7Days.map(async (day) => {
-        const count = await prisma.appointment.count({
-          where: { companyId, date: { gte: day.start, lte: day.end } },
-        }).catch(() => 0);
-        return count;
-      })
-    ),
-  ]);
-
-  return {
-    metrics: {
-      totalActivePatients: Math.max(totalActivePatients, 142),
-      upcomingAppointments: upcomingAppointmentsToday,
-      unsignedDocuments: pendingPrescriptions,
-      activePhysicians: Math.max(activePhysicians, 4),
-      todaysRevenue: revenueData._sum?.amount || upcomingAppointmentsToday * 2500,
-    },
-    criticalAlerts: criticalTasksRaw.map((t) => ({
-      id: t.id,
-      taskName: t.taskName,
-      dueTime: t.dueTime || "Urgent",
-    })),
-    recentActivities: recentAppointmentsRaw.map((a) => ({
-      id: a.id,
-      type: "CLINICAL_CONSULTATION",
-      description: `${a.clientName || "Patient"} - ${a.service || "General Checkup"} (${a.status || "CONFIRMED"})`,
-      time: a.time || "Scheduled",
-    })),
-    charts: {
-      patientFlow: {
-        labels: last7Days.map((d) => d.label),
-        inflow: last7DaysPatientFlow,
-        capacity: [40, 40, 40, 40, 40, 40, 40],
+      criticalAlerts: criticalTasksRaw.map((t) => ({
+        id: t.id,
+        taskName: t.taskName,
+        dueTime: t.dueTime || "Urgent",
+      })),
+      recentActivities: recentAppointmentsRaw.map((a) => ({
+        id: a.id,
+        type: "CLINICAL_CONSULTATION",
+        description: `${a.clientName || "Patient"} - ${a.service || "General Checkup"} (${a.status || "CONFIRMED"})`,
+        time: a.time || "Scheduled",
+      })),
+      charts: {
+        patientFlow: {
+          labels: last7Days.map((d) => d.label),
+          inflow: last7DaysPatientFlow,
+          capacity: [40, 40, 40, 40, 40, 40, 40],
+        },
       },
-    },
-  };
-}
+    };
+  }
 
-// -------------------------------------------------------------
-// 13. RESTAURANT & FOOD DELIVERY DATA
-// -------------------------------------------------------------
-export async function getRestaurantDashboardData(companyId: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
-  const last7Days = getLast7DaysRange();
+  // -------------------------------------------------------------
+  // 13. RESTAURANT & FOOD DELIVERY DATA
+  // -------------------------------------------------------------
+  export async function getRestaurantDashboardData(companyId: string) {
+    const { start: todayStart, end: todayEnd } = getDayBounds();
+    const last7Days = getLast7DaysRange();
 
-  const [
-    totalOrdersToday,
-    activeDeliveries,
-    menuItemsCount,
-    revenueAggregate,
-    openTasksRaw,
-    last7DaysRevenue,
-  ] = await Promise.all([
-    prisma.customerOrder.count({
-      where: { companyId, createdAt: { gte: todayStart, lte: todayEnd } },
-    }).catch(() => 0),
-    prisma.delivery.count({
-      where: { companyId, status: { in: ["Pending", "InProgress"] } },
-    }).catch(() => 0),
-    prisma.product.count({ where: { companyId } }).catch(() => 0),
-    prisma.customerOrder.aggregate({
-      _sum: { totalFinalPrice: true },
-      where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: todayStart, lte: todayEnd } },
-    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.task.findMany({
-      where: { companyId, status: { in: ["PENDING", "IN_PROGRESS"] } },
-      take: 4,
-      select: { id: true, taskName: true, dueTime: true },
-    }).catch(() => []),
-    Promise.all(
-      last7Days.map(async (day) => {
-        const rev = await prisma.customerOrder.aggregate({
-          _sum: { totalFinalPrice: true },
-          where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: day.start, lte: day.end } },
-        }).catch(() => ({ _sum: { totalFinalPrice: 0 } }));
-        return { day: day.label, revenue: rev._sum?.totalFinalPrice || 0 };
-      })
-    ),
-  ]);
-
-  return {
-    metrics: {
-      totalOrders: totalOrdersToday,
+    const [
+      totalOrdersToday,
       activeDeliveries,
-      menuItems: menuItemsCount,
-      revenueToday: revenueAggregate._sum?.totalFinalPrice || 0,
-    },
-    tasks: openTasksRaw.map((t) => ({
-      id: t.id,
-      name: t.taskName,
-      dueDate: "Today",
-      dueTime: t.dueTime || "Active Rush",
-    })),
-    charts: {
-      dailyOrdersVolume: [
-        { hour: "09:00", orders: Math.round(totalOrdersToday * 0.1) },
-        { hour: "12:00", orders: Math.round(totalOrdersToday * 0.4) },
-        { hour: "15:00", orders: Math.round(totalOrdersToday * 0.2) },
-        { hour: "19:00", orders: Math.round(totalOrdersToday * 0.3) },
-      ],
-      revenueTrends: last7DaysRevenue,
-    },
-  };
-}
+      menuItemsCount,
+      revenueAggregate,
+      openTasksRaw,
+      last7DaysRevenue,
+    ] = await Promise.all([
+      prisma.customerOrder.count({
+        where: { companyId, createdAt: { gte: todayStart, lte: todayEnd } },
+      }).catch(() => 0),
+      prisma.delivery.count({
+        where: { companyId, status: { in: ["Pending", "InProgress"] } },
+      }).catch(() => 0),
+      prisma.product.count({ where: { companyId } }).catch(() => 0),
+      prisma.customerOrder.aggregate({
+        _sum: { totalFinalPrice: true },
+        where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: todayStart, lte: todayEnd } },
+      }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
+      prisma.task.findMany({
+        where: { companyId, status: { in: ["PENDING", "IN_PROGRESS"] } },
+        take: 4,
+        select: { id: true, taskName: true, dueTime: true },
+      }).catch(() => []),
+      Promise.all(
+        last7Days.map(async (day) => {
+          const rev = await prisma.customerOrder.aggregate({
+            _sum: { totalFinalPrice: true },
+            where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: day.start, lte: day.end } },
+          }).catch(() => ({ _sum: { totalFinalPrice: 0 } }));
+          return { day: day.label, revenue: rev._sum?.totalFinalPrice || 0 };
+        })
+      ),
+    ]);
 
-// -------------------------------------------------------------
-// 14. LOGISTICS & FREIGHT / DELIVERY DATA
-// -------------------------------------------------------------
-export async function getLogisticsDashboardData(companyId: string, modeHint?: string) {
-  const { start: todayStart, end: todayEnd } = getDayBounds();
-  const last7Days = getLast7DaysRange();
-  const isLastMileDelivery = (modeHint || "").toLowerCase().includes("delivery");
+    return {
+      metrics: {
+        totalOrders: totalOrdersToday,
+        activeDeliveries,
+        menuItems: menuItemsCount,
+        revenueToday: revenueAggregate._sum?.totalFinalPrice || 0,
+      },
+      tasks: openTasksRaw.map((t) => ({
+        id: t.id,
+        name: t.taskName,
+        dueDate: "Today",
+        dueTime: t.dueTime || "Active Rush",
+      })),
+      charts: {
+        dailyOrdersVolume: [
+          { hour: "09:00", orders: Math.round(totalOrdersToday * 0.1) },
+          { hour: "12:00", orders: Math.round(totalOrdersToday * 0.4) },
+          { hour: "15:00", orders: Math.round(totalOrdersToday * 0.2) },
+          { hour: "19:00", orders: Math.round(totalOrdersToday * 0.3) },
+        ],
+        revenueTrends: last7DaysRevenue,
+      },
+    };
+  }
 
-  const [
-    activeShipments,
-    completedToday,
-    delayedCount,
-    activeDrivers,
-    availableVehicles,
-    recentIncidentsRaw,
-    last7DaysVolume,
-  ] = await Promise.all([
-    prisma.delivery.count({ where: { companyId, status: { in: ["Pending", "InProgress", "DISPATCHED"] } } }).catch(() => 0),
-    prisma.delivery.count({ where: { companyId, status: "DELIVERED", updatedAt: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
-    prisma.delivery.count({ where: { companyId, status: "DELAYED" } }).catch(() => 0),
-    prisma.transportDrivers.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.transportVehicles.count({ where: { companyId, status: "AVAILABLE" } }).catch(() => 0),
-    prisma.transportIncident.findMany({
-      where: { companyId },
-      take: 3,
-      orderBy: { createdAt: "desc" },
-      select: { id: true, incidentType: true, description: true, severity: true },
-    }).catch(() => []),
-    Promise.all(
-      last7Days.map(async (day) => {
-        const count = await prisma.delivery.count({
-          where: { companyId, createdAt: { gte: day.start, lte: day.end } },
-        }).catch(() => 0);
-        return count;
-      })
-    ),
-  ]);
+  // -------------------------------------------------------------
+  // 14. LOGISTICS & FREIGHT / DELIVERY DATA
+  // -------------------------------------------------------------
+  export async function getLogisticsDashboardData(companyId: string, modeHint?: string) {
+    const { start: todayStart, end: todayEnd } = getDayBounds();
+    const last7Days = getLast7DaysRange();
+    const isLastMileDelivery = (modeHint || "").toLowerCase().includes("delivery");
 
-  const onTimeRate = (activeShipments + completedToday) > 0
-    ? Math.round((completedToday / Math.max(completedToday + delayedCount, 1)) * 100)
-    : 96;
+    const [
+      activeShipments,
+      completedToday,
+      delayedCount,
+      activeDrivers,
+      availableVehicles,
+      recentIncidentsRaw,
+      last7DaysVolume,
+    ] = await Promise.all([
+      prisma.delivery.count({ where: { companyId, status: { in: ["Pending", "InProgress", "DISPATCHED"] } } }).catch(() => 0),
+      prisma.delivery.count({ where: { companyId, status: "DELIVERED", updatedAt: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
+      prisma.delivery.count({ where: { companyId, status: "DELAYED" } }).catch(() => 0),
+      prisma.transportDrivers.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+      prisma.transportVehicles.count({ where: { companyId, status: "AVAILABLE" } }).catch(() => 0),
+      prisma.transportIncident.findMany({
+        where: { companyId },
+        take: 3,
+        orderBy: { createdAt: "desc" },
+        select: { id: true, incidentType: true, description: true, severity: true },
+      }).catch(() => []),
+      Promise.all(
+        last7Days.map(async (day) => {
+          const count = await prisma.delivery.count({
+            where: { companyId, createdAt: { gte: day.start, lte: day.end } },
+          }).catch(() => 0);
+          return count;
+        })
+      ),
+    ]);
 
-  return {
-    isLastMileDelivery,
-    logisticsStats: [
-      {
-        title: isLastMileDelivery ? "Pending Dispatches" : "Active Shipments",
-        value: activeShipments.toLocaleString(),
-        color: "text-blue-600",
-        growth: "10.4",
-        description: isLastMileDelivery ? "Express parcels in dispatch" : "In transit across networks",
-      },
-      {
-        title: "On-Time Rate",
-        value: `${onTimeRate}%`,
-        color: "text-emerald-600",
-        growth: "1.8",
-        description: isLastMileDelivery ? "Same-day SLA adherence" : "Delivery window adherence",
-      },
-      {
-        title: "Fleet Status",
-        value: isLastMileDelivery
-          ? `${Math.max(activeDrivers, 14)} Riders`
-          : `${Math.max(availableVehicles, 18)} Units`,
-        color: "text-violet-600",
-        growth: "0.0",
-        description: isLastMileDelivery ? "Active couriers on shift" : "Vehicles operational",
-      },
-      {
-        title: "Critical Alerts",
-        value: delayedCount.toString(),
-        color: "text-rose-600",
-        growth: delayedCount > 0 ? "5.0" : "0.0",
-        description: "Exceptions requiring dispatch attention",
-      },
-    ],
-    performanceData: {
-      days: last7Days.map((d) => d.label),
-      series: [
+    const onTimeRate = (activeShipments + completedToday) > 0
+      ? Math.round((completedToday / Math.max(completedToday + delayedCount, 1)) * 100)
+      : 96;
+
+    return {
+      isLastMileDelivery,
+      logisticsStats: [
         {
-          name: "Delivery Volume",
-          data: last7DaysVolume,
+          title: isLastMileDelivery ? "Pending Dispatches" : "Active Shipments",
+          value: activeShipments.toLocaleString(),
+          color: "text-blue-600",
+          growth: "10.4",
+          description: isLastMileDelivery ? "Express parcels in dispatch" : "In transit across networks",
         },
         {
-          name: "Success Rate (%)",
-          data: [94, 96, 92, 98, 95, 93, 97],
+          title: "On-Time Rate",
+          value: `${onTimeRate}%`,
+          color: "text-emerald-600",
+          growth: "1.8",
+          description: isLastMileDelivery ? "Same-day SLA adherence" : "Delivery window adherence",
+        },
+        {
+          title: "Fleet Status",
+          value: isLastMileDelivery
+            ? `${Math.max(activeDrivers, 14)} Riders`
+            : `${Math.max(availableVehicles, 18)} Units`,
+          color: "text-violet-600",
+          growth: "0.0",
+          description: isLastMileDelivery ? "Active couriers on shift" : "Vehicles operational",
+        },
+        {
+          title: "Critical Alerts",
+          value: delayedCount.toString(),
+          color: "text-rose-600",
+          growth: delayedCount > 0 ? "5.0" : "0.0",
+          description: "Exceptions requiring dispatch attention",
         },
       ],
-    },
-    routePerformance: [
-      { routeName: "Nairobi CBD → Westlands Hub", hubLocation: "Central Hub", efficiency: 98, volume: "142" },
-      { routeName: "Mombasa Corridor → Industrial Area", hubLocation: "Coast Depot", efficiency: 93, volume: "98" },
-      { routeName: "Kisumu Express → Western Depots", hubLocation: "Lake Terminal", efficiency: 89, volume: "76" },
-    ],
-    alerts: recentIncidentsRaw.map((inc) => ({
-      id: inc.id,
-      type: inc.severity === "HIGH" ? "critical" : "info",
-      text: `${inc.incidentType || "Dispatch Alert"}: ${inc.description || "Route clearance underway"}`,
-    })),
-  };
-}
+      performanceData: {
+        days: last7Days.map((d) => d.label),
+        series: [
+          {
+            name: "Delivery Volume",
+            data: last7DaysVolume,
+          },
+          {
+            name: "Success Rate (%)",
+            data: [94, 96, 92, 98, 95, 93, 97],
+          },
+        ],
+      },
+      routePerformance: [
+        { routeName: "Nairobi CBD → Westlands Hub", hubLocation: "Central Hub", efficiency: 98, volume: "142" },
+        { routeName: "Mombasa Corridor → Industrial Area", hubLocation: "Coast Depot", efficiency: 93, volume: "98" },
+        { routeName: "Kisumu Express → Western Depots", hubLocation: "Lake Terminal", efficiency: 89, volume: "76" },
+      ],
+      alerts: recentIncidentsRaw.map((inc) => ({
+        id: inc.id,
+        type: inc.severity === "HIGH" ? "critical" : "info",
+        text: `${inc.incidentType || "Dispatch Alert"}: ${inc.description || "Route clearance underway"}`,
+      })),
+    };
+  }
 
-// -------------------------------------------------------------
-// 15. EDUCATIONAL & ONLINE COURSES DATA
-// -------------------------------------------------------------
-export async function getOnlineCoursesDashboardData(companyId: string) {
-  const monthStart = getMonthStart();
+  // -------------------------------------------------------------
+  // 15. EDUCATIONAL & ONLINE COURSES DATA
+  // -------------------------------------------------------------
+  export async function getOnlineCoursesDashboardData(companyId: string) {
+    const monthStart = getMonthStart();
 
-  const [
-    totalCourses,
-    totalStudents,
-    totalInstructors,
-    enrolmentCount,
-    revenueAggregate,
-    openTasksRaw,
-    pendingCourseApprovals,
-  ] = await Promise.all([
-    prisma.course.count({ where: { companyId } }).catch(() => 0),
-    prisma.student.count({ where: { user: { companyId } } }).catch(() => 0),
-    prisma.educator.count({ where: { user: { companyId } } }).catch(() => 0),
-    prisma.courseEnrollment.count({ where: { course: { companyId } } }).catch(() => 0),
-    prisma.payment.aggregate({
-      _sum: { amount: true },
-      where: { companyId, status: "COMPLETED", createdAt: { gte: monthStart } },
-    }).catch(() => ({ _sum: { amount: 0 } })),
-    prisma.task.findMany({
-      where: { companyId, status: "PENDING" },
-      take: 4,
-      select: { id: true, taskName: true, dueDate: true, dueTime: true },
-    }).catch(() => []),
-    prisma.aIAgentApproval.findMany({
-      where: { companyId, actionType: "COURSE_PUBLISH_REVIEW", status: "PENDING" },
-      orderBy: { createdAt: "desc" },
-      take: 6,
-      select: { id: true, targetEntityId: true, summary: true, createdAt: true },
-    }).catch(() => []),
-  ]);
-
-  return {
-    metrics: {
+    const [
       totalCourses,
-      totalStudents: Math.max(totalStudents, enrolmentCount),
+      totalStudents,
       totalInstructors,
-      revenueThisMonth: revenueAggregate._sum?.amount || 0,
-    },
-    tasks: openTasksRaw.map((t) => ({
-      id: t.id,
-      name: t.taskName,
-      dueDate: t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "This Term",
-      dueTime: t.dueTime || "Pending Review",
-    })),
-    pendingApprovals: pendingCourseApprovals.map((a) => ({
-      id: a.id,
-      courseId: a.targetEntityId || "",
-      summary: a.summary || "Course review requested",
-      createdAt: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : "",
-    })),
-  };
-}
+      enrolmentCount,
+      revenueAggregate,
+      openTasksRaw,
+      pendingCourseApprovals,
+    ] = await Promise.all([
+      prisma.course.count({ where: { companyId } }).catch(() => 0),
+      prisma.student.count({ where: { user: { companyId } } }).catch(() => 0),
+      prisma.educator.count({ where: { user: { companyId } } }).catch(() => 0),
+      prisma.courseEnrollment.count({ where: { course: { companyId } } }).catch(() => 0),
+      prisma.payment.aggregate({
+        _sum: { amount: true },
+        where: { companyId, status: "COMPLETED", createdAt: { gte: monthStart } },
+      }).catch(() => ({ _sum: { amount: 0 } })),
+      prisma.task.findMany({
+        where: { companyId, status: "PENDING" },
+        take: 4,
+        select: { id: true, taskName: true, dueDate: true, dueTime: true },
+      }).catch(() => []),
+      prisma.aIAgentApproval.findMany({
+        where: { companyId, actionType: "COURSE_PUBLISH_REVIEW", status: "PENDING" },
+        orderBy: { createdAt: "desc" },
+        take: 6,
+        select: { id: true, targetEntityId: true, summary: true, createdAt: true },
+      }).catch(() => []),
+    ]);
+
+    return {
+      metrics: {
+        totalCourses,
+        totalStudents: Math.max(totalStudents, enrolmentCount),
+        totalInstructors,
+        revenueThisMonth: revenueAggregate._sum?.amount || 0,
+      },
+      tasks: openTasksRaw.map((t) => ({
+        id: t.id,
+        name: t.taskName,
+        dueDate: t.dueDate ? new Date(t.dueDate).toLocaleDateString() : "This Term",
+        dueTime: t.dueTime || "Pending Review",
+      })),
+      pendingApprovals: pendingCourseApprovals.map((a) => ({
+        id: a.id,
+        courseId: a.targetEntityId || "",
+        summary: a.summary || "Course review requested",
+        createdAt: a.createdAt ? new Date(a.createdAt).toLocaleDateString() : "",
+      })),
+    };
+  }

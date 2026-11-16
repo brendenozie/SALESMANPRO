@@ -1,9 +1,10 @@
-// app/[slug]/automarket/page.tsx
+// app/site/[slug]/automotive/listings/page.tsx
 import React from "react";
 import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { loadStore } from "@/lib/loadStore";
 import { Prisma } from "@prisma/client";
+import { resolveProductMedia } from "@/lib/product-media-resolver";
 
 import Hero from "./ProductHero";
 import CategoryBar from "./ProductCategoryBar";
@@ -13,111 +14,121 @@ import NewsletterSection from "@/components/site/NewsletterSection/NewsletterSec
 
 export const revalidate = 60;
 
+interface SearchParamsShape {
+  page?: string;
+  search?: string;
+  category?: string;
+  sort?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  make?: string;
+  model?: string;
+  vehicleType?: string;
+  fuelType?: string;
+  transmission?: string;
+  condition?: string;
+  minYear?: string;
+  maxYear?: string;
+  location?: string;
+}
+
 interface PageProps {
-  params: { slug: string };
-  searchParams?: {
-    page?: string;
-    search?: string;
-    category?: string;
-    sort?: string;
-    minPrice?: string;
-    maxPrice?: string;
-  };
+  params: Promise<{ slug: string }> | { slug: string };
+  searchParams?: Promise<SearchParamsShape> | SearchParamsShape;
 }
 
 export default async function AutoMarketPage({
   params,
   searchParams = {},
 }: PageProps) {
-  const { slug } = params;
+  const resolvedParams = (params as any) instanceof Promise ? await params : (params as { slug: string });
+  const resolvedSearch =
+    (searchParams as any) instanceof Promise
+      ? await searchParams
+      : (searchParams as SearchParamsShape);
 
-  /* --------------------------------------------------
-   * 1. Load Store (same pattern as listings page)
-   * -------------------------------------------------- */
+  const { slug } = resolvedParams;
   const { raw: store } = await loadStore(slug);
   if (!store) notFound();
 
   const companyId = store.id;
+  const currency = (store as any).currency || "KES";
 
-  /* --------------------------------------------------
-   * 2. Parse query params
-   * -------------------------------------------------- */
-  const page = Math.max(1, parseInt(searchParams.page || "1", 10));
+  const page = Math.max(1, parseInt(resolvedSearch.page || "1", 10));
   const pageSize = 12;
 
-  const search = searchParams.search?.trim();
-  const selectedCategory = searchParams.category;
-  const sort = searchParams.sort || "newest";
-  const minPrice = searchParams.minPrice;
-  const maxPrice = searchParams.maxPrice;
+  const search = resolvedSearch.search?.trim();
+  const selectedCategory = resolvedSearch.category;
+  const sort = resolvedSearch.sort || "newest";
+  const minPrice = resolvedSearch.minPrice;
+  const maxPrice = resolvedSearch.maxPrice;
+  const make = resolvedSearch.make?.trim();
+  const model = resolvedSearch.model?.trim();
+  const vehicleType = resolvedSearch.vehicleType?.trim();
+  const fuelType = resolvedSearch.fuelType?.trim();
+  const transmission = resolvedSearch.transmission?.trim();
+  const condition = resolvedSearch.condition?.trim();
+  const minYear = resolvedSearch.minYear ? parseInt(resolvedSearch.minYear, 10) : undefined;
+  const maxYear = resolvedSearch.maxYear ? parseInt(resolvedSearch.maxYear, 10) : undefined;
+  const location = resolvedSearch.location?.trim();
 
-  /* --------------------------------------------------
-   * 3. Fetch Automarket parent + subcategories
-   * -------------------------------------------------- */
-  const parentCategory = await prisma.storeCategory.findFirst({
-    where: {
+    const productCategories = await prisma.productCategory.findMany({
+      where: { companyId },
+      orderBy: { name: "asc" },
+      take: 24,
+    });
+
+    const subcategories = productCategories.map((c) => ({
+      id: c.id,
+      name: c.name,
+      slug: c.slug,
+      icon: null,
+    }));
+
+    const whereClause: Prisma.marketplaceListingsWhereInput = {
       companyId,
-      // slug: "automarket",
-      visible: true,
-    },
-    // include: {
-    //   subcategories: {
-    //     where: { visible: true },
-    //     orderBy: { sortOrder: "asc" },
-    //   },
-    // },
-  });
+      ...(selectedCategory && {
+        productCategoryId: selectedCategory,
+      }),
+      ...(make && { make: { equals: make, mode: "insensitive" } }),
+      ...(model && { model: { contains: model, mode: "insensitive" } }),
+      ...(vehicleType && { type: { equals: vehicleType, mode: "insensitive" } }),
+      ...(fuelType && { fuelType: { equals: fuelType, mode: "insensitive" } }),
+      ...(transmission && { transmission: { equals: transmission, mode: "insensitive" } }),
+      ...(condition && { condition: { equals: condition, mode: "insensitive" } }),
+      ...(location && { locationName: { contains: location, mode: "insensitive" } }),
+      ...((minYear || maxYear) && {
+        year: {
+          ...(minYear && !isNaN(minYear) ? { gte: minYear } : {}),
+          ...(maxYear && !isNaN(maxYear) ? { lte: maxYear } : {}),
+        },
+      }),
+      ...(search && {
+        OR: [
+          { name: { contains: search, mode: "insensitive" } },
+          { make: { contains: search, mode: "insensitive" } },
+          { model: { contains: search, mode: "insensitive" } },
+          { vin: { contains: search, mode: "insensitive" } },
+          { description: { contains: search, mode: "insensitive" } },
+        ],
+      }),
+      ...((minPrice || maxPrice) && {
+        finalPrice: {
+          ...(minPrice ? { gte: Number(minPrice) } : {}),
+          ...(maxPrice ? { lte: Number(maxPrice) } : {}),
+        },
+      }),
+    };
 
-  const subcategories =
-    parentCategory?.subcategories?.map((s) => ({
-      id: s.id,
-      name: s.name,
-      slug: s.slug,
-      icon: s.icon ?? null,
-    })) ?? [];
-
-  /* --------------------------------------------------
-   * 4. Build Prisma WHERE clause (mirrors listings page)
-   * -------------------------------------------------- */
-  const whereClause: Prisma.marketplaceListingsWhereInput = {
-    companyId,
-
-    ...(selectedCategory && {
-      subCategoryId: selectedCategory,
-    }),
-
-    ...(search && {
-      OR: [
-        { name: { contains: search, mode: "insensitive" } },
-        { make: { contains: search, mode: "insensitive" } },
-        { model: { contains: search, mode: "insensitive" } },
-        { description: { contains: search, mode: "insensitive" } },
-      ],
-    }),
-
-    ...((minPrice || maxPrice) && {
-      finalPrice: {
-        gte: minPrice ? Number(minPrice) : undefined,
-        lte: maxPrice ? Number(maxPrice) : undefined,
-      },
-    }),
-  };
-
-  /* --------------------------------------------------
-   * 5. Sorting
-   * -------------------------------------------------- */
-  let orderBy: Prisma.marketplaceListingsOrderByWithRelationInput = {
-    createdAt: "desc",
-  };
-
-  if (sort === "priceAsc") orderBy = { finalPrice: "asc" };
+    let orderBy: Prisma.marketplaceListingsOrderByWithRelationInput = {
+      createdAt: "desc",
+    };
+    if(sort === "priceAsc") orderBy = { finalPrice: "asc" };
   if (sort === "priceDesc") orderBy = { finalPrice: "desc" };
+  if (sort === "yearDesc") orderBy = { year: "desc" };
   if (sort === "mileage") orderBy = { mileage: "asc" };
 
-  /* --------------------------------------------------
-   * 6. Fetch data in parallel
-   * -------------------------------------------------- */
-  const [listings, totalCount] = await Promise.all([
+  const [listings, totalCount, allCompanyVehicles] = await Promise.all([
     prisma.marketplaceListings.findMany({
       where: whereClause,
       skip: (page - 1) * pageSize,
@@ -125,104 +136,129 @@ export default async function AutoMarketPage({
       orderBy,
     }),
     prisma.marketplaceListings.count({ where: whereClause }),
+    prisma.marketplaceListings.findMany({
+      where: { companyId },
+      select: { make: true, type: true, fuelType: true, transmission: true, condition: true },
+      take: 250,
+    }),
   ]);
 
-  /* --------------------------------------------------
-   * 7. Map listings → UI car model
-   * -------------------------------------------------- */
-  const cars = listings.map((p) => ({
-    id: p.id,
-    make: p.make ?? p.name?.split(" ")[0] ?? "Unknown",
-    model: p.model ?? p.name ?? "",
-    year: p.year ?? null,
-    price: p.finalPrice ?? 0,
-    mileage: Number(p.mileage ?? 0),
-    option: p.option || [],
-    transmission: p.transmission ?? "Automatic",
-    fuel: p.fuelType ?? "Unknown",
-    type: p.type ?? "",
-    location: p.locationName ?? "Unknown",
-    images: Array.isArray(p.images)
-      ? p.images.map((i: any) => i?.url ?? i)
-      : [],
-    badges: [
-      p.isFeatured && "Featured",
-      p.isNewArrival && "New Arrival",
-      p.isOnOffer && "Special Offer",
-    ].filter(Boolean),
-    // slug: p.slug ?? "",
-    productCategoryId: p.productCategoryId ?? null,
-  }));
+  const uniq = (arr: (string | null | undefined)[]) =>
+    Array.from(new Set(arr.map((v) => v?.trim()).filter(Boolean) as string[])).sort();
+
+  const filterOptions = {
+    makes: uniq(allCompanyVehicles.map((v) => v.make)),
+    bodyTypes: uniq(allCompanyVehicles.map((v) => v.type)),
+    fuelTypes: uniq(allCompanyVehicles.map((v) => v.fuelType)),
+    transmissions: uniq(allCompanyVehicles.map((v) => v.transmission)),
+    conditions: uniq(allCompanyVehicles.map((v) => v.condition)),
+  };
+
+  const cars = listings.map((p: any) => {
+    const media = resolveProductMedia(p);
+    return {
+      id: p.id,
+      make: p.make ?? p.name?.split(" ")[0] ?? "Vehicle",
+      model: p.model ?? p.name ?? "",
+      year: p.year ?? null,
+      price: Number(p.finalPrice ?? p.sellingPrice ?? 0),
+      mileage: Number(p.mileage ?? 0),
+      option: p.option || [],
+      transmission: p.transmission ?? "Automatic",
+      fuel: p.fuelType ?? "Petrol",
+      type: p.type ?? "Vehicle",
+      drivetrain: p.drivetrain ?? null,
+      condition: p.condition ?? null,
+      previousOwners: p.previousOwners ?? null,
+      financingAvailable: Boolean(p.financingAvailable),
+      status: p.status ?? "ACTIVE",
+      fulfillmentStatus: p.fulfillmentStatus ?? null,
+      isAvailable: p.isAvailable ?? true,
+      location: p.locationName ?? "Showroom",
+      images: media.gallery.length > 0 ? media.gallery : media.cover ? [media.cover] : [],
+      badges: [
+        p.isFeatured && "Featured",
+        p.isNewArrival && "New Arrival",
+        p.isOnOffer && "Special Offer",
+      ].filter(Boolean),
+      productCategoryId: p.productCategoryId ?? null,
+    };
+  });
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
 
-  /* --------------------------------------------------
-   * 8. Render
-   * -------------------------------------------------- */
+  const buildPageHref = (targetPage: number) => {
+    const q = new URLSearchParams();
+    Object.entries(resolvedSearch).forEach(([k, v]) => {
+      if (v) q.set(k, v);
+    });
+    q.set("page", String(targetPage));
+    return `/automotive/listings?${q.toString()}`;
+  };
+
   return (
     <div className="min-h-screen bg-slate-50">
       <Hero />
 
       <main className="max-w-7xl mx-auto px-4 py-12">
-        {/* Header + Filters */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-8">
-          <div>
-            <h2 className="text-2xl font-bold text-slate-900">
-              Current Inventory
-            </h2>
-            <p className="text-slate-500 mt-1">
-              Showing {totalCount} vehicles available.
-            </p>
+          <div className="flex flex-col gap-6 mb-8">
+            <div>
+              <h2 className="text-2xl font-bold text-slate-900">
+                Current Vehicle Inventory
+              </h2>
+              <p className="text-slate-500 mt-1">
+                Showing {totalCount} {totalCount === 1 ? "vehicle" : "vehicles"} available.
+              </p>
+            </div>
+
+            <Filters
+              slug={slug}
+              current={{
+                page,
+                search: search ?? "",
+                category: selectedCategory ?? "",
+                sort,
+                minPrice: minPrice ?? "",
+                maxPrice: maxPrice ?? "",
+                make: make ?? "",
+                vehicleType: vehicleType ?? "",
+                fuelType: fuelType ?? "",
+                transmission: transmission ?? "",
+                condition: condition ?? "",
+                minYear: resolvedSearch.minYear ?? "",
+                maxYear: resolvedSearch.maxYear ?? "",
+              }}
+              filterOptions={filterOptions}
+            />
           </div>
 
-          <Filters
+          <CategoryBar
+            categories={subcategories}
+            parent={null}
+            currentCategory={selectedCategory}
             slug={slug}
-            current={{
-              page,
-              search: search ?? "",
-              category: selectedCategory ?? "",
-              sort,
-              minPrice: minPrice ?? "",
-              maxPrice: maxPrice ?? "",
-            }}
-            parentCategory={
-              parentCategory
-                ? { id: parentCategory.id, name: parentCategory.displayName }
-                : null
-            }
-            subcategories={subcategories}
           />
-        </div>
 
-        <CategoryBar
-          categories={subcategories}
-          parent={
-            parentCategory
-              ? { id: parentCategory.id, name: parentCategory.displayName }
-              : null
-          }
-          currentCategory={selectedCategory}
-          slug={slug}
-        />
+          <div className="mt-8">
+            <CarGrid cars={cars} currency={currency} />
+          </div>
 
-        <div className="mt-8">
-          <CarGrid cars={cars} />
-        </div>
-
-        {/* Pagination */}
-        <div className="flex justify-center mt-10 gap-2">
-          {Array.from({ length: totalPages }, (_, i) => (
-            <a
-              key={i}
-              href={`/automotive/listings?page=${i + 1}`}
-              className={`px-3 py-1 border rounded ${
-                i + 1 === page ? "bg-gray-200" : ""
-              }`}
-            >
-              {i + 1}
-            </a>
-          ))}
-        </div>
+          {totalPages > 1 && (
+            <div className="flex justify-center mt-10 gap-2">
+              {Array.from({ length: totalPages }, (_, i) => (
+                <a
+                  key={i}
+                  href={buildPageHref(i + 1)}
+                  className={`px-3.5 py-1.5 border rounded-lg text-sm font-medium ${i + 1 === page
+                      ? "bg-slate-900 text-white border-slate-900"
+                      : "bg-white text-slate-700 hover:bg-gray-50"
+                    }`}
+                >
+                  {i + 1}
+                </a>
+              ))}
+            </div>
+          )}
       </main>
 
       <NewsletterSection />

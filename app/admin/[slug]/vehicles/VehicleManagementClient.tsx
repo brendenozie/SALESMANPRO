@@ -155,6 +155,14 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
   // --- CRUD Operations ---
   const handleDeleteVehicle = useCallback(async (vehicleId: string) => {
     try {
+      const res = await fetch(`${apiBaseUrl}/admin/my-market-place/delete/${vehicleId}`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.message || errData.error || 'Failed to delete vehicle.');
+      }
       setVehicles(prevVehicles => prevVehicles.filter(p => p.id !== vehicleId));
       setIsDeleteModalOpen(false);
       setSelectedVehicle(null);

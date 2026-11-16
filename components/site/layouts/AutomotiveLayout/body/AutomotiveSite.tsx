@@ -39,19 +39,19 @@ const tours = [
     id: 'tour1',
     thumbnail: '/assets/tour1-thumb.jpg',
     videoId: 'XxVg_s8xAms', // e.g. YouTube ID or internal asset
-    title: 'Modern Loft in Downtown',
+    title: 'Executive SUV 360° Walkaround',
   },
   {
     id: 'tour2',
     thumbnail: '/assets/tour2-thumb.jpg',
     videoId: 'L61p2uyiMSo',
-    title: 'Beachfront Villa Tour',
+    title: 'Luxury Sedan Interior & Cockpit',
   },
   {
     id: 'tour3',
     thumbnail: '/assets/tour3-thumb.jpg',
     videoId: '3fumBcKC6RE',
-    title: 'Suburban Family Home',
+    title: '4x4 Off-Road & Performance Test',
   },
 ];
 
@@ -73,7 +73,7 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
 
   // Use pageData for all content
   const siteData = pageData || storeFormData;
-  
+
   // marketplaceListings from siteData → map to VehicleCardProps
   const listings = siteData?.marketplaceListings || [];
 
@@ -110,18 +110,18 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
     if (filters.maxPrice) queryParams.append("maxPrice", filters.maxPrice);
     queryParams.append("isBuy", String(filters.isBuy));
     // Navigate to search results page with query params
-    window.location.href = `/search?${queryParams.toString()}`;
+    window.location.href = `/automotive/listings?${queryParams.toString()}`;
   }, [filters]);
 
   const locations = storeFormData?.CompanyLocation
     ? storeFormData.CompanyLocation.map((loc: any) => ({
-        name: loc.name,
-        slug: loc.slug || loc.name?.toLowerCase().replace(/\s+/g, "-"),
-        metaKeywords: loc.metaKeywords || "",
-        status: loc.status || "active",
-        parentId: loc.parentId || null,
-        ...loc,
-      }))
+      name: loc.name,
+      slug: loc.slug || loc.name?.toLowerCase().replace(/\s+/g, "-"),
+      metaKeywords: loc.metaKeywords || "",
+      status: loc.status || "active",
+      parentId: loc.parentId || null,
+      ...loc,
+    }))
     : [];
 
   const renderSection = (sec: any, idx: number) => {
@@ -133,7 +133,7 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
           <HeroSection
             store={storeFormData}
             trendingLocations={locations}
-            onSearch={() => {}}
+            onSearch={() => { }}
           />
         </div>
       );
@@ -142,7 +142,7 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
     if (key.includes('featured') || key.includes('automotivefeaturedlistingswrapper')) {
       return (
         <div id={sec.id || "section-automotive-featured-listings"} data-editor-section={sec.id || "automotive-featured-listings"} data-editor-component="AutomotiveFeaturedListingsWrapper" key={sec.id || idx}>
-          <AutomotiveFeaturedListingsWrapper companyId={pageData.id}/>
+          <AutomotiveFeaturedListingsWrapper companyId={pageData.id} />
         </div>
       );
     }
@@ -158,7 +158,7 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
     if (key.includes('browse') || key.includes('browsebycategory')) {
       return (
         <div id={sec.id || "section-browse-by-category"} data-editor-section={sec.id || "browse-by-category"} data-editor-component="BrowseByCategory" key={sec.id || idx}>
-          <BrowseByCategory store={storeFormData}/>
+          <BrowseByCategory store={storeFormData} />
         </div>
       );
     }
@@ -212,12 +212,12 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
         <HeroSection
           store={storeFormData}
           trendingLocations={locations}
-          onSearch={() => {}}
+          onSearch={() => { }}
         />
       </div>
 
       <div id="section-automotive-featured-listings" data-editor-section="automotive-featured-listings" data-editor-component="AutomotiveFeaturedListingsWrapper">
-        <AutomotiveFeaturedListingsWrapper companyId={pageData.id}/>
+        <AutomotiveFeaturedListingsWrapper companyId={pageData.id} />
       </div>
 
       <div id="section-how-it-works" data-editor-section="how-it-works" data-editor-component="HowItWorks">
@@ -225,12 +225,12 @@ export default function AutomotiveSite({ pageData, companyId }: { pageData: Stor
       </div>
 
       <div id="section-browse-by-category" data-editor-section="browse-by-category" data-editor-component="BrowseByCategory">
-        <BrowseByCategory store={storeFormData}/>
+        <BrowseByCategory store={storeFormData} />
       </div>
 
       <div id="section-trending-locations" data-editor-section="trending-locations" data-editor-component="TrendingLocations">
         <TrendingLocations locations={locations} slug={"slug"} />
-      </div>      
+      </div>
 
       <div id="section-popular-vehicles" data-editor-section="popular-vehicles" data-editor-component="PopularVehiclesWrapper">
         <PopularVehiclesWrapper companyId={pageData.id} />
