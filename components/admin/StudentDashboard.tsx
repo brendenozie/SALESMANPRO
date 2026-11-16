@@ -23,7 +23,7 @@ import SubjectJourneyCard from "@/components/learning/SubjectJourneyCard";
 import LearningEmptyState from "@/components/learning/LearningEmptyState";
 import AdaptiveMasteryPanel from "@/components/learning/AdaptiveMasteryPanel";
 import CollaborationPanel from "@/components/learning/CollaborationPanel";
-import { StudentLearningCompanion } from "@/components/school/ai/StudentLearningCompanion";
+import StudentLearningCompanion from "@/components/school/ai/StudentLearningCompanion";
 
 export type StudentStat = {
   title: string;
@@ -95,6 +95,9 @@ export type TeacherFeedbackSummary = {
 };
 
 export interface StudentDashboardData {
+  studentId?: string;
+  admissionNumber?: string;
+  loginCode?: string;
   studentName: string;
   studentGradeLevel: string;
   academicTermLabel?: string;
@@ -123,6 +126,9 @@ interface StudentDashboardProps extends StudentDashboardData {
 
 export default function StudentDashboard({
   adminSlug,
+  studentId,
+  admissionNumber,
+  loginCode,
   studentName = "Student",
   studentGradeLevel = "Enrolled",
   academicTermLabel,
@@ -194,8 +200,8 @@ export default function StudentDashboard({
                     type="button"
                     onClick={() => setActiveView("overview")}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeView === "overview"
-                        ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
-                        : "text-slate-600 dark:text-slate-300"
+                      ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                      : "text-slate-600 dark:text-slate-300"
                       }`}
                   >
                     <HomeIcon className="w-3.5 h-3.5" />
@@ -205,8 +211,8 @@ export default function StudentDashboard({
                     type="button"
                     onClick={() => setActiveView("coach")}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${activeView === "coach"
-                        ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
-                        : "text-slate-600 dark:text-slate-300"
+                      ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm"
+                      : "text-slate-600 dark:text-slate-300"
                       }`}
                   >
                     <SparklesIcon className="w-3.5 h-3.5" />
@@ -240,6 +246,9 @@ export default function StudentDashboard({
           <StudentLearningCompanion
             slug={adminSlug}
             companyId={companyId}
+            studentId={studentId}
+            admissionNumber={admissionNumber}
+            loginCode={loginCode}
             studentName={studentName}
             gradeLevel={studentGradeLevel}
             defaultSubject={activeSubject || nextLesson?.title || myCourses[0]?.name}

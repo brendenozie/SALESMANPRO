@@ -289,24 +289,29 @@ Respond strictly in JSON matching:
   "xpEarned": 25
 }`;
 
-    const res = await aiService.generateText(
-      {
-        prompt,
-        systemPrompt:
-          "You are a warm, child-safe Socratic AI Learning Companion for school students. Never give direct copy-paste exam answers; always guide step by step with encouragement, stories, and visual examples.",
-        jsonSchema: true,
-        temperature: 0.5,
-      },
-      {
-        companyId: ctx.companyId,
-        userId: ctx.userId,
-        source: "WEB",
-        feature: "student_companion",
-        actionId: "SCHOOL_STUDENT_TUTOR",
-        schoolRole: "STUDENT",
-        safetyProfile: "SCHOOL_STUDENT_SOCRATIC",
-      },
-    );
+    let res: { json?: any; text?: string } = { json: {}, text: "" };
+    try {
+      res = await aiService.generateText(
+        {
+          prompt,
+          systemPrompt:
+            "You are a warm, child-safe Socratic AI Learning Companion for school students. Never give direct copy-paste exam answers; always guide step by step with encouragement, stories, and visual examples.",
+          jsonSchema: true,
+          temperature: 0.5,
+        },
+        {
+          companyId: ctx.companyId,
+          userId: ctx.userId,
+          source: "WEB",
+          feature: "student_companion",
+          actionId: "SCHOOL_STUDENT_TUTOR",
+          schoolRole: "STUDENT",
+          safetyProfile: "SCHOOL_STUDENT_SOCRATIC",
+        },
+      );
+    } catch {
+      // Gracefully fall back to the structured Socratic curriculum builder below when AI credits or provider are unavailable
+    }
 
     const rawJson = (res.json as any) || {};
     const lessonResponse = {
@@ -638,24 +643,29 @@ Return valid JSON matching:
   ]
 }`;
 
-    const aiRes = await aiService.generateText(
-      {
-        prompt,
-        systemPrompt:
-          "You are an expert CBC Educator and Interactive Curriculum Author creating student-friendly lesson notes, worked examples, flashcards, and gamified mastery quizzes.",
-        jsonSchema: true,
-        temperature: 0.6,
-      },
-      {
-        companyId: ctx.companyId,
-        userId: ctx.userId,
-        source: "WEB",
-        feature: "student_topic_study_notes",
-        actionId: "SCHOOL_LESSON_PLAN_GEN",
-        schoolRole: "STUDENT",
-        safetyProfile: "SCHOOL_STUDENT_SOCRATIC",
-      },
-    );
+    let aiRes: { json?: any; text?: string } = { json: {}, text: "" };
+    try {
+      aiRes = await aiService.generateText(
+        {
+          prompt,
+          systemPrompt:
+            "You are an expert CBC Educator and Interactive Curriculum Author creating student-friendly lesson notes, worked examples, flashcards, and gamified mastery quizzes.",
+          jsonSchema: true,
+          temperature: 0.6,
+        },
+        {
+          companyId: ctx.companyId,
+          userId: ctx.userId,
+          source: "WEB",
+          feature: "student_topic_study_notes",
+          actionId: "SCHOOL_LESSON_PLAN_GEN",
+          schoolRole: "STUDENT",
+          safetyProfile: "SCHOOL_STUDENT_SOCRATIC",
+        },
+      );
+    } catch {
+      // Gracefully fall back to structured CBC study guide template below when AI credits or provider are unavailable
+    }
 
     const raw = (aiRes.json as any) || {};
     const studentNotes = {

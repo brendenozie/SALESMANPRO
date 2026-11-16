@@ -477,7 +477,10 @@ export async function resolveSchoolActorContext(
     resolvedRole = "STUDENT";
   } else if (parentRecord && !isVerifiedAdminOrStaff && !educatorRecord) {
     resolvedRole = "PARENT";
-  } else if (dbUser.role === "STUDENT" && !isVerifiedAdminOrStaff) {
+  } else if (
+    ["STUDENT", "SENIOR", "JUNIOR", "SOPHOMORE", "FRESHMAN"].includes(String(dbUser.role || "").toUpperCase()) &&
+    !isVerifiedAdminOrStaff
+  ) {
     resolvedRole = "STUDENT";
   } else if (dbUser.role === "PARENT" && !isVerifiedAdminOrStaff) {
     resolvedRole = "PARENT";

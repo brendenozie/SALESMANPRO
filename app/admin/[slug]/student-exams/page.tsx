@@ -78,7 +78,6 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
       ? await prisma.exam.findMany({
           where: {
             companyId: company.id,
-            status: { in: ["PUBLISHED", "SCHEDULED", "ACTIVE", "COMPLETED", "Published", "Completed"] },
             OR: [
               ...(courseIds.length > 0 ? [{ courseId: { in: courseIds } }] : []),
               ...(academicLevelId ? [{ academicLevelId }] : []),
@@ -86,13 +85,13 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
           },
           include: {
             course: { select: { title: true, code: true } },
-            category: { select: { name: true } },
+            examCategory: { select: { name: true } },
             submissions: {
               where: { studentId: student.id },
               take: 1,
             },
           },
-          orderBy: { examDate: "asc" },
+          orderBy: { date: "asc" },
           take: 40,
         })
       : [];
@@ -103,7 +102,7 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
     let status: RealStudentExamItem["status"] = "Upcoming";
     if (sub) {
       status = sub.score !== null && sub.score !== undefined ? "Graded" : "Submitted";
-    } else if (ex.examDate < now) {
+    } else if (ex.date < now) {
       status = "Completed";
     }
 
@@ -111,10 +110,10 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
       id: ex.id,
       title: ex.title,
       subject: ex.course?.title || "General",
-      category: ex.category?.name || String(ex.examType || "Exam"),
-      examDate: ex.examDate.toISOString(),
+      category: ex.examCategory?.name || String(ex.type || "Exam"),
+      examDate: ex.date.toISOString(),
       durationMinutes: ex.durationMinutes || 60,
-      maxScore: ex.maxScore || 100,
+      maxScore: ex.totalPoints || 100,
       isOnline: Boolean(ex.isOnline),
       status,
       score: sub?.score ?? null,

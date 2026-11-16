@@ -22,14 +22,14 @@ export async function GET(
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch {}
+    } catch { }
 
     const company = await prisma.company.findUnique({
       where: { slug },
       select: { id: true, name: true },
     });
 
-    const student = await prisma.student.findFirst({
+    let student = await prisma.student.findFirst({
       where: {
         userId,
         ...(company ? { companyId: company.id } : {}),
@@ -65,6 +65,80 @@ export async function GET(
       },
     });
 
+    if (!student && company) {
+      const dbUser = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, name: true, email: true, role: true },
+      }).catch(() => null);
+
+      if (dbUser) {
+        const nameParts = (dbUser.name || "School Student").trim().split(/\s+/);
+        const firstName = nameParts[0] || "School";
+        const lastName = nameParts.slice(1).join(" ") || "Student";
+        student = await prisma.student.findFirst({
+          where: { userId: dbUser.id },
+          include: {
+            user: { select: { name: true, email: true } },
+            StudentAcademicLevel: {
+              include: { academicLevel: true, classRoom: true },
+              orderBy: { assignedAt: "desc" },
+              take: 1,
+            },
+            Grade: { include: { course: true }, orderBy: { createdAt: "desc" }, take: 8 },
+            enrolledCourses: {
+              include: {
+                course: {
+                  include: {
+                    assignments: {
+                      where: { status: "Published", dueDate: { gte: new Date() } },
+                      orderBy: { dueDate: "asc" },
+                      take: 3,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        if (!student) {
+          student = await prisma.student.create({
+            data: {
+              userId: dbUser.id,
+              companyId: company.id,
+              firstName,
+              lastName,
+              contactEmail: dbUser.email || null,
+              admissionNumber: `ADM-${Date.now().toString(36).toUpperCase()}`,
+              loginCode: Math.floor(100000 + Math.random() * 900000).toString(),
+            },
+            include: {
+              user: { select: { name: true, email: true } },
+              StudentAcademicLevel: {
+                include: { academicLevel: true, classRoom: true },
+                orderBy: { assignedAt: "desc" },
+                take: 1,
+              },
+              Grade: { include: { course: true }, orderBy: { createdAt: "desc" }, take: 8 },
+              enrolledCourses: {
+                include: {
+                  course: {
+                    include: {
+                      assignments: {
+                        where: { status: "Published", dueDate: { gte: new Date() } },
+                        orderBy: { dueDate: "asc" },
+                        take: 3,
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          });
+        }
+      }
+    }
+
     if (!student) {
       return NextResponse.json({ error: "Student profile not found" }, { status: 404 });
     }
@@ -77,20 +151,20 @@ export async function GET(
     // Classroom-assigned courses (or fallback to CourseEnrollment)
     const classroomCourses = classroomId
       ? await prisma.courseEducatorAssignment.findMany({
-          where: { classRoomId: classroomId },
-          include: {
-            course: {
-              include: {
-                assignments: {
-                  where: { status: "Published", dueDate: { gte: new Date() } },
-                  orderBy: { dueDate: "asc" },
-                  take: 4,
-                },
+        where: { classRoomId: classroomId },
+        include: {
+          course: {
+            include: {
+              assignments: {
+                where: { status: "Published", dueDate: { gte: new Date() } },
+                orderBy: { dueDate: "asc" },
+                take: 4,
               },
             },
-            educator: { include: { user: { select: { name: true } } } },
           },
-        })
+          educator: { include: { user: { select: { name: true } } } },
+        },
+      })
       : [];
 
     const courseIds = Array.from(
@@ -111,28 +185,28 @@ export async function GET(
     ] = await Promise.all([
       classroomId && companyId
         ? prisma.classSchedule.findMany({
-            where: { classroomId, companyId },
-            include: { course: true, classroom: true },
-            orderBy: { startTime: "asc" },
-          })
+          where: { classroomId, companyId },
+          include: { course: true, classroom: true },
+          orderBy: { startTime: "asc" },
+        })
         : Promise.resolve([]),
       companyId
         ? prisma.announcement.findMany({
-            where: {
-              companyId,
-              status: "PUBLISHED",
-              OR: [
-                { audience: "ALL" },
-                { audience: "STUDENT" },
-                { audience: "STUDENT", targetStudentIds: { has: student.id } },
-                ...(academicLevelId
-                  ? [{ audience: "ACADEMIC_LEVEL", targetAcademicLevelIds: { has: academicLevelId } }]
-                  : []),
-              ],
-            },
-            orderBy: { createdAt: "desc" },
-            take: 5,
-          })
+          where: {
+            companyId,
+            status: "PUBLISHED",
+            OR: [
+              { audience: "ALL" },
+              { audience: "STUDENT" },
+              { audience: "STUDENT", targetStudentIds: { has: student.id } },
+              ...(academicLevelId
+                ? [{ audience: "ACADEMIC_LEVEL", targetAcademicLevelIds: { has: academicLevelId } }]
+                : []),
+            ],
+          },
+          orderBy: { createdAt: "desc" },
+          take: 5,
+        })
         : Promise.resolve([]),
       prisma.attendanceRecord.findMany({
         where: { studentId: student.id },
@@ -142,24 +216,24 @@ export async function GET(
       }),
       companyId && (courseIds.length > 0 || academicLevelId)
         ? prisma.exam.findMany({
-            where: {
-              companyId,
-              status: { in: ["PUBLISHED", "SCHEDULED", "ACTIVE", "Published"] },
-              examDate: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
-              OR: [
-                ...(courseIds.length > 0 ? [{ courseId: { in: courseIds } }] : []),
-                ...(academicLevelId ? [{ academicLevelId }] : []),
-              ],
-            },
-            include: { course: { select: { title: true } } },
-            orderBy: { examDate: "asc" },
-            take: 4,
-          })
+          where: {
+            companyId,
+            isPublished: true,
+            date: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+            OR: [
+              ...(courseIds.length > 0 ? [{ courseId: { in: courseIds } }] : []),
+              ...(academicLevelId ? [{ academicLevelId }] : []),
+            ],
+          },
+          include: { course: { select: { title: true } } },
+          orderBy: { date: "asc" },
+          take: 4,
+        })
         : Promise.resolve([]),
       prisma.assignmentSubmission.findMany({
         where: {
           studentId: student.id,
-          OR: [{ feedback: { not: null } }, { grade: { not: null } }],
+          OR: [{ comments: { not: null } }, { grade: { not: null } }],
         },
         include: {
           assignment: {
@@ -171,19 +245,19 @@ export async function GET(
       }),
       companyId
         ? prisma.term.findFirst({
-            where: { companyId, isActive: true },
-            include: { academicYear: { select: { name: true } } },
-          })
+          where: { companyId, isActive: true },
+          include: { academicYear: { select: { name: true } } },
+        })
         : Promise.resolve(null),
       companyId
         ? prisma.aIAgentMemory.findFirst({
-            where: {
-              companyId,
-              scope: "CONVERSATION",
-              key: `student_companion_profile:${student.id}`,
-            },
-            select: { metadata: true },
-          }).catch(() => null)
+          where: {
+            companyId,
+            scope: "CONVERSATION",
+            key: `student_companion_profile:${student.id}`,
+          },
+          select: { metadata: true },
+        }).catch(() => null)
         : Promise.resolve(null),
     ]);
 
@@ -198,9 +272,9 @@ export async function GET(
     const avgScore =
       student.Grade.length > 0
         ? student.Grade.reduce(
-            (acc, curr) => acc + (Number(curr.score ?? curr.gradeValue) || 0),
-            0
-          ) / student.Grade.length
+          (acc, curr) => acc + (Number(curr.score ?? curr.gradeValue) || 0),
+          0
+        ) / student.Grade.length
         : null;
     const cbc = avgScore !== null ? scoreToCbcRating(avgScore) : { code: "ME", descriptor: "Meeting Expectation" };
 
@@ -281,6 +355,9 @@ export async function GET(
     const badges: string[] = Array.isArray(mem.badges) ? mem.badges : [];
 
     const responseData = {
+      studentId: student.id,
+      admissionNumber: student.admissionNumber,
+      loginCode: student.loginCode,
       studentName: `${student.firstName} ${student.lastName}`.trim(),
       studentGradeLevel: currentLevelEntry
         ? `${currentLevelEntry.classRoom?.name || "Class"} · ${currentLevelEntry.academicLevel?.name || ""}`
@@ -316,23 +393,23 @@ export async function GET(
       ],
       nextLesson: nextSlot
         ? {
-            courseId: nextSlot.courseId,
-            title: nextSlot.course.title,
-            topic: nextSlot.topic || "Classroom Lesson",
-            time: new Date(nextSlot.startTime).toLocaleTimeString([], {
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-            location: nextSlot.classroom?.name || "Assigned Room",
-            dayOfWeek: String(nextSlot.dayOfWeek || todayDay),
-          }
+          courseId: nextSlot.courseId,
+          title: nextSlot.course.title,
+          topic: nextSlot.topic || "Classroom Lesson",
+          time: new Date(nextSlot.startTime).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          location: nextSlot.classroom?.name || "Assigned Room",
+          dayOfWeek: String(nextSlot.dayOfWeek || todayDay),
+        }
         : null,
       upcomingAssignments,
       upcomingExams: upcomingExams.map((ex) => ({
         id: ex.id,
         title: ex.title,
         subject: ex.course?.title || "General",
-        date: ex.examDate.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        date: ex.date.toLocaleDateString("en-US", { month: "short", day: "numeric" }),
         durationMinutes: ex.durationMinutes || 60,
       })),
       myCourses: Array.from(courseMap.values()),
@@ -348,7 +425,7 @@ export async function GET(
         assignmentTitle: sub.assignment.title,
         subject: sub.assignment.course.title,
         grade: sub.grade !== null ? `${sub.grade}/${sub.assignment.maxGrade || 100}` : "Graded",
-        feedback: sub.feedback || "Work reviewed by your teacher.",
+        feedback: sub.comments || "Work reviewed by your teacher.",
       })),
       personalTimetable: activeDaySlots.slice(0, 6).map((slot) => ({
         time: new Date(slot.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -370,7 +447,7 @@ export async function GET(
 
     try {
       await cacheSet(cacheKey, responseData, 60);
-    } catch {}
+    } catch { }
 
     return formatResponse(true, responseData, "Student dashboard data fetched successfully", 200);
   } catch (error) {

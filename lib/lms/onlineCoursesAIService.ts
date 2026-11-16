@@ -65,17 +65,32 @@ export async function askOnlineLearnerTutor(params: {
     `\nLearner Question: ${params.question}`,
   ].join("\n");
 
-  const result = await centralAIService.execute(
-    buildContext(params.companyId, params.userId, params.userRole),
-    async () => ({
-      prompt,
-      systemPrompt:
-        "You are a helpful, accurate online course tutor. Be concise, encouraging, and faithful to the provided course materials.",
-    })
-  );
+  let answerText = "";
+  try {
+    const result = await centralAIService.execute(
+      buildContext(params.companyId, params.userId, params.userRole),
+      async () => ({
+        prompt,
+        systemPrompt:
+          "You are a helpful, accurate online course tutor. Be concise, encouraging, and faithful to the provided course materials.",
+      })
+    );
+    answerText =
+      typeof result.data === "string"
+        ? result.data
+        : (result.data as any)?.text || String(result.data || "");
+  } catch {
+    answerText = activeLesson
+      ? `Based on "${activeLesson.title}" in ${course.title}: ${
+          activeLesson.description ||
+          (activeLesson.content || "").slice(0, 300) ||
+          "Focus on the core objectives in this module and complete the interactive practice check below."
+        }`
+      : `In "${course.title}", review the module syllabus and interactive flashcards to reinforce the key concepts for your question.`;
+  }
 
   return {
-    answer: typeof result.data === "string" ? result.data : (result.data as any)?.text || String(result.data || ""),
+    answer: answerText,
     groundedCourse: course.title,
     groundedLesson: activeLesson?.title || null,
   };

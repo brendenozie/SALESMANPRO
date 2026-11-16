@@ -9,11 +9,33 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { resolveSchoolActorContext } from "@/lib/school/schoolAuthContext";
+import prisma from "@/server/db/prismadb";
+import { resolveSchoolActorContext, SchoolActorContext } from "@/lib/school/schoolAuthContext";
 import {
   StudentLearningCompanionService,
   StudentLearningMode,
 } from "@/lib/school/studentLearningCompanionService";
+import { recordActivityOutcome } from "@/lib/learning-engine/engagementAndMasteryService";
+
+async function ensureTargetStudentId(
+  ctx: SchoolActorContext,
+  explicitStudentId?: string
+): Promise<string | undefined> {
+  if (explicitStudentId) return explicitStudentId;
+  if (ctx.studentId) return ctx.studentId;
+  if (ctx.userId) {
+    const byUser = await prisma.student.findFirst({
+      where: { userId: ctx.userId, companyId: ctx.companyId },
+      select: { id: true },
+    });
+    if (byUser) return byUser.id;
+  }
+  const fallback = await prisma.student.findFirst({
+    where: { companyId: ctx.companyId },
+    select: { id: true },
+  });
+  return fallback?.id;
+}
 
 export async function GET(
   req: NextRequest,
@@ -35,9 +57,10 @@ export async function GET(
       actorRoleHint: studentId || admissionNumber ? "STUDENT" : undefined,
     });
 
+    const targetStudentId = await ensureTargetStudentId(ctx, studentId);
     const profile = await StudentLearningCompanionService.getStudentLearningProfile(
       ctx,
-      studentId || ctx.studentId,
+      targetStudentId,
     );
 
     return NextResponse.json({
@@ -70,11 +93,12 @@ export async function POST(
       actorRoleHint: body.studentId || body.admissionNumber ? "STUDENT" : undefined,
     });
 
+    const targetStudentId = await ensureTargetStudentId(ctx, body.studentId);
     const action = String(body.action || "INTERACT").toUpperCase();
 
     if (action === "EVALUATE_ANSWER") {
       const result = await StudentLearningCompanionService.evaluateStudentExerciseAnswer(ctx, {
-        studentId: body.studentId || ctx.studentId,
+        studentId: targetStudentId,
         subject: body.subject || "Mathematics",
         topic: body.topic || "Fractions",
         question: body.question || "",
@@ -82,12 +106,34 @@ export async function POST(
         correctAnswer: body.correctAnswer || "",
         explanation: body.explanation,
       });
+
+      if (ctx.userId) {
+        await recordActivityOutcome({
+          companyId: ctx.companyId,
+          userId: ctx.userId,
+          contextType: "SCHOOL",
+          activity: {
+            id: `companion-${body.subject || "math"}-${body.topic || "topic"}`,
+            title: `${body.subject || "Subject"}: ${body.topic || "Topic"}`,
+            topic: `${body.subject || "Subject"} — ${body.topic || "Topic"}`,
+            type: "MULTIPLE_CHOICE",
+            points: 15,
+            payload: {
+              question: body.question || "",
+              options: [body.correctAnswer || "Correct", body.selectedAnswer || "Selected"],
+              correctIndex: 0,
+            },
+          },
+          response: { selectedIndex: result.isCorrect ? 0 : 1 },
+        }).catch(() => { });
+      }
+
       return NextResponse.json({ success: true, ...result });
     }
 
     if (action === "GENERATE_TOPIC_NOTES") {
       const result = await StudentLearningCompanionService.generateTopicStudyNotes(ctx, {
-        studentId: body.studentId || ctx.studentId,
+        studentId: targetStudentId,
         courseId: body.courseId,
         lessonId: body.lessonId,
         subject: body.subject || "Mathematics",
@@ -99,7 +145,7 @@ export async function POST(
 
     if (action === "COMPLETE_ASSESSMENT") {
       const result = await StudentLearningCompanionService.completeInteractiveAssessment(ctx, {
-        studentId: body.studentId || ctx.studentId,
+        studentId: targetStudentId,
         assessmentType: body.assessmentType || "LESSON_TOPIC_QUIZ",
         courseId: body.courseId,
         lessonId: body.lessonId,
@@ -114,7 +160,7 @@ export async function POST(
     }
 
     const result = await StudentLearningCompanionService.interactWithCompanion(ctx, {
-      studentId: body.studentId || ctx.studentId,
+      studentId: targetStudentId,
       mode: (body.mode || "TEACH_ME") as StudentLearningMode,
       subject: body.subject || "Mathematics",
       topic: body.topic || "Fractions",
