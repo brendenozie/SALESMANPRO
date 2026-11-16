@@ -6443,12 +6443,6 @@ export const getCategoryMenus = (
         ],
       },
       {
-        label: "Showings",
-        href: `/admin/${adminSlug}/showings`,
-        icon: CalendarDaysIcon,
-        minTier: "Ghuba Growth",
-      }, // Schedule and manage property viewings
-      {
         label: "Travel Experts",
         href: `/admin/${adminSlug}/travel-experts`,
         icon: UserGroupIcon,
