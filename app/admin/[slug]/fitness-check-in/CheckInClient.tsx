@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import toast from "react-hot-toast";
 import {
   QrCodeIcon,
@@ -24,7 +25,7 @@ interface Props {
   initialCheckIns: any[];
 }
 
-export default function CheckInClient({ companyId, locations, members, initialCheckIns }: Props) {
+export default function CheckInClient({ companyId, slug, locations, members, initialCheckIns }: Props) {
   const [checkIns, setCheckIns] = useState<any[]>(initialCheckIns);
   const [selectedLocationId, setSelectedLocationId] = useState<string>(locations[0]?.id || "");
   const [method, setMethod] = useState<"MANUAL_STAFF" | "QR_CODE" | "KIOSK" | "NFC">("MANUAL_STAFF");
@@ -110,6 +111,12 @@ export default function CheckInClient({ companyId, locations, members, initialCh
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={`/admin/${slug}/fitness-check-in/kiosk`}
+            className="px-3.5 py-2 rounded-xl bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600/30 text-xs font-bold"
+          >
+            Launch Kiosk Mode
+          </Link>
           <select
             value={selectedLocationId}
             onChange={(e) => setSelectedLocationId(e.target.value)}

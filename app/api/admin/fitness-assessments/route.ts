@@ -1,0 +1,82 @@
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
+import prisma from "@/server/db/prismadb";
+
+export const GET = withApiHandler(
+  async (request, { companyId }) => {
+    if (!companyId) {
+      return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+    }
+
+    const { searchParams } = new URL(request.url);
+    const consumerId = searchParams.get("consumerId") || undefined;
+
+    const assessments = await prisma.fitnessAssessment.findMany({
+      where: {
+        companyId,
+        ...(consumerId ? { consumerId } : {}),
+      },
+      include: {
+        consumer: { select: { id: true, user: { select: { name: true, email: true } } } },
+        trainer: { select: { id: true, user: { select: { name: true } } } },
+      },
+      orderBy: { assessedAt: "desc" },
+      take: 50,
+    });
+
+    return formatResponse(true, assessments, "Assessments fetched", 200);
+  },
+  { requireAuth: true, requireTenant: true }
+);
+
+export const POST = withApiHandler(
+  async (request, { companyId, user }) => {
+    if (!companyId) {
+      return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+    }
+
+    const body = await request.json();
+    if (!body.consumerId) {
+      return formatResponse(false, null, "consumerId is required", 400);
+    }
+
+    const member = await prisma.consumer.findFirst({
+      where: { id: body.consumerId, companyId },
+      select: { id: true },
+    });
+    if (!member) {
+      return formatResponse(false, null, "Member not found for this company", 404);
+    }
+
+    let trainerId = body.trainerId || null;
+    if (!trainerId && user?.id) {
+      const ed = await prisma.educator.findFirst({
+        where: { companyId, userId: user.id },
+        select: { id: true },
+      });
+      if (ed) trainerId = ed.id;
+    }
+
+    const assessment = await prisma.fitnessAssessment.create({
+      data: {
+        companyId,
+        consumerId: body.consumerId,
+        trainerId,
+        weightKg: body.weightKg ? parseFloat(body.weightKg) : null,
+        bodyFatPct: body.bodyFatPct ? parseFloat(body.bodyFatPct) : null,
+        restingHr: body.restingHr ? parseInt(body.restingHr, 10) : null,
+        strengthNotes: body.strengthNotes || null,
+        cardioNotes: body.cardioNotes || null,
+        mobilityNotes: body.mobilityNotes || null,
+        goals: body.goals || null,
+      },
+      include: {
+        consumer: { select: { id: true, user: { select: { name: true, email: true } } } },
+        trainer: { select: { id: true, user: { select: { name: true } } } },
+      },
+    });
+
+    return formatResponse(true, assessment, "Fitness assessment recorded", 201);
+  },
+  { requireAuth: true, requireTenant: true }
+);

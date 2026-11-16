@@ -27,6 +27,7 @@ function run() {
     "app/api/admin/dashboard/fitness/[slug]/route.ts",
     "app/api/admin/fitness-workouts/route.ts",
     "app/api/admin/fitness-memberships/reminders/route.ts",
+    "app/api/admin/fitness-assessments/route.ts",
   ];
 
   for (const apiPath of tenantSecuredApis) {
@@ -65,7 +66,10 @@ function run() {
     "app/admin/[slug]/fitness-workouts/page.tsx",
     "app/admin/[slug]/fitness-equipment/page.tsx",
     "app/admin/[slug]/fitness-trainer-portal/page.tsx",
+    "app/admin/[slug]/fitness-check-in/kiosk/page.tsx",
     "app/site/[slug]/fitness/trainers/page.tsx",
+    "app/api/cron/fitness-expiry-reminders/route.ts",
+    "app/api/site/[slug]/fitness/progress/route.ts",
   ];
   for (const pagePath of requiredPages) {
     assert(fs.existsSync(path.join(ROOT, pagePath)), `Missing admin page: ${pagePath}`);
@@ -94,6 +98,15 @@ function run() {
 
   const listingViewSrc = read("app/site/[slug]/fitness/listings/[id]/FitnessWellnessView.tsx");
   assert(listingViewSrc.includes("/api/fitness/entitlements/verify"), "FitnessWellnessView must verify entitlements");
+
+  // 7. P3: PM2 cron-worker schedule, workout logs & fitness assessments
+  const cronWorkerSrc = read("workers/cron-worker.ts");
+  assert(cronWorkerSrc.includes("dispatchExpiringMembershipReminders"), "workers/cron-worker.ts must schedule dispatchExpiringMembershipReminders");
+  assert(cronWorkerSrc.includes("cron:fitness_expiry_reminders"), "workers/cron-worker.ts must use distributed Redis lock for fitness expiry reminders");
+
+  const schemaSrc = read("prisma/schema.prisma");
+  assert(schemaSrc.includes("model FitnessWorkoutLog"), "Prisma schema must define FitnessWorkoutLog");
+  assert(schemaSrc.includes("model FitnessAssessment"), "Prisma schema must define FitnessAssessment");
 
   console.log("✅ All SalesmanPro Gym & Fitness verification checks passed!");
 }

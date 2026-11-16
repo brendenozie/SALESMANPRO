@@ -727,7 +727,7 @@ export async function dispatchExpiringMembershipReminders(companyId: string, day
         select: {
           id: true,
           userId: true,
-          user: { select: { name: true, email: true } },
+          user: { select: { name: true, email: true, phone: true } },
         },
       },
     },
@@ -750,18 +750,49 @@ export async function dispatchExpiringMembershipReminders(companyId: string, day
     });
 
     if (!recentExists) {
-      await prisma.notification
-        .create({
-          data: {
-            userId,
-            companyId,
-            title,
-            message: `Your ${m.plan?.name || "gym"} membership expires on ${new Date(m.endDate).toLocaleDateString()}. Renew now to keep uninterrupted access.`,
-            type: "MEMBERSHIP_EXPIRY",
-            isRead: false,
-          } as any,
-        })
-        .catch(() => {});
+      const msg = `Hi ${m.consumer?.user?.name || "Member"}, your ${m.plan?.name || "gym"} membership expires on ${new Date(m.endDate).toLocaleDateString()}. Renew now to keep uninterrupted access.`;
+
+      // Dispatch via SalesmanPro unified NotificationService (In-App + Email + Push)
+      try {
+        const { NotificationService } = await import("@/lib/notifications/notificationService");
+        await NotificationService.publishEvent({
+          companyId,
+          recipientUserIds: [userId],
+          title,
+          message: msg,
+          category: "MEMBERSHIP_EXPIRY",
+          channels: ["IN_APP", "EMAIL", "PUSH"],
+          idempotencyKey: `fitness_expiry_${m.id}_${new Date(m.endDate).toISOString().slice(0, 10)}`,
+        } as any);
+      } catch {
+        await prisma.notification
+          .create({
+            data: {
+              userId,
+              companyId,
+              title,
+              message: msg,
+              type: "MEMBERSHIP_EXPIRY",
+              isRead: false,
+            } as any,
+          })
+          .catch(() => {});
+      }
+
+      // Optional WhatsApp delivery if phone is present
+      if (m.consumer?.user?.phone) {
+        try {
+          const { sendWhatsAppMessage } = await import("@/lib/whatsapp/sendMessage");
+          if (typeof sendWhatsAppMessage === "function") {
+            await sendWhatsAppMessage({
+              companyId,
+              to: m.consumer.user.phone,
+              text: msg,
+            } as any).catch(() => {});
+          }
+        } catch {}
+      }
+
       sentCount += 1;
     }
   }

@@ -30,6 +30,15 @@ export default function TrainerPortalClient({
   const [bookings, setBookings] = useState(initialBookings);
   const [plans, setPlans] = useState(initialPlans);
   const [showPlanModal, setShowPlanModal] = useState(false);
+  const [showAssessModal, setShowAssessModal] = useState(false);
+  const [assessForm, setAssessForm] = useState({
+    consumerId: members[0]?.id || "",
+    weightKg: "",
+    bodyFatPct: "",
+    restingHr: "",
+    goals: "",
+    strengthNotes: "",
+  });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [planForm, setPlanForm] = useState({
     title: "",
@@ -85,6 +94,33 @@ export default function TrainerPortalClient({
     toast.success("Workout plan assigned to member");
   };
 
+  const handleRecordAssessment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch(`/api/admin/fitness-assessments?companyId=${companyId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...assessForm,
+        trainerId: educator?.id || undefined,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      toast.error(json.message || "Failed to record assessment");
+      return;
+    }
+    setShowAssessModal(false);
+    setAssessForm({
+      consumerId: members[0]?.id || "",
+      weightKg: "",
+      bodyFatPct: "",
+      restingHr: "",
+      goals: "",
+      strengthNotes: "",
+    });
+    toast.success("Fitness assessment saved");
+  };
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 p-6 md:p-8 space-y-6">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -98,12 +134,20 @@ export default function TrainerPortalClient({
           </p>
         </div>
 
-        <button
-          onClick={() => setShowPlanModal(true)}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
-        >
-          <PlusIcon className="w-4 h-4" /> Assign Workout Plan
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setShowAssessModal(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-sm font-semibold border border-zinc-700"
+          >
+            <PlusIcon className="w-4 h-4" /> Record Assessment
+          </button>
+          <button
+            onClick={() => setShowPlanModal(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
+          >
+            <PlusIcon className="w-4 h-4" /> Assign Workout Plan
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -191,6 +235,31 @@ export default function TrainerPortalClient({
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setShowPlanModal(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancel</button>
               <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">Assign Plan</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showAssessModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <form onSubmit={handleRecordAssessment} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-3">
+            <h2 className="font-bold text-lg text-white">Record Fitness Assessment</h2>
+            <select required value={assessForm.consumerId} onChange={(e) => setAssessForm({ ...assessForm, consumerId: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm">
+              <option value="">Select Member...</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>{m.user?.name || m.user?.email || m.id}</option>
+              ))}
+            </select>
+            <div className="grid grid-cols-3 gap-2">
+              <input type="number" step="0.1" placeholder="Weight (kg)" value={assessForm.weightKg} onChange={(e) => setAssessForm({ ...assessForm, weightKg: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
+              <input type="number" step="0.1" placeholder="Body Fat %" value={assessForm.bodyFatPct} onChange={(e) => setAssessForm({ ...assessForm, bodyFatPct: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
+              <input type="number" placeholder="Resting HR" value={assessForm.restingHr} onChange={(e) => setAssessForm({ ...assessForm, restingHr: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
+            </div>
+            <input placeholder="Fitness Goals" value={assessForm.goals} onChange={(e) => setAssessForm({ ...assessForm, goals: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
+            <textarea placeholder="Strength / Mobility Notes" value={assessForm.strengthNotes} onChange={(e) => setAssessForm({ ...assessForm, strengthNotes: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" rows={2} />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowAssessModal(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">Save Assessment</button>
             </div>
           </form>
         </div>

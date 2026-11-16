@@ -19,12 +19,15 @@ import "./resolve-alias";
 import { executeScheduledPublications } from "../lib/blog/lifecycle";
 import { scanAndSendUpcomingBookingReminders } from "../lib/services/bookingReminderNotifier";
 import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weeklyDigestDeliveryService";
+import { dispatchExpiringMembershipReminders } from "../server/services/fitnessService";
+import prisma from "../server/db/prismadb";
 import { acquireLock, releaseLock } from "../lib/lock/distributed-lock";
 
 const TICK_INTERVAL_MS = 60_000; // 1 minute lightweight wake-up check
 const BLOG_PUBLISH_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
 const BOOKING_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
+const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
 
 const BOOKING_REMINDER_HOURS_AHEAD = Math.max(
   1,
@@ -35,6 +38,7 @@ let isRunning = true;
 let lastBlogPublishAt = 0;
 let lastBookingReminderAt = 0;
 let lastWeeklyDigestAt = 0;
+let lastFitnessExpiryAt = 0;
 
 async function runWithLock(
   lockKey: string,
@@ -108,12 +112,42 @@ async function runTick(): Promise<void> {
       }
     );
   }
+
+  if (!isRunning) return;
+
+  if (now - lastFitnessExpiryAt >= FITNESS_EXPIRY_INTERVAL_MS) {
+    lastFitnessExpiryAt = now;
+    await runWithLock(
+      "cron:fitness_expiry_reminders",
+      1800,
+      "FitnessExpiryReminders",
+      async () => {
+        const companies = await prisma.fitnessMembership.findMany({
+          where: { status: "ACTIVE" },
+          select: { companyId: true },
+          distinct: ["companyId"],
+        });
+        let totalChecked = 0;
+        let totalSent = 0;
+        for (const row of companies) {
+          const res = await dispatchExpiringMembershipReminders(row.companyId, 7);
+          totalChecked += res.checked;
+          totalSent += res.sentCount;
+        }
+        if (totalChecked > 0 || totalSent > 0) {
+          console.log(
+            `[CronWorker] FitnessExpiryReminders: tenants=${companies.length}, checked=${totalChecked}, sent=${totalSent}`
+          );
+        }
+      }
+    );
+  }
 }
 
 async function startWorker(): Promise<void> {
   console.log("🚀 Starting SalesmanPro Lightweight Cron Worker...");
   console.log(
-      `   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | WeeklyLearningDigest=6h (ISO-week idempotent)`
+      `   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h`
   );
 
   await runTick();
