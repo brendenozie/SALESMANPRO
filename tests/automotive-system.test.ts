@@ -105,6 +105,48 @@ function run() {
     "automotive/checkout must submit to /automotive/reserve"
   );
 
+  // 7. Milestone 5-7: Comparison, Customer Portal, Service/Rental Bookings, Margins, Status & Analytics
+  const carGrid = read("app/site/[slug]/automotive/listings/ProductCarGrid.tsx");
+  assert(
+    carGrid.includes("Vehicle Comparison") && carGrid.includes("compareList"),
+    "ProductCarGrid must support vehicle comparison"
+  );
+
+  const meAuto = read("app/api/site/[slug]/me/automotive/route.ts");
+  assert(
+    meAuto.includes("serviceBookings") && meAuto.includes("quotations") && meAuto.includes("inquiries"),
+    "me/automotive must return buyer inquiries, quotations, and serviceBookings"
+  );
+
+  const serviceBookingApi = read("app/api/site/[slug]/automotive/service-booking/route.ts");
+  assert(
+    serviceBookingApi.includes('vertical: "AUTOMOTIVE_REPAIR"'),
+    "service-booking must create AUTOMOTIVE_REPAIR ServiceBooking and ServiceJobCard"
+  );
+
+  const rentalBookingApi = read("app/api/site/[slug]/automotive/rental-booking/route.ts");
+  assert(
+    rentalBookingApi.includes("hasConflict"),
+    "rental-booking must check date-range conflicts"
+  );
+
+  const marginsApi = read("app/api/admin/automotive/margins/route.ts");
+  assert(
+    marginsApi.includes("resolveAuthorizedCompany") && marginsApi.includes("grossProfit"),
+    "automotive/margins must be tenant-scoped and compute grossProfit"
+  );
+
+  const statusApi = read("app/api/admin/automotive/status/route.ts");
+  assert(
+    statusApi.includes("resolveAuthorizedCompany") && statusApi.includes("VEHICLE_STATUS_CHANGE"),
+    "automotive/status must be tenant-scoped and audit status/handover changes"
+  );
+
+  assert(
+    !multiVertical.includes('94% OEM & Aftermarket'),
+    "multi-vertical-dashboard-service must not hardcode 94% OEM & Aftermarket"
+  );
+
   console.log("✅ All automotive system audit & repair checks passed.");
 }
 
