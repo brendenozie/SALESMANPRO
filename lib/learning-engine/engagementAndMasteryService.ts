@@ -54,7 +54,7 @@ const DEFAULT_MISSIONS: LearningMission[] = [
 ];
 
 function getContextKey(contextType: LearningContextType, userId: string) {
-  return `${contextType}:${userId}`;
+  return `learning_engine:${contextType}:${userId}`;
 }
 
 export async function getLearnerEngagementState(
@@ -65,13 +65,13 @@ export async function getLearnerEngagementState(
   const row = await prisma.aIAgentMemory.findFirst({
     where: {
       companyId,
-      agentType: "LEARNING_ENGAGEMENT_ENGINE",
-      contextKey: getContextKey(contextType, userId),
+      scope: "CONVERSATION",
+      key: getContextKey(contextType, userId),
     },
-    select: { memoryData: true },
+    select: { metadata: true },
   });
 
-  const raw: any = row?.memoryData || {};
+  const raw: any = row?.metadata || {};
   const xp = typeof raw.xp === "number" ? raw.xp : 0;
   return {
     xp,
@@ -173,24 +173,28 @@ export async function recordActivityOutcome(params: {
   state.level = Math.max(1, Math.floor(state.xp / 100) + 1);
 
   // Persist to AIAgentMemory
-  const contextKey = getContextKey(contextType, userId);
+  const memoryKey = getContextKey(contextType, userId);
   const existing = await prisma.aIAgentMemory.findFirst({
-    where: { companyId, agentType: "LEARNING_ENGAGEMENT_ENGINE", contextKey },
+    where: { companyId, scope: "CONVERSATION", key: memoryKey },
     select: { id: true },
   });
 
   if (existing) {
     await prisma.aIAgentMemory.update({
       where: { id: existing.id },
-      data: { memoryData: state as any },
+      data: {
+        content: `Learning Engine (${contextType}) — Level ${state.level} (${state.xp} XP)`,
+        metadata: state as any,
+      },
     });
   } else {
     await prisma.aIAgentMemory.create({
       data: {
         companyId,
-        agentType: "LEARNING_ENGAGEMENT_ENGINE",
-        contextKey,
-        memoryData: state as any,
+        scope: "CONVERSATION",
+        key: memoryKey,
+        content: `Learning Engine (${contextType}) — Level ${state.level} (${state.xp} XP)`,
+        metadata: state as any,
       },
     });
   }

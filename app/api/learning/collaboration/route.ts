@@ -72,15 +72,16 @@ export const GET = withApiHandler(async (request: Request) => {
   const rows = await prisma.aIAgentMemory.findMany({
     where: {
       companyId,
-      agentType: "SCHOOL_COLLABORATION_HUB",
+      scope: "CONVERSATION",
+      key: { startsWith: "school_collab:" },
     },
     orderBy: { updatedAt: "desc" },
     take: 12,
-    select: { id: true, contextKey: true, memoryData: true, updatedAt: true },
+    select: { id: true, key: true, metadata: true, updatedAt: true },
   });
 
   const items = rows.map((r) => {
-    const d: any = r.memoryData || {};
+    const d: any = r.metadata || {};
     return {
       id: r.id,
       title: String(d.title || "Class Learning Challenge"),
@@ -91,11 +92,11 @@ export const GET = withApiHandler(async (request: Request) => {
       updatesCount: Array.isArray(d.updates) ? d.updates.length : 0,
       recentUpdates: Array.isArray(d.updates)
         ? d.updates.slice(-3).map((u: any) => ({
-            id: String(u.id || ""),
-            authorDisplay: String(u.authorDisplay || "Student"),
-            note: String(u.note || ""),
-            createdAt: String(u.createdAt || ""),
-          }))
+          id: String(u.id || ""),
+          authorDisplay: String(u.authorDisplay || "Student"),
+          note: String(u.note || ""),
+          createdAt: String(u.createdAt || ""),
+        }))
         : [],
       updatedAt: r.updatedAt.toISOString(),
     };
@@ -181,9 +182,10 @@ export const POST = withApiHandler(async (request: Request) => {
     const created = await prisma.aIAgentMemory.create({
       data: {
         companyId,
-        agentType: "SCHOOL_COLLABORATION_HUB",
-        contextKey: `challenge:${Date.now()}`,
-        memoryData: {
+        scope: "CONVERSATION",
+        key: `school_collab:challenge:${Date.now()}`,
+        content: title.trim().slice(0, 120),
+        metadata: {
           title: title.trim().slice(0, 120),
           description: String(description || "").trim().slice(0, 400),
           subject: String(subject || "General").trim(),
@@ -204,11 +206,11 @@ export const POST = withApiHandler(async (request: Request) => {
   // Find target challenge or create a default teacher-moderated reflection board if none exists yet
   let target = challengeId
     ? await prisma.aIAgentMemory.findFirst({
-        where: { id: challengeId, companyId, agentType: "SCHOOL_COLLABORATION_HUB" },
-      })
+      where: { id: challengeId, companyId, scope: "CONVERSATION", key: { startsWith: "school_collab:" } },
+    })
     : await prisma.aIAgentMemory.findFirst({
-        where: { companyId, agentType: "SCHOOL_COLLABORATION_HUB" },
-      });
+      where: { companyId, scope: "CONVERSATION", key: { startsWith: "school_collab:" } },
+    });
 
   const newUpdate = {
     id: `upd-${Date.now()}`,
@@ -221,9 +223,10 @@ export const POST = withApiHandler(async (request: Request) => {
     target = await prisma.aIAgentMemory.create({
       data: {
         companyId,
-        agentType: "SCHOOL_COLLABORATION_HUB",
-        contextKey: "challenge:class-project-board",
-        memoryData: {
+        scope: "CONVERSATION",
+        key: "school_collab:class-project-board",
+        content: "Class Learning & Project Board",
+        metadata: {
           title: "Class Learning & Project Board",
           description: "Share what you built or discovered in class today.",
           subject: "All Subjects",
@@ -234,11 +237,11 @@ export const POST = withApiHandler(async (request: Request) => {
       },
     });
   } else {
-    const prev: any = target.memoryData || {};
+    const prev: any = target.metadata || {};
     const updates = Array.isArray(prev.updates) ? [...prev.updates, newUpdate].slice(-30) : [newUpdate];
     await prisma.aIAgentMemory.update({
       where: { id: target.id },
-      data: { memoryData: { ...prev, updates } as any },
+      data: { metadata: { ...prev, updates } as any },
     });
   }
 

@@ -179,10 +179,10 @@ export async function GET(
         ? prisma.aIAgentMemory.findFirst({
             where: {
               companyId,
-              agentType: "SCHOOL_STUDENT_COMPANION",
-              contextKey: `student:${student.id}`,
+              scope: "CONVERSATION",
+              key: `student_companion_profile:${student.id}`,
             },
-            select: { memoryData: true },
+            select: { metadata: true },
           }).catch(() => null)
         : Promise.resolve(null),
     ]);
@@ -275,7 +275,7 @@ export async function GET(
     const activeDaySlots = todaySlots.length > 0 ? todaySlots : timetable;
     const nextSlot = activeDaySlots[0] || null;
 
-    const mem: any = companionMemory?.memoryData || {};
+    const mem: any = companionMemory?.metadata || {};
     const xp = typeof mem.xp === "number" ? mem.xp : 0;
     const level = typeof mem.level === "number" ? mem.level : Math.max(1, Math.floor(xp / 100) + 1);
     const badges: string[] = Array.isArray(mem.badges) ? mem.badges : [];
