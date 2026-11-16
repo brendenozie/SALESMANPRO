@@ -3863,8 +3863,8 @@ export const getCategoryMenus = (
             minTier: "Ghuba Starter",
           },
           {
-            label: "Certificates & Grades",
-            href: `/admin/${adminSlug}/grading-report-card`,
+            label: "Certificates",
+            href: `/admin/${adminSlug}/certificates`,
             minTier: "Ghuba Starter",
           },
         ],
@@ -8668,6 +8668,36 @@ export const getCategoryMenus = (
         icon: BellIcon,
         minTier: "Ghuba Basic",
       },
+    ]),
+
+    OnlineLearner: filterTiers([
+      { label: "My Learning Home", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "Certificates", href: `/admin/${adminSlug}/certificates`, icon: AcademicCapIcon },
+      { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      { label: "Settings", href: `/admin/${adminSlug}/settings`, icon: Cog6ToothIcon },
+    ]),
+
+    OnlineInstructor: filterTiers([
+      { label: "Instructor Studio", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "Course Builder", href: `/admin/${adminSlug}/course-builder`, icon: AcademicCapIcon },
+      { label: "Course Catalog", href: `/admin/${adminSlug}/courses`, icon: ClipboardDocumentListIcon },
+      { label: "Course Materials", href: `/admin/${adminSlug}/course-materials`, icon: DocumentTextIcon },
+      { label: "Quizzes & Assignments", href: `/admin/${adminSlug}/course-assignments`, icon: ChartBarIcon },
+      { label: "Certificates", href: `/admin/${adminSlug}/certificates`, icon: PresentationChartBarIcon },
+      { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      { label: "Settings", href: `/admin/${adminSlug}/settings`, icon: Cog6ToothIcon },
     ]),
 
     Pupil: filterTiers([

@@ -17,7 +17,7 @@ export async function GET(
   try {
     // 1. Fetch Student and their current Classroom Anchor
     
-    const cacheKey = buildTenantCacheKey(userId, "student", {});
+    const cacheKey = buildTenantCacheKey(`${params.slug}:${userId}`, "student", {});
 
   try {
     const cached = await cacheGet(cacheKey);

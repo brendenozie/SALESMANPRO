@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { verifyAuth } from "@/lib/verifyAuth";
 
 export async function POST(req: Request) {
   try {
+    const auth = await verifyAuth(req);
+    if (!auth.success || !auth.user) {
+      return NextResponse.json(
+        { success: false, message: auth.error || "Authentication required to submit homework." },
+        { status: 401 }
+      );
+    }
+
     const body = await req.json();
     const { studentId, assignmentId, courseId, submissionContent, submissionUrl } = body;
 
@@ -13,14 +22,29 @@ export async function POST(req: Request) {
       );
     }
 
-    // Verify student exists
+    // Verify student exists and belongs to the authenticated user (or authorized staff)
     const student = await prisma.student.findUnique({
       where: { id: studentId },
-      select: { id: true, firstName: true, lastName: true },
+      select: { id: true, userId: true, companyId: true, firstName: true, lastName: true },
     });
 
     if (!student) {
       return NextResponse.json({ success: false, message: "Student record not found." }, { status: 404 });
+    }
+
+    const userRole = (auth.user.role || "").toUpperCase();
+    const isStaff = ["SUPER_ADMIN", "ADMIN", "PRINCIPAL", "HEAD_TEACHER", "TEACHER", "EDUCATOR"].includes(userRole);
+    if (!isStaff && student.userId && student.userId !== auth.user.id) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: You can only submit assignments for your own student profile." },
+        { status: 403 }
+      );
+    }
+    if (isStaff && auth.user.companyId && student.companyId && student.companyId !== auth.user.companyId && userRole !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: Cross-tenant assignment submission blocked." },
+        { status: 403 }
+      );
     }
 
     // Upsert submission

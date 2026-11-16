@@ -2,18 +2,28 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { getAuthSession } from "@/lib/auth";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { sendStudentAttendanceAlert } from "@/lib/school/whatsappSchoolService";
 
 export async function GET(req: Request) {
+  const auth = await verifyAuth(req);
+  if (!auth.success || !auth.user) {
+    return formatResponse(false, null, auth.error || "Unauthorized", 401);
+  }
+
   const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
+  const requestedCompanyId = searchParams.get("companyId");
+  const tenant = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
+  if (!tenant.authorized || !tenant.companyId) {
+    return formatResponse(false, null, tenant.error || "Forbidden: Tenant access denied", tenant.status || 403);
+  }
+
+  const companyId = tenant.companyId;
   const type = searchParams.get("type"); // "student" | "staff"
   const dateStr = searchParams.get("date"); // YYYY-MM-DD
   const classroomId = searchParams.get("classroomId");
   const academicLevelId = searchParams.get("academicLevelId");
-
-  if (!companyId) return formatResponse(false, null, "Company ID is required", 400);
 
   // If explicitly requested staff attendance
   if (type === "staff") {
@@ -24,7 +34,7 @@ export async function GET(req: Request) {
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch (e) {}
+    } catch (e) { }
 
     const [logs, totalUsers] = await Promise.all([
       prisma.staffAttendanceRecord.findMany({
@@ -57,7 +67,7 @@ export async function GET(req: Request) {
 
     try {
       await cacheSet(cacheKey, { logs, stats }, 30);
-    } catch (e) {}
+    } catch (e) { }
 
     return NextResponse.json({ logs, stats });
   }
@@ -81,11 +91,11 @@ export async function GET(req: Request) {
           companyId,
           ...(classroomId && classroomId !== "All"
             ? {
-                OR: [
-                  { currentClass: classroomId },
-                  { id: classroomId },
-                ],
-              }
+              OR: [
+                { currentClass: classroomId },
+                { id: classroomId },
+              ],
+            }
             : {}),
         },
         select: {
@@ -201,13 +211,20 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const session = await getAuthSession();
-    const body = await req.json();
-    const { companyId, date, records } = body;
-
-    if (!companyId) {
-      return formatResponse(false, null, "Company ID is required", 400);
+    const auth = await verifyAuth(req);
+    if (!auth.success || !auth.user) {
+      return formatResponse(false, null, auth.error || "Unauthorized", 401);
     }
+
+    const body = await req.json();
+    const { companyId: bodyCompanyId, date, records } = body;
+
+    const tenant = await resolveAuthorizedCompany(auth.user, bodyCompanyId);
+    if (!tenant.authorized || !tenant.companyId) {
+      return formatResponse(false, null, tenant.error || "Forbidden: Tenant access denied", tenant.status || 403);
+    }
+    const companyId = tenant.companyId;
+
     if (!Array.isArray(records) || records.length === 0) {
       return formatResponse(false, null, "Records array is required", 400);
     }
@@ -300,7 +317,7 @@ export async function POST(req: Request) {
 
     try {
       await cacheDel(buildTenantCacheKey(companyId, "attendance", {}));
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(
       true,

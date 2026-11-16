@@ -1,8 +1,17 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { verifyAuth } from "@/lib/verifyAuth";
 
 export async function GET(req: Request) {
   try {
+    const auth = await verifyAuth(req);
+    if (!auth.success || !auth.user) {
+      return NextResponse.json(
+        { success: false, message: auth.error || "Unauthorized" },
+        { status: 401 }
+      );
+    }
+
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get("companyId");
     const classroomId = searchParams.get("classroomId");
@@ -12,6 +21,14 @@ export async function GET(req: Request) {
       return NextResponse.json(
         { success: false, message: "companyId is required" },
         { status: 400 }
+      );
+    }
+
+    const userRole = (auth.user.role || "").toUpperCase();
+    if (userRole !== "SUPER_ADMIN" && auth.user.companyId && auth.user.companyId !== companyId) {
+      return NextResponse.json(
+        { success: false, message: "Forbidden: Cross-tenant timetable access denied" },
+        { status: 403 }
       );
     }
 

@@ -128,9 +128,12 @@ const studentIncludeConfig = {
 };
 
 // --- GET /api/students ---
-async function handleGET(request: Request) {
+async function handleGET(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || searchParams.get("companyId");
+  if (!companyId) {
+    return formatResponse(false, null, "companyId is required", 400);
+  }
   const cacheKey = getCacheKey(companyId);
 
   // 1. Check Cache
@@ -141,9 +144,9 @@ async function handleGET(request: Request) {
     console.error("Cache fetch failure:", error);
   }
 
-  // 2. Database Fetch
+  // 2. Database Fetch (strictly tenant-scoped)
   const students = await prisma.student.findMany({
-    where: companyId ? { companyId } : {},
+    where: { companyId },
     include: studentIncludeConfig,
   });
 
@@ -165,11 +168,11 @@ async function handleGET(request: Request) {
 }
 
 // --- POST /api/students ---
-async function handlePOST(request: Request) {
+async function handlePOST(request: Request, context: { companyId?: string }) {
   const body = await request.json();
   const {
     email,
-    companyId,
+    companyId: bodyCompanyId,
     firstName,
     lastName,
     academicLevelId,
@@ -190,6 +193,10 @@ async function handlePOST(request: Request) {
     birthCertificateNumber,
     specialNeeds,
   } = body;
+  const companyId = context.companyId || bodyCompanyId;
+  if (!companyId) {
+    return formatResponse(false, null, "companyId is required.", 400);
+  }
 
   // Validation: First name and last name are required. Email is optional (supporting primary/CBC learners).
   if (!firstName || !lastName) {
@@ -317,5 +324,5 @@ async function handlePOST(request: Request) {
   );
 }
 
-export const GET = withApiHandler(handleGET);
-export const POST = withApiHandler(handlePOST);
+export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true });
+export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true });

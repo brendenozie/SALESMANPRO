@@ -27,8 +27,32 @@ export default async function StudentMessagesPage({
     return <div className="p-8 text-center text-slate-500">School not found.</div>;
   }
 
+  const student = await prisma.student.findFirst({
+    where: { userId, companyId: company.id },
+    include: {
+      StudentAcademicLevel: {
+        orderBy: { assignedAt: "desc" },
+        take: 1,
+        select: { academicLevelId: true },
+      },
+    },
+  });
+
+  const academicLevelId = student?.StudentAcademicLevel?.[0]?.academicLevelId;
+
   const announcements = await prisma.announcement.findMany({
-    where: { companyId: company.id },
+    where: {
+      companyId: company.id,
+      status: "PUBLISHED",
+      OR: [
+        { audience: "ALL" },
+        { audience: "STUDENT" },
+        ...(student ? [{ targetStudentIds: { has: student.id } }] : []),
+        ...(academicLevelId
+          ? [{ audience: "ACADEMIC_LEVEL", targetAcademicLevelIds: { has: academicLevelId } }]
+          : []),
+      ],
+    },
     orderBy: { createdAt: "desc" },
     take: 25,
     select: {

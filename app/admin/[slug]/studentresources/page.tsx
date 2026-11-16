@@ -31,22 +31,42 @@ export default async function StudentResourcesPage({
     where: { userId, companyId: company.id },
     include: {
       enrolledCourses: { select: { courseId: true } },
+      StudentAcademicLevel: {
+        orderBy: { assignedAt: "desc" },
+        take: 1,
+        select: { classRoomId: true },
+      },
     },
   });
 
   const enrolledCourseIds = student?.enrolledCourses?.map((e) => e.courseId) || [];
+  const classroomId = student?.StudentAcademicLevel?.[0]?.classRoomId;
 
-  const materials = await prisma.courseMaterial.findMany({
-    where: {
-      companyId: company.id,
-      ...(enrolledCourseIds.length > 0 ? { courseId: { in: enrolledCourseIds } } : {}),
-    },
-    include: {
-      course: { select: { title: true, code: true } },
-    },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+  let classroomCourseIds: string[] = [];
+  if (classroomId) {
+    const classroomAssignments = await prisma.courseEducatorAssignment.findMany({
+      where: { classRoomId: classroomId },
+      select: { courseId: true },
+    });
+    classroomCourseIds = classroomAssignments.map((ca) => ca.courseId);
+  }
+
+  const accessibleCourseIds = Array.from(new Set([...enrolledCourseIds, ...classroomCourseIds]));
+
+  const materials =
+    accessibleCourseIds.length > 0
+      ? await prisma.courseMaterial.findMany({
+        where: {
+          companyId: company.id,
+          courseId: { in: accessibleCourseIds },
+        },
+        include: {
+          course: { select: { title: true, code: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      })
+      : [];
 
   return (
     <div className="p-6 md:p-8 max-w-5xl mx-auto space-y-6">

@@ -45,6 +45,9 @@ import PublicSpeakingDashboardClient from '@/components/admin/PublicSpeakingDash
 import ExecutiveCoachDashboardClient from '@/components/admin/ExecutiveCoachDashboardClient';
 import EducationDashboardClient from '@/components/admin/EducationDashboardClient';
 import HybridEducationDashboardClient from '@/components/admin/HybridEducationDashboardClient';
+import OnlineLearnerDashboard from '@/components/admin/OnlineLearnerDashboard';
+import OnlineInstructorDashboard from '@/components/admin/OnlineInstructorDashboard';
+import { getOnlineLearnerDashboardData, getOnlineInstructorDashboardData } from '@/lib/lms/lmsService';
 
 import {
   getServiceProviderDashboardData,
@@ -522,8 +525,24 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
       return <PlaygroupDashboard adminSlug={slug} schoolName={company?.name} />;
     }
 
-    // --- Student Dashboard ---
+    // --- Student / Online Learner Dashboard ---
     if (userRole === 'STUDENT' || userRole === 'SENIOR') {
+      if (
+        taxonomy.educationModel === 'ONLINE_COURSES' ||
+        taxonomy.educationModel === 'TRAINING_INSTITUTE'
+      ) {
+        const learnerData = await getOnlineLearnerDashboardData(companyId, currentUserId);
+        return (
+          <OnlineLearnerDashboard
+            slug={slug}
+            companyId={companyId}
+            companyName={company?.name || undefined}
+            learnerName={session.user?.name || 'Learner'}
+            data={learnerData}
+          />
+        );
+      }
+
       let studentDashboardData: any;
       try {
         isLoading = true;
@@ -758,6 +777,20 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
           />
         );
       } else {
+        if (
+          taxonomy.educationModel === 'ONLINE_COURSES' ||
+          taxonomy.educationModel === 'TRAINING_INSTITUTE'
+        ) {
+          const instructorData = await getOnlineInstructorDashboardData(companyId, currentUserId);
+          return (
+            <OnlineInstructorDashboard
+              slug={slug}
+              companyName={company?.name || undefined}
+              data={instructorData}
+            />
+          );
+        }
+
         // Tutor Dashboard (runtime validation omitted for brevity)
         let tutorDashboardData: any;
         try {

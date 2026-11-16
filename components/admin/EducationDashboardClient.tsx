@@ -85,7 +85,7 @@ export default function EducationDashboardClient({
     { label: "Create New Course", href: `/admin/${effectiveSlug}/course-builder`, icon: PlusCircleIcon, color: "bg-purple-600 hover:bg-purple-700 text-white font-bold" },
     { label: "Enroll Student", href: `/admin/${effectiveSlug}/students`, icon: UsersIcon, color: "bg-blue-600 hover:bg-blue-700 text-white font-bold" },
     { label: "Course Materials & Lessons", href: `/admin/${effectiveSlug}/course-materials`, icon: BookOpenIcon, color: "bg-emerald-600 hover:bg-emerald-700 text-white font-bold" },
-    { label: "Issue Certificates & Grades", href: `/admin/${effectiveSlug}/grading-report-card`, icon: CheckBadgeIcon, color: "bg-amber-600 hover:bg-amber-700 text-white font-bold" },
+    { label: "Issue & Verify Certificates", href: `/admin/${effectiveSlug}/certificates`, icon: CheckBadgeIcon, color: "bg-amber-600 hover:bg-amber-700 text-white font-bold" },
     { label: "Class Timetable", href: `/admin/${effectiveSlug}/calendar`, icon: ClockIcon, color: "bg-slate-800 hover:bg-slate-900 text-white font-bold dark:bg-slate-700" },
   ];
 
@@ -102,7 +102,7 @@ export default function EducationDashboardClient({
               <span className="text-xs text-purple-300">LMS & Curriculum Hub</span>
             </div>
             <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight">
-              {companyName || "Mount Moriah International Online Academy"}
+              {companyName || "Online Learning Academy"}
             </h1>
             <p className="text-slate-300 text-sm md:text-base max-w-2xl">
               Learning management operations: student enrollment, digital course publishing, instructor scheduling, lesson modules, and fee reconciliation.
