@@ -1,71 +1,89 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/properties/[id]/route.ts
-
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-// GET /api/properties/:id
-export const GET = withApiHandler(async (_req: Request, { params }: { params: { id: string } }) => {
-  const { id } = params;
+  export const GET = withApiHandler(
+    async (_req: Request, context: HandlerContext) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Tenant context is required", 403);
+      }
 
-   const cacheKey = buildTenantCacheKey(id, "properties", {});
+      const id = context.params?.id;
+      if (!isValidObjectId(id)) {
+        return formatResponse(false, null, "Invalid property ID", 400);
+      }
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+      const cacheKey = buildTenantCacheKey(companyId, "properties", { id });
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
 
-  const property = await prisma.property.findUnique({
-    where: { id },
-    include: {
-      category: true,
-      location: true,
-      agent: {
-        select: { id: true, name: true, email: true },
-      },
-    },
-  });
+            const property = await prisma.property.findFirst({
+              where: { id, agent: { companyId } },
+              include: {
+                category: true,
+                location: true,
+                agent: { select: { id: true, name: true, email: true } },
+              },
+    });
 
   if (!property) {
     return formatResponse(false, null, "Property not found", 404);
   }
 
-  try {
-    if (property) {
-      await cacheSet(cacheKey, property, 60);
-    }
-  } catch (e) {}
+      try {
+        await cacheSet(cacheKey, property, 60);
+  } catch (e) { }
 
-  return formatResponse(true, property, "Property fetched successfully");
-});
+return formatResponse(true, property, "Property fetched successfully");
+  },
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-// PUT /api/properties/:id
-export const PUT = withApiHandler(async (request: Request, { params }: { params: { id: string } }) => {
-  const { id } = params;
-  const body = await request.json();
+  export const PUT = withApiHandler(
+    async (request: Request, context: HandlerContext) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Tenant context is required", 403);
+      }
 
-    const cacheKey = buildTenantCacheKey(id, "properties", {});
+      const id = context.params?.id;
+      if (!isValidObjectId(id)) {
+        return formatResponse(false, null, "Invalid property ID", 400);
+      }
 
-  const {
-    title,
-    description,
-    price,
-    currency,
-    type,
-    status,
-    categoryId,
-    locationId,
-    agentId,
-    bedrooms,
-    bathrooms,
-    areaSqFt,
-    plotSizeAcres,
-    yearBuilt,
-    address,
-    photos,
-    features,
-  } = body;
+      const existing = await prisma.property.findFirst({
+        where: { id, agent: { companyId } },
+        select: { id: true },
+      });
+      if (!existing) {
+        return formatResponse(false, null, "Property not found", 404);
+      }
+
+          const body = await request.json();
+          const {
+            title,
+            description,
+            price,
+            currency,
+            type,
+            status,
+            categoryId,
+            locationId,
+            agentId,
+            bedrooms,
+            bathrooms,
+            areaSqFt,
+            plotSizeAcres,
+            yearBuilt,
+            address,
+            photos,
+            features,
+    } = body;
 
   const updatedProperty = await prisma.property.update({
     where: { id },
@@ -90,22 +108,42 @@ export const PUT = withApiHandler(async (request: Request, { params }: { params:
     },
   });
 
-  
-    try { await cacheDel(cacheKey); } catch (e) {}
-    return formatResponse(true, updatedProperty, "Property updated successfully");
-});
+  try {
+    await cacheDel(`tenant:${companyId}:properties:*`);
+  } catch (e) { }
 
-// DELETE /api/properties/:id
-export const DELETE = withApiHandler(async (_req: Request, { params }: { params: { id: string } }) => {
-  const { id } = params;
+  return formatResponse(true, updatedProperty, "Property updated successfully");
+  },
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-  await prisma.property.delete({
-    where: { id },
-  });
+  export const DELETE = withApiHandler(
+    async (_req: Request, context: HandlerContext) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Tenant context is required", 403);
+      }
 
-    try {
-      await cacheDel(`tenant:${id}:properties:*`);
-      await cacheDel(`admin:properties:*`);
-    } catch (e) {}
-    return formatResponse(true, null, "Property deleted successfully");
-});
+      const id = context.params?.id;
+      if (!isValidObjectId(id)) {
+        return formatResponse(false, null, "Invalid property ID", 400);
+      }
+
+      const existing = await prisma.property.findFirst({
+        where: { id, agent: { companyId } },
+        select: { id: true },
+      });
+      if (!existing) {
+        return formatResponse(false, null, "Property not found", 404);
+      }
+
+      await prisma.property.delete({ where: { id } });
+
+      try {
+        await cacheDel(`tenant:${companyId}:properties:*`);
+      } catch (e) { }
+
+      return formatResponse(true, null, "Property deleted successfully");
+},
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

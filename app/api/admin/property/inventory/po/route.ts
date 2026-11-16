@@ -1,43 +1,63 @@
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function POST(req: Request) {
-  try {
-    const { vendorId, items, companyId } = await req.json();
-    
-    // 1. Fetch Company & Vendor Details for the Header
-    const [company, vendor] = await Promise.all([
-      prisma.company.findUnique({ where: { id: companyId } }),
-      prisma.hostelVendor.findUnique({ where: { id: vendorId } })
-    ]);
+  async function createPO(req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ error: "Tenant context is required" }, { status: 403 });
+    }
 
-    const poNumber = `PO-${Date.now().toString().slice(-6)}`;
-    const totalAmount = items.reduce((sum: number, item: any) => sum + (item.orderQty * (item.unitPrice || 0)), 0);
-
-    // 2. Log the Purchase Order in the DB
-    const poRecord = await prisma.purchaseOrder.create({
-      data: {
-        poNumber,
-        vendorId,
-        companyId,
-        totalAmount,
-        status: "SENT",
-        items: {
-          create: items.map((item: any) => ({
-            inventoryId: item.dbId,
-            quantity: item.orderQty,
-            unitPrice: item.unitPrice || 0
-          }))
-        }
+    try {
+      const { vendorId, items } = await req.json();
+      if (!isValidObjectId(vendorId) || !Array.isArray(items) || items.length === 0) {
+        return NextResponse.json({ error: "Valid vendorId and items are required" }, { status: 400 });
       }
-    });
 
-    return NextResponse.json({ 
-      success: true, 
-      poData: { ...poRecord, company, vendor, items } 
-    });
-  } catch (error) {
-    return NextResponse.json({ error: "Failed to generate PO" }, { status: 500 });
-  }
+      const [company, vendor] = await Promise.all([
+        prisma.company.findUnique({ where: { id: companyId } }),
+      prisma.hostelVendor.findFirst({ where: { id: vendorId, companyId } }),
+      ]);
+
+      if (!vendor) {
+        return NextResponse.json({ error: "Vendor not found for this tenant" }, { status: 404 });
+      }
+
+      const poNumber = `PO-${Date.now().toString().slice(-6)}`;
+      const totalAmount = items.reduce(
+        (sum: number, item: any) => sum + item.orderQty * (item.unitPrice || 0),
+        0
+      );
+
+      const poRecord = await prisma.purchaseOrder.create({
+        data: {
+          poNumber,
+          vendorId,
+          companyId,
+          totalAmount,
+          status: "SENT",
+          items: {
+            create: items.map((item: any) => ({
+              inventoryId: item.dbId,
+              quantity: item.orderQty,
+            unitPrice: item.unitPrice || 0,
+      })),
+    },
+  },
+});
+
+    return NextResponse.json({
+    success: true,
+    poData: { ...poRecord, company, vendor, items },
+  });
+} catch (error) {
+  return NextResponse.json({ error: "Failed to generate PO" }, { status: 500 });
 }
+}
+
+export const POST = withApiHandler(createPO, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});

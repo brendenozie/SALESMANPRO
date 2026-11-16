@@ -1,52 +1,57 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
-export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const { name, role, phoneNumber, staffId, shiftLabel, companyId, userId } = body;
+  async function onboardStaff(req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-    // 1. Validation
-    if (!name || !staffId || !companyId) {
-      return formatResponse(false, null, "Missing required fields", 400);
-    }
-
-    // 2. Check for duplicate Staff ID
-    const existing = await prisma.hostelStaff.findUnique({
-      where: { staffId }
-    });
-    if (existing) {
-      return formatResponse(false, null, "Staff ID already exists", 400);
-    }
-
-    // 3. Create Record
-    const newStaff = await prisma.hostelStaff.create({
-      data: {
-        name,
-        role,
-        phoneNumber,
-        staffId,
-        shiftLabel,
-        companyId,
-        isOnDuty: false,
-        // Link to User if provided
-        ...(userId && { userId }) 
-      },
-      include: {
-        user: true // Include user details in response
-      }
-    });
-
-    
     try {
-      await cacheDel(`tenant:${companyId}:onboard:*`);
-      await cacheDel(`admin:onboard:*`);
-    } catch (e) {}
-    return formatResponse(true, newStaff, "Staff onboarded successfully", 201);
-  } catch (error: any) {
-    console.error("ONBOARD_ERROR", error);
-    return formatResponse(false, null, error.message, 500);
-  }
-}
+      const body = await req.json();
+      const { name, role, phoneNumber, staffId, shiftLabel, userId } = body;
+
+        if (!name || !staffId) {
+          return formatResponse(false, null, "Missing required fields: name, staffId", 400);
+        }
+
+        const existing = await prisma.hostelStaff.findUnique({
+      where: { staffId },
+        });
+        if (existing) {
+          return formatResponse(false, null, "Staff ID already exists", 400);
+        }
+
+        const newStaff = await prisma.hostelStaff.create({
+          data: {
+            name,
+            role,
+            phoneNumber,
+            staffId,
+            shiftLabel,
+            companyId,
+            isOnDuty: false,
+        ...(userId && { userId }),
+          },
+      include: { user: true },
+        });
+
+
+        try {
+          await cacheDel(`tenant:${companyId}:staff:*`);
+          await cacheDel(`tenant:${companyId}:onboard:*`);
+          await cacheDel(`admin:onboard:*`);
+        } catch (e) { }
+
+        return formatResponse(true, newStaff, "Staff onboarded successfully", 201);
+      } catch (error: any) {
+        console.error("ONBOARD_ERROR", error);
+        return formatResponse(false, null, error.message, 500);
+      }
+    }
+
+export const POST = withApiHandler(onboardStaff, {
+      requireAuth: true,
+      requireTenant: true,
+      requireRateLimit: true,
+    });

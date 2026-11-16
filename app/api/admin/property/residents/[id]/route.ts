@@ -1,77 +1,80 @@
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-interface RouteParams {
-  params: Promise<{ id: string }>;
-}
+const updateResidentLogic = async (request: Request, context: HandlerContext) => {
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-// PUT /api/admin/library/books/[id]
-const updateBookLogic = async (request: Request, { params }: RouteParams) => {
-  const { id } = await params;
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
-  const body = await request.json();
+    const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid resident ID", 400);
+    }
 
-  if (!companyId) return formatResponse(false, null, "Company ID required.", 400);
+    const existing = await prisma.hostelMember.findFirst({
+      where: { id, companyId },
+      select: { id: true },
+    });
+    if (!existing) {
+      return formatResponse(false, null, "Resident not found", 404);
+    }
 
-  const updatedBook = await prisma.libraryBook.update({
-    where: { id, companyId },
-    data: {
-      title: body.title,
-      author: body.author,
-      isbn: body.isbn,
-      publisher: body.publisher,
-      status: body.status,
-      location: body.location,
-      // Re-connect to a different category if changed
-      categoryId: body.categoryId 
-    },
-    include: { category: true }
-  });
-  
-  // try {
-  //   if (updatedBook) {
-  //     const cacheKey = `admin:library:book:${id || 'global'}:all`;
-  //     await cacheSet(cacheKey, updatedBook, 60);
-  //   }
-  // } catch (e) {
-  //   console.error("Error caching updated book:", e);
-  // }
+    const body = await request.json();
+    const updateData: Record<string, any> = {};
+    if (body.status !== undefined) updateData.status = body.status;
+    if (body.accountBalance !== undefined) updateData.accountBalance = Number(body.accountBalance);
 
-  try {
-    await cacheDel(`tenant:${companyId}:residents:*`);
-    await cacheDel(`admin:residents:*`);
-  } catch (e) {
-    console.error("Error deleting resident from cache:", e);
-  }
-  return formatResponse(true, updatedBook, "Archive record updated", 200);
-};
+    if (Object.keys(updateData).length === 0) {
+      return formatResponse(false, null, "No valid fields provided for update", 400);
+    }
 
-export const PUT = withApiHandler(updateBookLogic, { requireAuth: true });
+  const updated = await prisma.hostelMember.update({
+        where: { id },
+        data: updateData,
+      });
 
-// DELETE /api/admin/library/books/[id]
-const deleteBookLogic = async (request: Request, { params }: RouteParams) => {
-  const { id } = await params;
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+      try {
+        await cacheDel(`tenant:${companyId}:residents:*`);
+        await cacheDel(`admin:residents:*`);
+    } catch (e) { }
 
-  if (!companyId) return formatResponse(false, null, "Company ID required.", 400);
+    return formatResponse(true, updated, "Resident record updated", 200);
+  };
 
-  await prisma.libraryBook.delete({
-    where: { id, companyId },
-  });
+  const deleteResidentLogic = async (_request: Request, context: HandlerContext) => {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-  try {
-    await cacheDel(`tenant:${companyId}:residents:*`);
-    await cacheDel(`admin:residents:*`);
-  } catch (e) {
-    console.error("Error deleting resident from cache:", e);
-  }
+      const id = context.params?.id;
+      if (!isValidObjectId(id)) {
+        return formatResponse(false, null, "Invalid resident ID", 400);
+      }
 
+        const existing = await prisma.hostelMember.findFirst({
+          where: { id, companyId },
+          include: { hostelAllocations: { where: { status: "ACTIVE" } } },
+        });
+        if(!existing) {
+          return formatResponse(false, null, "Resident not found", 404);
+        }
 
-  return formatResponse(true, null, "Volume removed from archive", 200);
-};
+  if(existing.hostelAllocations.length > 0) {
+        return formatResponse(false, null, "Cannot delete resident with active room allocation. Check out first.", 400);
+      }
 
-export const DELETE = withApiHandler(deleteBookLogic, { requireAuth: true });
+      await prisma.hostelMember.delete({ where: { id } });
+
+      try {
+        await cacheDel(`tenant:${companyId}:residents:*`);
+        await cacheDel(`admin:residents:*`);
+    } catch (e) { }
+
+    return formatResponse(true, null, "Resident removed", 200);
+  };
+
+  const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
+  export const PUT = withApiHandler(updateResidentLogic, handlerOptions);
+  export const PATCH = withApiHandler(updateResidentLogic, handlerOptions);
+  export const DELETE = withApiHandler(deleteResidentLogic, handlerOptions);

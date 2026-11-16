@@ -1,51 +1,68 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function PATCH(req: Request) {
-  try {
-    const { allocationId, targetRoomId } = await req.json();
+  async function transferHandler(req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-    const result = await prisma.$transaction(async (tx) => {
-      // 1. End current allocation
-      const oldAlloc = await tx.hostelAllocation.update({
-        where: { id: allocationId },
-        data: { status: "INACTIVE", endDate: new Date() }
-      });
+    try {
+      const { allocationId, targetRoomId } = await req.json();
 
-      // 2. Check target room capacity
-      const targetRoom = await tx.hostelRoom.findUnique({
-        where: { id: targetRoomId },
-        include: { _count: { select: { allocations: { where: { status: "ACTIVE" } } } } }
-      });
-
-      if (!targetRoom || targetRoom._count.allocations >= targetRoom.capacity) {
-        throw new Error("Target room is full or does not exist");
+      if (!isValidObjectId(allocationId) || !isValidObjectId(targetRoomId)) {
+        return formatResponse(false, null, "Valid allocationId and targetRoomId are required", 400);
       }
 
-      // 3. Create new allocation
-      return await tx.hostelAllocation.create({
-        data: {
-          hostelMemberId: oldAlloc.hostelMemberId,
-          roomId: targetRoomId,
-          status: "ACTIVE",
-          startDate: new Date(),
-        }
-      });
-    });
+      const result = await prisma.$transaction(async (tx) => {
+      const existingAlloc = await tx.hostelAllocation.findFirst({
+            where: { id: allocationId, room: { block: { companyId } } },
+          });
+          if(!existingAlloc) {
+            throw new Error("Allocation record not found for this tenant");
+          }
 
-    try {
-      await cacheDel(`tenant:${'unscoped'}:rooms:*`);
-      await cacheDel(`admin:rooms:*`);
-    } catch (e) {}
-    try {
-      await cacheDel(`tenant:${'unscoped'}:residents:*`);
-      await cacheDel(`admin:residents:*`);
-    } catch (e) {}
-    
-    return formatResponse(true, result, "Transfer completed successfully", 200);
-  } catch (error: any) {
-    return formatResponse(false, null, error.message, 500);
+      const targetRoom = await tx.hostelRoom.findFirst({
+              where: { id: targetRoomId, block: { companyId } },
+              include: { _count: { select: { allocations: { where: { status: "ACTIVE" } } } } },
+            });
+
+            if(!targetRoom || targetRoom._count.allocations >= targetRoom.capacity) {
+          throw new Error("Target room is full or does not exist");
+        }
+
+          const oldAlloc = await tx.hostelAllocation.update({
+            where: { id: allocationId },
+            data: { status: "INACTIVE", endDate: new Date() },
+          });
+
+          return tx.hostelAllocation.create({
+            data: {
+              hostelMemberId: oldAlloc.hostelMemberId,
+              roomId: targetRoomId,
+              status: "ACTIVE",
+              startDate: new Date(),
+          },
+      });
+      });
+
+      try {
+        await cacheDel(`tenant:${companyId}:rooms:*`);
+        await cacheDel(`tenant:${companyId}:residents:*`);
+        await cacheDel(`admin:rooms:*`);
+        await cacheDel(`admin:residents:*`);
+      } catch (e) { }
+
+
+      return formatResponse(true, result, "Transfer completed successfully", 200);
+    } catch (error: any) {
+      return formatResponse(false, null, error.message, 400);
+    }
   }
-}
+
+  export const PATCH = withApiHandler(transferHandler, {
+    requireAuth: true,
+    requireTenant: true,
+    requireRateLimit: true,
+  });

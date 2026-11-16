@@ -83,6 +83,12 @@ export function normalizeCategory(category?: string | null, variant?: string | n
   if (raw.includes("school") || raw.includes("educat") || raw.includes("teach") || raw.includes("learn")) {
     return "education";
   }
+  if (raw.includes("property management") || raw.includes("propertymanagement") || raw.includes("pms") || raw.includes("landlord")) {
+    return "propertymanagement";
+  }
+  if (raw.includes("real estate") || raw.includes("realestate") || raw.includes("realtor") || raw.includes("estate")) {
+    return "realestate";
+  }
 
   return "ecommerce";
 }

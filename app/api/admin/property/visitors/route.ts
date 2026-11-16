@@ -1,53 +1,82 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
+  async function getVisitors(_req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-  try {
-    
-    const cacheKey = buildTenantCacheKey(companyId, "visitors", {});
+    try {
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
-  const visitors = await prisma.hostelVisitor.findMany({
-      where: { companyId },
-      include: { student: { select: { firstName: true } },  educator: { include: { user: { select: { name: true } } } } },
-      orderBy: { checkIn: 'desc' }
-    });
+      const cacheKey = buildTenantCacheKey(companyId, "visitors", {});
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
 
-  try {
-    if (visitors) {
-      await cacheSet(cacheKey, visitors, 60);
-    }
-  } catch (e) {}
-  
+        const visitors = await prisma.hostelVisitor.findMany({
+          where: { companyId },
+      include: {
+            student: { select: { firstName: true } },
+            educator: { include: { user: { select: { name: true } } } },
+            hostelMember: { include: { consumer: { select: { name: true } } } },
+          },
+          orderBy: { checkIn: "desc" },
+        });
+
+            try {
+              await cacheSet(cacheKey, visitors, 60);
+        } catch(e) { }
+
     return formatResponse(true, visitors, "Visitors fetched successfully", 200);
-  } catch (error) {
-    return formatResponse(false, null, "Failed to fetch visitors", 500);
-  }
-}
+      } catch (error) {
+        return formatResponse(false, null, "Failed to fetch visitors", 500);
+      }
+    }
 
-export async function PATCH(req: Request) {
-  try {
-    const { id } = await req.json();
-    const visitor = await prisma.hostelVisitor.update({
-      where: { id },
-      data: { 
-        status: "CHECKED_OUT",
-        checkOut: new Date(),
-      },
-      include: { student: { select: { firstName: true } }, 
-      educator: { include: { user: { select: { name: true } } } } }
-    });
-    return formatResponse(true, visitor, "Visitor checked out successfully", 200);
-  } catch (error) {
-    return formatResponse(false, null, "Check-out failed", 500);
-  }
-}
+      async function checkoutVisitor(req: Request, context: HandlerContext) {
+        const companyId = context.companyId;
+        if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
+
+        try {
+          const { id } = await req.json();
+          if (!isValidObjectId(id)) {
+            return formatResponse(false, null, "Valid visitor ID is required", 400);
+          }
+
+          const existing = await prisma.hostelVisitor.findFirst({
+            where: { id, companyId },
+            select: { id: true },
+          });
+          if (!existing) {
+            return formatResponse(false, null, "Visitor not found", 404);
+          }
+
+          const visitor = await prisma.hostelVisitor.update({
+            where: { id },
+              data: {
+                status: "CHECKED_OUT",
+                checkOut: new Date(),
+              },
+      include: {
+                student: { select: { firstName: true } },
+                educator: { include: { user: { select: { name: true } } } },
+                hostelMember: { include: { consumer: { select: { name: true } } } },
+              },
+            });
+
+          try {
+            await cacheDel(`tenant:${companyId}:visitors:*`);
+          } catch (e) { }
+
+          return formatResponse(true, visitor, "Visitor checked out successfully", 200);
+        } catch (error) {
+          return formatResponse(false, null, "Check-out failed", 500);
+        }
+      }
+
+      const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
+      export const GET = withApiHandler(getVisitors, handlerOptions);
+      export const PATCH = withApiHandler(checkoutVisitor, handlerOptions);

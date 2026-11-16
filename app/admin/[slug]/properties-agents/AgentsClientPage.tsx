@@ -161,9 +161,8 @@ const AgentProfileCard: React.FC<AgentProfileCardProps> = ({ agent, adminSlug, o
           <p className="text-sm text-gray-500 flex items-center mt-0.5">
             <PhoneIcon className="h-4 w-4 mr-1" /> {agent.phone}
           </p>
-          <span className={`inline-flex items-center px-3 py-1 mt-2 rounded-full text-xs font-semibold ${
-            agent.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
-          }`}>
+          <span className={`inline-flex items-center px-3 py-1 mt-2 rounded-full text-xs font-semibold ${agent.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+            }`}>
             {agent.isActive ? 'Active' : 'Inactive'}
           </span>
         </div>
@@ -506,23 +505,23 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
 
 
   // --- Handlers for CRUD Operations (Require re-fetch to keep client state synced) ---
-  
+
   const fetchAgents = useCallback(async () => {
     // This is now only called after a CRUD operation (Add/Edit/Delete)
     setIsLoading(true);
     setError(null);
     try {
       // NOTE: Use a *client-side* fetch for subsequent data updates after initial server load
-      const res = await fetch(`${apiBaseUrl}/admin/sales-agents?companyId=${adminSlug}`,{ integrity: 'same-origin' });
+      const res = await fetch(`${apiBaseUrl}/admin/sales-agents?companyId=${adminSlug}`, { integrity: 'same-origin' });
       if (!res.ok) {
         throw new Error(`Data fetch failed after update. (Status: ${res.status})`);
       }
-      
+
       const dataRes = await res.json();
-      const fetchedAgents: AgentProfile[] = dataRes.data.data || [];
+      const fetchedAgents: AgentProfile[] = dataRes?.data?.data || dataRes?.data || [];
       setAgents(fetchedAgents.sort((a, b) => new Date(b.joinedAt).getTime() - new Date(a.joinedAt).getTime()));
       toast.success("Agents list successfully refreshed!");
-      
+
     } catch (err: any) {
       console.error("Error fetching agents after update:", err);
       setError(err.message || "Failed to refresh agents list.");
@@ -551,26 +550,26 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
       let response;
       if (editingAgent) {
         // Update existing agent (PUT request)
-        response = await fetch(`${apiBaseUrl}/${editingAgent.id}`, {
+        response = await fetch(`${apiBaseUrl}/admin/sales-agents/${editingAgent.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             // Only send fields that can be updated
-            name: formData.name, email: formData.email, phone: formData.phone, 
+            name: formData.name, email: formData.email, phone: formData.phone,
             bio: formData.bio, profileImageUrl: formData.profileImageUrl, isActive: formData.isActive,
             specialties: formData.specialties, regions: formData.regions,
           }),
         });
       } else {
         // Add new agent (POST request)
-        response = await fetch(apiBaseUrl, {
+        response = await fetch(`${apiBaseUrl}/admin/sales-agents`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             // Include companyId for creation
-            name: formData.name, email: formData.email, password: 'default_password', 
-            phone: formData.phone, bio: formData.bio, profileImageUrl: formData.profileImageUrl, 
-            isActive: formData.isActive, specialties: formData.specialties, regions: formData.regions, 
+            name: formData.name, email: formData.email, password: 'default_password',
+            phone: formData.phone, bio: formData.bio, profileImageUrl: formData.profileImageUrl,
+            isActive: formData.isActive, specialties: formData.specialties, regions: formData.regions,
             companyId: adminSlug,
           }),
         });
@@ -606,7 +605,7 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
     const deleteToastId = toast.loading(`Deleting ${agentToDelete.name}...`);
 
     try {
-      const response = await fetch(`${apiBaseUrl}/${agentToDelete.id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/sales-agents/${agentToDelete.id}`, {
         method: 'DELETE',
       });
 
@@ -616,7 +615,7 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
       }
 
       // Optimistic update: filter out the deleted agent from the state immediately
-      setAgents(prev => prev.filter(a => a.id !== agentToDelete.id)); 
+      setAgents(prev => prev.filter(a => a.id !== agentToDelete.id));
       toast.success(`${agentToDelete.name} deleted successfully!`, { id: deleteToastId });
       setAgentToDelete(null);
     } catch (err: any) {
@@ -633,13 +632,13 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
   const filteredAgents = useMemo(() => {
     return agents.length > 0 ? agents.filter(agent => {
       const matchesSearch = agent.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            agent.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            agent.phone.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                            agent.specialties.some(s => s.toLowerCase().includes(searchTerm.toLowerCase())) ||
-                            agent.regions.some(r => r.toLowerCase().includes(searchTerm.toLowerCase()));
+        agent.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        agent.phone.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        agent.specialties.some(s => s.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        agent.regions.some(r => r.toLowerCase().includes(searchTerm.toLowerCase()));
       const matchesActive = filterActive === 'All' ||
-                            (filterActive === 'true' && agent.isActive) ||
-                            (filterActive === 'false' && !agent.isActive);
+        (filterActive === 'true' && agent.isActive) ||
+        (filterActive === 'false' && !agent.isActive);
       return matchesSearch && matchesActive;
     }) : [];
   }, [agents, searchTerm, filterActive]);
@@ -648,7 +647,7 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
   return (
     <>
       <Toaster position="top-right" reverseOrder={false} />
-      
+
       {/* Add New Agent Button (Must be inside Client Component to open Modal) */}
       <div className="flex justify-end mb-6">
         <button
@@ -677,7 +676,7 @@ export default function AgentsClientPage({ adminSlug, initialAgents, isInitialLo
           <span className="block sm:inline ml-2">{error || "Initial data failed to load. Displaying sample/empty data."}</span>
         </div>
       )}
-      
+
       {/* Search and Filters (Client-side interaction) */}
       <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-8">
         <h2 className="text-xl font-semibold text-gray-800 mb-4">Filter Agents</h2>

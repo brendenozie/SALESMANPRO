@@ -4,7 +4,7 @@
 import { notFound } from 'next/navigation';
 import { BuildingOfficeIcon } from '@heroicons/react/24/outline';
 import { cookies } from 'next/headers';
-import PropertyClientPage from './PropertyClientPage'; 
+import PropertyClientPage from './PropertyClientPage';
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 
@@ -171,7 +171,7 @@ const fetchData = async <T,>(
         const dataRes = await res.json();
         // Adjusting based on common API responses from the original file (results or data)
         // console.log(`✅ Successfully fetched data for ${endpoint}:`, dataRes);
-        const data = dataRes?.results || dataRes?.data || dataRes?.data?.results || null; 
+        const data = dataRes?.results || dataRes?.data || dataRes?.data?.results || null;
         // console.log(`Extracted data for ${endpoint}:`, data);
         if (!data || (Array.isArray(data) && data.length === 0)) {
             // console.warn(`No data received for ${endpoint}. Using fallback sample data.`);
@@ -188,35 +188,35 @@ const fetchData = async <T,>(
 
 
 interface PropertyPageProps {
-    params:Promise<{ slug: string }>
+    params: Promise<{ slug: string }>
 }
 
 
 export default async function PropertyManagementPage({ params }: PropertyPageProps) {
-    const { slug }  = await params;
+    const { slug } = await params;
     const cookiesHeaders = (await cookies()).toString();
-    
-      const session = await getAuthSession();
-    
-      // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-      const identifier = slug || session?.user?.id || '';
-    
-      // 2. Retrieve the memoized company data (no extra DB cost)
-      const company = await findCompanyCached(identifier, "page");
-    
-      if (!company) {
+
+    const session = await getAuthSession();
+
+    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
+    const identifier = slug || session?.user?.id || '';
+
+    // 2. Retrieve the memoized company data (no extra DB cost)
+    const company = await findCompanyCached(identifier, "page");
+
+    if (!company) {
         return <div>Company not found</div>;
-      }
-    
-      // Use the actual database ID for your API calls, ensuring consistency
-      const companyId = company.id;
+    }
+
+    // Use the actual database ID for your API calls, ensuring consistency
+    const companyId = company.id;
 
     // --- 1. Fetch Properties (Market Listings) ---
     const propertiesResult = await fetchData<any>('admin/my-market-place', companyId, cookiesHeaders, () => ({ results: [] }));
-    
+
     // --- 2. Fetch Categories ---
     // NOTE: The original component had a complicated fetch/mapping for categories. We simplify the fetch call here.
-    const categoriesResult = await fetchData<any>('admin/get-store-categories', companyId, cookiesHeaders, () => ({ results: [] } ), 'companyId');
+    const categoriesResult = await fetchData<any>('admin/get-store-categories', companyId, cookiesHeaders, () => ({ results: [] }), 'companyId');
 
     // --- 3. Fetch Locations ---
     // NOTE: The original fetch was to `${apiBaseUrl}/admin/locations' without companyId. Assuming this is a global list.
@@ -226,8 +226,8 @@ export default async function PropertyManagementPage({ params }: PropertyPagePro
     // Consolidate data and error handling
     const initialProperties: MarketListingForm[] = propertiesResult.data?.results || [];//generateMockProperties();
     const initialCategories: IStoreCategory[] = categoriesResult.data?.results || [];
-    const initialLocations: ILocation[] = locationsResult.data.data || [];
-    
+    const initialLocations: ILocation[] = locationsResult.data?.data || [];
+
     // Check if at least the main data (properties) failed initially
     const serverLoadError: string | null = propertiesResult.error;
 

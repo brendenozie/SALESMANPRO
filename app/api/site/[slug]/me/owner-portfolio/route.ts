@@ -1,0 +1,97 @@
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import prisma from "@/server/db/prismadb";
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ slug: string }> | { slug: string } }
+) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
+
+    const { slug } = await context.params;
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(slug);
+    const company = await prisma.company.findFirst({
+      where: isObjectId ? { id: slug } : { slug },
+      select: { id: true, name: true, currency: true },
+    });
+
+    if (!company) {
+      return NextResponse.json({ success: false, message: "Company not found" }, { status: 404 });
+    }
+
+    const ownerProfiles = await prisma.propertyOwner.findMany({
+      where: {
+        companyId: company.id,
+        userId: session.user.id,
+      },
+      include: {
+        leases: {
+          include: {
+            deposits: true,
+          },
+          orderBy: { createdAt: "desc" },
+        },
+        expenses: {
+          orderBy: { incurredAt: "desc" },
+        },
+      },
+    });
+
+    if (ownerProfiles.length === 0) {
+      return NextResponse.json(
+        {
+          success: true,
+          data: {
+            isOwner: false,
+            currency: company.currency || "KES",
+            portfolios: [],
+          },
+        },
+        { status: 200 }
+      );
+    }
+
+    const portfolios = ownerProfiles.map((owner) => {
+      const activeLeases = owner.leases.filter((l) => l.status === "ACTIVE" || l.status === "EXPIRING_SOON");
+      const monthlyExpectedRent = activeLeases.reduce((sum, l) => sum + l.rentAmount, 0);
+      const approvedExpenses = owner.expenses
+        .filter((e) => e.status === "APPROVED" || e.status === "PAID")
+        .reduce((sum, e) => sum + e.amount, 0);
+      const managementFee = (monthlyExpectedRent * (owner.managementFeePercent || 0)) / 100;
+
+      return {
+        ownerId: owner.id,
+        name: owner.name,
+        managementFeePercent: owner.managementFeePercent,
+        activeLeasesCount: activeLeases.length,
+        totalLeasesCount: owner.leases.length,
+        monthlyExpectedRent,
+        approvedExpenses,
+        managementFee,
+        netProjectedIncome: monthlyExpectedRent - managementFee - approvedExpenses,
+        leases: owner.leases,
+        expenses: owner.expenses,
+      };
+    });
+
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          isOwner: true,
+          currency: company.currency || "KES",
+          portfolios,
+        },
+      },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error("[OWNER_PORTFOLIO_GET]", error);
+    return NextResponse.json({ success: false, message: "Failed to load owner portfolio" }, { status: 500 });
+  }
+}

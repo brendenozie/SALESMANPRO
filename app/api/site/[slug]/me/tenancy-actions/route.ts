@@ -1,0 +1,78 @@
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/lib/auth";
+import prisma from "@/server/db/prismadb";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+
+export async function POST(
+  req: Request,
+  context: { params: Promise<{ slug: string }> | { slug: string } }
+) {
+  try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
+    }
+
+    const { slug } = await context.params;
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(slug);
+    const company = await prisma.company.findFirst({
+      where: isObjectId ? { id: slug } : { slug },
+      select: { id: true },
+    });
+
+    if (!company) {
+      return NextResponse.json({ success: false, message: "Company not found" }, { status: 404 });
+    }
+
+    const body = await req.json();
+    const { action, leaseId, moveOutDate, reason } = body;
+
+    if (action === "SUBMIT_NOTICE_TO_VACATE") {
+      if (!isValidObjectId(leaseId) || !moveOutDate) {
+        return NextResponse.json({ success: false, message: "Valid leaseId and moveOutDate are required" }, { status: 400 });
+      }
+
+      const consumer = await prisma.consumer.findFirst({
+        where: { userId: session.user.id, companyId: company.id },
+        include: { hostelMember: true },
+      });
+
+      if (!consumer?.hostelMember) {
+        return NextResponse.json({ success: false, message: "No tenant profile found" }, { status: 404 });
+      }
+
+      const lease = await prisma.propertyLease.findFirst({
+        where: {
+          id: leaseId,
+          companyId: company.id,
+          hostelMemberId: consumer.hostelMember.id,
+          status: { in: ["ACTIVE", "EXPIRING_SOON"] },
+        },
+      });
+
+      if (!lease) {
+        return NextResponse.json({ success: false, message: "Active lease not found for your account" }, { status: 404 });
+      }
+
+      const updated = await prisma.propertyLease.update({
+        where: { id: lease.id },
+        data: {
+          noticeSubmittedAt: new Date(),
+          noticeMoveOutDate: new Date(moveOutDate),
+          ...(reason ? { terminationReason: String(reason) } : {}),
+        },
+      });
+
+      return NextResponse.json(
+        { success: true, data: updated, message: "Notice to vacate submitted successfully" },
+        { status: 200 }
+      );
+    }
+
+    return NextResponse.json({ success: false, message: "Unsupported tenancy action" }, { status: 400 });
+  } catch (error) {
+    console.error("[TENANCY_ACTIONS_POST]", error);
+    return NextResponse.json({ success: false, message: "Failed to process tenancy action" }, { status: 500 });
+  }
+}

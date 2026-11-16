@@ -14,61 +14,36 @@ import Link from 'next/link';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
-// --- Sample Data Generation (for fallback) ---
-const generateSampleDashboardData = () => ({
-  totalProperties: Math.floor(Math.random() * 100) + 50,
-  activeListings: Math.floor(Math.random() * 40) + 10,
-  pendingSales: Math.floor(Math.random() * 15) + 5,
-  totalAgents: Math.floor(Math.random() * 30) + 5,
-  newInquiriesToday: Math.floor(Math.random() * 10) + 1,
-  pendingShowings: Math.floor(Math.random() * 8) + 2,
-  recentActivities: [
-    { id: 'act1', type: 'Property Added', description: 'New luxury villa listed in Karen', date: new Date(Date.now() - Math.random() * 86400000).toLocaleString() },
-    { id: 'act2', type: 'Inquiry Received', description: 'New inquiry for "Riverside Apartment"', date: new Date(Date.now() - Math.random() * 86400000 * 2).toLocaleString() },
-    { id: 'act3', type: 'Agent Joined', description: 'Agent Jane Doe onboarded', date: new Date(Date.now() - Math.random() * 86400000 * 3).toLocaleString() },
-    { id: 'act4', type: 'Sale Pending', description: 'Offer accepted for "Garden House"', date: new Date(Date.now() - Math.random() * 86400000 * 5).toLocaleString() },
-  ],
-  popularProperties: [
-    { id: 'prop1', title: 'Luxury Villa in Karen', views: Math.floor(Math.random() * 500) + 100 },
-    { id: 'prop2', title: 'Modern Apartment, Kilimani', views: Math.floor(Math.random() * 300) + 50 },
-    { id: 'prop3', title: 'Commercial Plot, Upper Hill', views: Math.floor(Math.random() * 200) + 30 },
-  ],
-});
-
 interface AdminDashboardClientProps {
   companyId: string;
   slug: string;
 }
 
-export default function AdminDashboardClient({ companyId }: AdminDashboardClientProps) {
-  const [dashboardData, setDashboardData] = useState<any>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  export default function AdminDashboardClient({ companyId, slug }: AdminDashboardClientProps) {
+    const [dashboardData, setDashboardData] = useState<any>(null);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    // In a real application, fetch data from your API here using companyId:
-    // const fetchDashboardData = async () => {
-    //   setIsLoading(true);
-    //   try {
-    //     const res = await fetch(`${apiBaseUrl}/admin/${companyId}/dashboard-summary`);
-    //     if (!res.ok) throw new Error('Failed to fetch dashboard data');
-    //     const data = await res.json();
-    //     setDashboardData(data);
-    //   } catch (err: any) {
-    //     setError(err.message || "Failed to load dashboard data.");
-    //     setDashboardData(generateSampleDashboardData());
-    //   } finally {
-    //     setIsLoading(false);
-    //   }
-    // };
-    // fetchDashboardData();
-
-    const timer = setTimeout(() => {
-      setDashboardData(generateSampleDashboardData());
-      setIsLoading(false);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [companyId]);
+    useEffect(() => {
+      const fetchDashboardData = async () => {
+        setIsLoading(true);
+        setError(null);
+        try {
+          const target = encodeURIComponent(slug || companyId);
+          const res = await fetch(`${apiBaseUrl}/admin/dashboard/real-estate/${target}`);
+          const json = await res.json();
+          if (!res.ok || json?.success === false) {
+            throw new Error(json?.message || 'Failed to fetch dashboard data');
+          }
+          setDashboardData(json?.data ?? json);
+        } catch (err: any) {
+          setError(err.message || "Failed to load dashboard data.");
+        } finally {
+          setIsLoading(false);
+        }
+      };
+      fetchDashboardData();
+    }, [companyId, slug]);
 
   if (isLoading) {
     return (
@@ -107,7 +82,7 @@ export default function AdminDashboardClient({ companyId }: AdminDashboardClient
           </p>
         </div>
         <Link
-          href={`/admin/${companyId}/properties/add-new`}
+          href={`/admin/${slug}/properties`}
           className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-md shadow-sm text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors"
         >
           <BuildingOfficeIcon className="-ml-1 mr-3 h-5 w-5" aria-hidden="true" />

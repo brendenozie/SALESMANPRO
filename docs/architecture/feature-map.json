@@ -58,6 +58,22 @@
       "defaultPOS": "CompanyPOS",
       "posRoute": "/company-pos",
       "defaultAgentWorkspace": "/dashboard"
+    },
+    {
+      "id": "realestate",
+      "name": "Real Estate & Property Sales",
+      "aliases": ["real estate", "realestate", "realtor", "property sales", "estate agency", "properties"],
+      "defaultPOS": "CompanyPOS",
+      "posRoute": "/company-pos",
+      "defaultAgentWorkspace": "/properties-dashboard"
+    },
+    {
+      "id": "propertymanagement",
+      "name": "Property Management & Rentals",
+      "aliases": ["property management", "propertymanagement", "pms", "landlord", "rentals", "apartments"],
+      "defaultPOS": "CompanyPOS",
+      "posRoute": "/company-pos",
+      "defaultAgentWorkspace": "/property-blocks"
     }
   ],
   "roles": [

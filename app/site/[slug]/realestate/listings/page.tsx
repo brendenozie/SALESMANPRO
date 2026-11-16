@@ -21,7 +21,7 @@ export default async function ProductListPage({ params, searchParams, }: Product
   const baseCompany = await findCompanyCached(slug, "lean");
 
   if (!baseCompany) notFound();
-  
+
   const companyId = baseCompany.id;
 
   // 1. Parse Search Params (already have this, but let's ensure types)
@@ -29,53 +29,53 @@ export default async function ProductListPage({ params, searchParams, }: Product
   const pageSize = 12;
 
   const whereClause: Prisma.marketplaceListingsWhereInput = {
-  companyId,
+    companyId,
 
-  // ✅ Product Category (ObjectId)
-  ...(searchParams.categoryId && {
-    productCategoryId: searchParams.categoryId,
-  }),
+    // ✅ Product Category (ObjectId)
+    ...(searchParams.categoryId && {
+      productCategoryId: searchParams.categoryId,
+    }),
 
-  // ✅ Category (string / enum-like)
-  ...(searchParams.category && {
-    category: searchParams.category,
-  }),
+    // ✅ Category (string / enum-like)
+    ...(searchParams.category && {
+      category: searchParams.category,
+    }),
 
-  // ✅ Subcategory (by name – NOT Json)
-  ...(searchParams.subcategory && {
-    subCategoryName: {
-      equals: searchParams.subcategory,
-      mode: "insensitive",
-    },
-  }),
+    // ✅ Subcategory (by name – NOT Json)
+    ...(searchParams.subcategory && {
+      subCategoryName: {
+        equals: searchParams.subcategory,
+        mode: "insensitive",
+      },
+    }),
 
-  // ✅ Price Range
-  ...((searchParams.minPrice || searchParams.maxPrice) && {
-    finalPrice: {
-      gte: searchParams.minPrice
-        ? Number(searchParams.minPrice)
-        : undefined,
-      lte: searchParams.maxPrice
-        ? Number(searchParams.maxPrice)
-        : undefined,
-    },
-  }),
+    // ✅ Price Range
+    ...((searchParams.minPrice || searchParams.maxPrice) && {
+      finalPrice: {
+        gte: searchParams.minPrice
+          ? Number(searchParams.minPrice)
+          : undefined,
+        lte: searchParams.maxPrice
+          ? Number(searchParams.maxPrice)
+          : undefined,
+      },
+    }),
 
-  // ✅ Location search (denormalized string)
-  ...(searchParams.location && {
-    locationName: {
-      contains: searchParams.location,
-      mode: "insensitive",
-    },
-  }),
+    // ✅ Location search (denormalized string)
+    ...(searchParams.location && {
+      locationName: {
+        contains: searchParams.location,
+        mode: "insensitive",
+      },
+    }),
 
-  // ✅ Only active listings (recommended)
-  status: "ACTIVE",
-};
+    // ✅ Only active listings (recommended)
+    status: "ACTIVE",
+  };
 
 
   // 2. Fetch Data
-  const [categories, listings, totalCount, companyLocations ] = await Promise.all([
+  const [categories, listings, totalCount, companyLocations] = await Promise.all([
     prisma.storeCategory.findMany({
       where: { companyId, visible: true },
       // include: { subcategories: true }, // IMPORTANT: Load subcategories for the Hero dropdowns
@@ -100,15 +100,15 @@ export default async function ProductListPage({ params, searchParams, }: Product
   return (
     <main className="w-full min-h-screen bg-gray-50 dark:bg-gray-900 ">
       {/* 3. Pass the categories and the search handler to the Hero */}
-      <HeroSectionWrapper 
-        store={store as any} 
+      <HeroSectionWrapper
+        store={baseCompany as any}
         categories={categories}
         // initialLocations={
         //   Array.isArray(companyLocations)
         //     ? companyLocations.map((cl: any) => {
         //         // Fallback logic: Use the nested location object, or the join record itself
         //         const data = cl.location || cl; 
-                
+
         //         return {
         //           id: data.id,
         //           name: data.name || "Unknown Location",
@@ -120,7 +120,7 @@ export default async function ProductListPage({ params, searchParams, }: Product
         //       }).filter(loc => loc.name && loc.slug) // Filter out any broken records
         //     : []
         // }
-      initialLocations={
+        initialLocations={
           companyLocations
             .map((cl) => {
               if (!cl.location) return null;
@@ -134,7 +134,7 @@ export default async function ProductListPage({ params, searchParams, }: Product
             })
             .filter(Boolean)
         }
-        slug={slug} 
+        slug={slug}
       />
 
       <div id="listings-section" className="scroll-mt-20">

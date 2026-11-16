@@ -1,48 +1,80 @@
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
-// app/api/categories/route.ts  
-import prisma from '@/server/db/prismadb';
+import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import prisma from "@/server/db/prismadb";
+import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-import { formatResponse } from '@/lib/formatResponse';
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
+const getCategories = async (_request: Request, context: HandlerContext) => {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Tenant context is required", 403);
+  }
 
-// GET /api/categories
-const getCategories = async () => {
-  // const categories = await prisma.category.findMany({
-  //   include: {
-  //     _count: {
-  //       select: { properties: true },
-  //     },
-  //     parentCategory: {
-  //       select: { id: true, name: true },
-  //     },
-  //   },
-  //   orderBy: { name: 'asc' },
-  // });
+    const cacheKey = `tenant:${companyId}:properties-categories`;
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Categories fetched (Cached)", 200);
+    } catch (e) { }
 
-  // const formattedCategories = categories.map((cat) => ({
-  //   ...cat,
-  //   propertyCount: cat._count.properties,
-  //   _count: undefined,
-  // }));
+    const categories = await prisma.propertyCategory.findMany({
+      include: {
+        _count: { select: { properties: true } },
+        parentCategory: { select: { id: true, name: true } },
+      },
+      orderBy: { name: "asc" },
+    });
 
-  return formatResponse(true, {formattedCategories:"formattedCategories"}, 'Categories fetched successfully', 200);
-};
+    const formattedCategories = categories.map((cat) => ({
+      ...cat,
+      propertyCount: cat._count.properties,
+      _count: undefined,
+    }));
 
-// POST /api/categories
-const createCategory = async (request: Request) => {
-  const { name, description, parentCategoryId } = await request.json();
+    try {
+      await cacheSet(cacheKey, formattedCategories, 60);
+    } catch (e) { }
 
-  // if (!name) {
-  //   return formatResponse(false, null, 'Category name is required', 400);
-  // }
+    return formatResponse(true, formattedCategories, "Categories fetched successfully", 200);
+  };
 
-  // const newCategory = await prisma.category.create({
-  //   data: { name, description, parentCategoryId },
-  // });
+    const createCategory = async (request: Request, context: HandlerContext) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Tenant context is required", 403);
+      }
 
-  return formatResponse(true, {newCategory:"newCategory"}, 'Category created successfully', 201);
-};
+      const { name, description, parentCategoryId } = await request.json();
 
-// Wrap handlers with `withApiHandler`
-export const GET = withApiHandler(getCategories, { requireAuth: true });
-export const POST = withApiHandler(createCategory, { requireAuth: true });
+      if (!name || !String(name).trim()) {
+        return formatResponse(false, null, "Category name is required", 400);
+      }
+
+      if (parentCategoryId && !isValidObjectId(parentCategoryId)) {
+        return formatResponse(false, null, "Invalid parentCategoryId", 400);
+      }
+
+      const existing = await prisma.propertyCategory.findUnique({
+        where: { name: String(name).trim() },
+      });
+      if (existing) {
+        return formatResponse(false, null, "Category with this name already exists", 409);
+      }
+
+      const newCategory = await prisma.propertyCategory.create({
+        data: {
+          name: String(name).trim(),
+          description: description || null,
+          parentCategoryId: parentCategoryId || null,
+        },
+      });
+
+      try {
+        await cacheDel(`tenant:${companyId}:properties-categories`);
+      } catch (e) { }
+
+      return formatResponse(true, newCategory, "Category created successfully", 201);
+    };
+
+    const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
+    export const GET = withApiHandler(getCategories, handlerOptions);
+    export const POST = withApiHandler(createCategory, handlerOptions);

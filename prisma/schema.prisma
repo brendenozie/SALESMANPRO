@@ -15311,3 +15311,183 @@ model PosMpesaTransaction {
 
 
 
+
+// ============================================================================
+// PROPERTY MANAGEMENT SYSTEM (PMS) CORE DOMAIN MODELS
+// ============================================================================
+
+enum PropertyLeaseStatus {
+  DRAFT
+  PENDING_APPROVAL
+  AWAITING_SIGNATURE
+  ACTIVE
+  EXPIRING_SOON
+  RENEWAL_PENDING
+  RENEWED
+  TERMINATED
+  EXPIRED
+  ARCHIVED
+}
+
+enum PropertyDepositStatus {
+  HELD
+  PARTIALLY_REFUNDED
+  REFUNDED
+  FORFEITED
+}
+
+enum PropertyExpenseStatus {
+  PENDING
+  APPROVED
+  PAID
+  REJECTED
+}
+
+enum PropertyInspectionType {
+  MOVE_IN
+  MOVE_OUT
+  ROUTINE
+  SAFETY
+  MAINTENANCE
+}
+
+enum PropertyInspectionStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+model PropertyOwner {
+  id                   String            @id @default(auto()) @map("_id") @db.ObjectId
+  companyId            String            @db.ObjectId
+  userId               String?           @db.ObjectId
+  name                 String
+  email                String?
+  phone                String?
+  ownerType            String            @default("INDIVIDUAL") // INDIVIDUAL, COMPANY
+  payoutMethod         String?           // MPESA, BANK_TRANSFER
+  payoutAccount        String?
+  managementFeePercent Float             @default(10)
+  taxPin               String?
+  notes                String?
+  isActive             Boolean           @default(true)
+  leases               PropertyLease[]
+  expenses             PropertyExpense[]
+  createdAt            DateTime          @default(now())
+  updatedAt            DateTime          @updatedAt
+
+  @@index([companyId])
+  @@index([userId])
+  @@index([companyId, email])
+}
+
+model PropertyLease {
+  id                String               @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String               @db.ObjectId
+  leaseNumber       String               @unique
+  blockId           String?              @db.ObjectId
+  roomId            String               @db.ObjectId
+  hostelMemberId    String               @db.ObjectId
+  ownerId           String?              @db.ObjectId
+  owner             PropertyOwner?       @relation(fields: [ownerId], references: [id])
+  previousLeaseId   String?              @db.ObjectId
+  status            PropertyLeaseStatus  @default(DRAFT)
+  startDate         DateTime
+  endDate           DateTime
+  rentAmount        Float
+  depositAmount     Float                @default(0)
+  currency          String               @default("KES")
+  paymentFrequency  String               @default("MONTHLY") // MONTHLY, QUARTERLY, ANNUALLY
+  dueDay            Int                  @default(5)
+  gracePeriodDays   Int                  @default(5)
+  escalationRate    Float                @default(0)
+  noticePeriodDays  Int                  @default(30)
+  terms             String?
+  documentUrl       String?
+  noticeSubmittedAt DateTime?
+  noticeMoveOutDate DateTime?
+  terminatedAt      DateTime?
+  terminationReason String?
+  deposits          PropertyDeposit[]
+  inspections       PropertyInspection[]
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@index([companyId, status])
+  @@index([roomId, status])
+  @@index([hostelMemberId, status])
+  @@index([ownerId])
+  @@index([endDate])
+}
+
+model PropertyDeposit {
+  id              String                @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String                @db.ObjectId
+  leaseId         String                @db.ObjectId
+  lease           PropertyLease         @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  hostelMemberId  String                @db.ObjectId
+  amountHeld      Float
+  amountDeducted  Float                 @default(0)
+  amountRefunded  Float                 @default(0)
+  currency        String                @default("KES")
+  status          PropertyDepositStatus @default(HELD)
+  deductionReason String?
+  refundReference String?
+  settledAt       DateTime?
+  createdAt       DateTime              @default(now())
+  updatedAt       DateTime              @updatedAt
+
+  @@index([companyId, status])
+  @@index([leaseId])
+  @@index([hostelMemberId])
+}
+
+model PropertyExpense {
+  id            String                @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String                @db.ObjectId
+  blockId       String?               @db.ObjectId
+  roomId        String?               @db.ObjectId
+  maintenanceId String?               @db.ObjectId
+  ownerId       String?               @db.ObjectId
+  owner         PropertyOwner?        @relation(fields: [ownerId], references: [id])
+  category      String                // MAINTENANCE, UTILITIES, TAX, INSURANCE, MANAGEMENT_FEE, CLEANING, OTHER
+  description   String
+  amount        Float
+  currency      String                @default("KES")
+  status        PropertyExpenseStatus @default(PENDING)
+  vendorName    String?
+  receiptUrl    String?
+  approvedById  String?               @db.ObjectId
+  incurredAt    DateTime              @default(now())
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([companyId, status])
+  @@index([companyId, incurredAt])
+  @@index([ownerId])
+  @@index([blockId])
+}
+
+model PropertyInspection {
+  id            String                   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String                   @db.ObjectId
+  blockId       String?                  @db.ObjectId
+  roomId        String                   @db.ObjectId
+  leaseId       String?                  @db.ObjectId
+  lease         PropertyLease?           @relation(fields: [leaseId], references: [id])
+  type          PropertyInspectionType   @default(ROUTINE)
+  status        PropertyInspectionStatus @default(SCHEDULED)
+  scheduledDate DateTime
+  completedDate DateTime?
+  inspectorName String?
+  checklist     Json?
+  defects       Json?
+  photos        String[]                 @default([])
+  notes         String?
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+
+  @@index([companyId, status])
+  @@index([roomId])
+  @@index([leaseId])
+}

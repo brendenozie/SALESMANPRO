@@ -1,122 +1,144 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
-
-  try {
+  async function getRoomAssignments(_req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
     if (!companyId) {
-      return NextResponse.json({ error: "companyId is required" }, { status: 400 });
+      return formatResponse(false, null, "Tenant context is required", 403);
     }
 
-    // 1. Fetch Unassigned Students
-    
-    const cacheKey = buildTenantCacheKey(companyId, "room-assignments", {});
+    try {
+      const cacheKey = buildTenantCacheKey(companyId, "room-assignments", {});
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-
-  const unassignedStudents = await prisma.student.findMany({
-      where: {
-        companyId,
-        OR: [
-          { hostelMember: { is: null } },
-          { hostelMember: { hostelAllocations: { none: { status: "ACTIVE" } } } }
-        ]
-      },
-      select: { 
-        id: true, 
-        firstName: true, 
-        lastName: true, 
-        admissionNumber: true,
-      }
-    });
-
-    // 2. Fetch Unassigned Educators
-    const unassignedEducators = await prisma.educator.findMany({
-      where: {
-        companyId,
-        OR: [
-          { hostelMember: { is: null } },
-          { hostelMember: { hostelAllocations: { none: { status: "ACTIVE" } } } }
-        ]
-      },
-      select: {
-        id: true,
-        loginCode: true,
-        user: { select: { name: true } }
-      }
-    });
-
-    // 3. Get Rooms with Residents
-    const rooms = await prisma.hostelRoom.findMany({
-      where: { block: { companyId } },
-      include: {
-        block: { select: { name: true } },
-        allocations: {
-          where: { status: "ACTIVE" },
-          include: { 
-            hostelMember: {
+      const [unassignedConsumers, unassignedStudents, unassignedEducators, rooms] = await Promise.all([
+        prisma.consumer.findMany({
+          where: {
+            companyId,
+            OR: [
+              { hostelMember: { is: null } },
+              { hostelMember: { hostelAllocations: { none: { status: "ACTIVE" } } } },
+            ],
+          },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+          },
+          take: 100,
+        }),
+        prisma.student.findMany({
+          where: {
+            companyId,
+            OR: [
+              { hostelMember: { is: null } },
+              { hostelMember: { hostelAllocations: { none: { status: "ACTIVE" } } } },
+            ],
+          },
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            admissionNumber: true,
+          },
+        }),
+        prisma.educator.findMany({
+          where: {
+            companyId,
+            OR: [
+              { hostelMember: { is: null } },
+              { hostelMember: { hostelAllocations: { none: { status: "ACTIVE" } } } },
+            ],
+          },
+          select: {
+            id: true,
+            loginCode: true,
+            user: { select: { name: true } },
+          },
+        }),
+        prisma.hostelRoom.findMany({
+          where: { block: { companyId } },
+          include: {
+            block: { select: { name: true } },
+            allocations: {
+              where: { status: "ACTIVE" },
               include: {
-                student: { select: { firstName: true, lastName: true } },
-                educator: { include: { user: { select: { name: true } } } }
-              }
-            } 
-          }
-        }
-      }
-    });
+                hostelMember: {
+                  include: {
+                    consumer: { select: { name: true, email: true } },
+                    student: { select: { firstName: true, lastName: true } },
+                    educator: { include: { user: { select: { name: true } } } },
+                  },
+                },
+              },
+            },
+          },
+        }),
+      ]);
 
-    // Merge and Normalize Unassigned List
-    const normalizedUnassigned = [
-      ...unassignedStudents.map(s => ({
-        id: s.id,
-        name: `${s.firstName} ${s.lastName}`,
-        idNumber: s.admissionNumber,
-        type: "STUDENT"
-      })),
-      ...unassignedEducators.map(e => ({
-        id: e.id,
-        name: e.user?.name || "Staff Member",
-        idNumber: e.loginCode,
-        type: "STAFF"
-      }))
+      const normalizedUnassigned = [
+          ...unassignedConsumers.map((c) => ({
+            id: c.id,
+            consumerId: c.id,
+            name: c.name || c.email || "Tenant",
+            idNumber: c.phone || c.email || "TENANT",
+            type: "CONSUMER",
+          })),
+          ...unassignedStudents.map((s) => ({
+            id: s.id,
+            name: `${s.firstName} ${s.lastName}`,
+            idNumber: s.admissionNumber,
+        type: "STUDENT",
+          })),
+            ...unassignedEducators.map((e) => ({
+              id: e.id,
+              name: e.user?.name || "Staff Member",
+              idNumber: e.loginCode,
+        type: "STAFF",
+          })),
     ];
 
-    const transformedRooms = rooms.map(room => ({
-      id: room.id,
-      roomNumber: room.roomNumber,
-      capacity: room.capacity,
-      floor: room.floor,
-      wing: room.block.name,
-      occupancy: room.allocations.length,
-      residents: room.allocations.map(alloc => ({
-        allocationId: alloc.id,
-        name: alloc.hostelMember?.student 
-          ? `${alloc.hostelMember.student.firstName} ${alloc.hostelMember.student.lastName}`
-          : alloc.hostelMember?.educator?.user?.name || `${alloc.hostelMember?.memberId}`,
-        type: alloc.hostelMember?.student ? "STUDENT" : "STAFF",
-        joinedAt: alloc.startDate
-      }))
-    }));
+        const transformedRooms = rooms.map((room) => ({
+          id: room.id,
+          roomNumber: room.roomNumber,
+          capacity: room.capacity,
+          floor: room.floor,
+          wing: room.block.name,
+          occupancy: room.allocations.length,
+            residents: room.allocations.map((alloc) => ({
+              allocationId: alloc.id,
+        name: alloc.hostelMember?.student
+                ? `${alloc.hostelMember.student.firstName} ${alloc.hostelMember.student.lastName}`
+          : alloc.hostelMember?.educator?.user?.name ||
+        alloc.hostelMember?.consumer?.name ||
+        "Tenant",
+      })),
+  }));
 
-    //cache the combined result for 60 seconds
-    try {
-      const combinedData = { unassigned: normalizedUnassigned, rooms: transformedRooms };
-      await cacheSet(cacheKey, combinedData, 60);
-    } catch (e) {
-      console.error("Error caching room assignments data:", e);
-    }
+  const payload = {
+    unassigned: normalizedUnassigned,
+    rooms: transformedRooms,
+  };
 
-    return formatResponse(true, { unassigned: normalizedUnassigned, rooms: transformedRooms }, "Room assignments fetched successfully", 200);
-    
+  try {
+  await cacheSet(cacheKey, payload, 60);
+} catch (e) { }
+
+return formatResponse(true, payload, "Room assignments fetched successfully", 200);
   } catch (error) {
-    console.error("[ALLOCATION_DATA_GET]", error);
-    return formatResponse(false, null, "Failed to fetch data", 500);
-  }
+  console.error("[ROOM_ASSIGNMENTS_GET_ERROR]", error);
+  return formatResponse(false, null, "Failed to fetch room assignments", 500);
 }
+}
+
+export const GET = withApiHandler(getRoomAssignments, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});

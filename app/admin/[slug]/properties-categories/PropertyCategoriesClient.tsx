@@ -29,23 +29,17 @@ export default function PropertyCategoriesClient({ companyId }: PropertyCategori
     setLoading(true);
     setError(null);
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/${companyId}/categories`, {
-        headers: { 'Content-Type': 'application/json', 'Credentials': 'include' },
+      const response = await fetch(`${apiBaseUrl}/admin/properties-categories?companyId=${encodeURIComponent(companyId)}`, {
+        headers: { 'Content-Type': 'application/json' },
       });
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch categories');
+
+      const json = await response.json();
+      if (!response.ok || json?.success === false) {
+        throw new Error(json?.message || 'Failed to fetch categories');
       }
-      
-      const data = await response.json();
-      setCategories(data.data || data);
+
+      setCategories(Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : []);
     } catch (err: any) {
-      // Fallback to mock data if API is not yet active during development
-      setCategories([
-        { id: 'cat-001', name: 'Residential', description: 'Properties for living, including apartments and houses.', propertyCount: 150 },
-        { id: 'cat-002', name: 'Commercial', description: 'Properties for business operations, offices, retail.', propertyCount: 80 },
-        { id: 'cat-003', name: 'Land', description: 'Undeveloped plots for various uses.', propertyCount: 60 },
-      ]);
       setError(err instanceof Error ? err.message : 'An unknown error occurred');
     } finally {
       setLoading(false);
@@ -56,9 +50,24 @@ export default function PropertyCategoriesClient({ companyId }: PropertyCategori
     fetchCategories();
   }, [fetchCategories]);
 
-  // --- Handlers for CRUD operations ---
-  const handleAddCategory = () => {
-    console.log('Navigate to add new category form');
+  const handleAddCategory = async () => {
+    const name = window.prompt('Enter new property category name:');
+    if (!name || !name.trim()) return;
+    const description = window.prompt('Optional description:') || '';
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/properties-categories?companyId=${encodeURIComponent(companyId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim(), description: description.trim() || undefined, companyId }),
+      });
+      const json = await res.json();
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.message || 'Failed to create category');
+      }
+      await fetchCategories();
+    } catch (err: any) {
+      setError(err.message || 'Failed to create category');
+    }
   };
 
   const handleEditCategory = (categoryId: string) => {

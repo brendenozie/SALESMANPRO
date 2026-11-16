@@ -1,79 +1,64 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-// Define a reusable selection for performance
 const FEE_SELECT = {
   id: true,
   invoiceNumber: true,
   rentAmount: true,
   messAmount: true,
   totalAmount: true,
+  amountPaid: true,
   dueDate: true,
   status: true,
   createdAt: true,
   room: {
-    select: {
-      id: true,
-      roomNumber: true,
-    },
+    select: { id: true, roomNumber: true },
   },
   hostelMember: {
     select: {
       id: true,
       memberId: true,
-      student: {
-        select: {
-          id: true,
-          // Assuming your Student model has name/email fields. Adjust as needed.
-          // firstName: true,
-          // lastName: true,
-        },
-      },
+      student: { select: { id: true, firstName: true, lastName: true } },
+      consumer: { select: { id: true, name: true, email: true } },
     },
   },
 };
 
-const getFees = async (req: Request, context: { user?: any }) => {
-  const { searchParams } = new URL(req.url);
+  const getFees = async (req: Request, context: HandlerContext) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ message: "Tenant context is required" }, { status: 403 });
+    }
 
-  const page = Number(searchParams.get("page") ?? 1);
-  const limit = Number(searchParams.get("limit") ?? 20);
-  const companyId = searchParams.get("companyId") || context.user?.companyId;
-  const status = searchParams.get("status");
-  const skip = (page - 1) * limit;
+    const { searchParams } = new URL(req.url);
+    const page = Number(searchParams.get("page") ?? 1);
+    const limit = Number(searchParams.get("limit") ?? 20);
+    const status = searchParams.get("status");
+    const skip = (page - 1) * limit;
 
-  if (!companyId) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-  }
+    const where: any = {
+      companyId,
+      ...(status && { status }),
+    };
 
-  const where: any = {
-    companyId: companyId,
-    ...(status && { status }),
-  };
+    const cacheKey = `tenant:${companyId}:fees:page:${page}:limit:${limit}:status:${status || "all"}`;
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return NextResponse.json(cached, { status: 200 });
+  } catch (e) { }
 
-  const cacheKey = `admin:fees:${companyId}:page:${page}:limit:${limit}:status:${status || "all"}`;
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return NextResponse.json(cached, { status: 200 });
-  } catch (e) {
-    // Cache miss or error
-  }
-
-  // OPTIMIZATION: Run count and fetch in parallel
   const [fees, total] = await Promise.all([
     prisma.hostelFee.findMany({
-      where: where,
+      where,
       skip,
       take: limit,
       orderBy: { createdAt: "desc" },
       select: FEE_SELECT,
     }),
-    prisma.hostelFee.count({
-      where: where,
-    }),
+    prisma.hostelFee.count({ where }),
   ]);
 
   const responseData = {
@@ -86,82 +71,72 @@ const getFees = async (req: Request, context: { user?: any }) => {
     },
   };
 
-  // Cache the result for 1 minute
   try {
     await cacheSet(cacheKey, responseData, 60);
-  } catch (e) {}
+  } catch (e) { }
 
   return NextResponse.json(responseData, { status: 200 });
 };
 
-const createFee = async (req: Request, context: { user?: any }) => {
-  const body = await req.json();
-  const companyId = context.user?.companyId;
+  const createFee = async (req: Request, context: HandlerContext) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ message: "Tenant context is required" }, { status: 403 });
+    }
 
-  if (!companyId) {
-    return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
-  }
-
-  const {
-    invoiceNumber,
-    hostelMemberId,
-    roomId,
-    rentAmount,
-    messAmount,
-    dueDate,
-    status,
-  } = body;
-
-  // Validation
-  if (
-    !invoiceNumber ||
-    !hostelMemberId ||
-    !roomId ||
-    rentAmount === undefined ||
-    messAmount === undefined ||
-    !dueDate
-  ) {
-    return NextResponse.json(
-      { message: "Missing required fields" },
-      { status: 400 },
-    );
-  }
-
-  const totalAmount = Number(rentAmount) + Number(messAmount);
-
-  const newFee = await prisma.hostelFee.create({
-    data: {
+    const body = await req.json();
+    const {
       invoiceNumber,
-      rentAmount: Number(rentAmount),
-      messAmount: Number(messAmount),
-      totalAmount,
-      dueDate: new Date(dueDate),
-      status: status ?? "PENDING",
-      hostelMember: { connect: { id: hostelMemberId } },
-      room: { connect: { id: roomId } },
-      companyId: companyId, // 🔒 never trust client input for companyId
-    },
-    select: FEE_SELECT,
-  });
+      hostelMemberId,
+      roomId,
+      rentAmount,
+      messAmount = 0,
+      dueDate,
+      status,
+    } = body;
 
-  // Invalidate relevant caches
-  try {
-    await cacheDel(`tenant:${companyId}:fees:*`);
-    await cacheDel(`admin:fees:*`);
-  } catch (e) {}
+      if (!invoiceNumber || !hostelMemberId || !roomId || rentAmount === undefined || !dueDate) {
+        return NextResponse.json({ message: "Missing required fields" }, { status: 400 });
+      }
 
-  return NextResponse.json(
-    { data: newFee, message: "Fee created successfully" },
-    { status: 201 },
-  );
-};
+      if (!isValidObjectId(hostelMemberId) || !isValidObjectId(roomId)) {
+        return NextResponse.json({ message: "Invalid hostelMemberId or roomId" }, { status: 400 });
+      }
 
-export const GET = withApiHandler(getFees, {
-  requireAuth: true,
-  requireRateLimit: true,
-});
+      const [member, room] = await Promise.all([
+        prisma.hostelMember.findFirst({ where: { id: hostelMemberId, companyId }, select: { id: true } }),
+        prisma.hostelRoom.findFirst({ where: { id: roomId, block: { companyId } }, select: { id: true } }),
+      ]);
 
-export const POST = withApiHandler(createFee, {
-  requireAuth: true,
-  requireRateLimit: true,
-});
+      if (!member || !room) {
+        return NextResponse.json({ message: "Resident or unit not found for this tenant" }, { status: 404 });
+      }
+
+      const totalAmount = Number(rentAmount) + Number(messAmount || 0);
+
+      const newFee = await prisma.hostelFee.create({
+        data: {
+          invoiceNumber,
+          rentAmount: Number(rentAmount),
+          messAmount: Number(messAmount || 0),
+          totalAmount,
+          dueDate: new Date(dueDate),
+          status: status ?? "PENDING",
+          hostelMember: { connect: { id: hostelMemberId } },
+          room: { connect: { id: roomId } },
+          companyId,
+        },
+        select: FEE_SELECT,
+      });
+
+      try {
+        await cacheDel(`tenant:${companyId}:fees:*`);
+        await cacheDel(`admin:fees:*`);
+      } catch (e) { }
+
+      return NextResponse.json({ data: newFee, message: "Fee created successfully" }, { status: 201 });
+    };
+
+    const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
+    export const GET = withApiHandler(getFees, handlerOptions);
+    export const POST = withApiHandler(createFee, handlerOptions);

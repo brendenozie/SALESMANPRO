@@ -1,29 +1,47 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function POST(req: Request) {
-  try {
-    const { items, companyId } = await req.json();
+  async function restockInventory(req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ error: "Tenant context is required" }, { status: 403 });
+    }
 
-    // In a real app, this might create a Purchase Order record.
-    // For now, we'll simulate a bulk stock increment.
-    const updates = items.map((item: any) =>
-      prisma.hostelInventory.update({
-        where: { id: item.dbId },
-        data: { currentStock: { increment: item.orderQty } }
-      })
-    );
-
-    await prisma.$transaction(updates);
-
-    
     try {
-      await cacheDel(`tenant:${companyId}:restock:*`);
-      await cacheDel(`admin:restock:*`);
-    } catch (e) {}
-    return NextResponse.json({ message: "Restock successful" }, { status: 200 });
-  } catch (error) {
-    return NextResponse.json({ error: "Restock failed" }, { status: 500 });
+      const { items } = await req.json();
+      if (!Array.isArray(items) || items.length === 0) {
+        return NextResponse.json({ error: "Items array is required" }, { status: 400 });
+      }
+
+      const updates = items
+        .filter((item: any) => isValidObjectId(item.dbId) && Number(item.orderQty) > 0)
+        .map((item: any) =>
+          prisma.hostelInventory.updateMany({
+            where: { id: item.dbId, companyId },
+            data: { currentStock: { increment: Number(item.orderQty) } },
+          })
+        );
+
+      await prisma.$transaction(updates);
+
+
+      try {
+        await cacheDel(`tenant:${companyId}:inventory:*`);
+        await cacheDel(`tenant:${companyId}:restock:*`);
+        await cacheDel(`admin:restock:*`);
+      } catch (e) { }
+
+      return NextResponse.json({ message: "Restock successful" }, { status: 200 });
+    } catch (error) {
+      return NextResponse.json({ error: "Restock failed" }, { status: 500 });
+    }
   }
-}
+
+  export const POST = withApiHandler(restockInventory, {
+    requireAuth: true,
+    requireTenant: true,
+    requireRateLimit: true,
+  });

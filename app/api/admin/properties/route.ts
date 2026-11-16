@@ -1,99 +1,101 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/properties/route.ts
-
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-// GET /api/properties
-// Fetches all properties, with optional filtering
-export const GET = withApiHandler(async (request: Request) => {
-  const { searchParams } = new URL(request.url);
+  export const GET = withApiHandler(
+    async (request: Request, context: HandlerContext) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Tenant context is required", 403);
+      }
 
-  const categoryId = searchParams.get("categoryId");
-  const locationId = searchParams.get("locationId");
-  const agentId = searchParams.get("agentId");
-  const status = searchParams.get("status");
-  const type = searchParams.get("type");
-  const minPrice = searchParams.get("minPrice");
-  const maxPrice = searchParams.get("maxPrice");
-  const searchTerm = searchParams.get("searchTerm");
-  const companyId = searchParams.get("companyId");
+      const { searchParams } = new URL(request.url);
+      const categoryId = searchParams.get("categoryId");
+      const locationId = searchParams.get("locationId");
+      const agentId = searchParams.get("agentId");
+      const status = searchParams.get("status");
+      const type = searchParams.get("type");
+      const minPrice = searchParams.get("minPrice");
+      const maxPrice = searchParams.get("maxPrice");
+      const searchTerm = searchParams.get("searchTerm");
 
-  const where: any = {};
+      const where: any = {
+        agent: { companyId },
+      };
 
-  if (categoryId) where.categoryId = categoryId;
-  if (locationId) where.locationId = locationId;
-  if (agentId) where.agentId = agentId;
-  if (status) where.status = status;
-  if (type) where.type = type;
-  if (minPrice) where.price = { ...where.price, gte: parseFloat(minPrice) };
-  if (maxPrice) where.price = { ...where.price, lte: parseFloat(maxPrice) };
-  if (companyId) where.companyId = companyId;
+      if (categoryId) where.categoryId = categoryId;
+      if (locationId) where.locationId = locationId;
+      if (agentId) where.agentId = agentId;
+      if (status) where.status = status;
+      if (type) where.type = type;
+      if (minPrice) where.price = { ...where.price, gte: parseFloat(minPrice) };
+      if (maxPrice) where.price = { ...where.price, lte: parseFloat(maxPrice) };
 
-  if (searchTerm) {
-    where.OR = [
-      { title: { contains: searchTerm, mode: "insensitive" } },
-      { description: { contains: searchTerm, mode: "insensitive" } },
-      { address: { contains: searchTerm, mode: "insensitive" } },
-    ];
-  }
+      if (searchTerm) {
+        where.OR = [
+          { title: { contains: searchTerm, mode: "insensitive" } },
+          { description: { contains: searchTerm, mode: "insensitive" } },
+          { address: { contains: searchTerm, mode: "insensitive" } },
+        ];
+      }
 
-  const cacheKey = buildTenantCacheKey(companyId, "properties", { categoryId, status, type });
+      const cacheKey = buildTenantCacheKey(companyId, "properties", { categoryId, status, type });
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  const properties = await prisma.property.findMany({
-    where,
-    include: {
-      category: true,
-      location: true,
-      agent: {
-        select: { id: true, name: true, email: true },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+            const properties = await prisma.property.findMany({
+              where,
+              include: {
+                category: true,
+                location: true,
+                agent: { select: { id: true, name: true, email: true } },
+              },
+      orderBy: { createdAt: "desc" },
+    });
 
-  try {
-    if (properties) {
-      await cacheSet(cacheKey, properties, 60);
-    }
-  } catch (e) {}
+      try {
+        await cacheSet(cacheKey, properties, 60);
+  } catch (e) { }
 
-  return formatResponse(true, properties, "Properties fetched successfully");
-});
+return formatResponse(true, properties, "Properties fetched successfully");
+  },
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-// POST /api/properties
-// Creates a new property
-export const POST = withApiHandler(async (request: Request) => {
-  const body = await request.json();
+  export const POST = withApiHandler(
+    async (request: Request, context: HandlerContext) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Tenant context is required", 403);
+      }
 
-  const {
-    title,
-    description,
-    price,
-    currency,
-    type,
-    status,
-    categoryId,
-    locationId,
-    agentId,
-    bedrooms,
-    bathrooms,
-    areaSqFt,
-    plotSizeAcres,
-    yearBuilt,
-    address,
-    photos,
-    features,
-    companyId,
-  } = body;
+          const body = await request.json();
+          const {
+            title,
+            description,
+            price,
+            currency,
+            type,
+            status,
+            categoryId,
+            locationId,
+            agentId,
+            bedrooms,
+            bathrooms,
+            areaSqFt,
+            plotSizeAcres,
+            yearBuilt,
+            address,
+      photos,
+        features,
+    } = body;
 
-  if (!title || !price || !type || !status || !categoryId || !locationId || !companyId) {
-    return formatResponse(false, null, "Missing required fields", 400);
+
+  if (!title || price === undefined || !categoryId || !locationId) {
+    return formatResponse(false, null, "Missing required fields (title, price, categoryId, locationId)", 400);
   }
 
   const newProperty = await prisma.property.create({
@@ -106,7 +108,7 @@ export const POST = withApiHandler(async (request: Request) => {
       status,
       categoryId,
       locationId,
-      agentId,
+      agentId: agentId || context.user?.id,
       bedrooms,
       bathrooms,
       areaSqFt,
@@ -115,14 +117,14 @@ export const POST = withApiHandler(async (request: Request) => {
       address,
       photos: photos || [],
       features: features || [],
-      companyId,
     },
   });
 
-  
-    try {
-      await cacheDel(`tenant:${newProperty.companyId}:properties:*`);
-      await cacheDel(`admin:properties:*`);
-    } catch (e) {}
-    return formatResponse(true, newProperty, "Property created successfully", 201);
-});
+  try {
+    await cacheDel(`tenant:${companyId}:properties:*`);
+  } catch (e) { }
+
+  return formatResponse(true, newProperty, "Property created successfully", 201);
+  },
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

@@ -1,36 +1,34 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function GET(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
+  async function getBlocks(_req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-  if (!companyId) return formatResponse(false, null, "Missing companyId", 400);
-  
-  const cacheKey = buildTenantCacheKey(companyId, "blocks", {});
+    const cacheKey = buildTenantCacheKey(companyId, "blocks", {});
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) { }
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
-  const blocks = await prisma.hostelBlock.findMany({
-    where: { companyId },
-    include: {
-      _count: { select: { rooms: true } },
-      rooms: {
-        select: {
-          capacity: true,
-          allocations: { where: { status: "ACTIVE" } } // Adjust status based on your schema
-        }
-      }
-    }
+
+    const blocks = await prisma.hostelBlock.findMany({
+      where: { companyId },
+      include: {
+        _count: { select: { rooms: true } },
+        rooms: {
+          select: {
+            capacity: true,
+          allocations: { where: { status: "ACTIVE" } },
+    },
+      },
+},
   });
 
-  // Transform data to include aggregated stats the UI expects
-  const formattedBlocks = blocks.map(block => ({
+  const formattedBlocks = blocks.map((block) => ({
     ...block,
     roomCount: block._count.rooms,
     totalCapacity: block.rooms.reduce((acc, room) => acc + room.capacity, 0),
@@ -38,43 +36,74 @@ export async function GET(req: Request) {
   }));
 
   try {
-    if (formattedBlocks) {
-      await cacheSet(cacheKey, formattedBlocks, 60);
-    }
-  } catch (e) {
+    await cacheSet(cacheKey, formattedBlocks, 60);
+  } catch(e) {
     console.error("Error caching blocks data:", e);
   }
 
   return formatResponse(true, formattedBlocks, "Blocks fetched successfully", 200);
 }
 
-export async function POST(req: Request) {
-  const body = await req.json();
-  const { name, type, companyId, propertyId } = body;
+  async function createBlock(req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-  const block = await prisma.hostelBlock.create({
-    data: { name, type, companyId, propertyId }
-  });
+    const body = await req.json();
+    const { name, type, propertyId } = body;
 
-  return formatResponse(true, block, "Block created successfully", 201);
-}
+    if (!name || !type) {
+      return formatResponse(false, null, "Missing required fields: name, type", 400);
+    }
 
-export async function DELETE(req: Request) {
-  const { searchParams } = new URL(req.url);
-  const id = searchParams.get("id");
+    const block = await prisma.hostelBlock.create({
+    data: {
+        name,
+        type,
+        companyId,
+        ...(propertyId && isValidObjectId(propertyId) ? { propertyId } : {}),
+      },
+    });
 
-  if (!id) return formatResponse(false, null, "ID required", 400);
-
-  try {
-    await prisma.hostelBlock.delete({ where: { id } });
-    
     try {
-      await cacheDel(`tenant:${id}:blocks:*`);
+      await cacheDel(`tenant:${companyId}:blocks:*`);
       await cacheDel(`admin:blocks:*`);
-    } catch (e) {}
+    } catch (e) { }
 
-    return formatResponse(true, null, "Block deleted successfully", 200);
-  } catch (error) {
-    return formatResponse(false, null, "Cannot delete block with active rooms", 400);
+    return formatResponse(true, block, "Block created successfully", 201);
   }
-}
+
+    async function deleteBlock(req: Request, context: HandlerContext) {
+      const companyId = context.companyId;
+      if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
+
+      const { searchParams } = new URL(req.url);
+      const id = searchParams.get("id");
+
+      if (!isValidObjectId(id)) return formatResponse(false, null, "Valid block ID required", 400);
+
+      const existing = await prisma.hostelBlock.findFirst({
+        where: { id: id!, companyId },
+        select: { id: true },
+      });
+      if (!existing) {
+        return formatResponse(false, null, "Block not found", 404);
+      }
+
+      try {
+        await prisma.hostelBlock.delete({ where: { id: id! } });
+
+        try {
+          await cacheDel(`tenant:${companyId}:blocks:*`);
+          await cacheDel(`admin:blocks:*`);
+        } catch (e) { }
+
+        return formatResponse(true, null, "Block deleted successfully", 200);
+      } catch (error) {
+        return formatResponse(false, null, "Cannot delete block with active rooms", 400);
+      }
+    }
+
+    const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
+    export const GET = withApiHandler(getBlocks, handlerOptions);
+    export const POST = withApiHandler(createBlock, handlerOptions);
+    export const DELETE = withApiHandler(deleteBlock, handlerOptions);

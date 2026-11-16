@@ -1,101 +1,98 @@
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
+import { cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-const searchProfilesLogic = async (request: Request) => {
-  const { searchParams } = new URL(request.url);
-  const query = searchParams.get("q") || "";
-  const companyId = searchParams.get("companyId");
-  const type = searchParams.get("type"); // "STUDENT" or "EDUCATOR" or "CONSUMER"
+  const searchProfilesLogic = async (request: Request, context: HandlerContext) => {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant context is required.", 403);
 
-  if (!companyId) return formatResponse(false, null, "Company ID is required.", 400);
-  if (query.length < 2) return formatResponse(true, [], "Query too short", 200);
+    const { searchParams } = new URL(request.url);
+    const query = searchParams.get("q") || "";
+    const type = searchParams.get("type");
 
-  let results: any[] = [];
+    if (query.length < 2) return formatResponse(true, [], "Query too short", 200);
 
-  const cacheKey = `admin:hostel:residents:search:${type}:${query}:${companyId}`;
+    let results: any[] = [];
+    const cacheKey = `tenant:${companyId}:residents:search:${type || "ALL"}:${query}`;
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) { }
 
-  if (type === "STUDENT") {
-    const students = await prisma.student.findMany({
-      where: {
-        companyId,
-        OR: [
-          { firstName: { contains: query, mode: "insensitive" } },
-          { lastName: { contains: query, mode: "insensitive" } },
-          { admissionNumber: { contains: query, mode: "insensitive" } },
-        ],
-      },
-      take: 10,
-    });
-    
-    // Normalize Student data for the UI
-    results = students.map(s => ({
-      id: s.id,
-      name: `${s.firstName} ${s.lastName}`,
-      identifier: s.admissionNumber,
-      subtext: s.currentClass || "No Class Assigned",
-      type: "STUDENT"
-    }));
+    if (type === "STUDENT") {
+      const students = await prisma.student.findMany({
+        where: {
+          companyId,
+          OR: [
+            { firstName: { contains: query, mode: "insensitive" } },
+            { lastName: { contains: query, mode: "insensitive" } },
+            { admissionNumber: { contains: query, mode: "insensitive" } },
+          ],
+        },
+        take: 10,
+      });
 
-  } else if (type === "EDUCATOR") {
-    const educators = await prisma.educator.findMany({
-      where: {
-        companyId,
-        OR: [
-          { user: { name: { contains: query, mode: "insensitive" } } },
-          { loginCode: { contains: query, mode: "insensitive" } },
-        ],
-      },
-      include: { user: { select: { name: true, email: true } } },
-      take: 10,
-    });
+        results = students.map((s) => ({
+          id: s.id,
+          name: `${s.firstName} ${s.lastName}`,
+          identifier: s.admissionNumber,
+          subtext: s.currentClass || "No Class Assigned",
+      type: "STUDENT",
+        }));
+      } else if (type === "EDUCATOR") {
+        const educators = await prisma.educator.findMany({
+          where: {
+            companyId,
+            OR: [
+              { user: { name: { contains: query, mode: "insensitive" } } },
+              { loginCode: { contains: query, mode: "insensitive" } },
+            ],
+          },
+          include: { user: { select: { name: true, email: true } } },
+          take: 10,
+        });
 
-    // Normalize Educator data for the UI
-    results = educators.map(e => ({
-      id: e.id,
-      name: e.user?.name || "Unknown Educator",
-      identifier: e.loginCode,
-      subtext: e.specialty || "Staff",
-      type: "EDUCATOR"
-    }));
-  } else if (type === "CONSUMER") {
-    const consumers = await prisma.consumer.findMany({
-      where: {
-        companyId,
-        OR: [
-          { user: { name: { contains: query, mode: "insensitive" } } },
-          { loginCode: { contains: query, mode: "insensitive" } },
-        ],
-      },
-      include: { user: { select: { name: true, email: true } } },
-      take: 10,
-    });
+          results = educators.map((e) => ({
+            id: e.id,
+            name: e.user?.name || "Unknown Educator",
+            identifier: e.loginCode,
+            subtext: e.specialty || "Staff",
+      type: "EDUCATOR",
+          }));
+        } else if (type === "CONSUMER") {
+          const consumers = await prisma.consumer.findMany({
+            where: {
+              companyId,
+              OR: [
+                { name: { contains: query, mode: "insensitive" } },
+                { email: { contains: query, mode: "insensitive" } },
+                { user: { name: { contains: query, mode: "insensitive" } } },
+                { loginCode: { contains: query, mode: "insensitive" } },
+              ],
+            },
+            include: { user: { select: { name: true, email: true } } },
+            take: 10,
+          });
 
-    // Normalize Consumer data for the UI
-    results = consumers.map(c => ({
-      id: c.id,
-      name: c.user?.name || "Unknown Consumer",
-      identifier: c.loginCode,
-      // subtext: c.specialty || "Customer",
-      type: "CONSUMER"
-    }));
-  }
+            results = consumers.map((c) => ({
+              id: c.id,
+      name: c.name || c.user?.name || "Unknown Tenant",
+              identifier: c.loginCode || c.email || "",
+              type: "CONSUMER",
+            }));
+          }
 
   try {
-    if (results) {
-      await cacheSet(cacheKey, results, 60); // Cache for 60 seconds
-    }
-  } catch (e) {
-    console.error("Error caching search results:", e);
-  }
+          await cacheSet(cacheKey, results, 60);
+        } catch (e) { }
 
-  return formatResponse(true, results, "Profiles found", 200);
-};
+        return formatResponse(true, results, "Profiles found", 200);
+      };
 
-export const GET = withApiHandler(searchProfilesLogic, { requireAuth: true });
+      export const GET = withApiHandler(searchProfilesLogic, {
+        requireAuth: true,
+        requireTenant: true,
+        requireRateLimit: true,
+      });

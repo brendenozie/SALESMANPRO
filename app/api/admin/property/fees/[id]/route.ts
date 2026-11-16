@@ -1,16 +1,16 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { Prisma } from "@prisma/client";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-// Define a reusable selection for performance
 const FEE_SELECT = {
   id: true,
   invoiceNumber: true,
   rentAmount: true,
   messAmount: true,
   totalAmount: true,
+  amountPaid: true,
   dueDate: true,
   status: true,
   createdAt: true,
@@ -18,165 +18,121 @@ const FEE_SELECT = {
   hostelMember: { select: { id: true, memberId: true } },
 };
 
-// GET: Fetch a single fee invoice
-const getFee = async (
-  _req: Request,
-  context: { params: { id: string }; user?: any },
-) => {
-  const { id } = context.params;
-  const companyId = context.user?.companyId;
+  const getFee = async (_req: Request, context: HandlerContext) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ message: "Tenant context is required" }, { status: 403 });
+    }
 
-  const cacheKey = `admin:fee:${id}`;
+    const { id } = context.params || {};
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ message: "Invalid fee ID" }, { status: 400 });
+    }
+
+    const cacheKey = `tenant:${companyId}:fee:${id}`;
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return NextResponse.json({ data: cached }, { status: 200 });
+    } catch (e) { }
+
+      const singleFee = await prisma.hostelFee.findFirst({
+        where: { id, companyId },
+        select: FEE_SELECT,
+      });
+
+      if(!singleFee) {
+        return NextResponse.json({ message: "Fee not found or access denied" }, { status: 404 });
+      }
 
   try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return NextResponse.json({ data: cached }, { status: 200 });
-  } catch (e) {}
-
-  const singleFee = await prisma.hostelFee.findUnique({
-    where: { id, companyId }, // Security: Must match user's company
-    select: FEE_SELECT,
-  });
-
-  if (!singleFee) {
-    return NextResponse.json(
-      { message: "Fee not found or access denied" },
-      { status: 404 },
-    );
-  }
-
-  // Cache the result for 1 minute
-  try {
-    await cacheSet(cacheKey, singleFee, 60);
-  } catch (e) {}
+        await cacheSet(cacheKey, singleFee, 60);
+      } catch(e) { }
 
   return NextResponse.json({ data: singleFee }, { status: 200 });
-};
+    };
 
-// PUT: Update a fee invoice (e.g., mark as PAID)
-const updateFee = async (
-  req: Request,
-  context: { params: { id: string }; user?: any },
-) => {
-  const { id } = context.params;
-  const companyId = context.user?.companyId;
-  const body = await req.json();
+      const updateFee = async (req: Request, context: HandlerContext) => {
+        const companyId = context.companyId;
+        if (!companyId) {
+          return NextResponse.json({ message: "Tenant context is required" }, { status: 403 });
+        }
 
-  // Filter body to prevent accidental overwriting of sensitive fields
-  const { status, rentAmount, messAmount, dueDate, hostelMemberId, roomId } =
-    body;
+        const { id } = context.params || {};
+        if (!isValidObjectId(id)) {
+          return NextResponse.json({ message: "Invalid fee ID" }, { status: 400 });
+        }
 
-  const cacheKey = `admin:fee:${id}`;
+        const existing = await prisma.hostelFee.findFirst({ where: { id, companyId } });
+        if (!existing) {
+          return NextResponse.json({ message: "Fee not found or unauthorized" }, { status: 404 });
+        }
 
-  try {
-    // Recalculate total if amounts are being updated
-    let totalAmount;
-    if (rentAmount !== undefined || messAmount !== undefined) {
-      // Fetch existing to do proper math if only one is provided, or just require both in the request
-      const existing = await prisma.hostelFee.findUnique({ where: { id } });
-      if (existing) {
-        const newRent =
-          rentAmount !== undefined ? Number(rentAmount) : existing.rentAmount;
-        const newMess =
-          messAmount !== undefined ? Number(messAmount) : existing.messAmount;
-        totalAmount = newRent + newMess;
-      }
-    }
+        const body = await req.json();
+        const { status, rentAmount, messAmount, dueDate, hostelMemberId, roomId } = body;
 
-    const updatedFee = await prisma.hostelFee.update({
-      where: { id, companyId },
-      data: {
-        ...(status && { status }),
-        ...(rentAmount !== undefined && { rentAmount: Number(rentAmount) }),
-        ...(messAmount !== undefined && { messAmount: Number(messAmount) }),
-        ...(totalAmount !== undefined && { totalAmount }),
-        ...(dueDate && { dueDate: new Date(dueDate) }),
-        ...(hostelMemberId && {
-          hostelMember: { connect: { id: hostelMemberId } },
-        }),
-        ...(roomId && { room: { connect: { id: roomId } } }),
-      },
-      select: FEE_SELECT,
-    });
+        let totalAmount;
+        if (rentAmount !== undefined || messAmount !== undefined) {
+          const newRent = rentAmount !== undefined ? Number(rentAmount) : existing.rentAmount;
+          const newMess = messAmount !== undefined ? Number(messAmount) : existing.messAmount;
+          totalAmount = newRent + newMess;
+        }
 
-    // Invalidate caches
-    try {
-      await cacheDel(cacheKey);
-      await cacheDel(`tenant:${companyId}:fees:*`);
-      await cacheDel(`admin:fees:*`);
-    } catch (e) {}
+        const updatedFee = await prisma.hostelFee.update({
+          where: { id },
+          data: {
+            ...(status && { status }),
+            ...(rentAmount !== undefined && { rentAmount: Number(rentAmount) }),
+            ...(messAmount !== undefined && { messAmount: Number(messAmount) }),
+            ...(totalAmount !== undefined && { totalAmount }),
+            ...(dueDate && { dueDate: new Date(dueDate) }),
+            ...(hostelMemberId && isValidObjectId(hostelMemberId) && {
+              hostelMember: { connect: { id: hostelMemberId } },
+            }),
+            ...(roomId && isValidObjectId(roomId) && {
+              room: { connect: { id: roomId } },
+            }),
+          },
+          select: FEE_SELECT,
+        });
 
-    return NextResponse.json(
-      { data: updatedFee, message: "Fee updated successfully" },
-      { status: 200 },
-    );
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2025"
-    ) {
-      return NextResponse.json(
-        { message: "Fee not found or unauthorized" },
-        { status: 404 },
-      );
-    }
-    return NextResponse.json(
-      { message: "Internal server error" },
-      { status: 500 },
-    );
-  }
-};
+        try {
+          await cacheDel(`tenant:${companyId}:fee:${id}`);
+          await cacheDel(`tenant:${companyId}:fees:*`);
+          await cacheDel(`admin:fees:*`);
+        } catch (e) { }
 
-// DELETE: Remove a fee invoice
-const deleteFee = async (
-  _req: Request,
-  context: { params: { id: string }; user?: any },
-) => {
-  const { id } = context.params;
-  const companyId = context.user?.companyId;
+        return NextResponse.json({ data: updatedFee, message: "Fee updated successfully" }, { status: 200 });
+      };
 
-  try {
-    await prisma.hostelFee.delete({
-      where: { id, companyId },
-    });
+      const deleteFee = async (_req: Request, context: HandlerContext) => {
+        const companyId = context.companyId;
+        if (!companyId) {
+          return NextResponse.json({ message: "Tenant context is required" }, { status: 403 });
+        }
 
-    // Invalidate caches
-    try {
-      await cacheDel(`admin:fee:${id}`);
-      await cacheDel(`tenant:${companyId}:fees:*`);
-      await cacheDel(`admin:fees:*`);
-    } catch (e) {}
+        const { id } = context.params || {};
+        if (!isValidObjectId(id)) {
+          return NextResponse.json({ message: "Invalid fee ID" }, { status: 400 });
+        }
 
-    return NextResponse.json(
-      { message: "Fee deleted successfully", data: { id } },
-      { status: 200 },
-    );
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2025"
-    ) {
-      return NextResponse.json(
-        { message: "Fee not found or unauthorized" },
-        { status: 404 },
-      );
-    }
-    return NextResponse.json(
-      { message: "Internal server error" },
-      { status: 500 },
-    );
-  }
-};
+        const existing = await prisma.hostelFee.findFirst({ where: { id, companyId }, select: { id: true } });
+        if (!existing) {
+          return NextResponse.json({ message: "Fee not found or unauthorized" }, { status: 404 });
+        }
 
-export const GET = withApiHandler(getFee, {
-  requireAuth: true,
-  requireRateLimit: true,
-});
-export const PUT = withApiHandler(updateFee, {
-  requireAuth: true,
-  requireRateLimit: true,
-});
-export const DELETE = withApiHandler(deleteFee, {
-  requireAuth: true,
-  requireRateLimit: true,
-});
+        await prisma.hostelFee.delete({ where: { id } });
+
+        try {
+          await cacheDel(`tenant:${companyId}:fee:${id}`);
+          await cacheDel(`tenant:${companyId}:fees:*`);
+          await cacheDel(`admin:fees:*`);
+        } catch (e) { }
+
+      return NextResponse.json({ message: "Fee deleted successfully", data: { id } }, { status: 200 });
+    };
+
+    const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
+    export const GET = withApiHandler(getFee, handlerOptions);
+    export const PUT = withApiHandler(updateFee, handlerOptions);
+    export const PATCH = withApiHandler(updateFee, handlerOptions);
+    export const DELETE = withApiHandler(deleteFee, handlerOptions);

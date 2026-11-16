@@ -1,51 +1,81 @@
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
-  try {
-    const id = params.id;
-    const body = await req.json();
-    
-    // We exclude sensitive fields from the spread to prevent accidental overwrites
-    const { userId, companyId, ...updateData } = body;
+  async function patchStaff(req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-    const updatedStaff = await prisma.hostelStaff.update({
-      where: { id },
-      data: {
-        ...updateData,
-        // Optional: Allow changing the linked user
-        ...(userId && { user: { connect: { id: userId } } })
-      }
-    });
-    try {      const cacheKey = `admin:hostelStaff:${companyId || 'global'}:*`;
-      await cacheDel(cacheKey);
-    } catch (e) {
-      console.error("Error invalidating cache:", e);
+    const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid staff ID", 400);
     }
+
+    const existing = await prisma.hostelStaff.findFirst({
+      where: { id, companyId },
+      select: { id: true },
+    });
+    if (!existing) {
+      return formatResponse(false, null, "Staff member not found", 404);
+    }
+
+    try {
+      const body = await req.json();
+      const { userId, companyId: _ignoredCompanyId, ...updateData } = body;
+
+      const updatedStaff = await prisma.hostelStaff.update({
+        where: { id },
+        data: {
+          ...updateData,
+        ...(userId && isValidObjectId(userId) && { user: { connect: { id: userId } } }),
+      },
+    });
+
+    try {
+      await cacheDel(`tenant:${companyId}:staff:*`);
+      await cacheDel(`admin:hostelStaff:${companyId}:*`);
+    } catch (e) { }
+
     return formatResponse(true, updatedStaff, "Staff updated successfully", 200);
   } catch (error) {
     return formatResponse(false, null, "Update failed", 500);
   }
 }
 
-export async function DELETE( req: Request, { params }: { params: { id: string } }) {
-  try {
-    const id = params.id;
+  async function deleteStaff(_req: Request, context: HandlerContext) {
+    const companyId = context.companyId;
+    if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-    await prisma.hostelStaff.delete({
-      where: { id }
+    const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid staff ID", 400);
+    }
+
+    const existing = await prisma.hostelStaff.findFirst({
+      where: { id, companyId },
+      select: { id: true },
     });
+    if (!existing) {
+      return formatResponse(false, null, "Staff member not found", 404);
+    }
 
     try {
-      const cacheKey = `admin:hostelStaff:${id || 'global'}:*`;
-      await cacheDel(cacheKey);
-    } catch (e) {
-      console.error("Error invalidating cache:", e);
+      await prisma.hostelStaff.delete({ where: { id } });
+
+      try {
+        await cacheDel(`tenant:${companyId}:staff:*`);
+        await cacheDel(`admin:hostelStaff:${companyId}:*`);
+      } catch (e) { }
+
+      return formatResponse(true, null, "Staff deleted successfully", 200);
+    } catch (error) {
+      return formatResponse(false, null, "Delete failed", 500);
     }
-    return formatResponse(true, null, "Staff deleted successfully", 200);
-  } catch (error) {
-    return formatResponse(false, null, "Delete failed", 500);
   }
-}
+
+  const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
+  export const PATCH = withApiHandler(patchStaff, handlerOptions);
+  export const PUT = withApiHandler(patchStaff, handlerOptions);
+  export const DELETE = withApiHandler(deleteStaff, handlerOptions);

@@ -1,7 +1,8 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 export const GET = withApiHandler(
   async (_request, { params, user }) => {
@@ -22,107 +23,147 @@ export const GET = withApiHandler(
       return formatResponse(false, { message: "Company not found" }, "Not found", 404);
     }
 
-    const companyId = companyRecord.id;
-    const resolvedCompanyId = companyRecord.id;
-    const userId = user?.id;
-
-    if (!userId || !companyId) {
-      return formatResponse(false, { message: "User or Company not identified in session" });
+    const scope = await resolveAuthorizedCompany(user, companyRecord.id);
+    if (!scope.authorized || !scope.companyId) {
+      return formatResponse(false, null, scope.error || "Forbidden", scope.status || 403);
     }
 
-    try {
-      const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-      const todayStart = new Date(new Date().setHours(0, 0, 0, 0));
-      const todayEnd = new Date(new Date().setHours(23, 59, 59, 999));
+    const companyId = scope.companyId;
+    const userId = user?.id;
 
-      
-    const cacheKey = buildTenantCacheKey(companyId, "real-estate", {});
+      if (!userId) {
+        return formatResponse(false, null, "User not identified in session", 401);
+      }
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
-  const [
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      const todayEnd = new Date();
+      todayEnd.setHours(23, 59, 59, 999);
+
+      const cacheKey = buildTenantCacheKey(companyId, "real-estate-dashboard", {});
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
+
+      const [
         totalProperties,
+        activeListings,
+        pendingSales,
         totalAgents,
         totalClients,
+        newInquiriesToday,
+        pendingShowings,
         revenueData,
         appointmentsToday,
-        tasks
+        tasks,
+        recentInquiries,
+        recentListings,
+        popularListings,
       ] = await prisma.$transaction([
-        // 1. Total Properties
-        prisma.marketplaceListings.count({ where: { companyId: companyId, } }), // status: 'AVAILABLE'
-        
-        // 2. Total Agents status: 'ACTIVE'
-        prisma.salesAgent.count({ where: { companyId: companyId,  } }),
-
-        // 3. Total Clients
-        prisma.client.count({ where: { companyId: companyId } }),
-
-        // 4. Revenue This Month (from paid invoices)
-        (() => {
-          const invoiceWhere: any = { companyId: companyId, status: 'PAID', 
-            // invoiceDate: { gte: monthStart } 
-          };
-
-  
-          return prisma.invoice.aggregate({
-            _sum: { amount: true },
-            where: invoiceWhere,
-          });
-        })(),
-
-        // 5. Appointments Today
-        prisma.appointment.count({
-          where: { companyId: companyId, date: { gte: todayStart, lte: todayEnd } },
+        prisma.marketplaceListings.count({ where: { companyId } }),
+        prisma.marketplaceListings.count({
+          where: { companyId, status: "ACTIVE", isAvailable: true },
         }),
-        
-        // 6. Today's Tasks for the user
+        prisma.offerContract.count({
+          where: { companyId, status: { in: ["Pending", "Accepted"] } },
+        }),
+        prisma.salesAgent.count({ where: { companyId } }),
+        prisma.client.count({ where: { companyId } }),
+        prisma.inquiry.count({
+          where: { companyId, receivedAt: { gte: todayStart, lte: todayEnd } },
+        }),
+        prisma.showing.count({
+          where: { companyId, status: "Scheduled" },
+        }),
+        prisma.invoice.aggregate({
+          _sum: { amount: true },
+          where: { companyId, status: "PAID" },
+        }),
+        prisma.appointment.count({
+          where: { companyId, date: { gte: todayStart, lte: todayEnd } },
+        }),
         prisma.task.findMany({
-            where: {
-                assignedToId: userId,
-                companyId: companyId,
-                status: 'PENDING',
-                dueDate: { gte: todayStart, lte: todayEnd }
-            },
-            take: 3,
-            orderBy: { dueTime: 'asc' },
-            select: { id: true, taskName: true, dueTime: true }
-        })
+          where: {
+            assignedToId: userId,
+            companyId,
+            status: "PENDING",
+            dueDate: { gte: todayStart, lte: todayEnd },
+          },
+          take: 3,
+          orderBy: { dueTime: "asc" },
+          select: { id: true, taskName: true, dueTime: true },
+        }),
+        prisma.inquiry.findMany({
+          where: { companyId },
+          take: 3,
+          orderBy: { receivedAt: "desc" },
+          select: { id: true, clientName: true, propertyName: true, receivedAt: true },
+        }),
+        prisma.marketplaceListings.findMany({
+          where: { companyId },
+          take: 3,
+          orderBy: { createdAt: "desc" },
+          select: { id: true, name: true, createdAt: true },
+        }),
+        prisma.marketplaceListings.findMany({
+          where: { companyId },
+          take: 5,
+          orderBy: { views: "desc" },
+          select: { id: true, name: true, views: true },
+        }),
       ]);
 
-      const revenueThisMonth = revenueData._sum.amount || 0;
-      
+    const recentActivities = [
+        ...recentListings.map((l) => ({
+          id: `lst_${l.id}`,
+          type: "Property Listed",
+          description: l.name,
+          date: l.createdAt.toISOString(),
+        })),
+        ...recentInquiries.map((inq) => ({
+          id: `inq_${inq.id}`,
+          type: "Inquiry Received",
+          description: `${inq.clientName}${inq.propertyName ? ` — ${inq.propertyName}` : ""}`,
+          date: inq.receivedAt.toISOString(),
+        })),
+      ]
+        .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+        .slice(0, 6);
+
       const responseData = {
+        totalProperties,
+        activeListings,
+        pendingSales,
+        totalAgents,
+        newInquiriesToday,
+        pendingShowings,
+        recentActivities,
+        popularProperties: popularListings.map((p) => ({
+          id: p.id,
+          title: p.name,
+          views: p.views || 0,
+        })),
         metrics: {
           totalProperties,
           totalAgents,
           totalClients,
-          revenueThisMonth,
+          revenueThisMonth: revenueData._sum.amount || 0,
           appointmentsToday,
-        },
-        tasks: tasks.map(task => ({
-          id: task.id,
-          name: task.taskName,
-          dueDate: 'Today',
-          dueTime: task.dueTime || 'Any time',
-        })),
-      };
+      },
+            tasks: tasks.map((task) => ({
+              id: task.id,
+              name: task.taskName,
+              dueDate: "Today",
+              dueTime: task.dueTime || "Any time",
+            })),
+    };
 
-      try {
-        await cacheSet(cacheKey, responseData, 60); // Cache for 60 seconds
-      } catch (e) {
-        console.error("Cache Set Error:", e);
-      }
+    try {
+  await cacheSet(cacheKey, responseData, 60);
+} catch (e) { }
 
-      return formatResponse(true, responseData);
-    } catch (error) {
-      console.error("Error fetching real estate dashboard data:", error);
-      const errorMessage = error instanceof Error ? error.message : "Unknown error";
-      return formatResponse(false, { message: "Failed to fetch dashboard data", error: errorMessage });
-    }
+return formatResponse(true, responseData, "Dashboard summary fetched", 200);
   },
-  { requireAuth: true }
+{ requireAuth: true, requireRateLimit: true }
 );

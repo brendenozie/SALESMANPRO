@@ -37,10 +37,10 @@ export type Inquiry = {
 
 // --- Props for the Client Component ---
 interface InquiriesClientPageProps {
-    slug: string;
-    initialInquiries: Inquiry[];
-    isInitialLoadSuccessful: boolean;
-    serverLoadError: string | null;
+  slug: string;
+  initialInquiries: Inquiry[];
+  isInitialLoadSuccessful: boolean;
+  serverLoadError: string | null;
 }
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;
@@ -55,35 +55,35 @@ function fetchInquiries(slug: string): Promise<Inquiry[]> {
 }
 
 // Only use this function for client-initiated refresh/re-sync
-  // const fetchInquiries = useCallback(async () => {
-  //   setIsLoading(true);
-  //   setError(null);
-  //   const refreshToastId = toast.loading("Refreshing inquiries...");
-  //   try {
-  //     // For demonstration, we'll use a mocked API call that returns the sample data
-  //     // In a real app, this would be a full client-side fetch:
-  //     const res = await fetch(`${apiBaseUrl}/admin/inquiries?companyId=${encodeURIComponent(slug)}`); 
-      
-  //     const data: Inquiry[] = initialInquiries; // Use the server's initial data as a mock refresh result
-  //     setInquiries(data.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()));
-  //     toast.success("Inquiries refreshed successfully!", { id: refreshToastId });
+// const fetchInquiries = useCallback(async () => {
+//   setIsLoading(true);
+//   setError(null);
+//   const refreshToastId = toast.loading("Refreshing inquiries...");
+//   try {
+//     // For demonstration, we'll use a mocked API call that returns the sample data
+//     // In a real app, this would be a full client-side fetch:
+//     const res = await fetch(`${apiBaseUrl}/admin/inquiries?companyId=${encodeURIComponent(slug)}`); 
 
-  //   } catch (err: any) {
-  //     console.error("Error fetching inquiries:", err);
-  //     setError(err.message || "Failed to load inquiries.");
-  //     toast.error(err.message || "Failed to refresh inquiries.", { id: refreshToastId });
-  //   } finally {
-  //     setIsLoading(false);
-  //   }
-  // }, [slug, apiBaseUrl, initialInquiries]); // initialInquiries dependency keeps the mock data accurate for re-fetch
+//     const data: Inquiry[] = initialInquiries; // Use the server's initial data as a mock refresh result
+//     setInquiries(data.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()));
+//     toast.success("Inquiries refreshed successfully!", { id: refreshToastId });
+
+//   } catch (err: any) {
+//     console.error("Error fetching inquiries:", err);
+//     setError(err.message || "Failed to load inquiries.");
+//     toast.error(err.message || "Failed to refresh inquiries.", { id: refreshToastId });
+//   } finally {
+//     setIsLoading(false);
+//   }
+// }, [slug, apiBaseUrl, initialInquiries]); // initialInquiries dependency keeps the mock data accurate for re-fetch
 
 export default function InquiriesClientPage({ slug, initialInquiries, isInitialLoadSuccessful, serverLoadError }: InquiriesClientPageProps) {
-  
+
   // State is initialized with data passed from the Server Component
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
-  
+
   // Client-side loading state is now used only for actions (like updates) or re-fetches
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(serverLoadError);
@@ -136,10 +136,13 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
     const toastId = toast.loading(`Updating status to ${newStatus}...`);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/inquiries/${encodeURIComponent(id)}/status`, { method: 'PUT', body: JSON.stringify({ status: newStatus }), headers: { 'Content-Type': 'application/json' } });
-      
-      if (!res.ok) throw new Error("Failed to update inquiry status");
-      const updatedInquiry: Inquiry = await res.json();
+      const res = await fetch(`${apiBaseUrl}/admin/inquiries/${encodeURIComponent(id)}/status`, { method: 'PATCH', body: JSON.stringify({ status: newStatus }), headers: { 'Content-Type': 'application/json' } });
+
+      const json = await res.json();
+      if (!res.ok || json?.success === false) {
+        throw new Error(json?.message || "Failed to update inquiry status");
+      }
+      const updatedInquiry: Inquiry = json?.data ?? json;
 
       // Update local state with the updated inquiry
       setInquiries(prev => prev.map(inq => (inq.id === id ? updatedInquiry : inq)));
@@ -168,18 +171,18 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
   // }, [inquiries, searchTerm, filterStatus]);
   const filteredInquiries = useMemo(() => {
     // Ensure inquiries exists and is an array
-    if (!Array.isArray(inquiries)) return []; 
+    if (!Array.isArray(inquiries)) return [];
 
     return inquiries.filter(inq => {
       // Add optional chaining to EVERYTHING to prevent crashes
       const name = inq.clientName?.toLowerCase() || '';
       const email = inq.clientEmail?.toLowerCase() || '';
       const msg = inq.message?.toLowerCase() || '';
-      
+
       const matchesSearch = name.includes(searchTerm.toLowerCase()) ||
-                            email.includes(searchTerm.toLowerCase()) ||
-                            msg.includes(searchTerm.toLowerCase());
-                            
+        email.includes(searchTerm.toLowerCase()) ||
+        msg.includes(searchTerm.toLowerCase());
+
       const matchesStatus = filterStatus === 'All' || inq.status === filterStatus;
       return matchesSearch && matchesStatus;
     });
@@ -201,53 +204,53 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
 
   if (!isInitialLoadSuccessful && !isLoading && error && !inquiries) {
     return (
-        <div className="bg-red-50 border border-red-400 text-red-800 px-8 py-10 rounded-2xl relative shadow-lg flex items-center justify-center animate-fade-in-down">
-          <div className="flex flex-col items-center">
-            <XMarkIcon className="h-10 w-10 text-red-600 mb-4" />
-            <strong className="font-bold text-xl">Could not load initial inquiries.</strong>
-            <span className="block text-md mt-2">{error}</span>
-            <button 
-                onClick={() => {
-                  setIsLoading(true);
+      <div className="bg-red-50 border border-red-400 text-red-800 px-8 py-10 rounded-2xl relative shadow-lg flex items-center justify-center animate-fade-in-down">
+        <div className="flex flex-col items-center">
+          <XMarkIcon className="h-10 w-10 text-red-600 mb-4" />
+          <strong className="font-bold text-xl">Could not load initial inquiries.</strong>
+          <span className="block text-md mt-2">{error}</span>
+          <button
+            onClick={() => {
+              setIsLoading(true);
+              setError(null);
+              fetchInquiries(slug)
+                .then(data => {
+                  setInquiries(data.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()));
                   setError(null);
-                  fetchInquiries(slug)
-                    .then(data => {
-                      setInquiries(data.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()));
-                      setError(null);
-                    })
-                    .catch(err => {
-                      console.error("Error fetching inquiries:", err);
-                      setError(err.message || "Failed to load inquiries.");
-                    })
-                    .finally(() => setIsLoading(false));
-                }}
-                className="mt-6 px-6 py-3 bg-red-600 text-white rounded-lg shadow-md hover:bg-red-700 transition font-semibold flex items-center disabled:opacity-50"
-                disabled={isLoading}
-            >
-                <ArrowPathIcon className={`h-5 w-5 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
-                Try Refreshing
-            </button>
-          </div>
+                })
+                .catch(err => {
+                  console.error("Error fetching inquiries:", err);
+                  setError(err.message || "Failed to load inquiries.");
+                })
+                .finally(() => setIsLoading(false));
+            }}
+            className="mt-6 px-6 py-3 bg-red-600 text-white rounded-lg shadow-md hover:bg-red-700 transition font-semibold flex items-center disabled:opacity-50"
+            disabled={isLoading}
+          >
+            <ArrowPathIcon className={`h-5 w-5 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+            Try Refreshing
+          </button>
         </div>
+      </div>
     );
   }
 
   return (
     <>
       <Toaster position="top-right" reverseOrder={false} />
-      
+
       {/* Search and Filters Section (Client-side interactivity) */}
       <div className="bg-white rounded-2xl shadow-xl border border-gray-200 p-7 animate-slide-in-up">
-        
+
         {/* Loading and Refresh Indicators */}
         {isLoading && (
-            <div className="flex items-center justify-center py-4 text-blue-700 font-medium text-lg mb-4">
-                <svg className="animate-spin h-6 w-6 text-blue-500 mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                </svg>
-                Processing request...
-            </div>
+          <div className="flex items-center justify-center py-4 text-blue-700 font-medium text-lg mb-4">
+            <svg className="animate-spin h-6 w-6 text-blue-500 mr-3" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            Processing request...
+          </div>
         )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-7">
@@ -430,11 +433,10 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
                 <button
                   type="button"
                   onClick={() => setReplyChannel('EMAIL')}
-                  className={`py-2 px-3 rounded-lg border font-semibold ${
-                    replyChannel === 'EMAIL'
+                  className={`py-2 px-3 rounded-lg border font-semibold ${replyChannel === 'EMAIL'
                       ? 'border-orange-500 bg-orange-50 text-orange-600'
                       : 'border-gray-200 hover:bg-gray-50 text-gray-600'
-                  }`}
+                    }`}
                 >
                   Email
                 </button>
@@ -442,11 +444,10 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
                   type="button"
                   onClick={() => setReplyChannel('WHATSAPP')}
                   disabled={!replyInquiry.clientPhone}
-                  className={`py-2 px-3 rounded-lg border font-semibold ${
-                    replyChannel === 'WHATSAPP'
+                  className={`py-2 px-3 rounded-lg border font-semibold ${replyChannel === 'WHATSAPP'
                       ? 'border-emerald-500 bg-emerald-50 text-emerald-600'
                       : 'border-gray-200 hover:bg-gray-50 text-gray-600 disabled:opacity-40'
-                  }`}
+                    }`}
                   title={!replyInquiry.clientPhone ? 'No phone number on inquiry' : ''}
                 >
                   WhatsApp
@@ -455,11 +456,10 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
                   type="button"
                   onClick={() => setReplyChannel('BOTH')}
                   disabled={!replyInquiry.clientPhone}
-                  className={`py-2 px-3 rounded-lg border font-semibold ${
-                    replyChannel === 'BOTH'
+                  className={`py-2 px-3 rounded-lg border font-semibold ${replyChannel === 'BOTH'
                       ? 'border-purple-500 bg-purple-50 text-purple-600'
                       : 'border-gray-200 hover:bg-gray-50 text-gray-600 disabled:opacity-40'
-                  }`}
+                    }`}
                   title={!replyInquiry.clientPhone ? 'No phone number on inquiry' : ''}
                 >
                   Both
