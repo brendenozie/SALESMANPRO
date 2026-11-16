@@ -314,7 +314,7 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
         id: mat.id,
         title: mat.title,
         type: mat.type,
-        fileUrl: mat.fileUrl,
+        fileUrl: mat.fileUrl || mat.linkUrl || "",
         description: mat.description || "",
       })),
       assignments: course.assignments.map((a) => ({

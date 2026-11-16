@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
+import { recordActivityOutcome } from "@/lib/learning-engine/engagementAndMasteryService";
 
 export const POST = withApiHandler(async (request: Request) => {
   const auth = await verifyAuth(request);
@@ -46,7 +47,6 @@ export const POST = withApiHandler(async (request: Request) => {
     return formatResponse(false, null, "Quiz/assignment not found for this course", 404);
   }
 
-  // Ensure a Student record exists for this userId + companyId to record AssignmentSubmission
   let student = await prisma.student.findFirst({
     where: { userId: auth.user.id, companyId },
     select: { id: true },
@@ -118,6 +118,25 @@ export const POST = withApiHandler(async (request: Request) => {
       comments: `Auto-graded LMS quiz: ${scorePercent}% (${passed ? "Passed" : "Needs Review"})`,
     },
   });
+
+  await recordActivityOutcome({
+    companyId,
+    userId: auth.user.id,
+    contextType: "ONLINE_COURSE",
+    activity: {
+      id: `lms-quiz-${assignment.id}`,
+      title: assignment.title,
+      topic: assignment.title,
+      type: "MULTIPLE_CHOICE",
+      points: 20,
+      payload: {
+        question: assignment.title,
+        options: ["Pass", "Retry"],
+        correctIndex: 0,
+      },
+    },
+    response: { selectedIndex: passed ? 0 : 1 },
+  }).catch(() => {});
 
   return formatResponse(
     true,

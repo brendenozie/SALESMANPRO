@@ -12,6 +12,8 @@ import {
   ArrowDownTrayIcon,
   GlobeAltIcon,
 } from "@heroicons/react/24/outline";
+import LessonActivityAuthoringEditor from "@/components/learning/LessonActivityAuthoringEditor";
+import { LearningActivityDefinition } from "@/lib/learning-engine/activityEngine";
 
 export interface BuilderLesson {
   id: string;
@@ -24,6 +26,7 @@ export interface BuilderLesson {
   order?: number;
   isFreePreview?: boolean;
   isPublished?: boolean;
+  activities?: LearningActivityDefinition[];
 }
 
 export interface BuilderModule {
@@ -331,6 +334,7 @@ export default function CourseBuilderClient({
           duration: numericDuration,
           isPublished: selectedLesson.isPublished,
           isFreePreview: selectedLesson.isFreePreview,
+          activities: Array.isArray(selectedLesson.activities) ? selectedLesson.activities : [],
         }),
       });
       const json = await res.json();
@@ -745,6 +749,11 @@ export default function CourseBuilderClient({
                     className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-transparent text-sm"
                   />
                 </div>
+
+                <LessonActivityAuthoringEditor
+                  activities={Array.isArray(selectedLesson.activities) ? selectedLesson.activities : []}
+                  onChange={(activities) => updateSelectedLessonField({ activities })}
+                />
               </form>
             ) : (
               <div className="py-20 text-center text-slate-400 text-sm">

@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
+import { recordActivityOutcome } from "@/lib/learning-engine/engagementAndMasteryService";
 
 export const POST = withApiHandler(async (request: Request) => {
   const auth = await verifyAuth(request);
@@ -87,6 +88,27 @@ export const POST = withApiHandler(async (request: Request) => {
         status: overallProgress >= 100 ? "COMPLETED" : "IN_PROGRESS",
       },
     });
+  }
+
+  if (pct >= 100) {
+    await recordActivityOutcome({
+      companyId,
+      userId,
+      contextType: "ONLINE_COURSE",
+      activity: {
+        id: `lms-lesson-${lesson.id}`,
+        title: lesson.title,
+        topic: lesson.title,
+        type: "MULTIPLE_CHOICE",
+        points: 15,
+        payload: {
+          question: lesson.title,
+          options: ["Completed", "Incomplete"],
+          correctIndex: 0,
+        },
+      },
+      response: { selectedIndex: 0 },
+    }).catch(() => {});
   }
 
   return formatResponse(

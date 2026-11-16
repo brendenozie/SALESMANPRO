@@ -49,11 +49,11 @@ interface CurriculumClientProps {
   apiBaseUrl: string;
 }
 
-export default function CurriculumClient({ 
-  initialModules, 
-  courseDetails, 
-  companyId, 
-  apiBaseUrl 
+export default function CurriculumClient({
+  initialModules,
+  courseDetails,
+  companyId,
+  apiBaseUrl
 }: CurriculumClientProps) {
   const [modules, setModules] = useState<ModuleType[]>(initialModules);
   const [expandedModules, setExpandedModules] = useState<string[]>([]);
@@ -64,11 +64,11 @@ export default function CurriculumClient({
   const [showModuleModal, setShowModuleModal] = useState(false);
   const [showLessonModal, setShowLessonModal] = useState(false);
   const [editingModule, setEditingModule] = useState<ModuleType | null>(null);
-  const [editingLesson, setEditingLesson] = useState<{lesson: LessonType | null, moduleId: string}>({ lesson: null, moduleId: '' });
+  const [editingLesson, setEditingLesson] = useState<{ lesson: LessonType | null, moduleId: string }>({ lesson: null, moduleId: '' });
 
   // Toggle Accordion
   const toggleModule = (id: string) => {
-    setExpandedModules(prev => 
+    setExpandedModules(prev =>
       prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id]
     );
   };
@@ -98,7 +98,7 @@ export default function CurriculumClient({
   const handleDeleteLesson = async (moduleId: string, lessonId: string) => {
     if (!confirm("Delete this lesson?")) return;
     // API Call Logic...
-    setModules(modules.map(m => m.id === moduleId 
+    setModules(modules.map(m => m.id === moduleId
       ? { ...m, lessons: m.lessons.filter(l => l.id !== lessonId) }
       : m
     ));
@@ -117,7 +117,7 @@ export default function CurriculumClient({
             Curriculum: {courseDetails.title}
           </h1>
         </div>
-        
+
         <button
           onClick={() => { setEditingModule(null); setShowModuleModal(true); }}
           className="flex items-center gap-2 px-6 py-2.5 bg-indigo-600 text-white rounded-xl shadow-md hover:bg-indigo-700 transition-all font-semibold"
@@ -140,7 +140,7 @@ export default function CurriculumClient({
             <div key={module.id} className="bg-white border border-gray-200 rounded-2xl shadow-sm overflow-hidden transition-all">
               {/* Module Row */}
               <div className="p-5 flex items-center justify-between group">
-                <div 
+                <div
                   className="flex items-center gap-4 flex-grow cursor-pointer"
                   onClick={() => toggleModule(module.id)}
                 >
@@ -152,20 +152,20 @@ export default function CurriculumClient({
                     <h3 className="font-bold text-gray-800 text-lg">{module.title}</h3>
                     <p className="text-sm text-gray-500">{module.lessons.length} Lessons</p>
                   </div>
-                  {expandedModules.includes(module.id) ? 
-                    <ChevronUpIcon className="h-5 w-5 text-gray-400" /> : 
+                  {expandedModules.includes(module.id) ?
+                    <ChevronUpIcon className="h-5 w-5 text-gray-400" /> :
                     <ChevronDownIcon className="h-5 w-5 text-gray-400" />
                   }
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button 
+                  <button
                     onClick={() => { setEditingModule(module); setShowModuleModal(true); }}
                     className="p-2 text-gray-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
                   >
                     <PencilSquareIcon className="h-5 w-5" />
                   </button>
-                  <button 
+                  <button
                     onClick={() => handleDeleteModule(module.id)}
                     className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                   >
@@ -191,15 +191,15 @@ export default function CurriculumClient({
                           </span>
                         </div>
                       </div>
-                      
+
                       <div className="flex items-center gap-3 opacity-0 group-hover/lesson:opacity-100 transition-opacity">
-                        <button 
-                          onClick={() => { setEditingLesson({lesson, moduleId: module.id}); setShowLessonModal(true); }}
+                        <button
+                          onClick={() => { setEditingLesson({ lesson, moduleId: module.id }); setShowLessonModal(true); }}
                           className="text-gray-400 hover:text-indigo-600"
                         >
                           <PencilSquareIcon className="h-4 w-4" />
                         </button>
-                        <button 
+                        <button
                           onClick={() => handleDeleteLesson(module.id, lesson.id)}
                           className="text-gray-400 hover:text-red-600"
                         >
@@ -209,8 +209,8 @@ export default function CurriculumClient({
                     </div>
                   ))}
 
-                  <button 
-                    onClick={() => { setEditingLesson({lesson: null, moduleId: module.id}); setShowLessonModal(true); }}
+                  <button
+                    onClick={() => { setEditingLesson({ lesson: null, moduleId: module.id }); setShowLessonModal(true); }}
                     className="w-full py-3 border-2 border-dashed border-gray-200 rounded-xl text-sm font-medium text-gray-500 hover:border-indigo-300 hover:text-indigo-600 hover:bg-white transition-all flex items-center justify-center gap-2"
                   >
                     <PlusIcon className="h-4 w-4" /> Add Lesson to {module.title}
@@ -235,10 +235,16 @@ export default function CurriculumClient({
           moduleData={editingModule}
           onClose={() => setShowModuleModal(false)}
           onSave={async (moduleData) => {
-            // API call to save module (create or update)
-            // On success, update local state and close modal
+            const url = moduleData.id
+              ? `/api/admin/course-modules/${moduleData.id}`
+              : `/api/admin/course-modules`;
+            await fetch(url, {
+              method: moduleData.id ? "PATCH" : "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...moduleData, companyId, courseId: courseDetails.id }),
+            });
             setShowModuleModal(false);
-            await fetchCurriculum(); // Refresh curriculum data after changes
+            await fetchCurriculum();
           }}
           isLoading={false}
           courseId={courseDetails.id}
@@ -247,17 +253,23 @@ export default function CurriculumClient({
       {/* <LessonFormModal ... /> */}
       {showLessonModal &&
         <LessonFormModal
-        lessonData={editingLesson.lesson}
-        moduleId={editingLesson.moduleId}
-        onClose={() => setShowLessonModal(false)}
-        onSave={async (lessonData) => {
-          // API call to save lesson (create or update)
-          // On success, update local state and close modal
-          setShowLessonModal(false);
-          await fetchCurriculum(); // Refresh curriculum data after changes
-        }}
-        isLoading={false}
-      />}
+          lessonData={editingLesson.lesson}
+          moduleId={editingLesson.moduleId}
+          onClose={() => setShowLessonModal(false)}
+          onSave={async (lessonData) => {
+            const url = lessonData.id
+              ? `/api/admin/course-lessons/${lessonData.id}`
+              : `/api/admin/course-lessons`;
+            await fetch(url, {
+              method: lessonData.id ? "PATCH" : "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ ...lessonData, companyId }),
+            });
+            setShowLessonModal(false);
+            await fetchCurriculum();
+          }}
+          isLoading={false}
+        />}
     </div>
   );
 }

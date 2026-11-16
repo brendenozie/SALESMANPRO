@@ -5,6 +5,7 @@ import CourseBuilderClient from "./CourseBuilderClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
+import { getBatchLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -60,6 +61,11 @@ export default async function CourseBuilderPage({ params }: PageProps) {
     orderBy: { createdAt: "desc" },
   });
 
+  const allLessonIds = courses.flatMap((c) => c.modules.flatMap((m) => m.lessons.map((l) => l.id)));
+  const authoredMap = await getBatchLessonAuthoredActivities(allLessonIds).catch(
+    () => ({} as Record<string, any[]>)
+  );
+
   const serializedCourses = courses.map((c) => ({
     id: c.id,
     title: c.title,
@@ -84,6 +90,7 @@ export default async function CourseBuilderPage({ params }: PageProps) {
         isFreePreview: l.isFreePreview,
         isPublished: l.isPublished,
         type: (l.videoUrl ? "Video" : "Text") as "Video" | "Text" | "Quiz" | "Download",
+        activities: authoredMap[l.id] || [],
       })),
     })),
   }));
