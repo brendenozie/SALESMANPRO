@@ -9,12 +9,25 @@ import {
   CheckCircleIcon,
   ArrowLeftIcon,
   SparklesIcon,
+  PlayCircleIcon,
+  XMarkIcon,
 } from "@heroicons/react/24/outline";
 import LearningEmptyState from "@/components/learning/LearningEmptyState";
+import LearningProgressRing from "@/components/learning/LearningProgressRing";
+
+export interface ExamQuestionItem {
+  id: string;
+  questionText: string;
+  questionType: string;
+  options: string[];
+  correctAnswer?: string;
+  points: number;
+}
 
 export interface RealStudentExamItem {
   id: string;
   title: string;
+  courseId?: string | null;
   subject: string;
   category: string;
   examDate: string;
@@ -24,23 +37,79 @@ export interface RealStudentExamItem {
   status: "Upcoming" | "Submitted" | "Graded" | "Completed";
   score: number | null;
   feedback: string | null;
+  questions?: ExamQuestionItem[];
 }
 
 interface StudentExamsPageProps {
   slug: string;
+  companyId?: string;
+  studentId?: string;
   studentName: string;
   gradeLevel: string;
   exams: RealStudentExamItem[];
 }
 
+function buildWarmupQuestions(exam: RealStudentExamItem): ExamQuestionItem[] {
+  if (exam.questions && exam.questions.length > 0) return exam.questions;
+  return [
+    {
+      id: `${exam.id}-w1`,
+      questionText: `In ${exam.subject} (${exam.title}), what is the best first step when solving a multi-step problem?`,
+      questionType: "MULTIPLE_CHOICE",
+      options: [
+        "Identify the key given information and what the question is asking",
+        "Skip reading the instructions and guess",
+        "Leave the working blank",
+        "Change the question numbers",
+      ],
+      correctAnswer: "Identify the key given information and what the question is asking",
+      points: 10,
+    },
+    {
+      id: `${exam.id}-w2`,
+      questionText: `How do you verify your answer in ${exam.subject} before submitting?`,
+      questionType: "MULTIPLE_CHOICE",
+      options: [
+        "Substitute or check each step against the core rule/concept",
+        "Never review your work",
+        "Erase the units",
+        "Pick an option at random",
+      ],
+      correctAnswer: "Substitute or check each step against the core rule/concept",
+      points: 10,
+    },
+  ];
+}
+
 export default function StudentExamsPage({
   slug,
+  companyId,
+  studentId,
   studentName,
   gradeLevel,
-  exams,
+  exams: initialExams,
 }: StudentExamsPageProps) {
+  const [exams, setExams] = useState<RealStudentExamItem[]>(initialExams);
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
   const [search, setSearch] = useState("");
+
+  // Interactive Exam / Warm-Up Runner state
+  const [activeExam, setActiveExam] = useState<RealStudentExamItem | null>(null);
+  const [activeStep, setActiveStep] = useState<number>(0);
+  const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [examResult, setExamResult] = useState<{
+    percentage: number;
+    cbcRating?: { code: string; label: string };
+    xpEarned?: number;
+    results?: Array<{
+      questionText: string;
+      studentAnswer: string;
+      correctAnswer: string;
+      isCorrect: boolean;
+      explanation: string;
+    }>;
+  } | null>(null);
 
   const filteredExams = useMemo(() => {
     return exams.filter((ex) => {
@@ -56,6 +125,62 @@ export default function StudentExamsPage({
   const upcomingCount = exams.filter((e) => e.status === "Upcoming").length;
   const gradedCount = exams.filter((e) => e.status === "Graded").length;
 
+  const startExamSession = (ex: RealStudentExamItem) => {
+    setActiveExam(ex);
+    setActiveStep(0);
+    setAnswers({});
+    setExamResult(null);
+  };
+
+  const handleSubmitInteractiveExam = async () => {
+    if (!activeExam) return;
+    const questions = buildWarmupQuestions(activeExam);
+    const isRealOnlineExam = Boolean(activeExam.isOnline && activeExam.questions && activeExam.questions.length > 0);
+
+    setSubmitting(true);
+    try {
+      const res = await fetch(`/api/school/${slug}/student-ai`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "COMPLETE_ASSESSMENT",
+          companyId,
+          studentId,
+          assessmentType: isRealOnlineExam ? "ONLINE_EXAM" : "LESSON_TOPIC_QUIZ",
+          examId: isRealOnlineExam ? activeExam.id : undefined,
+          courseId: activeExam.courseId || undefined,
+          subject: activeExam.subject,
+          topic: activeExam.title,
+          questions,
+          studentAnswers: answers,
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setExamResult({
+          percentage: json.percentage ?? 100,
+          cbcRating: json.cbcRating,
+          xpEarned: json.xpEarned ?? 30,
+          results: json.results,
+        });
+        if (isRealOnlineExam) {
+          setExams((prev) =>
+            prev.map((e) =>
+              e.id === activeExam.id
+                ? { ...e, status: "Graded", score: json.percentage ?? e.score }
+                : e
+            )
+          );
+        }
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const activeQuestions = activeExam ? buildWarmupQuestions(activeExam) : [];
+  const currentQ = activeQuestions[activeStep];
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 sm:p-6 lg:p-8 space-y-6 font-sans">
       <div className="max-w-6xl mx-auto space-y-6">
@@ -69,7 +194,7 @@ export default function StudentExamsPage({
               Back to Learning Home
             </Link>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              Examinations &amp; Assessments
+              Examinations &amp; Interactive Assessments
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
               {studentName} &bull; {gradeLevel}
@@ -77,7 +202,7 @@ export default function StudentExamsPage({
           </div>
 
           <Link
-            href={`/admin/${slug}/student-portal`}
+            href={`/admin/${slug}?tab=coach`}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition self-start sm:self-auto"
           >
             <SparklesIcon className="w-4 h-4" />
@@ -107,11 +232,10 @@ export default function StudentExamsPage({
                 key={st}
                 type="button"
                 onClick={() => setFilterStatus(st)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
-                  filterStatus === st
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${filterStatus === st
                     ? "bg-indigo-600 text-white"
                     : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
-                }`}
+                  }`}
               >
                 {st === "ALL" ? "All" : st}
               </button>
@@ -130,8 +254,8 @@ export default function StudentExamsPage({
           <LearningEmptyState
             title="No examinations match this view"
             description="Your scheduled exams and assessment results will appear here once published by your teachers."
-            ctaLabel="Open AI Revision Coach"
-            ctaHref={`/admin/${slug}/student-portal`}
+            ctaLabel="Open AI Study Coach"
+            ctaHref={`/admin/${slug}?tab=coach`}
             icon={<AcademicCapIcon className="w-5 h-5" />}
           />
         ) : (
@@ -146,57 +270,73 @@ export default function StudentExamsPage({
                 ex.status === "Graded"
                   ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
                   : ex.status === "Upcoming"
-                  ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
-                  : "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300";
+                    ? "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                    : "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300";
+
+              const hasQuestions = Boolean(ex.questions && ex.questions.length > 0);
 
               return (
                 <div
                   key={ex.id}
-                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-sm"
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3 shadow-sm flex flex-col justify-between"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
-                        {ex.subject} &bull; {ex.category}
+                  <div className="space-y-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                          {ex.subject} &bull; {ex.category}
+                        </span>
+                        <h2 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
+                          {ex.title}
+                        </h2>
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusBadge}`}>
+                        {ex.status}
                       </span>
-                      <h2 className="text-base font-bold text-slate-900 dark:text-white mt-0.5">
-                        {ex.title}
-                      </h2>
                     </div>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${statusBadge}`}>
-                      {ex.status}
-                    </span>
-                  </div>
 
-                  <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
-                    <span className="inline-flex items-center gap-1">
-                      <CalendarDaysIcon className="w-4 h-4" />
-                      {formattedDate}
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <ClockIcon className="w-4 h-4" />
-                      {ex.durationMinutes} mins
-                    </span>
-                    {ex.score !== null && (
-                      <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
-                        <CheckCircleIcon className="w-4 h-4" />
-                        Score: {ex.score} / {ex.maxScore}
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1">
+                        <CalendarDaysIcon className="w-4 h-4" />
+                        {formattedDate}
                       </span>
+                      <span className="inline-flex items-center gap-1">
+                        <ClockIcon className="w-4 h-4" />
+                        {ex.durationMinutes} mins
+                      </span>
+                      {ex.score !== null && (
+                        <span className="inline-flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
+                          <CheckCircleIcon className="w-4 h-4" />
+                          Score: {ex.score} / {ex.maxScore}
+                        </span>
+                      )}
+                    </div>
+
+                    {ex.feedback && (
+                      <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3">
+                        <span className="font-semibold">Teacher Feedback:</span> {ex.feedback}
+                      </p>
                     )}
                   </div>
 
-                  {ex.feedback && (
-                    <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800/60 rounded-xl p-3">
-                      <span className="font-semibold">Teacher Feedback:</span> {ex.feedback}
-                    </p>
-                  )}
-
-                  <div className="pt-2 flex items-center justify-between">
-                    <Link
-                      href={`/admin/${slug}/student-portal`}
-                      className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                  <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startExamSession(ex)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition"
                     >
-                      {ex.isOnline && ex.status === "Upcoming" ? "Launch Online Exam →" : "Practice Topic →"}
+                      <PlayCircleIcon className="w-4 h-4" />
+                      {ex.isOnline && hasQuestions && ex.status === "Upcoming"
+                        ? `Start Online Exam (${ex.questions?.length} Qs)`
+                        : "Take Interactive Warm-Up Quiz"}
+                    </button>
+
+                    <Link
+                      href={`/admin/${slug}?tab=coach&subject=${encodeURIComponent(ex.subject)}`}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                    >
+                      <SparklesIcon className="w-3.5 h-3.5" />
+                      AI Coach Revision
                     </Link>
                   </div>
                 </div>
@@ -205,6 +345,175 @@ export default function StudentExamsPage({
           </div>
         )}
       </div>
+
+      {/* Interactive Exam / Warm-Up Runner Modal */}
+      {activeExam && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-2xl p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  {activeExam.subject} &bull; {activeExam.isOnline && activeExam.questions?.length ? "Official Online Exam" : "Interactive Warm-Up Quiz"}
+                </span>
+                <h2 className="text-xl font-extrabold text-slate-900 dark:text-white mt-0.5">
+                  {activeExam.title}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveExam(null)}
+                className="p-2 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-white"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            {examResult ? (
+              <div className="space-y-5">
+                <div className="rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-5 flex items-center justify-between gap-4">
+                  <LearningProgressRing
+                    value={examResult.percentage}
+                    size={76}
+                    strokeWidth={7}
+                    accentColor="emerald"
+                    label={`Score: ${examResult.percentage}%`}
+                    sublabel={
+                      examResult.cbcRating
+                        ? `CBC Rating: ${examResult.cbcRating.code} (${examResult.cbcRating.label})`
+                        : "Assessment Completed"
+                    }
+                  />
+                  <div className="text-right">
+                    <span className="px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-xs font-extrabold">
+                      +{examResult.xpEarned || 30} XP
+                    </span>
+                  </div>
+                </div>
+
+                {examResult.results && examResult.results.length > 0 && (
+                  <div className="space-y-2.5">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                      Question Breakdown &amp; Explanations
+                    </h3>
+                    {examResult.results.map((r, i) => (
+                      <div
+                        key={i}
+                        className={`rounded-xl border p-3.5 text-xs space-y-1 ${r.isCorrect
+                            ? "border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20"
+                            : "border-amber-200 dark:border-amber-800/60 bg-amber-50/40 dark:bg-amber-950/20"
+                          }`}
+                      >
+                        <p className="font-bold text-slate-900 dark:text-white">
+                          Q{i + 1}: {r.questionText}
+                        </p>
+                        <p className="text-slate-600 dark:text-slate-300">
+                          Your answer: <strong>{r.studentAnswer || "None"}</strong> &bull; Correct: <strong>{r.correctAnswer}</strong>
+                        </p>
+                        <p className="text-slate-500 dark:text-slate-400">{r.explanation}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveExam(null)}
+                    className="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            ) : currentQ ? (
+              <div className="space-y-5">
+                {/* Step Progress Bar */}
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs font-semibold text-slate-500">
+                    <span>
+                      Question {activeStep + 1} of {activeQuestions.length}
+                    </span>
+                    <span>{currentQ.points} pts</span>
+                  </div>
+                  <div className="h-2 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full bg-indigo-600 rounded-full transition-all"
+                      style={{ width: `${Math.round(((activeStep + 1) / activeQuestions.length) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+
+                <p className="text-base font-bold text-slate-900 dark:text-white">
+                  {currentQ.questionText}
+                </p>
+
+                {currentQ.options && currentQ.options.length > 0 ? (
+                  <div className="space-y-2">
+                    {currentQ.options.map((opt, idx) => {
+                      const selected = answers[currentQ.id] === opt;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() =>
+                            setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }))
+                          }
+                          className={`w-full text-left px-4 py-3 rounded-xl border text-sm transition ${selected
+                              ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-100 font-bold"
+                              : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
+                            }`}
+                        >
+                          {opt}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    value={answers[currentQ.id] || ""}
+                    onChange={(e) =>
+                      setAnswers((prev) => ({ ...prev, [currentQ.id]: e.target.value }))
+                    }
+                    placeholder="Type your answer..."
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
+                  />
+                )}
+
+                <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">
+                  <button
+                    type="button"
+                    disabled={activeStep === 0}
+                    onClick={() => setActiveStep((s) => Math.max(0, s - 1))}
+                    className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 disabled:opacity-40 text-xs font-semibold"
+                  >
+                    Previous
+                  </button>
+
+                  {activeStep < activeQuestions.length - 1 ? (
+                    <button
+                      type="button"
+                      onClick={() => setActiveStep((s) => s + 1)}
+                      className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+                    >
+                      Next Question →
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleSubmitInteractiveExam}
+                      className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold"
+                    >
+                      {submitting ? "Grading..." : "Submit & Check Results"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

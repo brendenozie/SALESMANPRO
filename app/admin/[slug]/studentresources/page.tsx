@@ -1,9 +1,14 @@
 import React from "react";
-import Link from "next/link";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
-import { BookOpenIcon, ArrowTopRightOnSquareIcon } from "@heroicons/react/24/outline";
+import { getBatchLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
+import StudentResourcesClient, {
+  CourseMaterialResourceItem,
+  TeacherLessonResourceItem,
+} from "./StudentResourcesClient";
+
+export const dynamic = "force-dynamic";
 
 export default async function StudentResourcesPage({
   params,
@@ -16,7 +21,7 @@ export default async function StudentResourcesPage({
 
   if (!userId) {
     return (
-      <div className="p-8 text-center text-slate-600">
+      <div className="p-8 text-center text-slate-600 dark:text-slate-300">
         Authentication required to view student resources.
       </div>
     );
@@ -34,13 +39,17 @@ export default async function StudentResourcesPage({
       StudentAcademicLevel: {
         orderBy: { assignedAt: "desc" },
         take: 1,
-        select: { classRoomId: true },
+        include: { academicLevel: true },
       },
     },
   });
 
   const enrolledCourseIds = student?.enrolledCourses?.map((e) => e.courseId) || [];
   const classroomId = student?.StudentAcademicLevel?.[0]?.classRoomId;
+  const gradeLevel =
+    student?.StudentAcademicLevel?.[0]?.academicLevel?.name ||
+    student?.currentClass ||
+    "Grade 5";
 
   let classroomCourseIds: string[] = [];
   if (classroomId) {
@@ -53,9 +62,9 @@ export default async function StudentResourcesPage({
 
   const accessibleCourseIds = Array.from(new Set([...enrolledCourseIds, ...classroomCourseIds]));
 
-  const materials =
+  const [materials, coursesWithLessons] = await Promise.all([
     accessibleCourseIds.length > 0
-      ? await prisma.courseMaterial.findMany({
+      ? prisma.courseMaterial.findMany({
         where: {
           companyId: company.id,
           courseId: { in: accessibleCourseIds },
@@ -66,62 +75,80 @@ export default async function StudentResourcesPage({
         orderBy: { createdAt: "desc" },
         take: 50,
       })
-      : [];
+      : Promise.resolve([]),
+    accessibleCourseIds.length > 0
+      ? prisma.course.findMany({
+        where: { id: { in: accessibleCourseIds }, companyId: company.id },
+        select: {
+          id: true,
+          title: true,
+          modules: {
+            orderBy: { order: "asc" },
+            select: {
+              id: true,
+              title: true,
+              lessons: {
+                orderBy: { order: "asc" },
+                select: {
+                  id: true,
+                  title: true,
+                  description: true,
+                  content: true,
+                  videoUrl: true,
+                  objectives: true,
+                },
+              },
+            },
+          },
+        },
+      })
+      : Promise.resolve([]),
+  ]);
+
+  const rawLessons = coursesWithLessons.flatMap((c) =>
+    c.modules.flatMap((m) =>
+      m.lessons.map((l) => ({
+        id: l.id,
+        title: l.title,
+        description: l.description,
+        content: l.content,
+        videoUrl: l.videoUrl,
+        objectives: Array.isArray(l.objectives) ? l.objectives : [],
+        courseId: c.id,
+        courseTitle: c.title,
+        moduleTitle: m.title,
+      }))
+    )
+  );
+
+  const authoredMap = await getBatchLessonAuthoredActivities(
+    rawLessons.map((l) => l.id)
+  ).catch(() => ({} as Record<string, any[]>));
+
+  const mappedLessons: TeacherLessonResourceItem[] = rawLessons.map((l) => ({
+    ...l,
+    activities: authoredMap[l.id] || [],
+  }));
+
+  const mappedMaterials: CourseMaterialResourceItem[] = materials.map((m) => ({
+    id: m.id,
+    title: m.title,
+    description: m.description,
+    type: String(m.type || "DOCUMENT"),
+    fileUrl: m.fileUrl,
+    linkUrl: m.linkUrl,
+    courseTitle: m.course?.title || "General Resource",
+  }));
 
   return (
-    <div className="p-6 md:p-8 max-w-5xl mx-auto space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
-            <BookOpenIcon className="w-7 h-7 text-teal-600" />
-            Student Learning Resources
-          </h1>
-          <p className="text-sm text-slate-500">{company.name}</p>
-        </div>
-        <Link
-          href={`/admin/${slug}/student-portal`}
-          className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition"
-        >
-          Open AI Learning Portal →
-        </Link>
-      </div>
-
-      {materials.length === 0 ? (
-        <div className="p-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-center space-y-2">
-          <BookOpenIcon className="w-10 h-10 text-slate-400 mx-auto" />
-          <p className="font-semibold text-slate-700 dark:text-slate-200">No learning materials uploaded yet</p>
-          <p className="text-xs text-slate-500">Course notes, handouts, and study guides shared by teachers will appear here.</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {materials.map((m) => (
-            <div
-              key={m.id}
-              className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-3"
-            >
-              <div className="space-y-1">
-                <span className="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
-                  {m.course?.title || "General Resource"}
-                </span>
-                <h2 className="font-bold text-slate-900 dark:text-white text-sm">{m.title}</h2>
-                {m.description && (
-                  <p className="text-xs text-slate-500 line-clamp-2">{m.description}</p>
-                )}
-              </div>
-              {m.fileUrl && (
-                <a
-                  href={m.fileUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-700"
-                >
-                  Open Material <ArrowTopRightOnSquareIcon className="w-4 h-4" />
-                </a>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
+    <StudentResourcesClient
+      slug={slug}
+      companyId={company.id}
+      schoolName={company.name}
+      studentId={student?.id}
+      gradeLevel={gradeLevel}
+      lessons={mappedLessons}
+      materials={mappedMaterials}
+    />
   );
 }

@@ -48,6 +48,7 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
     return (
       <StudentExamsPage
         slug={slug}
+        companyId={company.id}
         studentName={session?.user?.name || "Student"}
         gradeLevel="Enrolled"
         exams={[]}
@@ -86,6 +87,17 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
           include: {
             course: { select: { title: true, code: true } },
             examCategory: { select: { name: true } },
+            questions: {
+              orderBy: { order: "asc" },
+              select: {
+                id: true,
+                questionText: true,
+                questionType: true,
+                options: true,
+                correctAnswer: true,
+                points: true,
+              },
+            },
             submissions: {
               where: { studentId: student.id },
               take: 1,
@@ -109,6 +121,7 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
     return {
       id: ex.id,
       title: ex.title,
+      courseId: ex.courseId || null,
       subject: ex.course?.title || "General",
       category: ex.examCategory?.name || String(ex.type || "Exam"),
       examDate: ex.date.toISOString(),
@@ -118,6 +131,14 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
       status,
       score: sub?.score ?? null,
       feedback: sub?.feedback ?? null,
+      questions: ex.questions.map((q) => ({
+        id: q.id,
+        questionText: q.questionText,
+        questionType: String(q.questionType || "MULTIPLE_CHOICE"),
+        options: Array.isArray(q.options) ? q.options : [],
+        correctAnswer: q.correctAnswer || undefined,
+        points: q.points || 10,
+      })),
     };
   });
 
@@ -128,6 +149,8 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
   return (
     <StudentExamsPage
       slug={slug}
+      companyId={company.id}
+      studentId={student.id}
       studentName={`${student.firstName} ${student.lastName}`.trim()}
       gradeLevel={gradeLevel}
       exams={mappedExams}

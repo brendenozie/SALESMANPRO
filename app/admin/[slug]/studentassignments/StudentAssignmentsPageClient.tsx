@@ -18,6 +18,8 @@ import {
 } from "@heroicons/react/24/outline";
 import type { AssignmentData, CourseInfo } from "./page";
 import LearningEmptyState from "@/components/learning/LearningEmptyState";
+import ActivityRenderer from "@/components/learning/ActivityRenderer";
+import { buildDefaultLessonActivities } from "@/lib/learning-engine/activityEngine";
 
 interface StudentAssignmentsPageClientProps {
   studentName: string;
@@ -47,6 +49,7 @@ export default function StudentAssignmentsPageClient({
   const [filterStatus, setFilterStatus] = useState("All");
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedAssignment, setSelectedAssignment] = useState<AssignmentData | null>(null);
+  const [practiceAssignment, setPracticeAssignment] = useState<AssignmentData | null>(null);
   const [showSubmissionModal, setShowSubmissionModal] = useState(false);
   const [submissionUrlInput, setSubmissionUrlInput] = useState("");
   const [submissionContentInput, setSubmissionContentInput] = useState("");
@@ -329,7 +332,15 @@ export default function StudentAssignmentsPageClient({
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPracticeAssignment(a)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-800 dark:text-amber-300 text-xs font-bold"
+                    >
+                      <SparklesIcon className="w-3.5 h-3.5" />
+                      Interactive Warm-Up
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -472,6 +483,65 @@ export default function StudentAssignmentsPageClient({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Interactive Assignment Warm-Up & Practice Modal */}
+      {practiceAssignment && (
+        <div
+          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+          onClick={() => setPracticeAssignment(null)}
+        >
+          <div
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl p-6 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
+                  {practiceAssignment.className} &bull; Interactive Warm-Up
+                </span>
+                <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
+                  {practiceAssignment.name}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPracticeAssignment(null)}
+                className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold"
+              >
+                Close
+              </button>
+            </div>
+
+            {buildDefaultLessonActivities({
+              id: practiceAssignment.id,
+              title: `${practiceAssignment.className}: ${practiceAssignment.name}`,
+              description: practiceAssignment.description,
+            }).map((act) => (
+              <ActivityRenderer
+                key={act.id}
+                activity={act}
+                onComplete={async (evalRes, response) => {
+                  try {
+                    await fetch("/api/learning/activity/submit", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({
+                        companyId,
+                        contextType: "SCHOOL",
+                        activity: act,
+                        response,
+                      }),
+                    });
+                    if (evalRes.passed) {
+                      showStatus("success", `Warm-up completed! +${evalRes.earnedPoints} XP earned.`);
+                    }
+                  } catch {}
+                }}
+              />
+            ))}
+          </div>
         </div>
       )}
     </div>
