@@ -27,6 +27,7 @@ import {
   computeDefaultSlaDeadlines,
   updateTicket,
 } from "@/lib/support/supportService";
+import { triageTicketInput } from "@/lib/support/supportIntelligence";
 
 let passed = 0;
 let failed = 0;
@@ -232,6 +233,29 @@ async function main() {
     assert.ok(analyticsRoute.includes("status: 401") && analyticsRoute.includes("status: 403"));
     assert.ok(articlesRoute.includes("export async function POST") && articlesRoute.includes("actor.isSuperAdmin"));
     assert.ok(articleSlugRoute.includes("export async function PATCH") && articleSlugRoute.includes("export async function DELETE"));
+  });
+
+  await check("Phase 5 AI triage & /assist authorization contracts work", () => {
+    const outage = triageTicketInput({
+      subject: "POS frozen and M-Pesa outage",
+      message: "Our store checkout is completely down (500 error).",
+    });
+    assert.equal(outage.suggestedPriority, "URGENT");
+    assert.equal(outage.suggestedSeverity, "S1_OUTAGE");
+
+    const sensitive = triageTicketInput({
+      subject: "Ghuba seller payout dispute",
+      message: "Unauthorized refund on my seller settlement.",
+    });
+    assert.equal(sensitive.isSensitive, true);
+    assert.equal(sensitive.suggestedEnvironment, "GHUBA_MARKETPLACE");
+
+    const root = path.resolve(__dirname, "..");
+    const assistRoute = fs.readFileSync(
+      path.join(root, "app/api/support/tickets/[id]/assist/route.ts"),
+      "utf8"
+    );
+    assert.ok(assistRoute.includes("status: 401") && assistRoute.includes("status: 403"));
   });
 
   await check("updateTicket validates status and priority enums", async () => {

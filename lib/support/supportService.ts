@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { superAdminAIService } from "@/lib/ai/superAdminService";
 import { aiService } from "@/lib/ai/aiService";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { triageTicketInput } from "./supportIntelligence";
 
 export const VALID_TICKET_STATUSES = [
   "NEW",
@@ -374,15 +375,22 @@ function generateTicketNumber(): string {
 }
 
 export async function createTicket(input: CreateTicketInput) {
+  const triage = triageTicketInput({
+    subject: input.subject,
+    message: input.message,
+    environment: input.environment,
+    productModule: input.productModule,
+  });
   const priority = VALID_TICKET_PRIORITIES.includes(input.priority as any)
     ? input.priority!
-    : "MEDIUM";
+    : triage.suggestedPriority;
   const severity = VALID_TICKET_SEVERITIES.includes(input.severity as any)
     ? input.severity!
-    : "S3_MINOR";
+    : triage.suggestedSeverity;
   const environment = VALID_TICKET_ENVIRONMENTS.includes(input.environment as any)
     ? input.environment!
-    : "SALESMANPRO_PLATFORM";
+    : triage.suggestedEnvironment;
+  const productModule = input.productModule?.trim() || triage.suggestedModule;
   const channel = VALID_TICKET_CHANNELS.includes(input.channel as any)
     ? input.channel!
     : "PORTAL";
@@ -404,7 +412,7 @@ export async function createTicket(input: CreateTicketInput) {
           priority,
           severity,
           channel,
-          productModule: input.productModule?.trim() || undefined,
+          productModule,
           departmentId: input.departmentId || undefined,
           resourceType: input.resourceType?.trim() || undefined,
           resourceId: input.resourceId?.trim() || undefined,

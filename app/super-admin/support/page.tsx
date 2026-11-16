@@ -56,6 +56,8 @@ export default function SuperAdminSupportPage() {
   const [environmentFilter, setEnvironmentFilter] = useState<string>("ALL");
   const [unassignedOnly, setUnassignedOnly] = useState(false);
   const [showAuditLogs, setShowAuditLogs] = useState(false);
+  const [aiAssist, setAiAssist] = useState<any>(null);
+  const [loadingAssist, setLoadingAssist] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -110,6 +112,7 @@ export default function SuperAdminSupportPage() {
   }, [statusFilter, priorityFilter, environmentFilter, unassignedOnly]);
 
   const loadTicketDetail = async (ticketId: string) => {
+    setAiAssist(null);
     try {
       const res = await fetch(`/api/support/tickets/${ticketId}`);
       const data = await res.json();
@@ -124,6 +127,27 @@ export default function SuperAdminSupportPage() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [selectedTicket?.messages]);
+
+  const handleRunAiAssist = async () => {
+    if (!selectedTicket || loadingAssist) return;
+    setLoadingAssist(true);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/support/tickets/${selectedTicket.id}/assist`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (data.success && data.assist) {
+        setAiAssist(data.assist);
+      } else {
+        setActionError(data.error || "AI Assist failed");
+      }
+    } catch (e: any) {
+      setActionError(e?.message || "AI Assist failed");
+    } finally {
+      setLoadingAssist(false);
+    }
+  };
 
   const handleAssignToMe = async () => {
     const u = session?.user as any;
@@ -543,6 +567,16 @@ export default function SuperAdminSupportPage() {
 
                   <button
                     type="button"
+                    onClick={handleRunAiAssist}
+                    disabled={loadingAssist}
+                    className="text-xs font-bold px-3 py-1.5 rounded-xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 border border-orange-200 dark:border-orange-800 hover:bg-orange-100 flex items-center gap-1 disabled:opacity-50"
+                  >
+                    <SparklesIcon className="w-3.5 h-3.5" />
+                    {loadingAssist ? "Analyzing..." : "AI Assist"}
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setShowAuditLogs((v) => !v)}
                     className="text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                   >
@@ -576,6 +610,53 @@ export default function SuperAdminSupportPage() {
                 )}
                 <span>Opened: {new Date(selectedTicket.createdAt).toLocaleDateString()}</span>
               </div>
+
+              {/* AI Copilot Summary & Draft Panel */}
+              {aiAssist && (
+                <div className="px-5 py-3 bg-orange-50/70 dark:bg-orange-950/20 border-b border-orange-200 dark:border-orange-900/40 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-orange-700 dark:text-orange-300 flex items-center gap-1.5">
+                      <SparklesIcon className="w-4 h-4" />
+                      AI Copilot Summary & Draft
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAiAssist(null)}
+                      className="text-[11px] text-slate-400 hover:text-slate-600"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <p className="text-slate-700 dark:text-slate-200 leading-relaxed">{aiAssist.summary}</p>
+                  {aiAssist.isIncidentSpike && (
+                    <div className="p-2 rounded-lg bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-bold text-[11px]">
+                      Incident Spike Detected: {aiAssist.recentModuleCount} recent tickets in module &quot;{aiAssist.triage?.suggestedModule}&quot;.
+                    </div>
+                  )}
+                  {aiAssist.duplicateTickets?.length > 0 && (
+                    <div className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">
+                      Possible duplicates: {aiAssist.duplicateTickets.map((d: any) => d.ticketNumber).join(", ")}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsInternalNote(false);
+                        setReplyText(aiAssist.suggestedReply || "");
+                      }}
+                      className="px-3 py-1 rounded-lg bg-orange-600 text-white font-bold text-[11px] hover:bg-orange-700"
+                    >
+                      Insert Draft into Reply
+                    </button>
+                    {aiAssist.requiresHumanApproval && (
+                      <span className="text-[11px] text-rose-600 font-bold">
+                        Sensitive topic — human review required before sending
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Collapsible Audit Trail */}
               {showAuditLogs && (
