@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import TimetableScheduleView from "@/components/school/TimetableScheduleView";
@@ -99,10 +99,48 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
 
   const [selectedChildIndex, setSelectedChildIndex] = useState(0);
   const [isMpesaModalOpen, setIsMpesaModalOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"fees" | "attendance" | "grades" | "subjects" | "timetable" | "ai-advisor">("fees");
+  const [activeTab, setActiveTab] = useState<"fees" | "attendance" | "grades" | "subjects" | "timetable" | "messages" | "ai-advisor">("fees");
+  const [threadMessages, setThreadMessages] = useState<Array<{ id: string; senderName: string; senderRole: string; message: string; createdAt: string }>>([]);
+  const [msgInput, setMsgInput] = useState("");
+  const [msgSending, setMsgSending] = useState(false);
 
   const currentChild = children[selectedChildIndex] || children[0];
   const currency = school.currency || "KES";
+
+  useEffect(() => {
+    if (activeTab !== "messages" || !currentChild?.id) return;
+    fetch(`/api/school/parent-messages?companyId=${encodeURIComponent(school.id)}&slug=${encodeURIComponent(school.slug)}&studentId=${encodeURIComponent(currentChild.id)}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && Array.isArray(j.data)) setThreadMessages(j.data);
+      })
+      .catch(() => {});
+  }, [activeTab, currentChild?.id, school.id, school.slug]);
+
+  const handleSendMessage = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!msgInput.trim() || !currentChild?.id) return;
+    setMsgSending(true);
+    try {
+      const res = await fetch("/api/school/parent-messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId: school.id,
+          slug: school.slug,
+          studentId: currentChild.id,
+          message: msgInput.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (json.success && json.data) {
+        setThreadMessages((prev) => [json.data, ...prev]);
+        setMsgInput("");
+      }
+    } finally {
+      setMsgSending(false);
+    }
+  };
 
   if (!currentChild) {
     return (
@@ -328,6 +366,17 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
           >
             <HiClock className="w-4 h-4" />
             Timetable
+          </button>
+          <button
+            onClick={() => setActiveTab("messages")}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
+              activeTab === "messages"
+                ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/30"
+                : "text-slate-400 hover:text-slate-200"
+            }`}
+          >
+            <HiEnvelope className="w-4 h-4" />
+            Messages
           </button>
           <button
             onClick={() => setActiveTab("ai-advisor")}
@@ -679,6 +728,46 @@ export function ParentPortalClient({ initialData }: { initialData: ParentPortalD
               currentClass={currentChild.currentClass}
               schoolName={school.name}
             />
+          </div>
+        )}
+
+        {/* Tab 6: Parent-Teacher Messages */}
+        {activeTab === "messages" && (
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-white">
+              Teacher Communication — {currentChild.name}
+            </h3>
+            <form onSubmit={handleSendMessage} className="flex gap-2">
+              <input
+                type="text"
+                value={msgInput}
+                onChange={(e) => setMsgInput(e.target.value)}
+                placeholder="Write a message to your child's class teacher..."
+                className="flex-1 bg-slate-950 border border-slate-800 rounded-2xl px-4 py-3 text-xs text-white placeholder-slate-500"
+              />
+              <button
+                type="submit"
+                disabled={msgSending}
+                className="px-5 py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {msgSending ? "Sending..." : "Send"}
+              </button>
+            </form>
+            <div className="space-y-2.5 max-h-80 overflow-y-auto">
+              {threadMessages.length === 0 ? (
+                <p className="text-xs text-slate-500 py-4 text-center">No messages yet for {currentChild.name}.</p>
+              ) : (
+                threadMessages.map((m) => (
+                  <div key={m.id} className="p-3.5 rounded-2xl bg-slate-950 border border-slate-800 space-y-1">
+                    <div className="flex justify-between text-[10px] text-slate-400 font-bold">
+                      <span>{m.senderName} ({m.senderRole})</span>
+                      <span>{new Date(m.createdAt).toLocaleString()}</span>
+                    </div>
+                    <p className="text-xs text-slate-200">{m.message}</p>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         )}
       

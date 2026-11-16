@@ -26,8 +26,33 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
   const [activeTab, setActiveTab] = useState<TabType>("lesson");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [savedPlan, setSavedPlan] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<any>(null);
+
+  const handleSaveLessonPlan = async () => {
+    if (!companyId || !result) return;
+    try {
+      const res = await fetch("/api/school/lesson-plans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          subject: lessonForm.subject,
+          topic: lessonForm.topic,
+          gradeLevel: lessonForm.gradeLevel,
+          duration: Number(lessonForm.duration || 45),
+          content: result,
+        }),
+      });
+      if (res.ok) {
+        setSavedPlan(true);
+        setTimeout(() => setSavedPlan(false), 3000);
+      }
+    } catch {
+      // ignore
+    }
+  };
 
   // Form states
   // 1. Lesson Planner
@@ -479,13 +504,24 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
                 </span>
               </div>
               {result && (
-                <button
-                  onClick={() => handleCopy(typeof result === "string" ? result : JSON.stringify(result, null, 2))}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition-all"
-                >
-                  {copied ? <CheckIcon className="h-4 w-4 text-emerald-400" /> : <DocumentDuplicateIcon className="h-4 w-4" />}
-                  <span>{copied ? "Copied" : "Copy"}</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {activeTab === "lesson" && (
+                    <button
+                      type="button"
+                      onClick={handleSaveLessonPlan}
+                      className="flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold transition-all"
+                    >
+                      {savedPlan ? "Saved!" : "Save Lesson Plan"}
+                    </button>
+                  )}
+                  <button
+                    onClick={() => handleCopy(typeof result === "string" ? result : JSON.stringify(result, null, 2))}
+                    className="flex items-center gap-1.5 px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-bold transition-all"
+                  >
+                    {copied ? <CheckIcon className="h-4 w-4 text-emerald-400" /> : <DocumentDuplicateIcon className="h-4 w-4" />}
+                    <span>{copied ? "Copied" : "Copy"}</span>
+                  </button>
+                </div>
               )}
             </div>
 

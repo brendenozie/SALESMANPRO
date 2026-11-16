@@ -9,6 +9,9 @@ import { GET as getDiscussions, POST as postDiscussions } from "../app/api/lms/d
 import { POST as reviewCourse } from "../app/api/lms/courses/[courseId]/review/route";
 import { POST as submitQuiz } from "../app/api/lms/quizzes/submit/route";
 import { GET as getCourseAnalytics } from "../app/api/lms/courses/[courseId]/analytics/route";
+import { GET as getLessonPlans } from "../app/api/school/lesson-plans/route";
+import { GET as getWelfare } from "../app/api/school/welfare/route";
+import { GET as getParentMessages } from "../app/api/school/parent-messages/route";
 import { getCategoryMenus } from "../constant/CATEGORY_MENUS";
 
 async function main() {
@@ -129,6 +132,18 @@ async function main() {
           { params: { courseId: "456" } }
         ),
     },
+    {
+      name: "GET /api/school/lesson-plans",
+      fn: () => getLessonPlans(new Request("http://localhost/api/school/lesson-plans?companyId=123") as any),
+    },
+    {
+      name: "GET /api/school/welfare",
+      fn: () => getWelfare(new Request("http://localhost/api/school/welfare?companyId=123") as any),
+    },
+    {
+      name: "GET /api/school/parent-messages",
+      fn: () => getParentMessages(new Request("http://localhost/api/school/parent-messages?companyId=123&studentId=s1") as any),
+    },
   ];
 
   for (const check of unauthChecks) {
@@ -153,7 +168,7 @@ async function main() {
   assert.equal(onlineCoursesItems.includes("/certificates"), true, "Online Courses menu must link to /certificates");
 
   console.log("[PASS] CATEGORY_MENUS role & education-model separation verified");
-  console.log("ALL EDUCATION HARDENING TESTS PASSED (14/14)");
+  console.log("ALL EDUCATION HARDENING TESTS PASSED (17/17)");
   process.exit(0);
 }
 

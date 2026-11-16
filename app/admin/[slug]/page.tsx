@@ -47,6 +47,8 @@ import EducationDashboardClient from '@/components/admin/EducationDashboardClien
 import HybridEducationDashboardClient from '@/components/admin/HybridEducationDashboardClient';
 import OnlineLearnerDashboard from '@/components/admin/OnlineLearnerDashboard';
 import OnlineInstructorDashboard from '@/components/admin/OnlineInstructorDashboard';
+import HybridStudentDashboardClient from '@/components/admin/HybridStudentDashboardClient';
+import HybridTeacherDashboardClient from '@/components/admin/HybridTeacherDashboardClient';
 import { getOnlineLearnerDashboardData, getOnlineInstructorDashboardData } from '@/lib/lms/lmsService';
 
 import {
@@ -570,6 +572,20 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         studentDashboardData = getFallbackDashboardData('student');
       }
       if (isLoading) return <LoadingDashboard />;
+      if (taxonomy.educationModel === 'HYBRID') {
+        const lmsLearnerData = await getOnlineLearnerDashboardData(companyId, currentUserId);
+        return (
+          <HybridStudentDashboardClient
+            slug={slug}
+            companyId={companyId}
+            companyName={company?.name || undefined}
+            currentUserId={currentUserId}
+            learnerName={session.user?.name || 'Learner'}
+            schoolStudentData={studentDashboardData}
+            lmsLearnerData={lmsLearnerData}
+          />
+        );
+      }
       // if (error) return <ErrorDashboard error={error} />;
       return (
         <StudentDashboard
@@ -848,6 +864,20 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         }
 
         if (isLoading) return <LoadingDashboard />;
+
+        if (taxonomy.educationModel === 'HYBRID') {
+          const lmsInstructorData = await getOnlineInstructorDashboardData(companyId, currentUserId);
+          return (
+            <HybridTeacherDashboardClient
+              slug={slug}
+              companyId={companyId}
+              companyName={company?.name || undefined}
+              currentUserId={currentUserId}
+              schoolTeacherData={tutorDashboardData}
+              lmsInstructorData={lmsInstructorData}
+            />
+          );
+        }
 
         // if (error) return <ErrorDashboard error={error} />;
 
