@@ -3,50 +3,75 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { updateEquipment } from "@/server/services/fitnessService";
 
-export const GET = withApiHandler(async (request, context) => {
-  const { id } = context.params;
+  export const GET = withApiHandler(
+    async (_request, context) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+      }
 
-  const item = await prisma.equipment.findUnique({
-    where: { id },
-    include: {
-      location: { select: { id: true, name: true } },
-      maintenanceLogs: {
-        orderBy: { maintenanceDate: "desc" },
-      },
-    },
-  });
+            const { id } = context.params;
+            const item = await prisma.equipment.findFirst({
+              where: { id, companyId },
+              include: {
+                location: { select: { id: true, name: true } },
+                maintenanceLogs: {
+                  orderBy: { maintenanceDate: "desc" },
+                },
+              },
+    });
 
   if (!item) {
     return formatResponse(false, null, "Equipment not found", 404);
   }
 
-  return formatResponse(true, item, "Equipment retrieved", 200);
-});
+return formatResponse(true, item, "Equipment retrieved", 200);
+  },
+{ requireAuth: true, requireTenant: true }
+);
 
-export const PUT = withApiHandler(async (request, context) => {
+  export const PUT = withApiHandler(
+    async (request, context) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+      }
+
+      const { id } = context.params;
+      const body = await request.json();
+
+      try {
+        const updated = await updateEquipment(id, companyId, body);
+        return formatResponse(true, updated, "Equipment updated successfully", 200);
+      } catch (err: any) {
+        return formatResponse(false, null, err?.message || "Equipment not found", 404);
+      }
+    },
+    { requireAuth: true, requireTenant: true }
+  );
+
+  export const DELETE = withApiHandler(
+    async (_request, context) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+      }
+
   const { id } = context.params;
-  const body = await request.json();
-
-  const existing = await prisma.equipment.findUnique({
-    where: { id },
-    select: { id: true, companyId: true },
+  const existing = await prisma.equipment.findFirst({
+    where: { id, companyId },
+    select: { id: true },
   });
 
-  if (!existing) {
-    return formatResponse(false, null, "Equipment not found", 404);
-  }
+    if (!existing) {
+      return formatResponse(false, null, "Equipment not found", 404);
+    }
 
-  const updated = await updateEquipment(id, existing.companyId, body);
-
-  return formatResponse(true, updated, "Equipment updated successfully", 200);
-});
-
-export const DELETE = withApiHandler(async (request, context) => {
-  const { id } = context.params;
-
-  await prisma.equipment.delete({
-    where: { id },
-  });
+    await prisma.equipment.delete({
+      where: { id },
+    });
 
   return formatResponse(true, { id }, "Equipment deleted successfully", 200);
-});
+},
+  { requireAuth: true, requireTenant: true }
+);

@@ -1,57 +1,85 @@
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
+import { updateMembershipStatus } from "@/server/services/fitnessService";
+import { FitnessMembershipStatus } from "@prisma/client";
 
-export const GET = withApiHandler(async (request, context) => {
-  const { id } = context.params;
+  export const GET = withApiHandler(
+    async (_request, context) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+      }
 
-  const membership = await prisma.fitnessMembership.findUnique({
-    where: { id },
-    include: {
-      plan: true,
-      consumer: {
-        include: {
-          user: { select: { id: true, name: true, email: true, phone: true } },
-        },
-      },
-      checkIns: {
-        orderBy: { checkInTime: "desc" },
-        take: 10,
-      },
-    },
-  });
+              const { id } = context.params;
+              const membership = await prisma.fitnessMembership.findFirst({
+                where: { id, companyId },
+                include: {
+                  plan: true,
+                  consumer: {
+                    include: {
+                      user: { select: { id: true, name: true, email: true, phone: true } },
+                    },
+                  },
+                  checkIns: {
+                    orderBy: { checkInTime: "desc" },
+                    take: 10,
+                  },
+                },
+    });
 
   if (!membership) {
     return formatResponse(false, null, "Membership not found", 404);
   }
 
-  return formatResponse(true, membership, "Membership retrieved", 200);
-});
+return formatResponse(true, membership, "Membership retrieved", 200);
+  },
+{ requireAuth: true, requireTenant: true }
+);
 
-export const PUT = withApiHandler(async (request, context) => {
-  const { id } = context.params;
-  const body = await request.json();
+  export const PUT = withApiHandler(
+    async (request, context) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+      }
 
-  const updateData: any = {};
-  if (body.status) updateData.status = body.status;
-  if (body.endDate) updateData.endDate = new Date(body.endDate);
-  if (body.notes !== undefined) updateData.notes = body.notes;
+      const { id } = context.params;
+      const body = await request.json();
 
-  const updated = await prisma.fitnessMembership.update({
-    where: { id },
-    data: updateData,
-  });
+      try {
+        const updated = await updateMembershipStatus(companyId, id, {
+          status: body.status as FitnessMembershipStatus,
+          endDate: body.endDate,
+          notes: body.notes,
+        });
 
   return formatResponse(true, updated, "Membership updated successfully", 200);
-});
+} catch (err: any) {
+  return formatResponse(false, null, err?.message || "Membership not found", 404);
+}
+  },
+{ requireAuth: true, requireTenant: true }
+);
 
-export const DELETE = withApiHandler(async (request, context) => {
-  const { id } = context.params;
+  export const DELETE = withApiHandler(
+    async (_request, context) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+      }
 
-  const updated = await prisma.fitnessMembership.update({
-    where: { id },
-    data: { status: "CANCELLED" },
-  });
+      const { id } = context.params;
 
-  return formatResponse(true, updated, "Membership cancelled successfully", 200);
-});
+  try {
+    const updated = await updateMembershipStatus(companyId, id, {
+      status: FitnessMembershipStatus.CANCELLED,
+    });
+
+    return formatResponse(true, updated, "Membership cancelled successfully", 200);
+  } catch (err: any) {
+    return formatResponse(false, null, err?.message || "Membership not found", 404);
+  }
+},
+  { requireAuth: true, requireTenant: true }
+);

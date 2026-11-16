@@ -74,20 +74,38 @@ const StatCard = ({
   </motion.div>
 );
 
-const ChartCard = ({ title }: { title: string }) => (
+const ChartCard = ({
+  title,
+  items,
+}: {
+  title: string;
+  items: Array<{ label: string; value: string | number; pct: number; color: string }>;
+}) => (
   <motion.div
     variants={card}
     className="rounded-3xl border border-white/10 bg-white/5 
-               backdrop-blur-xl p-6 shadow-xl h-[22rem]"
-  >
+    backdrop-blur-xl p-6 shadow-xl min-h-[18rem]flex flex-col justify - between"
+      >
     <div className="mb-4 flex items-center justify-between">
       <h3 className="font-semibold text-white">{title}</h3>
       <ArrowTrendingUpIcon className="h-5 w-5 text-emerald-400" />
     </div>
 
-    <div className="flex h-full items-center justify-center rounded-2xl 
-                    border border-dashed border-white/10 text-gray-400">
-      Chart Component Goes Here
+    <div className="space-y-4 my-auto">
+      {items.map((item) => (
+        <div key={item.label} className="space-y-1.5">
+          <div className="flex justify-between text-xs text-gray-300">
+            <span>{item.label}</span>
+            <span className="font-bold text-white">{item.value}</span>
+          </div>
+          <div className="w-full h-2.5 bg-white/10 rounded-full overflow-hidden">
+            <div
+              className={`h-full rounded-full ${item.color}`}
+              style={{ width: `${Math.max(4, Math.min(100, item.pct))}%` }}
+            />
+          </div>
+        </div>
+      ))}
     </div>
   </motion.div>
 );
@@ -99,76 +117,160 @@ interface ReportsClientProps {
 }
 
 export default function ReportsClient({ reports }: ReportsClientProps) {
+  const r = reports as any;
+  const totalMembers = r.totalMembers ?? 0;
+  const activeMembers = r.activeMembers ?? 0;
+  const checkInsCount = r.checkInsCount ?? 0;
+  const totalBookings = r.totalBookings ?? 0;
+  const equipmentMaint = r.equipmentRequiringMaint ?? 0;
+
+  const exportCsv = () => {
+    const rows = [
+      ["Metric", "Value"],
+      ["Period", r.period],
+      ["Total Revenue", r.totalRevenue],
+      ["Total Members", totalMembers],
+      ["Active Memberships", activeMembers],
+      ["New Members", r.newMembers],
+      ["Verified Check-Ins", checkInsCount],
+      ["Total Bookings", totalBookings],
+      ["Attendance Rate (%)", r.classAttendanceRate],
+      ["Top Class", r.topPerformingClass],
+      ["Top Trainer", r.mostBookedTrainer],
+      ["Equipment Needing Maintenance", equipmentMaint],
+    ];
+    const csv = rows.map((row) => row.join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `fitness-report-${r.period || "summary"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-black px-6 py-10 text-gray-100">
       {/* Header */}
-      <div className="mb-12 space-y-2">
-        <h1 className="text-4xl font-extrabold tracking-tight">
-          Analytics Overview
-        </h1>
-        <p className="text-gray-400">
-          Performance summary for <span className="text-white">{reports.period}</span>
-        </p>
+        <div className="mb-12 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-2">
+            <h1 className="text-4xl font-extrabold tracking-tight">
+              Analytics Overview
+            </h1>
+            <p className="text-gray-400">
+              Performance summary for <span className="text-white">{reports.period}</span>
+            </p>
+          </div>
+          <button
+            onClick={exportCsv}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold self-start"
+          >
+            Export CSV
+          </button>
+        </div>
+
+        {/* Stats */}
+        <motion.div
+          variants={container}
+          initial="hidden"
+          animate="visible"
+          className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 mb-12"
+        >
+          <StatCard
+            title="Revenue"
+            value={`$${reports.totalRevenue.toFixed(2)}`}
+            description="Confirmed orders & bookings"
+            icon={<CurrencyDollarIcon className="h-6 w-6" />}
+            accent="from-emerald-500/20 to-transparent"
+          />
+
+          <StatCard
+            title="New Members"
+            value={reports.newMembers}
+            description={`Active: ${activeMembers} / ${totalMembers}`}
+            icon={<UserGroupIcon className="h-6 w-6" />}
+            accent="from-blue-500/20 to-transparent"
+          />
+
+          <StatCard
+            title="Attendance"
+            value={`${reports.classAttendanceRate}%`}
+            description={`${checkInsCount} verified check-ins`}
+            icon={<ChartBarIcon className="h-6 w-6" />}
+            accent="from-purple-500/20 to-transparent"
+          />
+
+          <StatCard
+            title="Top Class"
+            value={reports.topPerformingClass}
+            description={`${totalBookings} confirmed bookings`}
+            icon={<BellAlertIcon className="h-6 w-6" />}
+            accent="from-indigo-500/20 to-transparent"
+          />
+
+          <StatCard
+            title="Top Trainer"
+            value={reports.mostBookedTrainer}
+            description={`Maint alerts: ${equipmentMaint}`}
+            icon={<StarIcon className="h-6 w-6" />}
+            accent="from-yellow-400/20 to-transparent"
+          />
+        </motion.div>
+
+        {/* Charts */}
+        <motion.div
+          variants={container}
+          initial="hidden"
+          animate="visible"
+          className="grid gap-6 lg:grid-cols-2"
+        >
+          <ChartCard
+            title="Membership & Utilization"
+            items={[
+              {
+                label: "Active Memberships vs Total Members",
+                value: `${activeMembers} / ${totalMembers}`,
+                pct: totalMembers > 0 ? Math.round((activeMembers / totalMembers) * 100) : 0,
+                color: "bg-emerald-500",
+              },
+              {
+                label: "New Signups in Period",
+                value: reports.newMembers,
+                pct: totalMembers > 0 ? Math.round((reports.newMembers / totalMembers) * 100) : 0,
+                color: "bg-blue-500",
+              },
+              {
+                label: "Estimated Attendance Rate",
+                value: `${reports.classAttendanceRate}%`,
+                pct: reports.classAttendanceRate,
+                color: "bg-purple-500",
+              },
+            ]}
+          />
+          <ChartCard
+            title="Operations & Facility Activity"
+            items={[
+              {
+                label: "Verified Gym Check-Ins",
+                value: checkInsCount,
+                pct: Math.min(100, checkInsCount * 5),
+                color: "bg-teal-500",
+              },
+              {
+                label: "Confirmed Class & PT Bookings",
+                value: totalBookings,
+                pct: Math.min(100, totalBookings * 10),
+                color: "bg-indigo-500",
+              },
+              {
+                label: "Equipment Requiring Maintenance",
+                value: equipmentMaint,
+                pct: Math.min(100, equipmentMaint * 20),
+                color: "bg-amber-500",
+              },
+            ]}
+          />
+        </motion.div>
       </div>
-
-      {/* Stats */}
-      <motion.div
-        variants={container}
-        initial="hidden"
-        animate="visible"
-        className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 mb-12"
-      >
-        <StatCard
-          title="Revenue"
-          value={`$${reports.totalRevenue.toFixed(2)}`}
-          description="↑ 15% from last period"
-          icon={<CurrencyDollarIcon className="h-6 w-6" />}
-          accent="from-emerald-500/20 to-transparent"
-        />
-
-        <StatCard
-          title="New Members"
-          value={reports.newMembers}
-          description="This week sign-ups"
-          icon={<UserGroupIcon className="h-6 w-6" />}
-          accent="from-blue-500/20 to-transparent"
-        />
-
-        <StatCard
-          title="Attendance"
-          value={`${reports.classAttendanceRate}%`}
-          description="Target 85%"
-          icon={<ChartBarIcon className="h-6 w-6" />}
-          accent="from-purple-500/20 to-transparent"
-        />
-
-        <StatCard
-          title="Top Class"
-          value={reports.topPerformingClass}
-          description="Most attended"
-          icon={<BellAlertIcon className="h-6 w-6" />}
-          accent="from-indigo-500/20 to-transparent"
-        />
-
-        <StatCard
-          title="Top Trainer"
-          value={reports.mostBookedTrainer}
-          description="Highest demand"
-          icon={<StarIcon className="h-6 w-6" />}
-          accent="from-yellow-400/20 to-transparent"
-        />
-      </motion.div>
-
-      {/* Charts */}
-      <motion.div
-        variants={container}
-        initial="hidden"
-        animate="visible"
-        className="grid gap-6 lg:grid-cols-2"
-      >
-        <ChartCard title="Revenue Trend" />
-        <ChartCard title="Attendance Breakdown" />
-      </motion.div>
-    </div>
-  );
+      );
 }

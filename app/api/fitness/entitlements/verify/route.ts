@@ -1,35 +1,55 @@
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { resolveCompany, verifyEntitlement } from "@/server/services/fitnessService";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { canAccessDashboard, isConsumerOnlyAccount } from "@/lib/auth/authorization";
 import prisma from "@/server/db/prismadb";
 
-export const POST = withApiHandler(async (request, { user }) => {
-  const body = await request.json();
-  const { companyId, targetType, targetId } = body;
+  export const POST = withApiHandler(
+    async (request, { user }) => {
+      if (!user) {
+        return formatResponse(false, null, "Unauthorized", 401);
+      }
 
-  if (!companyId || !targetType || !targetId) {
-    return formatResponse(false, null, "companyId, targetType, and targetId are required", 400);
-  }
+      const body = await request.json();
+      const { companyId, targetType, targetId } = body;
 
-  const company = await resolveCompany(companyId);
-  if (!company) {
-    return formatResponse(false, null, "Company not found", 404);
-  }
+      if (!companyId || !targetType || !targetId) {
+        return formatResponse(false, null, "companyId, targetType, and targetId are required", 400);
+      }
 
-  // Resolve consumer from logged-in user or passed consumerId
-  let consumerId = body.consumerId;
-  if (!consumerId && user?.id) {
-    const consumer = await prisma.consumer.findFirst({
-      where: { companyId: company.id, userId: user.id },
-      select: { id: true },
-    });
-    if (consumer) consumerId = consumer.id;
-  }
+          const company = await resolveCompany(companyId);
+          if(!company) {
+            return formatResponse(false, null, "Company not found", 404);
+          }
 
-  const result = await verifyEntitlement(company.id, consumerId, {
-    targetType,
-    targetId,
-  });
+    const isStaff = canAccessDashboard(user) && !isConsumerOnlyAccount(user);
+          let consumerId: string | undefined;
 
-  return formatResponse(result.hasAccess, result, result.hasAccess ? "Entitlement verified" : "Access denied", 200);
-});
+          if(isStaff && body.consumerId) {
+            const tenant = await resolveAuthorizedCompany(user, company.id);
+        if (!tenant.authorized) {
+          return formatResponse(false, null, tenant.error || "Forbidden", tenant.status || 403);
+        }
+        const c = await prisma.consumer.findFirst({
+          where: { id: body.consumerId, companyId: company.id },
+          select: { id: true },
+        });
+        consumerId = c?.id;
+      } else {
+        const consumer = await prisma.consumer.findFirst({
+          where: { companyId: company.id, userId: user.id },
+          select: { id: true },
+        });
+        consumerId = consumer?.id;
+      }
+
+      const result = await verifyEntitlement(company.id, consumerId || "", {
+        targetType,
+        targetId,
+      });
+
+return formatResponse(result.hasAccess, result, result.hasAccess ? "Entitlement verified" : "Access denied", 200);
+  },
+{ requireAuth: true }
+);

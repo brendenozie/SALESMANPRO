@@ -9,218 +9,254 @@ const formatDate = (date: Date | null) =>
 const formatTime = (date: Date | null) =>
   date
     ? new Date(date).toLocaleTimeString("en-US", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-      })
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
     : "N/A";
 
 // --- GET Handler (Fetch All Bookings for a Company) ---
-const getBookingsLogic = async (req: Request) => {
-  const { searchParams } = new URL(req.url);
-  const companyIdentifier = searchParams.get("companyId") || searchParams.get("slug");
+    const getBookingsLogic = async (_req: Request, context: { companyId?: string }) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Authorized tenant companyId is required.", 403);
+      }
 
-  if (!companyIdentifier) {
-    return formatResponse(false, null, "companyId or slug query parameter is required.", 400);
-  }
+      const cacheKey = buildTenantCacheKey(companyId, "fitness-bookings", {});
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
 
-  const company = await resolveCompany(companyIdentifier);
-  if (!company) {
-    return formatResponse(false, null, "Company not found.", 404);
-  }
+      const bookings = await prisma.booking.findMany({
+        where: {
+          companyId,
+        },
+        include: {
+          client: {
+            select: { user: { select: { name: true, email: true } } },
+          },
+          consumer: {
+            select: { user: { select: { name: true, email: true } } },
+          },
+          educator: {
+            select: { user: { select: { name: true } } },
+          },
+          location: {
+            select: { name: true },
+          },
+        },
+        orderBy: {
+          startTime: "desc",
+        },
+      });
 
-  const cacheKey = buildTenantCacheKey(company.id, "fitness-bookings", {});
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+      const formattedBookings = bookings.map((booking) => ({
+        id: booking.id,
+        title: booking.title,
+        description: booking.description || "",
+        bookingType: booking.bookingType,
+        startTime: booking.startTime?.toISOString(),
+        endTime: booking.endTime?.toISOString(),
+        date: formatDate(booking.startTime),
+        time: `${formatTime(booking.startTime)} - ${formatTime(booking.endTime)}`,
+        status: booking.status,
+        clientName: booking.consumer?.user?.name || booking.client?.user?.name || "Unknown Client",
+        clientId: booking.consumerId || booking.clientId,
+        consumerId: booking.consumerId,
+        educatorName: booking.educator?.user?.name || "N/A",
+        educatorId: booking.educatorId || null,
+        locationName: booking.location?.name || "N/A",
+        locationId: booking.locationId || null,
+        notes: booking.notes || "",
+      }));
 
-  const bookings = await prisma.booking.findMany({
-    where: {
-      companyId: company.id,
-    },
-    include: {
-      client: {
-        select: { user: { select: { name: true, email: true } } },
-      },
-      educator: {
-        select: { user: { select: { name: true } } },
-      },
-      location: {
-        select: { name: true },
-      },
-    },
-    orderBy: {
-      startTime: "desc",
-    },
-  });
+      try {
+        await cacheSet(cacheKey, formattedBookings, 60);
+      } catch (e) { }
 
-  const formattedBookings = bookings.map((booking) => ({
-    id: booking.id,
-    title: booking.title,
-    description: booking.description || "",
-    bookingType: booking.bookingType,
-    startTime: booking.startTime?.toISOString(),
-    endTime: booking.endTime?.toISOString(),
-    date: formatDate(booking.startTime),
-    time: `${formatTime(booking.startTime)} - ${formatTime(booking.endTime)}`,
-    status: booking.status,
-    clientName: booking.client?.user?.name || "Unknown Client",
-    clientId: booking.clientId,
-    educatorName: booking.educator?.user?.name || "N/A",
-    educatorId: booking.educatorId || null,
-    locationName: booking.location?.name || "N/A",
-    locationId: booking.locationId || null,
-    notes: booking.notes || "",
-  }));
+      return formatResponse(true, formattedBookings, "Bookings retrieved successfully", 200);
+    };
 
-  try {
-    await cacheSet(cacheKey, formattedBookings, 60);
-  } catch (e) {}
+    export const GET = withApiHandler(getBookingsLogic, { requireAuth: true, requireTenant: true });
 
-  return formatResponse(true, formattedBookings, "Bookings retrieved successfully", 200);
-};
+    // --- POST Handler (Create New Booking with Conflict Prevention) ---
+      const postBookingLogic = async (req: Request, context: { companyId?: string }) => {
+        const companyId = context.companyId;
+        if (!companyId) {
+          return formatResponse(false, null, "Authorized tenant companyId is required.", 403);
+        }
 
-export const GET = withApiHandler(getBookingsLogic);
+        const body = await req.json();
+        const {
+          title,
+          description,
+          bookingType,
+          startTime,
+          endTime,
+          status,
+          clientId,
+          consumerId: rawConsumerId,
+          educatorId,
+          locationId,
+          notes,
+        } = body;
 
-// --- POST Handler (Create New Booking with Conflict Prevention) ---
-const postBookingLogic = async (req: Request) => {
-  const body = await req.json();
-  const { searchParams } = new URL(req.url);
-  const {
-    title,
-    description,
-    bookingType,
-    startTime,
-    endTime,
-    status,
-    clientId,
-    educatorId,
-    locationId,
-    notes,
-    companyId,
-  } = body;
+          const memberIdInput = rawConsumerId || clientId;
+          if (!title || !bookingType || !startTime || !endTime || !memberIdInput) {
+            return formatResponse(
+              false,
+              null,
+              "Title, booking type, start time, end time, and member/client are required.",
+              400
+            );
+          }
 
-  const companyIdentifier = companyId || searchParams.get("companyId") || searchParams.get("slug");
-  if (!companyIdentifier) {
-    return formatResponse(false, null, "companyId is required.", 400);
-  }
+          const start = new Date(startTime);
+          const end = new Date(endTime);
 
-  const company = await resolveCompany(companyIdentifier);
-  if (!company) {
-    return formatResponse(false, null, "Company not found.", 404);
-  }
+          if (start >= end) {
+            return formatResponse(false, null, "Start time must be before end time.", 400);
+          }
 
-  if (!title || !bookingType || !startTime || !endTime || !clientId) {
-    return formatResponse(
-      false,
-      null,
-      "Title, booking type, start time, end time, and client are required.",
-      400
-    );
-  }
+          const activeStatus = status || "PENDING";
 
-  const start = new Date(startTime);
-  const end = new Date(endTime);
+          // Prevent Trainer double-booking conflict
+          if (educatorId && ["PENDING", "CONFIRMED"].includes(activeStatus)) {
+            const trainerConflict = await prisma.booking.findFirst({
+              where: {
+                educatorId,
+                status: { in: ["CONFIRMED", "PENDING"] },
+                AND: [{ startTime: { lt: end } }, { endTime: { gt: start } }],
+              },
+            });
 
-  if (start >= end) {
-    return formatResponse(false, null, "Start time must be before end time.", 400);
-  }
+            if (trainerConflict) {
+              return formatResponse(
+                false,
+                null,
+                "Trainer already has an overlapping booking during this scheduled time slot.",
+                409
+              );
+            }
+          }
 
-  const activeStatus = status || "PENDING";
+            // Resolve both Consumer and legacy Client IDs so Admin bookings appear in Member Portal
+            let resolvedConsumerId: string | null = null;
+            let resolvedClientId: string | null = null;
 
-  // Prevent Trainer double-booking conflict
-  if (educatorId && ["PENDING", "CONFIRMED"].includes(activeStatus)) {
-    const trainerConflict = await prisma.booking.findFirst({
-      where: {
-        educatorId,
-        status: { in: ["CONFIRMED", "PENDING"] },
-        AND: [{ startTime: { lt: end } }, { endTime: { gt: start } }],
-      },
-    });
+            const consumerMatch = await prisma.consumer.findFirst({
+              where: { id: memberIdInput, companyId },
+              select: { id: true, userId: true },
+            });
+            if (consumerMatch) {
+              resolvedConsumerId = consumerMatch.id;
+              const clientMatch = await prisma.client.findFirst({
+                where: { userId: consumerMatch.userId, companyId },
+                select: { id: true },
+              });
+              if (clientMatch) resolvedClientId = clientMatch.id;
+            } else {
+              const clientMatch = await prisma.client.findFirst({
+                where: { id: memberIdInput, companyId },
+                select: { id: true, userId: true },
+              });
+              if (clientMatch) {
+                resolvedClientId = clientMatch.id;
+                const cMatch = await prisma.consumer.findFirst({
+                  where: { userId: clientMatch.userId, companyId },
+                  select: { id: true },
+                });
+                if (cMatch) resolvedConsumerId = cMatch.id;
+              }
+            }
 
-    if (trainerConflict) {
-      return formatResponse(
-        false,
-        null,
-        "Trainer already has an overlapping booking during this scheduled time slot.",
-        409
-      );
-    }
-  }
+            if (!resolvedConsumerId && !resolvedClientId) {
+              return formatResponse(false, null, "Member/client not found for this company.", 404);
+            }
 
-  // Prevent Client double-booking conflict
-  if (clientId && ["PENDING", "CONFIRMED"].includes(activeStatus)) {
-    const clientConflict = await prisma.booking.findFirst({
-      where: {
-        clientId,
-        status: { in: ["CONFIRMED", "PENDING"] },
-        AND: [{ startTime: { lt: end } }, { endTime: { gt: start } }],
-      },
-    });
+            // Prevent Member/Client double-booking conflict
+            if (["PENDING", "CONFIRMED"].includes(activeStatus)) {
+              const memberOrConditions: any[] = [];
+              if (resolvedConsumerId) memberOrConditions.push({ consumerId: resolvedConsumerId });
+              if (resolvedClientId) memberOrConditions.push({ clientId: resolvedClientId });
 
-    if (clientConflict) {
-      return formatResponse(
-        false,
-        null,
-        "Client already has an overlapping booking during this scheduled time slot.",
-        409
-      );
-    }
-  }
+              const clientConflict = await prisma.booking.findFirst({
+                where: {
+                  companyId,
+                  OR: memberOrConditions,
+                  status: { in: ["CONFIRMED", "PENDING"] },
+                  AND: [{ startTime: { lt: end } }, { endTime: { gt: start } }],
+                },
+              });
 
-  const newBooking = await prisma.booking.create({
-    data: {
-      title,
-      description: description || null,
-      bookingType,
-      startTime: start,
-      endTime: end,
-      status: activeStatus,
-      notes: notes || null,
-      company: { connect: { id: company.id } },
-      client: { connect: { id: clientId } },
-      ...(educatorId && { educator: { connect: { id: educatorId } } }),
-      ...(locationId && { location: { connect: { id: locationId } } }),
-    },
-    include: {
-      client: {
-        select: { user: { select: { name: true, email: true } } },
-      },
-      educator: {
-        select: { user: { select: { name: true } } },
-      },
-      location: {
-        select: { name: true },
-      },
-    },
-  });
+              if (clientConflict) {
+                return formatResponse(
+                  false,
+                  null,
+                  "Client already has an overlapping booking during this scheduled time slot.",
+                  409
+                );
+              }
+            }
 
-  const formattedNewBooking = {
-    id: newBooking.id,
-    title: newBooking.title,
-    description: newBooking.description || "",
-    bookingType: newBooking.bookingType,
-    startTime: newBooking.startTime?.toISOString(),
-    endTime: newBooking.endTime?.toISOString(),
-    date: formatDate(newBooking.startTime),
-    time: `${formatTime(newBooking.startTime)} - ${formatTime(newBooking.endTime)}`,
-    status: newBooking.status,
-    clientName: newBooking.client?.user?.name || "Unknown Client",
-    clientId: newBooking.clientId,
-    educatorName: newBooking.educator?.user?.name || "N/A",
-    educatorId: newBooking.educatorId || null,
-    locationName: newBooking.location?.name || "N/A",
-    locationId: newBooking.locationId || null,
-    notes: newBooking.notes || "",
-  };
+            const newBooking = await prisma.booking.create({
+              data: {
+                title,
+                description: description || null,
+                bookingType,
+                startTime: start,
+                endTime: end,
+                status: activeStatus,
+                notes: notes || null,
+                company: { connect: { id: companyId } },
+                ...(resolvedClientId && { client: { connect: { id: resolvedClientId } } }),
+                ...(resolvedConsumerId && { consumer: { connect: { id: resolvedConsumerId } } }),
+                ...(educatorId && { educator: { connect: { id: educatorId } } }),
+                ...(locationId && { location: { connect: { id: locationId } } }),
+              },
+              include: {
+                client: {
+                  select: { user: { select: { name: true, email: true } } },
+                },
+                consumer: {
+                  select: { user: { select: { name: true, email: true } } },
+                },
+                educator: {
+                  select: { user: { select: { name: true } } },
+                },
+                location: {
+                  select: { name: true },
+                },
+              },
+            });
 
-  try {
-    await cacheDel(`tenant:${company.id}:fitness-bookings:*`);
-    await cacheDel(`admin:fitness-bookings:*`);
-  } catch (e) {}
+            const formattedNewBooking = {
+              id: newBooking.id,
+              title: newBooking.title,
+              description: newBooking.description || "",
+              bookingType: newBooking.bookingType,
+              startTime: newBooking.startTime?.toISOString(),
+              endTime: newBooking.endTime?.toISOString(),
+              date: formatDate(newBooking.startTime),
+              time: `${formatTime(newBooking.startTime)} - ${formatTime(newBooking.endTime)}`,
+              status: newBooking.status,
+              clientName: newBooking.consumer?.user?.name || newBooking.client?.user?.name || "Unknown Client",
+              clientId: newBooking.consumerId || newBooking.clientId,
+              consumerId: newBooking.consumerId,
+              educatorName: newBooking.educator?.user?.name || "N/A",
+              educatorId: newBooking.educatorId || null,
+              locationName: newBooking.location?.name || "N/A",
+              locationId: newBooking.locationId || null,
+              notes: newBooking.notes || "",
+            };
 
-  return formatResponse(true, formattedNewBooking, "Booking created successfully", 201);
-};
+            try {
+              await cacheDel(`tenant:${companyId}:fitness-bookings:*`);
+              await cacheDel(`admin:fitness-bookings:*`);
+            } catch (e) { }
 
-export const POST = withApiHandler(postBookingLogic);
+            return formatResponse(true, formattedNewBooking, "Booking created successfully", 201);
+          };
+
+          export const POST = withApiHandler(postBookingLogic, { requireAuth: true, requireTenant: true });

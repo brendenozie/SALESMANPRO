@@ -25,7 +25,7 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 export default function FitnessDashboard() {
   const { data: session, status } = useSession();
   const { slug } = useParams() as { slug: string };
-  
+
   const [activeView, setActiveView] = useState('dashboard');
   const [user, setUser] = useState<UserProfile | null>(null);
   const [fitnessData, setFitnessData] = useState<{
@@ -34,12 +34,14 @@ export default function FitnessDashboard() {
     checkIns: any[];
     trainingPlans: any[];
     bookings: any[];
+    consumer?: any;
   }>({
     items: [],
     memberships: [],
     checkIns: [],
     trainingPlans: [],
     bookings: [],
+    consumer: null,
   });
   const [loading, setLoading] = useState(true);
 
@@ -72,6 +74,7 @@ export default function FitnessDashboard() {
           checkIns: resData.checkIns || [],
           trainingPlans: resData.trainingPlans || [],
           bookings: resData.bookings || [],
+          consumer: resData.consumer || null,
         });
       }
     } catch (error) {
@@ -116,44 +119,48 @@ export default function FitnessDashboard() {
 
   const renderContent = () => {
     switch (activeView) {
-      case 'dashboard': 
+      case 'dashboard':
         return (
-          <DashboardView 
-            displayUser={displayUser} 
-            programs={fitnessData.items} 
+          <DashboardView
+            displayUser={displayUser}
+            programs={fitnessData.items}
             memberships={fitnessData.memberships}
             checkIns={fitnessData.checkIns}
             bookings={fitnessData.bookings}
+            consumer={fitnessData.consumer}
+            onRefresh={fetchUserData}
             slug={slug}
           />
         );
       case 'workouts':
         return (
-          <WorkoutsView 
-            trainingPlans={fitnessData.trainingPlans} 
-            slug={slug} 
+          <WorkoutsView
+            trainingPlans={fitnessData.trainingPlans}
+            slug={slug}
           />
         );
       case 'programs':
         return (
-          <ProgramsView 
-            programs={fitnessData.items} 
-            slug={slug} 
+          <ProgramsView
+            programs={fitnessData.items}
+            slug={slug}
           />
         );
       case 'messages':
         return <MessagesView slug={slug} bookings={fitnessData.bookings} />;
       case 'settings':
-        return <SettingsView />;
+        return <SettingsView user={user} slug={slug} memberships={fitnessData.memberships} onSaved={fetchUserData} />;
 
-      default: 
+      default:
         return (
-          <DashboardView 
-            displayUser={displayUser} 
-            programs={fitnessData.items} 
+          <DashboardView
+            displayUser={displayUser}
+            programs={fitnessData.items}
             memberships={fitnessData.memberships}
             checkIns={fitnessData.checkIns}
             bookings={fitnessData.bookings}
+            consumer={fitnessData.consumer}
+            onRefresh={fetchUserData}
             slug={slug}
           />
         );

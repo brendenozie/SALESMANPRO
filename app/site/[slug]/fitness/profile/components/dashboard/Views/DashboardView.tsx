@@ -26,6 +26,8 @@ interface DashboardViewProps {
   memberships?: any[];
   checkIns?: any[];
   bookings?: any[];
+  consumer?: { id?: string; loginCode?: string; membershipStatus?: string; membershipType?: string } | null;
+  onRefresh?: () => void;
   slug?: string;
 }
 
@@ -45,10 +47,40 @@ export default function DashboardView({
   programs = [], 
   memberships = [], 
   checkIns = [], 
-  bookings = [], 
+  bookings = [],
+  consumer = null,
+  onRefresh,
   slug = 'fitness' 
 }: DashboardViewProps) {
-  const activePlanName = memberships[0]?.plan?.name || (memberships.length > 0 ? 'Active Member' : 'Guest Tier');
+  const now = new Date();
+  const activeMemberships = memberships.filter(
+    (m) => m.status === 'ACTIVE' && (!m.endDate || new Date(m.endDate) >= now)
+  );
+  const activeMembership = activeMemberships[0];
+  const latestMembership = memberships[0];
+  const activePlanName = activeMembership?.plan?.name
+    || (latestMembership ? `${latestMembership.plan?.name || 'Membership'} (${latestMembership.status})` : 'Guest Tier');
+
+  const [checkingIn, setCheckingIn] = React.useState(false);
+  const handleSelfCheckIn = async () => {
+    setCheckingIn(true);
+    try {
+      const res = await fetch('/api/fitness/check-in', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ companyId: slug, method: 'QR_CODE' }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        alert(json.message || 'Checked in successfully!');
+        onRefresh?.();
+      } else {
+        alert(json.message || 'Check-in denied');
+      }
+    } finally {
+      setCheckingIn(false);
+    }
+  };
 
   return (
     <div className="pb-10">
@@ -77,7 +109,19 @@ export default function DashboardView({
             </div>
           </div>
 
-          <div className="hidden sm:flex items-center gap-4">
+          <div className="hidden sm:flex items-center gap-3">
+             {consumer?.loginCode && (
+               <div className="px-4 py-2 bg-gray-100 rounded-xl text-xs font-bold text-gray-700 border border-gray-200">
+                 Pass Code: <span className="text-emerald-700 font-mono">{consumer.loginCode}</span>
+               </div>
+             )}
+             <button
+               disabled={checkingIn}
+               onClick={handleSelfCheckIn}
+               className="flex items-center gap-2 px-5 py-3 bg-gray-900 text-white rounded-full text-sm font-bold hover:bg-gray-800 transition-colors"
+             >
+               {checkingIn ? 'Checking In...' : 'Self Check-In'}
+             </button>
              <Link href={`/site/${slug}/fitness/listings`}>
                <button className="flex items-center gap-2 px-6 py-3 bg-emerald-600 text-white rounded-full text-sm font-bold hover:bg-emerald-700 transition-colors shadow-lg shadow-emerald-500/30">
                  <BoltIcon className="w-5 h-5" /> Browse Courses

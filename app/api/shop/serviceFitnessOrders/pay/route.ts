@@ -1,49 +1,91 @@
-import { withIdempotency } from "@/lib/idempotency";
-import { NextResponse } from "next/server";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
+import prisma from "@/server/db/prismadb";
+import { processOrderPayment } from "@/lib/orders/processOrderPayment";
+import { createConsumerMembership } from "@/server/services/fitnessService";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { canAccessDashboard, isConsumerOnlyAccount } from "@/lib/auth/authorization";
 
-// ---------------------------
-// GLOBAL CORS HEADERS
-// ---------------------------
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, cache-control, x-api-key, X-Requested-With",
-};
+export const POST = withApiHandler(
+  async (req, { user }) => {
+    if (!user) {
+      return formatResponse(false, null, "Unauthorized", 401);
+    }
 
-function withCors(json: any, status = 200, extraHeaders: Record<string, string> = {}) {
-  return new NextResponse(JSON.stringify(json), {
-    status,
-    headers: {
-      "Content-Type": "application/json",
-      ...CORS_HEADERS,
-      ...extraHeaders,
-    },
-  });
-}
+    const body = await req.json();
+    const { orderId, paymentOption, email, phone, mpesaPhone, paymentData, planId } = body;
 
-// ---------------------------
-// OPTIONS (PRE-FLIGHT)
-// ---------------------------
-export function OPTIONS() {
-  return new NextResponse(null, {
-    status: 204,
-    headers: CORS_HEADERS,
-  });
-}
+    if (!orderId) {
+      return formatResponse(false, null, "orderId is required", 400);
+    }
 
+    const order = await prisma.customerOrder.findUnique({
+      where: { id: orderId },
+      include: { consumer: { select: { id: true, userId: true } } },
+    });
 
-export async function POST(req: Request) {
-  const body = await req.json();
-  const idempotencyKey = req.headers.get("Idempotency-Key");
+      if (!order) {
+        return formatResponse(false, null, "Order not found", 404);
+      }
 
-  if (!idempotencyKey)
-    return withCors({ error: "Idempotency-Key required" }, 400);
+      const isStaff = canAccessDashboard(user) && !isConsumerOnlyAccount(user);
+      if (isStaff && order.companyId) {
+        const tenant = await resolveAuthorizedCompany(user, order.companyId);
+        if (!tenant.authorized) {
+          return formatResponse(false, null, tenant.error || "Forbidden", tenant.status || 403);
+        }
+      } else if (order.consumer?.userId !== user.id) {
+        return formatResponse(false, null, "Forbidden: You do not own this order", 403);
+      }
 
-  const result = await withIdempotency(idempotencyKey, async () => {
-    // Process Stripe, PayPal, M-Pesa etc.
-    return { success: true, orderId: body.orderId };
-  });
+      const paymentResult = await processOrderPayment({
+        order,
+        companyId: order.companyId,
+        paymentOption: paymentOption || "mpesa",
+        email: email || user.email || "",
+        phone: phone || user.phone || "",
+        mpesaPhone,
+        paymentData,
+      });
 
-  return withCors(result);
-}
+    // Re-fetch authoritative order status after payment processing
+    const refreshedOrder = await prisma.customerOrder.findUnique({
+      where: { id: order.id },
+      select: { id: true, paymentStatus: true, status: true, companyId: true, consumerId: true },
+    });
+
+    const isVerifiedPaid =
+      refreshedOrder?.paymentStatus === "COMPLETED" || refreshedOrder?.status === "PAID";
+
+    let activatedMembership = null;
+    if (isVerifiedPaid && planId && refreshedOrder?.companyId && refreshedOrder?.consumerId) {
+      const existingForOrder = await prisma.fitnessMembership.findFirst({
+        where: { orderId: refreshedOrder.id },
+      });
+      if (!existingForOrder) {
+        activatedMembership = await createConsumerMembership(refreshedOrder.companyId, {
+          consumerId: refreshedOrder.consumerId,
+          planId,
+          orderId: refreshedOrder.id,
+          notes: `Activated via verified order ${refreshedOrder.id}`,
+        });
+      } else {
+        activatedMembership = existingForOrder;
+      }
+    }
+
+    return formatResponse(
+      true,
+      {
+        orderId: order.id,
+        paymentStatus: refreshedOrder?.paymentStatus || "PENDING",
+        verified: isVerifiedPaid,
+        payment: paymentResult,
+        membership: activatedMembership,
+      },
+      isVerifiedPaid ? "Payment verified and fulfilled" : "Payment initiated; awaiting verification",
+      200
+    );
+  },
+  { requireAuth: true, requireIdempotency: true }
+);

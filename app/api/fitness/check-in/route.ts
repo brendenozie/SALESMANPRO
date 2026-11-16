@@ -2,89 +2,153 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { resolveCompany, performGymCheckIn } from "@/server/services/fitnessService";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { canAccessDashboard, isConsumerOnlyAccount } from "@/lib/auth/authorization";
 import { CheckInMethod } from "@prisma/client";
 
-export const GET = withApiHandler(async (request) => {
-  const { searchParams } = new URL(request.url);
-  const companyIdentifier = searchParams.get("companyId") || searchParams.get("adminSlug") || searchParams.get("slug");
+  export const GET = withApiHandler(
+    async (request, { user }) => {
+      if (!user) {
+        return formatResponse(false, null, "Unauthorized", 401);
+      }
 
-  if (!companyIdentifier) {
-    return formatResponse(false, null, "Company identifier is required", 400);
-  }
+      const { searchParams } = new URL(request.url);
+      const companyIdentifier = searchParams.get("companyId") || searchParams.get("adminSlug") || searchParams.get("slug");
 
-  const company = await resolveCompany(companyIdentifier);
-  if (!company) {
-    return formatResponse(false, null, "Company not found", 404);
-  }
+      if (!companyIdentifier) {
+        return formatResponse(false, null, "Company identifier is required", 400);
+      }
 
-  const locationId = searchParams.get("locationId") || undefined;
-  const consumerId = searchParams.get("consumerId") || undefined;
+      const company = await resolveCompany(companyIdentifier);
+      if (!company) {
+        return formatResponse(false, null, "Company not found", 404);
+      }
 
-  const where: any = { companyId: company.id };
-  if (locationId) where.locationId = locationId;
-  if (consumerId) where.consumerId = consumerId;
+      const isStaff = canAccessDashboard(user) && !isConsumerOnlyAccount(user);
+      let authorizedCompanyId: string | undefined;
 
-  const checkIns = await prisma.gymCheckIn.findMany({
-    where,
-    include: {
-      consumer: {
-        select: {
-          id: true,
-          membershipType: true,
-          membershipStatus: true,
-          user: { select: { id: true, name: true, email: true, phone: true } },
-        },
-      },
-      location: { select: { id: true, name: true } },
-      membership: { include: { plan: { select: { name: true } } } },
-    },
-    orderBy: { checkInTime: "desc" },
-    take: 50,
-  });
+              if(isStaff) {
+                const tenant = await resolveAuthorizedCompany(user, company.id);
+                if (!tenant.authorized) {
+                  return formatResponse(false, null, tenant.error || "Forbidden: Tenant access denied", tenant.status || 403);
+                }
+                authorizedCompanyId = tenant.companyId;
+              } else {
+                authorizedCompanyId = company.id;
+              }
 
-  return formatResponse(true, checkIns, "Check-in logs fetched successfully", 200);
-});
+    const locationId = searchParams.get("locationId") || undefined;
+              let consumerId = searchParams.get("consumerId") || undefined;
 
-export const POST = withApiHandler(async (request) => {
-  const { searchParams } = new URL(request.url);
-  const body = await request.json();
-  const companyIdentifier = body.companyId || searchParams.get("companyId") || searchParams.get("adminSlug");
+              if(!isStaff) {
+                const ownConsumer = await prisma.consumer.findFirst({
+                  where: { companyId: authorizedCompanyId, userId: user.id },
+                  select: { id: true },
+                });
+                if (!ownConsumer) {
+                  return formatResponse(true, [], "No check-in logs found", 200);
+                }
+                consumerId = ownConsumer.id;
+              }
 
-  if (!companyIdentifier) {
-    return formatResponse(false, null, "Company identifier is required", 400);
-  }
+    const where: any = { companyId: authorizedCompanyId };
+              if(locationId) where.locationId = locationId;
+              if(consumerId) where.consumerId = consumerId;
 
-  const company = await resolveCompany(companyIdentifier);
-  if (!company) {
-    return formatResponse(false, null, "Company not found", 404);
-  }
+              const checkIns = await prisma.gymCheckIn.findMany({
+                where,
+                include: {
+                  consumer: {
+                    select: {
+                      id: true,
+                      loginCode: true,
+                      membershipType: true,
+                      membershipStatus: true,
+                      user: { select: { id: true, name: true, email: true, phone: true } },
+                    },
+                  },
+                  location: { select: { id: true, name: true } },
+                  membership: { include: { plan: { select: { name: true } } } },
+                },
+      orderBy: { checkInTime: "desc" },
+      take: 50,
+    });
 
-  // consumerId can be direct consumerId, or userId, or loginCode!
-  let consumerId = body.consumerId;
-  if (!consumerId && body.loginCode) {
-    const consumer = await prisma.consumer.findFirst({
-      where: { companyId: company.id, loginCode: body.loginCode },
+return formatResponse(true, checkIns, "Check-in logs fetched successfully", 200);
+  },
+{ requireAuth: true }
+);
+
+  export const POST = withApiHandler(
+    async (request, { user }) => {
+      if (!user) {
+        return formatResponse(false, null, "Unauthorized", 401);
+      }
+
+      const { searchParams } = new URL(request.url);
+      const body = await request.json();
+      const companyIdentifier = body.companyId || searchParams.get("companyId") || searchParams.get("adminSlug");
+
+      if (!companyIdentifier) {
+        return formatResponse(false, null, "Company identifier is required", 400);
+      }
+
+      const company = await resolveCompany(companyIdentifier);
+      if (!company) {
+        return formatResponse(false, null, "Company not found", 404);
+      }
+
+      const isStaff = canAccessDashboard(user) && !isConsumerOnlyAccount(user);
+      if (isStaff) {
+        const tenant = await resolveAuthorizedCompany(user, company.id);
+        if (!tenant.authorized) {
+          return formatResponse(false, null, tenant.error || "Forbidden: Tenant access denied", tenant.status || 403);
+        }
+      }
+
+      let consumerId: string | undefined;
+
+  if (isStaff) {
+    if (body.consumerId) {
+      const c = await prisma.consumer.findFirst({
+        where: { id: body.consumerId, companyId: company.id },
+        select: { id: true },
+      });
+      if (c) consumerId = c.id;
+    } else if (body.loginCode) {
+      const c = await prisma.consumer.findFirst({
+        where: { companyId: company.id, loginCode: body.loginCode },
+        select: { id: true },
+      });
+      if (c) consumerId = c.id;
+    } else if (body.userId) {
+      const c = await prisma.consumer.findFirst({
+        where: { companyId: company.id, userId: body.userId },
+        select: { id: true },
+      });
+      if (c) consumerId = c.id;
+    }
+  } else {
+    // Members can only check themselves in
+    const ownConsumer = await prisma.consumer.findFirst({
+      where: { companyId: company.id, userId: user.id },
       select: { id: true },
     });
-    if (consumer) consumerId = consumer.id;
-  } else if (!consumerId && body.userId) {
-    const consumer = await prisma.consumer.findFirst({
-      where: { companyId: company.id, userId: body.userId },
-      select: { id: true },
-    });
-    if (consumer) consumerId = consumer.id;
+    if (ownConsumer) consumerId = ownConsumer.id;
   }
 
   if (!consumerId) {
-    return formatResponse(false, null, "Valid consumerId, userId, or loginCode is required", 400);
+    return formatResponse(false, null, "Valid member record not found for this gym", 404);
   }
 
   const result = await performGymCheckIn(company.id, {
     consumerId,
     locationId: body.locationId,
-    method: body.method as CheckInMethod,
+    method: (body.method as CheckInMethod) || (isStaff ? CheckInMethod.MANUAL_STAFF : CheckInMethod.QR_CODE),
     notes: body.notes,
   });
 
   return formatResponse(result.success, result, result.message, result.success ? 200 : 403);
-});
+},
+  { requireAuth: true }
+);

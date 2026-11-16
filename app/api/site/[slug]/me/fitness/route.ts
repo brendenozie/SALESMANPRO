@@ -60,7 +60,7 @@ export async function GET(
         userId,
         ...(companyId ? { companyId } : {}),
       },
-      select: { id: true, membershipType: true, membershipStatus: true },
+      select: { id: true, loginCode: true, membershipType: true, membershipStatus: true },
     });
 
     const [enrollments, memberships, checkIns, trainingPlans, bookings] = await Promise.all([

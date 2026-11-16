@@ -24,6 +24,7 @@ import NewsletterSection from "./components/NewsletterSection"; // Renamed for c
 import VirtualTours from "./components/VirtualToursSection";
 import ListingsGrid from "./components/ListingsGridSection";
 import CategorySection from "./components/CategorySection";
+import MembershipPlansSection from "./components/MembershipPlansSection";
 
 // --- Sample Data Definitions (Aligned with enhanced component props) ---
 
@@ -545,6 +546,8 @@ export default function FitnessSite({ pageData, companyId }: { pageData: StoreFo
     'fitness-newsletter': <NewsletterSection />,
     'faqs': <FaqsSection faqs={storeFormData?.faqs || (pageData as any)?.faqs} />,
     'fitness-faqs': <FaqsSection faqs={storeFormData?.faqs || (pageData as any)?.faqs} />,
+    'membership-plans': <MembershipPlansSection />,
+    'fitness-memberships': <MembershipPlansSection />,
   };
 
   const staticFallback = (
@@ -571,6 +574,9 @@ export default function FitnessSite({ pageData, companyId }: { pageData: StoreFo
       </div>
       <div id="section-listings-grid" data-editor-section="fitness-listings" data-editor-component="ListingsGrid">
         <ListingsGrid programs={featured}/>
+      </div>
+      <div id="section-membership-plans" data-editor-section="fitness-memberships" data-editor-component="MembershipPlansSection">
+        <MembershipPlansSection />
       </div>
       <div id="section-classes-grid" data-editor-section="classes-grid" data-editor-component="ClassesGrid">
         <ClassesGrid courses={siteData?.courses}/>

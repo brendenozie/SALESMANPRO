@@ -1,0 +1,219 @@
+"use client";
+
+import React, { useState } from "react";
+import toast from "react-hot-toast";
+import { BoltIcon, PlusIcon } from "@heroicons/react/24/outline";
+
+interface Props {
+  companyId: string;
+  initialExercises: any[];
+  initialPlans: any[];
+  members: Array<{ id: string; user?: { name?: string | null; email?: string | null } | null }>;
+  trainers: Array<{ id: string; user?: { name?: string | null } | null }>;
+}
+
+export default function WorkoutsClient({ companyId, initialExercises, initialPlans, members, trainers }: Props) {
+  const [tab, setTab] = useState<"plans" | "exercises">("plans");
+  const [exercises, setExercises] = useState(initialExercises);
+  const [plans, setPlans] = useState(initialPlans);
+  const [showExerciseModal, setShowExerciseModal] = useState(false);
+  const [showPlanModal, setShowPlanModal] = useState(false);
+
+  const [exForm, setExForm] = useState({
+    name: "",
+    category: "Strength",
+    muscleGroup: "Full Body",
+    equipmentNeeded: "Barbell",
+    difficulty: "INTERMEDIATE",
+    defaultSets: "3",
+    defaultReps: "10",
+    instructions: "",
+  });
+
+  const [planForm, setPlanForm] = useState({
+    title: "",
+    description: "",
+    consumerId: members[0]?.id || "",
+    trainerId: trainers[0]?.id || "",
+    weeksCount: "4",
+    difficulty: "INTERMEDIATE",
+  });
+
+  const refresh = async () => {
+    const res = await fetch(`/api/admin/fitness-workouts?companyId=${companyId}`);
+    if (res.ok) {
+      const json = await res.json();
+      if (json.success) {
+        setExercises(json.data.exercises || []);
+        setPlans(json.data.plans || []);
+      }
+    }
+  };
+
+  const handleCreateExercise = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch(`/api/admin/fitness-workouts?companyId=${companyId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "exercise", ...exForm }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      toast.error(json.message || "Failed to create exercise");
+      return;
+    }
+    toast.success("Exercise added to library");
+    setShowExerciseModal(false);
+    setExForm({ name: "", category: "Strength", muscleGroup: "Full Body", equipmentNeeded: "Barbell", difficulty: "INTERMEDIATE", defaultSets: "3", defaultReps: "10", instructions: "" });
+    await refresh();
+  };
+
+  const handleCreatePlan = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch(`/api/admin/fitness-workouts?companyId=${companyId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind: "plan", ...planForm }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      toast.error(json.message || "Failed to create training plan");
+      return;
+    }
+    toast.success("Training plan created & assigned");
+    setShowPlanModal(false);
+    setPlanForm({ title: "", description: "", consumerId: members[0]?.id || "", trainerId: trainers[0]?.id || "", weeksCount: "4", difficulty: "INTERMEDIATE" });
+    await refresh();
+  };
+
+  return (
+    <div className="min-h-screen bg-zinc-950 text-zinc-100 p-6 md:p-8 space-y-6">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl md:text-3xl font-bold text-white flex items-center gap-2">
+            <BoltIcon className="w-7 h-7 text-emerald-400" />
+            Workouts & Exercise Library
+          </h1>
+          <p className="text-sm text-zinc-400 mt-1">
+            Build reusable exercises and assign structured workout programmes to gym members.
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <button
+            onClick={() => setShowExerciseModal(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-sm font-semibold border border-zinc-700"
+          >
+            <PlusIcon className="w-4 h-4" /> Add Exercise
+          </button>
+          <button
+            onClick={() => setShowPlanModal(true)}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
+          >
+            <PlusIcon className="w-4 h-4" /> Create Training Plan
+          </button>
+        </div>
+      </div>
+
+      <div className="flex gap-2 border-b border-zinc-800 pb-3">
+        <button
+          onClick={() => setTab("plans")}
+          className={`px-4 py-2 rounded-lg text-sm font-semibold ${tab === "plans" ? "bg-emerald-600 text-white" : "text-zinc-400"}`}
+        >
+          Training Plans ({plans.length})
+        </button>
+        <button
+          onClick={() => setTab("exercises")}
+          className={`px-4 py-2 rounded-lg text-sm font-semibold ${tab === "exercises" ? "bg-emerald-600 text-white" : "text-zinc-400"}`}
+        >
+          Exercise Library ({exercises.length})
+        </button>
+      </div>
+
+      {tab === "plans" ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {plans.length === 0 ? (
+            <div className="col-span-full text-center py-12 text-zinc-500">No training plans created yet.</div>
+          ) : (
+            plans.map((p) => (
+              <div key={p.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-2">
+                <div className="flex justify-between items-start">
+                  <h3 className="font-bold text-white">{p.title}</h3>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400">{p.status}</span>
+                </div>
+                <p className="text-xs text-zinc-400">{p.description || "No description"}</p>
+                <div className="pt-2 border-t border-zinc-800 text-xs text-zinc-300 space-y-1">
+                  <div>Member: {p.consumer?.user?.name || "Unassigned"}</div>
+                  <div>Trainer: {p.trainer?.user?.name || "Unassigned"}</div>
+                  <div>{p.weeksCount} weeks • {p.difficulty}</div>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {exercises.length === 0 ? (
+            <div className="col-span-full text-center py-12 text-zinc-500">No exercises in library yet.</div>
+          ) : (
+            exercises.map((ex) => (
+              <div key={ex.id} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-2">
+                <h3 className="font-bold text-white">{ex.name}</h3>
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">{ex.category}</span>
+                  <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">{ex.muscleGroup}</span>
+                  {ex.equipmentNeeded && <span className="px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">{ex.equipmentNeeded}</span>}
+                </div>
+                <p className="text-xs text-zinc-400">{ex.defaultSets} sets x {ex.defaultReps} reps</p>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {showExerciseModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <form onSubmit={handleCreateExercise} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-3">
+            <h2 className="font-bold text-lg text-white">Add Exercise</h2>
+            <input required placeholder="Exercise Name" value={exForm.name} onChange={(e) => setExForm({ ...exForm, name: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
+            <div className="grid grid-cols-2 gap-3">
+              <input required placeholder="Category (e.g. Strength)" value={exForm.category} onChange={(e) => setExForm({ ...exForm, category: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
+              <input required placeholder="Muscle Group (e.g. Chest)" value={exForm.muscleGroup} onChange={(e) => setExForm({ ...exForm, muscleGroup: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
+            </div>
+            <input placeholder="Equipment Needed" value={exForm.equipmentNeeded} onChange={(e) => setExForm({ ...exForm, equipmentNeeded: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
+            <textarea placeholder="Instructions" value={exForm.instructions} onChange={(e) => setExForm({ ...exForm, instructions: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" rows={2} />
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowExerciseModal(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">Save Exercise</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showPlanModal && (
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
+          <form onSubmit={handleCreatePlan} className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-3">
+            <h2 className="font-bold text-lg text-white">Create Training Plan</h2>
+            <input required placeholder="Plan Title" value={planForm.title} onChange={(e) => setPlanForm({ ...planForm, title: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" />
+            <textarea placeholder="Description" value={planForm.description} onChange={(e) => setPlanForm({ ...planForm, description: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm" rows={2} />
+            <select value={planForm.consumerId} onChange={(e) => setPlanForm({ ...planForm, consumerId: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm">
+              <option value="">Unassigned (Template)</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>{m.user?.name || m.user?.email || m.id}</option>
+              ))}
+            </select>
+            <select value={planForm.trainerId} onChange={(e) => setPlanForm({ ...planForm, trainerId: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 text-sm">
+              <option value="">No Trainer Assigned</option>
+              {trainers.map((t) => (
+                <option key={t.id} value={t.id}>{t.user?.name || t.id}</option>
+              ))}
+            </select>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowPlanModal(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-sm">Cancel</button>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">Create Plan</button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

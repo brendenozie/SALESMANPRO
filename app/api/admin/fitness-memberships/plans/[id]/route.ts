@@ -2,24 +2,44 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 
-export const GET = withApiHandler(async (request, context) => {
-  const { id } = context.params;
+  export const GET = withApiHandler(
+    async (_request, context) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+      }
 
-  const plan = await prisma.membershipPlan.findUnique({
-    where: { id },
-  });
+      const { id } = context.params;
+      const plan = await prisma.membershipPlan.findFirst({
+        where: { id, companyId },
+      });
 
-  if (!plan) {
-    return formatResponse(false, null, "Membership plan not found", 404);
-  }
+      if (!plan) {
+        return formatResponse(false, null, "Membership plan not found", 404);
+      }
 
   return formatResponse(true, plan, "Membership plan retrieved", 200);
-});
+},
+  { requireAuth: true, requireTenant: true }
+);
 
-export const PUT = withApiHandler(async (request, context) => {
-  const { id } = context.params;
+  export const PUT = withApiHandler(
+    async (request, context) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+      }
+
+      const { id } = context.params;
+      const existing = await prisma.membershipPlan.findFirst({
+        where: { id, companyId },
+        select: { id: true },
+      });
+      if (!existing) {
+        return formatResponse(false, null, "Membership plan not found", 404);
+      }
+
   const body = await request.json();
-
   const updated = await prisma.membershipPlan.update({
     where: { id },
     data: {
@@ -37,17 +57,33 @@ export const PUT = withApiHandler(async (request, context) => {
     },
   });
 
-  return formatResponse(true, updated, "Membership plan updated", 200);
-});
+    return formatResponse(true, updated, "Membership plan updated", 200);
+  },
+    { requireAuth: true, requireTenant: true }
+  );
 
-export const DELETE = withApiHandler(async (request, context) => {
+  export const DELETE = withApiHandler(
+    async (_request, context) => {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
+      }
+
   const { id } = context.params;
+  const existing = await prisma.membershipPlan.findFirst({
+    where: { id, companyId },
+    select: { id: true },
+  });
+  if (!existing) {
+    return formatResponse(false, null, "Membership plan not found", 404);
+  }
 
-  // Soft delete by setting isActive to false or delete
   const updated = await prisma.membershipPlan.update({
     where: { id },
     data: { isActive: false },
   });
 
   return formatResponse(true, updated, "Membership plan deactivated", 200);
-});
+},
+  { requireAuth: true, requireTenant: true }
+);

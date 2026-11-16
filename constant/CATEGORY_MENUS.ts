@@ -5926,35 +5926,35 @@ export const getCategoryMenus = (
         icon: CalendarDaysIcon,
         minTier: "Ghuba Growth",
       },
-    {
-      label: "Quotations",
-      href: `/admin/${adminSlug}/quotations`,
+      {
+        label: "Quotations",
+        href: `/admin/${adminSlug}/quotations`,
         icon: DocumentTextIcon,
-          minTier: "Ghuba Starter",
+        minTier: "Ghuba Starter",
       },
-  {
-    label: "Service Job Cards",
-    href: `/admin/${adminSlug}/job-cards`,
-      icon: ClipboardDocumentListIcon,
+      {
+        label: "Service Job Cards",
+        href: `/admin/${adminSlug}/job-cards`,
+        icon: ClipboardDocumentListIcon,
         minTier: "Ghuba Growth",
       },
-{
-  label: "Offers & Contracts",
-    href: `/admin/${adminSlug}/offers`,
-      icon: DocumentTextIcon,
+      {
+        label: "Offers & Contracts",
+        href: `/admin/${adminSlug}/offers`,
+        icon: DocumentTextIcon,
         // minTier removed: payments dashboard always accessible
       }, // Manage offers, sales agreements, and contracts
       },
-{
-  label: "Payments",
-    href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-      icon: BanknotesIcon,
+    {
+      label: "Payments",
+      href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
       },
-// { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
-// { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
-{
-  label: "Notifications",
+  // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
+  // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
+  {
+    label: "Notifications",
     href: `/admin/${adminSlug}/notifications`,
       icon: BellIcon,
         minTier: "Ghuba Basic",
@@ -7072,17 +7072,43 @@ export const getCategoryMenus = (
               },
             ],
           },
-          // {
-          //   label: "Clients & Members",
-          //   href: `/admin/${adminSlug}/fitness-clients`,
-          //   icon: UsersIcon,
-          // }, // Manage client accounts, memberships, progress
+          {
+            label: "Clients & Members",
+            href: `/admin/${adminSlug}/fitness-clients`,
+            icon: UsersIcon,
+          },
+          {
+            label: "Memberships & Plans",
+            href: `/admin/${adminSlug}/fitness-memberships`,
+            icon: BanknotesIcon,
+          },
+          {
+            label: "Gym Check-In",
+            href: `/admin/${adminSlug}/fitness-check-in`,
+            icon: CalendarDaysIcon,
+          },
+          {
+            label: "Workouts & Exercises",
+            href: `/admin/${adminSlug}/fitness-workouts`,
+            icon: ClipboardDocumentListIcon,
+          },
+          {
+            label: "Operations Monitor",
+            href: `/admin/${adminSlug}/fitness-dashboard`,
+            icon: ChartBarIcon,
+          },
           {
             label: "Locations & Facilities",
             href: `/admin/${adminSlug}/fitness-locations`,
             icon: MapPinIcon,
             minTier: "Ghuba Growth",
           }, // Manage physical gym locations, equipment, rooms
+          {
+            label: "Equipment & Maintenance",
+            href: `/admin/${adminSlug}/fitness-equipment`,
+            icon: WrenchScrewdriverIcon,
+            minTier: "Ghuba Growth",
+          },
           {
             label: "Notifications & Comms",
             href: `/admin/${adminSlug}/fitness-notifications`,
