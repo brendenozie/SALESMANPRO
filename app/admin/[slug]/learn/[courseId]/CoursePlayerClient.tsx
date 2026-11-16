@@ -119,6 +119,53 @@ export default function CoursePlayerClient({
   const [quizAnswers, setQuizAnswers] = useState<Record<string, Record<string, string>>>({});
   const [quizResults, setQuizResults] = useState<Record<string, { scorePercent: number; passed: boolean; message: string }>>({});
   const [submittingQuizId, setSubmittingQuizId] = useState<string | null>(null);
+  const [reviews, setReviews] = useState<Array<{ id: string; rating: number; comment: string; reviewerName: string; createdAt: string }>>([]);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewSubmitting, setReviewSubmitting] = useState(false);
+
+  useEffect(() => {
+    fetch(`/api/lms/reviews?companyId=${encodeURIComponent(companyId)}&courseId=${encodeURIComponent(data.course.id)}`)
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && Array.isArray(j.data)) setReviews(j.data);
+      })
+      .catch(() => {});
+  }, [companyId, data.course.id]);
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReviewSubmitting(true);
+    try {
+      const res = await fetch("/api/lms/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          courseId: data.course.id,
+          rating: reviewRating,
+          comment: reviewComment.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (json.success) {
+        setReviews((prev) => [
+          {
+            id: json.data?.id || String(Date.now()),
+            rating: reviewRating,
+            comment: reviewComment.trim(),
+            reviewerName: recipientName,
+            createdAt: new Date().toISOString(),
+          },
+          ...prev,
+        ]);
+        setReviewComment("");
+        setStatusMsg("Thank you! Your course review has been submitted.");
+      }
+    } finally {
+      setReviewSubmitting(false);
+    }
+  };
 
   const handleQuizSubmit = async (assignmentId: string) => {
     setSubmittingQuizId(assignmentId);
@@ -624,6 +671,51 @@ export default function CoursePlayerClient({
               )}
             </div>
           </div>
+        </div>
+
+        {/* Course Reviews */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-3">
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white">
+            Course Reviews ({reviews.length})
+          </h3>
+          <form onSubmit={handleSubmitReview} className="flex flex-wrap items-center gap-2">
+            <select
+              value={reviewRating}
+              onChange={(e) => setReviewRating(Number(e.target.value))}
+              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold"
+            >
+              {[5, 4, 3, 2, 1].map((n) => (
+                <option key={n} value={n}>{n} Stars</option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={reviewComment}
+              onChange={(e) => setReviewComment(e.target.value)}
+              placeholder="Share your feedback on this course..."
+              className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
+            />
+            <button
+              type="submit"
+              disabled={reviewSubmitting}
+              className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold disabled:opacity-50"
+            >
+              {reviewSubmitting ? "Submitting..." : "Submit Review"}
+            </button>
+          </form>
+          {reviews.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-2">
+              {reviews.slice(0, 4).map((r) => (
+                <div key={r.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1">
+                  <div className="flex justify-between font-bold text-slate-700 dark:text-slate-200">
+                    <span>{r.reviewerName}</span>
+                    <span className="text-amber-500">{r.rating}/5 ★</span>
+                  </div>
+                  {r.comment && <p className="text-slate-600 dark:text-slate-300">{r.comment}</p>}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </main>
     </div>
