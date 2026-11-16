@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { useSession } from "next-auth/react";
 import {
   ChatBubbleLeftRightIcon,
@@ -278,13 +279,27 @@ export default function SuperAdminSupportPage() {
           </p>
         </div>
 
-        <button
-          onClick={() => fetchTickets(page)}
-          className="px-4 py-2 bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-2 hover:bg-orange-600 transition-colors w-fit"
-        >
-          <ArrowPathIcon className="w-3.5 h-3.5" />
-          Refresh Queue
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href="/super-admin/support/analytics"
+            className="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl hover:border-orange-500 transition-colors"
+          >
+            Analytics & SLA
+          </Link>
+          <Link
+            href="/super-admin/support/kb"
+            className="px-4 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl hover:border-orange-500 transition-colors"
+          >
+            Knowledge Base CMS
+          </Link>
+          <button
+            onClick={() => fetchTickets(page)}
+            className="px-4 py-2 bg-slate-900 dark:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-2 hover:bg-orange-600 transition-colors w-fit"
+          >
+            <ArrowPathIcon className="w-3.5 h-3.5" />
+            Refresh Queue
+          </button>
+        </div>
       </div>
 
       {actionError && (

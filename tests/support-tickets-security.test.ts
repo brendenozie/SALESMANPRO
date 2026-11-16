@@ -209,6 +209,31 @@ async function main() {
     assert.ok(ghubaSupport.includes("/api/support/tickets"), "Ghuba CommunicationSupport must post to /api/support/tickets");
   });
 
+  await check("Phase 4 SLA automation, analytics, and KB CMS routes enforce auth", () => {
+    const root = path.resolve(__dirname, "..");
+    const autoRoute = fs.readFileSync(
+      path.join(root, "app/api/support/automation/run/route.ts"),
+      "utf8"
+    );
+    const analyticsRoute = fs.readFileSync(
+      path.join(root, "app/api/support/analytics/route.ts"),
+      "utf8"
+    );
+    const articlesRoute = fs.readFileSync(
+      path.join(root, "app/api/support/articles/route.ts"),
+      "utf8"
+    );
+    const articleSlugRoute = fs.readFileSync(
+      path.join(root, "app/api/support/articles/[slug]/route.ts"),
+      "utf8"
+    );
+
+    assert.ok(autoRoute.includes("CRON_SECRET") && autoRoute.includes("actor.isSuperAdmin"));
+    assert.ok(analyticsRoute.includes("status: 401") && analyticsRoute.includes("status: 403"));
+    assert.ok(articlesRoute.includes("export async function POST") && articlesRoute.includes("actor.isSuperAdmin"));
+    assert.ok(articleSlugRoute.includes("export async function PATCH") && articleSlugRoute.includes("export async function DELETE"));
+  });
+
   await check("updateTicket validates status and priority enums", async () => {
     await assert.rejects(
       () => updateTicket("65f000000000000000000001", { status: "INVALID" as any }),

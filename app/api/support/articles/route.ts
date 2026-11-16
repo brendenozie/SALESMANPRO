@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/server/db/prismadb";
 import { searchArticles } from "@/lib/support/supportService";
+import { getAuthSession } from "@/lib/auth";
+import { resolveSupportActor } from "@/lib/support/supportAuth";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +19,54 @@ export async function GET(req: NextRequest) {
     console.error("GET /api/support/articles error:", err);
     return NextResponse.json(
       { success: false, error: err.message || "Failed to search articles" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const session = await getAuthSession();
+    const actor = resolveSupportActor(session);
+    if (!actor) {
+      return NextResponse.json({ success: false, error: "Authentication required" }, { status: 401 });
+    }
+    if (!actor.isSuperAdmin) {
+      return NextResponse.json({ success: false, error: "Forbidden: SUPER_ADMIN required" }, { status: 403 });
+    }
+
+    const body = await req.json();
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
+    const content = typeof body.content === "string" ? body.content.trim() : "";
+    const categoryId = typeof body.categoryId === "string" ? body.categoryId.trim() : "";
+
+    if (!title || !slug || !content || !categoryId) {
+      return NextResponse.json(
+        { success: false, error: "title, slug, content, and categoryId are required" },
+        { status: 400 }
+      );
+    }
+
+    const article = await prisma.helpArticle.create({
+      data: {
+        title,
+        slug,
+        summary: typeof body.summary === "string" ? body.summary.trim() : undefined,
+        content,
+        categoryId,
+        tags: Array.isArray(body.tags) ? body.tags.map((t: any) => String(t).trim().toLowerCase()).filter(Boolean) : [],
+        isPublished: body.isPublished !== false,
+        authorName: actor.name || "Support Team",
+      },
+      include: { category: true },
+    });
+
+    return NextResponse.json({ success: true, article }, { status: 201 });
+  } catch (err: any) {
+    console.error("POST /api/support/articles error:", err);
+    return NextResponse.json(
+      { success: false, error: err.message || "Failed to create article" },
       { status: 500 }
     );
   }
