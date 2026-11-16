@@ -5944,7 +5944,6 @@ export const getCategoryMenus = (
         icon: DocumentTextIcon,
         // minTier removed: payments dashboard always accessible
       }, // Manage offers, sales agreements, and contracts
-      },
     {
       label: "Payments",
       href: `/admin/${adminSlug}/companyPaymentsDashboard`,
