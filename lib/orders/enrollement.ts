@@ -19,11 +19,11 @@ interface CheckoutEnrollmentPayload {
   companyId: string;
 
   paymentOption:
-    | "mpesa"
-    | "paystack"
-    | "stripe"
-    | "paypal"
-    | "cod";
+  | "mpesa"
+  | "paystack"
+  | "stripe"
+  | "paypal"
+  | "cod";
 
   email: string;
   phone: string;
