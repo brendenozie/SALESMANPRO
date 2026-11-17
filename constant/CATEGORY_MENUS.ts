@@ -1538,6 +1538,16 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
+            minTier: "Ghuba Basic",
+          },
+          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -1941,6 +1951,16 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
+            minTier: "Ghuba Basic",
+          },
+          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -2187,6 +2207,16 @@ export const getCategoryMenus = (
           {
             label: "Kitchen Display (KDS)",
             href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
             minTier: "Ghuba Basic",
           },
           {
@@ -2487,6 +2517,16 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
+            minTier: "Ghuba Basic",
+          },
+          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -2781,6 +2821,16 @@ export const getCategoryMenus = (
           {
             label: "Kitchen Display (KDS)",
             href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
             minTier: "Ghuba Basic",
           },
           {
@@ -4553,6 +4603,16 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
+            minTier: "Ghuba Basic",
+          },
+          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -4570,9 +4630,19 @@ export const getCategoryMenus = (
         ],
       },
       {
-        label: "Products",
+        label: "Menu & Products",
         icon: ClipboardDocumentListIcon,
         subItems: [
+          {
+            label: "Restaurant Menu",
+            href: `/admin/${adminSlug}/menu`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Recipes & Ingredients",
+            href: `/admin/${adminSlug}/recipes`,
+            minTier: "Ghuba Basic",
+          },
           {
             label: "Browse Catalog",
             href: `/admin/${adminSlug}/inventory`,
@@ -4837,6 +4907,16 @@ export const getCategoryMenus = (
           {
             label: "Kitchen Display (KDS)",
             href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
             minTier: "Ghuba Basic",
           },
           {
@@ -6991,6 +7071,16 @@ export const getCategoryMenus = (
           {
             label: "Kitchen Display (KDS)",
             href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
             minTier: "Ghuba Basic",
           },
           {
@@ -9485,6 +9575,16 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
+            minTier: "Ghuba Basic",
+          },
+          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -9667,6 +9767,16 @@ export const getCategoryMenus = (
             minTier: "Ghuba Basic",
           },
           {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
+            minTier: "Ghuba Basic",
+          },
+          {
             label: "Loyalty Programme",
             href: `/admin/${adminSlug}/loyalty`,
             minTier: "Ghuba Basic",
@@ -9782,6 +9892,16 @@ export const getCategoryMenus = (
           {
             label: "Kitchen Display (KDS)",
             href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
             minTier: "Ghuba Basic",
           },
           {

@@ -7,88 +7,6 @@ import { ListingMarketStatus, ListingSystemStatus, ListingTransactionType, Marke
 import ProductListWrapper from "./components/ProductListWrapper/ProductListWrapper";
 import { findCompanyCached } from "@/lib/company-fetcher";
 
-// --- Mock sample products (used when DB has no listings) ---
-const mockProducts: MarketListingForm[] = [
-  {
-    id: "1",
-    name: "Nike Air Force 1 LV5",
-    images: [{ _key: "img1", url: "https://via.placeholder.com/600/FF5733" }],
-    finalPrice: 99.95,
-    sellingPrice: 119.95,
-    category: "Men's Shoes",
-    color: ["white", "red"],
-    isNewArrival: true,
-    isOnOffer: true,
-    isFeatured: false,
-    isDiscounted: true,
-    status: "ACTIVE",
-    productCategoryId: "cat_1",
-    subCategory: undefined,
-    tags: [],
-    size: [],
-    weight: [],
-    material: [],
-    quantity: 0,
-    buyingPrice: 0,
-    pricingTiers: [],
-    isAvailable: true,
-    isFlashDeal: false,
-    bedrooms: [],
-    studios: [],
-    features: [],
-    bookingSlots: [],
-    requiredClientInfo: [],
-    amenities: [],
-    delivery: false,
-    paymentOption: "",
-    duration: undefined,
-    location: null,
-    option: [],
-    listingMarketStatus: ListingMarketStatus.AVAILABLE,
-    listingSystemStatus: ListingSystemStatus.DRAFT,
-    listingTransactionType: ListingTransactionType.SALE
-  },
-  {
-    id: "2",
-    name: "Red Runner Sneakers",
-    images: [{ _key: "img2", url: "https://via.placeholder.com/600/33FF57" }],
-    finalPrice: 159.95,
-    sellingPrice: 180.0,
-    category: "Men's Shoes",
-    color: ["red", "black"],
-    isNewArrival: false,
-    isOnOffer: false,
-    isFeatured: true,
-    isDiscounted: false,
-    status: "ACTIVE",
-    productCategoryId: "cat_1",
-    subCategory: undefined,
-    tags: [],
-    size: [],
-    weight: [],
-    material: [],
-    quantity: 0,
-    buyingPrice: 0,
-    pricingTiers: [],
-    isAvailable: true,
-    isFlashDeal: false,
-    bedrooms: [],
-    studios: [],
-    features: [],
-    bookingSlots: [],
-    requiredClientInfo: [],
-    amenities: [],
-    delivery: false,
-    paymentOption: "",
-    duration: undefined,
-    location: null,
-    option: [],
-    listingMarketStatus: ListingMarketStatus.AVAILABLE,
-    listingSystemStatus: ListingSystemStatus.DRAFT,
-    listingTransactionType: ListingTransactionType.SALE
-  },
-];
-
 // --- Page Props ---
 interface PageProps {
   params:Promise<{ slug: string }>
@@ -160,11 +78,14 @@ export default async function ProductListPage({ params, searchParams }: PageProp
       select: {
         id: true,
         name: true,
+        description: true,
         finalPrice: true,
         sellingPrice: true,
         images: true,
         productCategoryId: true,
         option: true,
+        isAvailable: true,
+        tags: true,
       },
     }),
     prisma.storeCategory.findMany({
@@ -182,6 +103,7 @@ export default async function ProductListPage({ params, searchParams }: PageProp
   const normalizedListings: MarketListingForm[] = listings.map((p) => ({
     id: p.id,
     name: p.name,
+    description: p.description || "",
     finalPrice: p.finalPrice || 0,
     sellingPrice: p.sellingPrice || 0,
     images: Array.isArray(p.images) ? p.images : [],
@@ -197,14 +119,14 @@ export default async function ProductListPage({ params, searchParams }: PageProp
     isDiscounted: false,
     status: "ACTIVE",
     subCategory: undefined,
-    tags: [],
+    tags: Array.isArray(p.tags) ? p.tags : [],
     size: [],
     weight: [],
     material: [],
     quantity: 0,
     buyingPrice: 0,
     pricingTiers: [],
-    isAvailable: true,
+    isAvailable: p.isAvailable ?? true,
     isFlashDeal: false,
     bedrooms: [],
     studios: [],
@@ -218,18 +140,15 @@ export default async function ProductListPage({ params, searchParams }: PageProp
     location: null,
   }));
 
-  // Fallback if DB empty
-  const products: MarketListingForm[] =
-    normalizedListings.length > 0 ? normalizedListings : mockProducts;
+  const products: MarketListingForm[] = normalizedListings;
 
   // Normalize categories
-  const cats = categories.length
-    ? categories.map((c) => ({ id: c.id, displayName: c.displayName, categoryId: c.categoryId, category: c.category }))
-    : [
-        { id: "cat_1", displayName: "Men's Shoes", categoryId: "cat_1", category: "Shoes" },
-        { id: "cat_2", displayName: "Accessories", categoryId: "cat_2", category: "Accessories" },
-        { id: "cat_3", displayName: "Home Goods", categoryId: "cat_3", category: "Home" },
-      ];
+  const cats = categories.map((c) => ({
+    id: c.id,
+    displayName: c.displayName,
+    categoryId: c.categoryId,
+    category: c.category,
+  }));
 
   return (
     <div className="flex min-h-screen bg-gray-100 dark:bg-gray-900 text-gray-800 dark:text-gray-200 p-8 pt-24">

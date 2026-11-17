@@ -1,21 +1,30 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from 'next/server';
+import { cacheDel } from "@/lib/cache";
 import prisma from '@/server/db/prismadb';
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 import { Prisma } from '@prisma/client';
 
-// Define the expected structure for route parameters
-type RouteParams = { params: { id: string } };
-
 // --- PUT Handler Core Logic ---
 
-async function handlePutCategory(request: Request, { params }: RouteParams) {
-  const { id } = params;
+async function handlePutCategory(request: Request, context: { params: { id: string }; companyId?: string; user?: any }) {
+  const { id } = context.params;
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, 'Unauthorized tenant context', 403);
+  }
+
   const body = await request.json();
   const { name, slug, description, image, sortOrder, visible } = body;
 
   try {
+    const existing = await prisma.productCategory.findFirst({
+      where: { id, companyId },
+      select: { id: true },
+    });
+    if (!existing) {
+      return formatResponse(false, null, 'Product category not found.', 404);
+    }
+
     const updatedCategory = await prisma.productCategory.update({
       where: { id },
       data: {
@@ -26,13 +35,12 @@ async function handlePutCategory(request: Request, { params }: RouteParams) {
         sortOrder: typeof sortOrder === 'number' ? sortOrder : undefined,
         visible: typeof visible === 'boolean' ? visible : undefined,
         updatedAt: new Date(),
-        updatedBy: 'admin', // Placeholder - ideally, use the authenticated user's ID
+        updatedBy: context.user?.id || 'admin',
       },
     });
 
-    // withApiHandler will wrap this result in a success formatResponse with status 200
-    
     try {
+      await cacheDel(`tenant:${companyId}:menu-categories:*`);
       await cacheDel(`tenant:${updatedCategory.slug || updatedCategory.id}:menu-categories:*`);
       await cacheDel(`admin:menu-categories:*`);
     } catch (e) {}
@@ -40,46 +48,51 @@ async function handlePutCategory(request: Request, { params }: RouteParams) {
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2002' && error.meta?.target) {
-        // Unique constraint violation (e.g., slug conflict)
         return formatResponse(false, null, 'A category with this slug already exists.', 409);
       }
       if (error.code === 'P2025') {
-        // Record not found
         return formatResponse(false, null, 'Product category not found.', 404);
       }
     }
-    // Re-throw other errors to be handled by withApiHandler's general error catch
     throw error;
   }
 }
 
 // --- DELETE Handler Core Logic ---
 
-async function handleDeleteCategory(request: Request, { params }: RouteParams) {
-  const { id } = params;
+async function handleDeleteCategory(request: Request, context: { params: { id: string }; companyId?: string }) {
+  const { id } = context.params;
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, 'Unauthorized tenant context', 403);
+  }
 
   try {
+    const existing = await prisma.productCategory.findFirst({
+      where: { id, companyId },
+      select: { id: true },
+    });
+    if (!existing) {
+      return formatResponse(false, null, 'Product category not found.', 404);
+    }
+
     await prisma.productCategory.delete({
       where: { id },
     });
 
-    // withApiHandler will wrap this result in a success formatResponse with status 200
-    
     try {
+      await cacheDel(`tenant:${companyId}:menu-categories:*`);
       await cacheDel(`tenant:${id}:menu-categories:*`);
       await cacheDel(`admin:menu-categories:*`);
     } catch (e) {}
     return formatResponse(true, null, 'Product category deleted successfully', 200);
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-      // Record not found
       return formatResponse(false, null, 'Product category not found.', 404);
     }
-    // Re-throw other errors to be handled by withApiHandler
     throw error;
   }
 }
 
-// Export the wrapped handlers. withApiHandler handles auth and try/catch.
-export const PUT = withApiHandler(handlePutCategory);
-export const DELETE = withApiHandler(handleDeleteCategory);
+export const PUT = withApiHandler(handlePutCategory, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(handleDeleteCategory, { requireAuth: true, requireTenant: true });

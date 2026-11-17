@@ -64,6 +64,9 @@ export interface CustomerOrderDetail {
   billingAddress?: any;
   notes?: string | null;
   specialInstructions?: string | null;
+  kitchenStatus?: string | null;
+  serviceMode?: string | null;
+  tableNumber?: string | null;
   totalPrice: number;
   totalDiscount?: number | null;
   totalTax?: number | null;
@@ -221,6 +224,34 @@ export default function OrderDetailClient({
     }).format(num);
   };
 
+  const handleSendToKitchen = async () => {
+    if (updating || !companyId) return;
+    setUpdating(true);
+    try {
+      const res = await fetch(`/api/pos/restaurant/kitchen`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          companyId,
+          orderId: order.id,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || json.error || "Failed to send to kitchen");
+      }
+      toast.success("Order dispatched to Kitchen Display (KDS)");
+      setOrder((prev) => ({
+        ...prev,
+        kitchenStatus: "SENT",
+      }));
+    } catch (err: any) {
+      toast.error(err.message || "Failed to dispatch to kitchen");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const handleStatusTransition = async (newStatus: string) => {
     if (updating || order.status === newStatus) return;
     setUpdating(true);
@@ -334,6 +365,20 @@ export default function OrderDetailClient({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            {companyId && (
+              <button
+                onClick={handleSendToKitchen}
+                disabled={updating || order.kitchenStatus === "SERVED"}
+                className="flex items-center gap-2 px-3.5 py-2.5 bg-orange-500/10 text-orange-600 dark:text-orange-400 border border-orange-500/30 hover:bg-orange-500/20 rounded-xl text-xs font-bold transition shadow-sm disabled:opacity-50"
+                title="Dispatch order to Kitchen Display System (KDS)"
+              >
+                <span>
+                  {order.kitchenStatus && order.kitchenStatus !== "NOT_SENT"
+                    ? `KDS: ${order.kitchenStatus}`
+                    : "Send to Kitchen (KDS)"}
+                </span>
+              </button>
+            )}
             <button
               onClick={() => openPrintModal("INVOICE")}
               className="flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 rounded-xl text-xs font-bold transition shadow-sm"

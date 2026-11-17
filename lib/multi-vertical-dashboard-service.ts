@@ -1070,20 +1070,29 @@ export async function getRestaurantDashboardData(companyId: string) {
   const last7Days = getLast7DaysRange();
 
   const [
-    totalOrdersToday,
+    companyInfo,
+    todayOrdersRaw,
     activeDeliveries,
     menuItemsCount,
     revenueAggregate,
     openTasksRaw,
     last7DaysRevenue,
   ] = await Promise.all([
-    prisma.customerOrder.count({
+    prisma.company.findUnique({
+      where: { id: companyId },
+      select: { currency: true },
+    }).catch(() => null),
+    prisma.customerOrder.findMany({
       where: { companyId, createdAt: { gte: todayStart, lte: todayEnd } },
-    }).catch(() => 0),
+      select: { createdAt: true },
+    }).catch(() => []),
     prisma.delivery.count({
-      where: { companyId, status: { in: ["Pending", "InProgress"] } },
+      where: {
+        companyId,
+        status: { notIn: ["DELIVERED", "CANCELLED", "FAILED", "RETURNED"] as any },
+      },
     }).catch(() => 0),
-    prisma.product.count({ where: { companyId } }).catch(() => 0),
+    prisma.product.count({ where: { companyId, active: true } }).catch(() => 0),
     prisma.customerOrder.aggregate({
       _sum: { totalFinalPrice: true },
       where: { companyId, paymentStatus: "COMPLETED", createdAt: { gte: todayStart, lte: todayEnd } },
@@ -1104,7 +1113,23 @@ export async function getRestaurantDashboardData(companyId: string) {
     ),
   ]);
 
+  const totalOrdersToday = todayOrdersRaw.length;
+  const hourlyBuckets = [
+    { label: "06:00-10:59", display: "09:00", min: 6, max: 10 },
+    { label: "11:00-14:59", display: "12:00", min: 11, max: 14 },
+    { label: "15:00-17:59", display: "15:00", min: 15, max: 17 },
+    { label: "18:00-23:59", display: "19:00", min: 18, max: 23 },
+  ];
+  const dailyOrdersVolume = hourlyBuckets.map((b) => ({
+    hour: b.display,
+    orders: todayOrdersRaw.filter((o) => {
+      const h = new Date(o.createdAt).getHours();
+      return h >= b.min && h <= b.max;
+    }).length,
+  }));
+
   return {
+    currency: companyInfo?.currency || "KES",
     metrics: {
       totalOrders: totalOrdersToday,
       activeDeliveries,
@@ -1118,12 +1143,7 @@ export async function getRestaurantDashboardData(companyId: string) {
       dueTime: t.dueTime || "Active Rush",
     })),
     charts: {
-      dailyOrdersVolume: [
-        { hour: "09:00", orders: Math.round(totalOrdersToday * 0.1) },
-        { hour: "12:00", orders: Math.round(totalOrdersToday * 0.4) },
-        { hour: "15:00", orders: Math.round(totalOrdersToday * 0.2) },
-        { hour: "19:00", orders: Math.round(totalOrdersToday * 0.3) },
-      ],
+      dailyOrdersVolume,
       revenueTrends: last7DaysRevenue,
     },
   };

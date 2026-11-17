@@ -4,10 +4,10 @@
 import React, { useState, useMemo } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  FireIcon, 
-  ClockIcon, 
-  HandRaisedIcon, 
+import {
+  FireIcon,
+  ClockIcon,
+  HandRaisedIcon,
   InformationCircleIcon,
   PlusIcon,
   MinusIcon,
@@ -23,34 +23,30 @@ import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/comp
 
 const loader = ({ src }: { src: string }) => src;
 
-// Premium culinary fallback tiers if options are unpopulated in the dataset
-const DEFAULT_CULINARY_OPTIONS = [
-  { category: 'Portion Size', name: 'Petite / Tasting Cut', extraPrice: 0 },
-  { category: 'Portion Size', name: 'Signature Standard', extraPrice: 850 },
-  { category: 'Portion Size', name: 'Imperial / Masterpiece Cut', extraPrice: 2400 },
-];
-
 export default function RestaurantDishDetail({ product, storeFormData }: any) {
   // 1. Access multi-item ecosystem parameters from the global cart context
   const { addToCart, decreaseQuantity, cart } = useStateContext();
 
-  const primaryColor = '#e11d48'; // Default Rose/Red premium tone
+  const primaryColor = storeFormData?.themeSettings?.primaryColor || '#e11d48';
+  const currency = storeFormData?.currency || 'KSh';
 
   // 2. Parse variant structures safely from database json array options
   const structuredOptions = useMemo(() => {
-    return (product.option && product.option.length > 0) 
-      ? (product.option as any[]) 
-      : DEFAULT_CULINARY_OPTIONS;
-  }, [product.option]);
+    if (!product?.option) return [];
+    if (typeof product.option === 'string') {
+      try { return JSON.parse(product.option) as any[]; } catch { return []; }
+    }
+    return Array.isArray(product.option) ? product.option : [];
+  }, [product?.option]);
 
   // 3. Keep track of the currently viewed active option variant state configuration
-  const [selectedOption, setSelectedOption] = useState(structuredOptions[0]);
+  const [selectedOption, setSelectedOption] = useState(structuredOptions[0] || null);
 
   // 4. Track separate quantities for different variants of the same product
   const activeVariantQuantityInCart = useMemo(() => {
-    return cart?.find((item: any) => 
-      item.id === product.id && 
-      item.selectedOption?.name === selectedOption?.name
+    return cart?.find((item: any) =>
+      item.id === product.id &&
+      (selectedOption ? item.selectedOption?.name === selectedOption?.name : !item.selectedOption)
     )?.quantity || 0;
   }, [cart, product.id, selectedOption]);
 
@@ -60,33 +56,56 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
   }, [cart, product.id]);
 
   // 6. Dynamically scale overall financial overhead relative to item choices
-  const basePrice = product.finalPrice || product.sellingPrice || 2450;
+  const basePrice = product.finalPrice ?? product.sellingPrice ?? 0;
   const dynamicallyAdjustedPrice = basePrice + (selectedOption?.extraPrice || 0);
 
   // 7. Package active options alongside base descriptors into a single compound payload
   const currentVariantPayload = useMemo(() => {
+    const normalizedOptions = selectedOption
+      ? [{
+        category: selectedOption.category || 'Option',
+        name: selectedOption.name,
+        extraPrice: selectedOption.extraPrice || 0,
+      }]
+      : [];
     return {
       ...product,
+      finalPrice: dynamicallyAdjustedPrice,
+      sellingPrice: (product.sellingPrice ?? basePrice) + (selectedOption?.extraPrice || 0),
       selectedOption,
-      // Provide a unique custom key to help state mutations map accurately
-      cartVariantSignature: `${product.id}_${selectedOption?.name.toLowerCase().replace(/\s+/g, '_')}`
+      selectedOptions: normalizedOptions,
+      cartItemId: selectedOption
+        ? `${product.id}_${selectedOption.name.toLowerCase().replace(/\s+/g, '_')}`
+        : product.id,
+      cartVariantSignature: selectedOption
+        ? `${product.id}_${selectedOption.name.toLowerCase().replace(/\s+/g, '_')}`
+        : product.id,
     };
-  }, [product, selectedOption]);
+  }, [product, selectedOption, dynamicallyAdjustedPrice, basePrice]);
 
-  const dietary = ['Gluten Free', 'Organic', 'Spicy'];
-  const ingredients = ['Aged Ribeye', 'Truffle Butter', 'Smoked Paprika', 'Maldon Salt'];
+  const dietary: string[] = useMemo(() => {
+    return Array.isArray(product?.tags) ? product.tags.filter(Boolean) : [];
+  }, [product?.tags]);
+
+  const ingredients: string[] = useMemo(() => {
+    if (Array.isArray(product?.ingredients)) return product.ingredients.filter(Boolean);
+    if (typeof product?.ingredients === 'string' && product.ingredients.trim()) {
+      return product.ingredients.split(',').map((s: string) => s.trim()).filter(Boolean);
+    }
+    return [];
+  }, [product?.ingredients]);
 
   return (
     <div className="min-h-screen bg-[#fafaf9] dark:bg-[#080808] transition-colors duration-500 font-sans">
       <div className="max-w-[1600px] mx-auto flex flex-col lg:flex-row min-h-screen">
-        
+
         {/* --- LEFT: THE CULINARY CANVAS --- */}
         <div className="w-full lg:w-1/2 lg:sticky lg:top-0 h-[60vh] lg:h-screen flex items-center justify-center p-8 lg:p-20 overflow-hidden">
-          <div 
-            className="absolute w-[600px] h-[600px] blur-[150px] opacity-20 rounded-full" 
+          <div
+            className="absolute w-[600px] h-[600px] blur-[150px] opacity-20 rounded-full"
             style={{ backgroundColor: primaryColor }}
           />
-          
+
           <div className="relative w-full max-w-xl aspect-square">
             <motion.div
               initial={{ rotate: -20, opacity: 0, scale: 0.8 }}
@@ -104,25 +123,27 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
               />
             </motion.div>
 
-            <motion.div 
-              initial={{ x: 50, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ delay: 0.8 }}
-              className="absolute top-10 right-0 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl p-4 rounded-3xl border border-white/20 shadow-xl"
-            >
-              <div className="flex items-center gap-2 mb-1">
-                <FireIcon className="w-4 h-4 text-orange-500" />
-                <span className="text-xs font-black dark:text-white">640 kcal</span>
-              </div>
-              <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-bold">Per Serving</p>
-            </motion.div>
+            {product.duration && (
+              <motion.div
+                initial={{ x: 50, opacity: 0 }}
+                animate={{ x: 0, opacity: 1 }}
+                transition={{ delay: 0.8 }}
+                className="absolute top-10 right-0 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl p-4 rounded-3xl border border-white/20 shadow-xl"
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <ClockIcon className="w-4 h-4 text-orange-500" />
+                  <span className="text-xs font-black dark:text-white">{product.duration}</span>
+                </div>
+                <p className="text-[10px] text-zinc-400 uppercase tracking-widest font-bold">Prep Time</p>
+              </motion.div>
+            )}
           </div>
         </div>
 
         {/* --- RIGHT: THE MENU EXPERIENCE --- */}
         <div className="w-full lg:w-1/2 bg-white dark:bg-[#0c0c0c] p-8 lg:p-24 flex flex-col justify-center border-l border-zinc-100 dark:border-zinc-900 relative z-10 shadow-2xl">
           <div className="max-w-lg mx-auto lg:mx-0 w-full space-y-12">
-            
+
             {/* Header: Identity & Ethos */}
             <header>
               <div className="flex items-center gap-4 mb-6">
@@ -136,16 +157,18 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
                   ))}
                 </div>
               </div>
-              
+
               <h1 className="text-5xl lg:text-6xl font-serif font-bold text-zinc-900 dark:text-white mb-6 leading-[1.1] italic">
                 {product.name || "Charred Octopus w/ Truffle"}
               </h1>
-              
+
               <div className="flex items-baseline gap-4">
                 <span className="text-4xl font-medium dark:text-zinc-100 tracking-tight">
-                  KSh {dynamicallyAdjustedPrice.toLocaleString()}
+                  {currency} {dynamicallyAdjustedPrice.toLocaleString()}
                 </span>
-                <span className="text-xs text-emerald-500 font-bold uppercase tracking-widest">In Stock</span>
+                <span className={`text-xs font-bold uppercase tracking-widest ${product.isAvailable === false ? 'text-red-500' : 'text-emerald-500'}`}>
+                  {product.isAvailable === false ? 'Unavailable' : 'Available'}
+                </span>
               </div>
             </header>
 
@@ -154,7 +177,7 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
               <p className="text-lg text-zinc-500 dark:text-zinc-400 font-light leading-relaxed mb-8">
                 {product.description || "A masterclass in texture. Slow-braised for six hours then finished over an open flame for that perfect smokiness."}
               </p>
-              
+
               <div className="p-6 bg-zinc-50 dark:bg-zinc-900/50 rounded-[2rem] border-l-4" style={{ borderLeftColor: primaryColor }}>
                 <div className="flex items-center gap-3 mb-2">
                   <HandRaisedIcon className="w-5 h-5 text-zinc-400" />
@@ -165,66 +188,67 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
             </section>
 
             {/* --- BENTO OPTION PICKER GRID --- */}
-            <section className="bg-zinc-50 dark:bg-zinc-900/40 p-6 rounded-[2rem] border border-zinc-100 dark:border-zinc-900/80 space-y-4">
-              <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-zinc-400 px-1">
-                <div className="flex items-center gap-2">
-                  <AdjustmentsHorizontalIcon className="w-4 h-4" style={{ color: primaryColor }} />
-                  <span>Choose Presentation Setup</span>
+            {structuredOptions.length > 0 && (
+              <section className="bg-zinc-50 dark:bg-zinc-900/40 p-6 rounded-[2rem] border border-zinc-100 dark:border-zinc-900/80 space-y-4">
+                <div className="flex items-center justify-between text-[10px] font-black uppercase tracking-wider text-zinc-400 px-1">
+                  <div className="flex items-center gap-2">
+                    <AdjustmentsHorizontalIcon className="w-4 h-4" style={{ color: primaryColor }} />
+                    <span>Choose Presentation Setup</span>
+                  </div>
+                  <span>Premium Delta</span>
                 </div>
-                <span>Premium Delta</span>
-              </div>
 
-              <div className="grid grid-cols-1 gap-2">
-                {structuredOptions.map((opt: any, idx: number) => {
-                  const isSelected = selectedOption?.name === opt.name;
-                  
-                  // Query distinct context positions to see if this variant is active in cart
-                  const specificCartMatch = cart?.find((item: any) => 
-                    item.id === product.id && 
-                    item.selectedOption?.name === opt.name
-                  );
-                  const matchingCount = specificCartMatch?.quantity || 0;
+                <div className="grid grid-cols-1 gap-2">
+                  {structuredOptions.map((opt: any, idx: number) => {
+                    const isSelected = selectedOption?.name === opt.name;
 
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setSelectedOption(opt)}
-                      className={`w-full flex items-center justify-between p-4 rounded-xl border text-left transition-all ${
-                        isSelected
-                          ? 'border-zinc-950 dark:border-zinc-100 bg-white dark:bg-zinc-900 shadow-md'
-                          : 'border-zinc-200/50 dark:border-zinc-800/40 bg-transparent hover:bg-white/50 dark:hover:bg-zinc-900/30'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className={`p-0.5 rounded-full border ${isSelected ? 'bg-zinc-900 border-zinc-900 dark:bg-zinc-100 dark:border-zinc-100 text-white dark:text-black' : 'border-zinc-300 dark:border-zinc-700 text-transparent'}`}>
-                          <CheckIcon className="w-3 h-3 stroke-[3.5]" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{opt.name}</span>
-                            {matchingCount > 0 && (
-                              <span className="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-black text-[9px] font-black px-2 py-0.5 rounded-full shadow-sm">
-                                {matchingCount} ordered
-                              </span>
-                            )}
+                    // Query distinct context positions to see if this variant is active in cart
+                    const specificCartMatch = cart?.find((item: any) =>
+                      item.id === product.id &&
+                      item.selectedOption?.name === opt.name
+                    );
+                    const matchingCount = specificCartMatch?.quantity || 0;
+
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        onClick={() => setSelectedOption(opt)}
+                        className={`w-full flex items-center justify-between p-4 rounded-xl border text-left transition-all ${isSelected
+                            ? 'border-zinc-950 dark:border-zinc-100 bg-white dark:bg-zinc-900 shadow-md'
+                            : 'border-zinc-200/50 dark:border-zinc-800/40 bg-transparent hover:bg-white/50 dark:hover:bg-zinc-900/30'
+                          }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className={`p-0.5 rounded-full border ${isSelected ? 'bg-zinc-900 border-zinc-900 dark:bg-zinc-100 dark:border-zinc-100 text-white dark:text-black' : 'border-zinc-300 dark:border-zinc-700 text-transparent'}`}>
+                            <CheckIcon className="w-3 h-3 stroke-[3.5]" />
                           </div>
-                          <span className="text-[9px] text-zinc-400 font-bold uppercase tracking-wider">{opt.category || 'Culinary Style'}</span>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{opt.name}</span>
+                              {matchingCount > 0 && (
+                                <span className="bg-zinc-900 dark:bg-zinc-100 text-white dark:text-black text-[9px] font-black px-2 py-0.5 rounded-full shadow-sm">
+                                  {matchingCount} ordered
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[9px] text-zinc-400 font-bold uppercase tracking-wider">{opt.category || 'Culinary Style'}</span>
+                          </div>
                         </div>
-                      </div>
-                      <span className="text-xs font-black text-zinc-900 dark:text-white bg-white dark:bg-zinc-800 px-2.5 py-1 rounded-lg border border-zinc-100 dark:border-zinc-700 shadow-sm">
-                        {opt.extraPrice === 0 ? 'Standard Base' : `+KSh ${opt.extraPrice.toLocaleString()}`}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
+                        <span className="text-xs font-black text-zinc-900 dark:text-white bg-white dark:bg-zinc-800 px-2.5 py-1 rounded-lg border border-zinc-100 dark:border-zinc-700 shadow-sm">
+                          {opt.extraPrice === 0 ? 'Standard Base' : `+KSh ${opt.extraPrice.toLocaleString()}`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
 
             {/* --- COMPOSITE BUNDLE MANIFEST TRAY --- */}
             <AnimatePresence>
               {existingProductBuildsInCart.length > 0 && (
-                <motion.section 
+                <motion.section
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: 10 }}
@@ -237,7 +261,7 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
                     </span>
                     <span className="text-zinc-400 font-extrabold">{existingProductBuildsInCart.length} Configurations</span>
                   </div>
-                  
+
                   <div className="space-y-2 max-h-[160px] overflow-y-auto pr-1">
                     {existingProductBuildsInCart.map((cartItem: any, idx: number) => (
                       <div key={idx} className="flex items-center justify-between bg-zinc-900 p-3 rounded-xl border border-zinc-800 text-xs">
@@ -248,14 +272,14 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
                         <div className="flex items-center gap-3">
                           <span className="text-zinc-400 font-mono text-[10px]">Qty: {cartItem.quantity}</span>
                           <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-lg border border-zinc-800">
-                            <button 
+                            <button
                               type="button"
                               onClick={() => decreaseQuantity(cartItem)}
                               className="p-1 text-zinc-500 hover:text-white hover:bg-zinc-800 rounded transition-colors"
                             >
                               <MinusIcon className="w-3.5 h-3.5" />
                             </button>
-                            <button 
+                            <button
                               type="button"
                               onClick={() => addToCart(cartItem)}
                               className="p-1 text-zinc-500 hover:text-white hover:bg-zinc-800 rounded transition-colors"
@@ -272,27 +296,29 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
             </AnimatePresence>
 
             {/* Ingredients Tags */}
-            <section>
-              <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-6 flex items-center gap-2">
-                <InformationCircleIcon className="w-4 h-4" /> Key Ingredients
-              </h3>
-              <div className="flex flex-wrap gap-3">
-                {ingredients.map(ing => (
-                  <span key={ing} className="px-5 py-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900 text-xs font-medium dark:text-white border border-transparent hover:border-zinc-200 dark:hover:border-zinc-800 transition-colors">
-                    {ing}
-                  </span>
-                ))}
-              </div>
-            </section>
+            {ingredients.length > 0 && (
+              <section>
+                <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-6 flex items-center gap-2">
+                  <InformationCircleIcon className="w-4 h-4" /> Key Ingredients
+                </h3>
+                <div className="flex flex-wrap gap-3">
+                  {ingredients.map(ing => (
+                    <span key={ing} className="px-5 py-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900 text-xs font-medium dark:text-white border border-transparent hover:border-zinc-200 dark:hover:border-zinc-800 transition-colors">
+                      {ing}
+                    </span>
+                  ))}
+                </div>
+              </section>
+            )}
 
             {/* Sticky Action Footer */}
             <footer className="pt-8 border-t border-zinc-100 dark:border-zinc-900">
               <div className="flex items-center gap-6">
-                
+
                 {/* Variant-Specific Quantity Selector */}
                 {activeVariantQuantityInCart > 0 && (
                   <div className="flex items-center bg-zinc-100 dark:bg-zinc-900 rounded-full p-2 h-16">
-                    <button 
+                    <button
                       type="button"
                       onClick={() => decreaseQuantity(currentVariantPayload)}
                       className="w-12 h-12 flex items-center justify-center bg-white dark:bg-zinc-800 hover:scale-105 rounded-full transition-all shadow-sm text-zinc-800 dark:text-zinc-200"
@@ -303,7 +329,7 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
                       <span className="block font-black text-sm text-zinc-900 dark:text-white leading-none">{activeVariantQuantityInCart}</span>
                       <span className="text-[6px] font-black text-zinc-400 uppercase tracking-wider mt-0.5 block">This Tier</span>
                     </div>
-                    <button 
+                    <button
                       type="button"
                       onClick={() => addToCart(currentVariantPayload)}
                       className="w-12 h-12 flex items-center justify-center bg-white dark:bg-zinc-800 hover:scale-105 rounded-full transition-all shadow-sm text-zinc-800 dark:text-zinc-200"
@@ -352,13 +378,13 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-end justify-between mb-20 gap-8">
             <h2 className="text-4xl lg:text-6xl font-serif font-bold text-zinc-900 dark:text-white italic leading-tight">
-              Perfect <br/> <span className="font-light not-italic text-zinc-400">Accompaniments</span>
+              Perfect <br /> <span className="font-light not-italic text-zinc-400">Accompaniments</span>
             </h2>
             <p className="text-zinc-500 max-w-xs text-sm font-light leading-relaxed border-l-2 border-zinc-200 dark:border-zinc-800 pl-6">
               Our Sommelier recommends these pairings to enhance the profile of your selection.
             </p>
           </div>
-          
+
           <div className="grid grid-cols-1 md:grid-cols-3 gap-12">
             {[1, 2, 3].map((i) => (
               <div key={i} className="group cursor-pointer">
@@ -372,8 +398,8 @@ export default function RestaurantDishDetail({ product, storeFormData }: any) {
           </div>
         </div>
       </section>
-      
-      <WhatsAppInquiry 
+
+      <WhatsAppInquiry
         productName={`${product.name} (${selectedOption?.name || 'Standard Setup'})`}
         productPrice={dynamicallyAdjustedPrice}
         productUrl={typeof window !== 'undefined' ? window.location.href : ''}

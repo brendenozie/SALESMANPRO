@@ -70,12 +70,14 @@ const DeliveryClient: React.FC<ClientProps> = ({ deliveryOrdersData: initialDeli
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/customer-orders?companyId=${companyId}&delivery=true`, { next: { revalidate: 60 } });
+      const res = await fetch(`${apiBaseUrl}/admin/customer-orders?companyId=${companyId}&delivery=true`, { cache: 'no-store', credentials: 'include' });
       if (!res.ok) {
-        const errorData = await res.json();
+        const errorData = await res.json().catch(() => ({}));
         throw new Error(errorData.message || `Failed to fetch delivery orders: ${res.statusText}`);
       }
-      setDeliveryOrdersData(await res.json());
+      const json = await res.json();
+      const list = json?.data?.data || json?.data?.orders || json?.data || (Array.isArray(json) ? json : []);
+      setDeliveryOrdersData(Array.isArray(list) ? list : []);
       toast.success("Delivery orders refreshed successfully!");
     } catch (err: any) {
       setError(err.message || "Failed to refresh delivery orders.");

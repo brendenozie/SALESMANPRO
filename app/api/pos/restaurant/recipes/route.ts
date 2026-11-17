@@ -1,0 +1,68 @@
+import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import {
+  listRecipes,
+  upsertRecipeItem,
+  deleteRecipeItem,
+} from "@/lib/pos/restaurantInventoryService";
+
+export const dynamic = "force-dynamic";
+
+async function handleGetRecipes(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
+  }
+  const { searchParams } = new URL(req.url);
+  const marketplaceListingId = searchParams.get("marketplaceListingId") || undefined;
+
+  const recipes = await listRecipes(companyId, marketplaceListingId);
+  return formatResponse(true, recipes, "Recipes retrieved", 200);
+}
+
+async function handlePostRecipe(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
+  }
+  const body = await req.json();
+  const { marketplaceListingId, productId, ingredientId, quantityRequired, unit, notes } = body;
+
+  if (!marketplaceListingId || !ingredientId || !quantityRequired) {
+    return formatResponse(
+      false,
+      null,
+      "marketplaceListingId, ingredientId, and quantityRequired are required",
+      400
+    );
+  }
+
+  const item = await upsertRecipeItem(companyId, {
+    marketplaceListingId,
+    productId,
+    ingredientId,
+    quantityRequired: Number(quantityRequired),
+    unit,
+    notes,
+  });
+  return formatResponse(true, item, "Recipe item saved", 201);
+}
+
+async function handleDeleteRecipe(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
+  }
+  const { searchParams } = new URL(req.url);
+  const recipeItemId = searchParams.get("recipeItemId");
+  if (!recipeItemId) {
+    return formatResponse(false, null, "recipeItemId is required", 400);
+  }
+
+  await deleteRecipeItem(companyId, recipeItemId);
+  return formatResponse(true, null, "Recipe item removed", 200);
+}
+
+export const GET = withApiHandler(handleGetRecipes, { requireAuth: true, requireTenant: true });
+export const POST = withApiHandler(handlePostRecipe, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(handleDeleteRecipe, { requireAuth: true, requireTenant: true });

@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import {
   openTableSession,
   updateTableSession,
@@ -8,73 +8,74 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const { companyId, tableId, openedById, guestCount, serviceMode, notes } = body;
-
-    if (!companyId || !tableId || !openedById) {
-      return formatResponse(
-        false,
-        null,
-        "companyId, tableId, and openedById are required",
-        400
-      );
-    }
-
-    const session = await openTableSession({
-      companyId,
-      tableId,
-      openedById,
-      guestCount,
-      serviceMode,
-      notes,
-    });
-
-    return formatResponse(true, session, "Table session opened", 201);
-  } catch (error: any) {
-    console.error("[TABLE_SESSION_POST_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to open table session", 500);
+async function handlePostSession(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
   }
+  const body = await req.json();
+  const { tableId, openedById, guestCount, serviceMode, notes } = body;
+  const effectiveOpenedById = openedById || context.user?.id;
+
+  if (!tableId || !effectiveOpenedById) {
+    return formatResponse(
+      false,
+      null,
+      "tableId and openedById are required",
+      400
+    );
+  }
+
+  const session = await openTableSession({
+    companyId,
+    tableId,
+    openedById: effectiveOpenedById,
+    guestCount,
+    serviceMode,
+    notes,
+  });
+
+  return formatResponse(true, session, "Table session opened", 201);
 }
 
-export async function PUT(req: Request) {
-  try {
-    const body = await req.json();
-    const { companyId, sessionId, guestCount, notes } = body;
-
-    if (!companyId || !sessionId) {
-      return formatResponse(false, null, "companyId and sessionId are required", 400);
-    }
-
-    const session = await updateTableSession({
-      companyId,
-      sessionId,
-      guestCount,
-      notes,
-    });
-
-    return formatResponse(true, session, "Table session updated", 200);
-  } catch (error: any) {
-    console.error("[TABLE_SESSION_PUT_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to update table session", 500);
+async function handlePutSession(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
   }
+  const body = await req.json();
+  const { sessionId, guestCount, notes } = body;
+
+  if (!sessionId) {
+    return formatResponse(false, null, "sessionId is required", 400);
+  }
+
+  const session = await updateTableSession({
+    companyId,
+    sessionId,
+    guestCount,
+    notes,
+  });
+
+  return formatResponse(true, session, "Table session updated", 200);
 }
 
-export async function DELETE(req: Request) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
-    const sessionId = searchParams.get("sessionId");
-
-    if (!companyId || !sessionId) {
-      return formatResponse(false, null, "companyId and sessionId are required", 400);
-    }
-
-    const result = await closeTableSession(companyId, sessionId);
-    return formatResponse(true, result, "Table session closed", 200);
-  } catch (error: any) {
-    console.error("[TABLE_SESSION_DELETE_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to close table session", 500);
+async function handleDeleteSession(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
   }
+  const { searchParams } = new URL(req.url);
+  const sessionId = searchParams.get("sessionId");
+
+  if (!sessionId) {
+    return formatResponse(false, null, "sessionId is required", 400);
+  }
+
+  const result = await closeTableSession(companyId, sessionId);
+  return formatResponse(true, result, "Table session closed", 200);
 }
+
+export const POST = withApiHandler(handlePostSession, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(handlePutSession, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(handleDeleteSession, { requireAuth: true, requireTenant: true });

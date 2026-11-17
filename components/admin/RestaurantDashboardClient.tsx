@@ -88,7 +88,7 @@ const OrderFlowChart: React.FC<{ data: DailyOrderVolume[] }> = ({ data }) => {
   return <Chart options={options} series={series} type="line" height={300} />;
 };
 
-const RevenueTrendChart: React.FC<{ data: RevenueTrend[] }> = ({ data }) => {
+const RevenueTrendChart: React.FC<{ data: RevenueTrend[]; currency?: string }> = ({ data, currency = "KES" }) => {
   const series = [
     {
       name: "Revenue",
@@ -112,13 +112,13 @@ const RevenueTrendChart: React.FC<{ data: RevenueTrend[] }> = ({ data }) => {
     },
     yaxis: {
       labels: {
-        formatter: (val: number) => `$${val.toLocaleString()}`,
+        formatter: (val: number) => `${currency} ${val.toLocaleString()}`,
       },
     },
     grid: { show: false },
     legend: { show: false },
     tooltip: {
-      y: { formatter: (val: number) => `$${val.toLocaleString()}` },
+      y: { formatter: (val: number) => `${currency} ${val.toLocaleString()}` },
     },
   };
 
@@ -131,6 +131,7 @@ const RevenueTrendChart: React.FC<{ data: RevenueTrend[] }> = ({ data }) => {
 // export default function ({ data }: Props) {
 type Props = RestaurantDashboardData & {
   slug?: string;
+  currency?: string;
 };
 
 export default function RestaurantDashboardClient({
@@ -138,6 +139,7 @@ export default function RestaurantDashboardClient({
   tasks,
   charts,
   slug: companyId,
+  currency = "KES",
 }: Props) {
   // const { slug: companyId } = useParams();
 
@@ -171,7 +173,7 @@ export default function RestaurantDashboardClient({
     },
     {
       title: "Revenue Today",
-      value: `$${metrics?.revenueToday?.toLocaleString()}`,
+      value: `${currency} ${(metrics?.revenueToday || 0).toLocaleString()}`,
       icon: CurrencyDollarIcon,
       accent: "text-green-500 bg-green-100 border-green-500",
     },
@@ -232,7 +234,7 @@ export default function RestaurantDashboardClient({
                 <CurrencyDollarIcon className="w-8 h-8 text-green-500" />
                 Revenue Performance
               </h3>
-              <RevenueTrendChart data={charts?.revenueTrends || []} />
+              <RevenueTrendChart data={charts?.revenueTrends || []} currency={currency} />
             </div>
           </div>
 

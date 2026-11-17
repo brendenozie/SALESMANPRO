@@ -405,6 +405,25 @@ export async function createOrder(
         requiresMarketplaceSourcing = marketplaceSourcedItems.length > 0;
       }
 
+      let shouldAutoSendToKitchen = Boolean(input.tableId || input.kitchenStatus === "SENT");
+      if (!shouldAutoSendToKitchen && !input.isHeld && !input.kitchenStatus) {
+        const companyMeta = await tx.company.findUnique({
+          where: { id: resolvedCompanyId },
+          select: { category: true, variant: true },
+        });
+        const isRestaurantTenant =
+          (companyMeta?.category || "").toLowerCase().includes("restaurant") ||
+          (companyMeta?.variant || "").toLowerCase().includes("restaurant");
+        const isImmediateConfirmationPayment =
+          computedPaymentStatus === PaymentStatus.COMPLETED ||
+          ["cod", "pickupatshop", "cash"].includes(paymentOption);
+        if (isRestaurantTenant && isImmediateConfirmationPayment) {
+          shouldAutoSendToKitchen = true;
+        }
+      }
+
+      const resolvedKitchenStatus = input.kitchenStatus ?? (shouldAutoSendToKitchen ? "SENT" : "NOT_SENT");
+
       const createdOrder = await tx.customerOrder.create({
         data: {
           consumerId: consumerId ?? undefined,
@@ -470,9 +489,9 @@ export async function createOrder(
           tableSessionId: input.tableSessionId ?? undefined,
           tableNumber: input.tableNumber ?? undefined,
           guestCount: input.guestCount ?? undefined,
-          serviceMode: input.serviceMode ?? "DINE_IN",
-          kitchenStatus: input.kitchenStatus ?? (input.tableId ? "SENT" : "NOT_SENT"),
-          kitchenSentAt: input.kitchenStatus === "SENT" || input.tableId ? new Date() : undefined,
+          serviceMode: input.serviceMode ?? (input.delivery ? "DELIVERY" : "DINE_IN"),
+          kitchenStatus: resolvedKitchenStatus,
+          kitchenSentAt: resolvedKitchenStatus === "SENT" ? new Date() : undefined,
           isHeld: input.isHeld ?? false,
           heldAt: input.isHeld ? new Date() : undefined,
           heldNote: input.heldNote ?? undefined,
@@ -494,7 +513,7 @@ export async function createOrder(
                 tax: pItem.tax,
                 serviceNotes: origItem?.serviceNotes ?? (isSourced ? "Marketplace On-Demand Sourcing Required" : undefined),
                 course: origItem?.course ?? undefined,
-                kitchenStatus: origItem?.kitchenStatus ?? (input.tableId ? "SENT" : "PENDING"),
+                kitchenStatus: origItem?.kitchenStatus ?? (resolvedKitchenStatus === "SENT" ? "SENT" : "PENDING"),
                 storeConfirmationStatus: isSourced ? "AWAITING_SOURCING" : (input.tableId ? "ACCEPTED" : "PENDING"),
                 fulfillmentStatus: isSourced ? "SOURCING_REQUIRED" : "PENDING",
                 selectedOptions:

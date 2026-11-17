@@ -210,15 +210,40 @@ export default function CheckoutPage(): JSX.Element {
     setSubmitError('');
 
     try {
+      const normalizeItemOptions = (i: any) => {
+        if (Array.isArray(i.selectedOptions)) {
+          return i.selectedOptions.filter((o: any) => o && o.category && o.name);
+        }
+        if (i.selectedOptions && typeof i.selectedOptions === 'object') {
+          return Object.entries(i.selectedOptions)
+            .filter(([category, name]) => Boolean(category) && Boolean(name))
+            .map(([category, name]) => ({ category, name: String(name) }));
+        }
+        if (i.selectedOption && typeof i.selectedOption === 'object' && i.selectedOption.name) {
+          return [{
+            category: i.selectedOption.category || 'Option',
+            name: i.selectedOption.name,
+            extraPrice: i.selectedOption.extraPrice || 0,
+          }];
+        }
+        return [];
+      };
+
       const payload = {
-        
         consumerId: session?.user?.id,
         companyId: storeFormData?.id,
         name: billing.name,
         email: billing.email,
         phone: billing.phone,
         promoCode,
-        items: cart.map((i: any) => ({ marketplaceListingId: i.id, quantity: i.quantity, price: i.finalPrice, totalPrice: i.finalPrice * i.quantity, selectedOptions: i.selectedOptions || [] })),
+        serviceMode: shipping.method === 'AT SHOP' ? 'TAKEAWAY' : 'DELIVERY',
+        items: cart.map((i: any) => ({
+          marketplaceListingId: i.id,
+          quantity: i.quantity,
+          price: i.finalPrice,
+          totalPrice: i.finalPrice * i.quantity,
+          selectedOptions: normalizeItemOptions(i),
+        })),
         shippingAddress: {
           display_name: shipping.display_name,
           lat: shipping.lat,
@@ -238,10 +263,10 @@ export default function CheckoutPage(): JSX.Element {
 
       const res = await fetch(`/api/shop/orders`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || '',
-          Credentials: 'include',
         },
         body: JSON.stringify(payload),
       });

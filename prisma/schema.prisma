@@ -677,6 +677,10 @@ model Company {
   tableTransferAudits    TableTransferAudit[]
   billMergeAudits        BillMergeAudit[]
   billSplitRecords       BillSplitRecord[]
+  restaurantReservations RestaurantReservation[]
+  restaurantIngredients  RestaurantIngredient[]
+  recipeItems            RecipeItem[]
+  ingredientStockLogs    IngredientStockLog[]
 
   // Hardware & Unified Printing
   storePrinters            StorePrinter[]
@@ -4827,6 +4831,7 @@ model CustomerOrder {
   isWalkIn          Boolean        @default(false)
   customerType      String?        @default("WALK_IN") // WALK_IN, REGISTERED, VIP
   orderAudits       Json?
+  inventoryDeducted Boolean        @default(false)
 
   // Ghuba Marketplace Fulfilment & Coordination
   fulfillmentResponsibility   String?   @default("STORE_MANAGED") // STORE_MANAGED, GHUBA_MANAGED
@@ -14034,6 +14039,7 @@ model RestaurantTable {
   qrCode            String?
 
   sessions          TableSession[]
+  reservations      RestaurantReservation[]
 
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
@@ -16139,4 +16145,92 @@ model ComplianceObligation {
 
   @@index([companyId, status])
   @@index([companyId, dueDate])
+}
+
+model RestaurantReservation {
+  id              String           @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String           @db.ObjectId
+  company         Company          @relation(fields: [companyId], references: [id])
+  tableId         String?          @db.ObjectId
+  table           RestaurantTable? @relation(fields: [tableId], references: [id])
+  customerName    String
+  customerPhone   String
+  customerEmail   String?
+  partySize       Int              @default(2)
+  startTime       DateTime
+  endTime         DateTime
+  durationMinutes Int              @default(90)
+  status          String           @default("PENDING") // PENDING, CONFIRMED, SEATED, COMPLETED, CANCELLED, NO_SHOW
+  specialRequests String?
+  notes           String?
+  createdBy       String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@index([companyId, startTime])
+  @@index([companyId, status])
+  @@index([tableId, startTime])
+}
+
+model RestaurantIngredient {
+  id              String               @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String               @db.ObjectId
+  company         Company              @relation(fields: [companyId], references: [id])
+  name            String
+  sku             String?
+  category        String?
+  unit            String               @default("pcs") // g, kg, ml, L, pcs
+  currentStock    Float                @default(0)
+  minStock        Float                @default(0)
+  costPerUnit     Float                @default(0)
+  supplierName    String?
+  storageLocation String?
+  expiryDate      DateTime?
+  isActive        Boolean              @default(true)
+  recipeItems     RecipeItem[]
+  stockLogs       IngredientStockLog[]
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  @@index([companyId, isActive])
+  @@index([companyId, name])
+}
+
+model RecipeItem {
+  id                   String               @id @default(auto()) @map("_id") @db.ObjectId
+  companyId            String               @db.ObjectId
+  company              Company              @relation(fields: [companyId], references: [id])
+  marketplaceListingId String?              @db.ObjectId
+  productId            String?              @db.ObjectId
+  ingredientId         String               @db.ObjectId
+  ingredient           RestaurantIngredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  quantityRequired     Float
+  unit                 String
+  notes                String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+
+  @@index([companyId, marketplaceListingId])
+  @@index([companyId, productId])
+  @@index([ingredientId])
+}
+
+model IngredientStockLog {
+  id            String               @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String               @db.ObjectId
+  company       Company              @relation(fields: [companyId], references: [id])
+  ingredientId  String               @db.ObjectId
+  ingredient    RestaurantIngredient @relation(fields: [ingredientId], references: [id], onDelete: Cascade)
+  orderId       String?              @db.ObjectId
+  changeType    String               // RESTOCK, SALE_DEDUCTION, ORDER_RESTORE, WASTAGE, ADJUSTMENT
+  quantityDelta Float
+  stockBefore   Float
+  stockAfter    Float
+  reason        String?
+  staffName     String?
+  createdAt     DateTime             @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([ingredientId, createdAt])
+  @@index([orderId])
 }

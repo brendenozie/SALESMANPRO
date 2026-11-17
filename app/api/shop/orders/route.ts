@@ -88,7 +88,28 @@ export const POST = withApiHandler(
              */
             price: item.price,
             totalPrice: item.totalPrice ?? item.subtotal ?? item.subTotal,
-            selectedOptions: item.selectedOptions ?? item.variants ?? [],
+            selectedOptions: (() => {
+              const rawOpts = item.selectedOptions ?? item.variants;
+              if (Array.isArray(rawOpts)) {
+                return rawOpts.filter((o: any) => o && o.category && o.name);
+              }
+              if (rawOpts && typeof rawOpts === "object") {
+                return Object.entries(rawOpts)
+                  .filter(([category, name]) => Boolean(category) && Boolean(name))
+                  .map(([category, name]) => ({
+                    category: String(category),
+                    name: String(name),
+                  }));
+              }
+              if (item.selectedOption && typeof item.selectedOption === "object" && item.selectedOption.name) {
+                return [{
+                  category: String(item.selectedOption.category || "Option"),
+                  name: String(item.selectedOption.name),
+                  ...(typeof item.selectedOption.extraPrice === "number" ? { extraPrice: item.selectedOption.extraPrice } : {}),
+                }];
+              }
+              return [];
+            })(),
             date: item.date ?? null,
             timeSlot: item.timeSlot ?? null,
             serviceNotes: item.serviceNotes ?? null,

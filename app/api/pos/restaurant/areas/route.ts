@@ -1,102 +1,78 @@
-import { NextResponse } from "next/server";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import {
   listRestaurantAreas,
   createRestaurantArea,
   updateRestaurantArea,
   deleteRestaurantArea,
 } from "@/lib/pos/restaurantService";
-import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
 
-async function resolveCompanyId(companyId: string): Promise<string> {
-  if (/^[0-9a-fA-F]{24}$/.test(companyId)) {
-    return companyId;
+async function handleGetAreas(_req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
   }
-  const comp = await prisma.company.findFirst({
-    where: { OR: [{ slug: companyId }, { id: companyId }] },
-    select: { id: true },
+  const areas = await listRestaurantAreas(companyId);
+  return formatResponse(true, areas, "Restaurant areas retrieved", 200);
+}
+
+async function handlePostArea(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
+  }
+  const body = await req.json();
+  const { name, description } = body;
+
+  if (!name) {
+    return formatResponse(false, null, "name is required", 400);
+  }
+
+  const area = await createRestaurantArea(companyId, name, description);
+  return formatResponse(true, area, "Area created successfully", 201);
+}
+
+async function handlePutArea(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
+  }
+  const body = await req.json();
+  const { areaId, name, description, sortOrder, isActive } = body;
+
+  if (!areaId) {
+    return formatResponse(false, null, "areaId is required", 400);
+  }
+
+  const updated = await updateRestaurantArea(companyId, areaId, {
+    name,
+    description,
+    sortOrder,
+    isActive,
   });
-  return comp?.id || companyId;
+
+  return formatResponse(true, updated, "Area updated successfully", 200);
 }
 
-export async function GET(req: Request) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const rawCompanyId = searchParams.get("companyId");
-
-    if (!rawCompanyId) {
-      return formatResponse(false, null, "Missing companyId parameter", 400);
-    }
-
-    const companyId = await resolveCompanyId(rawCompanyId);
-    const areas = await listRestaurantAreas(companyId);
-    return formatResponse(true, areas, "Restaurant areas retrieved", 200);
-  } catch (error: any) {
-    console.error("[RESTAURANT_AREAS_GET_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to get areas", 500);
+async function handleDeleteArea(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
   }
-}
+  const { searchParams } = new URL(req.url);
+  const areaId = searchParams.get("areaId");
 
-export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const { companyId: rawCompanyId, name, description } = body;
-
-    if (!rawCompanyId || !name) {
-      return formatResponse(false, null, "companyId and name are required", 400);
-    }
-
-    const companyId = await resolveCompanyId(rawCompanyId);
-    const area = await createRestaurantArea(companyId, name, description);
-    return formatResponse(true, area, "Area created successfully", 201);
-  } catch (error: any) {
-    console.error("[RESTAURANT_AREAS_POST_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to create area", 500);
+  if (!areaId) {
+    return formatResponse(false, null, "areaId parameter is required", 400);
   }
+
+  await deleteRestaurantArea(companyId, areaId);
+  return formatResponse(true, null, "Area deleted successfully", 200);
 }
 
-export async function PUT(req: Request) {
-  try {
-    const body = await req.json();
-    const { companyId: rawCompanyId, areaId, name, description, sortOrder, isActive } = body;
-
-    if (!areaId) {
-      return formatResponse(false, null, "areaId is required", 400);
-    }
-
-    const companyId = rawCompanyId ? await resolveCompanyId(rawCompanyId) : "";
-    const updated = await updateRestaurantArea(companyId, areaId, {
-      name,
-      description,
-      sortOrder,
-      isActive,
-    });
-
-    return formatResponse(true, updated, "Area updated successfully", 200);
-  } catch (error: any) {
-    console.error("[RESTAURANT_AREAS_PUT_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to update area", 500);
-  }
-}
-
-export async function DELETE(req: Request) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const areaId = searchParams.get("areaId");
-    const rawCompanyId = searchParams.get("companyId");
-
-    if (!areaId) {
-      return formatResponse(false, null, "areaId parameter is required", 400);
-    }
-
-    const companyId = rawCompanyId ? await resolveCompanyId(rawCompanyId) : "";
-    await deleteRestaurantArea(companyId, areaId);
-
-    return formatResponse(true, null, "Area deleted successfully", 200);
-  } catch (error: any) {
-    console.error("[RESTAURANT_AREAS_DELETE_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to delete area", 500);
-  }
-}
+export const GET = withApiHandler(handleGetAreas, { requireAuth: true, requireTenant: true });
+export const POST = withApiHandler(handlePostArea, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(handlePutArea, { requireAuth: true, requireTenant: true });
+export const DELETE = withApiHandler(handleDeleteArea, { requireAuth: true, requireTenant: true });

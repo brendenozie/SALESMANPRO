@@ -1,64 +1,27 @@
+import React from "react";
+import OrderTrackingView from "@/components/site/OrderTrackingView";
+import { loadStore } from "@/lib/loadStore";
 
-// 6. Returns (returns.tsx), Shipping (shipping.tsx), Track Order (track-order.tsx)
-// Use a similar pattern: Hero Section, FAQs, form for tracking, etc.
-
-// Example: Returns
-// pages/site/[slug]/returns.tsx
-import React from 'react';
-import Section from '@/components/site/Section/Section';
-import { motion } from 'framer-motion';
-import { useStore } from '@/contexts/StoreContext';
-
-
-// Type definitions
-interface Promo { id: string; title: string; subtitle: string; imageUrl: string; }
-interface Category { id: string; name: string; imageUrl: string; }
-interface StoreCategoryUI { id: string; name: string; imageUrl: string; slug: string; icon?: string }
-interface SocialLink { channel: string; url: string }
-interface Policy { type: string; title?: string; content: string }
-interface FAQ { question: string; answer: string }
-interface Testimonial { author: string; quote: string; avatarUrl?: string; rating?: number }
-interface Banner { imageUrl: string; headline?: string; subline?: string; ctaText?: string; ctaLink?: string }
-interface Promotion { code?: string; title: string; description?: string; startsAt?: string; endsAt?: string; bannerUrl?: string }
-interface Product { id: string; name: string; price: number; imageUrl: string; slug?: string }
-
-interface Store {
-  id: string;
-  name: string;
-  slug: string;
-  description?: string;
-  category: string;
-  logoUrl?: string;
-  bannerUrl?: string;
-  contactEmail: string;
-  contactPhone?: string;
-  address?: string;
-  // themeSettings
-  StoreCategory: StoreCategoryUI[];
-  socialLinks: SocialLink[];
-  policies: Policy[];
-  faqs: FAQ[];
-  testimonials: Testimonial[];
-  heroSlides: Banner[];
-  promotions: Promotion[];
-  products: Product[];
+interface TrackOrderPageProps {
+  params: Promise<{ slug: string }>;
 }
 
+export async function generateMetadata({ params }: TrackOrderPageProps) {
+  const { slug } = await params;
+  const { raw } = await loadStore(slug);
+  return {
+    title: `Track Your Order | ${raw?.name || "Restaurant"}`,
+    description: `Real-time kitchen preparation and delivery tracking for orders from ${raw?.name || "our restaurant"}.`,
+  };
+}
 
-
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => `${src}?w=${width}&q=${quality || 75}`;
-
-
-const TrackOrderPage: React.FC = () => {
-
-  const store = useStore();
+export default async function RestaurantTrackOrderPage({ params }: TrackOrderPageProps) {
+  const { slug } = await params;
+  const { raw } = await loadStore(slug);
 
   return (
-    <Section title="Returns Policy" background="none">
-      <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} transition={{ duration:0.6 }} className="max-w-3xl mx-auto space-y-4 text-sm">
-        <p>Details on return window, conditions, and process.</p>
-        {/* Steps or accordion for how to initiate a return */}
-      </motion.div>
-    </Section>
-)};
-export default TrackOrderPage;
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <OrderTrackingView storeSlug={slug} storeName={raw?.name} />
+    </div>
+  );
+}
