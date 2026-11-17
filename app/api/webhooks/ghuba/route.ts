@@ -28,7 +28,7 @@ export async function POST(req: Request) {
     const sentBuf = Buffer.from(sentSig, "utf8");
     const expectedBuf = Buffer.from(expected, "utf8");
     if (sentBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sentBuf, expectedBuf)) {
-      return new NextResponse("Invalid Ghuba webhook signature", { status: 401 });
+      return new NextResponse("Invalid Ghuba webhook signature", { status: 400 });
     }
 
     const event = JSON.parse(raw);

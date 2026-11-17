@@ -185,8 +185,8 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
       const deliveryStatus = isUserCancellation
         ? "Payment Cancelled by Customer"
         : isTimeout
-        ? "Payment Timed Out (STK Prompt Expired)"
-        : "Payment Failed";
+          ? "Payment Timed Out (STK Prompt Expired)"
+          : "Payment Failed";
 
       const expectedAmount = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
 
@@ -421,16 +421,27 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
   // =========================================================================
   // 3b. MATCH GHUBA LISTING CAPACITY PURCHASE
   // =========================================================================
-  const capacityPurchase = await (prisma as any).listingCapacityPurchase.findFirst({
-    where: {
-      OR: [
-        { reference: CheckoutRequestID },
-        { reference: MerchantRequestID },
-        { metadata: { path: ["checkoutRequestId"], equals: CheckoutRequestID } },
-      ],
-      status: "PENDING",
-    },
-  });
+  const refCandidates = [CheckoutRequestID, MerchantRequestID].filter(Boolean) as string[];
+  let capacityPurchase = refCandidates.length
+    ? await (prisma as any).listingCapacityPurchase.findFirst({
+      where: {
+        reference: { in: refCandidates },
+        status: "PENDING",
+      },
+    })
+    : null;
+
+  if (!capacityPurchase && CheckoutRequestID) {
+    const recentPending = await (prisma as any).listingCapacityPurchase.findMany({
+      where: { status: "PENDING" },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+    capacityPurchase =
+      recentPending.find(
+        (p: any) => p?.metadata?.checkoutRequestId === CheckoutRequestID,
+      ) || null;
+  }
 
   if (capacityPurchase) {
     if (isSuccess) {
@@ -830,7 +841,7 @@ export async function processMpesaC2bCallback(payload: MpesaC2bCallbackPayload):
       resourceId: TransID,
       channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
       idempotencyKey: `c2b_fee_pay_${TransID}`,
-    }).catch(() => {});
+    }).catch(() => { });
 
     return {
       success: true,

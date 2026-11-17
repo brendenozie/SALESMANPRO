@@ -193,7 +193,7 @@ async function run() {
     }
   });
 
-  await check("DEF-007: POST /api/webhooks/ghuba rejects invalid x-ghuba-signature (401)", async () => {
+  await check("DEF-007: POST /api/webhooks/ghuba rejects invalid x-ghuba-signature (400)", async () => {
     const prev = process.env.GHUBA_API_KEY;
     process.env.GHUBA_API_KEY = "test-ghuba-secret";
     try {
@@ -205,7 +205,7 @@ async function run() {
           { "x-ghuba-signature": "deadbeef" },
         ),
       );
-      assert.strictEqual(res.status, 401);
+      assert.strictEqual(res.status, 400);
     } finally {
       if (prev !== undefined) process.env.GHUBA_API_KEY = prev;
       else delete process.env.GHUBA_API_KEY;
