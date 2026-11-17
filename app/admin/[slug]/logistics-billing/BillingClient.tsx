@@ -12,11 +12,78 @@ import {
   ShieldCheckIcon
 } from '@heroicons/react/24/outline';
 import toast, { Toaster } from 'react-hot-toast';
+import jsPDF from 'jspdf';
 import { Invoice, BillingSummary } from './page';
 
 export default function BillingClient({ params }: { params: { companyId: string, billingData: Invoice[], summary?: BillingSummary } }) {
   const [invoices] = useState<Invoice[]>(params.billingData);
   const [search, setSearch] = useState('');
+  const [payoutsOpen, setPayoutsOpen] = useState(false);
+  const [payoutsLoading, setPayoutsLoading] = useState(false);
+  const [pendingPayouts, setPendingPayouts] = useState<any[]>([]);
+  const [settlingOrderId, setSettlingOrderId] = useState<string | null>(null);
+
+  const handleDownloadPdf = (inv: Invoice) => {
+    const doc = new jsPDF();
+    doc.setFontSize(18);
+    doc.text('LOGISTICS INVOICE', 20, 24);
+    doc.setFontSize(11);
+    doc.text(`Invoice #: ${inv.invoiceNumber}`, 20, 40);
+    doc.text(`Client: ${inv.clientName}`, 20, 48);
+    doc.text(`Service Type: ${inv.serviceType}`, 20, 56);
+    doc.text(`Status: ${inv.status}`, 20, 64);
+    doc.text(`Due Date: ${new Date(inv.dueDate).toLocaleDateString()}`, 20, 72);
+    doc.text(`Tax: $${inv.tax.toLocaleString()}`, 20, 84);
+    doc.setFontSize(14);
+    doc.text(`Total Amount: $${inv.amount.toLocaleString()}`, 20, 96);
+    doc.save(`${inv.invoiceNumber}.pdf`);
+    toast.success(`Downloaded ${inv.invoiceNumber}.pdf`);
+  };
+
+  const handleOpenPayouts = async () => {
+    setPayoutsOpen(true);
+    setPayoutsLoading(true);
+    try {
+      const res = await fetch(`/api/admin/rider-payouts?companyId=${encodeURIComponent(params.companyId)}`);
+      const json = await res.json();
+      if (res.ok && json.success) {
+        setPendingPayouts((json.data?.orders || []).filter((o: any) => !o.isPaidToRider && o.deliveryFee > 0));
+      } else {
+        toast.error(json.error || 'Failed to load rider payouts');
+      }
+    } catch {
+      toast.error('Failed to load rider payouts');
+    } finally {
+      setPayoutsLoading(false);
+    }
+  };
+
+  const handleSettlePayout = async (order: any) => {
+    setSettlingOrderId(order.id);
+    try {
+      const res = await fetch('/api/admin/rider-payouts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId: order.id,
+          amount: order.deliveryFee,
+          method: 'MPESA',
+          riderName: order.riderName,
+          riderPhone: order.riderPhone,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.error || 'Failed to settle payout');
+      }
+      toast.success(json.message || 'Payout settled');
+      setPendingPayouts((prev) => prev.filter((o) => o.id !== order.id));
+    } catch (err: any) {
+      toast.error(err.message || 'Failed to settle payout');
+    } finally {
+      setSettlingOrderId(null);
+    }
+  };
 
   const filteredInvoices = invoices.filter((inv) => {
     if (!search.trim()) return true;
@@ -64,7 +131,10 @@ export default function BillingClient({ params }: { params: { companyId: string,
           <p className="text-slate-500 font-medium">Q1 2026 Fiscal Period • {params.companyId}</p>
         </div>
         <div className="flex gap-3">
-          <button className="bg-slate-900 text-white px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:bg-black transition-all">
+          <button
+            onClick={handleOpenPayouts}
+            className="bg-slate-900 text-white px-6 py-3 rounded-2xl font-black text-xs uppercase tracking-widest flex items-center gap-2 hover:bg-black transition-all"
+          >
             <CreditCardIcon className="h-5 w-5" /> Run Payouts
           </button>
         </div>
@@ -150,7 +220,10 @@ export default function BillingClient({ params }: { params: { companyId: string,
                     <p className="text-[10px] font-medium text-slate-400">Incl. Taxes</p>
                   </td>
                   <td className="px-8 py-6 text-right">
-                    <button className="text-indigo-600 font-black text-[10px] uppercase tracking-widest hover:underline">
+                    <button
+                      onClick={() => handleDownloadPdf(inv)}
+                      className="text-indigo-600 font-black text-[10px] uppercase tracking-widest hover:underline"
+                    >
                       View PDF
                     </button>
                   </td>
@@ -160,6 +233,42 @@ export default function BillingClient({ params }: { params: { companyId: string,
           </table>
         </div>
       </div>
+
+      {payoutsOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-2xl w-full p-6 space-y-4 shadow-2xl max-h-[80vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="text-lg font-black text-slate-900 uppercase">Pending Rider Payouts</h3>
+              <button onClick={() => setPayoutsOpen(false)} className="text-xs font-bold text-slate-500 hover:text-slate-900">
+                Close
+              </button>
+            </div>
+            {payoutsLoading ? (
+              <p className="text-sm text-slate-500 py-6 text-center">Loading pending payouts...</p>
+            ) : pendingPayouts.length === 0 ? (
+              <p className="text-sm text-slate-500 py-6 text-center">All rider delivery fees are settled.</p>
+            ) : (
+              <div className="divide-y">
+                {pendingPayouts.map((order) => (
+                  <div key={order.id} className="py-3 flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">{order.riderName} ({order.trackingNumber})</p>
+                      <p className="text-xs text-slate-500">Customer: {order.customerName} • Fee: KES {order.deliveryFee.toLocaleString()}</p>
+                    </div>
+                    <button
+                      disabled={settlingOrderId === order.id}
+                      onClick={() => handleSettlePayout(order)}
+                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-black uppercase rounded-xl"
+                    >
+                      {settlingOrderId === order.id ? 'Settling...' : 'Mark Paid'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

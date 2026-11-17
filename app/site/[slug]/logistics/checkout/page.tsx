@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useParams, useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
+import toast, { Toaster } from "react-hot-toast";
 import {
   TruckIcon,
   CheckCircleIcon,
@@ -11,52 +12,117 @@ import {
   ClockIcon,
   ArrowRightIcon,
   ExclamationCircleIcon,
+  DevicePhoneMobileIcon,
+  BanknotesIcon,
 } from "@heroicons/react/24/outline";
 
 export default function LogisticsCheckoutPage() {
   const params = useParams();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const slug = (params?.slug as string) || "";
   const tracking = (searchParams.get("tracking") || "").trim();
+  const paymentFailed = searchParams.get("payment") === "failed";
 
   const [loading, setLoading] = useState(Boolean(tracking));
   const [booking, setBooking] = useState<any | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"MPESA" | "PAYSTACK" | "CASH_ON_DELIVERY">("MPESA");
+  const [mpesaPhone, setMpesaPhone] = useState("");
+  const [processingPayment, setProcessingPayment] = useState(false);
+  const [awaitingMpesaPin, setAwaitingMpesaPin] = useState(false);
+
+  const loadBooking = async () => {
+    if (!tracking) return;
+    try {
+      setLoading(true);
+      const res = await fetch(
+        `/api/logistics/track/${encodeURIComponent(tracking)}?companySlug=${encodeURIComponent(slug)}`
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Unable to load booking details");
+      }
+      setBooking(json.data);
+      setError(null);
+    } catch (err: any) {
+      setError(err.message || "Failed to load booking");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!tracking) {
       setLoading(false);
       return;
     }
-
-    let cancelled = false;
-    (async () => {
-      try {
-        setLoading(true);
-        const res = await fetch(
-          `/api/logistics/track/${encodeURIComponent(tracking)}?companySlug=${encodeURIComponent(slug)}`
-        );
-        const json = await res.json();
-        if (!res.ok) {
-          throw new Error(json.error || "Unable to load booking details");
-        }
-        if (!cancelled) {
-          setBooking(json.data);
-          setError(null);
-        }
-      } catch (err: any) {
-        if (!cancelled) {
-          setError(err.message || "Failed to load booking");
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
+    loadBooking();
   }, [tracking, slug]);
+
+  const handlePayNow = async () => {
+    if (!tracking) return;
+    if (paymentMethod === "MPESA" && mpesaPhone.replace(/\D/g, "").length < 9) {
+      toast.error("Please enter a valid M-Pesa phone number");
+      return;
+    }
+    setProcessingPayment(true);
+    try {
+      const res = await fetch("/api/logistics/pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          trackingNumber: tracking,
+          method: paymentMethod,
+          phoneNumber: mpesaPhone,
+          companySlug: slug,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Payment initiation failed");
+      }
+
+      if (paymentMethod === "PAYSTACK" && json.authorizationUrl) {
+        window.location.href = json.authorizationUrl;
+        return;
+      }
+
+      if (paymentMethod === "MPESA") {
+        setAwaitingMpesaPin(true);
+        toast.success(json.message || "Check your phone for the M-Pesa PIN prompt");
+        return;
+      }
+
+      toast.success("Booking confirmed!");
+      await loadBooking();
+    } catch (err: any) {
+      toast.error(err.message || "Failed to process payment");
+    } finally {
+      setProcessingPayment(false);
+    }
+  };
+
+  const handleVerifyMpesa = async () => {
+    setProcessingPayment(true);
+    try {
+      const res = await fetch(
+        `/api/logistics/pay/verify?provider=mpesa&reference=${encodeURIComponent(tracking)}&slug=${encodeURIComponent(slug)}`
+      );
+      const json = await res.json();
+      if (json.paid) {
+        toast.success("Payment verified! Booking confirmed.");
+        setAwaitingMpesaPin(false);
+        router.push(`/site/${slug}/logistics/trackorder?tracking=${encodeURIComponent(tracking)}`);
+      } else {
+        toast("Payment not yet confirmed. Please complete the M-Pesa prompt and retry.");
+      }
+    } catch {
+      toast.error("Unable to verify M-Pesa payment right now");
+    } finally {
+      setProcessingPayment(false);
+    }
+  };
 
   if (!tracking) {
     return (
@@ -80,6 +146,7 @@ export default function LogisticsCheckoutPage() {
 
   return (
     <div className="min-h-screen bg-[#07090E] text-slate-200 py-16 px-4 sm:px-6 lg:px-8 font-sans">
+      <Toaster position="top-center" />
       <div className="max-w-2xl mx-auto space-y-8">
         <div className="text-center space-y-2">
           <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 text-xs font-bold uppercase tracking-widest">
@@ -89,6 +156,13 @@ export default function LogisticsCheckoutPage() {
             Consignment {tracking}
           </h1>
         </div>
+
+        {paymentFailed && (
+          <div className="p-4 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs flex items-center gap-3">
+            <ExclamationCircleIcon className="w-5 h-5 shrink-0" />
+            <span>Payment verification failed or was cancelled. You can retry below.</span>
+          </div>
+        )}
 
         {loading && (
           <div className="p-10 rounded-3xl bg-slate-900/60 border border-white/10 text-center text-sm text-slate-400">
@@ -157,6 +231,69 @@ export default function LogisticsCheckoutPage() {
                   </span>
                 </div>
                 <CheckCircleIcon className="w-8 h-8 text-emerald-400" />
+              </div>
+            )}
+
+            {booking.status === "PENDING_PAYMENT" && (
+              <div className="p-5 rounded-2xl bg-slate-950 border border-cyan-500/20 space-y-4">
+                <p className="text-xs font-black uppercase tracking-widest text-cyan-400">
+                  Complete Payment to Confirm Dispatch
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {[
+                    { id: "MPESA", label: "M-Pesa STK", icon: DevicePhoneMobileIcon },
+                    { id: "PAYSTACK", label: "Paystack / Card", icon: CreditCardIcon },
+                    { id: "CASH_ON_DELIVERY", label: "Cash on Delivery", icon: BanknotesIcon },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setPaymentMethod(m.id as any)}
+                      className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all ${
+                        paymentMethod === m.id
+                          ? "bg-cyan-500/20 border-cyan-500 text-white"
+                          : "bg-slate-900 border-white/10 text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      <m.icon className="w-4 h-4 shrink-0" />
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+
+                {paymentMethod === "MPESA" && (
+                  <input
+                    type="tel"
+                    value={mpesaPhone}
+                    onChange={(e) => setMpesaPhone(e.target.value)}
+                    placeholder="M-Pesa Phone (e.g. 0712345678)"
+                    className="w-full bg-slate-900 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-cyan-500"
+                  />
+                )}
+
+                {awaitingMpesaPin ? (
+                  <button
+                    type="button"
+                    disabled={processingPayment}
+                    onClick={handleVerifyMpesa}
+                    className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider rounded-xl transition-all"
+                  >
+                    {processingPayment ? "Checking..." : "I Have Entered My M-Pesa PIN — Verify"}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={processingPayment}
+                    onClick={handlePayNow}
+                    className="w-full py-3.5 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-50 text-black font-black text-xs uppercase tracking-wider rounded-xl transition-all"
+                  >
+                    {processingPayment
+                      ? "Processing..."
+                      : paymentMethod === "CASH_ON_DELIVERY"
+                      ? "Confirm Cash on Delivery"
+                      : "Pay Now & Confirm Booking"}
+                  </button>
+                )}
               </div>
             )}
 

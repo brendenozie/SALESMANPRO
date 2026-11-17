@@ -5,6 +5,8 @@ import { useSession, signOut } from "next-auth/react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
+import toast, { Toaster } from "react-hot-toast";
+import jsPDF from "jspdf";
 import {
   TruckIcon,
   MapPinIcon,
@@ -28,6 +30,64 @@ export default function CustomerLogisticsProfilePage() {
   const [activeTab, setActiveTab] = useState<"active" | "history" | "profile">("active");
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any | null>(null);
+  const [actioningId, setActioningId] = useState<string | null>(null);
+
+  const handleDownloadReceipt = (d: any) => {
+    const doc = new jsPDF();
+    doc.setFontSize(18);
+    doc.text("LOGISTICS RECEIPT", 20, 24);
+    doc.setFontSize(11);
+    doc.text(`Tracking #: ${d.trackingNumber}`, 20, 40);
+    doc.text(`Status: ${d.status}`, 20, 48);
+    doc.text(`Pickup: ${d.pickupAddress || "N/A"}`, 20, 56);
+    doc.text(`Delivery: ${d.deliveryAddress || "N/A"}`, 20, 64);
+    doc.text(`Cargo: ${d.packageDescription || "Shipment"}`, 20, 72);
+    doc.setFontSize(14);
+    doc.text(`Total Fee: ${Number(d.fee || 0).toLocaleString()}`, 20, 86);
+    doc.save(`receipt-${d.trackingNumber}.pdf`);
+    toast.success(`Downloaded receipt-${d.trackingNumber}.pdf`);
+  };
+
+  const handleCancelBooking = async (deliveryId: string) => {
+    if (!confirm("Cancel this booking?")) return;
+    setActioningId(deliveryId);
+    try {
+      const res = await fetch(`/api/site/${slug}/me/logistics/${deliveryId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CANCEL", reason: "Cancelled from customer portal" }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to cancel booking");
+      toast.success("Booking cancelled");
+      await fetchProfileData();
+    } catch (err: any) {
+      toast.error(err.message || "Unable to cancel booking");
+    } finally {
+      setActioningId(null);
+    }
+  };
+
+  const handleRescheduleBooking = async (deliveryId: string) => {
+    const nextDate = prompt("Enter new pickup/delivery date (YYYY-MM-DD):");
+    if (!nextDate) return;
+    setActioningId(deliveryId);
+    try {
+      const res = await fetch(`/api/site/${slug}/me/logistics/${deliveryId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "RESCHEDULE", scheduledFor: nextDate }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to reschedule");
+      toast.success("Booking rescheduled");
+      await fetchProfileData();
+    } catch (err: any) {
+      toast.error(err.message || "Unable to reschedule");
+    } finally {
+      setActioningId(null);
+    }
+  };
 
   const fetchProfileData = async () => {
     try {
@@ -74,6 +134,7 @@ export default function CustomerLogisticsProfilePage() {
 
   return (
     <div className="min-h-screen bg-[#07090E] text-slate-200 py-12 px-4 sm:px-6 lg:px-8 font-sans">
+      <Toaster position="top-center" />
       <div className="max-w-5xl mx-auto space-y-10">
         {/* Top Profile Header */}
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 bg-slate-900/60 border border-white/10 p-8 rounded-3xl backdrop-blur-xl">
@@ -209,12 +270,41 @@ export default function CustomerLogisticsProfilePage() {
                       </div>
                     </div>
 
-                    <Link
-                      href={`/site/${slug}/logistics/trackorder?tracking=${d.trackingNumber}`}
-                      className="px-5 py-3 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold text-cyan-400 flex items-center gap-2 shrink-0 transition-all"
-                    >
-                      Track Live <ChevronRightIcon className="w-4 h-4" />
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadReceipt(d)}
+                        className="px-3.5 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold text-slate-300 transition-all"
+                      >
+                        Receipt PDF
+                      </button>
+                      {["REQUESTED", "PENDING_PAYMENT", "CONFIRMED", "SCHEDULED", "DRIVER_ASSIGNED"].includes(d.status) && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={actioningId === d.id}
+                            onClick={() => handleRescheduleBooking(d.id)}
+                            className="px-3.5 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs font-bold text-amber-300 transition-all disabled:opacity-50"
+                          >
+                            Reschedule
+                          </button>
+                          <button
+                            type="button"
+                            disabled={actioningId === d.id}
+                            onClick={() => handleCancelBooking(d.id)}
+                            className="px-3.5 py-2.5 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 rounded-xl text-xs font-bold text-rose-300 transition-all disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                        </>
+                      )}
+                      <Link
+                        href={`/site/${slug}/logistics/trackorder?tracking=${d.trackingNumber}`}
+                        className="px-4 py-2.5 bg-cyan-500/10 hover:bg-cyan-500/20 border border-cyan-500/30 rounded-xl text-xs font-bold text-cyan-400 flex items-center gap-1.5 transition-all"
+                      >
+                        Track <ChevronRightIcon className="w-4 h-4" />
+                      </Link>
+                    </div>
                   </div>
                 ))
               )}

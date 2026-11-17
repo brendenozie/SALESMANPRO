@@ -1,194 +1,260 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/vehicles/route.ts
-
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { ListingStatus, Product } from "@prisma/client";
+import { getAuthSession } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import {
+  ListingStatus,
+  Product,
+  TransportVehicleStatus,
+  TransportVehicleType,
+} from "@prisma/client";
 
-// A helper type to match the frontend's expected vehicle structure
 type VehicleData = {
   id: string;
   plateNumber: string;
   companyId: string;
   make: string;
   model: string;
-  type: 'Motorbike' | 'Car' | 'Van' | 'Bicycle' | 'Lorry';
+  type: "Motorbike" | "Car" | "Van" | "Bicycle" | "Lorry";
   year: number;
   assignedRiderId: string | null;
-  assignedRiderName: string | 'Unassigned';
-  status: 'Active' | 'Maintenance' | 'Retired';
+  assignedRiderName: string | "Unassigned";
+  status: "Active" | "Maintenance" | "Retired";
   mileageKm: number;
   lastServiceDate: string;
 };
 
-
-// --- Data Mapping Helpers ---
-
-
-const mapStatusToPrisma = (status: VehicleData['status']): ListingStatus => {
+const mapStatusToPrisma = (status: VehicleData["status"]): ListingStatus => {
   switch (status) {
-    case 'Active':
+    case "Active":
       return ListingStatus.ACTIVE;
-    case 'Maintenance':
-      // Using 'PENDING' as a proxy for 'Maintenance'
+    case "Maintenance":
       return ListingStatus.PENDING;
-    case 'Retired':
-      // Using 'INACTIVE' as a proxy for 'Retired'
+    case "Retired":
       return ListingStatus.INACTIVE;
     default:
       return ListingStatus.DRAFT;
   }
 };
 
-
-const mapPrismaToStatus = (status: ListingStatus): VehicleData['status'] => {
-    switch (status) {
-      case ListingStatus.ACTIVE:
-        return 'Active';
-      case ListingStatus.PENDING:
-        return 'Maintenance';
-      case ListingStatus.INACTIVE:
-      case ListingStatus.SOLD: // Also consider 'SOLD' as 'Retired'
-        return 'Retired';
-      default:
-        return 'Active';
-    }
-}
-
-
-const formatProductAsVehicle = (product: Product): VehicleData => {
-  return {
-    id: product.id,
-    plateNumber: product.vin || 'N/A', // Using `vin` field for plate number
-    make: product.make || '',
-    companyId: product.companyId || '',
-    model: product.model || '',
-    type: (product.type as VehicleData['type']) || 'Car',
-    year: product.year || new Date().getFullYear(),
-    assignedRiderId: product.contact, // Using `contact` field for rider ID
-    assignedRiderName: product.contactName || 'Unassigned', // Using `contactName` for rider name
-    status: mapPrismaToStatus(product.status),
-    // Parsing mileage string (e.g., "87900 km") to a number
-    mileageKm: parseInt(product.mileage?.replace(/,/g, '').split(' ')[0] || '0'),
-    // Using `serviceHistory` field for the last service date
-    lastServiceDate: product.serviceHistory || new Date().toISOString(),
-  };
+const mapPrismaToStatus = (status: ListingStatus): VehicleData["status"] => {
+  switch (status) {
+    case ListingStatus.ACTIVE:
+      return "Active";
+    case ListingStatus.PENDING:
+      return "Maintenance";
+    case ListingStatus.INACTIVE:
+    case ListingStatus.SOLD:
+      return "Retired";
+    default:
+      return "Active";
+  }
 };
 
-// --- API Handlers ---
+const formatProductAsVehicle = (product: Product): VehicleData => ({
+  id: product.id,
+  plateNumber: product.vin || "N/A",
+  make: product.make || "",
+  companyId: product.companyId || "",
+  model: product.model || "",
+  type: (product.type as VehicleData["type"]) || "Car",
+  year: product.year || new Date().getFullYear(),
+  assignedRiderId: product.contact,
+  assignedRiderName: product.contactName || "Unassigned",
+  status: mapPrismaToStatus(product.status),
+  mileageKm: parseInt(product.mileage?.replace(/,/g, "").split(" ")[0] || "0"),
+  lastServiceDate: product.serviceHistory || new Date().toISOString(),
+});
 
+function mapToTransportStatus(status: VehicleData["status"]): TransportVehicleStatus {
+  if (status === "Maintenance") return "MAINTENANCE";
+  if (status === "Retired") return "RETIRED";
+  return "ACTIVE";
+}
 
-export const GET = withApiHandler(async (request, context) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.user?.companyId;
+function mapFromTransportStatus(status: TransportVehicleStatus): VehicleData["status"] {
+  if (status === "MAINTENANCE") return "Maintenance";
+  if (status === "RETIRED" || status === "OUT_OF_SERVICE") return "Retired";
+  return "Active";
+}
 
-  if (!companyId) {
-    return formatResponse(false, null, "Company ID is required.", 400);
+function mapToTransportType(type: string): TransportVehicleType {
+  const upper = (type || "").toUpperCase();
+  if (upper.includes("LORRY") || upper.includes("TRUCK")) return "TRUCK";
+  if (upper.includes("BUS")) return "BUS";
+  if (upper.includes("CAR")) return "CAR";
+  return "VAN";
+}
+
+export const GET = withApiHandler(async (request) => {
+  const session = await getAuthSession();
+  if (!session?.user) {
+    return formatResponse(false, null, "Unauthorized", 401);
   }
 
-  // Extract search and filter params from the request
+  const { searchParams } = new URL(request.url);
+  const requestedCompanyId = searchParams.get("companyId");
+  const scope = await resolveAuthorizedCompany(session.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
+
   const searchTerm = searchParams.get("searchTerm") || "";
   const filterType = searchParams.get("filterType") || "All";
   const filterStatus = searchParams.get("filterStatus") || "All";
 
-  // Build the Prisma query's `where` clause
-  const where: any = {
-    companyId,
-    // Add a condition to only fetch products that are vehicles.
-    // We assume a vehicle must have a `make` and `model`.
-    make: { not: null },
-    model: { not: null },
-  };
-
-  if (searchTerm) {
-    where.OR = [
-      { vin: { contains: searchTerm, mode: 'insensitive' } }, // plateNumber
-      { make: { contains: searchTerm, mode: 'insensitive' } },
-      { model: { contains: searchTerm, mode: 'insensitive' } },
-      { contactName: { contains: searchTerm, mode: 'insensitive' } }, // rider name
-    ];
-  }
-
-  if (filterType !== "All") {
-    where.type = filterType;
-  }
-
-  if (filterStatus !== "All") {
-    where.status = mapStatusToPrisma(filterStatus as VehicleData['status']);
-  }
-
-  
-    const cacheKey = buildTenantCacheKey(companyId, "delivery-vehicles", {});
-
+  const cacheKey = buildTenantCacheKey(companyId, "delivery-vehicles", {
+    searchTerm,
+    filterType,
+    filterStatus,
+  });
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
 
-  const products = await prisma.product.findMany({
-    where,
-    orderBy: { createdAt: 'desc' },
+  // 1. Canonical TransportVehicle records
+  const transportVehicles = await prisma.transportVehicle.findMany({
+    where: {
+      companyId,
+      ...(filterStatus !== "All"
+        ? { status: mapToTransportStatus(filterStatus as VehicleData["status"]) }
+        : {}),
+      ...(searchTerm
+        ? {
+            OR: [
+              { registration: { contains: searchTerm, mode: "insensitive" } },
+              { make: { contains: searchTerm, mode: "insensitive" } },
+              { model: { contains: searchTerm, mode: "insensitive" } },
+            ],
+          }
+        : {}),
+    },
+    include: {
+      transportShifts: {
+        where: { status: "IN_PROGRESS" },
+        include: { driver: { include: { user: { select: { id: true, name: true } } } } },
+        take: 1,
+      },
+    },
+    orderBy: { createdAt: "desc" },
   });
 
-  const vehicles = products.map(formatProductAsVehicle);
+  const canonicalFormatted: VehicleData[] = transportVehicles.map((v) => ({
+    id: v.id,
+    plateNumber: v.registration,
+    companyId: v.companyId,
+    make: v.make,
+    model: v.model,
+    type: (v.type === "TRUCK" ? "Lorry" : v.type === "CAR" ? "Car" : "Van") as VehicleData["type"],
+    year: v.year || new Date().getFullYear(),
+    assignedRiderId: v.transportShifts?.[0]?.driver?.user?.id || null,
+    assignedRiderName: v.transportShifts?.[0]?.driver?.user?.name || "Unassigned",
+    status: mapFromTransportStatus(v.status),
+    mileageKm: Math.round(v.mileage || 0),
+    lastServiceDate: v.updatedAt.toISOString(),
+  }));
+
+  // 2. Legacy Product-based vehicles (backward-compatible read, deduplicated by plateNumber)
+  const legacyWhere: any = {
+    companyId,
+    make: { not: null },
+    model: { not: null },
+  };
+  if (searchTerm) {
+    legacyWhere.OR = [
+      { vin: { contains: searchTerm, mode: "insensitive" } },
+      { make: { contains: searchTerm, mode: "insensitive" } },
+      { model: { contains: searchTerm, mode: "insensitive" } },
+      { contactName: { contains: searchTerm, mode: "insensitive" } },
+    ];
+  }
+  if (filterType !== "All") legacyWhere.type = filterType;
+  if (filterStatus !== "All") legacyWhere.status = mapStatusToPrisma(filterStatus as VehicleData["status"]);
+
+  const products = await prisma.product.findMany({
+    where: legacyWhere,
+    orderBy: { createdAt: "desc" },
+  });
+
+  const seenPlates = new Set(canonicalFormatted.map((v) => v.plateNumber.toUpperCase()));
+  const legacyFormatted = products
+    .map(formatProductAsVehicle)
+    .filter((v) => !seenPlates.has(v.plateNumber.toUpperCase()));
+
+  const vehicles = [...canonicalFormatted, ...legacyFormatted];
 
   try {
-      await cacheSet(cacheKey, vehicles, 60);
-  } catch (e) {
-    console.error("Failed to cache delivery vehicles data:", e);
-  }
+    await cacheSet(cacheKey, vehicles, 60);
+  } catch (e) {}
 
   return formatResponse(true, vehicles, "Vehicles fetched successfully.", 200);
 });
 
-
-
-export const POST = withApiHandler(async (request, context) => {
-  
-  const body: Omit<VehicleData, 'id'> = await request.json();
-  const { 
-    plateNumber, make, model, type, year, 
-    assignedRiderId, assignedRiderName, status, 
-    mileageKm, lastServiceDate ,
-    companyId
-  } = body;
-  
-  if (!companyId) {
-    return formatResponse(false, null, "Authentication error: Company ID not found.", 401);
+export const POST = withApiHandler(async (request) => {
+  const session = await getAuthSession();
+  if (!session?.user) {
+    return formatResponse(false, null, "Unauthorized", 401);
   }
+
+  const body: Omit<VehicleData, "id"> = await request.json();
+  const {
+    plateNumber,
+    make,
+    model,
+    type,
+    year,
+    status,
+    mileageKm,
+    companyId: requestedCompanyId,
+  } = body;
+
+  const scope = await resolveAuthorizedCompany(session.user, requestedCompanyId);
+  if (!scope.authorized || !scope.companyId) {
+    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
+  }
+  const companyId = scope.companyId;
 
   if (!plateNumber || !make || !model) {
     return formatResponse(false, null, "Plate Number, Make, and Model are required.", 400);
   }
 
-  // Create the new vehicle using the Product model
-  const newProduct = await prisma.product.create({
+  const created = await prisma.transportVehicle.create({
     data: {
       companyId,
-      name: `${year} ${make} ${model}`, // Construct a product name
-      vin: plateNumber,
-      make,
-      model,
-      type,
-      year,
-      status: mapStatusToPrisma(status),
-      // Map vehicle-specific data to generic product fields
-      mileage: `${mileageKm} km`,
-      serviceHistory: new Date(lastServiceDate).toISOString(),
-      contact: assignedRiderId,
-      contactName: assignedRiderName,
-      // Default values for other required/important Product fields
-      sellingPrice: 0,
-      quantity: 1,
-    }
+      registration: plateNumber.trim().toUpperCase(),
+      make: make.trim(),
+      model: model.trim(),
+      type: mapToTransportType(type),
+      capacity: type === "Lorry" ? 5000 : type === "Van" ? 1500 : 500,
+      status: mapToTransportStatus(status || "Active"),
+      mileage: Number(mileageKm) || 0,
+      year: year ? Number(year) : new Date().getFullYear(),
+    },
   });
 
-  const newVehicle = formatProductAsVehicle(newProduct);
-  
-    try {
-      await cacheDel(`tenant:${companyId}:delivery-vehicles:*`);
-      await cacheDel(`admin:delivery-vehicles:*`);
-    } catch (e) {}
-    return formatResponse(true, newVehicle, "Vehicle created successfully.", 201);
+  const newVehicle: VehicleData = {
+    id: created.id,
+    plateNumber: created.registration,
+    companyId: created.companyId,
+    make: created.make,
+    model: created.model,
+    type: type || "Van",
+    year: created.year || new Date().getFullYear(),
+    assignedRiderId: null,
+    assignedRiderName: "Unassigned",
+    status: mapFromTransportStatus(created.status),
+    mileageKm: Math.round(created.mileage || 0),
+    lastServiceDate: created.updatedAt.toISOString(),
+  };
+
+  try {
+    await cacheDel(`tenant:${companyId}:delivery-vehicles:*`);
+    await cacheDel(`tenant:${companyId}:vehicles:*`);
+  } catch (e) {}
+
+  return formatResponse(true, newVehicle, "Vehicle created successfully.", 201);
 });
