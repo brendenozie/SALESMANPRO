@@ -82,6 +82,10 @@ const currency = (n: number) =>
 export default function DispatchCenterClient({ companyId }: DispatchCenterClientProps) {
   const [orders, setOrders] = useState<Order[]>([]);
   const [riders, setRiders] = useState<Rider[]>([]);
+  const [vehicles, setVehicles] = useState<any[]>([]);
+  const [selectedVehicleId, setSelectedVehicleId] = useState("");
+  const [slaBreaches, setSlaBreaches] = useState<any[]>([]);
+  const [checkingSla, setCheckingSla] = useState(false);
   const [selected, setSelected] = useState<Order[]>([]);
   const [selectedRider, setSelectedRider] = useState("");
   const [loading, setLoading] = useState(true);
@@ -92,20 +96,42 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
   // FETCH DATA
   // ======================================================
 
+  const runSlaCheck = async (autoLog = false) => {
+    try {
+      setCheckingSla(true);
+      const res = await fetch("/api/admin/deliveries/sla-check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ companyId, autoLogIncidents: autoLog }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        setSlaBreaches(json.breaches || []);
+      }
+    } catch {
+      // non-blocking
+    } finally {
+      setCheckingSla(false);
+    }
+  };
+
   const fetchData = async () => {
     try {
       setLoading(true);
 
-      const [oRes, rRes] = await Promise.all([
+      const [oRes, rRes, vRes] = await Promise.all([
         fetch(`/api/admin/deliveries/orders?companyId=${companyId}`),
         fetch(`/api/admin/transport/store-drivers?companyId=${companyId}`),
+        fetch(`/api/admin/transport/vehicles?companyId=${companyId}&status=ACTIVE`),
       ]);
 
       const oData = await oRes.json();
       const rData = await rRes.json();
+      const vData = await vRes.json().catch(() => ({}));
 
       setOrders(oData?.data?.items || []);
       setRiders(rData?.data || []);
+      setVehicles(vData?.data || []);
     } catch (err) {
       toast.error("Failed to sync dispatch data");
     } finally {
@@ -114,7 +140,10 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
   };
 
   useEffect(() => {
-    if (companyId) fetchData();
+    if (companyId) {
+      fetchData();
+      runSlaCheck(false);
+    }
   }, [companyId]);
 
   // ======================================================
@@ -218,13 +247,37 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error();
+      const createdJson = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(createdJson.message || "Dispatch failed");
 
-      toast.success("Dispatch created successfully");
+      // If a vehicle is selected, also run capacity-checked route planning
+      const createdDeliveryId = createdJson?.data?.id || createdJson?.delivery?.id;
+      if (selectedVehicleId && createdDeliveryId) {
+        const planRes = await fetch("/api/admin/deliveries/route-plan", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            companyId,
+            vehicleId: selectedVehicleId,
+            deliveryIds: [createdDeliveryId],
+          }),
+        });
+        const planJson = await planRes.json().catch(() => ({}));
+        if (!planRes.ok) {
+          toast.error(planJson.error || "Dispatch created, but route capacity check failed");
+        } else {
+          toast.success(
+            `Route planned (${planJson.plan?.capacityUsedPercent ?? 0}% vehicle capacity used)`
+          );
+        }
+      } else {
+        toast.success("Dispatch created successfully");
+      }
+
       setSelected([]);
       fetchData();
-    } catch {
-      toast.error("Failed to create dispatch");
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to create dispatch");
     } finally {
       setDispatching(false);
     }
@@ -249,16 +302,44 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
           </p>
         </div>
 
-        <div className="relative w-full lg:w-96">
-          <MagnifyingGlassIcon className="h-5 w-5 absolute left-4 top-4 text-slate-400" />
-          <input
-            placeholder="Search address or customer..."
-            className="w-full pl-12 pr-4 py-4 rounded-2xl border border-slate-200 bg-white font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center w-full lg:w-auto">
+          <button
+            type="button"
+            disabled={checkingSla}
+            onClick={() => runSlaCheck(true)}
+            className="px-4 py-3.5 rounded-2xl bg-amber-500/10 border border-amber-300 text-amber-800 text-xs font-black uppercase tracking-wider hover:bg-amber-500/20 transition-all disabled:opacity-50"
+          >
+            {checkingSla ? "Scanning SLA..." : `Check SLA (${slaBreaches.length})`}
+          </button>
+          <div className="relative w-full lg:w-96">
+            <MagnifyingGlassIcon className="h-5 w-5 absolute left-4 top-4 text-slate-400" />
+            <input
+              placeholder="Search address or customer..."
+              className="w-full pl-12 pr-4 py-4 rounded-2xl border border-slate-200 bg-white font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
         </div>
       </div>
+
+      {slaBreaches.length > 0 && (
+        <div className="mb-8 p-5 rounded-3xl bg-rose-50 border border-rose-200 text-rose-900 space-y-2">
+          <p className="text-xs font-black uppercase tracking-widest text-rose-600">
+            Active SLA Breach Alerts ({slaBreaches.length})
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {slaBreaches.slice(0, 6).map((b) => (
+              <span
+                key={b.deliveryId}
+                className="px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-xs font-bold"
+              >
+                {b.trackingNumber} — {b.breachType.replace(/_/g, " ")} ({b.minutesOverdue}m overdue)
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {loading ? (
         <div className="p-20 flex flex-col items-center">
@@ -403,6 +484,22 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
                 {riders.map((r) => (
                   <option key={r.id || r.userId} value={r.userId || r.id}>
                     {r.name}
+                  </option>
+                ))}
+              </select>
+
+              <label className="block text-xs font-black uppercase tracking-wider text-slate-500 mt-4 mb-2">
+                Assign Fleet Vehicle (Capacity Check)
+              </label>
+              <select
+                value={selectedVehicleId}
+                onChange={(e) => setSelectedVehicleId(e.target.value)}
+                className="w-full p-4 rounded-2xl border border-slate-200 font-semibold"
+              >
+                <option value="">No Vehicle Capacity Constraint</option>
+                {vehicles.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.registration} — {v.make} {v.model} ({v.capacity} kg cap)
                   </option>
                 ))}
               </select>
