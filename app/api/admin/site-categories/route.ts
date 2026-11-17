@@ -15,6 +15,7 @@ export const GET = withApiHandler(async (request) => {
   } catch (e) {}
 
   const categories = await prisma.companyCategory.findMany({
+    take: 100,
     include: {
       _count: {
         select: {

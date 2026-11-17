@@ -12,6 +12,7 @@ async function handleGET(request: Request, context: HandlerContext) {
 
   try {
     const departures = await prisma.tourDeparture.findMany({
+      take: 200,
       where: {
         companyId,
         ...(tourPackageId && { tourPackageId }),

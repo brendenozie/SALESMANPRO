@@ -38,6 +38,7 @@ async function handleGET(request: Request) {
 
     const trainers = await prisma.educator.findMany({
       where: { companyId: company.id },
+      take: 100,
       include: { user: { select: { id: true, name: true, email: true, phone: true } } },
       orderBy: { createdAt: 'desc' },
     });

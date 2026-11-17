@@ -25,6 +25,7 @@ async function handleGET(request: Request) {
   } catch (e) {}
 
   const testimonials = await prisma.testimonial.findMany({
+      take: 100,
       where,
       // orderBy: { createdAt: 'desc' },
     });

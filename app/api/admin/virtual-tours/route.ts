@@ -26,6 +26,7 @@ export const GET = withApiHandler(async (request: Request) => {
   }
 
   const virtualTours = await prisma.content.findMany({
+    take: 100,
     where: {
       companyId: company.id,
       contentType: 'VIDEO',

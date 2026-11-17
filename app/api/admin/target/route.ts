@@ -114,6 +114,7 @@ async function handleGET(request: Request) {
 
     // STEP 2: Cache miss - query database with optimized select
     const targets = await prisma.target.findMany({
+      take: 200,
       select: TARGET_SELECT,
       orderBy: { createdAt: "desc" },
     });

@@ -20,6 +20,7 @@ const companyId = searchParams.get('companyId');
   } catch (e) {}
   
   const writers = await prisma.writer.findMany({
+take: 100,
 where: companyId ? { companyId } : {},
 include: {
 user: true,

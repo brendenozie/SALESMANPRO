@@ -22,6 +22,7 @@ async function handleGET(_request: Request, context: any) {
 
     const videos = await prisma.video.findMany({
       where: { companyId },
+      take: 100,
       include: { mediaAsset: true, album: true },
       orderBy: { createdAt: "desc" },
     });

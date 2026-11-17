@@ -21,6 +21,7 @@ import { sendStudentCbcReportCardNotification } from "@/lib/school/whatsappSchoo
           if (Array.isArray(studentIds) && studentIds.length > 0) {
             const ownedStudents = await prisma.student.findMany({
               where: { id: { in: studentIds }, companyId },
+              take: 500,
               select: { id: true },
             });
             const ownedSet = new Set(ownedStudents.map((s) => s.id));

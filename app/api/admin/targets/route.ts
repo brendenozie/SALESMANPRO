@@ -21,6 +21,8 @@ async function getTargets(req: Request) {
       where: {
         companyId: companyId,
       },
+      take: limit,
+      skip,
       include: {
         salesAgent: {
           include: { user: { select: { name: true } } },

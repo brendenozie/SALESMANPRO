@@ -112,6 +112,7 @@ export const DELETE = withApiHandler(async (_request: Request, context: any) => 
   // Find videos in album to clean up media assets
   const videos = await prisma.video.findMany({
     where: { albumId: id },
+    take: 500,
     select: { id: true, mediaAssetId: true },
   });
 

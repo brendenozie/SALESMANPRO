@@ -20,6 +20,7 @@ async function getSponsors(_req: Request, context: any) {
 
     const sponsors = await prisma.sponsor.findMany({
       where: { companyId },
+      take: 100,
       orderBy: { createdAt: 'desc' },
     });
 

@@ -35,6 +35,7 @@ async function handleGET(request: Request) {
 
     const clients = await prisma.client.findMany({
       where: { companyId: company.id },
+      take: 100,
       include: { user: { select: { id: true, name: true, email: true, phone: true } } },
       orderBy: { joinDate: "desc" },
     });

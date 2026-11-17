@@ -212,6 +212,7 @@ export const DELETE = withApiHandler(async (_, { params }) => {
 //   await prisma.$transaction(async (tx) => {
 //     if (academicLevelIds) {
 //       const validLevels = await tx.academicLevel.findMany({
+//         take: 100,
 //         where: { id: { in: academicLevelIds }, companyId: existingCourse.companyId },
 //         select: { id: true },
 //       });

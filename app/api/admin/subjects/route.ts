@@ -18,6 +18,7 @@ async function handleGET(request: Request) {
   //   if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   // } catch (e) {}
   // const subjects = await prisma.subject.findMany({
+  //   take: 100,
   //   //   include: {
   //   //     _count: {
   //   //       select: { courses: true }, // Count of courses under this subject

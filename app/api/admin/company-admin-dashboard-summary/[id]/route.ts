@@ -227,6 +227,7 @@ export const DELETE = withApiHandler(handleDelete);
 //     // 1. Handle Academic Level Assignments
 //     if (academicLevelIds !== undefined) {
 //       const existingAcademicLevels = await tx.academicLevel.findMany({
+//         take: 100,
 //         where: {
 //           id: { in: academicLevelIds },
 //           companyId: existingCourse.companyId,

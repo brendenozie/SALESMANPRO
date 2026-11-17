@@ -28,6 +28,7 @@ const slugify = (text: string) =>
 
         const tourPackages = await prisma.tourPackage.findMany({
           where: { companyId },
+          take: 100,
           include: {
             destinations: true,
             departures: {
