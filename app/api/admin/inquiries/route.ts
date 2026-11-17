@@ -33,6 +33,7 @@ import { InquiryStatus } from "@prisma/client";
             where: { companyId },
             include: { company: true },
             orderBy: { receivedAt: "desc" },
+            take: 200,
           });
 
           try {

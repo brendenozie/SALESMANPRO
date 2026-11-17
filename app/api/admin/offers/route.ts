@@ -31,6 +31,7 @@ const VALID_STATUSES = ["Pending", "Accepted", "Rejected", "Closed"];
               const offers = await prisma.offerContract.findMany({
                 where: { companyId },
                 orderBy: { offerDate: "desc" },
+                take: 200,
                 include: {
                   property: { select: { name: true, id: true, images: true } },
                   client: { select: { name: true, id: true, email: true } },

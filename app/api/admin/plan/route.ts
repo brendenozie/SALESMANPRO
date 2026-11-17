@@ -18,8 +18,10 @@ const getHandler = async (request: Request) => {
   const { searchParams } = new URL(request.url);
 
   // Pagination params
-  const page = parseInt(searchParams.get("page") || "1", 10);
-  const perPage = parseInt(searchParams.get("perPage") || "10", 10);
+  const parsedPage = parseInt(searchParams.get("page") || "1", 10);
+  const parsedPerPage = parseInt(searchParams.get("perPage") || "10", 10);
+  const page = Math.max(1, Number.isFinite(parsedPage) ? parsedPage : 1);
+  const perPage = Math.min(Math.max(1, Number.isFinite(parsedPerPage) ? parsedPerPage : 10), 100);
   const skip = (page - 1) * perPage;
 
   // Filters
@@ -33,7 +35,7 @@ const getHandler = async (request: Request) => {
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return NextResponse.json(cached, { status: 200 });
-  } catch (e) {}
+  } catch (e) { }
 
   let totalItems = await prisma.plan.count({ where });
   let plans = await prisma.plan.findMany({
@@ -82,7 +84,7 @@ const getHandler = async (request: Request) => {
     if (plans && plans.length > 0) {
       await cacheSet(cacheKey, { plans, totalItems, totalPages, currentPage: page, perPage }, 60);
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return NextResponse.json(
     {
@@ -136,9 +138,9 @@ const postHandler = async (request: Request) => {
   try {
     await cacheDel(`tenant:${companyId}:plan:*`);
     await cacheDel(`admin:plan:*`);
-  } catch (e) {}
+  } catch (e) { }
   return NextResponse.json(newPlan, { status: 201 });
 };
 
-export const GET = withApiHandler(getHandler, { requireAuth: false, requireRateLimit: false });
-export const POST = withApiHandler(postHandler);
+export const GET = withApiHandler(getHandler, { requireAuth: false, requireRateLimit: true });
+export const POST = withApiHandler(postHandler, { requireAuth: true, requireRateLimit: true });

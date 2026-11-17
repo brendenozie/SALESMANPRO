@@ -19,6 +19,7 @@ export const GET = withApiHandler(
       include: {
         _count: { select: { activities: true } },
       },
+      take: 100,
     });
 
     // Auto-seed default activity types and starter activities if none exist
@@ -31,12 +32,13 @@ export const GET = withApiHandler(
         include: {
           _count: { select: { activities: true } },
         },
+        take: 100,
       });
     }
 
     return formatResponse(true, types, "Activity types retrieved", 200);
   },
-  { requireAuth: false }
+  { requireAuth: false, requireRateLimit: true }
 );
 
 export const POST = withApiHandler(

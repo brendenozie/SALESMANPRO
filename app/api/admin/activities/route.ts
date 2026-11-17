@@ -21,8 +21,10 @@ export const GET = withApiHandler(
     const activityTypeId = searchParams.get("activityTypeId");
     const activityTypeSlug = searchParams.get("type") || searchParams.get("activityType") || searchParams.get("activityTypeSlug") || searchParams.get("slug");
     const publishedOnly = searchParams.get("publishedOnly") === "true";
-    const page = parseInt(searchParams.get("page") ?? "1");
-    const limit = Math.min(parseInt(searchParams.get("limit") ?? "20"), 100);
+    const parsedPage = parseInt(searchParams.get("page") ?? "1", 10);
+    const parsedLimit = parseInt(searchParams.get("limit") ?? "20", 10);
+    const page = Math.max(1, Number.isFinite(parsedPage) ? parsedPage : 1);
+    const limit = Math.min(Math.max(1, Number.isFinite(parsedLimit) ? parsedLimit : 20), 100);
     const skip = (page - 1) * limit;
 
     if (!companyId && companySlug) {
@@ -89,7 +91,7 @@ export const GET = withApiHandler(
       200
     );
   },
-  { requireAuth: false }
+  { requireAuth: false, requireRateLimit: true }
 );
 
 // ── POST ─────────────────────────────────────────────────────────────────────

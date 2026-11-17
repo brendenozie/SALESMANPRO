@@ -35,6 +35,7 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
             consumer: true,
           },
           orderBy: { dateTime: "asc" },
+          take: 200,
         });
 
         try {

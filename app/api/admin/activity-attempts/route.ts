@@ -49,7 +49,11 @@ export const GET = withApiHandler(
     if (activityId) {
       let resolvedActId = activityId;
       if (!isValidObjectId(activityId)) {
-        const allActs = await prisma.activity.findMany({ where: { companyId }, select: { id: true, content: true, title: true } });
+        const allActs = await prisma.activity.findMany({
+          where: { companyId },
+          select: { id: true, content: true, title: true },
+          take: 200,
+        });
         const matched = allActs.find(
           (a) => a.id === activityId || (a.content as any)?.slug === activityId || a.title.toLowerCase().includes(activityId.toLowerCase())
         );
@@ -104,7 +108,7 @@ export const GET = withApiHandler(
       200
     );
   },
-  { requireAuth: false }
+  { requireAuth: false, requireRateLimit: true }
 );
 
 // ── POST ─────────────────────────────────────────────────────────────────────
@@ -311,5 +315,5 @@ export const POST = withApiHandler(
       existingAttempt ? 200 : 201
     );
   },
-  { requireAuth: false }
+  { requireAuth: false, requireRateLimit: true }
 );
