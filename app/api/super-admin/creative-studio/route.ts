@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthSession } from "@/lib/auth";
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
-import { evaluateGlobalStorageRole } from "@/lib/auth/cloudStorageAuth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody } from "@/lib/api/parseBody";
 import fs from "fs";
 import path from "path";
 
@@ -125,95 +126,101 @@ async function savePersistedCampaign(updatedCampaign: any): Promise<void> {
   }
 }
 
-export async function GET(req: NextRequest) {
-  const isAuth = await checkAdminAuth();
-  if (!isAuth) {
-    return NextResponse.json({ error: "Unauthorized: Super Admin or Ghuba Admin required" }, { status: 403 });
-  }
+  const patchCampaignSchema = z.object({
+    campaignId: z.string().trim().min(1, "campaignId is required"),
+    creativeApprovalStatus: z.string().optional(),
+    publishingStatus: z.string().optional(),
+    revisionNote: z.string().optional(),
+    author: z.string().optional(),
+  });
 
-  try {
-    const campaigns = await getPersistedCampaigns();
-    return NextResponse.json(campaigns);
-  } catch (err: any) {
+export const GET = withApiHandler(
+  async () => {
+    try {
+      const campaigns = await getPersistedCampaigns();
+      return NextResponse.json(campaigns);
+    } catch (err: any) {
+      console.error("[CreativeStudio] GET error:", err);
+      return NextResponse.json(
+        { error: "Failed to read campaigns" },
+        { status: 500 }
+      );
+    }
+  },
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN", "GHUBA_ADMIN"] }
+);
+
+  export const PATCH = withApiHandler(
+    async (req: NextRequest) => {
+      try {
+        const parsed = await parseJsonBody(req, patchCampaignSchema);
+        if ("error" in parsed) {
+          return parsed.error;
+        }
+
+          const { campaignId, creativeApprovalStatus, publishingStatus, revisionNote, author } = parsed.data;
+
+          const campaigns = await getPersistedCampaigns();
+          const targetIdx = campaigns.findIndex((c: any) => c.id === campaignId);
+          if (targetIdx === -1) {
+            return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
+          }
+
+          const campaign = { ...campaigns[targetIdx] };
+
+          // GATE 1: Creative Approval Status
+          if (creativeApprovalStatus !== undefined) {
+            campaign.creativeApprovalStatus = creativeApprovalStatus;
+          }
+
+          // GATE 2: Publishing Authorization Status (Strict Separation)
+          if (publishingStatus !== undefined) {
+            // Invariant: Cannot authorize publishing unless creative craftsmanship is already approved
+            if (
+              publishingStatus === "Authorized for Syndication" &&
+              campaign.creativeApprovalStatus !== "Approved by Creative Director"
+            ) {
+              return NextResponse.json(
+                {
+                  error: "Cannot authorize publishing: Gate 1 (Creative Approval) must be granted by Creative Director first.",
+                },
+                { status: 400 }
+              );
+            }
+            campaign.publishingStatus = publishingStatus;
+          }
+
+          // Append to immutable revision history audit trail
+          if (revisionNote) {
+            if (!campaign.revisionHistory) {
+              campaign.revisionHistory = [];
+            }
+            campaign.revisionHistory.push({
+              id: `rev-${Date.now()}`,
+              date: new Date().toISOString().split("T")[0],
+              timestamp: new Date().toISOString(),
+              author: author || "Super Admin",
+              note: revisionNote,
+              previousState: {
+                creativeApprovalStatus: campaigns[targetIdx].creativeApprovalStatus,
+                publishingStatus: campaigns[targetIdx].publishingStatus,
+              },
+            });
+          }
+
+          await savePersistedCampaign(campaign);
+
+          return NextResponse.json({
+            success: true,
+            campaign,
+          });
+    } catch (err: any) {
+    console.error("[CreativeStudio] PATCH error:", err);
     return NextResponse.json(
-      { error: "Failed to read campaigns", details: err.message },
+      { error: "Failed to update campaign" },
       { status: 500 }
     );
   }
-}
-
-export async function PATCH(req: NextRequest) {
-  const isAuth = await checkAdminAuth();
-  if (!isAuth) {
-    return NextResponse.json({ error: "Unauthorized: Super Admin or Ghuba Admin required" }, { status: 403 });
-  }
-
-  try {
-    const body = await req.json();
-    const { campaignId, creativeApprovalStatus, publishingStatus, revisionNote, author } = body;
-
-    if (!campaignId) {
-      return NextResponse.json({ error: "campaignId is required" }, { status: 400 });
-    }
-
-    const campaigns = await getPersistedCampaigns();
-    const targetIdx = campaigns.findIndex((c: any) => c.id === campaignId);
-    if (targetIdx === -1) {
-      return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
-    }
-
-    const campaign = { ...campaigns[targetIdx] };
-
-    // GATE 1: Creative Approval Status
-    if (creativeApprovalStatus !== undefined) {
-      campaign.creativeApprovalStatus = creativeApprovalStatus;
-    }
-
-    // GATE 2: Publishing Authorization Status (Strict Separation)
-    if (publishingStatus !== undefined) {
-      // Invariant: Cannot authorize publishing unless creative craftsmanship is already approved
-      if (
-        publishingStatus === "Authorized for Syndication" &&
-        campaign.creativeApprovalStatus !== "Approved by Creative Director"
-      ) {
-        return NextResponse.json(
-          {
-            error: "Cannot authorize publishing: Gate 1 (Creative Approval) must be granted by Creative Director first.",
-          },
-          { status: 400 }
-        );
-      }
-      campaign.publishingStatus = publishingStatus;
-    }
-
-    // Append to immutable revision history audit trail
-    if (revisionNote) {
-      if (!campaign.revisionHistory) {
-        campaign.revisionHistory = [];
-      }
-      campaign.revisionHistory.push({
-        id: `rev-${Date.now()}`,
-        date: new Date().toISOString().split("T")[0],
-        timestamp: new Date().toISOString(),
-        author: author || "Super Admin",
-        note: revisionNote,
-        previousState: {
-          creativeApprovalStatus: campaigns[targetIdx].creativeApprovalStatus,
-          publishingStatus: campaigns[targetIdx].publishingStatus,
-        },
-      });
-    }
-
-    await savePersistedCampaign(campaign);
-
-    return NextResponse.json({
-      success: true,
-      campaign,
-    });
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: "Failed to update campaign", details: err.message },
-      { status: 500 }
-    );
-  }
-}
+},
+{ requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN", "GHUBA_ADMIN"] }
+);
