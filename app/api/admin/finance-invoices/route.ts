@@ -17,6 +17,7 @@ const getInvoicesLogic = async (req: Request) => {
   } catch (e) {}
 
   const invoices = await prisma.invoice.findMany({
+    take: 500,
     where: { companyId },
     include: {
       items: true,

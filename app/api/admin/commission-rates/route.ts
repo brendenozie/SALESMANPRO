@@ -96,6 +96,7 @@ export async function GET(req: Request) {
 
   try {
     const rates = await prisma.commissionRate.findMany({
+      take: 200,
       where: { companyId },
       include: {
         product: {

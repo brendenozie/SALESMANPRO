@@ -17,6 +17,7 @@ async function handleGetAppointments(request: Request) {
   } catch (e) { }
 
   const appointments = await prisma.financeAppointment.findMany({
+    take: 500,
     where: { companyId },
     include: {
       client: {

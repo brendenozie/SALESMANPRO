@@ -22,6 +22,7 @@ const getFeeStructuresLogic = async (request: Request) => {
   } catch (e) {}
 
   const feeStructures = await prisma.feeStructure.findMany({
+    take: 200,
     where: { companyId },
     include: {
       items: true,

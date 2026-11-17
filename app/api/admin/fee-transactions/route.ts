@@ -14,6 +14,7 @@ export const GET = withApiHandler(async (request: NextRequest) => {
 
   // 1. Fetch fee records with payments for this school
   const feeRecords = await prisma.studentFeeRecord.findMany({
+    take: 500,
     where: {
       student: {
         companyId: companyId,

@@ -21,6 +21,7 @@ export async function GET(req: Request) {
   } catch (e) {}
 
   const staffMembers = await prisma.staffProfile.findMany({
+      take: 500,
       where: { companyId: companyId as string },
       include: { user: { select: { name: true } } }
     });

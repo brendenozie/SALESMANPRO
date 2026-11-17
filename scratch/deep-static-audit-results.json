@@ -8,7 +8,7 @@
     "unauthenticatedFinancialOrOrdersCount": 19,
     "bodyCompanyIdTrustRiskCount": 256,
     "errorMessageLeakageCount": 383,
-    "unboundedFindManyCount": 189,
+    "unboundedFindManyCount": 179,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
@@ -1439,7 +1439,7 @@
           "GET",
           "POST"
         ],
-        "line": 113,
+        "line": 114,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1462,7 +1462,7 @@
           "GET",
           "POST"
         ],
-        "line": 47,
+        "line": 48,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1509,7 +1509,7 @@
           "GET",
           "POST"
         ],
-        "line": 43,
+        "line": 44,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1521,7 +1521,7 @@
           "GET",
           "POST"
         ],
-        "line": 50,
+        "line": 51,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1533,7 +1533,7 @@
           "GET",
           "POST"
         ],
-        "line": 43,
+        "line": 44,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -7783,29 +7783,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/commission-rates/route.ts",
-        "endpoint": "/api/admin/commission-rates",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST",
-          "GET"
-        ],
-        "line": 98,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/commissions/route.ts",
-        "endpoint": "/api/admin/commissions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 18,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/communications/route.ts",
         "endpoint": "/api/admin/communications",
         "category": "admin",
@@ -8035,90 +8012,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/fee-invoices/route.ts",
-        "endpoint": "/api/admin/fee-invoices",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 28,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/fee-structure/route.ts",
-        "endpoint": "/api/admin/fee-structure",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 24,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/fee-transactions/route.ts",
-        "endpoint": "/api/admin/fee-transactions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 16,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/fees/route.ts",
-        "endpoint": "/api/admin/fees",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 92,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/finance-appointments/route.ts",
-        "endpoint": "/api/admin/finance-appointments",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 19,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/finance-clients/route.ts",
-        "endpoint": "/api/admin/finance-clients",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 29,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/finance-invoices/route.ts",
-        "endpoint": "/api/admin/finance-invoices",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 19,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/fitness-curriculum/[id]/route.ts",
         "endpoint": "/api/admin/fitness-curriculum/[id]",
         "category": "admin",
@@ -8306,17 +8199,6 @@
           "POST"
         ],
         "line": 29,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/payroll/route.ts",
-        "endpoint": "/api/admin/payroll",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 23,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {

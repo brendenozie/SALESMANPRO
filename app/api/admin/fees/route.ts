@@ -90,6 +90,7 @@ async function handlePostFeeRecord(request: Request) {
 
   // 1️⃣ Fetch fee items
   const feeItems = await prisma.feeItem.findMany({
+    take: 200,
     where: {
       id: { in: feeItemIds },
       companyId: schoolId,
@@ -110,6 +111,7 @@ async function handlePostFeeRecord(request: Request) {
 
   // 2️⃣ Prevent duplicates
   const existing = await prisma.studentFeeRecord.findMany({
+    take: 500,
     where: {
       studentId: { in: targetStudentIds },
       academicYear,

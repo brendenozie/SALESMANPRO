@@ -16,6 +16,7 @@ export async function GET(request: Request) {
   try {
     // 1. Fetch all commission records with related data
     const commissionStats = await prisma.commission.findMany({
+      take: 500,
       where: { companyId },
       include: {
         product: { select: { name: true, sellingPrice: true, category: true } },
@@ -29,12 +30,14 @@ export async function GET(request: Request) {
 
     // 2. Fetch standard rates assigned to products
     const productRates = await prisma.commissionRate.findMany({
+      take: 200,
       where: { companyId },
       include: { product: { select: { name: true } } },
     });
 
     // 3. Aggregate Agent Performance
     const agentPerformance = await prisma.salesAgent.findMany({
+      take: 200,
       where: { companyId },
       include: {
         user: { select: { name: true } },
