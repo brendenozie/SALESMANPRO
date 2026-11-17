@@ -6,18 +6,17 @@ import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
 // --- Helper: Generate Unique Login Code ---
 async function generateUniqueLoginCode(): Promise<string> {
-  const maxAttempts = 5;
-
-  for (let i = 0; i < maxAttempts; i++) {
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-
-    const existingParent = await prisma.parent.findUnique({
-      where: { loginCode: code },
-      select: { id: true },
-    });
-
-    if (!existingParent) return code;
-  }
+  const candidates = Array.from({ length: 10 }, () =>
+    Math.floor(100000 + Math.random() * 900000).toString(),
+  );
+  const existing = await prisma.parent.findMany({
+    where: { loginCode: { in: candidates } },
+    select: { loginCode: true },
+    take: 10,
+  });
+  const used = new Set(existing.map((e) => e.loginCode));
+  const available = candidates.find((c) => !used.has(c));
+  if (available) return available;
 
   throw new Error(
     "Failed to generate a unique login code after multiple attempts.",

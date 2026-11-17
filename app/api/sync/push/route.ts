@@ -64,37 +64,38 @@ export const POST = withApiHandler(async (req, context) => {
     const operations = Array.isArray(body.operations) ? body.operations : [];
 
     // Enforce strict tenant isolation on every operation in the batch
-    for (const op of operations) {
-      if (op.companyId && op.companyId !== companyId) {
-        await prisma.syncConflictRecord
-          .create({
-            data: {
-              companyId,
-              storeId,
-              deviceId,
-              operationId: op.operationId || "SPOOF_ATTEMPT",
-              entityType: op.entityType || "UNKNOWN",
-              conflictType: "UNAUTHORIZED_DEVICE",
-              severity: "CRITICAL",
-              status: "OPEN",
-              clientPayload: {
-                attemptedCompanyId: op.companyId,
-                authenticatedCompanyId: companyId,
-              },
-              details: `Security alert: Device ${deviceId} attempted to push operation ${op.operationId} for foreign tenant ${op.companyId}.`,
-            },
-          })
+              const spoofedOp = operations.find(
+                (op: any) => op.companyId && op.companyId !== companyId
+              );
+              if(spoofedOp) {
+                await prisma.syncConflictRecord
+                  .create({
+                    data: {
+                      companyId,
+                      storeId,
+                      deviceId,
+                      operationId: spoofedOp.operationId || "SPOOF_ATTEMPT",
+                      entityType: spoofedOp.entityType || "UNKNOWN",
+                      conflictType: "UNAUTHORIZED_DEVICE",
+                      severity: "CRITICAL",
+                      status: "OPEN",
+                      clientPayload: {
+                        attemptedCompanyId: spoofedOp.companyId,
+                        authenticatedCompanyId: companyId,
+                      },
+                details: `Security alert: Device ${deviceId} attempted to push operation ${spoofedOp.operationId} for foreign tenant ${spoofedOp.companyId}.`,
+          },
+            })
           .catch(() => null);
 
-        return NextResponse.json(
-          {
-            success: false,
-            code: "TENANT_ISOLATION_VIOLATION",
-            error: `Cross-tenant operation rejected for operationId=${op.operationId}`,
-          },
-          { status: 403, headers: CORS_HEADERS }
-        );
-      }
+      return NextResponse.json(
+        {
+          success: false,
+          code: "TENANT_ISOLATION_VIOLATION",
+          error: `Cross-tenant operation rejected for operationId=${spoofedOp.operationId}`,
+        },
+        { status: 403, headers: CORS_HEADERS }
+      );
     }
 
     const offlineGrantToken =

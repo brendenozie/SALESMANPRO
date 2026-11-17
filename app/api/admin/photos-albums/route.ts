@@ -28,6 +28,7 @@ const getHandler = async (_request: Request, context: any) => {
       },
     },
     orderBy: { createdAt: "desc" },
+    take: 100,
   });
 
   const formattedAlbums = photoAlbums.map((album) => ({
@@ -77,60 +78,61 @@ const postHandler = async (request: Request, context: any) => {
     },
   });
 
-  // 2. Create MediaAssets & Photos
-  const createdPhotos = [];
-  for (const url of photoUrls) {
-    if (!url) continue;
-    const mediaAsset = await prisma.mediaAsset.create({
-      data: {
-        type: "IMAGE",
-        source: "UPLOAD",
-        status: "READY",
-        url,
-        companyId: companyId || null,
-        ownerId: userId || null,
-        approvalStatus: "APPROVED",
-      },
-    });
+    // 2. Create MediaAssets & Photos concurrently
+    const validUrls = photoUrls.filter(Boolean);
+    const createdPhotos = await Promise.all(
+      validUrls.map(async (url: string) => {
+        const mediaAsset = await prisma.mediaAsset.create({
+          data: {
+            type: "IMAGE",
+            source: "UPLOAD",
+            status: "READY",
+            url,
+            companyId: companyId || null,
+            ownerId: userId || null,
+            approvalStatus: "APPROVED",
+          },
+        });
 
-    const photo = await prisma.photo.create({
-      data: {
-        mediaAssetId: mediaAsset.id,
-        albumId: newAlbum.id,
-        tags: tags || [],
-        companyId: companyId || null,
-        userId: userId || null,
-        title,
-      },
-      include: {
-        mediaAsset: true,
-      },
-    });
+        const photo = await prisma.photo.create({
+          data: {
+            mediaAssetId: mediaAsset.id,
+            albumId: newAlbum.id,
+            tags: tags || [],
+            companyId: companyId || null,
+            userId: userId || null,
+            title,
+          },
+          include: {
+            mediaAsset: true,
+          },
+        });
 
-    createdPhotos.push({
+      return {
       id: photo.id,
       imageUrl: photo.mediaAsset?.url || url,
       title: photo.title || title,
-    });
+    };
+  })
+  );
+
+const result = {
+  id: newAlbum.id,
+  title: newAlbum.title,
+  description: newAlbum.description || "",
+  tags: newAlbum.tags,
+  companyId: newAlbum.companyId,
+  photos: createdPhotos,
+};
+
+try {
+  if (companyId) {
+    await cacheDel(`tenant:${companyId}:photos-albums:*`);
   }
+  await cacheDel(`admin:photos-albums:*`);
+} catch (e) { }
 
-  const result = {
-    id: newAlbum.id,
-    title: newAlbum.title,
-    description: newAlbum.description || "",
-    tags: newAlbum.tags,
-    companyId: newAlbum.companyId,
-    photos: createdPhotos,
-  };
-
-  try {
-    if (companyId) {
-      await cacheDel(`tenant:${companyId}:photos-albums:*`);
-    }
-    await cacheDel(`admin:photos-albums:*`);
-  } catch (e) { }
-
-  return formatResponse(true, result, "Photo album created successfully", 201);
+return formatResponse(true, result, "Photo album created successfully", 201);
 };
 
 export const GET = withApiHandler(getHandler);

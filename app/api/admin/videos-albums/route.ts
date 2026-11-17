@@ -26,6 +26,7 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
       },
     },
     orderBy: { createdAt: "desc" },
+    take: 100,
   });
 
   const formattedAlbums = videoAlbums.map((album) => ({
@@ -79,66 +80,68 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     },
   });
 
-  // 2. Create Videos with MediaAssets if details provided
-  const createdVideos = [];
-  if (Array.isArray(videoDetails) && videoDetails.length > 0) {
-    for (const detail of videoDetails) {
-      const mediaAsset = await prisma.mediaAsset.create({
-        data: {
-          type: "VIDEO",
-          source: "UPLOAD",
-          status: "READY",
-          url: detail.url || "",
-          thumbnailUrl: detail.thumbnailUrl || "",
-          duration: detail.duration ? parseFloat(detail.duration) : undefined,
-          companyId: companyId || null,
-          ownerId: userId || null,
-          approvalStatus: "APPROVED",
-        },
-      });
+      // 2. Create Videos with MediaAssets concurrently if details provided
+      const createdVideos =
+        Array.isArray(videoDetails) && videoDetails.length > 0
+          ? await Promise.all(
+            videoDetails.map(async (detail: any) => {
+              const mediaAsset = await prisma.mediaAsset.create({
+                data: {
+                  type: "VIDEO",
+                  source: "UPLOAD",
+                  status: "READY",
+                  url: detail.url || "",
+                  thumbnailUrl: detail.thumbnailUrl || "",
+                  duration: detail.duration ? parseFloat(detail.duration) : undefined,
+                  companyId: companyId || null,
+                  ownerId: userId || null,
+                  approvalStatus: "APPROVED",
+                },
+              });
 
-      const video = await prisma.video.create({
-        data: {
-          mediaAssetId: mediaAsset.id,
-          albumId: newAlbum.id,
-          title: detail.title || title,
-          description: detail.description || description || null,
-          status: (detail.status as VideoStatus) || "DRAFT",
-          tags: tags || [],
-          companyId: companyId || null,
-          userId: userId || null,
-        },
-        include: {
-          mediaAsset: true,
-        },
-      });
+              const video = await prisma.video.create({
+                data: {
+                  mediaAssetId: mediaAsset.id,
+                  albumId: newAlbum.id,
+                  title: detail.title || title,
+                  description: detail.description || description || null,
+                  status: (detail.status as VideoStatus) || "DRAFT",
+                  tags: tags || [],
+                  companyId: companyId || null,
+                  userId: userId || null,
+                },
+                include: {
+                  mediaAsset: true,
+                },
+              });
 
-      createdVideos.push({
-        id: video.id,
-        title: video.title,
-        url: video.mediaAsset?.url || detail.url,
-        thumbnailUrl: video.mediaAsset?.thumbnailUrl || detail.thumbnailUrl,
-        duration: detail.duration || "0",
-        status: video.status,
-      });
-    }
+    return {
+      id: video.id,
+      title: video.title,
+      url: video.mediaAsset?.url || detail.url,
+      thumbnailUrl: video.mediaAsset?.thumbnailUrl || detail.thumbnailUrl,
+      duration: detail.duration || "0",
+      status: video.status,
+    };
+  })
+        )
+      : [];
+
+const result = {
+  id: newAlbum.id,
+  title: newAlbum.title,
+  description: newAlbum.description || "",
+  tags: newAlbum.tags,
+  companyId: newAlbum.companyId,
+  videos: createdVideos,
+};
+
+try {
+  if (companyId) {
+    await cacheDel(`tenant:${companyId}:videos-albums:*`);
   }
+  await cacheDel(`admin:videos-albums:*`);
+} catch (e) { }
 
-  const result = {
-    id: newAlbum.id,
-    title: newAlbum.title,
-    description: newAlbum.description || "",
-    tags: newAlbum.tags,
-    companyId: newAlbum.companyId,
-    videos: createdVideos,
-  };
-
-  try {
-    if (companyId) {
-      await cacheDel(`tenant:${companyId}:videos-albums:*`);
-    }
-    await cacheDel(`admin:videos-albums:*`);
-  } catch (e) { }
-
-  return formatResponse(true, result, "Video album created successfully", 201);
+return formatResponse(true, result, "Video album created successfully", 201);
 });

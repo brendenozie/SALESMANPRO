@@ -8,8 +8,8 @@
     "unauthenticatedFinancialOrOrdersCount": 19,
     "bodyCompanyIdTrustRiskCount": 266,
     "errorMessageLeakageCount": 383,
-    "unboundedFindManyCount": 269,
-    "nPlusOneLoopsCount": 7,
+    "unboundedFindManyCount": 265,
+    "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
     "noRateLimitFiles": 366
@@ -2408,7 +2408,7 @@
           "GET",
           "POST"
         ],
-        "line": 94,
+        "line": 93,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -9016,18 +9016,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/parents/route.ts",
-        "endpoint": "/api/admin/parents",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 44,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/patients/route.ts",
         "endpoint": "/api/admin/patients",
         "category": "admin",
@@ -9060,18 +9048,6 @@
           "POST"
         ],
         "line": 19,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/photos-albums/route.ts",
-        "endpoint": "/api/admin/photos-albums",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 21,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -9718,18 +9694,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/videos-albums/route.ts",
-        "endpoint": "/api/admin/videos-albums",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 21,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/videos-albums/[id]/route.ts",
         "endpoint": "/api/admin/videos-albums/[id]",
         "category": "admin",
@@ -9789,18 +9753,6 @@
           "POST"
         ],
         "line": 468,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/companies/check-unique/route.ts",
-        "endpoint": "/api/companies/check-unique",
-        "category": "companies",
-        "priorityTier": "P0",
-        "methods": [
-          "OPTIONS",
-          "GET"
-        ],
-        "line": 120,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -10952,93 +10904,7 @@
         "detail": "prisma.*.findMany() without take: limit"
       }
     ],
-    "nPlusOneLoops": [
-      {
-        "routeFile": "app/api/admin/doctors/[id]/route.ts",
-        "endpoint": "/api/admin/doctors/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PUT",
-          "DELETE"
-        ],
-        "line": 185,
-        "detail": "Sequential await prisma.* inside for-loop"
-      },
-      {
-        "routeFile": "app/api/admin/fitness-clients/route.ts",
-        "endpoint": "/api/admin/fitness-clients",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 72,
-        "detail": "Sequential await prisma.* inside for-loop"
-      },
-      {
-        "routeFile": "app/api/admin/parents/route.ts",
-        "endpoint": "/api/admin/parents",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 11,
-        "detail": "Sequential await prisma.* inside for-loop"
-      },
-      {
-        "routeFile": "app/api/admin/photos-albums/route.ts",
-        "endpoint": "/api/admin/photos-albums",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 82,
-        "detail": "Sequential await prisma.* inside for-loop"
-      },
-      {
-        "routeFile": "app/api/admin/videos-albums/route.ts",
-        "endpoint": "/api/admin/videos-albums",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 85,
-        "detail": "Sequential await prisma.* inside for-loop"
-      },
-      {
-        "routeFile": "app/api/companies/check-unique/route.ts",
-        "endpoint": "/api/companies/check-unique",
-        "category": "companies",
-        "priorityTier": "P0",
-        "methods": [
-          "OPTIONS",
-          "GET"
-        ],
-        "line": 52,
-        "detail": "Sequential await prisma.* inside for-loop"
-      },
-      {
-        "routeFile": "app/api/sync/push/route.ts",
-        "endpoint": "/api/sync/push",
-        "category": "sync",
-        "priorityTier": "P3",
-        "methods": [
-          "OPTIONS",
-          "POST"
-        ],
-        "line": 67,
-        "detail": "Sequential await prisma.* inside for-loop"
-      }
-    ],
+    "nPlusOneLoops": [],
     "hardcodedAuthSecret": [],
     "wildcardCorsFiles": 1054,
     "noRateLimitFiles": 366,

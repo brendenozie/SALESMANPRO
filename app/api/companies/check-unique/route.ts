@@ -46,33 +46,28 @@ function sanitizeSlug(input: string): string {
 
 // Generate unique store name fallback (e.g., Tech Store → Tech Store 2)
 async function generateUniqueName(base: string): Promise<string> {
-  let name = base;
-  let counter = 2;
-
-  for (let i = 0; i < 20; i++) {
-    const exists = await prisma.company.findFirst({
-      where: { name: { equals: name, mode: "insensitive" } },
-      select: { id: true },
-    });
-    if (!exists) break;
-    name = `${base} ${counter++}`;
-  }
-
-  return name;
+  const candidates = [base, ...Array.from({ length: 19 }, (_, i) => `${base} ${i + 2}`)];
+  const existing = await prisma.company.findMany({
+    where: {
+      OR: candidates.map((c) => ({ name: { equals: c, mode: "insensitive" as const } })),
+    },
+    select: { name: true },
+    take: 20,
+  });
+  const used = new Set(existing.map((e) => e.name.toLowerCase()));
+  return candidates.find((c) => !used.has(c.toLowerCase())) || `${base} ${Date.now().toString().slice(-4)}`;
 }
 
 // Generate unique slug fallback (e.g., techstore → techstore-2)
 async function generateUniqueSlug(base: string): Promise<string> {
-  let slug = base;
-  let counter = 2;
-
-  for (let i = 0; i < 20; i++) {
-    const exists = await prisma.company.findUnique({ where: { slug }, select: { id: true } });
-    if (!exists) break;
-    slug = `${base}-${counter++}`;
-  }
-
-  return slug;
+  const candidates = [base, ...Array.from({ length: 19 }, (_, i) => `${base}-${i + 2}`)];
+  const existing = await prisma.company.findMany({
+    where: { slug: { in: candidates } },
+    select: { slug: true },
+    take: 20,
+  });
+  const used = new Set(existing.map((e) => e.slug));
+  return candidates.find((c) => !used.has(c)) || `${base}-${Date.now().toString().slice(-4)}`;
 }
 
 // --------------- 🚀 API ROUTE ---------------
@@ -118,12 +113,12 @@ export async function GET(req: Request) {
 
   const existing = orConditions.length > 0
     ? await prisma.company.findMany({
-        where: {
-          OR: orConditions,
-          ...(excludeId ? { NOT: { id: excludeId } } : {}),
-        },
-        select: { id: true, name: true, slug: true, domain: true },
-      })
+      where: {
+        OR: orConditions,
+        ...(excludeId ? { NOT: { id: excludeId } } : {}),
+      },
+      select: { id: true, name: true, slug: true, domain: true },
+    })
     : [];
 
   const result: {
