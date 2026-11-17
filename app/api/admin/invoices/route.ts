@@ -3,28 +3,22 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { InvoiceStatus } from "@prisma/client";
 import { enforceInvoiceLimit } from "@/lib/subscriptions/enforce-limits";
-import { NextRequest } from "next/server";
-import { verifyAuth } from "@/lib/verifyAuth";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: NextRequest) {
-  try {
-    const authUser = await verifyAuth(req);
-    const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
-    const slug = searchParams.get("slug");
-    const filterStatus = searchParams.get("status");
-    const searchKeyword = searchParams.get("search");
-    const startDate = searchParams.get("startDate");
-    const endDate = searchParams.get("endDate");
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "20", 10);
-
-    const tenantScope = await resolveAuthorizedCompany(authUser, companyId || slug);
-    if (!tenantScope.authorized || !tenantScope.companyId) {
-      return formatResponse(false, null, tenantScope.error || "Forbidden: Tenant isolation check failed", tenantScope.status || 403);
-    }
-    const targetCompanyId = tenantScope.companyId;
+export const GET = withApiHandler(
+  async (req, context) => {
+    try {
+      const targetCompanyId = context.companyId;
+      if (!targetCompanyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
+      const { searchParams } = new URL(req.url);
+      const filterStatus = searchParams.get("status");
+      const searchKeyword = searchParams.get("search");
+      const startDate = searchParams.get("startDate");
+      const endDate = searchParams.get("endDate");
+      const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+      const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20));
 
     const where: any = { companyId: targetCompanyId };
 
@@ -134,16 +128,22 @@ export async function GET(req: NextRequest) {
       "Invoices fetched successfully",
       200
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error("Fetch invoices error:", error);
-    return formatResponse(false, null, error?.message || "Failed to fetch invoices", 500);
+    return formatResponse(false, null, "Failed to fetch invoices", 500);
   }
-}
+},
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-export async function POST(req: NextRequest) {
-  try {
-    const authUser = await verifyAuth(req);
-    const body = await req.json();
+export const POST = withApiHandler(
+  async (req, context) => {
+    try {
+      const targetCompanyId = context.companyId;
+      if (!targetCompanyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
+      const body = await req.json();
     const {
       companyId,
       slug,
@@ -161,11 +161,6 @@ export async function POST(req: NextRequest) {
       status = "PENDING",
     } = body;
 
-    const tenantScope = await resolveAuthorizedCompany(authUser, companyId || slug);
-    if (!tenantScope.authorized || !tenantScope.companyId) {
-      return formatResponse(false, null, tenantScope.error || "Forbidden: Tenant isolation check failed", tenantScope.status || 403);
-    }
-    const targetCompanyId = tenantScope.companyId;
     if (!dueDate) {
       return formatResponse(false, null, "dueDate is required", 400);
     }
@@ -252,8 +247,10 @@ export async function POST(req: NextRequest) {
     } catch (e) {}
 
     return formatResponse(true, newInvoice, "Invoice created successfully", 201);
-  } catch (error: any) {
+  } catch (error) {
     console.error("Create invoice error:", error);
-    return formatResponse(false, null, error?.message || "Failed to create invoice", 500);
+    return formatResponse(false, null, "Failed to create invoice", 500);
   }
-}
+},
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

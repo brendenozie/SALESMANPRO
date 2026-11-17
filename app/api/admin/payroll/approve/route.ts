@@ -1,30 +1,49 @@
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody } from "@/lib/api/parseBody";
 
-export async function POST(request: Request) {
-  try {
-    const { companyId, isLocked } = await request.json();
+const approvePayrollSchema = z.object({
+  isLocked: z.boolean(),
+});
 
-    // Update company settings or a dedicated PayrollPeriod record
-    // Here we simulate the locking of the Jan 2026 period
-    const approval = await prisma.company.update({
-      where: { id: companyId },
-      data: { payrollLocked: isLocked } 
-    });
+export const POST = withApiHandler(
+  async (request, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
 
-    return formatResponse(
-      true,
-      { 
-        success: true, 
-        locked: isLocked,
-        message: isLocked ? "Payroll locked for disbursement." : "Payroll unlocked for editing."
-      },
-        `Payroll period for Jan 2026 has been ${isLocked ? 'locked' : 'unlocked'}.`,
+      const parsed = await parseJsonBody(request, approvePayrollSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
+
+      const { isLocked } = parsed.data;
+
+      await prisma.company.update({
+        where: { id: companyId },
+        data: { payrollLocked: isLocked },
+      });
+
+      return formatResponse(
+        true,
+        {
+          success: true,
+          locked: isLocked,
+          message: isLocked
+            ? "Payroll locked for disbursement."
+            : "Payroll unlocked for editing.",
+        },
+        `Payroll period has been ${isLocked ? "locked" : "unlocked"}.`,
         200
       );
-  } catch (error) {
-    return formatResponse(false, null, "Failed to update approval status", 500);
-  }
-}
+    } catch (error) {
+      console.error("[PAYROLL_APPROVE_ERROR]", error);
+      return formatResponse(false, null, "Failed to update approval status", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

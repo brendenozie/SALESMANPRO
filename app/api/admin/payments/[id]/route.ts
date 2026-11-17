@@ -6,47 +6,40 @@
  * Enforces tenant security.
  */
 
-import { NextRequest } from "next/server";
-import { verifyAuth } from "@/lib/verifyAuth";
-import { canAccessCompanyAdmin } from "@/lib/auth/authorization";
-import prisma from "@/server/db/prismadb";
 import { getPaymentDetails } from "@/lib/payments/reportingService";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-interface RouteParams {
-  params: Promise<{ id: string }>;
-}
+export const GET = withApiHandler(
+  async (_request, context) => {
+    try {
+      const resolvedParams = await context.params;
+      const paymentId = resolvedParams?.id;
 
-export async function GET(request: NextRequest, { params }: RouteParams) {
-  try {
-    const auth = await verifyAuth(request);
-    if (!auth.success || !auth.user) {
-      return formatResponse(false, null, auth.error || "Unauthorized", 401);
+      if (!paymentId || !isValidObjectId(paymentId)) {
+        return formatResponse(false, null, "Valid payment ID is required", 400);
+      }
+
+      const isSuperAdmin = (context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
+
+      const details = await getPaymentDetails(
+        paymentId,
+        context.companyId || null,
+        isSuperAdmin
+      );
+
+      return formatResponse(true, details, "Payment details retrieved successfully");
+    } catch (error: any) {
+      if (error?.message?.includes("Forbidden")) {
+        return formatResponse(false, null, "Forbidden", 403);
+      }
+      if (error?.message?.includes("not found")) {
+        return formatResponse(false, null, "Payment not found", 404);
+      }
+      console.error("[STORE_PAYMENT_DETAIL_ERROR]", error);
+      return formatResponse(false, null, "Failed to retrieve payment details", 500);
     }
-
-    const { id: paymentId } = await params;
-
-    if (!paymentId) {
-      return formatResponse(false, null, "Missing payment ID", 400);
-    }
-
-    const isSuperAdmin = auth.user.role === "SUPER_ADMIN";
-
-    // Call service which enforces store attribution access
-    const details = await getPaymentDetails(
-      paymentId,
-      auth.user.companyId || null,
-      isSuperAdmin
-    );
-
-    return formatResponse(true, details, "Payment details retrieved successfully");
-  } catch (error: any) {
-    const status = error.message?.includes("Forbidden")
-      ? 403
-      : error.message?.includes("not found")
-      ? 404
-      : 500;
-
-    return formatResponse(false, null, error.message || "Failed to retrieve payment details", status);
-  }
-}
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

@@ -1,18 +1,18 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 902,
+    "withApiHandlerCount": 914,
     "withApiHandlerAuthDisabledCount": 20,
     "withApiHandlerTenantDisabledCount": 58,
-    "unauthenticatedAdminOrSuperAdminCount": 69,
+    "unauthenticatedAdminOrSuperAdminCount": 65,
     "unauthenticatedFinancialOrOrdersCount": 22,
     "bodyCompanyIdTrustRiskCount": 260,
-    "errorMessageLeakageCount": 429,
-    "unboundedFindManyCount": 286,
+    "errorMessageLeakageCount": 426,
+    "unboundedFindManyCount": 285,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 954,
-    "noRateLimitFiles": 469
+    "wildcardCorsFiles": 966,
+    "noRateLimitFiles": 457
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -188,26 +188,6 @@
       {
         "routeFile": "app/api/admin/events/[id]/check-in-attendees/route.ts",
         "endpoint": "/api/admin/events/[id]/check-in-attendees",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/fees/invoice/[recordId]/route.ts",
-        "endpoint": "/api/admin/fees/invoice/[recordId]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/fees/receipt/[paymentId]/route.ts",
-        "endpoint": "/api/admin/fees/receipt/[paymentId]",
         "category": "admin",
         "priorityTier": "P0",
         "methods": [
@@ -414,26 +394,6 @@
         "methods": [
           "GET",
           "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/payroll/approve/route.ts",
-        "endpoint": "/api/admin/payroll/approve",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/payroll/export/route.ts",
-        "endpoint": "/api/admin/payroll/export",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -4641,16 +4601,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/admin/payments/route.ts",
-        "endpoint": "/api/admin/payments",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/payments-companies/route.ts",
         "endpoint": "/api/admin/payments-companies",
         "category": "admin",
@@ -4672,27 +4622,6 @@
           "DELETE"
         ],
         "line": 45,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/payments/[id]/route.ts",
-        "endpoint": "/api/admin/payments/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 50,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/payroll/update-salary/route.ts",
-        "endpoint": "/api/admin/payroll/update-salary",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -10045,17 +9974,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/payroll/export/route.ts",
-        "endpoint": "/api/admin/payroll/export",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 22,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/photos/route.ts",
         "endpoint": "/api/admin/photos",
         "category": "admin",
@@ -12139,9 +12057,9 @@
       }
     ],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 954,
-    "noRateLimitFiles": 469,
-    "withApiHandlerCount": 902,
+    "wildcardCorsFiles": 966,
+    "noRateLimitFiles": 457,
+    "withApiHandlerCount": 914,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",

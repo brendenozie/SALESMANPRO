@@ -1,28 +1,24 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { NextRequest } from "next/server";
-import { verifyAuth } from "@/lib/verifyAuth";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { appendSyncChange } from "@/lib/sync/changeLogService";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: NextRequest) {
-  try {
-    const authUser = await verifyAuth(req);
-    const { searchParams } = new URL(req.url);
-    const requestedCompanyId = searchParams.get("companyId") || searchParams.get("schoolId");
-    const tenantScope = await resolveAuthorizedCompany(authUser, requestedCompanyId);
-    if (!tenantScope.authorized || !tenantScope.companyId) {
-      return formatResponse(false, null, tenantScope.error || "Forbidden: Tenant isolation check failed", tenantScope.status || 403);
-    }
-    const companyId = tenantScope.companyId;
-    const category = searchParams.get("category");
-    const status = searchParams.get("status");
-    const search = searchParams.get("search");
-    const startDate = searchParams.get("startDate");
-    const endDate = searchParams.get("endDate");
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "50", 10);
+export const GET = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
+      const { searchParams } = new URL(req.url);
+      const category = searchParams.get("category");
+      const status = searchParams.get("status");
+      const search = searchParams.get("search");
+      const startDate = searchParams.get("startDate");
+      const endDate = searchParams.get("endDate");
+      const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+      const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "50", 10) || 50));
 
     const where: any = { companyId };
 
@@ -86,23 +82,23 @@ export async function GET(req: NextRequest) {
       "Expenses fetched successfully",
       200
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error("Fetch expenses error:", error);
-    return formatResponse(false, null, error?.message || "Failed to fetch expenses", 500);
+    return formatResponse(false, null, "Failed to fetch expenses", 500);
   }
-}
+},
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-export async function POST(req: NextRequest) {
-  try {
-    const authUser = await verifyAuth(req);
-    const body = await req.json();
-    const requestedCompanyId = body.companyId || body.schoolId;
+export const POST = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
+      const body = await req.json();
 
-    const tenantScope = await resolveAuthorizedCompany(authUser, requestedCompanyId);
-    if (!tenantScope.authorized || !tenantScope.companyId) {
-      return formatResponse(false, null, tenantScope.error || "Forbidden: Tenant isolation check failed", tenantScope.status || 403);
-    }
-    const companyId = tenantScope.companyId;
     if (!body.category || !body.description || body.amount === undefined) {
       return formatResponse(false, null, "Category, description, and amount are required", 400);
     }
@@ -140,17 +136,19 @@ export async function POST(req: NextRequest) {
       entityId: expense.id,
       changeType: "CREATED",
       payload: expense,
-      actorId: authUser?.user?.id || null,
+      actorId: context.user?.id || null,
     }).catch(() => null);
 
     try {
       await cacheDel(`tenant:${companyId}:expenses:*`);
       await cacheDel(`admin:expenses:*`);
-    } catch (e) {}
+    } catch {}
 
     return formatResponse(true, expense, "Expense recorded successfully", 201);
-  } catch (error: any) {
+  } catch (error) {
     console.error("Create expense error:", error);
-    return formatResponse(false, null, error?.message || "Failed to record expense", 500);
+    return formatResponse(false, null, "Failed to record expense", 500);
   }
-}
+},
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

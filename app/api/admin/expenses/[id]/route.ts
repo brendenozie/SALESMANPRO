@@ -1,10 +1,9 @@
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
-import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { autoPostToLedger } from "@/lib/finance/autoPostLedger";
-import { NextRequest } from "next/server";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 const ALLOWED_EXPENSE_TRANSITIONS: Record<string, string[]> = {
   Draft: ["Pending Approval", "Submitted", "Cancelled"],
@@ -18,72 +17,52 @@ const ALLOWED_EXPENSE_TRANSITIONS: Record<string, string[]> = {
   Cancelled: [],
 };
 
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const authUser = await verifyAuth(req);
-    const { id } = await params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid expense ID", 400);
+export const GET = withApiHandler(
+  async (_req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
+      const resolvedParams = await context.params;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return formatResponse(false, null, "Invalid expense ID", 400);
+      }
+
+      const expense = await prisma.expense.findFirst({ where: { id, companyId } });
+      if (!expense) {
+        return formatResponse(false, null, "Expense not found", 404);
+      }
+
+      return formatResponse(true, expense, "Expense retrieved successfully", 200);
+    } catch (error) {
+      console.error("Fetch expense error:", error);
+      return formatResponse(false, null, "Failed to fetch expense", 500);
     }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-    const expense = await prisma.expense.findUnique({ where: { id } });
-    if (!expense) {
-      return formatResponse(false, null, "Expense not found", 404);
-    }
+export const PATCH = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      const authUser = context.user;
+      if (!companyId || !authUser) {
+        return formatResponse(false, null, "Unauthorized", 401);
+      }
+      const resolvedParams = await context.params;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return formatResponse(false, null, "Invalid expense ID", 400);
+      }
 
-    const tenantScope = await resolveAuthorizedCompany(authUser, expense.companyId);
-    if (!tenantScope.authorized) {
-      return formatResponse(
-        false,
-        null,
-        tenantScope.error || "Forbidden: Tenant isolation check failed",
-        tenantScope.status || 403
-      );
-    }
-
-    return formatResponse(true, expense, "Expense retrieved successfully", 200);
-  } catch (error: any) {
-    return formatResponse(false, null, error?.message || "Failed to fetch expense", 500);
-  }
-}
-
-export async function PUT(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  return PATCH(req, { params });
-}
-
-export async function PATCH(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const authResult = await verifyAuth(req);
-    const authUser = authResult.user;
-    const { id } = await params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid expense ID", 400);
-    }
-
-    const body = await req.json();
-    const existing = await prisma.expense.findUnique({ where: { id } });
-    if (!existing) {
-      return formatResponse(false, null, "Expense not found", 404);
-    }
-
-    const tenantScope = await resolveAuthorizedCompany(authResult, existing.companyId);
-    if (!tenantScope.authorized || !authUser) {
-      return formatResponse(
-        false,
-        null,
-        tenantScope.error || "Forbidden: Tenant isolation check failed",
-        tenantScope.status || 403
-      );
-    }
+      const body = await req.json();
+      const existing = await prisma.expense.findFirst({ where: { id, companyId } });
+      if (!existing) {
+        return formatResponse(false, null, "Expense not found", 404);
+      }
 
     // Validate status transition if status is changing
     if (body.status && body.status !== existing.status) {
@@ -161,38 +140,34 @@ export async function PATCH(
     } catch (e) { }
 
     return formatResponse(true, updated, "Expense updated successfully", 200);
-  } catch (error: any) {
+  } catch (error) {
     console.error("Update expense error:", error);
-    return formatResponse(false, null, error?.message || "Failed to update expense", 500);
+    return formatResponse(false, null, "Failed to update expense", 500);
   }
-}
+},
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
-  try {
-    const authResult = await verifyAuth(req);
-    const authUser = authResult.user;
-    const { id } = await params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid expense ID", 400);
-    }
+export const PUT = PATCH;
 
-    const existing = await prisma.expense.findUnique({ where: { id } });
-    if (!existing) {
-      return formatResponse(false, null, "Expense not found", 404);
-    }
+export const DELETE = withApiHandler(
+  async (_req, context) => {
+    try {
+      const companyId = context.companyId;
+      const authUser = context.user;
+      if (!companyId || !authUser) {
+        return formatResponse(false, null, "Unauthorized", 401);
+      }
+      const resolvedParams = await context.params;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return formatResponse(false, null, "Invalid expense ID", 400);
+      }
 
-    const tenantScope = await resolveAuthorizedCompany(authResult, existing.companyId);
-    if (!tenantScope.authorized || !authUser) {
-      return formatResponse(
-        false,
-        null,
-        tenantScope.error || "Forbidden: Tenant isolation check failed",
-        tenantScope.status || 403
-      );
-    }
+      const existing = await prisma.expense.findFirst({ where: { id, companyId } });
+      if (!existing) {
+        return formatResponse(false, null, "Expense not found", 404);
+      }
 
     if (existing.status === "Paid" || existing.status === "Reconciled") {
       return formatResponse(
@@ -227,8 +202,10 @@ export async function DELETE(
     } catch (e) { }
 
     return formatResponse(true, null, "Expense deleted successfully", 200);
-  } catch (error: any) {
+  } catch (error) {
     console.error("Delete expense error:", error);
-    return formatResponse(false, null, error?.message || "Failed to delete expense", 500);
+    return formatResponse(false, null, "Failed to delete expense", 500);
   }
-}
+},
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
