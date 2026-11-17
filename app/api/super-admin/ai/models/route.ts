@@ -1,58 +1,82 @@
 import { NextResponse } from "next/server";
-import { requireSuperAdmin } from "@/lib/ai/authHelper";
+import { z } from "zod";
 import { superAdminAIService } from "@/lib/ai/superAdminService";
 import { AIPlatformError } from "@/lib/ai/types";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
-  try {
-    await requireSuperAdmin(req);
-    const url = new URL(req.url);
-    const providerId = url.searchParams.get("providerId") || undefined;
-    const models = await superAdminAIService.getModels(providerId);
-    return NextResponse.json({ success: true, models });
-  } catch (error: any) {
-    const status = error instanceof AIPlatformError ? error.statusCode : 500;
-    return NextResponse.json({ success: false, error: error.message }, { status });
-  }
-}
+const upsertModelSchema = z.object({
+  providerId: z.string().trim().min(1, "providerId, modelId, and name are required."),
+  modelId: z.string().trim().min(1, "providerId, modelId, and name are required."),
+  name: z.string().trim().min(1, "providerId, modelId, and name are required."),
+}).passthrough();
 
-export async function POST(req: Request) {
-  try {
-    await requireSuperAdmin(req);
-    const body = await req.json();
+    const toggleModelSchema = z.object({
+      id: objectIdSchema,
+      enabled: z.boolean(),
+    });
 
-    if (!body.providerId || !body.modelId || !body.name) {
+      export const GET = withApiHandler(
+        async (req) => {
+          try {
+            const url = new URL(req.url);
+            const providerId = url.searchParams.get("providerId") || undefined;
+            const models = await superAdminAIService.getModels(providerId);
+            return NextResponse.json({ success: true, models });
+          } catch (error: any) {
+            const status = error instanceof AIPlatformError ? error.statusCode : 500;
+            console.error("[SUPER_ADMIN_AI_MODELS_GET_ERROR]", error);
+            return NextResponse.json(
+              { success: false, error: status < 500 ? error.message : "Failed to fetch AI models" },
+              { status }
+            );
+          }
+        },
+        { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
+      );
+
+export const POST = withApiHandler(
+    async (req) => {
+      try {
+        const parsed = await parseJsonBody(req, upsertModelSchema);
+        if ("error" in parsed) {
+          return parsed.error;
+        }
+
+              const model = await superAdminAIService.upsertModel(parsed.data as any);
+              return NextResponse.json({ success: true, model });
+            } catch (error: any) {
+              const status = error instanceof AIPlatformError ? error.statusCode : 500;
+              console.error("[SUPER_ADMIN_AI_MODELS_POST_ERROR]", error);
+              return NextResponse.json(
+                { success: false, error: status < 500 ? error.message : "Failed to save AI model" },
+                { status }
+              );
+            }
+          },
+          { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
+);
+
+export const PATCH = withApiHandler(
+  async (req) => {
+    try {
+      const parsed = await parseJsonBody(req, toggleModelSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
+
+      const model = await superAdminAIService.toggleModel(parsed.data.id, parsed.data.enabled);
+      return NextResponse.json({ success: true, model });
+    } catch (error: any) {
+      const status = error instanceof AIPlatformError ? error.statusCode : 500;
+      console.error("[SUPER_ADMIN_AI_MODELS_PATCH_ERROR]", error);
       return NextResponse.json(
-        { success: false, error: "providerId, modelId, and name are required." },
-        { status: 400 },
+        { success: false, error: status < 500 ? error.message : "Failed to toggle AI model" },
+        { status }
       );
     }
-
-    const model = await superAdminAIService.upsertModel(body);
-    return NextResponse.json({ success: true, model });
-  } catch (error: any) {
-    const status = error instanceof AIPlatformError ? error.statusCode : 500;
-    return NextResponse.json({ success: false, error: error.message }, { status });
-  }
-}
-
-export async function PATCH(req: Request) {
-  try {
-    await requireSuperAdmin(req);
-    const body = await req.json();
-    if (!body.id || typeof body.enabled !== "boolean") {
-      return NextResponse.json(
-        { success: false, error: "Model id and enabled boolean are required." },
-        { status: 400 },
-      );
-    }
-
-    const model = await superAdminAIService.toggleModel(body.id, body.enabled);
-    return NextResponse.json({ success: true, model });
-  } catch (error: any) {
-    const status = error instanceof AIPlatformError ? error.statusCode : 500;
-    return NextResponse.json({ success: false, error: error.message }, { status });
-  }
-}
+  },
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
+);

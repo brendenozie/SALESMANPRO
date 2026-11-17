@@ -1,78 +1,83 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { getAuthSession } from "@/lib/auth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
 }
 
 // GET /api/admin/delivery-requests/[id]: Fetch request details, bids, live tracking
-export async function GET(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const session = await getAuthSession();
-    if (!session?.user?.id) {
-      return json({ success: false, message: "Unauthorized" }, 401);
-    }
+export const GET = withApiHandler(
+  async (_req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return json({ success: false, message: "Company ID is required" }, 400);
+      }
 
-    const { id } = params;
+      const resolvedParams = await context.params;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return json({ success: false, message: "Valid delivery request ID is required" }, 400);
+      }
 
-    const request = await prisma.deliveryRequest.findUnique({
-      where: { id },
-      include: {
-        company: {
-          select: { id: true, name: true, contactPhone: true, logoUrl: true },
-        },
-        bids: {
-          include: {
-            riderProfile: {
-              select: {
-                id: true,
-                fullName: true,
-                phone: true,
-                rating: true,
-                profilePhoto: true,
-                riderType: true,
-                totalCompletedDeliveries: true,
+      const request = await prisma.deliveryRequest.findFirst({
+        where: { id, companyId },
+        include: {
+          company: {
+            select: { id: true, name: true, contactPhone: true, logoUrl: true },
+          },
+          bids: {
+            include: {
+              riderProfile: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  phone: true,
+                  rating: true,
+                  profilePhoto: true,
+                  riderType: true,
+                  totalCompletedDeliveries: true,
+                },
+              },
+            },
+            orderBy: { proposedFee: "asc" },
+          },
+          assignment: {
+            include: {
+              riderProfile: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  phone: true,
+                  rating: true,
+                  profilePhoto: true,
+                  riderType: true,
+                  currentLat: true,
+                  currentLng: true,
+                  locationUpdatedAt: true,
+                },
               },
             },
           },
-          orderBy: { proposedFee: "asc" },
-        },
-        assignment: {
-          include: {
-            riderProfile: {
-              select: {
-                id: true,
-                fullName: true,
-                phone: true,
-                rating: true,
-                profilePhoto: true,
-                riderType: true,
-                currentLat: true,
-                currentLng: true,
-                locationUpdatedAt: true,
-              },
+          offers: {
+            include: {
+              riderProfile: { select: { fullName: true, rating: true, riderType: true } },
             },
           },
         },
-        offers: {
-          include: {
-            riderProfile: { select: { fullName: true, rating: true, riderType: true } },
-          },
-        },
-      },
-    });
+      });
 
-    if (!request) {
-      return json({ success: false, message: "Delivery request not found" }, 404);
+      if (!request) {
+        return json({ success: false, message: "Delivery request not found" }, 404);
+      }
+
+      return json({ success: true, request });
+    } catch (error) {
+      console.error("[ADMIN_DELIVERY_REQUEST_DETAIL_ERROR]", error);
+      return json({ success: false, message: "Failed to load delivery request" }, 500);
     }
-
-    return json({ success: true, request });
-  } catch (error: any) {
-    console.error("[ADMIN_DELIVERY_REQUEST_DETAIL_ERROR]", error);
-    return json({ success: false, message: error.message || "Failed to load delivery request" }, 500);
-  }
-}
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

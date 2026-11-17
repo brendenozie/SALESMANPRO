@@ -1,28 +1,48 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody } from "@/lib/api/parseBody";
+import { z } from "zod";
 
-export async function POST(request: Request) {
-  try {
-    const { companyId, startDate, endDate, label, departmentScope } = await request.json();
+const freezeSchema = z.object({
+  startDate: z.string().min(1, "Start date is required"),
+  endDate: z.string().min(1, "End date is required"),
+  label: z.string().trim().min(1, "Label is required"),
+  departmentScope: z.string().trim().optional(),
+});
 
-    const freeze = await prisma.leaveFreeze.create({
-      data: {
-        companyId,
-        startDate: new Date(startDate),
-        endDate: new Date(endDate),
-        label, // e.g., "Final Exam Week"
-        departmentScope, // "ALL" or specific department
-      },
-    });
-
-    
+export const POST = withApiHandler(
+  async (request: Request, context) => {
     try {
-      await cacheDel(`tenant:${companyId}:freeze:*`);
-      await cacheDel(`admin:freeze:*`);
-    } catch (e) {}
-    return NextResponse.json({ success: true, data: freeze });
-  } catch (error) {
-    return NextResponse.json({ error: "Failed to set freeze period" }, { status: 500 });
-  }
-}
+      const companyId = context.companyId;
+      if (!companyId) return NextResponse.json({ error: "Authorized companyId required" }, { status: 400 });
+
+      const parsed = await parseJsonBody(request, freezeSchema);
+      if (!parsed.success) return parsed.response;
+
+      const { startDate, endDate, label, departmentScope } = parsed.data;
+
+      const freeze = await prisma.leaveFreeze.create({
+        data: {
+          companyId,
+          startDate: new Date(startDate),
+          endDate: new Date(endDate),
+          label,
+          departmentScope: departmentScope || "ALL",
+        },
+      });
+
+      try {
+        await Promise.all([
+          cacheDel(`tenant:${companyId}:freeze:*`),
+          cacheDel(`admin:freeze:*`),
+        ]);
+      } catch (e) { }
+      return NextResponse.json({ success: true, data: freeze }, { status: 201 });
+    } catch (error) {
+      return NextResponse.json({ error: "Failed to set freeze period" }, { status: 500 });
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+);

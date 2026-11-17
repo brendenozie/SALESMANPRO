@@ -1,72 +1,78 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
-import { getAuthSession } from "@/lib/auth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function POST(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const session = await getAuthSession();
-    if (!session?.user?.id) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-    }
-    const role = ((session.user as any)?.role || "").toUpperCase();
-    if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
-      return NextResponse.json({ success: false, error: "Forbidden: Admin privileges required" }, { status: 403 });
-    }
+export const POST = withApiHandler(
+  async (_request, context) => {
+    try {
+      const role = (context.user?.role || "").toUpperCase();
+      const resolvedParams = await context.params;
+      const subscriptionId = resolvedParams?.id;
 
-    const subscriptionId = params.id;
-
-    const result = await prisma.$transaction(async (tx) => {
-      // 1. Fetch current subscription state
-      const sub = await tx.subscriptionCompany.findUnique({
-        where: { id: subscriptionId },
-        include: { payments: { where: { status: "PENDING" } } }
-      });
-
-      if (!sub) throw new Error("Subscription not found");
-      if (sub.status === "ACTIVE") throw new Error("Subscription is already active");
-
-      const now = new Date();
-      
-      // 2. Calculate Renewal Date based on billingCycle
-      // Handles MONTHLY, ANNUALLY and LAUNCH:<pkg> (multi-month launch packages)
-      const renewalDate = computeRenewalDate(sub.billingCycle, now);
-
-      // 3. Activate Subscription
-      const updatedSub = await tx.subscriptionCompany.update({
-        where: { id: subscriptionId },
-        data: {
-          status: "ACTIVE",
-          startedAt: now,
-          renewalDate: renewalDate,
-        },
-      });
-
-      // 4. Update the Payment record
-      if (sub.payments.length > 0) {
-        await tx.subscriptionPayment.update({
-          where: { id: sub.payments[0].id },
-          data: {
-            status: "SUCCESS",
-            paidAt: now,
-            gatewayMessage: `Approved by Admin ${session.user.name || session.user.email || ""}`.trim(),
-          },
-        });
+      if (!subscriptionId || !isValidObjectId(subscriptionId)) {
+        return NextResponse.json({ success: false, error: "Valid subscription ID is required" }, { status: 400 });
       }
 
-      return updatedSub;
-    });
+      const result = await prisma.$transaction(async (tx) => {
+        const sub = await tx.subscriptionCompany.findUnique({
+          where: { id: subscriptionId },
+          include: { payments: { where: { status: "PENDING" } } },
+        });
 
-    try {
-      await cacheDel(`tenant:${result.companyId}:subscriptions:*`);
-      await cacheDel(`admin:subscriptions:*`);
-    } catch (e) {}
-    return NextResponse.json({ success: true, data: result });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-  }
-}
+        if (!sub) throw new Error("NOT_FOUND");
+        if (role !== "SUPER_ADMIN" && sub.companyId !== context.companyId) {
+          throw new Error("FORBIDDEN");
+        }
+        if (sub.status === "ACTIVE") throw new Error("ALREADY_ACTIVE");
+
+        const now = new Date();
+        const renewalDate = computeRenewalDate(sub.billingCycle, now);
+
+        const updatedSub = await tx.subscriptionCompany.update({
+          where: { id: subscriptionId },
+          data: {
+            status: "ACTIVE",
+            startedAt: now,
+            renewalDate,
+          },
+        });
+
+        if (sub.payments.length > 0) {
+          await tx.subscriptionPayment.update({
+            where: { id: sub.payments[0].id },
+            data: {
+              status: "SUCCESS",
+              paidAt: now,
+              gatewayMessage: `Approved by Admin ${context.user?.name || context.user?.email || ""}`.trim(),
+            },
+          });
+        }
+
+        return updatedSub;
+      });
+
+      try {
+        await cacheDel(`tenant:${result.companyId}:subscriptions:*`);
+        await cacheDel(`admin:subscriptions:*`);
+      } catch {}
+
+      return NextResponse.json({ success: true, data: result });
+    } catch (error: any) {
+      if (error?.message === "NOT_FOUND") {
+        return NextResponse.json({ success: false, error: "Subscription not found" }, { status: 404 });
+      }
+      if (error?.message === "FORBIDDEN") {
+        return NextResponse.json({ success: false, error: "Forbidden: Tenant access denied" }, { status: 403 });
+      }
+      if (error?.message === "ALREADY_ACTIVE") {
+        return NextResponse.json({ success: false, error: "Subscription is already active" }, { status: 400 });
+      }
+      console.error("[SUBSCRIPTION_APPROVE_ERROR]", error);
+      return NextResponse.json({ success: false, error: "Failed to approve subscription" }, { status: 500 });
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+);

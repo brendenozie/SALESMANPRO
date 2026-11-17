@@ -2,22 +2,20 @@
  * app/api/admin/[slug]/blog-analytics/route.ts
  * Real database-backed Content & Editorial Analytics API (zero fabricated metrics).
  */
-import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { hasEditorialPermission } from "@/lib/blog/permissions";
+import { fetchWithCache, buildTenantCacheKey } from "@/lib/cache";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ slug: string }> }
-) {
-  try {
-    const session = await getServerSession(authOptions);
-    const user = session?.user as any;
-    const { slug } = await params;
+export const GET = withApiHandler(
+  async (request, context) => {
+    try {
+      const user = context.user as any;
+      const resolvedParams = await context.params;
+      const slug = resolvedParams?.slug;
 
     const company = await findCompanyCached(slug, "api");
     if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
@@ -35,16 +33,25 @@ export async function GET(
     const category = searchParams.get("category");
     const authorId = searchParams.get("authorId");
 
-    const startDate = new Date();
-    startDate.setDate(startDate.getDate() - days);
-    const startStr = startDate.toISOString().slice(0, 10);
+    const cacheKey = buildTenantCacheKey(authRes.companyId, "blog-analytics", {
+      days,
+      category: category || "ALL",
+      authorId: authorId || "ALL",
+    });
 
-    const blogWhere: any = {
-      companyId: authRes.companyId,
-      isDeleted: false,
-      ...(category ? { OR: [{ category }, { categories: { has: category } }] } : {}),
-      ...(authorId ? { authorId } : {}),
-    };
+    const payload = await fetchWithCache(
+      cacheKey,
+      async () => {
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - days);
+        const startStr = startDate.toISOString().slice(0, 10);
+
+        const blogWhere: any = {
+          companyId: authRes.companyId,
+          isDeleted: false,
+          ...(category ? { OR: [{ category }, { categories: { has: category } }] } : {}),
+          ...(authorId ? { authorId } : {}),
+        };
 
     const blogs = await prisma.blog.findMany({
       where: blogWhere,
@@ -58,6 +65,7 @@ export async function GET(
         authorName: true,
         publishedAt: true,
       },
+      take: 500,
     });
 
     const blogIds = blogs.map((b) => b.id);
@@ -66,6 +74,7 @@ export async function GET(
         ? prisma.blogDailyMetric.findMany({
           where: { companyId: authRes.companyId, blogId: { in: blogIds }, date: { gte: startStr } },
           orderBy: { date: "asc" },
+          take: 5000,
         })
         : [],
       prisma.comment.count({ where: { blog: { companyId: authRes.companyId }, status: "APPROVED" } }),
@@ -120,33 +129,42 @@ export async function GET(
       .sort((a, b) => b.views - a.views)
       .slice(0, 10);
 
-    return NextResponse.json({
-      success: true,
-      periodDays: days,
-      summary: {
-        totalArticles: blogs.length,
-        published: statusCounts.PUBLISHED || 0,
-        drafts: statusCounts.DRAFT || 0,
-        pendingReview: (statusCounts.SUBMITTED || 0) + (statusCounts.UNDER_REVIEW || 0) + (statusCounts.REVISION_REQUESTED || 0),
-        scheduled: statusCounts.SCHEDULED || 0,
-        archived: statusCounts.ARCHIVED || 0,
-        totalViews,
-        totalReads,
-        readCompletionRate: totalViews > 0 ? Math.round((totalReads / totalViews) * 100) : 0,
-        totalLikes,
-        totalReactions: reactionCount,
-        totalShares,
-        totalBookmarks,
-        approvedComments: commentCount,
-        activeSubscribers: subscriberCount,
-        paywallRevenue: totalRevenue,
+        return {
+          success: true,
+          periodDays: days,
+          summary: {
+            totalArticles: blogs.length,
+            published: statusCounts.PUBLISHED || 0,
+            drafts: statusCounts.DRAFT || 0,
+            pendingReview: (statusCounts.SUBMITTED || 0) + (statusCounts.UNDER_REVIEW || 0) + (statusCounts.REVISION_REQUESTED || 0),
+            scheduled: statusCounts.SCHEDULED || 0,
+            archived: statusCounts.ARCHIVED || 0,
+            totalViews,
+            totalReads,
+            readCompletionRate: totalViews > 0 ? Math.round((totalReads / totalViews) * 100) : 0,
+            totalLikes,
+            totalReactions: reactionCount,
+            totalShares,
+            totalBookmarks,
+            approvedComments: commentCount,
+            activeSubscribers: subscriberCount,
+            paywallRevenue: totalRevenue,
+          },
+          timeline: Array.from(timeline.values()),
+          topArticles,
+        };
       },
-      timeline: Array.from(timeline.values()),
-      topArticles,
-    });
-  } catch (error: any) {
+      { ttlSeconds: 60, swrSeconds: 30 },
+    );
+
+    const res = NextResponse.json(payload);
+    res.headers.set("Cache-Control", "private, s-maxage=60, stale-while-revalidate=30");
+    return res;
+  } catch (error) {
     console.error("[ADMIN_BLOG_ANALYTICS_GET]", error);
     return NextResponse.json({ error: "Failed to load blog analytics" }, { status: 500 });
   }
-}
+},
+  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+);
 

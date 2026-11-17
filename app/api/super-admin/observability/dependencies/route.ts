@@ -5,28 +5,23 @@
  */
 
 import { NextResponse } from "next/server";
-import { requireSuperAdmin } from "@/lib/ai/authHelper";
 import { probeExternalServices } from "@/lib/observability/serviceMonitor";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
-  try {
-    await requireSuperAdmin(req);
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, error: err.message || "Unauthorized" },
-      { status: err.statusCode || 401 },
-    );
-  }
-
-  try {
-    const dependencies = await probeExternalServices();
-    return NextResponse.json({ success: true, data: { dependencies } });
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, error: err.message || "Failed to probe external dependencies" },
-      { status: 500 },
-    );
-  }
-}
+export const GET = withApiHandler(
+  async () => {
+    try {
+      const dependencies = await probeExternalServices();
+      return NextResponse.json({ success: true, data: { dependencies } });
+    } catch (err) {
+      console.error("[OBSERVABILITY_DEPENDENCIES_ERROR]", err);
+      return NextResponse.json(
+        { success: false, error: "Failed to probe external dependencies" },
+        { status: 500 }
+      );
+    }
+  },
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
+);

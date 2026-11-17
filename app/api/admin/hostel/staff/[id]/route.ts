@@ -1,64 +1,86 @@
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-interface RouteParams {
-  params: Promise<{ id: string }>;
-}
-
-export async function PATCH(req: Request, { params }: RouteParams) {
-  try {
-    const { id } = await params;
-    const body = await req.json();
-    
-    const { userId, companyId, ...updateData } = body;
-
-    const existing = await prisma.hostelStaff.findUnique({ where: { id } });
-    if (!existing) {
-      return formatResponse(false, null, "Staff member not found", 404);
-    }
-
-    const updatedStaff = await prisma.hostelStaff.update({
-      where: { id },
-      data: {
-        ...updateData,
-        ...(userId && { user: { connect: { id: userId } } })
+export const PATCH = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
       }
-    });
 
-    try {
-      await cacheDel(`admin:hostelStaff:*`);
-      await cacheDel(`tenant:*:staff:*`);
-    } catch (e) {}
+      const resolvedParams = await context.params;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return formatResponse(false, null, "Valid staff ID is required", 400);
+      }
 
-    return formatResponse(true, updatedStaff, "Staff updated successfully", 200);
-  } catch (error: any) {
-    console.error("[HOSTEL_STAFF_PATCH_ERROR]", error);
-    return formatResponse(false, null, error.message || "Update failed", 500);
-  }
-}
+      const body = await req.json();
+      const { userId, companyId: _ignoredCompanyId, ...updateData } = body || {};
 
-export async function DELETE(req: Request, { params }: RouteParams) {
-  try {
-    const { id } = await params;
+      const existing = await prisma.hostelStaff.findFirst({ where: { id, companyId } });
+      if (!existing) {
+        return formatResponse(false, null, "Staff member not found", 404);
+      }
 
-    const existing = await prisma.hostelStaff.findUnique({ where: { id } });
-    if (!existing) {
-      return formatResponse(false, null, "Staff member not found", 404);
+      const updatedStaff = await prisma.hostelStaff.update({
+        where: { id },
+        data: {
+          ...updateData,
+          ...(userId && { user: { connect: { id: userId } } }),
+        },
+      });
+
+      try {
+        await cacheDel(`admin:hostelStaff:*`);
+        await cacheDel(`tenant:*:staff:*`);
+      } catch { }
+
+      return formatResponse(true, updatedStaff, "Staff updated successfully", 200);
+    } catch (error) {
+      console.error("[HOSTEL_STAFF_PATCH_ERROR]", error);
+      return formatResponse(false, null, "Update failed", 500);
     }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-    await prisma.hostelStaff.delete({
-      where: { id }
-    });
-
+export const DELETE = withApiHandler(
+  async (_req, context) => {
     try {
-      await cacheDel(`admin:hostelStaff:*`);
-      await cacheDel(`tenant:*:staff:*`);
-    } catch (e) {}
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
 
-    return formatResponse(true, null, "Staff deleted successfully", 200);
-  } catch (error: any) {
-    console.error("[HOSTEL_STAFF_DELETE_ERROR]", error);
-    return formatResponse(false, null, error.message || "Delete failed", 500);
-  }
-}
+      const resolvedParams = await context.params;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return formatResponse(false, null, "Valid staff ID is required", 400);
+      }
+
+      const existing = await prisma.hostelStaff.findFirst({ where: { id, companyId } });
+      if (!existing) {
+        return formatResponse(false, null, "Staff member not found", 404);
+      }
+
+      await prisma.hostelStaff.delete({
+        where: { id },
+      });
+
+      try {
+        await cacheDel(`admin:hostelStaff:*`);
+        await cacheDel(`tenant:*:staff:*`);
+      } catch { }
+
+      return formatResponse(true, null, "Staff deleted successfully", 200);
+    } catch (error) {
+      console.error("[HOSTEL_STAFF_DELETE_ERROR]", error);
+      return formatResponse(false, null, "Delete failed", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

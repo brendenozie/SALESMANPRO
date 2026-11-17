@@ -1,33 +1,53 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// // app/api/sales-agents/[agentId]/route.ts
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
-import { formatResponse } from "@/lib/formatResponse";
-import { withAuthAndRateLimit } from "@/lib/hooks/withAuthAndRateLimit";
-import { Prisma } from "@prisma/client";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { NextResponse } from "next/server";
 
-export async function PATCH(req: Request, { params }: { params: { id: string } }) {
-  const { companyId } = await req.json();
+export const PATCH = withApiHandler(
+  async (_req: Request, context) => {
+    const companyId = context.companyId;
+    const id = context.params?.id;
 
-  try {
-    // Transaction: Reset all, then set one.
-    await prisma.$transaction([
-      prisma.academicYear.updateMany({
-        where: { companyId, isActive: true },
-        data: { isActive: false },
-      }),
-      prisma.academicYear.update({
-        where: { id: params.id },
-        data: { isActive: true },
-      }),
-    ]);
+    if (!companyId) {
+      return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 400 });
+    }
+    if (!id || !isValidObjectId(id)) {
+      return NextResponse.json({ success: false, error: "Valid academic year ID required" }, { status: 400 });
+    }
 
-    // Invalidate cache for all years of this company
-    await cacheDel(`tenant:${companyId}:academicYears:*`);
-    await cacheDel(`admin:academicYears:*`);
+    try {
+      const existing = await prisma.academicYear.findFirst({
+        where: { id, companyId },
+        select: { id: true },
+      });
+      if (!existing) {
+        return NextResponse.json({ success: false, error: "Academic year not found" }, { status: 404 });
+      }
 
-    return NextResponse.json({ success: true });
-  } catch (error) {
-    return NextResponse.json({ success: false }, { status: 500 });
-  }
-}
+      await prisma.$transaction([
+        prisma.academicYear.updateMany({
+          where: { companyId, isActive: true },
+          data: { isActive: false },
+        }),
+        prisma.academicYear.update({
+          where: { id: existing.id },
+          data: { isActive: true },
+        }),
+      ]);
+
+      try {
+        await Promise.all([
+          cacheDel(`tenant:${companyId}:academicYears:*`),
+          cacheDel(`tenant:${companyId}:academic_years:*`),
+          cacheDel(`admin:academicYears:*`),
+        ]);
+      } catch (e) { }
+
+      return NextResponse.json({ success: true });
+    } catch (error) {
+      return NextResponse.json({ success: false }, { status: 500 });
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+);

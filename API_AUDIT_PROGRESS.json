@@ -41,7 +41,7 @@
       "FAIL": 21,
       "BLOCKED": 0
     },
-    "lastUpdatedAt": "2026-11-17T18:22:22.837Z"
+    "lastUpdatedAt": "2026-11-17T19:52:43.676Z"
   },
   "batches": [
     {
@@ -3759,15 +3759,25 @@
         "NO_SCHEMA_VALIDATION_DETECTED"
       ],
       "lineCount": 63,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 79,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 79,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "getServerSession + resolveAuthorizedCompany + USE_AI_ASSIST RBAC. Missing rate limit and leaks error.message on 400.",
+      "dimensions": {
+        "functional": 18,
+        "security": 17,
+        "database": 13,
+        "performance": 11,
+        "cache": 6,
+        "validationResponse": 7,
+        "resilience": 4,
+        "observability": 3
+      }
     },
     {
       "apiId": "API-0012-POST",
@@ -3803,15 +3813,25 @@
         "NO_SCHEMA_VALIDATION_DETECTED"
       ],
       "lineCount": 69,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 79,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 79,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "getServerSession + resolveAuthorizedCompany + PUBLISH_SOCIAL RBAC. Missing rate limit and leaks error.message on 400.",
+      "dimensions": {
+        "functional": 18,
+        "security": 17,
+        "database": 13,
+        "performance": 11,
+        "cache": 6,
+        "validationResponse": 7,
+        "resilience": 4,
+        "observability": 3
+      }
     },
     {
       "apiId": "API-0013-GET",
@@ -3851,15 +3871,25 @@
         "NO_SCHEMA_VALIDATION_DETECTED"
       ],
       "lineCount": 175,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 82,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 82,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Strong pagination (limit<=50), Promise.all, tenant-scoped via listing.companyId. Missing rate limit.",
+      "dimensions": {
+        "functional": 19,
+        "security": 17,
+        "database": 13,
+        "performance": 12,
+        "cache": 5,
+        "validationResponse": 9,
+        "resilience": 4,
+        "observability": 3
+      }
     },
     {
       "apiId": "API-0013-PATCH",
@@ -3899,15 +3929,25 @@
         "NO_SCHEMA_VALIDATION_DETECTED"
       ],
       "lineCount": 175,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 80,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 80,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Tenant-scoped comment moderation. Missing rate limit.",
+      "dimensions": {
+        "functional": 18,
+        "security": 17,
+        "database": 13,
+        "performance": 12,
+        "cache": 5,
+        "validationResponse": 8,
+        "resilience": 4,
+        "observability": 3
+      }
     },
     {
       "apiId": "API-0014-GET",
@@ -3945,15 +3985,25 @@
         "NO_RATE_LIMIT"
       ],
       "lineCount": 168,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 77,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 77,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Tenant-scoped content finance aggregation with take: 200. Missing rate limit and analytics cache.",
+      "dimensions": {
+        "functional": 18,
+        "security": 17,
+        "database": 12,
+        "performance": 11,
+        "cache": 4,
+        "validationResponse": 8,
+        "resilience": 4,
+        "observability": 3
+      }
     },
     {
       "apiId": "API-0015-GET",
@@ -3993,15 +4043,25 @@
         "NO_SCHEMA_VALIDATION_DETECTED"
       ],
       "lineCount": 103,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 81,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 81,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Strong Promise.all + bounded take: 100/25 + MANAGE_SUBSCRIBERS RBAC. Missing rate limit.",
+      "dimensions": {
+        "functional": 19,
+        "security": 17,
+        "database": 13,
+        "performance": 12,
+        "cache": 5,
+        "validationResponse": 8,
+        "resilience": 4,
+        "observability": 3
+      }
     },
     {
       "apiId": "API-0015-POST",
@@ -4041,15 +4101,25 @@
         "NO_SCHEMA_VALIDATION_DETECTED"
       ],
       "lineCount": 103,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 81,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 81,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Tenant-scoped newsletter campaign dispatch with MANAGE_SUBSCRIBERS RBAC. Missing rate limit.",
+      "dimensions": {
+        "functional": 18,
+        "security": 17,
+        "database": 13,
+        "performance": 12,
+        "cache": 6,
+        "validationResponse": 8,
+        "resilience": 4,
+        "observability": 3
+      }
     },
     {
       "apiId": "API-0016-GET",
@@ -4079,15 +4149,25 @@
         "NO_RATE_LIMIT"
       ],
       "lineCount": 55,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 75,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 75,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "verifyAuth + resolveAuthorizedCompany. Leaks details: error.message on 500; missing rate limit.",
+      "dimensions": {
+        "functional": 18,
+        "security": 17,
+        "database": 12,
+        "performance": 11,
+        "cache": 4,
+        "validationResponse": 7,
+        "resilience": 3,
+        "observability": 3
+      }
     },
     {
       "apiId": "API-0017-GET",
@@ -4128,15 +4208,25 @@
         "WILDCARD_CORS"
       ],
       "lineCount": 98,
-      "codeInspected": false,
-      "securityTested": false,
+      "codeInspected": true,
+      "securityTested": true,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 89,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 89,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Remediated in Stage 1: withApiHandler(requireAuth, requireTenant, requireRateLimit), uses context.companyId, take: 100, buildTenantCacheKey. 401 verified.",
+      "dimensions": {
+        "functional": 19,
+        "security": 18,
+        "database": 14,
+        "performance": 13,
+        "cache": 8,
+        "validationResponse": 9,
+        "resilience": 4,
+        "observability": 4
+      }
     },
     {
       "apiId": "API-0017-POST",
@@ -4177,15 +4267,25 @@
         "WILDCARD_CORS"
       ],
       "lineCount": 98,
-      "codeInspected": false,
-      "securityTested": false,
+      "codeInspected": true,
+      "securityTested": true,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 88,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 88,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Remediated in Stage 1: withApiHandler + context.companyId + P2002 conflict 409 + clean cacheDel. 401 and query-vs-body 403 verified.",
+      "dimensions": {
+        "functional": 19,
+        "security": 18,
+        "database": 14,
+        "performance": 13,
+        "cache": 8,
+        "validationResponse": 8,
+        "resilience": 4,
+        "observability": 4
+      }
     },
     {
       "apiId": "API-0018-PATCH",
@@ -4224,15 +4324,25 @@
         "WILDCARD_CORS"
       ],
       "lineCount": 85,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 89,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 89,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Strong: withApiHandler + context.companyId + existing ownership check before update + cacheDel.",
+      "dimensions": {
+        "functional": 19,
+        "security": 18,
+        "database": 14,
+        "performance": 13,
+        "cache": 8,
+        "validationResponse": 9,
+        "resilience": 4,
+        "observability": 4
+      }
     },
     {
       "apiId": "API-0018-DELETE",
@@ -4271,15 +4381,25 @@
         "WILDCARD_CORS"
       ],
       "lineCount": 85,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 89,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 89,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Strong: withApiHandler + context.companyId + existing ownership check before delete + cacheDel.",
+      "dimensions": {
+        "functional": 19,
+        "security": 18,
+        "database": 14,
+        "performance": 13,
+        "cache": 8,
+        "validationResponse": 9,
+        "resilience": 4,
+        "observability": 4
+      }
     },
     {
       "apiId": "API-0019-GET",
@@ -4322,15 +4442,25 @@
         "WILDCARD_CORS"
       ],
       "lineCount": 166,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 87,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 87,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Strong: withApiHandler + context.companyId + buildTenantCacheKey + select projection. Minor: findMany missing take cap.",
+      "dimensions": {
+        "functional": 19,
+        "security": 18,
+        "database": 12,
+        "performance": 13,
+        "cache": 8,
+        "validationResponse": 9,
+        "resilience": 4,
+        "observability": 4
+      }
     },
     {
       "apiId": "API-0019-POST",
@@ -4373,15 +4503,25 @@
         "WILDCARD_CORS"
       ],
       "lineCount": 166,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 86,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 86,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Strong: withApiHandler + context.companyId + cacheDel.",
+      "dimensions": {
+        "functional": 18,
+        "security": 18,
+        "database": 13,
+        "performance": 13,
+        "cache": 8,
+        "validationResponse": 8,
+        "resilience": 4,
+        "observability": 4
+      }
     },
     {
       "apiId": "API-0020-PATCH",
@@ -4422,15 +4562,25 @@
         "WILDCARD_CORS"
       ],
       "lineCount": 176,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 89,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 89,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Strong: withApiHandler + context.companyId + existing ownership check + cacheDel.",
+      "dimensions": {
+        "functional": 19,
+        "security": 18,
+        "database": 14,
+        "performance": 13,
+        "cache": 8,
+        "validationResponse": 9,
+        "resilience": 4,
+        "observability": 4
+      }
     },
     {
       "apiId": "API-0020-PUT",
@@ -4471,15 +4621,25 @@
         "WILDCARD_CORS"
       ],
       "lineCount": 176,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 89,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 89,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Strong: withApiHandler + context.companyId + atomic term activation.",
+      "dimensions": {
+        "functional": 19,
+        "security": 18,
+        "database": 14,
+        "performance": 13,
+        "cache": 8,
+        "validationResponse": 9,
+        "resilience": 4,
+        "observability": 4
+      }
     },
     {
       "apiId": "API-0020-DELETE",
@@ -4520,15 +4680,25 @@
         "WILDCARD_CORS"
       ],
       "lineCount": 176,
-      "codeInspected": false,
+      "codeInspected": true,
       "securityTested": false,
       "functionalTested": false,
       "performanceTested": false,
-      "codeQualityScore": null,
+      "codeQualityScore": 89,
       "runtimeVerificationScore": null,
-      "totalScore": null,
+      "totalScore": 89,
       "status": "NOT VERIFIED",
-      "notes": ""
+      "notes": "Strong: withApiHandler + context.companyId + existing ownership check.",
+      "dimensions": {
+        "functional": 19,
+        "security": 18,
+        "database": 14,
+        "performance": 13,
+        "cache": 8,
+        "validationResponse": 9,
+        "resilience": 4,
+        "observability": 4
+      }
     },
     {
       "apiId": "API-0021-PATCH",

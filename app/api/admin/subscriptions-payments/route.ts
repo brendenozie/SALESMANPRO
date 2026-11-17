@@ -1,62 +1,71 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/admin/subscription-payments/route.ts
 import { NextResponse } from "next/server";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(request: Request) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const status = searchParams.get('status');
-    const companyId = searchParams.get('companyId');
+export const GET = withApiHandler(
+  async (request, context) => {
+    try {
+      const role = (context.user?.role || "").toUpperCase();
+      const { searchParams } = new URL(request.url);
+      const status = searchParams.get("status");
+      const requestedCompanyId = searchParams.get("companyId");
 
-    const where: any = {};
-    if (status) where.status = status;
-    if (companyId) where.companyId = companyId;
+      const companyId =
+        role === "SUPER_ADMIN"
+          ? requestedCompanyId || undefined
+          : context.companyId;
 
-    const cacheKey = buildTenantCacheKey(companyId, "subscriptions-payments", { status });
+      if (role !== "SUPER_ADMIN" && !companyId) {
+        return NextResponse.json({ success: false, error: "Company ID is required" }, { status: 400 });
+      }
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return NextResponse.json({ success: true, data: cached, cached: true });
-  } catch (e) {}
+      const where: any = {};
+      if (status) where.status = status;
+      if (companyId) where.companyId = companyId;
 
-  const subscriptions = await prisma.subscriptionCompany.findMany({
-      where: status ? { status: status as any } : {},
-      include: {
-        user: { 
-          select: { name: true, email: true } 
+      const cacheKey = buildTenantCacheKey(companyId || "all", "subscriptions-payments", { status });
+
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return NextResponse.json({ success: true, data: cached, cached: true });
+      } catch {}
+
+      const subscriptions = await prisma.subscriptionCompany.findMany({
+        where,
+        include: {
+          user: {
+            select: { name: true, email: true },
+          },
+          company: {
+            select: { id: true, name: true },
+          },
+          plan: {
+            select: {
+              name: true,
+              company: {
+                select: { name: true },
+              },
+            },
+          },
+          payments: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
         },
-        company: { 
-          select: { id: true, name: true } 
-        },
-        plan: { 
-          // FIX: Use select only, and fetch the company relation inside it
-          select: { 
-            name: true,
-            company: {
-              select: { name: true } // The company that owns/provides the plan
-            }
-          }
-        },
-        payments: {
-          orderBy: { createdAt: 'desc' },
-          take: 1
-        }
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      });
 
-  // try {
-  //   if (subscriptions) {
-  //     await cacheSet(cacheKey, subscriptions, 60);
-  //   }
-  // } catch (e) {}
+      try {
+        await cacheSet(cacheKey, subscriptions, 60);
+      } catch {}
 
-    try{ await cacheSet(cacheKey, subscriptions, 60); } catch (e) {}
-
-    return NextResponse.json({ success: true, data: subscriptions, cached: false });
-  } catch (error: any) {
-    console.error("Prisma Fetch Error:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-  }
-}
+      return NextResponse.json({ success: true, data: subscriptions, cached: false });
+    } catch (error) {
+      console.error("Prisma Fetch Error:", error);
+      return NextResponse.json({ success: false, error: "Failed to fetch subscription payments" }, { status: 500 });
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+);

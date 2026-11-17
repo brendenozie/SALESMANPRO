@@ -2,142 +2,140 @@
  * app/api/admin/[slug]/blogs/route.ts
  * Editorial Blog Management API (list, filter, create, run scheduled publications).
  */
-import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { hasEditorialPermission } from "@/lib/blog/permissions";
 import { upsertBlog } from "@/lib/blog/contentService";
 import { executeScheduledPublications } from "@/lib/blog/lifecycle";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ slug: string }> }
-) {
-  try {
-    const session = await getServerSession(authOptions);
-    const user = session?.user as any;
-    const { slug } = await params;
+export const GET = withApiHandler(
+  async (request, context) => {
+    try {
+      const user = context.user as any;
+      const resolvedParams = await context.params;
+      const slug = resolvedParams?.slug;
 
-    const company = await findCompanyCached(slug, "api");
-    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
+      const company = await findCompanyCached(slug, "api");
+      if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
-    const authRes = await resolveAuthorizedCompany(user, company.id);
-    if (!authRes.authorized || !authRes.companyId) {
-      return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-    }
-
-    const { searchParams } = new URL(request.url);
-    const status = searchParams.get("status");
-    const articleType = searchParams.get("articleType");
-    const category = searchParams.get("category");
-    const authorId = searchParams.get("authorId");
-    const search = searchParams.get("search");
-    const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-    const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit") || "20", 10)));
-
-    const where: any = {
-      companyId: authRes.companyId,
-      isDeleted: false,
-      ...(status ? { status } : {}),
-      ...(articleType ? { articleType } : {}),
-      ...(authorId ? { authorId } : {}),
-      ...(category ? { OR: [{ category }, { categories: { has: category } }] } : {}),
-      ...(search
-        ? {
-            OR: [
-              { title: { contains: search, mode: "insensitive" } },
-              { excerpt: { contains: search, mode: "insensitive" } },
-            ],
-          }
-        : {}),
-    };
-
-    const [blogs, total] = await Promise.all([
-      prisma.blog.findMany({
-        where,
-        skip: (page - 1) * limit,
-        take: limit,
-        orderBy: [{ updatedAt: "desc" }],
-        include: {
-          seo: true,
-          author: { select: { id: true, name: true, image: true } },
-          _count: { select: { comments: true, revisions: true, editorialComments: true } },
-        },
-      }),
-      prisma.blog.count({ where }),
-    ]);
-
-    return NextResponse.json({
-      success: true,
-      blogs,
-      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
-    });
-  } catch (error: any) {
-    console.error("[ADMIN_BLOGS_GET_ERROR]", error);
-    return NextResponse.json({ error: "Failed to load articles" }, { status: 500 });
-  }
-}
-
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ slug: string }> }
-) {
-  try {
-    const session = await getServerSession(authOptions);
-    const user = session?.user as any;
-    const { slug } = await params;
-
-    const company = await findCompanyCached(slug, "api");
-    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-    const authRes = await resolveAuthorizedCompany(user, company.id);
-    if (!authRes.authorized || !authRes.companyId) {
-      return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-    }
-
-    const body = await request.json();
-
-    if (body.action === "execute_scheduled") {
-      if (!hasEditorialPermission(user?.role, "PUBLISH_ARTICLE")) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      const authRes = await resolveAuthorizedCompany(user, company.id);
+      if (!authRes.authorized || !authRes.companyId) {
+        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
       }
-      const result = await executeScheduledPublications(authRes.companyId);
-      return NextResponse.json({ success: true, ...result });
+
+      const { searchParams } = new URL(request.url);
+      const status = searchParams.get("status");
+      const articleType = searchParams.get("articleType");
+      const category = searchParams.get("category");
+      const authorId = searchParams.get("authorId");
+      const search = searchParams.get("search");
+      const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+      const limit = Math.min(50, Math.max(1, parseInt(searchParams.get("limit") || "20", 10) || 20));
+
+      const where: any = {
+        companyId: authRes.companyId,
+        isDeleted: false,
+        ...(status ? { status } : {}),
+        ...(articleType ? { articleType } : {}),
+        ...(authorId ? { authorId } : {}),
+        ...(category ? { OR: [{ category }, { categories: { has: category } }] } : {}),
+        ...(search
+          ? {
+              OR: [
+                { title: { contains: search, mode: "insensitive" } },
+                { excerpt: { contains: search, mode: "insensitive" } },
+              ],
+            }
+          : {}),
+      };
+
+      const [blogs, total] = await Promise.all([
+        prisma.blog.findMany({
+          where,
+          skip: (page - 1) * limit,
+          take: limit,
+          orderBy: [{ updatedAt: "desc" }],
+          include: {
+            seo: true,
+            author: { select: { id: true, name: true, image: true } },
+            _count: { select: { comments: true, revisions: true, editorialComments: true } },
+          },
+        }),
+        prisma.blog.count({ where }),
+      ]);
+
+      return NextResponse.json({
+        success: true,
+        blogs,
+        meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+      });
+    } catch (error) {
+      console.error("[ADMIN_BLOGS_GET_ERROR]", error);
+      return NextResponse.json({ error: "Failed to load articles" }, { status: 500 });
     }
+  },
+  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+);
 
-    if (!hasEditorialPermission(user?.role, "CREATE_CONTENT")) {
-      return NextResponse.json({ error: "Forbidden: cannot create content" }, { status: 403 });
+export const POST = withApiHandler(
+  async (request, context) => {
+    try {
+      const user = context.user as any;
+      const resolvedParams = await context.params;
+      const slug = resolvedParams?.slug;
+
+      const company = await findCompanyCached(slug, "api");
+      if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
+
+      const authRes = await resolveAuthorizedCompany(user, company.id);
+      if (!authRes.authorized || !authRes.companyId) {
+        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
+      }
+
+      const body = await request.json();
+
+      if (body.action === "execute_scheduled") {
+        if (!hasEditorialPermission(user?.role, "PUBLISH_ARTICLE")) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+        const result = await executeScheduledPublications(authRes.companyId);
+        return NextResponse.json({ success: true, ...result });
+      }
+
+      if (!hasEditorialPermission(user?.role, "CREATE_CONTENT")) {
+        return NextResponse.json({ error: "Forbidden: cannot create content" }, { status: 403 });
+      }
+
+      if (!body.title || !body.content) {
+        return NextResponse.json({ error: "title and content are required" }, { status: 400 });
+      }
+
+      let status = body.status || "DRAFT";
+      if (status === "PUBLISHED" && !hasEditorialPermission(user?.role, "PUBLISH_ARTICLE")) {
+        status = "SUBMITTED";
+      } else if (status === "SCHEDULED" && !hasEditorialPermission(user?.role, "SCHEDULE_ARTICLE")) {
+        status = "SUBMITTED";
+      }
+
+      const blog = await upsertBlog({
+        ...body,
+        companyId: authRes.companyId,
+        status,
+        authorId: user?.id,
+        authorName: user?.name,
+        actorId: user?.id,
+        actorName: user?.name,
+        actorRole: user?.role,
+      });
+
+      return NextResponse.json({ success: true, blog }, { status: 201 });
+    } catch (error) {
+      console.error("[ADMIN_BLOGS_POST_ERROR]", error);
+      return NextResponse.json({ error: "Failed to create article" }, { status: 500 });
     }
-
-    if (!body.title || !body.content) {
-      return NextResponse.json({ error: "title and content are required" }, { status: 400 });
-    }
-
-    let status = body.status || "DRAFT";
-    if (status === "PUBLISHED" && !hasEditorialPermission(user?.role, "PUBLISH_ARTICLE")) {
-      status = "SUBMITTED";
-    } else if (status === "SCHEDULED" && !hasEditorialPermission(user?.role, "SCHEDULE_ARTICLE")) {
-      status = "SUBMITTED";
-    }
-
-    const blog = await upsertBlog({
-      ...body,
-      companyId: authRes.companyId,
-      status,
-      authorId: user?.id,
-      authorName: user?.name,
-      actorId: user?.id,
-      actorName: user?.name,
-      actorRole: user?.role,
-    });
-
-    return NextResponse.json({ success: true, blog }, { status: 201 });
-  } catch (error: any) {
-    console.error("[ADMIN_BLOGS_POST_ERROR]", error);
-    return NextResponse.json({ error: error?.message || "Failed to create article" }, { status: 500 });
-  }
-}
-
+  },
+  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+);

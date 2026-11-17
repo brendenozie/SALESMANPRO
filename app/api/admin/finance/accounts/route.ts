@@ -1,7 +1,8 @@
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
-import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
 const DEFAULT_COA = [
   { code: "1000", name: "Cash & Bank Accounts", type: "ASSET", category: "Current Assets" },
@@ -17,121 +18,150 @@ const DEFAULT_COA = [
   { code: "5200", name: "Payroll & Professional Fees", type: "EXPENSE", category: "Operating Expenses" },
 ];
 
-export async function GET(req: Request) {
-  try {
-    const auth = await authorizeFinanceTenant(req);
-    if (!auth.authorized) return auth.response;
-    const companyId = auth.companyId;
+const createAccountSchema = z.object({
+  code: z.string().trim().min(1, "Account code is required"),
+  name: z.string().trim().min(1, "Account name is required"),
+  type: z.enum(["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"]),
+  category: z.string().trim().optional().nullable(),
+  description: z.string().trim().optional().nullable(),
+  openingBalance: z.union([z.number(), z.string()]).optional(),
+});
 
-    const { searchParams } = new URL(req.url);
-    const seedDefaults = searchParams.get("seedDefaults") === "true";
+const patchAccountSchema = z.object({
+  id: objectIdSchema,
+  name: z.string().trim().min(1).optional(),
+  category: z.string().trim().optional().nullable(),
+  description: z.string().trim().optional().nullable(),
+  isActive: z.boolean().optional(),
+});
 
-    let accounts = await prisma.chartOfAccount.findMany({
-      where: { companyId },
-      orderBy: { code: "asc" },
-    });
+export const GET = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
 
-    if (accounts.length === 0 && seedDefaults) {
-      await prisma.chartOfAccount.createMany({
-        data: DEFAULT_COA.map((acc) => ({
-          companyId,
-          code: acc.code,
-          name: acc.name,
-          type: acc.type,
-          category: acc.category,
-          openingBalance: 0,
-          isActive: true,
-        })),
-      });
-      accounts = await prisma.chartOfAccount.findMany({
+      const { searchParams } = new URL(req.url);
+      const seedDefaults = searchParams.get("seedDefaults") === "true";
+
+      let accounts = await prisma.chartOfAccount.findMany({
         where: { companyId },
         orderBy: { code: "asc" },
+        take: 500,
       });
+
+      if (accounts.length === 0 && seedDefaults) {
+        await prisma.chartOfAccount.createMany({
+          data: DEFAULT_COA.map((acc) => ({
+            companyId,
+            code: acc.code,
+            name: acc.name,
+            type: acc.type,
+            category: acc.category,
+            openingBalance: 0,
+            isActive: true,
+          })),
+        });
+        accounts = await prisma.chartOfAccount.findMany({
+          where: { companyId },
+          orderBy: { code: "asc" },
+          take: 500,
+        });
+      }
+
+      return formatResponse(true, { accounts }, "Chart of Accounts retrieved", 200);
+    } catch (error) {
+      console.error("COA GET error:", error);
+      return formatResponse(false, null, "Failed to load Chart of Accounts", 500);
     }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-    return formatResponse(true, { accounts }, "Chart of Accounts retrieved", 200);
-  } catch (error: any) {
-    console.error("COA GET error:", error);
-    return formatResponse(false, null, error?.message || "Failed to load Chart of Accounts", 500);
-  }
-}
-
-export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const auth = await authorizeFinanceTenant(req, body?.companyId || null);
-    if (!auth.authorized) return auth.response;
-    const companyId = auth.companyId;
-
-    const { code, name, type, category, description, openingBalance } = body;
-    if (!code || !name || !type) {
-      return formatResponse(false, null, "Account code, name, and type are required", 400);
-    }
-
-    const validTypes = ["ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"];
-    if (!validTypes.includes(String(type).toUpperCase())) {
-      return formatResponse(false, null, `Invalid account type. Must be one of: ${validTypes.join(", ")}`, 400);
-    }
-
-    const account = await prisma.chartOfAccount.create({
-      data: {
-        companyId,
-        code: String(code).trim(),
-        name: String(name).trim(),
-        type: String(type).toUpperCase(),
-        category: category ? String(category).trim() : null,
-        description: description ? String(description).trim() : null,
-        openingBalance: Number(openingBalance || 0),
-        isActive: true,
-      },
-    });
-
+export const POST = withApiHandler(
+  async (req, context) => {
     try {
-      await prisma.auditLog.create({
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
+
+      const parsed = await parseJsonBody(req, createAccountSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
+
+      const { code, name, type, category, description, openingBalance } = parsed.data;
+
+      const account = await prisma.chartOfAccount.create({
         data: {
-          action: "COA_ACCOUNT_CREATED",
-          userId: auth.userId,
-          details: JSON.stringify({ companyId, code: account.code, name: account.name, type: account.type }),
+          companyId,
+          code,
+          name,
+          type,
+          category: category ?? null,
+          description: description ?? null,
+          openingBalance: Number(openingBalance || 0),
+          isActive: true,
         },
       });
-    } catch (e) {}
 
-    return formatResponse(true, { account }, "Account created", 201);
-  } catch (error: any) {
-    console.error("COA POST error:", error);
-    return formatResponse(false, null, error?.message || "Failed to create account", 500);
-  }
-}
+      try {
+        await prisma.auditLog.create({
+          data: {
+            action: "COA_ACCOUNT_CREATED",
+            userId: context.user?.id,
+            details: JSON.stringify({ companyId, code: account.code, name: account.name, type: account.type }),
+          },
+        });
+      } catch {}
 
-export async function PATCH(req: Request) {
-  try {
-    const body = await req.json();
-    const auth = await authorizeFinanceTenant(req, body?.companyId || null);
-    if (!auth.authorized) return auth.response;
-    const companyId = auth.companyId;
-
-    const { id, name, category, description, isActive } = body;
-    if (!id || !isValidObjectId(id)) {
-      return formatResponse(false, null, "Valid account id is required", 400);
+      return formatResponse(true, { account }, "Account created", 201);
+    } catch (error) {
+      console.error("COA POST error:", error);
+      return formatResponse(false, null, "Failed to create account", 500);
     }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-    const existing = await prisma.chartOfAccount.findFirst({ where: { id, companyId } });
-    if (!existing) {
-      return formatResponse(false, null, "Account not found in this organization", 404);
+export const PATCH = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
+
+      const parsed = await parseJsonBody(req, patchAccountSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
+
+      const { id, name, category, description, isActive } = parsed.data;
+
+      const existing = await prisma.chartOfAccount.findFirst({ where: { id, companyId } });
+      if (!existing) {
+        return formatResponse(false, null, "Account not found in this organization", 404);
+      }
+
+      const updated = await prisma.chartOfAccount.update({
+        where: { id },
+        data: {
+          ...(name !== undefined && { name }),
+          ...(category !== undefined && { category }),
+          ...(description !== undefined && { description }),
+          ...(typeof isActive === "boolean" && { isActive }),
+        },
+      });
+
+      return formatResponse(true, { account: updated }, "Account updated", 200);
+    } catch (error) {
+      console.error("COA PATCH error:", error);
+      return formatResponse(false, null, "Failed to update account", 500);
     }
-
-    const updated = await prisma.chartOfAccount.update({
-      where: { id },
-      data: {
-        ...(name !== undefined && { name: String(name).trim() }),
-        ...(category !== undefined && { category }),
-        ...(description !== undefined && { description }),
-        ...(typeof isActive === "boolean" && { isActive }),
-      },
-    });
-
-    return formatResponse(true, { account: updated }, "Account updated", 200);
-  } catch (error: any) {
-    return formatResponse(false, null, error?.message || "Failed to update account", 500);
-  }
-}
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

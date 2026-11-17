@@ -1,32 +1,60 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { z } from "zod";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
-export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const visitor = await prisma.hostelVisitor.create({
-      data: {
-        name: body.name,
-        relation: body.relation,
-        studentId: body.studentId,
-        educatorId: body.educatorId,
-        idType: body.idType,
-        companyId: body.companyId,
-        status: "ACTIVE",
-        checkIn: new Date(),
-      },
-      include: { student: { select: { firstName: true } }, educator: { include: { user: { select: { name: true } } } } }
+    const checkinSchema = z.object({
+      name: z.string().trim().min(1, "Visitor name is required"),
+      relation: z.string().trim().min(1, "Relation is required"),
+      studentId: objectIdSchema.optional().nullable(),
+      educatorId: objectIdSchema.optional().nullable(),
+      idType: z.string().trim().optional(),
     });
-    
-    try {
-      await cacheDel(`tenant:${body.companyId}:checkin:*`);
-      await cacheDel(`admin:checkin:*`);
-    } catch (e) {}
-    
-    return formatResponse(true, visitor, "Visitor checked in successfully", 201);
-  } catch (err) {
-    return formatResponse(false, null, "Check-in failed", 500);
+
+    export const POST = withApiHandler(
+      async (req, context) => {
+        try {
+      const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "Company ID is required", 400);
   }
+
+  const parsed = await parseJsonBody(req, checkinSchema);
+  if ("error" in parsed) {
+    return parsed.error;
+  }
+
+  const { name, relation, studentId, educatorId, idType } = parsed.data;
+
+  const visitor = await prisma.hostelVisitor.create({
+    data: {
+      name,
+      relation,
+      studentId: studentId || undefined,
+      educatorId: educatorId || undefined,
+      idType: idType || "NATIONAL_ID",
+      companyId,
+      status: "ACTIVE",
+      checkIn: new Date(),
+    },
+    include: {
+      student: { select: { firstName: true } },
+      educator: { include: { user: { select: { name: true } } } },
+    },
+  });
+
+  try {
+    await cacheDel(`tenant:${companyId}:checkin:*`);
+    await cacheDel(`admin:checkin:*`);
+  } catch { }
+
+  return formatResponse(true, visitor, "Visitor checked in successfully", 201);
+} catch (err) {
+  console.error("[HOSTEL_VISITOR_CHECKIN_ERROR]", err);
+  return formatResponse(false, null, "Check-in failed", 500);
 }
+  },
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

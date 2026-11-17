@@ -193,6 +193,7 @@ async function runTests() {
   console.log("==================================================================");
   console.log("ALL 7 WEBHOOK CRYPTOGRAPHIC & INTEGRITY TESTS PASSED CLEANLY!");
   console.log("==================================================================");
+  process.exit(0);
 }
 
 runTests().catch((e) => {

@@ -42,6 +42,8 @@ import { GET as eventAttendeesGet, PATCH as eventAttendeesPatch } from "@/app/ap
 import { PATCH as attendeesPatch } from "@/app/api/admin/attendees/route";
 import { POST as checkInScanPost } from "@/app/api/admin/check-in/scan/route";
 import { getAuthSecret } from "@/lib/auth/secret";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { z } from "zod";
 
 let passed = 0;
 
@@ -262,6 +264,15 @@ async function run() {
     const s = getAuthSecret();
     assert.notStrictEqual(s, "default-salesmanpro-auth-secret-32-chars-min");
     assert.ok(s.length >= 32);
+  });
+
+  // 8. Stage 2: parseJsonBody pre-DB Zod validation
+  await check("Stage 2: parseJsonBody rejects invalid ObjectId with HTTP 400", async () => {
+    const schema = z.object({ id: objectIdSchema });
+    const req = makeReq("http://localhost/api/test", "POST", { id: "bad-id" });
+    const res = await parseJsonBody(req, schema);
+    assert.strictEqual(res.success, false);
+    if (!res.success) assert.strictEqual(res.response.status, 400);
   });
 
   console.log(`\nALL ${passed} / ${passed} STAGE 1 SECURITY REMEDIATION CHECKS PASSED!`);

@@ -1,35 +1,58 @@
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { parseJsonBody } from "@/lib/api/parseBody";
 
-export async function PATCH(
-  req: Request,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const { id } = params;
-    const body = await req.json();
-    const { isOnDuty } = body;
+const statusSchema = z.object({
+  isOnDuty: z.boolean(),
+});
 
-    // Validate that isOnDuty is a boolean
-    if (typeof isOnDuty !== "boolean") {
-      return formatResponse(false, null, "Invalid status value", 400);
+export const PATCH = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
+
+      const resolvedParams = await context.params;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return formatResponse(false, null, "Valid staff ID is required", 400);
+      }
+
+      const parsed = await parseJsonBody(req, statusSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
+
+      const { isOnDuty } = parsed.data;
+
+      const existing = await prisma.hostelStaff.findFirst({
+        where: { id, companyId },
+        select: { id: true },
+      });
+      if (!existing) {
+        return formatResponse(false, null, "Staff member not found", 404);
+      }
+
+      const updatedStaff = await prisma.hostelStaff.update({
+        where: { id },
+        data: { isOnDuty },
+        select: {
+          id: true,
+          name: true,
+          isOnDuty: true,
+        },
+      });
+
+      return formatResponse(true, updatedStaff, "Staff status updated successfully", 200);
+    } catch (error) {
+      console.error("[STAFF_STATUS_PATCH]", error);
+      return formatResponse(false, null, "Failed to update status", 500);
     }
-
-    const updatedStaff = await prisma.hostelStaff.update({
-      where: { id },
-      data: { isOnDuty },
-      select: {
-        id: true,
-        name: true,
-        isOnDuty: true,
-      },
-    });
-
-    return formatResponse(true, updatedStaff, "Staff status updated successfully", 200);
-  } catch (error: any) {
-    console.error("[STAFF_STATUS_PATCH]", error);
-    return formatResponse(false, null, "Failed to update status", 500);
-  }
-}
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

@@ -1,115 +1,142 @@
 import prisma from "@/server/db/prismadb";
-import { buildTenantCacheKey, cacheDel } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function PATCH(
-  req: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const body = await req.json();
-    const { companyId, name, startDate, endDate, termNumber } = body;
-
-    if (!companyId)
-      return formatResponse(false, null, "Company context required", 400);
-
-    const updatedTerm = await prisma.term.update({
-      where: { id: params.id, companyId },
-      data: {
-        name,
-        startDate: startDate ? new Date(startDate) : undefined,
-        endDate: endDate ? new Date(endDate) : undefined,
-        termNumber: termNumber ? parseInt(termNumber) : undefined,
-      },
-    });
-
+export const PATCH = withApiHandler(
+  async (req: Request, context) => {
     try {
-      await cacheDel(`tenant:${companyId}:terms:*`);
-      await cacheDel(`admin:terms:*`);
-      await cacheDel(`admin:terms:${companyId}:${updatedTerm.academicYearId}`);
-      await cacheDel(`tenant:${companyId}:academicSession:*`);
-      await cacheDel(`admin:academicSession:*`);
-      await cacheDel(`admin:academicSession:${companyId}:active`);
-    } catch (e) {}
+      const companyId = context.companyId;
+      const termId = context.params?.termId || context.params?.id;
+      if (!companyId) return formatResponse(false, null, "Company context required", 400);
+      if (!termId || !isValidObjectId(termId)) {
+        return formatResponse(false, null, "Valid term ID required", 400);
+      }
 
-    return formatResponse(true, updatedTerm, "Term updated successfully", 200);
-  } catch (error) {
-    return formatResponse(
-      false,
-      null,
-      "Update lifecycle exception triggered",
-      500,
-    );
-  }
-}
+      const body = await req.json();
+      const { name, startDate, endDate, termNumber } = body;
 
-export async function PUT(
-  req: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const { companyId, academicYearId } = await req.json();
-    if (!companyId || !academicYearId)
-      return formatResponse(false, null, "Context values missing", 400);
+      const existing = await prisma.term.findFirst({
+        where: { id: termId, companyId },
+        select: { id: true },
+      });
+      if (!existing) return formatResponse(false, null, "Term not found", 404);
 
-    const activatedTerm = await prisma.$transaction(async (tx) => {
-      await tx.term.updateMany({
-        where: { academicYearId, companyId, isActive: true },
-        data: { isActive: false },
+      const updatedTerm = await prisma.term.update({
+        where: { id: existing.id },
+        data: {
+          name,
+          startDate: startDate ? new Date(startDate) : undefined,
+          endDate: endDate ? new Date(endDate) : undefined,
+          termNumber: termNumber ? parseInt(String(termNumber), 10) : undefined,
+        },
       });
 
-      return await tx.term.update({
-        where: { id: params.id, companyId },
-        data: { isActive: true },
+      try {
+        await Promise.all([
+          cacheDel(`tenant:${companyId}:terms:*`),
+          cacheDel(`admin:terms:*`),
+          cacheDel(`admin:terms:${companyId}:${updatedTerm.academicYearId}`),
+          cacheDel(`tenant:${companyId}:academicSession:*`),
+          cacheDel(`admin:academicSession:*`),
+          cacheDel(`admin:academicSession:${companyId}:active`),
+        ]);
+      } catch (e) {}
+
+      return formatResponse(true, updatedTerm, "Term updated successfully", 200);
+    } catch (error) {
+      return formatResponse(false, null, "Update lifecycle exception triggered", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+);
+
+export const PUT = withApiHandler(
+  async (req: Request, context) => {
+    try {
+      const companyId = context.companyId;
+      const termId = context.params?.termId || context.params?.id;
+      if (!companyId) return formatResponse(false, null, "Context values missing", 400);
+      if (!termId || !isValidObjectId(termId)) {
+        return formatResponse(false, null, "Valid term ID required", 400);
+      }
+
+      const body = await req.json().catch(() => ({}));
+      const existing = await prisma.term.findFirst({
+        where: { id: termId, companyId },
+        select: { id: true, academicYearId: true },
       });
-    });
+      if (!existing) return formatResponse(false, null, "Term not found", 404);
 
+      const academicYearId = body.academicYearId || existing.academicYearId;
+
+      const activatedTerm = await prisma.$transaction(async (tx) => {
+        await tx.term.updateMany({
+          where: { academicYearId, companyId, isActive: true },
+          data: { isActive: false },
+        });
+
+        return await tx.term.update({
+          where: { id: existing.id },
+          data: { isActive: true },
+        });
+      });
+
+      try {
+        await Promise.all([
+          cacheDel(`tenant:${companyId}:terms:*`),
+          cacheDel(`admin:terms:*`),
+          cacheDel(`admin:terms:${companyId}:${academicYearId}`),
+          cacheDel(`tenant:${companyId}:academicSession:*`),
+          cacheDel(`admin:academicSession:*`),
+          cacheDel(`admin:academicSession:${companyId}:active`),
+        ]);
+      } catch (e) {}
+
+      return formatResponse(true, activatedTerm, "Term status marked active", 200);
+    } catch (error) {
+      return formatResponse(false, null, "Activation workflow crash", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+);
+
+export const DELETE = withApiHandler(
+  async (_req: Request, context) => {
     try {
-      await cacheDel(`tenant:${companyId}:terms:*`);
-      await cacheDel(`admin:terms:*`);
-      await cacheDel(`admin:terms:${companyId}:${academicYearId}`);
-      await cacheDel(`tenant:${companyId}:academicSession:*`);
-      await cacheDel(`admin:academicSession:*`);
-      await cacheDel(`admin:academicSession:${companyId}:active`);
-    } catch (e) {}
+      const companyId = context.companyId;
+      const termId = context.params?.termId || context.params?.id;
+      if (!companyId) return formatResponse(false, null, "Verification parameters needed", 400);
+      if (!termId || !isValidObjectId(termId)) {
+        return formatResponse(false, null, "Valid term ID required", 400);
+      }
 
-    return formatResponse(
-      true,
-      activatedTerm,
-      "Term status marked active",
-      200,
-    );
-  } catch (error) {
-    return formatResponse(false, null, "Activation workflow crash", 500);
-  }
-}
+      const existing = await prisma.term.findFirst({
+        where: { id: termId, companyId },
+        select: { id: true, academicYearId: true },
+      });
+      if (!existing) return formatResponse(false, null, "Term not found", 404);
 
-export async function DELETE(
-  req: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
+      const term = await prisma.term.delete({
+        where: { id: existing.id },
+      });
 
-    if (!companyId)
-      return formatResponse(false, null, "Verification parameters needed", 400);
+      try {
+        await Promise.all([
+          cacheDel(`tenant:${companyId}:terms:*`),
+          cacheDel(`admin:terms:*`),
+          cacheDel(`admin:terms:${companyId}:${term.academicYearId}`),
+          cacheDel(`tenant:${companyId}:academicSession:*`),
+          cacheDel(`admin:academicSession:*`),
+          cacheDel(`admin:academicSession:${companyId}:active`),
+        ]);
+      } catch (e) {}
 
-    const term = await prisma.term.delete({
-      where: { id: params.id, companyId },
-    });
-
-    try {
-      await cacheDel(`tenant:${companyId}:terms:*`);
-      await cacheDel(`admin:terms:*`);
-      await cacheDel(`admin:terms:${companyId}:${term.academicYearId}`);
-      await cacheDel(`tenant:${companyId}:academicSession:*`);
-      await cacheDel(`admin:academicSession:*`);
-      await cacheDel(`admin:academicSession:${companyId}:active`);
-    } catch (e) {}
-
-    return formatResponse(true, term, "Term deleted safely", 200);
-  } catch (error) {
-    return formatResponse(false, null, "Drop system record failure", 500);
-  }
-}
+      return formatResponse(true, term, "Term deleted safely", 200);
+    } catch (error) {
+      return formatResponse(false, null, "Drop system record failure", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+);

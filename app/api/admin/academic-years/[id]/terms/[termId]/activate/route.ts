@@ -1,44 +1,60 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// // app/api/sales-agents/[agentId]/route.ts
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
-import { formatResponse } from "@/lib/formatResponse";
-import { withAuthAndRateLimit } from "@/lib/hooks/withAuthAndRateLimit";
-import { Prisma } from "@prisma/client";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { NextResponse } from "next/server";
 
-export async function PATCH(
-  req: Request,
-  { params }: { params: { termId: string } }
-) {
-  try {
-    const { companyId, academicYearId } = await req.json();
+export const PATCH = withApiHandler(
+  async (req: Request, context) => {
+    try {
+      const companyId = context.companyId;
+      const termId = context.params?.termId;
+      if (!companyId) return NextResponse.json({ error: "Authorized companyId required" }, { status: 400 });
+      if (!termId || !isValidObjectId(termId)) {
+        return NextResponse.json({ error: "Valid termId required" }, { status: 400 });
+      }
 
-    // console.log("Activating term", { termId: params.termId, companyId, academicYearId });
+      const body = await req.json().catch(() => ({}));
+      const academicYearId = body.academicYearId || context.params?.id;
 
-    const [deactivated, activated] = await prisma.$transaction([
-      // 1. Deactivate all terms for this specific year and company
-      prisma.term.updateMany({
-        where: {
-          academicYearId: academicYearId,
-          companyId: companyId,
-          isActive: true,
-        },
-        data: { isActive: false },
-      }),
-      // 2. Activate the target term
-      prisma.term.update({
-        where: { id: params.termId },
-        data: { isActive: true },
-      }),
-    ]);
+      const existing = await prisma.term.findFirst({
+        where: { id: termId, companyId },
+        select: { id: true, academicYearId: true },
+      });
+      if (!existing) {
+        return NextResponse.json({ error: "Term not found" }, { status: 404 });
+      }
 
-    // Invalidate cache for all terms of this academic year
-    await cacheDel(`tenant:${companyId}:terms:*`);
-    await cacheDel(`admin:terms:*`);
+      const targetYearId = academicYearId || existing.academicYearId;
 
-    return NextResponse.json({ success: true, data: activated });
-  } catch (error) {
-    console.error("TERM_ACTIVATE_ERROR", error);
-    return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
-  }
-}
+      const [, activated] = await prisma.$transaction([
+        prisma.term.updateMany({
+          where: {
+            academicYearId: targetYearId,
+            companyId,
+            isActive: true,
+          },
+          data: { isActive: false },
+        }),
+        prisma.term.update({
+          where: { id: existing.id },
+          data: { isActive: true },
+        }),
+      ]);
+
+      try {
+        await Promise.all([
+          cacheDel(`tenant:${companyId}:terms:*`),
+          cacheDel(`admin:terms:*`),
+          cacheDel(`admin:academicSession:${companyId}:active`),
+        ]);
+      } catch (e) {}
+
+      return NextResponse.json({ success: true, data: activated });
+    } catch (error) {
+      console.error("TERM_ACTIVATE_ERROR", error);
+      return NextResponse.json({ error: "Internal Server Error" }, { status: 500 });
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+);

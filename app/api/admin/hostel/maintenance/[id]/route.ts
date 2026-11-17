@@ -1,83 +1,120 @@
+import { z } from "zod";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { parseJsonBody } from "@/lib/api/parseBody";
 
-interface RouteParams {
-  params: Promise<{ id: string }>;
-}
+const patchMaintenanceSchema = z.object({
+  status: z.string().trim().optional(),
+  priority: z.string().trim().optional(),
+  description: z.string().trim().optional(),
+  notes: z.string().trim().optional().nullable(),
+});
 
-export async function PATCH(req: Request, { params }: RouteParams) {
-  try {
-    const { id } = await params;
-    const body = await req.json();
-    const { status, priority, description, notes } = body;
-
-    const existing = await prisma.hostelMaintenanceRequest.findUnique({
-      where: { id }
-    });
-
-    if (!existing) {
-      return formatResponse(false, null, "Ticket not found", 404);
-    }
-
-    const isResolved = status === "COMPLETED" || status === "RESOLVED";
-
-    const updated = await prisma.hostelMaintenanceRequest.update({
-      where: { id },
-      data: {
-        status: status || existing.status,
-        priority: priority || existing.priority,
-        description: description || existing.description,
-        notes: notes !== undefined ? notes : existing.notes,
-        resolvedDate: isResolved ? new Date() : existing.resolvedDate,
-      },
-      include: {
-        room: {
-          select: {
-            roomNumber: true,
-            block: { select: { name: true } }
-          }
-        },
-        reporter: { select: { name: true } }
+export const PATCH = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
       }
-    });
 
-    try {
-      await cacheDel(`tenant:*:maintenance:*`);
-      await cacheDel(`admin:maintenance:*`);
-    } catch (e) {}
+      const resolvedParams = await context.params;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return formatResponse(false, null, "Valid ticket ID is required", 400);
+      }
 
-    return formatResponse(true, updated, "Ticket updated successfully", 200);
-  } catch (error: any) {
-    console.error("[MAINTENANCE_PATCH_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to update ticket", 500);
-  }
-}
+      const parsed = await parseJsonBody(req, patchMaintenanceSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
 
-export async function DELETE(req: Request, { params }: RouteParams) {
-  try {
-    const { id } = await params;
+      const { status, priority, description, notes } = parsed.data;
 
-    const existing = await prisma.hostelMaintenanceRequest.findUnique({
-      where: { id }
-    });
+      const existing = await prisma.hostelMaintenanceRequest.findFirst({
+        where: { id, room: { block: { companyId } } },
+      });
 
-    if (!existing) {
-      return formatResponse(false, null, "Ticket not found", 404);
+      if (!existing) {
+        return formatResponse(false, null, "Ticket not found", 404);
+      }
+
+      const isResolved = status === "COMPLETED" || status === "RESOLVED";
+
+      const updated = await prisma.hostelMaintenanceRequest.update({
+        where: { id },
+        data: {
+          status: (status as any) || existing.status,
+          priority: (priority as any) || existing.priority,
+          description: description || existing.description,
+          notes: notes !== undefined ? notes : existing.notes,
+          resolvedDate: isResolved ? new Date() : existing.resolvedDate,
+        },
+        include: {
+          room: {
+            select: {
+              roomNumber: true,
+              block: { select: { name: true } },
+            },
+          },
+          reporter: { select: { name: true } },
+        },
+      });
+
+      try {
+        await cacheDel(`tenant:*:maintenance:*`);
+        await cacheDel(`admin:maintenance:*`);
+      } catch { }
+
+      return formatResponse(true, updated, "Ticket updated successfully", 200);
+    } catch (error) {
+      console.error("[MAINTENANCE_PATCH_ERROR]", error);
+      return formatResponse(false, null, "Failed to update ticket", 500);
     }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-    await prisma.hostelMaintenanceRequest.delete({
-      where: { id }
-    });
-
+export const DELETE = withApiHandler(
+  async (_req, context) => {
     try {
-      await cacheDel(`tenant:*:maintenance:*`);
-      await cacheDel(`admin:maintenance:*`);
-    } catch (e) {}
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
 
-    return formatResponse(true, null, "Ticket deleted successfully", 200);
-  } catch (error: any) {
-    console.error("[MAINTENANCE_DELETE_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to delete ticket", 500);
-  }
-}
+      const resolvedParams = await context.params;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return formatResponse(false, null, "Valid ticket ID is required", 400);
+      }
+
+      const existing = await prisma.hostelMaintenanceRequest.findFirst({
+        where: { id, room: { block: { companyId } } },
+        select: { id: true },
+      });
+
+      if (!existing) {
+        return formatResponse(false, null, "Ticket not found", 404);
+      }
+
+      await prisma.hostelMaintenanceRequest.delete({
+        where: { id },
+      });
+
+      try {
+        await cacheDel(`tenant:*:maintenance:*`);
+        await cacheDel(`admin:maintenance:*`);
+      } catch { }
+
+      return formatResponse(true, null, "Ticket deleted successfully", 200);
+    } catch (error) {
+      console.error("[MAINTENANCE_DELETE_ERROR]", error);
+      return formatResponse(false, null, "Failed to delete ticket", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

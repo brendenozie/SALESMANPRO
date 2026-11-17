@@ -1,79 +1,71 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
-import { getAuthSession } from "@/lib/auth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
-export async function POST(req: Request) {
-  try {
-    const body = await req.json();
-    const { roomId, category, priority, description, companyId } = body;
+const maintenanceNewSchema = z.object({
+  roomId: objectIdSchema,
+  category: z.string().trim().min(1, "Category is required"),
+  priority: z.string().trim().min(1, "Priority is required"),
+  description: z.string().trim().min(1, "Description is required"),
+});
 
-    // 1. Get the current logged-in user ID (Example via headers or session)
-    // Replace this with your actual session retrieval logic
-    // const userId = req.headers.get("x-user-id"); 
-    const session = await getAuthSession(); // Implement this function based on your auth system
-    const userId = session?.user?.id;
-
-    if (!userId && !companyId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const cacheKey = buildTenantCacheKey(companyId, "maintenance", {});
-    
-    const newTicket = await prisma.hostelMaintenanceRequest.create({
-      data: {
-        roomId,
-        category,
-        priority,
-        description,
-        reportedBy: userId!, // Ensure this is valid
-        status: "PENDING",
-        // companyId: companyId
-      },
-      include: {
-        room: { select: { roomNumber: true,  } },
-        reporter: { select: { name: true } }
+export const POST = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      const userId = context.user?.id;
+      if (!companyId || !userId) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
       }
-    });
 
-    // Format for the UI
-    const formatted = {
-      id: `TKT-${newTicket.id.slice(-4).toUpperCase()}`,
-      dbId: newTicket.id,
-      room: newTicket.room.roomNumber,
-      category: newTicket.category,
-      issue: newTicket.description,
-      priority: newTicket.priority,
-      status: newTicket.status,
-      reportedBy: { name: newTicket.reporter.name }
-    };
+      const parsed = await parseJsonBody(req, maintenanceNewSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
 
-    return NextResponse.json({ data: formatted });
-  } catch (error) {
-    return NextResponse.json({ error: "Creation failed" }, { status: 500 });
-  }
-}
-// export async function POST(req: Request) {
-//   try {
-//     const { roomId, userId, category, priority, description } = await req.json();
+      const { roomId, category, priority, description } = parsed.data;
 
-//     const ticket = await prisma.hostelMaintenanceRequest.create({
-//       data: {
-//         roomId,
-//         userId, // The admin's ID or the student's ID if known
-//         category, // Enum: PLUMBING, ELECTRICAL, FURNITURE, OTHER
-//         priority, // Enum: LOW, MEDIUM, HIGH
-//         description,
-//         status: "PENDING",
-//       },
-//       include: {
-//         room: { select: { roomNumber: true } }
-//       }
-//     });
+      const room = await prisma.hostelRoom.findFirst({
+        where: { id: roomId, block: { companyId } },
+        select: { id: true },
+      });
+      if (!room) {
+        return NextResponse.json({ error: "Room not found" }, { status: 404 });
+      }
 
-//     return NextResponse.json({ data: ticket }, { status: 201 });
-//   } catch (error) {
-//     console.error("Maintenance Error:", error);
-//     return NextResponse.json({ error: "Failed to log request" }, { status: 500 });
-//   }
-// }
+      const newTicket = await prisma.hostelMaintenanceRequest.create({
+        data: {
+          roomId,
+          category: category as any,
+          priority: priority as any,
+          description,
+          reportedBy: userId,
+          status: "PENDING",
+        },
+        include: {
+          room: { select: { roomNumber: true } },
+          reporter: { select: { name: true } },
+        },
+      });
+
+      const formatted = {
+        id: `TKT-${newTicket.id.slice(-4).toUpperCase()}`,
+        dbId: newTicket.id,
+        room: newTicket.room.roomNumber,
+        category: newTicket.category,
+        issue: newTicket.description,
+        priority: newTicket.priority,
+        status: newTicket.status,
+        reportedBy: { name: newTicket.reporter.name },
+      };
+
+      return NextResponse.json({ data: formatted });
+    } catch (error) {
+      console.error("[HOSTEL_MAINTENANCE_NEW_ERROR]", error);
+      return NextResponse.json({ error: "Creation failed" }, { status: 500 });
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

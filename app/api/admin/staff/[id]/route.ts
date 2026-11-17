@@ -54,9 +54,9 @@ async function getStaff(req: Request, context: any) {
     } catch (e) { }
 
     return formatResponse(true, formattedStaff, "Staff fetched successfully", 200);
-  } catch (err: any) {
+  } catch (err) {
     console.error(`GET staff/${id} error:`, err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
@@ -104,9 +104,9 @@ async function updateStaff(req: Request, context: any) {
       await cacheDel(`admin:staff:*`);
     } catch (e) { }
     return formatResponse(true, formattedUpdatedStaff, "Staff updated successfully", 200);
-  } catch (err: any) {
+  } catch (err) {
     console.error(`PUT staff/${id} error:`, err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
@@ -135,12 +135,12 @@ async function deleteStaff(req: Request, context: any) {
     } catch (e) { }
 
     return formatResponse(true, null, "Staff member deleted successfully", 200);
-  } catch (err: any) {
+  } catch (err) {
     console.error(`DELETE staff/${id} error:`, err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
-export const GET = withApiHandler(getStaff, { requireAuth: true, requireTenant: true });
-export const PUT = withApiHandler(updateStaff, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(deleteStaff, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(getStaff, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const PUT = withApiHandler(updateStaff, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const DELETE = withApiHandler(deleteStaff, { requireAuth: true, requireTenant: true, requireRateLimit: true });

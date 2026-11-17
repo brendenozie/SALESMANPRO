@@ -35,9 +35,8 @@ async function formatStaffData(staffMember: any) {
 
 // GET all staff
 async function getAllStaff(req: Request, context: any) {
- 
   const { searchParams } = new URL(req.url);
-  const companyId = context?.companyId || searchParams.get("companyId");
+  const companyId = context?.companyId;
   const searchTerm = searchParams.get("searchTerm") || "";
   const filterStatus = searchParams.get("filterStatus");
 
@@ -52,12 +51,13 @@ async function getAllStaff(req: Request, context: any) {
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch (e) {}
+    } catch { }
 
-  let staffMembers = await prisma.staffProfile.findMany({
+    let staffMembers = await prisma.staffProfile.findMany({
       where: whereClause,
       include: { user: { select: { id: true, name: true, email: true, phone: true, profilePicture: true } } },
       orderBy: { createdAt: "asc" },
+      take: 200,
     });
 
     if (searchTerm) {
@@ -78,22 +78,20 @@ async function getAllStaff(req: Request, context: any) {
       if (enrichedStaff) {
         await cacheSet(cacheKey, enrichedStaff, 60);
       }
-    } catch (e) {}
+    } catch { }
 
     return formatResponse(true, enrichedStaff, "Staff fetched successfully", 200);
-
-  } catch (err: any) {
+  } catch (err) {
     console.error("GET /api/admin/staff error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
 // POST create new staff
 async function createStaff(req: Request, context: any) {
-  
   const body = await req.json();
-  const { name, email, phone, profilePicture, jobTitle, department, employmentStatus, startDate, companyId: bodyCompanyId, loginCode } = body;
-  const companyId = context?.companyId || bodyCompanyId;
+  const { name, email, phone, profilePicture, jobTitle, department, employmentStatus, startDate, loginCode } = body;
+  const companyId = context?.companyId;
 
   if (!name || !email || !jobTitle || !department || !companyId) {
     return formatResponse(false, null, "Missing required fields: name, email, jobTitle, department, companyId", 400);
@@ -102,16 +100,27 @@ async function createStaff(req: Request, context: any) {
   // --- Subscription Plan Enforcement: Staff User Limit ---
   const staffCheck = await enforceStaffLimit(companyId);
   if (!staffCheck.allowed) {
-    return formatResponse(false, { upgradeRequired: staffCheck.upgradeRequired, currentCount: staffCheck.currentCount, limit: staffCheck.limit }, staffCheck.message, 403);
+    return formatResponse(
+      false,
+      { upgradeRequired: staffCheck.upgradeRequired, currentCount: staffCheck.currentCount, limit: staffCheck.limit },
+      staffCheck.message,
+      403
+    );
   }
 
   try {
     let user = await prisma.user.findUnique({ where: { email } });
 
     if (!user) {
-      user = await prisma.user.create({ data: { 
-        name, email, phone, profilePicture, role: "STAFF"
-       } });
+      user = await prisma.user.create({
+        data: {
+          name,
+          email,
+          phone,
+          profilePicture,
+          role: "STAFF",
+        },
+      });
     } else if (user.role !== "STAFF" && user.role !== "ADMIN") {
       user = await prisma.user.update({ where: { id: user.id }, data: { role: "STAFF" } });
     }
@@ -128,24 +137,24 @@ async function createStaff(req: Request, context: any) {
         employmentStatus,
         startDate: startDate ? new Date(startDate) : undefined,
         loginCode: (loginCode && String(loginCode).trim()) || Math.floor(100000 + Math.random() * 900000).toString(),
-        codeHash: (loginCode && String(loginCode).trim()) ? hashPOSCode(String(loginCode).trim()) : undefined,
+        codeHash: loginCode && String(loginCode).trim() ? hashPOSCode(String(loginCode).trim()) : undefined,
       },
       include: { user: { select: { name: true, email: true, phone: true, profilePicture: true } } },
     });
 
     const formattedStaff = await formatStaffData(newStaff);
-    
+
     try {
       await cacheDel(`tenant:${companyId}:staff:*`);
       await cacheDel(`admin:staff:*`);
-    } catch (e) {}
+    } catch { }
     return formatResponse(true, formattedStaff, "Staff created successfully", 201);
-  } catch (err: any) {
+  } catch (err) {
     console.error("POST /api/admin/staff error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
 // Export wrapped handlers
-export const GET = withApiHandler(getAllStaff, { requireAuth: true, requireTenant: true });
-export const POST = withApiHandler(createStaff, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(getAllStaff, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const POST = withApiHandler(createStaff, { requireAuth: true, requireTenant: true, requireRateLimit: true });

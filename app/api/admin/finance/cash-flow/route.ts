@@ -1,21 +1,26 @@
 import { formatResponse } from "@/lib/formatResponse";
 import { getCashFlowStatement } from "@/lib/finance/financeService";
-import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: Request) {
-  try {
-    const auth = await authorizeFinanceTenant(req);
-    if (!auth.authorized) return auth.response;
+export const GET = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
 
-    const { searchParams } = new URL(req.url);
-    const startDate = searchParams.get("startDate");
-    const endDate = searchParams.get("endDate");
+      const { searchParams } = new URL(req.url);
+      const startDate = searchParams.get("startDate");
+      const endDate = searchParams.get("endDate");
 
-    const cashFlow = await getCashFlowStatement(auth.companyId, { startDate, endDate });
+      const cashFlow = await getCashFlowStatement(companyId, { startDate, endDate });
 
-    return formatResponse(true, cashFlow, "Cash Flow statement generated successfully", 200);
-  } catch (error: any) {
-    console.error("Cash flow error:", error);
-    return formatResponse(false, null, error?.message || "Failed to generate Cash Flow statement", 500);
-  }
-}
+      return formatResponse(true, cashFlow, "Cash Flow statement generated successfully", 200);
+    } catch (error) {
+      console.error("Cash flow error:", error);
+      return formatResponse(false, null, "Failed to generate Cash Flow statement", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

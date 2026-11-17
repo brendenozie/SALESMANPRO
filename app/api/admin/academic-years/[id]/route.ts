@@ -1,113 +1,135 @@
-import { buildTenantCacheKey, cacheDel } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function PATCH(
-  req: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const body = await req.json();
-    const { name, startDate, endDate, companyId, isActive } = body;
-
-    if (!companyId)
-      return formatResponse(false, null, "Company ID is required", 400);
-
-    // Multi-tenant check
-    const academicYear = await prisma.academicYear.update({
-      where: { id: params.id, companyId },
-      data: {
-        name: name ? name : undefined,
-        startDate: startDate ? new Date(startDate) : undefined,
-        endDate: endDate ? new Date(endDate) : undefined,
-        isActive: isActive !== undefined ? isActive : undefined,
-      },
-    });
-
+export const PATCH = withApiHandler(
+  async (req: Request, context) => {
     try {
-      await cacheDel(`tenant:${companyId}:academicYears:*`);
-      await cacheDel(`admin:academicYears:*`);
-      await cacheDel(`tenant:${companyId}:academicSession:*`);
-      await cacheDel(`admin:academicSession:*`);
-      await cacheDel(`admin:academicSession:${companyId}:active`);
-    } catch (e) {}
+      const companyId = context.companyId;
+      const id = context.params?.id;
+      if (!companyId) return formatResponse(false, null, "Authorized company ID is required", 400);
+      if (!id || !isValidObjectId(id)) return formatResponse(false, null, "Valid academic year ID required", 400);
 
-    return formatResponse(true, academicYear, "Academic Year updated", 200);
-  } catch (error) {
-    return formatResponse(false, null, "Update failed", 500);
-  }
-}
+      const body = await req.json();
+      const { name, startDate, endDate, isActive } = body;
 
-// Single Activation Handler (Replaces conflicting file duplicates)
-export async function PUT(
-  req: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const { companyId } = await req.json();
-    if (!companyId)
-      return formatResponse(false, null, "Company ID required", 400);
+      const existing = await prisma.academicYear.findFirst({
+        where: { id, companyId },
+        select: { id: true },
+      });
+      if (!existing) return formatResponse(false, null, "Academic Year not found", 404);
 
-    await prisma.$transaction([
-      prisma.academicYear.updateMany({
-        where: { companyId, isActive: true },
-        data: { isActive: false },
-      }),
-      prisma.academicYear.update({
-        where: { id: params.id, companyId },
-        data: { isActive: true },
-      }),
-    ]);
+      const academicYear = await prisma.academicYear.update({
+        where: { id: existing.id },
+        data: {
+          name: name ? name : undefined,
+          startDate: startDate ? new Date(startDate) : undefined,
+          endDate: endDate ? new Date(endDate) : undefined,
+          isActive: isActive !== undefined ? isActive : undefined,
+        },
+      });
 
+      try {
+        await Promise.all([
+          cacheDel(`tenant:${companyId}:academicYears:*`),
+          cacheDel(`tenant:${companyId}:academic_years:*`),
+          cacheDel(`admin:academicYears:*`),
+          cacheDel(`tenant:${companyId}:academicSession:*`),
+          cacheDel(`tenant:${companyId}:academic_session:*`),
+          cacheDel(`admin:academicSession:*`),
+          cacheDel(`admin:academicSession:${companyId}:active`),
+        ]);
+      } catch (e) {}
+
+      return formatResponse(true, academicYear, "Academic Year updated", 200);
+    } catch (error) {
+      return formatResponse(false, null, "Update failed", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+);
+
+export const PUT = withApiHandler(
+  async (_req: Request, context) => {
     try {
-      await cacheDel(`tenant:${companyId}:academicYears:*`);
-      await cacheDel(`admin:academicYears:*`);
-      await cacheDel(`tenant:${companyId}:academicSession:*`);
-      await cacheDel(`admin:academicSession:*`);
-      await cacheDel(`admin:academicSession:${companyId}:active`);
-    } catch (e) {}
+      const companyId = context.companyId;
+      const id = context.params?.id;
+      if (!companyId) return formatResponse(false, null, "Authorized company ID required", 400);
+      if (!id || !isValidObjectId(id)) return formatResponse(false, null, "Valid academic year ID required", 400);
 
-    return formatResponse(
-      true,
-      null,
-      "Academic Year activated successfully",
-      200,
-    );
-  } catch (error) {
-    return formatResponse(
-      false,
-      null,
-      "Activation transaction step failed",
-      500,
-    );
-  }
-}
+      const existing = await prisma.academicYear.findFirst({
+        where: { id, companyId },
+        select: { id: true },
+      });
+      if (!existing) return formatResponse(false, null, "Academic Year not found", 404);
 
-export async function DELETE(
-  req: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
+      await prisma.$transaction([
+        prisma.academicYear.updateMany({
+          where: { companyId, isActive: true },
+          data: { isActive: false },
+        }),
+        prisma.academicYear.update({
+          where: { id: existing.id },
+          data: { isActive: true },
+        }),
+      ]);
 
-    if (!companyId)
-      return formatResponse(false, null, "Company ID missing", 400);
+      try {
+        await Promise.all([
+          cacheDel(`tenant:${companyId}:academicYears:*`),
+          cacheDel(`tenant:${companyId}:academic_years:*`),
+          cacheDel(`admin:academicYears:*`),
+          cacheDel(`tenant:${companyId}:academicSession:*`),
+          cacheDel(`tenant:${companyId}:academic_session:*`),
+          cacheDel(`admin:academicSession:*`),
+          cacheDel(`admin:academicSession:${companyId}:active`),
+        ]);
+      } catch (e) {}
 
-    const academicYear = await prisma.academicYear.delete({
-      where: { id: params.id, companyId },
-    });
+      return formatResponse(true, null, "Academic Year activated successfully", 200);
+    } catch (error) {
+      return formatResponse(false, null, "Activation transaction step failed", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+);
 
+export const DELETE = withApiHandler(
+  async (_req: Request, context) => {
     try {
-      await cacheDel(`tenant:${companyId}:academicYears:*`);
-      await cacheDel(`admin:academicYears:*`);
-      await cacheDel(`tenant:${companyId}:academicSession:*`);
-      await cacheDel(`admin:academicSession:*`);
-      await cacheDel(`admin:academicSession:${companyId}:active`);
-    } catch (e) {}
+      const companyId = context.companyId;
+      const id = context.params?.id;
+      if (!companyId) return formatResponse(false, null, "Authorized company ID missing", 400);
+      if (!id || !isValidObjectId(id)) return formatResponse(false, null, "Valid academic year ID required", 400);
 
-    return formatResponse(true, academicYear, "Academic Year deleted", 200);
-  } catch (error) {
-    return formatResponse(false, null, "Delete failed", 500);
-  }
-}
+      const existing = await prisma.academicYear.findFirst({
+        where: { id, companyId },
+        select: { id: true },
+      });
+      if (!existing) return formatResponse(false, null, "Academic Year not found", 404);
+
+      const academicYear = await prisma.academicYear.delete({
+        where: { id: existing.id },
+      });
+
+      try {
+        await Promise.all([
+          cacheDel(`tenant:${companyId}:academicYears:*`),
+          cacheDel(`tenant:${companyId}:academic_years:*`),
+          cacheDel(`admin:academicYears:*`),
+          cacheDel(`tenant:${companyId}:academicSession:*`),
+          cacheDel(`tenant:${companyId}:academic_session:*`),
+          cacheDel(`admin:academicSession:*`),
+          cacheDel(`admin:academicSession:${companyId}:active`),
+        ]);
+      } catch (e) {}
+
+      return formatResponse(true, academicYear, "Academic Year deleted", 200);
+    } catch (error) {
+      return formatResponse(false, null, "Delete failed", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+);

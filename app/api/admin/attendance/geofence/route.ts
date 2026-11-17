@@ -1,112 +1,94 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { z } from "zod";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
-import { getDistance } from "@/lib/geo-utils.ts"; 
+import { getDistance } from "@/lib/geo-utils.ts";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
-export async function POST(req: Request) {
-  const body = await req.json();
-  const { userId, userLat, userLng, companyId } = body;
+const geofenceSchema = z.object({
+  userId: objectIdSchema,
+  userLat: z.number(),
+  userLng: z.number(),
+});
 
-  // 1. Validation Guard
-  if (!userLat || !userLng || !userId || !companyId) {
-    return formatResponse(false, null, "Missing location or identity data.", 400);
-  }
+export const POST = withApiHandler(
+  async (req, context) => {
+    const companyId = context.companyId;
+    if (!companyId) {
+      return formatResponse(false, null, "Company ID is required.", 400);
+    }
 
-  // OPTIMIZATION: Use findUnique with specific selects to minimize I/O.
-  // We fetch this first to prevent unnecessary upserts if they are out of range.
-  const company = await prisma.company.findUnique({ 
-    where: { id: companyId },
-    select: { lat: true, lng: true, radius: true }
-  });
+    const parsed = await parseJsonBody(req, geofenceSchema);
+    if ("error" in parsed) {
+      return parsed.error;
+    }
 
-  if (!company?.lat || !company?.lng) {
-    return formatResponse(false, null, "Company geofence not configured.", 400);
-  }
+    const { userId, userLat, userLng } = parsed.data;
 
-  // 2. Geofence Calculation
-  const distance = getDistance(userLat, userLng, company.lat, company.lng);
-
-  if (distance > company.radius) {
-    return formatResponse(false, { distance, radius: company.radius }, "Out of range.", 403);
-  }
-
-  // OPTIMIZATION: Date Normalization
-  // Prisma's unique constraints on 'date' types usually expect the date at midnight.
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-
-  try {
-    const attendance = await prisma.staffAttendanceRecord.upsert({
-      where: { 
-        userId_date: { 
-          userId, 
-          date: today // Normalized date
-        } 
-      },
-      update: { 
-        // Logic: Only update checkIn if it wasn't already set, or move to a 'checkOut' logic
-        checkInTime: new Date() 
-      },
-      create: { 
-        userId, 
-        companyId, 
-        date: today, 
-        checkInTime: new Date(),
-        method: 'GEO_FENCE' 
-      },
-      select: { id: true, checkInTime: true, status: true }
-    });
-
-    
     try {
-      await cacheDel(`tenant:${companyId}:geofence:*`);
-      await cacheDel(`admin:geofence:*`);
-    } catch (e) {}
-    return formatResponse(true, attendance, "Clock-in successful.", 200);
-  } catch (error) {
-    return formatResponse(false, null, "Database sync error.", 500);
-  }
-}
-// import { NextResponse } from "next/server";
-// import prisma from "@/server/db/prismadb";
+      const targetUser = await prisma.user.findFirst({
+        where: { id: userId, companyId },
+        select: { id: true },
+      });
 
-// import { getDistance } from "@/lib/geo-utils.ts"; // Helper using Haversine
+      if (!targetUser) {
+        return formatResponse(false, null, "User not found in company.", 404);
+      }
 
-// export async function POST(req: Request) {
-//   const { userId, userLat, userLng, companyId } = await req.json();
+      // OPTIMIZATION: Use findUnique with specific selects to minimize I/O.
+      // We fetch this first to prevent unnecessary upserts if they are out of range.
+      const company = await prisma.company.findUnique({
+        where: { id: companyId },
+        select: { lat: true, lng: true, radius: true },
+      });
 
-//   // 1. Fetch Company Geofence settings
-//   const company = await prisma.company.findUnique({ 
-//     where: { id: companyId },
-//     select: { lat: true, lng: true, radius: true } // radius in meters (e.g., 200m)
-//   });
+      if (!company?.lat || !company?.lng) {
+        return formatResponse(false, null, "Company geofence not configured.", 400);
+      }
 
-//   if (!company) {
-//     return Response.json({ error: "Company not found." }, { status: 404 });
-//   }
+      // 2. Geofence Calculation
+      const distance = getDistance(userLat, userLng, company.lat, company.lng);
 
-//   if (!company.lat || !company.lng || !company.radius) {
-//     return Response.json({ error: "Geofence not configured for this company." }, { status: 400 });
-//   }
+      if (distance > company.radius) {
+        return formatResponse(false, { distance, radius: company.radius }, "Out of range.", 403);
+      }
 
-//   const distance = getDistance(userLat, userLng, company?.lat, company?.lng);
+      // OPTIMIZATION: Date Normalization
+      // Prisma's unique constraints on 'date' types usually expect the date at midnight.
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
 
-//   if (distance > company.radius) {
-//     return Response.json({ error: "Out of range. You must be at the office." }, { status: 403 });
-//   }
+      const attendance = await prisma.staffAttendanceRecord.upsert({
+        where: {
+          userId_date: {
+            userId,
+            date: today, // Normalized date
+          },
+        },
+        update: {
+          checkInTime: new Date(),
+        },
+        create: {
+          userId,
+          companyId,
+          date: today,
+          checkInTime: new Date(),
+          method: "GEO_FENCE",
+        },
+        select: { id: true, checkInTime: true, status: true },
+      });
 
-//   // 2. Logic to Clock In
-//   const attendance = await prisma.staffAttendanceRecord.upsert({
-//     where: { userId_date: { userId, date: new Date() } },
-//     update: { checkInTime: new Date() },
-//     create: { 
-//       userId, 
-//       companyId, 
-//       date: new Date(), 
-//       checkInTime: new Date(),
-//       method: 'GEO_FENCE' 
-//     }
-//   });
+      try {
+        await cacheDel(`tenant:${companyId}:geofence:*`);
+        await cacheDel(`admin:geofence:*`);
+      } catch { }
 
-//   return Response.json(attendance);
-// }
+      return formatResponse(true, attendance, "Clock-in successful.", 200);
+    } catch (error) {
+      console.error("[ATTENDANCE_GEOFENCE_ERROR]", error);
+      return formatResponse(false, null, "Database sync error.", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

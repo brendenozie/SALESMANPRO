@@ -1,60 +1,70 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { z } from "zod";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
-export async function PATCH(req: Request) {
-  try {
-    const body = await req.json();
-    const { allocationId, status, notes } = body;
+const checkoutSchema = z.object({
+  allocationId: objectIdSchema,
+  status: z.string().trim().optional(),
+  notes: z.string().trim().optional(),
+});
 
-    if (!allocationId) {
-      return formatResponse(false, null, "Allocation ID is required", 400);
-    }
-
-    // Process the checkout in a transaction to maintain data integrity
-    const updatedAllocation = await prisma.$transaction(async (tx) => {
-      
-      // 1. Check if the allocation exists and is currently active
-      const existing = await tx.hostelAllocation.findUnique({
-        where: { id: allocationId },
-        include: { room: true }
-      });
-
-      if (!existing) {
-        throw new Error("Allocation record not found");
-      }
-
-      if (existing.status === "INACTIVE") {
-        throw new Error("Resident is already checked out");
-      }
-
-      // 2. Update the allocation to INACTIVE
-      const allocation = await tx.hostelAllocation.update({
-        where: { id: allocationId },
-        data: {
-          status: status || "INACTIVE",
-          endDate: new Date(),
-          // If you add a notes field to your schema, you can save exit remarks here
-        },
-      });
-
-      // 3. Optional: Logic for "HostelMember" status
-      // We keep the member ACTIVE so they can be re-assigned later, 
-      // but you could set it to INACTIVE if they are leaving the school.
-      
-      return allocation;
-    });
-
+export const PATCH = withApiHandler(
+  async (req, context) => {
     try {
-      await cacheDel(`tenant:${allocationId}:allocate:*`);
-      await cacheDel(`admin:allocate:*`);
-    } catch (e) {}
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
 
-    return formatResponse(true, updatedAllocation, "Resident checked out successfully", 200);
+      const parsed = await parseJsonBody(req, checkoutSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
 
-  } catch (error: any) {
-    console.error("[CHECKOUT_PATCH_ERROR]", error);
-    return formatResponse(false, null, error.message || "Internal Server Error", 500);
-  }
-}
+      const { allocationId, status } = parsed.data;
+
+      const updatedAllocation = await prisma.$transaction(async (tx) => {
+        const existing = await tx.hostelAllocation.findFirst({
+          where: { id: allocationId, hostelMember: { companyId } },
+          include: { room: true },
+        });
+
+        if (!existing) {
+          throw new Error("NOT_FOUND");
+        }
+
+        if (existing.status === "INACTIVE") {
+          throw new Error("ALREADY_CHECKED_OUT");
+        }
+
+        return tx.hostelAllocation.update({
+          where: { id: allocationId },
+          data: {
+            status: status || "INACTIVE",
+            endDate: new Date(),
+          },
+        });
+      });
+
+      try {
+        await cacheDel(`tenant:${companyId}:allocate:*`);
+        await cacheDel(`admin:allocate:*`);
+      } catch {}
+
+      return formatResponse(true, updatedAllocation, "Resident checked out successfully", 200);
+    } catch (error: any) {
+      if (error?.message === "NOT_FOUND") {
+        return formatResponse(false, null, "Allocation record not found", 404);
+      }
+      if (error?.message === "ALREADY_CHECKED_OUT") {
+        return formatResponse(false, null, "Resident is already checked out", 400);
+      }
+      console.error("[CHECKOUT_PATCH_ERROR]", error);
+      return formatResponse(false, null, "Internal Server Error", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

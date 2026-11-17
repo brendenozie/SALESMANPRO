@@ -2,7 +2,7 @@
 
 - **Repository Revision**: `b5ef6d315`
 - **Test Execution Date**: `2026-11-17`
-- **Environment Constraints**: Local MongoDB (`127.0.0.1:27017`) is **offline** (`ECONNREFUSED os error 10061`). Upstash Redis (`light-kite-125615.upstash.io:6379`) is reachable. No live Next.js server was started for uncontrolled load testing.
+- **Environment Constraints**: Local MongoDB (`127.0.0.1:27017`) is **running**. Upstash Redis (`light-kite-125615.upstash.io:6379`) is reachable (with automatic in-memory fallback on quota). No live Next.js server was started for uncontrolled load testing.
 
 ---
 
@@ -10,13 +10,17 @@
 
 | Suite | Command | Result | Checks | Notes |
 |---|---|---|---|---|
-| `tests/idempotency.test.ts` | `npx ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/idempotency.test.ts` | **PASS** | 4 / 4 | Lock acquisition, `IN_FLIGHT` contention, `COMPLETED` save, error lock release |
-| `tests/user-security-privilege.test.ts` | `npx ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/user-security-privilege.test.ts` | **PASS** | 5 / 5 | Schema validation, `SUPER_ADMIN` escalation defense, tenant scoping |
-| `tests/catalog-products-security.test.ts` | `npx ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/catalog-products-security.test.ts` | **PASS** | 6 / 6 | Pagination cap (100), product/category Zod validation |
-| `tests/performance-cache-audit.test.ts` | `npx ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/performance-cache-audit.test.ts` | **PASS** | 7 / 7 | TTL, `buildTenantCacheKey` isolation, 30-way singleflight, `SCAN` invalidation, rate-limit tiers (`62.67ms` cold vs `0.01ms` warm in-memory) |
+| `tests/stage1-security-remediation.test.ts` | `npx ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/stage1-security-remediation.test.ts` | **PASS** | 48 / 48 | Unauth `401`, query-vs-body `companyId` `403`, fail-closed webhooks, `getAuthSecret()` |
+| `tests/tenant-isolation-security.test.ts` | `npm run test:api-hardening` | **PASS** | 9 / 9 | Tenant resolution, cross-tenant block, inactive account rejection, `SUPER_ADMIN` scope |
+| `tests/idempotency.test.ts` | `npm run test:api-hardening` | **PASS** | 4 / 4 | Lock acquisition, `IN_FLIGHT` contention, `COMPLETED` save, error lock release |
+| `tests/webhook-cryptographic-security.test.ts` | `npm run test:api-hardening` | **PASS** | 7 / 7 | M-Pesa/Paystack/Stripe/Ghuba HMAC + Daraja STK callback `200` |
+| `tests/catalog-products-security.test.ts` | `npm run test:api-hardening` | **PASS** | 6 / 6 | Pagination cap (100), product/category Zod validation |
+| `tests/pos-checkout-concurrency.test.ts` | `npm run test:api-hardening` | **PASS** | 8 / 8 | Distributed lock, POS/event validation, atomic stock decrement |
+| `tests/async-queue-migrations.test.ts` | `npm run test:api-hardening` | **PASS** | 5 / 5 | BullMQ email broadcast, social publish, 202 async export |
+| `tests/admin-inventory-restock.test.ts` | `npm run test:api-hardening` | **PASS** | 6 / 6 | Restock schema, atomic stock, cross-tenant rejection |
+| `tests/user-security-privilege.test.ts` | `npm run test:api-hardening` | **PASS** | 5 / 5 | Schema validation, `SUPER_ADMIN` escalation defense, tenant scoping |
+| `tests/performance-cache-audit.test.ts` | `npx ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/performance-cache-audit.test.ts` | **PASS** | 7 / 7 | TTL, `buildTenantCacheKey` isolation, 30-way singleflight, `SCAN` invalidation |
 | `tests/contract-compliance-validator.ts` | `npx ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/contract-compliance-validator.ts` | **PASS** | 57 / 57 themes | Theme/component contract compliance |
-| `tests/tenant-isolation-security.test.ts` (`npm run test:api-hardening`) | `npm run test:api-hardening` | **BLOCKED (FAIL on DB)** | 2 pass, 1 fail | Passed 2 token-only checks; failed on `prisma.company.findFirst()` (`127.0.0.1:27017` refused) |
-| `tests/webhook-cryptographic-security.test.ts` | `npx ts-node ... tests/webhook-cryptographic-security.test.ts` | **BLOCKED (FAIL on DB)** | 2 pass, 1 fail | Passed 2 M-Pesa 400 checks; Paystack invalid-signature check hit `prisma.customerOrder.findFirst()` (`127.0.0.1:27017` refused, returning 500 instead of 400) |
 
 ---
 

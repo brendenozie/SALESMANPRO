@@ -1,21 +1,26 @@
 import { formatResponse } from "@/lib/formatResponse";
 import { getIncomeStatement } from "@/lib/finance/financeService";
-import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: Request) {
-  try {
-    const auth = await authorizeFinanceTenant(req);
-    if (!auth.authorized) return auth.response;
+export const GET = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
 
-    const { searchParams } = new URL(req.url);
-    const startDate = searchParams.get("startDate");
-    const endDate = searchParams.get("endDate");
+      const { searchParams } = new URL(req.url);
+      const startDate = searchParams.get("startDate");
+      const endDate = searchParams.get("endDate");
 
-    const pnl = await getIncomeStatement(auth.companyId, { startDate, endDate });
+      const pnl = await getIncomeStatement(companyId, { startDate, endDate });
 
-    return formatResponse(true, pnl, "Income Statement generated successfully", 200);
-  } catch (error: any) {
-    console.error("Income statement error:", error);
-    return formatResponse(false, null, error?.message || "Failed to generate Income Statement", 500);
-  }
-}
+      return formatResponse(true, pnl, "Income Statement generated successfully", 200);
+    } catch (error) {
+      console.error("Income statement error:", error);
+      return formatResponse(false, null, "Failed to generate Income Statement", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

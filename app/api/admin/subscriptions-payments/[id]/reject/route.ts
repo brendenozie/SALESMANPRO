@@ -1,68 +1,86 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
-import { getAuthSession } from "@/lib/auth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody } from "@/lib/api/parseBody";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function POST(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
-  try {
-    const session = await getAuthSession();
-    if (!session?.user?.id) {
-      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
-    }
-    const role = ((session.user as any)?.role || "").toUpperCase();
-    if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
-      return NextResponse.json({ success: false, error: "Forbidden: Admin privileges required" }, { status: 403 });
-    }
+const rejectSchema = z.object({
+  reason: z.string().trim().optional(),
+});
 
-    const subscriptionId = params.id;
-    const { reason } = await request.json();
+export const POST = withApiHandler(
+  async (request, context) => {
+    try {
+      const role = (context.user?.role || "").toUpperCase();
+      const resolvedParams = await context.params;
+      const subscriptionId = resolvedParams?.id;
 
-    const result = await prisma.$transaction(async (tx) => {
-      // 1. Fetch subscription
-      const sub = await tx.subscriptionCompany.findUnique({
-        where: { id: subscriptionId },
-        include: { payments: { where: { status: "PENDING" } } }
-      });
-
-      if (!sub) throw new Error("Subscription not found");
-      
-      // 2. Update Subscription to CANCELLED
-      const updatedSub = await tx.subscriptionCompany.update({
-        where: { id: subscriptionId },
-        data: {
-          status: "CANCELLED",
-          meta: {
-            ...(sub.meta as object),
-            rejectionReason: reason || "Invalid transaction reference",
-            rejectedBy: session.user.id,
-            rejectedAt: new Date()
-          }
-        },
-      });
-
-      // 3. Mark payment as FAILED
-      if (sub.payments.length > 0) {
-        await tx.subscriptionPayment.update({
-          where: { id: sub.payments[0].id },
-          data: {
-            status: "FAILED",
-            gatewayMessage: reason || "Reference verification failed",
-          },
-        });
+      if (!subscriptionId || !isValidObjectId(subscriptionId)) {
+        return NextResponse.json({ success: false, error: "Valid subscription ID is required" }, { status: 400 });
       }
 
-      return updatedSub;
-    });
+      const parsed = await parseJsonBody(request, rejectSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
 
-    try {
-      await cacheDel(`tenant:${result.companyId}:subscriptions:*`);
-      await cacheDel(`admin:subscriptions:*`);
-    } catch (e) {}
-    return NextResponse.json({ success: true, data: result });
-  } catch (error: any) {
-    return NextResponse.json({ success: false, error: error.message }, { status: 400 });
-  }
-}
+      const { reason } = parsed.data;
+
+      const result = await prisma.$transaction(async (tx) => {
+        const sub = await tx.subscriptionCompany.findUnique({
+          where: { id: subscriptionId },
+          include: { payments: { where: { status: "PENDING" } } },
+        });
+
+        if (!sub) throw new Error("NOT_FOUND");
+        if (role !== "SUPER_ADMIN" && sub.companyId !== context.companyId) {
+          throw new Error("FORBIDDEN");
+        }
+
+        const updatedSub = await tx.subscriptionCompany.update({
+          where: { id: subscriptionId },
+          data: {
+            status: "CANCELLED",
+            meta: {
+              ...((sub.meta as object) || {}),
+              rejectionReason: reason || "Invalid transaction reference",
+              rejectedBy: context.user?.id,
+              rejectedAt: new Date(),
+            },
+          },
+        });
+
+        if (sub.payments.length > 0) {
+          await tx.subscriptionPayment.update({
+            where: { id: sub.payments[0].id },
+            data: {
+              status: "FAILED",
+              gatewayMessage: reason || "Reference verification failed",
+            },
+          });
+        }
+
+        return updatedSub;
+      });
+
+      try {
+        await cacheDel(`tenant:${result.companyId}:subscriptions:*`);
+        await cacheDel(`admin:subscriptions:*`);
+      } catch { }
+
+      return NextResponse.json({ success: true, data: result });
+    } catch (error: any) {
+      if (error?.message === "NOT_FOUND") {
+        return NextResponse.json({ success: false, error: "Subscription not found" }, { status: 404 });
+      }
+      if (error?.message === "FORBIDDEN") {
+        return NextResponse.json({ success: false, error: "Forbidden: Tenant access denied" }, { status: 403 });
+      }
+      console.error("[SUBSCRIPTION_REJECT_ERROR]", error);
+      return NextResponse.json({ success: false, error: "Failed to reject subscription" }, { status: 500 });
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+);

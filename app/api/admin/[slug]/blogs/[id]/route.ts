@@ -5,24 +5,25 @@
  * - PATCH: autosave (with optimistic concurrency), transition status, restore revision, duplicate
  * - DELETE: soft delete with permission check
  */
-import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
 import { canDeleteArticle, canMutateArticle, hasEditorialPermission } from "@/lib/blog/permissions";
 import { autosaveBlog, duplicateBlog, restoreBlogRevision, invalidateBlogCaches } from "@/lib/blog/contentService";
 import { transitionBlogStatus } from "@/lib/blog/lifecycle";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: Promise<{ slug: string; id: string }> }
-) {
-  try {
-    const session = await getServerSession(authOptions);
-    const user = session?.user as any;
-    const { slug, id } = await params;
+export const GET = withApiHandler(
+  async (_request, context) => {
+    try {
+      const user = context.user as any;
+      const resolvedParams = await context.params;
+      const slug = resolvedParams?.slug;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return NextResponse.json({ error: "Valid article ID is required" }, { status: 400 });
+      }
 
     const company = await findCompanyCached(slug, "api");
     if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
@@ -50,20 +51,24 @@ export async function GET(
     if (!blog) return NextResponse.json({ error: "Article not found" }, { status: 404 });
 
     return NextResponse.json({ success: true, blog });
-  } catch (error: any) {
+  } catch (error) {
     console.error("[ADMIN_BLOG_DETAIL_ERROR]", error);
     return NextResponse.json({ error: "Failed to load article" }, { status: 500 });
   }
-}
+},
+  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+);
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ slug: string; id: string }> }
-) {
-  try {
-    const session = await getServerSession(authOptions);
-    const user = session?.user as any;
-    const { slug, id } = await params;
+export const PATCH = withApiHandler(
+  async (request, context) => {
+    try {
+      const user = context.user as any;
+      const resolvedParams = await context.params;
+      const slug = resolvedParams?.slug;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return NextResponse.json({ error: "Valid article ID is required" }, { status: 400 });
+      }
 
     const company = await findCompanyCached(slug, "api");
     if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
@@ -187,18 +192,22 @@ export async function PATCH(
   } catch (error: any) {
     console.error("[ADMIN_BLOG_PATCH_ERROR]", error);
     const status = error?.message?.startsWith("Forbidden") ? 403 : 400;
-    return NextResponse.json({ error: error?.message || "Failed to update article" }, { status });
+    return NextResponse.json({ error: status === 403 ? "Forbidden" : "Failed to update article" }, { status });
   }
-}
+},
+  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+);
 
-export async function DELETE(
-  _request: NextRequest,
-  { params }: { params: Promise<{ slug: string; id: string }> }
-) {
-  try {
-    const session = await getServerSession(authOptions);
-    const user = session?.user as any;
-    const { slug, id } = await params;
+export const DELETE = withApiHandler(
+  async (_request, context) => {
+    try {
+      const user = context.user as any;
+      const resolvedParams = await context.params;
+      const slug = resolvedParams?.slug;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return NextResponse.json({ error: "Valid article ID is required" }, { status: 400 });
+      }
 
     const company = await findCompanyCached(slug, "api");
     if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
@@ -238,9 +247,11 @@ export async function DELETE(
 
     await invalidateBlogCaches(authRes.companyId, slug);
     return NextResponse.json({ success: true, deleted: true });
-  } catch (error: any) {
+  } catch (error) {
     console.error("[ADMIN_BLOG_DELETE_ERROR]", error);
     return NextResponse.json({ error: "Failed to delete article" }, { status: 500 });
   }
-}
+},
+  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+);
 

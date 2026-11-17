@@ -1,51 +1,81 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { z } from "zod";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
-export async function PATCH(req: Request) {
-  try {
-    const { allocationId, targetRoomId } = await req.json();
-
-    const result = await prisma.$transaction(async (tx) => {
-      // 1. End current allocation
-      const oldAlloc = await tx.hostelAllocation.update({
-        where: { id: allocationId },
-        data: { status: "INACTIVE", endDate: new Date() }
-      });
-
-      // 2. Check target room capacity
-      const targetRoom = await tx.hostelRoom.findUnique({
-        where: { id: targetRoomId },
-        include: { _count: { select: { allocations: { where: { status: "ACTIVE" } } } } }
-      });
-
-      if (!targetRoom || targetRoom._count.allocations >= targetRoom.capacity) {
-        throw new Error("Target room is full or does not exist");
-      }
-
-      // 3. Create new allocation
-      return await tx.hostelAllocation.create({
-        data: {
-          hostelMemberId: oldAlloc.hostelMemberId,
-          roomId: targetRoomId,
-          status: "ACTIVE",
-          startDate: new Date(),
-        }
-      });
+    const transferSchema = z.object({
+      allocationId: objectIdSchema,
+      targetRoomId: objectIdSchema,
     });
 
-    try {
-      await cacheDel(`tenant:${'unscoped'}:rooms:*`);
-      await cacheDel(`admin:rooms:*`);
-    } catch (e) {}
-    try {
-      await cacheDel(`tenant:${'unscoped'}:residents:*`);
-      await cacheDel(`admin:residents:*`);
-    } catch (e) {}
-    
-    return formatResponse(true, result, "Transfer completed successfully", 200);
-  } catch (error: any) {
-    return formatResponse(false, null, error.message, 500);
-  }
-}
+      export const PATCH = withApiHandler(
+        async (req, context) => {
+          try {
+            const companyId = context.companyId;
+            if (!companyId) {
+              return formatResponse(false, null, "Company ID is required", 400);
+            }
+
+              const parsed = await parseJsonBody(req, transferSchema);
+              if ("error" in parsed) {
+                return parsed.error;
+              }
+
+                  const { allocationId, targetRoomId } = parsed.data;
+
+                  const result = await prisma.$transaction(async (tx) => {
+                    const existingAlloc = await tx.hostelAllocation.findFirst({
+                      where: { id: allocationId, hostelMember: { companyId } },
+                      select: { id: true, hostelMemberId: true },
+                    });
+                    if (!existingAlloc) {
+                      throw new Error("ALLOCATION_NOT_FOUND");
+                    }
+
+                    const targetRoom = await tx.hostelRoom.findFirst({
+                      where: { id: targetRoomId, block: { companyId } },
+                      include: { _count: { select: { allocations: { where: { status: "ACTIVE" } } } } },
+                    });
+
+                    if (!targetRoom || targetRoom._count.allocations >= targetRoom.capacity) {
+                      throw new Error("TARGET_ROOM_UNAVAILABLE");
+                    }
+
+                    await tx.hostelAllocation.update({
+                      where: { id: allocationId },
+                      data: { status: "INACTIVE", endDate: new Date() },
+                    });
+
+                    return tx.hostelAllocation.create({
+                      data: {
+                        hostelMemberId: existingAlloc.hostelMemberId,
+                        roomId: targetRoomId,
+                        status: "ACTIVE",
+                        startDate: new Date(),
+                      },
+                    });
+                  });
+
+      try {
+            await cacheDel(`tenant:${companyId}:rooms:*`);
+            await cacheDel(`admin:rooms:*`);
+            await cacheDel(`tenant:${companyId}:residents:*`);
+            await cacheDel(`admin:residents:*`);
+          } catch { }
+
+          return formatResponse(true, result, "Transfer completed successfully", 200);
+        } catch (error: any) {
+          if (error?.message === "ALLOCATION_NOT_FOUND") {
+            return formatResponse(false, null, "Allocation not found", 404);
+          }
+          if (error?.message === "TARGET_ROOM_UNAVAILABLE") {
+            return formatResponse(false, null, "Target room is full or does not exist", 400);
+          }
+          console.error("[HOSTEL_TRANSFER_ERROR]", error);
+          return formatResponse(false, null, "Transfer failed", 500);
+        }
+    },
+      { requireAuth: true, requireTenant: true, requireRateLimit: true }
+    );

@@ -1,50 +1,67 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { z } from "zod";
 
-const getRoutes = async (request: Request) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+const createRouteSchema = z.object({
+  name: z.string().trim().min(1, "Route name is required"),
+  startPoint: z.string().trim().min(1, "Start point is required"),
+  endPoint: z.string().trim().min(1, "End point is required"),
+  stops: z.array(z.any()).optional(),
+  vehicleId: objectIdSchema.optional(),
+});
 
-  if (!companyId) return formatResponse(false, null, "Company ID required", 400);
+const getRoutes = async (_request: Request, context: { companyId?: string }) => {
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, "Authorized company ID required", 400);
 
   const cacheKey = buildTenantCacheKey(companyId, "routes", {});
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   const routes = await prisma.transportRoute.findMany({
     where: { companyId },
     include: {
       vehicle: {
-        select: { registration: true, make: true, model: true }
+        select: { registration: true, make: true, model: true },
       },
       _count: {
-        select: { assignments: true }
-      }
+        select: { assignments: true },
+      },
     },
-    orderBy: { createdAt: 'desc' }
+    orderBy: { createdAt: "desc" },
+    take: 200,
   });
 
   try {
-    if (routes) {
-      await cacheSet(cacheKey, routes, 60);
-    }
-  } catch (e) {}
-  
+    await cacheSet(cacheKey, routes, 60);
+  } catch (e) { }
+
   return formatResponse(true, routes, "Routes retrieved successfully", 200);
 };
 
-const postRoute = async (request: Request) => {
-  const body = await request.json();
-  const { name, startPoint, endPoint, stops, vehicleId, companyId } = body;
+const postRoute = async (request: Request, context: { companyId?: string }) => {
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, "Authorized company ID required", 400);
 
-  if (!name || !startPoint || !endPoint || !companyId) {
-    return formatResponse(false, null, "Missing required route parameters", 400);
+  const parsed = await parseJsonBody(request, createRouteSchema);
+  if (!parsed.success) return parsed.response;
+
+  const { name, startPoint, endPoint, stops, vehicleId } = parsed.data;
+
+  if (vehicleId) {
+    const vehicle = await prisma.transportVehicle.findFirst({
+      where: { id: vehicleId, companyId },
+      select: { id: true },
+    });
+    if (!vehicle) {
+      return formatResponse(false, null, "Vehicle not found in this company", 404);
+    }
   }
 
   const route = await prisma.transportRoute.create({
@@ -52,22 +69,31 @@ const postRoute = async (request: Request) => {
       name,
       startPoint,
       endPoint,
-      stops: stops || [], // Expecting an array of strings or objects
+      stops: stops || [],
       companyId,
       vehicleId: vehicleId || null,
     },
     include: {
-      vehicle: true
-    }
+      vehicle: { select: { registration: true, make: true, model: true } },
+    },
   });
 
-    try {
-      await cacheDel(`tenant:${companyId}:routes:*`);
-      await cacheDel(`admin:routes:*`);
-    } catch (e) {}
+  try {
+    await Promise.all([
+      cacheDel(`tenant:${companyId}:routes:*`),
+      cacheDel(`admin:routes:*`),
+    ]);
+  } catch (e) { }
   return formatResponse(true, route, "New route established", 201);
 };
 
-// import { NextResponse } from "next/server";
-export const GET = withApiHandler(getRoutes, { requireAuth: true });
-export const POST = withApiHandler(postRoute, { requireAuth: true });
+export const GET = withApiHandler(getRoutes, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});
+export const POST = withApiHandler(postRoute, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});

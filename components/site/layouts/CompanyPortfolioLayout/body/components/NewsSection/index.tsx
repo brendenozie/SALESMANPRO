@@ -139,7 +139,7 @@ const itemVariants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] } },
 };
 
-export default function NewsSection({pagedata}: {pagedata: any}) {
+export default function NewsSection({ pagedata }: { pagedata: any }) {
   // const { storeFormData } = useStoreContext();
   const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.1 });
 
@@ -150,12 +150,12 @@ export default function NewsSection({pagedata}: {pagedata: any}) {
 
   return (
     <section id="news" className="py-24 md:py-36 bg-zinc-950 text-white font-sans relative overflow-hidden">
-      
+
       {/* Structural Accent Top-Line Border */}
       <div className="absolute top-0 inset-x-0 h-[1px] bg-zinc-900" />
-      
+
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        
+
         {/* Upper Dashboard Tracking Header */}
         <div className="flex flex-col md:flex-row items-start md:items-end justify-between mb-16 pb-8 border-b border-zinc-900">
           <div className="max-w-2xl">
@@ -238,12 +238,12 @@ export default function NewsSection({pagedata}: {pagedata: any}) {
 
                 {/* Content Field Plates */}
                 <div className="p-6 md:p-8 space-y-4">
-                  
+
                   {/* Meta Information Bar */}
                   <div className="flex items-center gap-4 text-[11px] font-mono text-zinc-500 select-none">
                     <span className="flex items-center gap-1.5">
                       <CalendarDaysIcon className="w-3.5 h-3.5 text-zinc-600" />
-                      {formatIntelDate(brief.publishDate || brief.publishedAt)}
+                      {/* {formatIntelDate(brief.publishDate || brief.publishedAt)} */}
                     </span>
                     <span className="w-1 h-1 bg-zinc-800 rounded-full" />
                     <span className="flex items-center gap-1.5">
@@ -268,7 +268,7 @@ export default function NewsSection({pagedata}: {pagedata: any}) {
                       </h3>
                     )}
                   </EditableElement>
-                  
+
                   {/* Text Body Block */}
                   <EditableElement
                     targetId={`company-portfolio.home.news.card${brief.id}.excerpt`}
@@ -290,8 +290,8 @@ export default function NewsSection({pagedata}: {pagedata: any}) {
 
               {/* Action Vector Footers */}
               <div className="px-6 md:px-8 pb-6 pt-2">
-                <Link 
-                  href={`/companyprofile/blog/${brief.slug}`} 
+                <Link
+                  href={`/companyprofile/blog/${brief.slug}`}
                   // onClick={(e) => { 
                   //   e.preventDefault(); 
                   //   mockRouterPush(`/${organizationSlug}/blog/${brief.slug}`); 
@@ -309,8 +309,8 @@ export default function NewsSection({pagedata}: {pagedata: any}) {
 
         {/* Centered Institutional Core CTA */}
         <div className="mt-16 flex justify-center">
-          <Link 
-            href={`/companyprofile/blog`} 
+          <Link
+            href={`/companyprofile/blog`}
             className="inline-flex items-center gap-3 border border-zinc-800 bg-zinc-900/20 hover:bg-zinc-900/50 hover:border-zinc-700 text-zinc-200 hover:text-white font-bold py-3.5 px-8 rounded-xl text-xs tracking-wider uppercase transition-all duration-300 shadow-lg"
           >
             Review Full Intelligence Hub

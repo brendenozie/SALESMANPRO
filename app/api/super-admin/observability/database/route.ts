@@ -5,58 +5,54 @@
  */
 
 import { NextResponse } from "next/server";
-import { requireSuperAdmin } from "@/lib/ai/authHelper";
 import prisma from "@/server/db/prismadb";
 import { getDatabaseHealth } from "@/lib/observability/dbMonitor";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: Request) {
-  try {
-    await requireSuperAdmin(req);
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, error: err.message || "Unauthorized" },
-      { status: err.statusCode || 401 },
-    );
-  }
+export const GET = withApiHandler(
+  async () => {
+    try {
+      const health = await getDatabaseHealth();
 
-  try {
-    const health = await getDatabaseHealth();
+      const recentBackups = await prisma.databaseBackup
+        .findMany({
+          orderBy: { createdAt: "desc" },
+          take: 8,
+          select: {
+            id: true,
+            backupType: true,
+            status: true,
+            sizeBytes: true,
+            createdAt: true,
+            completedAt: true,
+            verifiedAt: true,
+            failureReason: true,
+          },
+        })
+        .catch(() => []);
 
-    // Fetch recent database backup history
-    const recentBackups = await prisma.databaseBackup.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 8,
-      select: {
-        id: true,
-        backupType: true,
-        status: true,
-        sizeBytes: true,
-        createdAt: true,
-        completedAt: true,
-        verifiedAt: true,
-        failureReason: true,
-      },
-    }).catch(() => []);
-
-    return NextResponse.json({
-      success: true,
-      data: {
-        health,
-        recentBackups: recentBackups.map((b) => ({
-          ...b,
-          backupSizeBytes: Number(b.sizeBytes || 0),
-          createdAt: b.createdAt.toISOString(),
-          completedAt: b.completedAt?.toISOString() || null,
-          verifiedAt: b.verifiedAt?.toISOString() || null,
-        })),
-      },
-    });
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, error: err.message || "Failed to fetch database health" },
-      { status: 500 },
-    );
-  }
-}
+      return NextResponse.json({
+        success: true,
+        data: {
+          health,
+          recentBackups: recentBackups.map((b) => ({
+            ...b,
+            backupSizeBytes: Number(b.sizeBytes || 0),
+            createdAt: b.createdAt.toISOString(),
+            completedAt: b.completedAt?.toISOString() || null,
+            verifiedAt: b.verifiedAt?.toISOString() || null,
+          })),
+        },
+      });
+    } catch (err) {
+      console.error("[OBSERVABILITY_DATABASE_ERROR]", err);
+      return NextResponse.json(
+        { success: false, error: "Failed to fetch database health" },
+        { status: 500 }
+      );
+    }
+  },
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
+);

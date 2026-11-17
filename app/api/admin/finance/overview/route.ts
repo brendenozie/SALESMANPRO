@@ -8,55 +8,59 @@ import {
   getTaxReport,
   getAttentionItems,
 } from "@/lib/finance/financeService";
-import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: Request) {
-  try {
-    const auth = await authorizeFinanceTenant(req);
-    if (!auth.authorized) return auth.response;
+export const GET = withApiHandler(
+  async (req, context) => {
+    try {
+      const targetCompanyId = context.companyId;
+      if (!targetCompanyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
 
-    const { searchParams } = new URL(req.url);
-    const startDate = searchParams.get("startDate");
-    const endDate = searchParams.get("endDate");
-    const targetCompanyId = auth.companyId;
+      const { searchParams } = new URL(req.url);
+      const startDate = searchParams.get("startDate");
+      const endDate = searchParams.get("endDate");
 
-    const filter = { startDate, endDate };
+      const filter = { startDate, endDate };
 
-    // Parallelize calculations for high speed
-    const [
-      pnl,
-      cashFlow,
-      ar,
-      ap,
-      inventory,
-      tax,
-      attentionItems,
-    ] = await Promise.all([
-      getIncomeStatement(targetCompanyId, filter),
-      getCashFlowStatement(targetCompanyId, filter),
-      getAccountsReceivable(targetCompanyId),
-      getAccountsPayable(targetCompanyId),
-      getInventoryValuation(targetCompanyId),
-      getTaxReport(targetCompanyId, filter),
-      getAttentionItems(targetCompanyId),
-    ]);
-
-    return formatResponse(
-      true,
-      {
+      // Parallelize calculations for high speed
+      const [
         pnl,
         cashFlow,
-        receivables: ar,
-        payables: ap,
+        ar,
+        ap,
         inventory,
         tax,
         attentionItems,
-      },
-      "Financial overview loaded successfully",
-      200
-    );
-  } catch (error: any) {
-    console.error("Finance overview error:", error);
-    return formatResponse(false, null, error?.message || "Failed to load financial overview", 500);
-  }
-}
+      ] = await Promise.all([
+        getIncomeStatement(targetCompanyId, filter),
+        getCashFlowStatement(targetCompanyId, filter),
+        getAccountsReceivable(targetCompanyId),
+        getAccountsPayable(targetCompanyId),
+        getInventoryValuation(targetCompanyId),
+        getTaxReport(targetCompanyId, filter),
+        getAttentionItems(targetCompanyId),
+      ]);
+
+      return formatResponse(
+        true,
+        {
+          pnl,
+          cashFlow,
+          receivables: ar,
+          payables: ap,
+          inventory,
+          tax,
+          attentionItems,
+        },
+        "Financial overview loaded successfully",
+        200
+      );
+    } catch (error) {
+      console.error("Finance overview error:", error);
+      return formatResponse(false, null, "Failed to load financial overview", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

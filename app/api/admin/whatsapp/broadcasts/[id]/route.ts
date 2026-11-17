@@ -1,37 +1,39 @@
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-type RouteParams = { params: Promise<{ id: string }> };
-
-export async function DELETE(req: Request, { params }: RouteParams) {
-  try {
-    const { id } = await params;
-    const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
-
-    if (!id || !companyId) {
-      return formatResponse(
-        false,
-        null,
-        "Missing template ID or companyId",
-        400,
-      );
-    }
-
-    await prisma.whatsAppTemplate.deleteMany({
-      where: {
-        id,
-        companyId,
-      },
-    });
-
+export const DELETE = withApiHandler(
+  async (_req, context) => {
     try {
-      await cacheDel(`admin:whatsapp:templates:${companyId}`);
-    } catch (e) {}
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
 
-    return formatResponse(true, { id }, "Template deleted successfully", 200);
-  } catch (error) {
-    return formatResponse(false, null, "Failed to delete template", 500);
-  }
-}
+      const resolvedParams = await context.params;
+      const id = resolvedParams?.id;
+      if (!id || !isValidObjectId(id)) {
+        return formatResponse(false, null, "Valid template ID is required", 400);
+      }
+
+      await prisma.whatsAppTemplate.deleteMany({
+        where: {
+          id,
+          companyId,
+        },
+      });
+
+      try {
+        await cacheDel(`admin:whatsapp:templates:${companyId}`);
+      } catch {}
+
+      return formatResponse(true, { id }, "Template deleted successfully", 200);
+    } catch (error) {
+      console.error("[WHATSAPP_BROADCAST_DELETE_ERROR]", error);
+      return formatResponse(false, null, "Failed to delete template", 500);
+    }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

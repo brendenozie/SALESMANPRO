@@ -5,137 +5,170 @@
  * Configures platform-wide pricing tiers, credit quotas, currencies, and feature highlights.
  */
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
-import { requireSuperAdmin } from "@/lib/ai/authHelper";
-import { creditLedger, DEFAULT_AI_PACKAGES } from "@/lib/ai/creditLedger";
+import { creditLedger } from "@/lib/ai/creditLedger";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
-  try {
-    await requireSuperAdmin(req);
-
-    let packages = await prisma.aIPackage.findMany({
-      orderBy: { price: "asc" },
+    const createPackageSchema = z.object({
+      name: z.string().trim().min(1, "name, credits (number), and price (number) are required."),
+      credits: z.number(),
+      price: z.number(),
+      currency: z.string().trim().optional(),
+      description: z.string().trim().optional().nullable(),
+      badge: z.string().trim().optional().nullable(),
+      isPopular: z.boolean().optional(),
+      isActive: z.boolean().optional(),
+      features: z.array(z.string()).optional(),
     });
 
-    if (packages.length === 0) {
-      await creditLedger.seedDefaultPackages();
-      packages = await prisma.aIPackage.findMany({
-        orderBy: { price: "asc" },
-      });
-    }
-
-    return NextResponse.json({
-      success: true,
-      packages,
+    const updatePackageSchema = z.object({
+      id: objectIdSchema,
+      name: z.string().trim().optional(),
+      credits: z.number().optional(),
+      price: z.number().optional(),
+      currency: z.string().trim().optional(),
+      description: z.string().trim().optional().nullable(),
+      badge: z.string().trim().optional().nullable(),
+      isPopular: z.boolean().optional(),
+      isActive: z.boolean().optional(),
+      features: z.array(z.string()).optional(),
     });
-  } catch (error: any) {
-    const status = error.statusCode || (error.message?.includes("Super Admin") ? 403 : 500);
-    return NextResponse.json({ success: false, error: error.message }, { status });
-  }
-}
 
-export async function POST(req: NextRequest) {
-  try {
-    await requireSuperAdmin(req);
-    const body = await req.json();
+        export const GET = withApiHandler(
+          async () => {
+            try {
+              let packages = await prisma.aIPackage.findMany({
+                orderBy: { price: "asc" },
+                take: 100,
+              });
 
-    const {
-      name,
-      credits,
-      price,
-      currency = "USD",
-      description,
-      badge,
-      isPopular = false,
-      isActive = true,
-      features = [],
-    } = body;
+              if (packages.length === 0) {
+                await creditLedger.seedDefaultPackages();
+                packages = await prisma.aIPackage.findMany({
+                  orderBy: { price: "asc" },
+                  take: 100,
+                });
+              }
 
-    if (!name || typeof credits !== "number" || typeof price !== "number") {
-      return NextResponse.json(
-        { success: false, error: "name, credits (number), and price (number) are required." },
-        { status: 400 }
-      );
-    }
+              return NextResponse.json({
+                success: true,
+                packages,
+              });
+            } catch (error) {
+              console.error("[SUPER_ADMIN_AI_PACKAGES_GET_ERROR]", error);
+              return NextResponse.json({ success: false, error: "Failed to fetch AI packages" }, { status: 500 });
+            }
+          },
+          { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
+        );
 
-    const created = await prisma.aIPackage.create({
-      data: {
-        name: name.trim(),
-        credits: Math.max(1, Math.round(credits)),
-        price: Math.max(0, Number(price)),
-        currency: currency.trim().toUpperCase(),
-        description: description?.trim() || null,
-        badge: badge?.trim() || null,
-        isPopular: Boolean(isPopular),
-        isActive: Boolean(isActive),
-        features: Array.isArray(features) ? features.map((f: string) => f.trim()).filter(Boolean) : [],
+    export const POST = withApiHandler(
+      async (req) => {
+        try {
+          const parsed = await parseJsonBody(req, createPackageSchema);
+          if ("error" in parsed) {
+            return parsed.error;
+          }
+
+              const {
+                name,
+                credits,
+                price,
+                currency = "USD",
+                description,
+                badge,
+                isPopular = false,
+                isActive = true,
+                features = [],
+              } = parsed.data;
+
+              const created = await prisma.aIPackage.create({
+                data: {
+                  name: name.trim(),
+                  credits: Math.max(1, Math.round(credits)),
+                  price: Math.max(0, Number(price)),
+                  currency: currency.trim().toUpperCase(),
+                  description: description?.trim() || null,
+                  badge: badge?.trim() || null,
+                  isPopular: Boolean(isPopular),
+                  isActive: Boolean(isActive),
+                  features: Array.isArray(features) ? features.map((f) => f.trim()).filter(Boolean) : [],
+                },
+              });
+
+                return NextResponse.json({ success: true, package: created }, { status: 201 });
+              } catch (error) {
+                console.error("[SUPER_ADMIN_AI_PACKAGES_POST_ERROR]", error);
+                return NextResponse.json({ success: false, error: "Failed to create AI package" }, { status: 500 });
+              }
+            },
+            { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
+);
+
+    export const PUT = withApiHandler(
+      async (req) => {
+        try {
+          const parsed = await parseJsonBody(req, updatePackageSchema);
+          if ("error" in parsed) {
+            return parsed.error;
+          }
+
+      const { id, name, credits, price, currency, description, badge, isPopular, isActive, features } =
+      parsed.data;
+
+        const existing = await prisma.aIPackage.findUnique({ where: { id } });
+        if (!existing) {
+          return NextResponse.json({ success: false, error: "Package not found." }, { status: 404 });
+        }
+
+        const updated = await prisma.aIPackage.update({
+          where: { id },
+          data: {
+            name: name !== undefined ? name.trim() : existing.name,
+            credits: credits !== undefined ? Math.max(1, Math.round(credits)) : existing.credits,
+            price: price !== undefined ? Math.max(0, Number(price)) : existing.price,
+            currency: currency !== undefined ? currency.trim().toUpperCase() : existing.currency,
+            description: description !== undefined ? description?.trim() || null : existing.description,
+            badge: badge !== undefined ? badge?.trim() || null : existing.badge,
+            isPopular: isPopular !== undefined ? Boolean(isPopular) : existing.isPopular,
+            isActive: isActive !== undefined ? Boolean(isActive) : existing.isActive,
+            features: Array.isArray(features)
+              ? features.map((f) => f.trim()).filter(Boolean)
+              : existing.features,
+          },
+        });
+
+          return NextResponse.json({ success: true, package: updated });
+        } catch (error) {
+          console.error("[SUPER_ADMIN_AI_PACKAGES_PUT_ERROR]", error);
+          return NextResponse.json({ success: false, error: "Failed to update AI package" }, { status: 500 });
+        }
       },
-    });
+      { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
+);
 
-    return NextResponse.json({ success: true, package: created }, { status: 201 });
-  } catch (error: any) {
-    const status = error.statusCode || 500;
-    return NextResponse.json({ success: false, error: error.message }, { status });
-  }
-}
+      export const DELETE = withApiHandler(
+        async (req) => {
+          try {
+            const { searchParams } = new URL(req.url);
+            const id = searchParams.get("id");
 
-export async function PUT(req: NextRequest) {
-  try {
-    await requireSuperAdmin(req);
-    const body = await req.json();
-    const { id, name, credits, price, currency, description, badge, isPopular, isActive, features } = body;
+      if (!id || !isValidObjectId(id)) {
+        return NextResponse.json({ success: false, error: "Valid id parameter is required." }, { status: 400 });
+      }
 
-    if (!id) {
-      return NextResponse.json({ success: false, error: "Package ID is required." }, { status: 400 });
-    }
-
-    const existing = await prisma.aIPackage.findUnique({ where: { id } });
-    if (!existing) {
-      return NextResponse.json({ success: false, error: "Package not found." }, { status: 404 });
-    }
-
-    const updated = await prisma.aIPackage.update({
-      where: { id },
-      data: {
-        name: name !== undefined ? name.trim() : existing.name,
-        credits: credits !== undefined ? Math.max(1, Math.round(credits)) : existing.credits,
-        price: price !== undefined ? Math.max(0, Number(price)) : existing.price,
-        currency: currency !== undefined ? currency.trim().toUpperCase() : existing.currency,
-        description: description !== undefined ? description?.trim() || null : existing.description,
-        badge: badge !== undefined ? badge?.trim() || null : existing.badge,
-        isPopular: isPopular !== undefined ? Boolean(isPopular) : existing.isPopular,
-        isActive: isActive !== undefined ? Boolean(isActive) : existing.isActive,
-        features: Array.isArray(features)
-          ? features.map((f: string) => f.trim()).filter(Boolean)
-          : existing.features,
-      },
-    });
-
-    return NextResponse.json({ success: true, package: updated });
-  } catch (error: any) {
-    const status = error.statusCode || 500;
-    return NextResponse.json({ success: false, error: error.message }, { status });
-  }
-}
-
-export async function DELETE(req: NextRequest) {
-  try {
-    await requireSuperAdmin(req);
-    const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
-
-    if (!id) {
-      return NextResponse.json({ success: false, error: "id parameter is required." }, { status: 400 });
-    }
-
-    await prisma.aIPackage.delete({ where: { id } });
-    return NextResponse.json({ success: true, message: "Package removed successfully." });
-  } catch (error: any) {
-    const status = error.statusCode || 500;
-    return NextResponse.json({ success: false, error: error.message }, { status });
-  }
-}
-
+            await prisma.aIPackage.delete({ where: { id } });
+            return NextResponse.json({ success: true, message: "Package removed successfully." });
+          } catch (error) {
+            console.error("[SUPER_ADMIN_AI_PACKAGES_DELETE_ERROR]", error);
+            return NextResponse.json({ success: false, error: "Failed to delete AI package" }, { status: 500 });
+          }
+    },
+    { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
+);

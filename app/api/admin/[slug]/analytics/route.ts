@@ -6,22 +6,19 @@
  * ListingDailyMetric, and marketplaceListings.
  */
 
-import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { fetchWithCache, buildTenantCacheKey } from "@/lib/cache";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ slug: string }> }
-) {
-  try {
-    const session = await getServerSession(authOptions);
-    const user = session?.user as any;
-
-    const { slug } = await params;
+export const GET = withApiHandler(
+  async (request, context) => {
+    try {
+      const user = context.user as any;
+      const resolvedParams = await context.params;
+      const slug = resolvedParams?.slug;
     const company = await findCompanyCached(slug, "api");
     if (!company) {
       return NextResponse.json({ error: "Store not found" }, { status: 404 });
@@ -37,28 +34,36 @@ export async function GET(
     const channelParam = searchParams.get("channel"); // optional InteractionChannel
 
     const days = Math.min(90, Math.max(1, isNaN(daysParam) ? 30 : daysParam));
-
-    // Calculate start date string YYYY-MM-DD
-    const now = new Date();
-    const startDate = new Date();
-    startDate.setDate(now.getDate() - days);
-    const startDateStr = startDate.toISOString().split("T")[0];
-
-    // Build store query condition
-    const storeMetricWhere: any = {
-      companyId: company.id,
-      date: { gte: startDateStr },
-    };
-
-    if (channelParam && channelParam !== "ALL") {
-      storeMetricWhere.channel = channelParam;
-    }
-
-    // 1. Fetch Store Daily Metrics
-    const storeMetrics = await prisma.storeDailyMetric.findMany({
-      where: storeMetricWhere,
-      orderBy: { date: "asc" },
+    const cacheKey = buildTenantCacheKey(company.id, "store-analytics", {
+      days,
+      channel: channelParam || "ALL",
     });
+
+    const data = await fetchWithCache(
+      cacheKey,
+      async () => {
+        // Calculate start date string YYYY-MM-DD
+        const now = new Date();
+        const startDate = new Date();
+        startDate.setDate(now.getDate() - days);
+        const startDateStr = startDate.toISOString().split("T")[0];
+
+        // Build store query condition
+        const storeMetricWhere: any = {
+          companyId: company.id,
+          date: { gte: startDateStr },
+        };
+
+        if (channelParam && channelParam !== "ALL") {
+          storeMetricWhere.channel = channelParam;
+        }
+
+        // 1. Fetch Store Daily Metrics
+        const storeMetrics = await prisma.storeDailyMetric.findMany({
+          where: storeMetricWhere,
+          orderBy: { date: "asc" },
+          take: 1000,
+        });
 
     // Compute totals
     let totalImpressions = 0;
@@ -294,37 +299,46 @@ export async function GET(
       },
     ];
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        summary: {
-          totalImpressions,
-          totalViews,
-          totalClicks,
-          totalLikes,
-          totalWishlists,
-          totalComments,
-          totalShares,
-          totalCartAdds,
-          totalCheckoutStarts,
-          totalOrders,
-          totalPaidOrders,
-          totalRevenue,
-          ctr: Number(ctr.toFixed(2)),
-          orderConversionRate: Number(orderConversionRate.toFixed(2)),
-        },
-        funnel,
-        timeline,
-        channels: channelMap,
-        topProducts,
-        leastEngagedProducts,
+        return {
+          summary: {
+            totalImpressions,
+            totalViews,
+            totalClicks,
+            totalLikes,
+            totalWishlists,
+            totalComments,
+            totalShares,
+            totalCartAdds,
+            totalCheckoutStarts,
+            totalOrders,
+            totalPaidOrders,
+            totalRevenue,
+            ctr: Number(ctr.toFixed(2)),
+            orderConversionRate: Number(orderConversionRate.toFixed(2)),
+          },
+          funnel,
+          timeline,
+          channels: channelMap,
+          topProducts,
+          leastEngagedProducts,
+        };
       },
+      { ttlSeconds: 60, swrSeconds: 30 },
+    );
+
+    const res = NextResponse.json({
+      success: true,
+      data,
     });
-  } catch (error: any) {
+    res.headers.set("Cache-Control", "private, s-maxage=60, stale-while-revalidate=30");
+    return res;
+  } catch (error) {
     console.error("[Store Analytics API Error]:", error);
     return NextResponse.json(
       { error: "Internal server error fetching store analytics" },
       { status: 500 }
     );
   }
-}
+},
+  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+);
