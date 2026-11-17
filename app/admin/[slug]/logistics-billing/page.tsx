@@ -1,10 +1,8 @@
 import React from "react";
 import BillingClient from "./BillingClient";
-import { cookies } from "next/headers";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
 export type Invoice = {
   id: string;
@@ -12,49 +10,107 @@ export type Invoice = {
   clientName: string;
   amount: number;
   dueDate: string;
-  status: 'Paid' | 'Pending' | 'Overdue' | 'Disputed';
-  serviceType: 'Long Haul' | 'Last Mile' | 'Warehousing';
+  status: "Paid" | "Pending" | "Overdue" | "Disputed";
+  serviceType: "Long Haul" | "Last Mile" | "Warehousing" | "Moving";
   tax: number;
 };
 
+export type BillingSummary = {
+  totalRevenue: number;
+  pendingReceivables: number;
+  totalFuelCost: number;
+  totalMaintenanceCost: number;
+};
+
 interface PageProps {
-  params: Promise<{ slug: string }>
+  params: Promise<{ slug: string }>;
+}
+
+function mapInvoiceStatus(status: string, dueDate: Date): Invoice["status"] {
+  if (status === "PAID") return "Paid";
+  if (status === "CANCELLED" || status === "CANCELED") return "Disputed";
+  if (new Date() > new Date(dueDate)) return "Overdue";
+  return "Pending";
 }
 
 export default async function BillingPage({ params }: PageProps) {
-
   const { slug } = await params;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  let billingData: Invoice[] = [];
-  const cookieHeader = (await cookies()).toString();
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
-  
-  try {
-    const res = await fetch(`${apiBaseUrl}/admin/billing?companyId=${companyId}`, {
-      next: { revalidate: 60 },
-      headers: { "Content-Type": "application/json", Cookie: cookieHeader },
-    });
-    if (res.ok) {
-      const rawData = await res.json();
-      billingData = rawData.data || [];
-    }
-  } catch (err) {
-    // console.error("[BillingPage] Error:", err);
+  if (!company) {
+    return <div>Company not found</div>;
   }
 
-  return <BillingClient params={{ companyId, billingData }} />;
+  const companyId = company.id;
+  let billingData: Invoice[] = [];
+  let summary: BillingSummary = {
+    totalRevenue: 0,
+    pendingReceivables: 0,
+    totalFuelCost: 0,
+    totalMaintenanceCost: 0,
+  };
+
+  try {
+    const [invoices, deliveries, fuelAgg, maintenanceAgg] = await Promise.all([
+      prisma.invoice.findMany({
+        where: { companyId },
+        orderBy: { createdAt: "desc" },
+        include: {
+          client: { select: { name: true } },
+          consumer: { select: { name: true } },
+        },
+      }),
+      prisma.delivery.findMany({
+        where: { companyId },
+        select: { id: true, totalAmount: true, deliveryFee: true, status: true },
+      }),
+      prisma.transportFuelLog.aggregate({
+        where: { vehicle: { companyId } },
+        _sum: { cost: true },
+      }),
+      prisma.transportMaintenance.aggregate({
+        where: { vehicle: { companyId } },
+        _sum: { cost: true },
+      }),
+    ]);
+
+    billingData = invoices.map((inv) => ({
+      id: inv.id,
+      invoiceNumber: inv.invoiceNumber,
+      clientName: inv.customerName || inv.client?.name || inv.consumer?.name || "Logistics Client",
+      amount: inv.amount,
+      dueDate: inv.dueDate.toISOString(),
+      status: mapInvoiceStatus(inv.status, inv.dueDate),
+      serviceType: inv.notes?.includes("Moving")
+        ? "Moving"
+        : inv.notes?.includes("Long Haul")
+        ? "Long Haul"
+        : inv.notes?.includes("Warehousing")
+        ? "Warehousing"
+        : "Last Mile",
+      tax: inv.taxAmount || Math.round(inv.amount * 0.16),
+    }));
+
+    const deliveryRevenue = deliveries
+      .filter((d) => d.status !== "CANCELLED")
+      .reduce((acc, curr) => acc + (curr.totalAmount || curr.deliveryFee || 0), 0);
+    const paidInvoiceRevenue = invoices
+      .filter((i) => i.status === "PAID")
+      .reduce((acc, curr) => acc + curr.amount, 0);
+
+    summary = {
+      totalRevenue: deliveryRevenue + paidInvoiceRevenue,
+      pendingReceivables: invoices
+        .filter((i) => i.status !== "PAID" && i.status !== "CANCELLED")
+        .reduce((acc, curr) => acc + curr.amount, 0),
+      totalFuelCost: fuelAgg._sum.cost || 0,
+      totalMaintenanceCost: maintenanceAgg._sum.cost || 0,
+    };
+  } catch (err) {
+    console.error("[BillingPage] Error loading billing data:", err);
+  }
+
+  return <BillingClient params={{ companyId, billingData, summary }} />;
 }

@@ -7925,6 +7925,11 @@ export const getCategoryMenus = (
                             // minTier removed: payments dashboard always accessible
                           },
                           {
+                            label: "Dispatch Center",
+                            href: `/admin/${adminSlug}/deliveries-dispatch`,
+                            minTier: "Ghuba Starter",
+                          },
+                          {
                             label: "Payments",
                             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
                             // minTier removed: payments dashboard always accessible

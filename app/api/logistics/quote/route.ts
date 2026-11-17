@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { calculateDeliveryQuote, estimateDistanceKm } from "@/lib/logistics-pricing";
-import prisma from "@/lib/db";
+import prisma from "@/server/db/prismadb";
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,17 +10,25 @@ export async function POST(req: NextRequest) {
       companyId,
       pickupAddress,
       dropoffAddress,
+      deliveryAddress,
+      pickupCoords,
+      dropoffCoords,
       weightKg,
-      dimensionsCm,
+      packageType,
       serviceType,
+      vehicleType,
       isFragile,
       requiresColdChain,
       declaredValue,
-      urgency,
+      isInsured,
       customDistanceKm,
+      movingDetails,
     } = body;
 
-    if (!pickupAddress || !dropoffAddress) {
+    const resolvedDropoff = (dropoffAddress || deliveryAddress || "").trim();
+    const resolvedPickup = (pickupAddress || "").trim();
+
+    if (!resolvedPickup || !resolvedDropoff) {
       return NextResponse.json(
         { error: "Both pickup address and destination address are required" },
         { status: 400 }
@@ -29,36 +37,47 @@ export async function POST(req: NextRequest) {
 
     // Resolve company if slug provided
     let targetCompanyId = companyId;
-    let currency = "USD";
+    let currency = "KES";
     if (companySlug && !targetCompanyId) {
       const company = await prisma.company.findFirst({
         where: {
-          OR: [{ slug: companySlug }, { customDomain: companySlug }],
+          OR: [{ slug: companySlug }, { domain: companySlug }],
         },
         select: { id: true, currency: true },
       });
       if (company) {
         targetCompanyId = company.id;
-        currency = company.currency || "USD";
+        currency = company.currency || "KES";
       }
+    } else if (targetCompanyId) {
+      const company = await prisma.company.findUnique({
+        where: { id: targetCompanyId },
+        select: { currency: true },
+      });
+      if (company?.currency) currency = company.currency;
     }
 
     const distanceKm =
       customDistanceKm && customDistanceKm > 0
         ? Number(customDistanceKm)
-        : estimateDistanceKm(pickupAddress, dropoffAddress);
+        : undefined;
 
     const quote = calculateDeliveryQuote({
-      pickupAddress,
-      dropoffAddress,
+      pickupAddress: resolvedPickup,
+      deliveryAddress: resolvedDropoff,
+      pickupCoords,
+      dropoffCoords,
       distanceKm,
       weightKg: Number(weightKg) || 1,
-      dimensionsCm,
+      packageType,
       serviceType: serviceType || "STANDARD",
+      vehicleType,
       isFragile: Boolean(isFragile),
       requiresColdChain: Boolean(requiresColdChain),
-      declaredValue: declaredValue ? Number(declaredValue) : undefined,
-      urgency: urgency || "STANDARD",
+      packageValue: declaredValue ? Number(declaredValue) : 0,
+      isInsured: Boolean(isInsured),
+      currency,
+      movingDetails,
     });
 
     return NextResponse.json({

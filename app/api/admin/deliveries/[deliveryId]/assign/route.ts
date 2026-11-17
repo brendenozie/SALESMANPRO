@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { transitionDeliveryStatus } from "@/lib/delivery-lifecycle";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
@@ -28,6 +29,24 @@ export async function POST(
 
     if (!delivery) {
       return json({ success: false, message: "Delivery not found" }, 404);
+    }
+
+    const scope = await resolveAuthorizedCompany(session.user, delivery.companyId);
+    if (!scope.authorized) {
+      return json({ success: false, message: scope.error || "Forbidden" }, scope.status);
+    }
+
+    if (vehicleId) {
+      const veh = await prisma.transportVehicle.findFirst({
+        where: { id: vehicleId, companyId: delivery.companyId },
+        select: { id: true, status: true },
+      });
+      if (!veh) {
+        return json({ success: false, message: "Vehicle not found for this company" }, 404);
+      }
+      if (veh.status === "MAINTENANCE" || veh.status === "OUT_OF_SERVICE" || veh.status === "RETIRED") {
+        return json({ success: false, message: `Vehicle is ${veh.status} and cannot be assigned` }, 400);
+      }
     }
 
     let resolvedRiderId = riderId || null;

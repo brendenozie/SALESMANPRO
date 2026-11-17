@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
@@ -14,10 +15,12 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
-    if (!companyId) {
-      return json({ success: false, message: "companyId required" }, 400);
+    const requestedCompanyId = searchParams.get("companyId");
+    const scope = await resolveAuthorizedCompany(session.user, requestedCompanyId);
+    if (!scope.authorized || !scope.companyId) {
+      return json({ success: false, message: scope.error || "Forbidden" }, scope.status);
     }
+    const companyId = scope.companyId;
 
     // 1. Fetch active deliveries with assigned rider/vehicle
     const activeDeliveries = await prisma.delivery.findMany({
@@ -56,24 +59,27 @@ export async function GET(req: NextRequest) {
 
     const assets = [];
 
-    // Map active deliveries
+    // Map active deliveries using genuine telemetry only (no fabricated coordinates)
     for (const del of activeDeliveries) {
       const latest = del.tracking?.[0];
       const isMoving = del.status === "IN_TRANSIT" || del.status === "OUT_FOR_DELIVERY";
+      const hasTelemetry = Boolean(latest && (latest.lat !== 0 || latest.lng !== 0));
       assets.push({
         id: del.id,
         assetName: del.vehicle ? `${del.vehicle.registration} (${del.vehicle.model})` : `Courier - ${del.trackingNumber}`,
         driver: del.riderName || del.rider?.name || "Assigned Courier",
-        lat: latest?.lat && latest.lat !== 0 ? latest.lat : -1.286389 + (Math.random() - 0.5) * 0.05,
-        lng: latest?.lng && latest.lng !== 0 ? latest.lng : 36.817223 + (Math.random() - 0.5) * 0.05,
+        lat: hasTelemetry ? latest!.lat : null,
+        lng: hasTelemetry ? latest!.lng : null,
+        hasTelemetry,
         status: isMoving ? "Moving" : "Idle",
-        heading: latest?.heading || Math.round(Math.random() * 360),
-        speed: isMoving ? (latest?.speedKph || Math.round(35 + Math.random() * 30)) : 0,
+        heading: latest?.heading ?? 0,
+        speed: isMoving ? (latest?.speedKph ?? 0) : 0,
         destination: del.deliveryAddress || "Destination Hub",
+        lastUpdatedAt: latest?.recordedAt || del.createdAt,
       });
     }
 
-    // Include other fleet vehicles if active deliveries count is low
+    // Include fleet vehicles when no active deliveries have telemetry
     if (assets.length === 0) {
       for (const veh of fleetVehicles) {
         const shift = veh.transportShifts?.[0];
@@ -82,12 +88,14 @@ export async function GET(req: NextRequest) {
           id: veh.id,
           assetName: `${veh.registration} (${veh.make} ${veh.model})`,
           driver: shift?.driver?.user?.name || "Ready for Assignment",
-          lat: -1.286389 + (Math.random() - 0.5) * 0.04,
-          lng: 36.817223 + (Math.random() - 0.5) * 0.04,
+          lat: null,
+          lng: null,
+          hasTelemetry: false,
           status: isOnline ? (shift ? "Moving" : "Idle") : "Offline",
-          heading: Math.round(Math.random() * 360),
-          speed: shift ? 45 : 0,
+          heading: 0,
+          speed: 0,
           destination: shift ? "On Scheduled Route" : "Fleet Depot",
+          lastUpdatedAt: veh.updatedAt,
         });
       }
     }

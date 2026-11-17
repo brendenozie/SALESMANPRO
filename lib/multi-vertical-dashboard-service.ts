@@ -1133,39 +1133,72 @@ export async function getLogisticsDashboardData(companyId: string, modeHint?: st
   const last7Days = getLast7DaysRange();
   const isLastMileDelivery = (modeHint || "").toLowerCase().includes("delivery");
 
+  const activeStatuses = [
+    "PENDING",
+    "CONFIRMED",
+    "SCHEDULED",
+    "DRIVER_ASSIGNED",
+    "ASSIGNED",
+    "DRIVER_EN_ROUTE_TO_PICKUP",
+    "ARRIVED_AT_PICKUP",
+    "PICKED_UP",
+    "IN_TRANSIT",
+    "INPROGRESS",
+    "ARRIVED_AT_DESTINATION",
+    "OUT_FOR_DELIVERY",
+    "SEARCHING_FOR_RIDER",
+    "OFFERED",
+    "BIDDING",
+    "RIDER_ASSIGNED",
+    "RIDER_EN_ROUTE_TO_PICKUP",
+    "ORDER_COLLECTED",
+    "ARRIVED_AT_DROPOFF",
+  ] as const;
+
   const [
     activeShipments,
     completedToday,
-    delayedCount,
+    totalCompleted,
+    failedCount,
     activeDrivers,
     availableVehicles,
     recentIncidentsRaw,
-    last7DaysVolume,
+    topRoutesRaw,
+    last7DaysMetrics,
   ] = await Promise.all([
-    prisma.delivery.count({ where: { companyId, status: { in: ["Pending", "InProgress", "DISPATCHED"] } } }).catch(() => 0),
-    prisma.delivery.count({ where: { companyId, status: "DELIVERED", updatedAt: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
-    prisma.delivery.count({ where: { companyId, status: "DELAYED" } }).catch(() => 0),
-    prisma.transportDrivers.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
-    prisma.transportVehicles.count({ where: { companyId, status: "AVAILABLE" } }).catch(() => 0),
+    prisma.delivery.count({ where: { companyId, status: { in: [...activeStatuses] as any } } }).catch(() => 0),
+    prisma.delivery.count({ where: { companyId, status: { in: ["DELIVERED", "COMPLETED"] }, createdAt: { gte: todayStart, lte: todayEnd } } }).catch(() => 0),
+    prisma.delivery.count({ where: { companyId, status: { in: ["DELIVERED", "COMPLETED"] } } }).catch(() => 0),
+    prisma.delivery.count({ where: { companyId, status: { in: ["FAILED", "FAILED_PICKUP", "FAILED_DELIVERY", "ON_HOLD"] } } }).catch(() => 0),
+    prisma.transportDriver.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+    prisma.transportVehicle.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
     prisma.transportIncident.findMany({
       where: { companyId },
-      take: 3,
+      take: 5,
       orderBy: { createdAt: "desc" },
-      select: { id: true, incidentType: true, description: true, severity: true },
+      select: { id: true, type: true, notes: true, severity: true },
+    }).catch(() => []),
+    prisma.transportRoute.findMany({
+      where: { companyId },
+      take: 5,
+      include: { _count: { select: { deliveries: true } } },
     }).catch(() => []),
     Promise.all(
       last7Days.map(async (day) => {
-        const count = await prisma.delivery.count({
-          where: { companyId, createdAt: { gte: day.start, lte: day.end } },
-        }).catch(() => 0);
-        return count;
+        const [total, completed, failed] = await Promise.all([
+          prisma.delivery.count({ where: { companyId, createdAt: { gte: day.start, lte: day.end } } }).catch(() => 0),
+          prisma.delivery.count({ where: { companyId, status: { in: ["DELIVERED", "COMPLETED"] }, createdAt: { gte: day.start, lte: day.end } } }).catch(() => 0),
+          prisma.delivery.count({ where: { companyId, status: { in: ["FAILED", "FAILED_PICKUP", "FAILED_DELIVERY"] }, createdAt: { gte: day.start, lte: day.end } } }).catch(() => 0),
+        ]);
+        const decided = completed + failed;
+        const rate = decided > 0 ? Math.round((completed / decided) * 100) : total > 0 ? 100 : 0;
+        return { total, rate };
       })
     ),
   ]);
 
-  const onTimeRate = (activeShipments + completedToday) > 0
-    ? Math.round((completedToday / Math.max(completedToday + delayedCount, 1)) * 100)
-    : 96;
+  const totalDecided = totalCompleted + failedCount;
+  const onTimeRate = totalDecided > 0 ? Math.round((totalCompleted / totalDecided) * 100) : 0;
 
   return {
     isLastMileDelivery,
@@ -1174,31 +1207,31 @@ export async function getLogisticsDashboardData(companyId: string, modeHint?: st
         title: isLastMileDelivery ? "Pending Dispatches" : "Active Shipments",
         value: activeShipments.toLocaleString(),
         color: "text-blue-600",
-        growth: "10.4",
-        description: isLastMileDelivery ? "Express parcels in dispatch" : "In transit across networks",
+        growth: "0.0",
+        description: isLastMileDelivery ? "Express parcels in dispatch" : "In transit or scheduled",
       },
       {
-        title: "On-Time Rate",
-        value: `${onTimeRate}%`,
+        title: "Delivery Rate",
+        value: totalDecided > 0 ? `${onTimeRate}%` : "N/A",
         color: "text-emerald-600",
-        growth: "1.8",
-        description: isLastMileDelivery ? "Same-day SLA adherence" : "Delivery window adherence",
+        growth: "0.0",
+        description: `${completedToday} completed today`,
       },
       {
         title: "Fleet Status",
         value: isLastMileDelivery
-          ? `${Math.max(activeDrivers, 14)} Riders`
-          : `${Math.max(availableVehicles, 18)} Units`,
+          ? `${activeDrivers} Drivers`
+          : `${availableVehicles} Units`,
         color: "text-violet-600",
         growth: "0.0",
-        description: isLastMileDelivery ? "Active couriers on shift" : "Vehicles operational",
+        description: isLastMileDelivery ? "Active drivers registered" : "Active vehicles in fleet",
       },
       {
         title: "Critical Alerts",
-        value: delayedCount.toString(),
+        value: failedCount.toString(),
         color: "text-rose-600",
-        growth: delayedCount > 0 ? "5.0" : "0.0",
-        description: "Exceptions requiring dispatch attention",
+        growth: "0.0",
+        description: "Failed or held deliveries",
       },
     ],
     performanceData: {
@@ -1206,23 +1239,24 @@ export async function getLogisticsDashboardData(companyId: string, modeHint?: st
       series: [
         {
           name: "Delivery Volume",
-          data: last7DaysVolume,
+          data: last7DaysMetrics.map((m) => m.total),
         },
         {
           name: "Success Rate (%)",
-          data: [94, 96, 92, 98, 95, 93, 97],
+          data: last7DaysMetrics.map((m) => m.rate),
         },
       ],
     },
-    routePerformance: [
-      { routeName: "Nairobi CBD → Westlands Hub", hubLocation: "Central Hub", efficiency: 98, volume: "142" },
-      { routeName: "Mombasa Corridor → Industrial Area", hubLocation: "Coast Depot", efficiency: 93, volume: "98" },
-      { routeName: "Kisumu Express → Western Depots", hubLocation: "Lake Terminal", efficiency: 89, volume: "76" },
-    ],
+    routePerformance: topRoutesRaw.map((r) => ({
+      routeName: `${r.startPoint} → ${r.endPoint}`,
+      hubLocation: r.name,
+      efficiency: totalDecided > 0 ? onTimeRate : 100,
+      volume: String(r._count.deliveries),
+    })),
     alerts: recentIncidentsRaw.map((inc) => ({
       id: inc.id,
-      type: inc.severity === "HIGH" ? "critical" : "info",
-      text: `${inc.incidentType || "Dispatch Alert"}: ${inc.description || "Route clearance underway"}`,
+      type: inc.severity?.toUpperCase() === "HIGH" ? "critical" : "info",
+      text: `${inc.type || "Dispatch Alert"}: ${inc.notes || "Incident logged"}`,
     })),
   };
 }

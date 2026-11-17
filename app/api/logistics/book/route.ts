@@ -25,13 +25,15 @@ export async function POST(req: NextRequest) {
       pickup = {},
       dropoff = {},
       packageInfo = {},
+      movingDetails = null,
       serviceType = "STANDARD",
       paymentMethod = "CASH_ON_DELIVERY",
+      idempotencyKey,
     } = body;
 
     // 1. Resolve Company
     let targetCompanyId = inputCompanyId;
-    let companyCurrency = "USD";
+    let companyCurrency = "KES";
     let companySlugResolved = companySlug;
 
     if (!targetCompanyId && companySlug) {
@@ -43,7 +45,7 @@ export async function POST(req: NextRequest) {
       });
       if (company) {
         targetCompanyId = company.id;
-        companyCurrency = company.currency || "USD";
+        companyCurrency = company.currency || "KES";
         companySlugResolved = company.slug;
       }
     }
@@ -67,22 +69,26 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Server-side quote calculation (Guarantees pricing integrity)
-    const distanceKm = estimateDistanceKm(pickupAddress, dropoffAddress);
     const weightKg = Number(packageInfo.weightKg) || 1;
     const isFragile = Boolean(packageInfo.isFragile);
     const requiresColdChain = Boolean(packageInfo.requiresColdChain);
     const declaredValue = packageInfo.declaredValue ? Number(packageInfo.declaredValue) : 0;
+    const isMoving = serviceType === "RESIDENTIAL_MOVING" || serviceType === "OFFICE_RELOCATION";
 
     const quote = calculateDeliveryQuote({
       pickupAddress,
-      dropoffAddress,
-      distanceKm,
+      deliveryAddress: dropoffAddress,
+      pickupCoords: pickup.coords,
+      dropoffCoords: dropoff.coords,
       weightKg,
+      packageType: packageInfo.packageType,
       serviceType,
       isFragile,
       requiresColdChain,
-      declaredValue,
-      urgency: serviceType === "EXPRESS" || serviceType === "SAME_DAY" ? "EXPRESS" : "STANDARD",
+      packageValue: declaredValue,
+      isInsured: Boolean(packageInfo.isInsured) || declaredValue > 0,
+      currency: companyCurrency,
+      movingDetails: isMoving ? movingDetails : undefined,
     });
 
     // 4. Resolve or create Consumer
@@ -90,6 +96,33 @@ export async function POST(req: NextRequest) {
     const customerPhone = customer.phone || pickup.contactPhone || null;
     const customerName = customer.name || session?.user?.name || "Guest Customer";
     const loggedInUserId = session?.user?.id || null;
+
+    // Duplicate booking guard (within 30 seconds for same tenant, addresses & contact)
+    if (idempotencyKey || customerPhone || customerEmail) {
+      const thirtySecondsAgo = new Date(Date.now() - 30_000);
+      const duplicate = await prisma.delivery.findFirst({
+        where: {
+          companyId: targetCompanyId,
+          pickupAddress,
+          deliveryAddress: dropoffAddress,
+          createdAt: { gte: thirtySecondsAgo },
+          ...(customerPhone ? { customerContact: customerPhone } : {}),
+        },
+        select: { id: true, trackingNumber: true, totalAmount: true },
+      });
+      if (duplicate) {
+        return NextResponse.json({
+          success: true,
+          duplicate: true,
+          message: "Booking already received",
+          trackingNumber: duplicate.trackingNumber,
+          deliveryId: duplicate.id,
+          quote,
+          currency: companyCurrency,
+          companySlug: companySlugResolved,
+        });
+      }
+    }
 
     let consumerId: string | null = null;
     if (customerEmail || customerPhone || loggedInUserId) {
@@ -124,8 +157,11 @@ export async function POST(req: NextRequest) {
     const trackingNumber = createTrackingNumber();
     const orderNumber = createOrderNumber();
     const isCOD = paymentMethod === "CASH_ON_DELIVERY";
+    const movingSummary = isMoving && movingDetails
+      ? `Moving (${movingDetails.propertyType || "RESIDENTIAL"}, ${movingDetails.roomsCount || 2} rooms, crew: ${movingDetails.crewSize || 2}, items: ${Array.isArray(movingDetails.inventory) ? movingDetails.inventory.length : 0})`
+      : null;
 
-    // 5. Database transaction: Create CustomerOrder + Delivery + Initial Tracking Event
+    // 5. Database transaction: Create CustomerOrder + Delivery + Invoice + Initial Tracking Event
     const result = await prisma.$transaction(async (tx) => {
       // Create CustomerOrder
       const order = await tx.customerOrder.create({
@@ -144,7 +180,7 @@ export async function POST(req: NextRequest) {
           delivery: true,
           trackingNumber,
           deliveryStatus: isCOD ? "CONFIRMED" : "PENDING_PAYMENT",
-          notes: `Delivery booking: ${serviceType} service from ${pickupAddress} to ${dropoffAddress}. Notes: ${dropoff.notes || "None"}`,
+          notes: `${movingSummary ? movingSummary : `Delivery booking: ${serviceType}`} from ${pickupAddress} to ${dropoffAddress}. Notes: ${dropoff.notes || "None"}`,
         },
       });
 
@@ -160,10 +196,15 @@ export async function POST(req: NextRequest) {
           customerEmail,
           pickupAddress,
           deliveryAddress: dropoffAddress,
+          latlngPickup: pickup.coords ? `${pickup.coords.lat},${pickup.coords.lng}` : null,
+          latlngDelivery: dropoff.coords ? `${dropoff.coords.lat},${dropoff.coords.lng}` : null,
           deliveryInstructions: dropoff.notes || pickup.notes || null,
-          packageDescription: packageInfo.description || "Package Delivery",
+          packageDescription: movingSummary || packageInfo.description || "Package Delivery",
           packageValue: declaredValue,
-          packageType: packageInfo.packageType || "parcel",
+          packageInsurance: quote.insuranceFee,
+          packageType: isMoving ? "moving" : packageInfo.packageType || "parcel",
+          packageDimensions: packageInfo.dimensionsCm || null,
+          packageQuantity: Number(packageInfo.quantity) || 1,
           packageWeightKg: weightKg,
           weightKg,
           deliveryFee: quote.total,
@@ -171,10 +212,29 @@ export async function POST(req: NextRequest) {
           totalDistanceKm: quote.estimatedDistanceKm,
           estimatedTravelTime: quote.estimatedTimeMins,
           scheduledFor: dropoff.scheduledAt ? new Date(dropoff.scheduledAt) : new Date(),
-          notes: packageInfo.notes || null,
+          notes: isMoving && movingDetails
+            ? JSON.stringify({ serviceType, movingDetails, notes: packageInfo.notes || "" })
+            : packageInfo.notes || null,
           CustomerOrders: {
             connect: [{ id: order.id }],
           },
+        },
+      });
+
+      // Create linked Invoice for financial reconciliation
+      const invoice = await tx.invoice.create({
+        data: {
+          companyId: targetCompanyId,
+          orderId: order.id,
+          consumerId,
+          invoiceNumber: `INV-${trackingNumber}`,
+          customerName,
+          customerEmail,
+          amount: quote.total,
+          taxAmount: quote.tax,
+          status: "PENDING",
+          dueDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+          notes: `${isMoving ? "Moving" : "Last Mile"} - ${trackingNumber}`,
         },
       });
 
@@ -182,8 +242,8 @@ export async function POST(req: NextRequest) {
       await tx.deliveryTracking.create({
         data: {
           deliveryId: delivery.id,
-          lat: 0,
-          lng: 0,
+          lat: pickup.coords?.lat || 0,
+          lng: pickup.coords?.lng || 0,
           status: isCOD ? "CONFIRMED" : "REQUESTED",
           locationName: pickupAddress,
           note: isCOD
@@ -192,7 +252,7 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      return { order, delivery };
+      return { order, delivery, invoice };
     });
 
     return NextResponse.json({
@@ -202,10 +262,14 @@ export async function POST(req: NextRequest) {
       orderNumber: result.order.id,
       deliveryId: result.delivery.id,
       orderId: result.order.id,
+      invoiceNumber: result.invoice.invoiceNumber,
       quote,
       currency: companyCurrency,
       companySlug: companySlugResolved,
       paymentStatus: isCOD ? "PAY_ON_DELIVERY" : "PENDING_PAYMENT",
+      checkoutUrl: isCOD
+        ? `/site/${companySlugResolved}/logistics/trackorder?tracking=${trackingNumber}`
+        : `/site/${companySlugResolved}/logistics/checkout?tracking=${trackingNumber}`,
     });
   } catch (error: any) {
     console.error("Error booking delivery:", error);

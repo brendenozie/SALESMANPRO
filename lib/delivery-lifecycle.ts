@@ -52,12 +52,16 @@ export interface StatusTransitionPayload {
   failureReason?: string;
   signatureUrl?: string;
   imageUrl?: string;
+  otpCode?: string;
   recipientName?: string;
   recipientPhone?: string;
+  forceOverride?: boolean;
+  skipProofCheck?: boolean;
   proof?: {
     type?: string;
     signatureUrl?: string;
     imageUrl?: string;
+    otpCode?: string;
     recipientName?: string;
     recipientPhone?: string;
     notes?: string;
@@ -99,6 +103,7 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
 
   const signatureUrl = payload.signatureUrl || payload.proof?.signatureUrl;
   const imageUrl = payload.imageUrl || payload.proof?.imageUrl;
+  const otpCode = payload.otpCode || payload.proof?.otpCode;
   const recipientName = payload.recipientName || payload.proof?.recipientName;
   const recipientPhone = payload.recipientPhone || payload.proof?.recipientPhone;
 
@@ -107,6 +112,7 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     include: {
       CustomerOrders: true,
       stops: true,
+      proofs: { take: 1 },
     },
   });
 
@@ -114,9 +120,29 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     throw new Error(`Delivery not found: ${deliveryId}`);
   }
 
-  // Validate state machine (allow override if admin, but check)
-  if (!isValidTransition(currentDelivery.status, nextStatus)) {
-    console.warn(`[LIFECYCLE WARNING] Transition from ${currentDelivery.status} to ${nextStatus} is non-standard.`);
+  // Enforce state machine transitions (allow explicit admin override only when flagged)
+  if (!payload.forceOverride && !isValidTransition(currentDelivery.status, nextStatus)) {
+    throw new Error(
+      `Invalid delivery status transition from ${currentDelivery.status} to ${nextStatus}`
+    );
+  }
+
+  // Enforce Proof of Delivery on completion/delivery (unless returning or already has proof)
+  const isCompletionTransition = nextStatus === "DELIVERED" || nextStatus === "COMPLETED";
+  const isFromReturn = currentDelivery.status === "RETURNED" || currentDelivery.status === "DELIVERED";
+  if (
+    isCompletionTransition &&
+    !isFromReturn &&
+    !payload.skipProofCheck &&
+    !payload.forceOverride
+  ) {
+    const hasIncomingProof = Boolean(signatureUrl || imageUrl || otpCode || recipientName);
+    const hasExistingProof = currentDelivery.proofs.length > 0;
+    if (!hasIncomingProof && !hasExistingProof) {
+      throw new Error(
+        `Proof of delivery (signature, photo, OTP, or recipient name) is required to mark delivery as ${nextStatus}`
+      );
+    }
   }
 
   // Execute in Prisma Transaction for absolute data integrity
@@ -127,12 +153,15 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     };
 
     if (note) updateData.notes = note;
-    if (nextStatus === 'COMPLETED' || nextStatus === 'DELIVERED') {
-      // mark any stops delivered
+    if (nextStatus === "COMPLETED" || nextStatus === "DELIVERED") {
+      // Only mark PENDING or ARRIVED stops as DELIVERED; preserve FAILED/SKIPPED stops
       await tx.deliveryStop.updateMany({
-        where: { deliveryId },
+        where: {
+          deliveryId,
+          status: { in: ["PENDING", "ARRIVED"] },
+        },
         data: {
-          status: 'DELIVERED',
+          status: "DELIVERED",
           deliveredAt: new Date(),
         },
       });
@@ -203,13 +232,14 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     });
 
     // 4. Record Proof of Delivery if provided
-    if (signatureUrl || imageUrl || recipientName) {
+    if (signatureUrl || imageUrl || otpCode || recipientName) {
       await tx.deliveryProof.create({
         data: {
           deliveryId,
           type: signatureUrl ? 'SIGNATURE' : imageUrl ? 'PHOTO' : 'OTP',
           signatureUrl: signatureUrl || null,
           imageUrl: imageUrl || null,
+          otpCode: otpCode || null,
           recipientName: recipientName || currentDelivery.customerName || 'Authorized Recipient',
           recipientPhone: recipientPhone || currentDelivery.customerContact || null,
           notes: note || null,

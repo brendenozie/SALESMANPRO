@@ -12,27 +12,43 @@ export async function GET(
     }
 
     const cleanTracking = trackingNumber.trim();
+    const { searchParams } = new URL(req.url);
+    const companySlug = searchParams.get("companySlug") || searchParams.get("slug");
+    const companyIdParam = searchParams.get("companyId");
 
-    // Query by trackingNumber OR orderNumber (via CustomerOrders)
+    let scopedCompanyId: string | undefined = companyIdParam || undefined;
+    if (!scopedCompanyId && companySlug) {
+      const company = await prisma.company.findFirst({
+        where: { OR: [{ slug: companySlug }, { domain: companySlug }] },
+        select: { id: true },
+      });
+      if (company) scopedCompanyId = company.id;
+    }
+
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(cleanTracking);
+
+    // Query by trackingNumber OR ObjectId (scoped by companyId if provided)
     const delivery = await prisma.delivery.findFirst({
       where: {
+        ...(scopedCompanyId ? { companyId: scopedCompanyId } : {}),
         OR: [
           { trackingNumber: { equals: cleanTracking, mode: "insensitive" } },
-          { id: cleanTracking },
-          {
-            CustomerOrders: {
-              some: {
-                orderNumber: { equals: cleanTracking, mode: "insensitive" },
+          ...(isObjectId ? [{ id: cleanTracking }] : []),
+          ...(isObjectId
+            ? [
+              {
+                CustomerOrders: {
+                  some: { id: cleanTracking },
+                },
               },
-            },
-          },
+            ]
+            : []),
         ],
       },
       include: {
         CustomerOrders: {
           select: {
             id: true,
-            orderNumber: true,
             status: true,
             totalPrice: true,
             paymentOption: true,
@@ -50,7 +66,7 @@ export async function GET(
         vehicle: {
           select: {
             id: true,
-            plateNumber: true,
+            registration: true,
             model: true,
             type: true,
             status: true,
@@ -59,8 +75,7 @@ export async function GET(
         driverProfile: {
           select: {
             id: true,
-            rating: true,
-            totalTrips: true,
+            experienceYears: true,
           },
         },
         tracking: {
@@ -95,27 +110,27 @@ export async function GET(
     // Sanitized driver info
     const driverInfo = delivery.rider
       ? {
-          name: delivery.rider.name,
-          phone: delivery.status === "OUT_FOR_DELIVERY" || delivery.status === "IN_TRANSIT"
-            ? delivery.rider.phone
-            : null,
-          image: delivery.rider.image,
-          rating: delivery.driverProfile?.rating || 5.0,
-          vehicle: delivery.vehicle
-            ? `${delivery.vehicle.model} (${delivery.vehicle.plateNumber})`
-            : null,
-        }
+        name: delivery.rider.name,
+        phone: delivery.status === "OUT_FOR_DELIVERY" || delivery.status === "IN_TRANSIT"
+          ? delivery.rider.phone
+          : null,
+        image: delivery.rider.image,
+        experienceYears: delivery.driverProfile?.experienceYears ?? 0,
+        vehicle: delivery.vehicle
+          ? `${delivery.vehicle.model} (${delivery.vehicle.registration})`
+          : null,
+      }
       : null;
 
     const proofOfDelivery = delivery.proofs?.[0]
       ? {
-          type: delivery.proofs[0].type,
-          recipientName: delivery.proofs[0].recipientName,
-          signatureUrl: delivery.proofs[0].signatureUrl,
-          imageUrl: delivery.proofs[0].imageUrl,
-          timestamp: delivery.proofs[0].createdAt,
-          notes: delivery.proofs[0].notes,
-        }
+        type: delivery.proofs[0].type,
+        recipientName: delivery.proofs[0].recipientName,
+        signatureUrl: delivery.proofs[0].signatureUrl,
+        imageUrl: delivery.proofs[0].imageUrl,
+        timestamp: delivery.proofs[0].createdAt,
+        notes: delivery.proofs[0].notes,
+      }
       : null;
 
     return NextResponse.json({
@@ -131,8 +146,6 @@ export async function GET(
         estimatedTravelTime: delivery.estimatedTravelTime,
         scheduledFor: delivery.scheduledFor,
         createdAt: delivery.createdAt,
-        updatedAt: delivery.updatedAt,
-        deliveredAt: delivery.deliveredAt,
         driver: driverInfo,
         timeline,
         proofOfDelivery,

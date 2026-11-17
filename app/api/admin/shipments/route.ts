@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
@@ -43,10 +44,12 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
-    if (!companyId) {
-      return json({ success: false, message: "companyId required" }, 400);
+    const requestedCompanyId = searchParams.get("companyId");
+    const scope = await resolveAuthorizedCompany(session.user, requestedCompanyId);
+    if (!scope.authorized || !scope.companyId) {
+      return json({ success: false, message: scope.error || "Forbidden" }, scope.status);
     }
+    const companyId = scope.companyId;
 
     const deliveries = await prisma.delivery.findMany({
       where: { companyId },
@@ -95,7 +98,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const {
-      companyId,
+      companyId: requestedCompanyId,
       customerName,
       customerEmail,
       customerContact,
@@ -108,7 +111,13 @@ export async function POST(req: NextRequest) {
       notes,
     } = body;
 
-    if (!companyId || !pickupAddress || !deliveryAddress) {
+    const scope = await resolveAuthorizedCompany(session.user, requestedCompanyId);
+    if (!scope.authorized || !scope.companyId) {
+      return json({ success: false, message: scope.error || "Forbidden" }, scope.status);
+    }
+    const companyId = scope.companyId;
+
+    if (!pickupAddress || !deliveryAddress) {
       return json({ success: false, message: "Missing required fields" }, 400);
     }
 

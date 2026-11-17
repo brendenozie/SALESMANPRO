@@ -13,10 +13,32 @@ import LiveTrackingMap from './LiveTrackingMap'; // Reusing the component we bui
 import { TrackedAsset } from './page';
 
 export default function TrackingClient({ params }: { params: { companyId: string, assets: TrackedAsset[] } }) {
-  const [selectedAsset, setSelectedAsset] = useState<TrackedAsset | null>(params.assets[0]);
+  const [assets, setAssets] = useState<TrackedAsset[]>(params.assets || []);
+  const [selectedAsset, setSelectedAsset] = useState<TrackedAsset | null>(params.assets?.[0] || null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
 
-  const filteredAssets = params.assets.filter(a => 
+  const onlineUnits = assets.filter((a) => a.status !== 'Offline').length;
+  const inMotionUnits = assets.filter((a) => a.status === 'Moving').length;
+  const noTelemetryUnits = assets.filter((a) => !a.hasTelemetry).length;
+
+  const refreshAssets = async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch(`/api/admin/tracking?companyId=${encodeURIComponent(params.companyId)}`);
+      if (res.ok) {
+        const json = await res.json();
+        if (Array.isArray(json.data)) {
+          setAssets(json.data);
+          if (!selectedAsset && json.data.length > 0) setSelectedAsset(json.data[0]);
+        }
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const filteredAssets = assets.filter(a => 
     a.assetName.toLowerCase().includes(searchQuery.toLowerCase()) || 
     a.driver.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -26,14 +48,19 @@ export default function TrackingClient({ params }: { params: { companyId: string
       {/* 1. Global Metrics Bar */}
       <div className="bg-white border-b border-slate-200 px-8 py-3 flex items-center justify-between z-10">
         <div className="flex gap-8">
-          <Metric small label="Online Units" value="24" color="text-emerald-600" />
-          <Metric small label="In Motion" value="18" color="text-blue-600" />
-          <Metric small label="Alerts" value="2" color="text-rose-600" />
+          <Metric small label="Online Units" value={String(onlineUnits)} color="text-emerald-600" />
+          <Metric small label="In Motion" value={String(inMotionUnits)} color="text-blue-600" />
+          <Metric small label="Awaiting GPS" value={String(noTelemetryUnits)} color="text-amber-600" />
         </div>
         <div className="flex items-center gap-4">
-          <span className="text-[10px] font-black text-slate-400 uppercase">Auto-Refresh: 5s</span>
-          <button className="p-2 hover:bg-slate-100 rounded-full transition-colors">
-            <ArrowPathIcon className="h-5 w-5 text-slate-600" />
+          <span className="text-[10px] font-black text-slate-400 uppercase">Live Fleet Telemetry</span>
+          <button
+            onClick={refreshAssets}
+            disabled={refreshing}
+            className="p-2 hover:bg-slate-100 rounded-full transition-colors disabled:opacity-50"
+            title="Refresh telemetry"
+          >
+            <ArrowPathIcon className={`h-5 w-5 text-slate-600 ${refreshing ? 'animate-spin' : ''}`} />
           </button>
         </div>
       </div>

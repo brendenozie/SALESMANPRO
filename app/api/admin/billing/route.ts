@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
@@ -21,10 +22,12 @@ export async function GET(req: NextRequest) {
     }
 
     const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
-    if (!companyId) {
-      return json({ success: false, message: "companyId required" }, 400);
+    const requestedCompanyId = searchParams.get("companyId");
+    const scope = await resolveAuthorizedCompany(session.user, requestedCompanyId);
+    if (!scope.authorized || !scope.companyId) {
+      return json({ success: false, message: scope.error || "Forbidden" }, scope.status);
     }
+    const companyId = scope.companyId;
 
     // 1. Fetch canonical invoices for this company
     const invoices = await prisma.invoice.findMany({

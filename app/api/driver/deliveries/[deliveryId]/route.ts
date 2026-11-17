@@ -3,6 +3,7 @@ import { getAuthSession } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { transitionDeliveryStatus } from "@/lib/delivery-lifecycle";
 import { DeliveryStatus } from "@prisma/client";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 export async function POST(
   req: NextRequest,
@@ -41,11 +42,20 @@ export async function POST(
       session.user.role === "ADMIN" ||
       session.user.role === "STAFF";
 
-    if (!isAssigned && !isAdminOrStaff) {
-      return NextResponse.json(
-        { error: "Forbidden: You are not assigned to this delivery" },
-        { status: 403 }
-      );
+    if (!isAssigned) {
+      if (!isAdminOrStaff) {
+        return NextResponse.json(
+          { error: "Forbidden: You are not assigned to this delivery" },
+          { status: 403 }
+        );
+      }
+      const scope = await resolveAuthorizedCompany(session.user, delivery.companyId);
+      if (!scope.authorized) {
+        return NextResponse.json(
+          { error: scope.error || "Forbidden: Cross-tenant access denied" },
+          { status: scope.status }
+        );
+      }
     }
 
     // 1. CONFIRM DELIVERY ACTION

@@ -54,9 +54,33 @@ export default function LogisticsBookingPage() {
     notes: "",
   });
 
-  const [serviceType, setServiceType] = useState<"STANDARD" | "EXPRESS" | "SAME_DAY" | "BULK" | "COLD_CHAIN">(
-    (searchParams.get("service") as any) || "STANDARD"
-  );
+  const [serviceType, setServiceType] = useState<
+    "STANDARD" | "EXPRESS" | "SAME_DAY" | "BULK" | "COLD_CHAIN" | "RESIDENTIAL_MOVING" | "OFFICE_RELOCATION"
+  >((searchParams.get("service") as any) || "STANDARD");
+  const isMovingService = serviceType === "RESIDENTIAL_MOVING" || serviceType === "OFFICE_RELOCATION";
+
+  const [movingDetails, setMovingDetails] = useState({
+    propertyType: "APARTMENT" as "STUDIO" | "APARTMENT" | "HOUSE" | "OFFICE" | "WAREHOUSE",
+    roomsCount: 2,
+    originFloor: 0,
+    destinationFloor: 0,
+    originHasElevator: false,
+    destinationHasElevator: false,
+    crewSize: 3,
+    packingService: false,
+    assemblyService: false,
+    heavyItemsCount: 0,
+    storageDays: 0,
+    accessNotes: "",
+    inventory: [
+      { item: "Sofa / Couch", qty: 1, room: "Living Room" },
+      { item: "Bed & Mattress", qty: 1, room: "Bedroom" },
+    ] as { item: string; qty: number; room: string }[],
+  });
+  const [newItemName, setNewItemName] = useState("");
+  const [newItemQty, setNewItemQty] = useState(1);
+  const [newItemRoom, setNewItemRoom] = useState("Living Room");
+
   const [paymentMethod, setPaymentMethod] = useState("CASH_ON_DELIVERY");
 
   const [customer, setCustomer] = useState({
@@ -85,6 +109,12 @@ export default function LogisticsBookingPage() {
           isFragile: packageInfo.isFragile,
           requiresColdChain: packageInfo.requiresColdChain,
           declaredValue: packageInfo.declaredValue ? Number(packageInfo.declaredValue) : 0,
+          movingDetails: isMovingService
+            ? {
+                ...movingDetails,
+                inventoryItemsCount: movingDetails.inventory.reduce((sum, i) => sum + i.qty, 0),
+              }
+            : undefined,
         }),
       });
       const data = await res.json();
@@ -105,7 +135,7 @@ export default function LogisticsBookingPage() {
       }, 500);
       return () => clearTimeout(timer);
     }
-  }, [pickup.address, dropoff.address, packageInfo.weightKg, serviceType, packageInfo.isFragile, packageInfo.requiresColdChain]);
+  }, [pickup.address, dropoff.address, packageInfo.weightKg, serviceType, packageInfo.isFragile, packageInfo.requiresColdChain, movingDetails]);
 
   const handleNextFromStep1 = () => {
     if (!pickup.address.trim() || !dropoff.address.trim()) {
@@ -146,6 +176,7 @@ export default function LogisticsBookingPage() {
           pickup,
           dropoff,
           packageInfo,
+          movingDetails: isMovingService ? movingDetails : undefined,
           serviceType,
           paymentMethod,
         }),
@@ -336,36 +367,216 @@ export default function LogisticsBookingPage() {
                 <div className="space-y-4">
                   <div>
                     <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                      Service Speed Tier
+                      Service Type & Tier
                     </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                      {(["STANDARD", "EXPRESS", "SAME_DAY", "COLD_CHAIN"] as const).map((st) => (
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                      {(
+                        [
+                          { id: "STANDARD", desc: "Next-day / Eco" },
+                          { id: "EXPRESS", desc: "Priority Dispatch" },
+                          { id: "SAME_DAY", desc: "Within 4 Hours" },
+                          { id: "COLD_CHAIN", desc: "Temperature Control" },
+                          { id: "RESIDENTIAL_MOVING", desc: "Home & Apartment Move" },
+                          { id: "OFFICE_RELOCATION", desc: "Commercial / Office Move" },
+                        ] as const
+                      ).map((st) => (
                         <button
-                          key={st}
+                          key={st.id}
                           type="button"
-                          onClick={() => setServiceType(st)}
+                          onClick={() => setServiceType(st.id)}
                           className={`p-4 rounded-2xl border text-left transition-all ${
-                            serviceType === st
+                            serviceType === st.id
                               ? "bg-cyan-500/20 border-cyan-500 text-white shadow-lg"
                               : "bg-slate-950 border-white/10 text-slate-400 hover:text-white"
                           }`}
                         >
                           <span className="block text-xs font-black uppercase tracking-wider">
-                            {st.replace(/_/g, " ")}
+                            {st.id.replace(/_/g, " ")}
                           </span>
                           <span className="text-[10px] text-slate-400 mt-1 block">
-                            {st === "STANDARD"
-                              ? "Next-day / Eco"
-                              : st === "EXPRESS"
-                              ? "Priority Dispatch"
-                              : st === "SAME_DAY"
-                              ? "Within 4 Hours"
-                              : "Temperature Control"}
+                            {st.desc}
                           </span>
                         </button>
                       ))}
                     </div>
                   </div>
+
+                  {isMovingService ? (
+                    <div className="space-y-5 bg-slate-950/70 border border-cyan-500/20 rounded-2xl p-5">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div>
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5">
+                            Property Type
+                          </label>
+                          <select
+                            value={movingDetails.propertyType}
+                            onChange={(e) => setMovingDetails({ ...movingDetails, propertyType: e.target.value as any })}
+                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white"
+                          >
+                            <option value="STUDIO">Studio / Bedsitter</option>
+                            <option value="APARTMENT">Apartment</option>
+                            <option value="HOUSE">House / Villa</option>
+                            <option value="OFFICE">Office</option>
+                            <option value="WAREHOUSE">Warehouse</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5">
+                            Rooms / Zones
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={30}
+                            value={movingDetails.roomsCount}
+                            onChange={(e) => setMovingDetails({ ...movingDetails, roomsCount: Math.max(1, Number(e.target.value) || 1) })}
+                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5">
+                            Moving Crew Size
+                          </label>
+                          <input
+                            type="number"
+                            min={2}
+                            max={15}
+                            value={movingDetails.crewSize}
+                            onChange={(e) => setMovingDetails({ ...movingDetails, crewSize: Math.max(2, Number(e.target.value) || 2) })}
+                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                        <div>
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5">
+                            Origin Floor
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={movingDetails.originFloor}
+                            onChange={(e) => setMovingDetails({ ...movingDetails, originFloor: Math.max(0, Number(e.target.value) || 0) })}
+                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5">
+                            Dest. Floor
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={movingDetails.destinationFloor}
+                            onChange={(e) => setMovingDetails({ ...movingDetails, destinationFloor: Math.max(0, Number(e.target.value) || 0) })}
+                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                          />
+                        </div>
+                        <label className="flex items-center gap-2 text-xs text-slate-300 pt-5">
+                          <input
+                            type="checkbox"
+                            checked={movingDetails.originHasElevator}
+                            onChange={(e) => setMovingDetails({ ...movingDetails, originHasElevator: e.target.checked })}
+                          />
+                          Origin Lift
+                        </label>
+                        <label className="flex items-center gap-2 text-xs text-slate-300 pt-5">
+                          <input
+                            type="checkbox"
+                            checked={movingDetails.destinationHasElevator}
+                            onChange={(e) => setMovingDetails({ ...movingDetails, destinationHasElevator: e.target.checked })}
+                          />
+                          Dest. Lift
+                        </label>
+                      </div>
+
+                      <div className="flex flex-wrap gap-3">
+                        <label className="flex items-center gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-white/10 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={movingDetails.packingService}
+                            onChange={(e) => setMovingDetails({ ...movingDetails, packingService: e.target.checked })}
+                          />
+                          Full Packing & Boxes
+                        </label>
+                        <label className="flex items-center gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-white/10 text-xs">
+                          <input
+                            type="checkbox"
+                            checked={movingDetails.assemblyService}
+                            onChange={(e) => setMovingDetails({ ...movingDetails, assemblyService: e.target.checked })}
+                          />
+                          Furniture Disassembly & Assembly
+                        </label>
+                      </div>
+
+                      <div className="space-y-2">
+                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
+                          Moving Inventory ({movingDetails.inventory.length} items)
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                          <input
+                            type="text"
+                            value={newItemName}
+                            onChange={(e) => setNewItemName(e.target.value)}
+                            placeholder="Item (e.g. Fridge, Dining Table)"
+                            className="flex-1 min-w-[140px] bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                          />
+                          <input
+                            type="number"
+                            min={1}
+                            value={newItemQty}
+                            onChange={(e) => setNewItemQty(Math.max(1, Number(e.target.value) || 1))}
+                            className="w-16 bg-slate-900 border border-white/10 rounded-xl px-2 py-2 text-xs text-white"
+                          />
+                          <input
+                            type="text"
+                            value={newItemRoom}
+                            onChange={(e) => setNewItemRoom(e.target.value)}
+                            placeholder="Room"
+                            className="w-28 bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!newItemName.trim()) return;
+                              setMovingDetails({
+                                ...movingDetails,
+                                inventory: [...movingDetails.inventory, { item: newItemName.trim(), qty: newItemQty, room: newItemRoom.trim() || "General" }],
+                              });
+                              setNewItemName("");
+                              setNewItemQty(1);
+                            }}
+                            className="px-4 py-2 bg-cyan-500 text-black font-black text-xs rounded-xl"
+                          >
+                            + Add
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-2 pt-1">
+                          {movingDetails.inventory.map((inv, idx) => (
+                            <span
+                              key={`${inv.item}-${idx}`}
+                              className="inline-flex items-center gap-2 px-3 py-1 bg-slate-900 border border-white/10 rounded-full text-[11px] text-slate-300"
+                            >
+                              {inv.qty}x {inv.item} ({inv.room})
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setMovingDetails({
+                                    ...movingDetails,
+                                    inventory: movingDetails.inventory.filter((_, i) => i !== idx),
+                                  })
+                                }
+                                className="text-rose-400 hover:text-rose-300 font-bold"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ) : null}
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>

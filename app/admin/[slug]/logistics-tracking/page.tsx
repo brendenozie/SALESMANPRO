@@ -1,87 +1,115 @@
 import React from "react";
 import TrackingClient from "./TrackingClient";
-import { cookies } from "next/headers";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
 export type TrackedAsset = {
   id: string;
-  assetName: string; // e.g., Truck 402
+  assetName: string;
   driver: string;
-  lat: number;
-  lng: number;
-  status: 'Moving' | 'Idle' | 'Offline';
+  lat: number | null;
+  lng: number | null;
+  hasTelemetry: boolean;
+  status: "Moving" | "Idle" | "Offline";
   heading: number;
   speed: number;
   destination: string;
 };
 
 interface PageProps {
-  params: Promise<{ slug: string }>
+  params: Promise<{ slug: string }>;
 }
 
-const mockAssets: TrackedAsset[] = [
-  {
-    id: '1',
-    assetName: 'Truck 402',
-    driver: 'John Doe',
-    lat: 37.7749,
-    lng: -122.4194,
-    status: 'Moving',
-    heading: 45,
-    speed: 60,
-    destination: 'Eastgate Industrial',
-  },
-  {
-    id: '2',
-    assetName: 'Van 301',
-    driver: 'Jane Smith',
-    lat: 37.7849,
-    lng: -122.4094,
-    status: 'Idle',
-    heading: 90,
-    speed: 0,
-    destination: 'Nairobi CBD',
-  },
-];
-
 export default async function TrackingPage({ params }: PageProps) {
-
   const { slug } = await params;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  let assets: TrackedAsset[] = [];
-  const cookieHeader = (await cookies()).toString();
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
-  
-  try {
-    const res = await fetch(`${apiBaseUrl}/admin/tracking?companyId=${companyId}`, {
-      cache: 'no-store', // Real-time data should never be cached
-      headers: { "Content-Type": "application/json", Cookie: cookieHeader },
-    });
-    if (res.ok) {
-      const rawData = await res.json();
-      assets = rawData.data || mockAssets; // Fallback to mock data if API fails or returns empty
-    }
-  } catch (err) {
-    // console.error("[TrackingPage] Error:", err);
-    assets = mockAssets; // Use mock data on error to ensure UI still renders
+  if (!company) {
+    return <div>Company not found</div>;
   }
 
-  return <TrackingClient params={{ companyId, assets: mockAssets }} />;
+  const companyId = company.id;
+  const assets: TrackedAsset[] = [];
+
+  try {
+    const [activeDeliveries, fleetVehicles] = await Promise.all([
+      prisma.delivery.findMany({
+        where: {
+          companyId,
+          status: {
+            in: [
+              "DRIVER_EN_ROUTE_TO_PICKUP",
+              "ARRIVED_AT_PICKUP",
+              "PICKED_UP",
+              "IN_TRANSIT",
+              "INPROGRESS",
+              "ARRIVED_AT_DESTINATION",
+              "OUT_FOR_DELIVERY",
+            ],
+          },
+        },
+        include: {
+          vehicle: true,
+          rider: { select: { name: true } },
+          tracking: { orderBy: { recordedAt: "desc" }, take: 1 },
+        },
+      }),
+      prisma.transportVehicle.findMany({
+        where: { companyId },
+        include: {
+          transportShifts: {
+            where: { status: "IN_PROGRESS" },
+            include: { driver: { include: { user: { select: { name: true } } } } },
+            take: 1,
+          },
+        },
+      }),
+    ]);
+
+    for (const del of activeDeliveries) {
+      const latest = del.tracking?.[0];
+      const isMoving = del.status === "IN_TRANSIT" || del.status === "OUT_FOR_DELIVERY";
+      const hasTelemetry = Boolean(latest && (latest.lat !== 0 || latest.lng !== 0));
+      assets.push({
+        id: del.id,
+        assetName: del.vehicle
+          ? `${del.vehicle.registration} (${del.vehicle.model})`
+          : `Courier - ${del.trackingNumber}`,
+        driver: del.riderName || del.rider?.name || "Assigned Courier",
+        lat: hasTelemetry ? latest!.lat : null,
+        lng: hasTelemetry ? latest!.lng : null,
+        hasTelemetry,
+        status: isMoving ? "Moving" : "Idle",
+        heading: latest?.heading ?? 0,
+        speed: isMoving ? latest?.speedKph ?? 0 : 0,
+        destination: del.deliveryAddress || "Destination Hub",
+      });
+    }
+
+    if (assets.length === 0) {
+      for (const veh of fleetVehicles) {
+        const shift = veh.transportShifts?.[0];
+        const isOnline = veh.status === "ACTIVE";
+        assets.push({
+          id: veh.id,
+          assetName: `${veh.registration} (${veh.make} ${veh.model})`,
+          driver: shift?.driver?.user?.name || "Ready for Assignment",
+          lat: null,
+          lng: null,
+          hasTelemetry: false,
+          status: isOnline ? (shift ? "Moving" : "Idle") : "Offline",
+          heading: 0,
+          speed: 0,
+          destination: shift ? "On Scheduled Route" : "Fleet Depot",
+        });
+      }
+    }
+  } catch (err) {
+    console.error("[TrackingPage] Failed to load tracking assets:", err);
+  }
+
+  return <TrackingClient params={{ companyId, assets }} />;
 }

@@ -11,14 +11,47 @@ import {
   ArrowDownTrayIcon,
   ShieldCheckIcon
 } from '@heroicons/react/24/outline';
-import { Toaster } from 'react-hot-toast';
-import { Invoice } from './page';
+import toast, { Toaster } from 'react-hot-toast';
+import { Invoice, BillingSummary } from './page';
 
-export default function BillingClient({ params }: { params: { companyId: string, billingData: Invoice[] } }) {
+export default function BillingClient({ params }: { params: { companyId: string, billingData: Invoice[], summary?: BillingSummary } }) {
   const [invoices] = useState<Invoice[]>(params.billingData);
+  const [search, setSearch] = useState('');
 
-  const totalRevenue = invoices.reduce((acc, curr) => acc + curr.amount, 0);
-  const pendingAmount = invoices.filter(i => i.status === 'Pending').reduce((acc, curr) => acc + curr.amount, 0);
+  const filteredInvoices = invoices.filter((inv) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return inv.invoiceNumber.toLowerCase().includes(q) || inv.clientName.toLowerCase().includes(q);
+  });
+
+  const totalRevenue = params.summary?.totalRevenue ?? invoices.reduce((acc, curr) => acc + curr.amount, 0);
+  const pendingAmount = params.summary?.pendingReceivables ?? invoices.filter(i => i.status === 'Pending' || i.status === 'Overdue').reduce((acc, curr) => acc + curr.amount, 0);
+  const fuelAndMaintCost = (params.summary?.totalFuelCost ?? 0) + (params.summary?.totalMaintenanceCost ?? 0);
+
+  const handleExportCsv = () => {
+    if (filteredInvoices.length === 0) {
+      toast.error('No invoices to export');
+      return;
+    }
+    const headers = ['Invoice #', 'Client', 'Service Type', 'Due Date', 'Status', 'Tax', 'Amount'];
+    const rows = filteredInvoices.map((i) => [
+      `"${i.invoiceNumber}"`,
+      `"${i.clientName}"`,
+      `"${i.serviceType}"`,
+      `"${new Date(i.dueDate).toISOString().split('T')[0]}"`,
+      `"${i.status}"`,
+      i.tax,
+      i.amount,
+    ]);
+    const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const a = document.createElement('a');
+    a.href = encodeURI(csv);
+    a.download = `logistics-billing-${Date.now()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast.success('Billing ledger exported');
+  };
 
   return (
     <div className="p-8 bg-slate-50 min-h-screen">
@@ -42,21 +75,21 @@ export default function BillingClient({ params }: { params: { companyId: string,
         <FinanceCard 
           label="Gross Revenue" 
           value={`$${totalRevenue.toLocaleString()}`} 
-          trend="+12.4%" 
+          trend="Verified Ledger" 
           positive={true}
           icon={BanknotesIcon} 
         />
         <FinanceCard 
           label="Pending Receivables" 
           value={`$${pendingAmount.toLocaleString()}`} 
-          trend="-2.1%" 
-          positive={false}
+          trend={`${invoices.filter(i => i.status === 'Pending' || i.status === 'Overdue').length} open`} 
+          positive={pendingAmount === 0}
           icon={DocumentTextIcon} 
         />
         <FinanceCard 
-          label="Fuel Surcharge Total" 
-          value="$8,420" 
-          trend="+5.3%" 
+          label="Fleet Fuel & Maint." 
+          value={`$${fuelAndMaintCost.toLocaleString()}`} 
+          trend="Direct Ops Cost" 
           positive={false}
           icon={ArrowUpIcon} 
         />
@@ -69,9 +102,19 @@ export default function BillingClient({ params }: { params: { companyId: string,
           <div className="flex gap-4 w-full md:w-auto">
             <div className="relative flex-1 md:w-64">
               <MagnifyingGlassIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-              <input type="text" placeholder="Search Invoice #" className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border-none rounded-xl text-sm" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search Invoice # or Client"
+                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border-none rounded-xl text-sm"
+              />
             </div>
-            <button className="p-2.5 bg-slate-50 rounded-xl text-slate-400 hover:text-indigo-600">
+            <button
+              onClick={handleExportCsv}
+              className="p-2.5 bg-slate-50 rounded-xl text-slate-400 hover:text-indigo-600"
+              title="Export CSV"
+            >
               <ArrowDownTrayIcon className="h-5 w-5" />
             </button>
           </div>
@@ -89,7 +132,7 @@ export default function BillingClient({ params }: { params: { companyId: string,
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-              {invoices.map((inv) => (
+              {filteredInvoices.map((inv) => (
                 <tr key={inv.id} className="hover:bg-slate-50/80 transition-colors">
                   <td className="px-8 py-6">
                     <p className="font-mono text-xs font-black text-slate-900 mb-1.5">{inv.invoiceNumber}</p>
