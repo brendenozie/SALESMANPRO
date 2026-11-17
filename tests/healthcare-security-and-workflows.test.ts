@@ -105,12 +105,23 @@ async function runTests() {
       "Dashboard service must not fabricate revenue",
     );
 
-    // Public booking & settings routes exist
+    // Public booking, settings, queue & EMR routes exist
     assert.ok(fs.existsSync(path.join(root, "app/admin/[slug]/health-settings/page.tsx")));
+    assert.ok(fs.existsSync(path.join(root, "app/admin/[slug]/health-queue/page.tsx")));
+    assert.ok(fs.existsSync(path.join(root, "app/api/admin/health-queue/route.ts")));
+    assert.ok(fs.existsSync(path.join(root, "app/api/admin/health-emr/route.ts")));
+    assert.ok(fs.existsSync(path.join(root, "app/api/admin/prescriptions/[id]/dispense/route.ts")));
     assert.ok(fs.existsSync(path.join(root, "app/site/[slug]/healthcare/booking/page.tsx")));
     assert.ok(fs.existsSync(path.join(root, "app/site/[slug]/healthcare/services/page.tsx")));
     assert.ok(fs.existsSync(path.join(root, "app/site/[slug]/healthcare/doctors/page.tsx")));
     assert.ok(fs.existsSync(path.join(root, "app/api/site/[slug]/healthcare/booking/route.ts")));
+
+    // Schema includes extended AppointmentStatus & ClinicalEncounter
+    const schema = fs.readFileSync(path.join(root, "prisma/schema.prisma"), "utf8");
+    for (const status of ["CHECKED_IN", "WAITING", "IN_CONSULTATION", "NO_SHOW"]) {
+      assert.ok(schema.includes(status), `AppointmentStatus must include ${status}`);
+    }
+    assert.ok(schema.includes("model ClinicalEncounter"), "ClinicalEncounter model must exist");
   }
 
   console.log("ALL HEALTHCARE SECURITY & WORKFLOW TESTS PASSED!");

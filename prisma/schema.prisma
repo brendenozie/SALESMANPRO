@@ -2731,8 +2731,12 @@ enum AppointmentStatus {
   SCHEDULED
   PENDING
   CONFIRMED
+  CHECKED_IN
+  WAITING
+  IN_CONSULTATION
   CANCELED
   COMPLETED
+  NO_SHOW
 }
 
 model Appointment {
@@ -8048,9 +8052,10 @@ model Patient {
   address     Json? // Store address details as JSON
   contactInfo Json? // Store phone, emergency contact as JSON
 
-  appointments  Appointment[]
-  prescriptions Prescription[]
-  diagnoses     Diagnosis[]
+  appointments       Appointment[]
+  prescriptions      Prescription[]
+  diagnoses          Diagnosis[]
+  clinicalEncounters ClinicalEncounter[]
 
   createdAt DateTime? @default(now())
   updatedAt DateTime? @updatedAt
@@ -8078,6 +8083,48 @@ model Diagnosis {
   @@index([doctorId])
   @@index([patientId])
   @@index([companyId])
+}
+
+// Structured Triage, Vitals, and EMR Clinical Encounter with immutable amendment log
+model ClinicalEncounter {
+  id               String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String   @db.ObjectId
+  patientId        String   @db.ObjectId
+  patient          Patient  @relation(fields: [patientId], references: [id])
+  appointmentId    String?  @db.ObjectId
+  doctorId         String?  @db.ObjectId
+  recordedByUserId String   @db.ObjectId
+
+  // Triage & Vital Signs
+  triageLevel      String   @default("NORMAL") // LOW, NORMAL, URGENT, EMERGENCY
+  bloodPressure    String?
+  pulseRate        Int?
+  temperature      Float?
+  respiratoryRate  Int?
+  oxygenSaturation Int?
+  weightKg         Float?
+  heightCm         Float?
+
+  // EMR Clinical Documentation
+  allergies        String[]
+  chiefComplaint   String?
+  clinicalNotes    String?
+  assessment       String?
+  treatmentPlan    String?
+  followUpDate     DateTime?
+
+  // Immutability & Audit Trail
+  isLocked   Boolean @default(false)
+  amendments Json[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([patientId])
+  @@index([appointmentId])
+  @@index([doctorId])
+  @@index([createdAt(sort: Desc)])
 }
 
 // InvoiceStatus Enum for billing

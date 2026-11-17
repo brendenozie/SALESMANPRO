@@ -1982,6 +1982,12 @@ export const getCategoryMenus = (
         minTier: "Ghuba Basic",
       },
       {
+        label: "Reception & Queue",
+        href: `/admin/${adminSlug}/health-queue`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Appointments",
         href: `/admin/${adminSlug}/health-appointments`,
         icon: CalendarIcon,
