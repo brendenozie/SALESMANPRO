@@ -5,6 +5,7 @@ import {
 } from "../lib/logistics-pricing";
 import { isValidTransition } from "../lib/delivery-lifecycle";
 import { canAccessCompanyAdmin } from "../lib/auth/authorization";
+import { buildCapacityCheckedRoutePlan } from "../lib/dispatch/multiStopPlanner";
 
 let passed = 0;
 let failed = 0;
@@ -170,6 +171,51 @@ test("Blocks inactive accounts", () => {
       company: { id: "c1", userId: "u1" },
     })
   );
+});
+
+console.log("\n4. Multi-Stop Route Planner & B2B Contract Pricing...");
+test("Enforces vehicle capacity and sequences nearest stops first", () => {
+  const plan = buildCapacityCheckedRoutePlan({
+    vehicleCapacityKg: 100,
+    originCoords: { lat: -1.286389, lng: 36.817223 },
+    stops: [
+      { id: "far", deliveryAddress: "Far Stop", weightKg: 20, coords: { lat: -1.35, lng: 36.9 } },
+      { id: "near", deliveryAddress: "Near Stop", weightKg: 30, coords: { lat: -1.29, lng: 36.82 } },
+    ],
+  });
+  assert.strictEqual(plan.orderedStops[0].id, "near");
+  assert.strictEqual(plan.totalWeightKg, 50);
+  assert.strictEqual(plan.capacityUsedPercent, 50);
+});
+
+test("Rejects route plan exceeding vehicle capacity", () => {
+  assert.throws(() => {
+    buildCapacityCheckedRoutePlan({
+      vehicleCapacityKg: 40,
+      stops: [
+        { id: "a", deliveryAddress: "A", weightKg: 25 },
+        { id: "b", deliveryAddress: "B", weightKg: 25 },
+      ],
+    });
+  }, /exceeds vehicle capacity/);
+});
+
+test("Applies B2B contract discount cleanly", () => {
+  const std = calculateDeliveryQuote({
+    pickupAddress: "A",
+    deliveryAddress: "B",
+    distanceKm: 10,
+    weightKg: 5,
+  });
+  const b2b = calculateDeliveryQuote({
+    pickupAddress: "A",
+    deliveryAddress: "B",
+    distanceKm: 10,
+    weightKg: 5,
+    configOverride: { contractDiscountPercent: 20 },
+  });
+  assert(b2b.subtotal < std.subtotal);
+  assert.strictEqual(b2b.subtotal, Math.round(std.subtotal * 0.8));
 });
 
 console.log("\n=================================================");

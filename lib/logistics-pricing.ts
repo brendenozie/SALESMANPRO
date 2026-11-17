@@ -40,6 +40,7 @@ export interface PricingConfigOverride {
   perKmRate?: number;
   perKgRate?: number;
   taxRate?: number;
+  contractDiscountPercent?: number;
 }
 
 export interface PricingParams {
@@ -226,9 +227,11 @@ export function calculateDeliveryQuote(params: PricingParams): PricingBreakdown 
   // 7. Insurance fee (1.5% of declared value if requested, minimum 50)
   const insuranceFee = isInsured && pkgValue > 0 ? Math.max(50, Math.round(pkgValue * 0.015)) : 0;
 
-  // 8. Subtotal & Tax (default 16% VAT)
+  // 8. Corporate / B2B contract discount, Subtotal & Tax (default 16% VAT)
+  const discountRate = Math.min(0.5, Math.max(0, (params.configOverride?.contractDiscountPercent ?? 0) / 100));
+  const preDiscountSubtotal = rawSubtotal + serviceFee + insuranceFee;
+  const subtotal = Math.round(preDiscountSubtotal * (1 - discountRate));
   const taxRate = params.configOverride?.taxRate ?? 0.16;
-  const subtotal = rawSubtotal + serviceFee + insuranceFee;
   const tax = Math.round(subtotal * taxRate);
   const total = subtotal + tax;
 
