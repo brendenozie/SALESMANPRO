@@ -56,16 +56,6 @@ export default function Header() {
     window.location.href = authUrl.toString();
   };
 
-  const handleUserAction = () => {
-    if (!user) return handleGoogleSignIn();
-
-    if (user.role?.toLowerCase() === "admin") {
-      router.push("/dashboards");
-    } else {
-      router.push(`/nonprofit/profile`);
-    }
-  };
-
   // Data fields pairing safely with dynamic context
   const {
     name,
@@ -77,14 +67,29 @@ export default function Header() {
     themeSettings,
   } = storeFormData || sampleData;
 
+  const prefix = pathname?.startsWith(`/site/${slug}`) ? `/site/${slug}` : "";
+
+  const handleUserAction = () => {
+    if (!user) return handleGoogleSignIn();
+
+    if (user.role?.toLowerCase() === "admin") {
+      router.push("/dashboards");
+    } else {
+      router.push(`${prefix}/nonprofit/profile`);
+    }
+  };
+
   const primary = themeSettings?.primaryColor || "#2563EB"; 
 
   // Navigation schema helper
   const navLinks = [
-    { name: "Home", href: "/" },
-    { name: "Programs", href: `/${slug}#programs` },
-    { name: "Donate", href: `/${slug}#donate` },
-    { name: "Contact", href: `/${slug}#contact` },
+    { name: "Home", href: prefix || "/" },
+    { name: "Impact", href: `${prefix}/nonprofit/impact` },
+    { name: "Groups", href: `${prefix}/nonprofit/groups` },
+    { name: "Volunteer", href: `${prefix}/nonprofit/volunteer` },
+    { name: "Membership", href: `${prefix}/nonprofit/membership` },
+    { name: "Donate", href: `${prefix}/nonprofit/donate` },
+    { name: "Portal", href: `${prefix}/nonprofit/profile` },
   ];
 
   return (

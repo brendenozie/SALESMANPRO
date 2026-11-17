@@ -98,22 +98,42 @@ export default function Footer() {
               </h4>
               <ul className="space-y-3 text-sm">
                 <li>
-                  <Link href="/" className="hover:text-white transition-colors">
+                  <Link href={`/site/${baseSlug}`} className="hover:text-white transition-colors">
                     Home
                   </Link>
                 </li>
                 <li>
-                  <Link href={`/${baseSlug}/nonprofit/programs`} className="hover:text-white transition-colors">
-                    Programs
+                  <Link href={`/site/${baseSlug}/nonprofit/impact`} className="hover:text-white transition-colors">
+                    Our Impact
                   </Link>
                 </li>
                 <li>
-                  <Link href={`/${baseSlug}/nonprofit/donate`} className="hover:text-white transition-colors">
+                  <Link href={`/site/${baseSlug}/nonprofit/donate`} className="hover:text-white transition-colors">
                     Donate
                   </Link>
                 </li>
                 <li>
-                  <Link href={`/${baseSlug}/nonprofit/contact`} className="hover:text-white transition-colors">
+                  <Link href={`/site/${baseSlug}/nonprofit/membership`} className="hover:text-white transition-colors">
+                    Become a Member
+                  </Link>
+                </li>
+                <li>
+                  <Link href={`/site/${baseSlug}/nonprofit/volunteer`} className="hover:text-white transition-colors">
+                    Volunteer
+                  </Link>
+                </li>
+                <li>
+                  <Link href={`/site/${baseSlug}/nonprofit/groups`} className="hover:text-white transition-colors">
+                    Community Groups
+                  </Link>
+                </li>
+                <li>
+                  <Link href={`/site/${baseSlug}/nonprofit/profile`} className="hover:text-white transition-colors">
+                    Member Portal
+                  </Link>
+                </li>
+                <li>
+                  <Link href={`/site/${baseSlug}/nonprofit/contact`} className="hover:text-white transition-colors">
                     Contact
                   </Link>
                 </li>
