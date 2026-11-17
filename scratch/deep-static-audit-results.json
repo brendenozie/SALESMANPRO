@@ -1,18 +1,18 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 890,
+    "withApiHandlerCount": 895,
     "withApiHandlerAuthDisabledCount": 20,
-    "withApiHandlerTenantDisabledCount": 50,
-    "unauthenticatedAdminOrSuperAdminCount": 76,
+    "withApiHandlerTenantDisabledCount": 55,
+    "unauthenticatedAdminOrSuperAdminCount": 72,
     "unauthenticatedFinancialOrOrdersCount": 22,
-    "bodyCompanyIdTrustRiskCount": 257,
-    "errorMessageLeakageCount": 433,
+    "bodyCompanyIdTrustRiskCount": 260,
+    "errorMessageLeakageCount": 432,
     "unboundedFindManyCount": 287,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 942,
-    "noRateLimitFiles": 481
+    "wildcardCorsFiles": 947,
+    "noRateLimitFiles": 476
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -756,48 +756,6 @@
         "routeFile": "app/api/admin/whatsapp/messages/send/route.ts",
         "endpoint": "/api/admin/whatsapp/messages/send",
         "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/super-admin/cloud-storage/route.ts",
-        "endpoint": "/api/super-admin/cloud-storage",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/super-admin/cloud-storage/analytics/route.ts",
-        "endpoint": "/api/super-admin/cloud-storage/analytics",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PATCH"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/super-admin/cloud-storage/audit/route.ts",
-        "endpoint": "/api/super-admin/cloud-storage/audit",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/super-admin/cloud-storage/operations/route.ts",
-        "endpoint": "/api/super-admin/cloud-storage/operations",
-        "category": "super-admin",
         "priorityTier": "P0",
         "methods": [
           "POST"
@@ -3541,6 +3499,37 @@
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
+        "routeFile": "app/api/super-admin/cloud-storage/route.ts",
+        "endpoint": "/api/super-admin/cloud-storage",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
+        "routeFile": "app/api/super-admin/cloud-storage/operations/route.ts",
+        "endpoint": "/api/super-admin/cloud-storage/operations",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
+        "routeFile": "app/api/super-admin/email/broadcast/route.ts",
+        "endpoint": "/api/super-admin/email/broadcast",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
         "routeFile": "app/api/super-admin/withdrawals/[id]/approve/route.ts",
         "endpoint": "/api/super-admin/withdrawals/[id]/approve",
         "category": "super-admin",
@@ -5915,16 +5904,6 @@
         "priorityTier": "P0",
         "methods": [
           "GET"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/super-admin/email/broadcast/route.ts",
-        "endpoint": "/api/super-admin/email/broadcast",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
         ],
         "detail": "Returns raw exception .message to client"
       },
@@ -12233,9 +12212,9 @@
       }
     ],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 942,
-    "noRateLimitFiles": 481,
-    "withApiHandlerCount": 890,
+    "wildcardCorsFiles": 947,
+    "noRateLimitFiles": 476,
+    "withApiHandlerCount": 895,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",
@@ -12768,6 +12747,58 @@
         "priorityTier": "P0",
         "methods": [
           "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/cloud-storage/route.ts",
+        "endpoint": "/api/super-admin/cloud-storage",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/cloud-storage/analytics/route.ts",
+        "endpoint": "/api/super-admin/cloud-storage/analytics",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET",
+          "PATCH"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/cloud-storage/audit/route.ts",
+        "endpoint": "/api/super-admin/cloud-storage/audit",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/cloud-storage/operations/route.ts",
+        "endpoint": "/api/super-admin/cloud-storage/operations",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/email/broadcast/route.ts",
+        "endpoint": "/api/super-admin/email/broadcast",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
         ],
         "detail": "withApiHandler with requireTenant: false"
       },
