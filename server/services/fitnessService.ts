@@ -368,10 +368,19 @@ export async function updateMembershipStatus(
     orderBy: { endDate: "desc" },
   });
 
+  const mappedClientStatus =
+    remainingActive || effectiveStatus === FitnessMembershipStatus.ACTIVE
+      ? "ACTIVE"
+      : effectiveStatus === FitnessMembershipStatus.FROZEN
+      ? "FROZEN"
+      : effectiveStatus === FitnessMembershipStatus.PENDING
+      ? "PENDING"
+      : "EXPIRED";
+
   await prisma.consumer.update({
     where: { id: existing.consumerId },
     data: {
-      membershipStatus: remainingActive ? "ACTIVE" : effectiveStatus,
+      membershipStatus: mappedClientStatus,
       membershipType: remainingActive ? remainingActive.plan.name : existing.plan.name,
     },
   });
@@ -564,7 +573,7 @@ export async function performGymCheckIn(companyId: string, data: {
       // POS / Digital Order Revenue
       prisma.customerOrder.aggregate({
         where: { companyId, status: "COMPLETED", createdAt: dateRange },
-        _sum: { totalAmount: true },
+        _sum: { totalFinalPrice: true },
       }),
       // Total Clients / Consumers
       prisma.consumer.count({ where: { companyId } }),
@@ -618,7 +627,7 @@ export async function performGymCheckIn(companyId: string, data: {
       if (trainer?.user?.name) topTrainerName = trainer.user.name;
     }
 
-    const combinedRevenue = (bookingRevenue._sum.price || 0) + (orderRevenue._sum.totalAmount || 0);
+    const combinedRevenue = (bookingRevenue._sum.price || 0) + (orderRevenue._sum.totalFinalPrice || 0);
     const attendanceRate = totalMembers > 0 ? Math.min(100, Math.round((checkInsCount / Math.max(1, totalMembers * 4)) * 100)) : 0;
 
     return {
@@ -664,7 +673,7 @@ export async function performGymCheckIn(companyId: string, data: {
       }),
       prisma.customerOrder.aggregate({
         where: { companyId, status: "COMPLETED", createdAt: { gte: todayStart, lte: todayEnd } },
-        _sum: { totalAmount: true },
+        _sum: { totalFinalPrice: true },
       }),
       prisma.booking.findMany({
         where: { companyId, startTime: { gte: now } },
@@ -685,7 +694,7 @@ export async function performGymCheckIn(companyId: string, data: {
       }),
     ]);
 
-    const revenueToday = (bookingRevenueToday._sum.price || 0) + (orderRevenueToday._sum.totalAmount || 0);
+    const revenueToday = (bookingRevenueToday._sum.price || 0) + (orderRevenueToday._sum.totalFinalPrice || 0);
 
     const upcomingClasses = upcomingClassesList.map((cls) => ({
       name: cls.title || "Group Fitness Session",
@@ -782,13 +791,26 @@ export async function dispatchExpiringMembershipReminders(companyId: string, day
       // Optional WhatsApp delivery if phone is present
       if (m.consumer?.user?.phone) {
         try {
-          const { sendWhatsAppMessage } = await import("@/lib/whatsapp/sendMessage");
-          if (typeof sendWhatsAppMessage === "function") {
-            await sendWhatsAppMessage({
-              companyId,
-              to: m.consumer.user.phone,
-              text: msg,
-            } as any).catch(() => {});
+          const waAccount = await prisma.whatsAppAccount.findFirst({
+            where: { companyId, isActive: true },
+          });
+          if (waAccount?.phoneNumberId) {
+            const { MetaWhatsAppClient } = await import("@/lib/whatsapp/metaClient");
+            const { decryptWhatsAppAccessToken } = await import("@/lib/whatsapp/credentials");
+            const { normalizePhoneNumber } = await import("@/lib/whatsapp/normalizePhone");
+            const token = decryptWhatsAppAccessToken(waAccount);
+            if (token) {
+              const client = new MetaWhatsAppClient({
+                accessToken: token,
+                phoneNumberId: waAccount.phoneNumberId,
+              });
+              await client
+                .sendTextMessage({
+                  to: normalizePhoneNumber(m.consumer.user.phone),
+                  body: msg,
+                })
+                .catch(() => {});
+            }
           }
         } catch {}
       }
