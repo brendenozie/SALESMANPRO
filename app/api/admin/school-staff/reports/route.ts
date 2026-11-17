@@ -45,6 +45,7 @@ export const GET = withApiHandler(
       // 4. Query Company Users to ensure robust staff roster
       const users = await prisma.user.findMany({
         where: { companyId },
+        take: 500,
         select: {
           id: true,
           name: true,

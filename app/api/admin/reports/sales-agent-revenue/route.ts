@@ -56,6 +56,7 @@ async function getSalesAgentRevenue(req: Request) {
   const agents = await prisma.salesAgent.findMany({
     where: {
       id: { in: agentIds },
+      take: 200,
     },
     select: {
       id: true,

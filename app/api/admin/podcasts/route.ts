@@ -27,6 +27,7 @@ const getPodcasts = async (request: Request) => {
   
   const podcasts = await prisma.podcast.findMany({
     where: whereClause,
+    take: 200,
     include: {
       productCategory: {
         include: {

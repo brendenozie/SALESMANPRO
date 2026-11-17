@@ -38,6 +38,7 @@ async function getStoreCategories(req: Request) {
 
   const storeCategories = await prisma.storeCategory.findMany({
       where: whereClause,
+      take: 200,
       include: {
         category: {
           select: {

@@ -16,18 +16,19 @@ export const GET = withApiHandler(async (request, context) => {
     return formatResponse(false, null, "Company ID is required", 400);
   }
 
-  
-    const cacheKey = buildTenantCacheKey(companyId, "riders", {});
+
+  const cacheKey = buildTenantCacheKey(companyId, "riders", {});
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   const salesAgents = await prisma.salesAgent.findMany({
-    where: { 
+    where: {
       companyId,
-      user: { role: 'RIDER' }
+      user: { role: 'RIDER' },
+      take: 200,
     },
     include: {
       user: true,
@@ -70,7 +71,7 @@ export const GET = withApiHandler(async (request, context) => {
 
   try {
     await cacheSet(cacheKey, formattedAgents, 60);
-  } catch (e) {}
+  } catch (e) { }
 
   return formatResponse(true, formattedAgents, "Fetched agents successfully", 200);
 });
@@ -100,7 +101,7 @@ export const POST = withAuthAndRateLimit(async (request) => {
   const newpassword = password || "defaultPassword123";
 
   // Hash the password (use bcrypt in production)
-  
+
   const saltRounds = 10;
   const hashedPassword = await bcrypt.hash(newpassword, saltRounds);
 
@@ -129,10 +130,10 @@ export const POST = withAuthAndRateLimit(async (request) => {
     include: { salesAgentProfile: true },
   });
 
-  
-    try {
-      await cacheDel(`tenant:${companyId}:riders:*`);
-      await cacheDel(`admin:riders:*`);
-    } catch (e) {}
-    return formatResponse(true, newAgent, "Agent created successfully", 201);
+
+  try {
+    await cacheDel(`tenant:${companyId}:riders:*`);
+    await cacheDel(`admin:riders:*`);
+  } catch (e) { }
+  return formatResponse(true, newAgent, "Agent created successfully", 201);
 });

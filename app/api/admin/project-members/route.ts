@@ -21,6 +21,7 @@ export const GET = withApiHandler(
     const projectMembers = await prisma.projectMember.findMany({
       where: {
         project: { companyId },
+        take: 200,
         ...(projectId ? { projectId } : {}),
       },
       include: {

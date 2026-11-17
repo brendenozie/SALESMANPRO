@@ -24,11 +24,13 @@ async function getSchedule(req: Request, { params }: { params: { adminSlug: stri
   try {
   const articles = await prisma.content.findMany({
       where: { status: { in: ["Scheduled", "Draft"] } },
+      take: 200,
       select: { id: true, title: true, type: true, status: true, publishDate: true },
     });
 
     const videos = await prisma.video.findMany({
       where: { status: { in: ["PUBLISHED", "PROCESSING", "DRAFT"] } },
+      take: 200,
       select: { id: true, title: true, status: true, createdAt: true  },
     });
 

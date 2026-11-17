@@ -41,6 +41,7 @@ export const GET = withApiHandler(async (request: Request) => {
 
   const promotions = await prisma.promotionDiscount.findMany({
     where: { companyId: company.id },
+    take: 200,
     orderBy: { createdAt: "desc" },
   });
 

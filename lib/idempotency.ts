@@ -197,16 +197,20 @@ export async function acquireDistributedLock(
   const startTime = Date.now();
 
   while (Date.now() - startTime <= maxWaitMs) {
+    let redisSuccess = false;
     if (isRedisAvailable()) {
       try {
         const res = await redisConnection.set(lockKey, token, "EX", ttlSeconds, "NX");
         if (res === "OK") {
           return token;
         }
+        redisSuccess = true;
       } catch (err: any) {
         console.warn(`[DISTRIBUTED_LOCK_REDIS_ERROR] ${err.message}`);
       }
-    } else {
+    }
+
+    if (!redisSuccess && !isRedisAvailable()) {
       const now = Date.now();
       const existing = memoryStore.get(lockKey);
       if (!existing || now >= existing.expiresAt) {

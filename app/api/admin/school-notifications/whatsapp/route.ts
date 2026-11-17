@@ -61,6 +61,7 @@ export const POST = withApiHandler(
         });
 
         const students = await prisma.student.findMany({
+          take: 500,
           where: {
             companyId,
             OR: [

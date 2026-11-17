@@ -35,6 +35,7 @@ export const GET = withApiHandler(
 
     const projects = await prisma.project.findMany({
       where: { companyId },
+      take: 200,
       include: {
         program: { select: { id: true, name: true } },
         milestones: { orderBy: { dueDate: "asc" } },

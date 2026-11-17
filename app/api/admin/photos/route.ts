@@ -18,6 +18,7 @@ export const GET = withApiHandler(async (request: Request) => {
 
   const photos = await prisma.photo.findMany({
     where: companyId ? { companyId } : {},
+    take: 200,
     orderBy: { createdAt: "desc" },
   });
 

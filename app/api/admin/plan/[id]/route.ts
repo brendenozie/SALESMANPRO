@@ -89,6 +89,7 @@ const deleteHandler = async (
     where: {
       planId: id,
       status: "ACTIVE",
+      take: 50,
     },
   });
 

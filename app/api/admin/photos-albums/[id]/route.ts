@@ -106,6 +106,7 @@ export const DELETE = withApiHandler(async (_request: Request, context: any) => 
   // Find photos in album to delete them safely
   const photos = await prisma.photo.findMany({
     where: { albumId: id },
+    take: 500,
     select: { id: true, mediaAssetId: true },
   });
 

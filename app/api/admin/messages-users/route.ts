@@ -79,6 +79,7 @@ async function handleGET(request: Request) {
       canQueryUsers
         ? prisma.user.findMany({
             where: userWhere,
+            take: 500,
             select: {
               id: true,
               name: true,
@@ -93,6 +94,7 @@ async function handleGET(request: Request) {
         : Promise.resolve([]),
       prisma.consumer.findMany({
         where: consumerWhere,
+        take: 500,
         select: {
           id: true,
           status: true,
