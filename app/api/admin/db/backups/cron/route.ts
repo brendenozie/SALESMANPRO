@@ -3,25 +3,29 @@
  *
  * Dedicated Cron Endpoint for automated scheduled backups.
  * Can be invoked by external cron (e.g., cron-job.org, GitHub Actions, Vercel Cron)
- * or server crontab via GET / POST with ?key=CRON_SECRET or Admin session.
+ * or server crontab via GET / POST with ?key=CRON_SECRET or Super Admin session.
  */
 
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { backupService } from "@/lib/backup/backupService";
 import prisma from "@/server/db/prismadb";
+import { getAuthSession } from "@/lib/auth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300; // Allow sufficient duration for backup
 
-export async function GET(req: Request) {
-  return handleCron(req);
-}
+export const GET = withApiHandler(
+  async (req: NextRequest) => handleCron(req),
+  { requireAuth: false, requireTenant: false, requireRateLimit: true }
+);
 
-export async function POST(req: Request) {
-  return handleCron(req);
-}
+export const POST = withApiHandler(
+  async (req: NextRequest) => handleCron(req),
+  { requireAuth: false, requireTenant: false, requireRateLimit: true }
+);
 
-async function handleCron(req: Request) {
+async function handleCron(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const cronKey = searchParams.get("key");
   const authHeader = req.headers.get("authorization");
@@ -31,11 +35,18 @@ async function handleCron(req: Request) {
     process.env.BACKUP_CRON_SECRET ||
     process.env.NEXTAUTH_SECRET;
 
-  const isAuthorized =
+  const hasValidSecret =
     (validSecret && cronKey === validSecret) ||
     (validSecret && authHeader === `Bearer ${validSecret}`);
 
-  if (!isAuthorized && process.env.NODE_ENV === "production") {
+  let isSuperAdminSession = false;
+  if (!hasValidSecret) {
+    const session = await getAuthSession();
+    const role = ((session?.user as any)?.role || "").toUpperCase();
+    isSuperAdminSession = Boolean(session?.user?.id && (role === "SUPER_ADMIN" || role === "ADMIN"));
+  }
+
+  if (!hasValidSecret && !isSuperAdminSession) {
     return NextResponse.json({ error: "Unauthorized cron execution" }, { status: 401 });
   }
 
@@ -62,7 +73,7 @@ async function handleCron(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to trigger automated backup",
+        error: "Failed to trigger automated backup",
       },
       { status: 500 }
     );

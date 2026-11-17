@@ -1,18 +1,18 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 926,
-    "withApiHandlerAuthDisabledCount": 20,
-    "withApiHandlerTenantDisabledCount": 61,
-    "unauthenticatedAdminOrSuperAdminCount": 63,
+    "withApiHandlerCount": 936,
+    "withApiHandlerAuthDisabledCount": 21,
+    "withApiHandlerTenantDisabledCount": 67,
+    "unauthenticatedAdminOrSuperAdminCount": 57,
     "unauthenticatedFinancialOrOrdersCount": 22,
-    "bodyCompanyIdTrustRiskCount": 260,
-    "errorMessageLeakageCount": 420,
-    "unboundedFindManyCount": 284,
+    "bodyCompanyIdTrustRiskCount": 261,
+    "errorMessageLeakageCount": 414,
+    "unboundedFindManyCount": 281,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 978,
-    "noRateLimitFiles": 445
+    "wildcardCorsFiles": 988,
+    "noRateLimitFiles": 435
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -176,16 +176,6 @@
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
       {
-        "routeFile": "app/api/admin/db/restore/progress/route.ts",
-        "endpoint": "/api/admin/db/restore/progress",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
         "routeFile": "app/api/admin/events/[id]/check-in-attendees/route.ts",
         "endpoint": "/api/admin/events/[id]/check-in-attendees",
         "category": "admin",
@@ -252,17 +242,6 @@
         "methods": [
           "PUT",
           "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/impersonate/exit/route.ts",
-        "endpoint": "/api/admin/impersonate/exit",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST",
-          "GET"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -456,26 +435,6 @@
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
       {
-        "routeFile": "app/api/admin/reports/profit-loss/route.ts",
-        "endpoint": "/api/admin/reports/profit-loss",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/reports/profit-loss/trend/route.ts",
-        "endpoint": "/api/admin/reports/profit-loss/trend",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
         "routeFile": "app/api/admin/restore/progress/route.ts",
         "endpoint": "/api/admin/restore/progress",
         "category": "admin",
@@ -492,28 +451,6 @@
         "priorityTier": "P0",
         "methods": [
           "PUT",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/roles/route.ts",
-        "endpoint": "/api/admin/roles",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/roles/[id]/route.ts",
-        "endpoint": "/api/admin/roles/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH",
           "DELETE"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
@@ -2163,6 +2100,18 @@
           "PUT",
           "DELETE"
         ],
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
+        "routeFile": "app/api/admin/impersonate/route.ts",
+        "endpoint": "/api/admin/impersonate",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST",
+          "GET"
+        ],
+        "line": 25,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -4186,17 +4135,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/admin/db/backups/cron/route.ts",
-        "endpoint": "/api/admin/db/backups/cron",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/db/clear/route.ts",
         "endpoint": "/api/admin/db/clear",
         "category": "admin",
@@ -4333,29 +4271,6 @@
           "GET"
         ],
         "line": 181,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/impersonate/route.ts",
-        "endpoint": "/api/admin/impersonate",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST",
-          "GET"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/impersonate/exit/route.ts",
-        "endpoint": "/api/admin/impersonate/exit",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST",
-          "GET"
-        ],
-        "line": 15,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4696,18 +4611,6 @@
           "GET",
           "POST"
         ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/roles/[id]/route.ts",
-        "endpoint": "/api/admin/roles/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH",
-          "DELETE"
-        ],
-        "line": 36,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5740,26 +5643,6 @@
         "priorityTier": "P0",
         "methods": [
           "POST"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/super-admin/payments/route.ts",
-        "endpoint": "/api/super-admin/payments",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/super-admin/payments/operations/route.ts",
-        "endpoint": "/api/super-admin/payments/operations",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
         ],
         "detail": "Returns raw exception .message to client"
       },
@@ -10248,28 +10131,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/reports/profit-loss/route.ts",
-        "endpoint": "/api/admin/reports/profit-loss",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 36,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/reports/profit-loss/trend/route.ts",
-        "endpoint": "/api/admin/reports/profit-loss/trend",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 37,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/reports/sales-agent-revenue/route.ts",
         "endpoint": "/api/admin/reports/sales-agent-revenue",
         "category": "admin",
@@ -10290,18 +10151,6 @@
           "POST"
         ],
         "line": 27,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/roles/route.ts",
-        "endpoint": "/api/admin/roles",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 20,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -11959,9 +11808,9 @@
       }
     ],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 978,
-    "noRateLimitFiles": 445,
-    "withApiHandlerCount": 926,
+    "wildcardCorsFiles": 988,
+    "noRateLimitFiles": 435,
+    "withApiHandlerCount": 936,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",
@@ -12012,6 +11861,17 @@
         "category": "admin",
         "priorityTier": "P0",
         "methods": [
+          "POST"
+        ],
+        "detail": "withApiHandler with requireAuth: false"
+      },
+      {
+        "routeFile": "app/api/admin/db/backups/cron/route.ts",
+        "endpoint": "/api/admin/db/backups/cron",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET",
           "POST"
         ],
         "detail": "withApiHandler with requireAuth: false"
@@ -12306,6 +12166,27 @@
         "detail": "withApiHandler with requireTenant: false"
       },
       {
+        "routeFile": "app/api/admin/db/backups/cron/route.ts",
+        "endpoint": "/api/admin/db/backups/cron",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/db/restore/progress/route.ts",
+        "endpoint": "/api/admin/db/restore/progress",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
         "routeFile": "app/api/admin/ghuba/analytics/route.ts",
         "endpoint": "/api/admin/ghuba/analytics",
         "category": "admin",
@@ -12363,6 +12244,28 @@
         "category": "admin",
         "priorityTier": "P0",
         "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/impersonate/route.ts",
+        "endpoint": "/api/admin/impersonate",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST",
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/impersonate/exit/route.ts",
+        "endpoint": "/api/admin/impersonate/exit",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST",
           "GET"
         ],
         "detail": "withApiHandler with requireTenant: false"
@@ -12762,6 +12665,26 @@
         "methods": [
           "GET",
           "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/payments/route.ts",
+        "endpoint": "/api/super-admin/payments",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/payments/operations/route.ts",
+        "endpoint": "/api/super-admin/payments/operations",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
         ],
         "detail": "withApiHandler with requireTenant: false"
       },
