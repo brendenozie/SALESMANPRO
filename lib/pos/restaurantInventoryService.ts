@@ -1,8 +1,8 @@
 import prisma from "@/server/db/prismadb";
 
-export async function listIngredients(companyId: string) {
+export async function listIngredients(companyId: string, branchId?: string) {
   return prisma.restaurantIngredient.findMany({
-    where: { companyId, isActive: true },
+    where: { companyId, isActive: true, ...(branchId ? { branchId } : {}) },
     orderBy: { name: "asc" },
   });
 }
@@ -10,6 +10,7 @@ export async function listIngredients(companyId: string) {
 export async function createIngredient(
   companyId: string,
   input: {
+    branchId?: string | null;
     name: string;
     sku?: string;
     category?: string;
@@ -25,6 +26,7 @@ export async function createIngredient(
   const created = await prisma.restaurantIngredient.create({
     data: {
       companyId,
+      branchId: input.branchId || null,
       name: input.name.trim(),
       sku: input.sku?.trim() || null,
       category: input.category?.trim() || "General",

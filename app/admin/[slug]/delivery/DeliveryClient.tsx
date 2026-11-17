@@ -422,6 +422,7 @@ const DeliveryClient: React.FC<ClientProps> = ({ deliveryOrdersData: initialDeli
       >
         {selectedDeliveryOrder && (
           <DeliveryDetails
+            companyId={companyId}
             order={selectedDeliveryOrder}
             onUpdateStatus={handleUpdateDeliveryStatus}
             isLoading={loading}
@@ -556,15 +557,63 @@ const DeliveryOrderCard: React.FC<DeliveryOrderCardProps> = ({ order, onViewDeta
 };
 
 interface DeliveryDetailsProps {
+  companyId: string;
   order: CustomerOrder;
   onUpdateStatus: (orderId: string, newStatus: DeliveryStatus, deliveryPersonName?: string | null, deliveryPersonContact?: string | null) => void;
   isLoading: boolean;
 }
 
-const DeliveryDetails: React.FC<DeliveryDetailsProps> = ({ order, onUpdateStatus, isLoading }) => {
+const DeliveryDetails: React.FC<DeliveryDetailsProps> = ({ companyId, order, onUpdateStatus, isLoading }) => {
   const [currentDeliveryStatus, setCurrentDeliveryStatus] = useState<DeliveryStatus>(order.deliveryStatus || 'PENDING');
   const [deliveryPerson, setDeliveryPerson] = useState(order.deliveryPersonName || '');
   const [deliveryContact, setDeliveryContact] = useState(order.deliveryPersonContact || '');
+  const [nearbyRiders, setNearbyRiders] = useState<any[]>([]);
+  const [loadingRiders, setLoadingRiders] = useState(false);
+  const [dispatching, setDispatching] = useState(false);
+
+  const handleFetchNearbyRiders = async () => {
+    setLoadingRiders(true);
+    try {
+      const res = await fetch(`/api/admin/deliveries/nearby-riders?companyId=${encodeURIComponent(companyId)}&radiusKm=25`);
+      const json = await res.json();
+      const list = json?.riders || json?.data || [];
+      setNearbyRiders(Array.isArray(list) ? list : []);
+      if (!list.length) toast('No online riders found within 25km');
+    } catch {
+      toast.error('Failed to fetch nearby riders');
+    } finally {
+      setLoadingRiders(false);
+    }
+  };
+
+  const handleBroadcastDispatch = async () => {
+    setDispatching(true);
+    try {
+      const addr = order.shippingAddress
+        ? `${order.shippingAddress.street || ''} ${order.shippingAddress.city || ''}`.trim() || 'Customer Address'
+        : 'Customer Address';
+      const res = await fetch('/api/admin/delivery-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyId,
+          orderId: order.id,
+          dropoffAddress: addr,
+          dropoffContactName: order.name || 'Customer',
+          dropoffContactPhone: order.phone || '',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || json.error || 'Failed to broadcast dispatch request');
+      }
+      toast.success('Delivery request broadcast to nearby Ghuba riders!');
+    } catch (err: any) {
+      toast.error(err.message || 'Dispatch failed');
+    } finally {
+      setDispatching(false);
+    }
+  };
 
   const getDeliveryStatusColorClass = (status: DeliveryStatus | null) => {
     switch (status) {
@@ -670,7 +719,25 @@ const DeliveryDetails: React.FC<DeliveryDetailsProps> = ({ order, onUpdateStatus
             disabled={isLoading}
           />
         </div>
-        <div className="flex justify-end mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-700">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={handleFetchNearbyRiders}
+              disabled={loadingRiders}
+              className="px-3.5 py-2 bg-gray-700 hover:bg-gray-600 text-gray-100 rounded-lg text-xs font-bold transition"
+            >
+              {loadingRiders ? 'Scanning Riders...' : 'Find Nearby Riders'}
+            </button>
+            <button
+              type="button"
+              onClick={handleBroadcastDispatch}
+              disabled={dispatching}
+              className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold transition"
+            >
+              {dispatching ? 'Broadcasting...' : 'Broadcast Ghuba Dispatch'}
+            </button>
+          </div>
           <button
             onClick={handleUpdate}
             className="px-6 py-3 bg-sky-600 text-white rounded-lg shadow-lg hover:bg-sky-700 transition-all font-semibold disabled:opacity-50 flex items-center gap-2"
@@ -687,6 +754,30 @@ const DeliveryDetails: React.FC<DeliveryDetailsProps> = ({ order, onUpdateStatus
             )}
           </button>
         </div>
+
+        {nearbyRiders.length > 0 && (
+          <div className="mt-3 p-3 bg-gray-700/60 rounded-lg border border-gray-600 space-y-2">
+            <p className="text-xs font-bold text-sky-400 uppercase">Available Nearby Riders ({nearbyRiders.length})</p>
+            <div className="max-h-36 overflow-y-auto space-y-1.5">
+              {nearbyRiders.map((r: any) => (
+                <div key={r.id} className="flex items-center justify-between text-xs bg-gray-800 p-2 rounded">
+                  <span>{r.fullName || r.user?.name || 'Rider'} • {r.distanceKm?.toFixed?.(1) ?? '?'} km</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeliveryPerson(r.fullName || r.user?.name || 'Rider');
+                      setDeliveryContact(r.phone || r.user?.phone || '');
+                      setCurrentDeliveryStatus('OUT_FOR_DELIVERY' as DeliveryStatus);
+                    }}
+                    className="px-2.5 py-1 bg-sky-600 text-white rounded font-bold"
+                  >
+                    Assign
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

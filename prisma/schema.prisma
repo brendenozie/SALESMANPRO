@@ -919,6 +919,7 @@ model WhatsAppConversation {
   // ============================================================
 
   companyId String? @db.ObjectId
+  branchId  String? @db.ObjectId
 
   company Company? @relation(fields: [companyId], references: [id])
 
@@ -1053,6 +1054,7 @@ model WhatsAppMessage {
   conversation WhatsAppConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
 
   companyId String? @db.ObjectId
+  branchId  String? @db.ObjectId
 
   company Company? @relation(fields: [companyId], references: [id])
 
@@ -1692,6 +1694,7 @@ model WhatsAppAIUsage {
 model AIAction {
   id String @id @default(auto()) @map("_id") @db.ObjectId
   companyId String? @db.ObjectId
+  branchId  String? @db.ObjectId
   company Company? @relation(fields: [companyId], references: [id])
   conversationId String? @db.ObjectId
   conversation WhatsAppConversation? @relation(fields: [conversationId], references: [id])
@@ -2930,6 +2933,7 @@ model Comment {
   blog   Blog   @relation(fields: [blogId], references: [id])
 
   companyId String? @db.ObjectId
+  branchId  String? @db.ObjectId
   parentId  String? @db.ObjectId
   parent    Comment?  @relation("BlogCommentReplies", fields: [parentId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   replies   Comment[] @relation("BlogCommentReplies")
@@ -4742,6 +4746,7 @@ model CustomerOrder {
   // ============================================================
 
   companyId String? @db.ObjectId
+  branchId  String? @db.ObjectId
 
   Company Company? @relation(fields: [companyId], references: [id])
 
@@ -8330,6 +8335,7 @@ model Video {
   tags String[]
 
   companyId String? @db.ObjectId
+  branchId  String? @db.ObjectId
 
   company Company? @relation(fields: [companyId], references: [id])
 
@@ -8462,6 +8468,7 @@ model Photo {
   album PhotoAlbum @relation(fields: [albumId], references: [id])
 
   companyId String? @db.ObjectId
+  branchId  String? @db.ObjectId
 
   company Company? @relation(fields: [companyId], references: [id])
 
@@ -8797,6 +8804,7 @@ model MediaJob {
   userId String? @db.ObjectId
 
   companyId String? @db.ObjectId
+  branchId  String? @db.ObjectId
 
   createdAt DateTime @default(now())
 
@@ -8909,6 +8917,7 @@ model Document {
   uploader User @relation(fields: [uploaderId], references: [id])
 
   companyId String? @db.ObjectId
+  branchId  String? @db.ObjectId
 
   company Company? @relation(fields: [companyId], references: [id])
 
@@ -14008,6 +14017,7 @@ model RestaurantArea {
   id          String            @id @default(auto()) @map("_id") @db.ObjectId
   companyId   String            @db.ObjectId
   company     Company           @relation(fields: [companyId], references: [id])
+  branchId    String?           @db.ObjectId
   name        String
   slug        String
   description String?
@@ -14027,6 +14037,7 @@ model RestaurantTable {
   id                String          @id @default(auto()) @map("_id") @db.ObjectId
   companyId         String          @db.ObjectId
   company           Company         @relation(fields: [companyId], references: [id])
+  branchId          String?         @db.ObjectId
   areaId            String?         @db.ObjectId
   area              RestaurantArea? @relation(fields: [areaId], references: [id])
   tableNumber       String
@@ -16151,6 +16162,7 @@ model RestaurantReservation {
   id              String           @id @default(auto()) @map("_id") @db.ObjectId
   companyId       String           @db.ObjectId
   company         Company          @relation(fields: [companyId], references: [id])
+  branchId        String?          @db.ObjectId
   tableId         String?          @db.ObjectId
   table           RestaurantTable? @relation(fields: [tableId], references: [id])
   customerName    String
@@ -16176,6 +16188,7 @@ model RestaurantIngredient {
   id              String               @id @default(auto()) @map("_id") @db.ObjectId
   companyId       String               @db.ObjectId
   company         Company              @relation(fields: [companyId], references: [id])
+  branchId        String?              @db.ObjectId
   name            String
   sku             String?
   category        String?

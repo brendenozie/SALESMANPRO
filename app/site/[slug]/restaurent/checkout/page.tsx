@@ -55,12 +55,15 @@ export default function CheckoutPage(): JSX.Element {
     phone: session?.user?.phone || '',
   });
 
-  // Shipping
+  // Shipping & Service Mode
   const [shipping, setShipping] = useState({
+    serviceMode: 'DELIVERY' as 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY',
+    tableNumber: '',
+    pickupTime: '',
     display_name: '',
     lat: 0,
     lng: 0,
-    method: 'AT SHOP', // 'Standard' | 'Express' | 'AT SHOP'
+    method: 'Standard', // 'Standard' | 'Express' | 'AT SHOP'
   });
 
   // Payment
@@ -71,11 +74,17 @@ export default function CheckoutPage(): JSX.Element {
     cvv: '',
     mpesaPhone: session?.user?.phone || '',
   });
+  const [mpesaStatusNote, setMpesaStatusNote] = useState('');
 
-  // Promo / discounts
+  // Promo / backend pricing
   const [promoCode, setPromoCode] = useState('');
   const [promoMessage, setPromoMessage] = useState('');
-  const [discountRate, setDiscountRate] = useState(0);
+  const [backendQuote, setBackendQuote] = useState<{
+    subtotal: number;
+    shipping: number;
+    totalDiscount: number;
+    total: number;
+  } | null>(null);
 
   // Errors per-step
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -90,31 +99,59 @@ export default function CheckoutPage(): JSX.Element {
     return () => window.removeEventListener('resize', update);
   }, []);
 
-  // Totals (memoized)
-  const subtotal = useMemo(() => cart.reduce((s: number, i: any) => s + (i.finalPrice || 0) * (i.quantity || 0), 0), [cart]);
-  const shippingCost = useMemo(() => (shipping.method === 'Express' ? 1000 : shipping.method === 'Standard' ? 500 : 0), [shipping.method]);
-  const discountAmount = useMemo(() => subtotal * discountRate, [subtotal, discountRate]);
-  const total = useMemo(() => subtotal + shippingCost - discountAmount, [subtotal, shippingCost, discountAmount]);
+  // Totals (backed by /api/shop/pricing when available)
+  const localSubtotal = useMemo(() => cart.reduce((s: number, i: any) => s + (i.finalPrice || 0) * (i.quantity || 0), 0), [cart]);
+  const subtotal = backendQuote?.subtotal ?? localSubtotal;
+  const shippingCost = shipping.serviceMode !== 'DELIVERY' ? 0 : (backendQuote?.shipping ?? (shipping.method === 'Express' ? 1000 : shipping.method === 'Standard' ? 500 : 0));
+  const discountAmount = backendQuote?.totalDiscount ?? 0;
+  const total = backendQuote?.total ?? Math.max(0, subtotal + shippingCost - discountAmount);
 
-  // Promo debounce (light)
+  // Authoritative backend pricing & promo quote
   useEffect(() => {
-    if (!promoCode) {
-      setPromoMessage('');
-      setDiscountRate(0);
+    if (!storeFormData?.id || !cart.length) {
+      setBackendQuote(null);
       return;
     }
-    const t = setTimeout(() => {
-      const normalized = promoCode.trim().toUpperCase();
-      if (normalized === 'SAVE10') {
-        setDiscountRate(0.1);
-        setPromoMessage('🎉 10% discount applied!');
-      } else {
-        setDiscountRate(0);
-        setPromoMessage('❌ Invalid promo code. Try SAVE10!');
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/shop/pricing', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            companyId: storeFormData.id,
+            promoCode: promoCode.trim() || undefined,
+            shippingMethod: shipping.serviceMode === 'DELIVERY' ? shipping.method : 'AT SHOP',
+            shippingAddress: shipping.display_name ? { display_name: shipping.display_name, lat: shipping.lat, lng: shipping.lng } : undefined,
+            items: cart.map((i: any) => ({
+              marketplaceListingId: i.id,
+              quantity: i.quantity || 1,
+            })),
+          }),
+        });
+        const json = await res.json();
+        if (res.ok && json?.success && json?.data) {
+          setBackendQuote({
+            subtotal: json.data.subtotal ?? localSubtotal,
+            shipping: json.data.shipping ?? 0,
+            totalDiscount: json.data.totalDiscount ?? 0,
+            total: json.data.total ?? localSubtotal,
+          });
+          if (promoCode.trim()) {
+            setPromoMessage(
+              (json.data.totalDiscount ?? 0) > 0
+                ? `🎉 Promo applied (-${(json.data.totalDiscount || 0).toLocaleString()})`
+                : '❌ Promo code not valid or minimum order not met.'
+            );
+          } else {
+            setPromoMessage('');
+          }
+        }
+      } catch {
+        // Keep fallback totals if offline
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [promoCode]);
+  }, [promoCode, cart, storeFormData?.id, shipping.serviceMode, shipping.method, shipping.display_name, shipping.lat, shipping.lng, localSubtotal]);
 
   // Helper: update slices
   const updateBilling = useCallback((patch: Partial<typeof billing>) => setBilling((s) => ({ ...s, ...patch })), []);
@@ -146,7 +183,12 @@ export default function CheckoutPage(): JSX.Element {
         if (!billing.phone?.trim() || billing.phone.replace(/\D/g, '').length < 9) errs.phone = 'Valid phone required';
       }
       if (step === 1) {
-        if (!shipping.display_name) errs.shippingAddress = 'Select a delivery location';
+        if (shipping.serviceMode === 'DELIVERY' && !shipping.display_name) {
+          errs.shippingAddress = 'Select a delivery location';
+        }
+        if (shipping.serviceMode === 'DINE_IN' && !shipping.tableNumber?.trim()) {
+          errs.tableNumber = 'Enter your table number';
+        }
       }
       if (step === 2) {
         if (payment.method === 'card') {
@@ -236,7 +278,9 @@ export default function CheckoutPage(): JSX.Element {
         email: billing.email,
         phone: billing.phone,
         promoCode,
-        serviceMode: shipping.method === 'AT SHOP' ? 'TAKEAWAY' : 'DELIVERY',
+        serviceMode: shipping.serviceMode,
+        tableNumber: shipping.serviceMode === 'DINE_IN' ? shipping.tableNumber.trim() : undefined,
+        deliveryTimeSlot: shipping.serviceMode === 'TAKEAWAY' ? shipping.pickupTime || undefined : undefined,
         items: cart.map((i: any) => ({
           marketplaceListingId: i.id,
           quantity: i.quantity,
@@ -245,13 +289,13 @@ export default function CheckoutPage(): JSX.Element {
           selectedOptions: normalizeItemOptions(i),
         })),
         shippingAddress: {
-          display_name: shipping.display_name,
+          display_name: shipping.serviceMode === 'DELIVERY' ? shipping.display_name : (shipping.serviceMode === 'DINE_IN' ? `Table ${shipping.tableNumber}` : 'Takeaway Counter'),
           lat: shipping.lat,
           lng: shipping.lng,
         },
-        shippingMethod: shipping.method,
+        shippingMethod: shipping.serviceMode === 'DELIVERY' ? shipping.method : 'AT SHOP',
         paymentOption: payment.method,
-        delivery: shipping.method !== 'AT SHOP',
+        delivery: shipping.serviceMode === 'DELIVERY',
         totalPrice: parseFloat(total.toFixed(2)),
         paymentData: {
           cardNumber: (payment.cardNumber || '').replace(/\s/g, ''),
@@ -296,9 +340,37 @@ export default function CheckoutPage(): JSX.Element {
           }
           break;
         }
-        case 'mpesa':
-          // STK push initiated by backend - show pending state but for simplicity continue to success if backend returned a tracking number
+        case 'mpesa': {
+          if (orderResponse?.trackingNumber) {
+            setMpesaStatusNote('M-Pesa STK prompt sent. Waiting for PIN confirmation...');
+            let confirmed = false;
+            for (let attempt = 0; attempt < 15; attempt++) {
+              await new Promise((r) => setTimeout(r, 3000));
+              try {
+                const statusRes = await fetch(
+                  `/api/shop/orders/status?trackingNumber=${encodeURIComponent(orderResponse.trackingNumber)}`,
+                  { cache: 'no-store' }
+                );
+                const statusJson = await statusRes.json();
+                const pStatus = (statusJson?.data?.paymentStatus || statusJson?.paymentStatus || '').toUpperCase();
+                if (pStatus === 'COMPLETED') {
+                  confirmed = true;
+                  setMpesaStatusNote('M-Pesa payment confirmed!');
+                  break;
+                }
+                if (pStatus === 'FAILED' || pStatus === 'CANCELLED') {
+                  throw new Error('M-Pesa payment was cancelled or failed. Please retry.');
+                }
+              } catch (pollErr: any) {
+                if (pollErr?.message?.includes('cancelled or failed')) throw pollErr;
+              }
+            }
+            if (!confirmed) {
+              setMpesaStatusNote('Payment confirmation pending — check your order tracker for updates.');
+            }
+          }
           break;
+        }
         case 'card':
           // Backend charged directly or returned result
           break;
@@ -336,7 +408,7 @@ export default function CheckoutPage(): JSX.Element {
           <p className="mt-2 text-indigo-600 font-medium">Tracking Number: <span className="font-semibold">{trackingNumber}</span></p>
           {payment.method === 'mpesa' && (
             <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-xl text-xs text-green-700 font-medium text-center">
-              📱 An M-Pesa prompt has been sent to your phone ({payment.mpesaPhone || billing.phone}). Please enter your PIN to complete payment.
+              📱 {mpesaStatusNote || `An M-Pesa prompt has been sent to your phone (${payment.mpesaPhone || billing.phone}). Please enter your PIN to complete payment.`}
             </div>
           )}
           {payment.method === 'cod' && (
@@ -539,35 +611,84 @@ function BillingStep({ billing, onChange, errors }: any) {
    ------------------------------ */
 function ShippingStep({ shipping, onChange, onSelect, errors }: any) {
   return (
-    <div className="space-y-4 p-4 md:p-6">
-      <h3 className="text-2xl font-extrabold text-gray-900">Delivery</h3>
-      <p className="text-sm text-gray-600">Where should we deliver your items?</p>
+    <div className="space-y-5 p-4 md:p-6">
+      <h3 className="text-2xl font-extrabold text-gray-900">Dining & Fulfillment</h3>
+      <p className="text-sm text-gray-600">Choose how you would like to receive your order.</p>
 
-      <div className="mt-4">
-        <label className="text-sm font-medium text-gray-700">Search or pick a saved address</label>
-        <div className="mt-2">
-          {/* ShippingAddress is your own component; ensure it calls onSelect(address, coords) */}
-          <ShippingAddress onAddressSelect={(addr: string, coords: any) => onSelect(addr, coords)} />
-          {errors.shippingAddress && <p className="mt-2 text-xs text-red-600">{errors.shippingAddress}</p>}
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {[
+          { id: 'DELIVERY', title: 'Delivery', subtitle: 'Delivered to your address' },
+          { id: 'TAKEAWAY', title: 'Takeaway / Pickup', subtitle: 'Collect at the counter' },
+          { id: 'DINE_IN', title: 'Dine-In', subtitle: 'Served at your table' },
+        ].map((mode) => (
+          <button
+            key={mode.id}
+            type="button"
+            onClick={() => onChange({ serviceMode: mode.id, method: mode.id === 'DELIVERY' ? (shipping.method === 'AT SHOP' ? 'Standard' : shipping.method) : 'AT SHOP' })}
+            className={`p-3.5 rounded-xl border text-left transition ${
+              shipping.serviceMode === mode.id
+                ? 'border-indigo-600 bg-indigo-50 shadow'
+                : 'border-gray-200 hover:border-indigo-300'
+            }`}
+          >
+            <div className="font-semibold text-gray-900">{mode.title}</div>
+            <div className="text-xs text-gray-500">{mode.subtitle}</div>
+          </button>
+        ))}
       </div>
 
-      <div className="mt-4">
-        <label className="text-sm font-medium text-gray-700">Shipping method</label>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-3">
-          {[
-            { id: 'AT SHOP', title: 'Pickup (At shop)', subtitle: 'No delivery' },
-            { id: 'Standard', title: 'Standard', subtitle: '5 days • KES 500' },
-            { id: 'Express', title: 'Express', subtitle: '2 days • KES 1000' },
-          ].map((m) => (
-            <label key={m.id} className={`p-3 rounded-xl border ${shipping.method === m.id ? 'border-indigo-600 bg-indigo-50 shadow' : 'border-gray-200 hover:border-indigo-300'} cursor-pointer`}>
-              <input className="sr-only" type="radio" name="shippingMethod" value={m.id} checked={shipping.method === m.id} onChange={(e) => onChange({ method: e.target.value })} />
-              <div className="font-semibold">{m.title}</div>
-              <div className="text-sm text-gray-500">{m.subtitle}</div>
-            </label>
-          ))}
+      {shipping.serviceMode === 'DINE_IN' && (
+        <div className="space-y-1">
+          <label className="text-sm font-medium text-gray-700">Table Number</label>
+          <input
+            placeholder="e.g. T4 or Terrace 2"
+            value={shipping.tableNumber || ''}
+            onChange={(e) => onChange({ tableNumber: e.target.value })}
+            className={`w-full p-3 rounded-xl border ${errors.tableNumber ? 'border-red-400' : 'border-gray-200'}`}
+          />
+          {errors.tableNumber && <p className="text-xs text-red-600">{errors.tableNumber}</p>}
         </div>
-      </div>
+      )}
+
+      {shipping.serviceMode === 'TAKEAWAY' && (
+        <div className="space-y-1">
+          <label className="text-sm font-medium text-gray-700">Preferred Pickup Time (Optional)</label>
+          <input
+            type="time"
+            value={shipping.pickupTime || ''}
+            onChange={(e) => onChange({ pickupTime: e.target.value })}
+            className="w-full p-3 rounded-xl border border-gray-200"
+          />
+        </div>
+      )}
+
+      {shipping.serviceMode === 'DELIVERY' && (
+        <>
+          <div className="mt-4">
+            <label className="text-sm font-medium text-gray-700">Search or pick a delivery address</label>
+            <div className="mt-2">
+              <ShippingAddress onAddressSelect={(addr: string, coords: any) => onSelect(addr, coords)} />
+              {errors.shippingAddress && <p className="mt-2 text-xs text-red-600">{errors.shippingAddress}</p>}
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <label className="text-sm font-medium text-gray-700">Delivery Speed</label>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
+              {[
+                { id: 'Standard', title: 'Standard Delivery', subtitle: 'Estimated 35-45 mins' },
+                { id: 'Express', title: 'Express Priority', subtitle: 'Estimated 20-30 mins' },
+              ].map((m) => (
+                <label key={m.id} className={`p-3 rounded-xl border ${shipping.method === m.id ? 'border-indigo-600 bg-indigo-50 shadow' : 'border-gray-200 hover:border-indigo-300'} cursor-pointer`}>
+                  <input className="sr-only" type="radio" name="shippingMethod" value={m.id} checked={shipping.method === m.id} onChange={(e) => onChange({ method: e.target.value })} />
+                  <div className="font-semibold">{m.title}</div>
+                  <div className="text-sm text-gray-500">{m.subtitle}</div>
+                </label>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

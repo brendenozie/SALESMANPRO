@@ -23,9 +23,12 @@ export function hasTimeOverlap(
 
 export async function listReservations(
   companyId: string,
-  filters?: { date?: string; status?: string; tableId?: string }
+  filters?: { date?: string; status?: string; tableId?: string; branchId?: string }
 ) {
   const where: any = { companyId };
+  if (filters?.branchId) {
+    where.branchId = filters.branchId;
+  }
   if (filters?.status && filters.status !== "ALL") {
     where.status = filters.status;
   }
@@ -87,6 +90,7 @@ async function assertNoTableConflict(
 export async function createReservation(
   companyId: string,
   input: {
+    branchId?: string | null;
     tableId?: string | null;
     customerName: string;
     customerPhone: string;
@@ -158,6 +162,7 @@ export async function createReservation(
   return prisma.restaurantReservation.create({
     data: {
       companyId,
+      branchId: input.branchId || null,
       tableId: assignedTableId,
       customerName: input.customerName.trim(),
       customerPhone: input.customerPhone.trim(),
