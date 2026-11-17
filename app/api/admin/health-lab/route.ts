@@ -36,6 +36,7 @@ export const GET = withApiHandler(
     }
 
     const orders = await prisma.labOrder.findMany({
+      take: 500,
       where: whereClause,
       include: {
         patient: { include: { user: { select: { name: true, phone: true } } } },

@@ -34,6 +34,7 @@ async function handlePostTransaction(
   const productIds = items.map((i: any) => i.productId).filter(Boolean);
   if (productIds.length > 0) {
     const ownedListings = await prisma.marketplaceListings.findMany({
+      take: 500,
       where: { id: { in: productIds }, companyId },
       select: { id: true },
     });

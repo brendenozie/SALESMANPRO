@@ -66,6 +66,7 @@ async function getDoctors(request: Request, context: { companyId?: string }) {
   } catch (e) {}
 
   let doctors = await prisma.doctor.findMany({
+    take: 200,
     where: whereClause,
     include: {
       User: { select: { id: true, name: true, email: true, phone: true, profilePicture: true } },

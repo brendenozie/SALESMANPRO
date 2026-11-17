@@ -53,6 +53,7 @@ async function getPosProducts(
 
   // 3. Fetch Products
   const products = await prisma.marketplaceListings.findMany({
+    take: 500,
     where: whereClause,
     select: {
       id: true,

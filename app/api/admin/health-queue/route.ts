@@ -41,6 +41,7 @@ export const GET = withApiHandler(
     }
 
     const appointments = await prisma.appointment.findMany({
+      take: 500,
       where: whereClause,
       include: {
         user: { select: { id: true, name: true, phone: true, email: true } },
@@ -53,6 +54,7 @@ export const GET = withApiHandler(
     const appointmentIds = appointments.map((a) => a.id);
     const encounters = appointmentIds.length
       ? await prisma.clinicalEncounter.findMany({
+          take: 500,
           where: { companyId, appointmentId: { in: appointmentIds } },
           select: {
             id: true,

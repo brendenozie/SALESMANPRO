@@ -48,6 +48,7 @@ import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare
         } catch (e) { }
 
                 let patients = await prisma.patient.findMany({
+                  take: 500,
                   where: { user: { companyId } },
                   include: {
                     user: {

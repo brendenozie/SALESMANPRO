@@ -24,6 +24,7 @@ export const GET = withApiHandler(
     if (patientId) whereClause.patientId = patientId;
 
     const referrals = await prisma.referral.findMany({
+      take: 500,
       where: whereClause,
       include: {
         patient: { include: { user: { select: { name: true, phone: true, email: true } } } },

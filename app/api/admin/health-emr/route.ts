@@ -43,15 +43,18 @@ export const GET = withApiHandler(
 
     const [encounters, diagnoses, prescriptions] = await Promise.all([
       prisma.clinicalEncounter.findMany({
+        take: 200,
         where: { companyId, patientId: resolvedPatientId },
         orderBy: { createdAt: "desc" },
       }),
       prisma.diagnosis.findMany({
+        take: 200,
         where: { companyId, patientId: resolvedPatientId },
         include: { doctor: { include: { User: { select: { name: true } } } } },
         orderBy: { createdAt: "desc" },
       }),
       prisma.prescription.findMany({
+        take: 200,
         where: { companyId, patientId: resolvedPatientId },
         include: { doctor: { include: { User: { select: { name: true } } } } },
         orderBy: { issuedDate: "desc" },

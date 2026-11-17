@@ -61,6 +61,7 @@ export const GET = withApiHandler(
       } catch (e) { }
 
       let prescriptions = await prisma.prescription.findMany({
+        take: 500,
         where: whereClause,
         include: {
           patient: { select: { user: { select: { name: true } } } },

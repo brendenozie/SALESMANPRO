@@ -57,6 +57,7 @@ async function getInvoices(request: Request, context: { companyId?: string }) {
   } catch (e) {}
 
   let invoices = await prisma.patientInvoices.findMany({
+    take: 500,
     where: whereClause,
     include: {
       patient: { select: { name: true } },

@@ -30,6 +30,7 @@ async function authorizeAppointmentAccess(
 
   const companyUserIds = (
     await prisma.user.findMany({
+      take: 1000,
       where: {
         OR: [{ companyId: company.id }, { Company: { some: { id: company.id } } }],
       },

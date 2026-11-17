@@ -52,6 +52,7 @@ async function handleGetServices(request: Request, context: { companyId?: string
   } catch (e) {}
 
   const services = await prisma.service.findMany({
+    take: 200,
     where: whereClause,
     orderBy: { name: "asc" },
   });

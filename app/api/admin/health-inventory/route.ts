@@ -35,6 +35,7 @@ import {
   } catch (e) { }
 
   const items = await prisma.inventoryItem.findMany({
+      take: 500,
       where: { companyId },
       include: {
         product: {
