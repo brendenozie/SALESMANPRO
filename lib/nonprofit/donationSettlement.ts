@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { cacheDel } from "@/lib/cache";
 import { generateReferenceCode } from "@/lib/nonprofit/audit";
+import { dispatchNonprofitNotification } from "@/lib/nonprofit/notifications";
 
 export interface ReconcileDonationInput {
   reference: string;
@@ -72,6 +73,24 @@ export async function reconcileNonprofitDonation(input: ReconcileDonationInput) 
         await cacheDel(`tenant:${donation.companyId}:campaigns:*`);
         await cacheDel(`tenant:${donation.companyId}:nonprofit:*`);
       } catch {}
+
+      const donorProfile = await prisma.donor.findUnique({
+        where: { id: donation.donorId },
+        select: { phoneNumber: true, name: true, email: true },
+      });
+
+      await dispatchNonprofitNotification({
+        companyId: donation.companyId,
+        userId: donation.userId,
+        recipientEmail: donation.donorEmail || donorProfile?.email,
+        recipientPhone: donorProfile?.phoneNumber,
+        recipientName: donation.donorName || donorProfile?.name || "Supporter",
+        eventType: "PAYMENT_COMPLETED",
+        title: "Donation Receipt Confirmed",
+        subject: `Donation Receipt ${finalReceipt}`,
+        message: `Thank you for your verified contribution of ${donation.currency} ${donation.amount.toLocaleString()} via ${gateway}. Receipt Reference: ${finalReceipt}.`,
+        idempotencyKey: `don_receipt_${donation.id}`,
+      });
     }
 
     return { matched: true, alreadyProcessed: false, donation: updated };

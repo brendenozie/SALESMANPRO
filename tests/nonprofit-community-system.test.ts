@@ -107,6 +107,104 @@ async function runTests() {
   assert.ok(donateRoute.includes("resolvePaymentCredentials") && donateRoute.includes("executeStkPush") && donateRoute.includes("initializePaystackTransaction"), "Public donate route must use existing SalesmanPro payment resolver, M-Pesa, and Paystack services");
   console.log("[PASS] 6. M-Pesa & Paystack webhook settlement integration assertions passed.");
 
+  // 7. Automated Lifecycle Notifications & PDF Receipt/Certificate Assertions
+  const notifyLib = fs.readFileSync(path.join(process.cwd(), "lib/nonprofit/notifications.ts"), "utf8");
+  assert.ok(notifyLib.includes("NotificationService.publishEvent") && notifyLib.includes("EmailService.sendEmail") && notifyLib.includes("sendOutboundProspectWhatsApp"), "Notification dispatcher must use existing NotificationService, EmailService, and WhatsApp outbound pipeline");
+
+  const settlementLib = fs.readFileSync(path.join(process.cwd(), "lib/nonprofit/donationSettlement.ts"), "utf8");
+  assert.ok(settlementLib.includes("dispatchNonprofitNotification"), "Donation settlement must trigger automated receipt notifications");
+
+  const membersApi = fs.readFileSync(path.join(process.cwd(), "app/api/admin/nonprofit/members/route.ts"), "utf8");
+  assert.ok(membersApi.includes("dispatchNonprofitNotification"), "Members API must trigger approval/rejection notifications");
+
+  const volunteersApi = fs.readFileSync(path.join(process.cwd(), "app/api/admin/nonprofit/volunteers/route.ts"), "utf8");
+  assert.ok(volunteersApi.includes("dispatchNonprofitNotification"), "Volunteers API must trigger review/assignment notifications");
+
+  const profileUi = fs.readFileSync(path.join(process.cwd(), "app/site/[slug]/nonprofit/profile/page.tsx"), "utf8");
+  assert.ok(profileUi.includes("downloadDonationReceiptPdf") && profileUi.includes("downloadMembershipCertificatePdf") && profileUi.includes("jspdf"), "Member portal must support PDF receipts & membership certificates via jspdf");
+  console.log("[PASS] 7. Automated notifications & PDF receipt/certificate assertions passed.");
+
+  // 8. Live DB + Webhook Round-Trip Verification (Non-Destructive Controlled Test)
+  let testCompanyId: string | null = null;
+  let testUserId: string | null = null;
+  let testDonorId: string | null = null;
+  let testCampaignId: string | null = null;
+  let testDonationId: string | null = null;
+
+  try {
+    const existingCompany = await prisma.company.findFirst({ where: { deletedAt: null }, select: { id: true } });
+    if (existingCompany) {
+      testCompanyId = existingCompany.id;
+      const testEmail = `nonprofit-e2e-${Date.now()}@test.local`;
+      const user = await prisma.user.create({
+        data: { email: testEmail, name: "E2E Sandbox Donor", role: "USER", companyId: testCompanyId },
+      });
+      testUserId = user.id;
+
+      const donor = await prisma.donor.create({
+        data: { userId: user.id, companyId: testCompanyId, name: "E2E Sandbox Donor", email: testEmail },
+      });
+      testDonorId = donor.id;
+
+      const campaign = await prisma.campaign.create({
+        data: { companyId: testCompanyId, name: "E2E Sandbox Campaign", goalAmount: 10000, currentAmount: 0, status: "ACTIVE" },
+      });
+      testCampaignId = campaign.id;
+
+      const txRef = generateReferenceCode("DON");
+      const donation = await prisma.donation.create({
+        data: {
+          companyId: testCompanyId,
+          donorId: donor.id,
+          userId: user.id,
+          campaignId: campaign.id,
+          donorName: "E2E Sandbox Donor",
+          donorEmail: testEmail,
+          amount: 2500,
+          currency: "KES",
+          paymentMethod: "MPESA",
+          status: "PENDING",
+          transactionId: txRef,
+        },
+      });
+      testDonationId = donation.id;
+
+      const { reconcileNonprofitDonation } = await import("../lib/nonprofit/donationSettlement");
+      const settled = await reconcileNonprofitDonation({
+        reference: txRef,
+        donationId: donation.id,
+        gateway: "MPESA",
+        isSuccess: true,
+        amountPaid: 2500,
+        receiptNumber: "MPESA-E2E-001",
+      });
+      assert.strictEqual(settled.matched, true);
+      assert.strictEqual(settled.alreadyProcessed, false);
+      assert.strictEqual(settled.donation?.status, "SUCCESS");
+
+      // Idempotency replay check
+      const replay = await reconcileNonprofitDonation({
+        reference: txRef,
+        donationId: donation.id,
+        gateway: "MPESA",
+        isSuccess: true,
+        amountPaid: 2500,
+        receiptNumber: "MPESA-E2E-001",
+      });
+      assert.strictEqual(replay.alreadyProcessed, true, "Duplicate webhook replay must be idempotent");
+
+      const updatedCampaign = await prisma.campaign.findUnique({ where: { id: campaign.id } });
+      assert.strictEqual(updatedCampaign?.currentAmount, 2500, "Campaign currentAmount must increment exactly once");
+      console.log("[PASS] 8. Live DB webhook settlement & idempotency round-trip passed.");
+    }
+  } finally {
+    if (testDonationId) await prisma.donation.delete({ where: { id: testDonationId } }).catch(() => {});
+    if (testCampaignId) await prisma.campaign.delete({ where: { id: testCampaignId } }).catch(() => {});
+    if (testDonorId) await prisma.donor.delete({ where: { id: testDonorId } }).catch(() => {});
+    if (testUserId) await prisma.user.delete({ where: { id: testUserId } }).catch(() => {});
+    await prisma.$disconnect();
+  }
+
   console.log("\nALL NON-PROFIT & COMMUNITY SYSTEM VERIFICATION TESTS PASSED!");
 }
 

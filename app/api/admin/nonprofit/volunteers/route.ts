@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
 import { recordNonprofitAudit } from "@/lib/nonprofit/audit";
+import { dispatchNonprofitNotification } from "@/lib/nonprofit/notifications";
 import { z } from "zod";
 
 const opportunitySchema = z.object({
@@ -95,6 +96,21 @@ export const POST = withApiHandler(
         entityId: vol.id,
         metadata: { status: body.status },
       });
+      await dispatchNonprofitNotification({
+        companyId,
+        userId: updated.userId,
+        recipientEmail: updated.email,
+        recipientPhone: updated.phone,
+        recipientName: updated.fullName,
+        eventType: "STORE_ANNOUNCEMENT",
+        title: `Volunteer Application ${body.status}`,
+        subject: `Volunteer Application Update: ${body.status}`,
+        message:
+          body.status === "APPROVED"
+            ? `Welcome ${updated.fullName}! Your volunteer profile has been APPROVED. You can now be assigned to upcoming opportunities.`
+            : `Your volunteer application status has been updated to ${body.status}.`,
+        idempotencyKey: `vol_review_${vol.id}_${body.status}`,
+      });
       return formatResponse(true, { data: updated }, "Volunteer status updated", 200);
     }
 
@@ -129,6 +145,18 @@ export const POST = withApiHandler(
           opportunityId: opp.id,
           notes: body.notes || null,
         },
+      });
+      await dispatchNonprofitNotification({
+        companyId,
+        userId: vol.userId,
+        recipientEmail: vol.email,
+        recipientPhone: vol.phone,
+        recipientName: vol.fullName,
+        eventType: "STORE_ANNOUNCEMENT",
+        title: `New Volunteer Assignment: ${opp.title}`,
+        subject: `Volunteer Assignment: ${opp.title}`,
+        message: `Hello ${vol.fullName}, you have been assigned to "${opp.title}"${opp.location ? ` at ${opp.location}` : ""}.`,
+        idempotencyKey: `vol_assign_${assignment.id}`,
       });
       return formatResponse(true, { data: assignment }, "Volunteer assigned", 201);
     }

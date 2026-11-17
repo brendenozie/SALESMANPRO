@@ -11,6 +11,7 @@ import {
   UserCircleIcon,
   IdentificationIcon,
   UserGroupIcon,
+  ArrowDownTrayIcon,
 } from '@heroicons/react/24/outline';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -74,6 +75,56 @@ export default function CommunityDashboard() {
   const groups = data?.groups || [];
   const donations = data?.items || [];
 
+  const downloadDonationReceiptPdf = async (d: any) => {
+    const { jsPDF } = await import('jspdf');
+    const doc = new jsPDF();
+    doc.setFontSize(18);
+    doc.text(data?.organizationName || 'Organization', 20, 25);
+    doc.setFontSize(12);
+    doc.text('OFFICIAL DONATION RECEIPT', 20, 35);
+    doc.line(20, 39, 190, 39);
+
+    doc.setFontSize(11);
+    doc.text(`Receipt Number: ${d.receiptNumber || d.transactionId || d.id}`, 20, 52);
+    doc.text(`Date: ${new Date(d.donationDate).toLocaleDateString()}`, 20, 62);
+    doc.text(`Donor: ${session?.user?.name || session?.user?.email || 'Supporter'}`, 20, 72);
+    doc.text(`Campaign / Fund: ${d.campaignName}`, 20, 82);
+    doc.text(`Amount Confirmed: ${d.currency} ${Number(d.amount).toLocaleString()}`, 20, 92);
+    doc.text(`Payment Method: ${d.paymentMethod || 'Verified Gateway'}`, 20, 102);
+    doc.text(`Status: ${d.status}`, 20, 112);
+
+    doc.setFontSize(9);
+    doc.text('Thank you for supporting our mission and community.', 20, 132);
+    doc.save(`receipt-${d.receiptNumber || d.id}.pdf`);
+  };
+
+  const downloadMembershipCertificatePdf = async () => {
+    if (!membership || membership.status !== 'ACTIVE') return;
+    const { jsPDF } = await import('jspdf');
+    const doc = new jsPDF({ orientation: 'landscape' });
+    doc.setDrawColor(16, 185, 129);
+    doc.setLineWidth(2);
+    doc.rect(12, 12, 273, 186);
+
+    doc.setFontSize(24);
+    doc.text(data?.organizationName || 'Organization', 148, 45, { align: 'center' });
+    doc.setFontSize(16);
+    doc.text('CERTIFICATE OF MEMBERSHIP', 148, 62, { align: 'center' });
+
+    doc.setFontSize(12);
+    doc.text('This certifies that', 148, 88, { align: 'center' });
+    doc.setFontSize(22);
+    doc.text(session?.user?.name || session?.user?.email || 'Member', 148, 105, { align: 'center' });
+
+    doc.setFontSize(12);
+    doc.text(`Membership Number: ${membership.membershipNumber || 'ACTIVE'}`, 148, 125, { align: 'center' });
+    doc.text(`Category: ${membership.category}  |  Status: ${membership.status}`, 148, 137, { align: 'center' });
+    if (membership.joinedAt) {
+      doc.text(`Member Since: ${new Date(membership.joinedAt).toLocaleDateString()}`, 148, 149, { align: 'center' });
+    }
+    doc.save(`membership-certificate-${membership.membershipNumber || membership.id}.pdf`);
+  };
+
   return (
     <div className="min-h-screen bg-[#F3F6F4] py-10 px-4">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -92,6 +143,14 @@ export default function CommunityDashboard() {
             <Link href={`/site/${slug}/nonprofit/donate`} className="px-4 py-2 bg-emerald-600 text-white rounded-xl text-sm font-semibold">
               Donate
             </Link>
+            {membership?.status === 'ACTIVE' && (
+              <button
+                onClick={downloadMembershipCertificatePdf}
+                className="px-4 py-2 bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+              >
+                <ArrowDownTrayIcon className="w-4 h-4" /> Membership Certificate
+              </button>
+            )}
             {!membership && (
               <Link href={`/site/${slug}/nonprofit/membership`} className="px-4 py-2 bg-slate-900 text-white rounded-xl text-sm font-semibold">
                 Apply for Membership
@@ -148,9 +207,19 @@ export default function CommunityDashboard() {
                     </div>
                     <div className="text-right">
                       <p className="font-bold text-slate-900">{d.currency} {d.amount.toLocaleString()}</p>
-                      <span className={`text-xs font-semibold ${d.status === 'SUCCESS' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                        {d.status}
-                      </span>
+                      <div className="flex items-center justify-end gap-2">
+                        <span className={`text-xs font-semibold ${d.status === 'SUCCESS' ? 'text-emerald-600' : 'text-amber-600'}`}>
+                          {d.status}
+                        </span>
+                        {d.status === 'SUCCESS' && (
+                          <button
+                            onClick={() => downloadDonationReceiptPdf(d)}
+                            className="text-xs text-emerald-700 hover:underline inline-flex items-center gap-0.5 font-semibold"
+                          >
+                            <ArrowDownTrayIcon className="w-3.5 h-3.5" /> PDF
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}

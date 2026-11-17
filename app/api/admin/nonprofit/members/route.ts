@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
 import { generateReferenceCode, recordNonprofitAudit } from "@/lib/nonprofit/audit";
+import { dispatchNonprofitNotification } from "@/lib/nonprofit/notifications";
 import { z } from "zod";
 
 const createMemberSchema = z.object({
@@ -144,6 +145,26 @@ export const PATCH = withApiHandler(
       entityId: id,
       metadata: { prevStatus: existing.status, nextStatus: updated.status },
     });
+
+    if (updates.status && updates.status !== existing.status && ["ACTIVE", "REJECTED", "SUSPENDED"].includes(updates.status)) {
+      const statusMessage =
+        updates.status === "ACTIVE"
+          ? `Congratulations ${updated.fullName}! Your membership is now ACTIVE. Membership Number: ${updated.membershipNumber || "Assigned"}.`
+          : `Your membership status has been updated to ${updates.status}. Please contact the organization administrator for details.`;
+
+      await dispatchNonprofitNotification({
+        companyId,
+        userId: updated.userId,
+        recipientEmail: updated.email,
+        recipientPhone: updated.phone,
+        recipientName: updated.fullName,
+        eventType: "STORE_ANNOUNCEMENT",
+        title: `Membership Application ${updates.status}`,
+        subject: `Membership Status Update: ${updates.status}`,
+        message: statusMessage,
+        idempotencyKey: `member_status_${updated.id}_${updates.status}`,
+      });
+    }
 
     return formatResponse(true, { data: updated }, "Member updated", 200);
   },
