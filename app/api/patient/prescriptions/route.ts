@@ -33,6 +33,7 @@ async function getHandler(request: Request) {
 
     let prescriptions = await prisma.prescription.findMany({
       where: whereClause,
+      take: 100,
       include: {
         patient: { include: { user: true } },
         doctor: { include: { User: { select: { name: true } } } },
@@ -84,7 +85,7 @@ async function getHandler(request: Request) {
     return formatResponse(
       false,
       null,
-      err.message || "Internal server error",
+      "Failed to fetch prescriptions",
       500
     );
   }

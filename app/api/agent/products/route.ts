@@ -14,6 +14,7 @@ export const GET = withApiHandler(async (req: Request) => {
 
   try {
     const products = await prisma.product.findMany({
+      take: 100,
       // include: {
       //   InventoryItem: true, // Uncomment if you want inventory details
       // },
@@ -22,7 +23,7 @@ export const GET = withApiHandler(async (req: Request) => {
     return formatResponse(true, products, "Products fetched successfully", 200);
   } catch (error: any) {
     console.error("Error fetching products:", error);
-    return formatResponse(false, null, error.message || "Internal server error", 500);
+    return formatResponse(false, null, "Failed to fetch products", 500);
   }
 });
 

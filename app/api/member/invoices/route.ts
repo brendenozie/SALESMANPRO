@@ -20,6 +20,7 @@ export async function GET(req: Request) {
         userId,
         ...(companyId ? { companyId } : {}),
       },
+      take: 100,
       include: {
         orderItems: {
           select: {
@@ -47,6 +48,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, invoices: formatted });
   } catch (error: any) {
     console.error("Failed to fetch member invoices:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to fetch member invoices" }, { status: 500 });
   }
 }

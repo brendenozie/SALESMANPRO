@@ -25,6 +25,7 @@ async function getDepartments(request: Request) {
 
     const departments = await prisma.department.findMany({
       where: { companyId },
+      take: 100,
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     });
@@ -37,7 +38,7 @@ async function getDepartments(request: Request) {
     return formatResponse(true, departmentOptions, "Departments fetched successfully", 200);
   } catch (error: any) {
     console.error("Error fetching departments:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch departments", 500);
+    return formatResponse(false, null, "Failed to fetch departments", 500);
   }
 }
 

@@ -50,6 +50,7 @@ export async function GET(req: Request) {
     } else if (userId) {
       const consumers = await prisma.consumer.findMany({
         where: { userId },
+        take: 50,
         select: { id: true },
       });
       effectiveConsumerIds = consumers.map((c) => c.id);
@@ -62,12 +63,14 @@ export async function GET(req: Request) {
           targetType: "COURSE",
           status: "ACTIVE",
         },
+        take: 100,
       });
 
       const courseIds = entitlements.map((e) => e.targetId);
       if (courseIds.length > 0) {
         const entitledCourses = await prisma.course.findMany({
           where: { id: { in: courseIds } },
+          take: 100,
           include: courseInclude,
         });
 
@@ -112,6 +115,7 @@ export async function GET(req: Request) {
     if (enrollmentOrConditions.length > 0) {
       const enrollments = await prisma.courseEnrollment.findMany({
         where: { OR: enrollmentOrConditions },
+        take: 100,
         include: { course: { include: courseInclude } },
         orderBy: { updatedAt: "desc" },
       });
@@ -154,7 +158,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("Failed to query user acquired courses:", error);
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Failed to query user acquired courses" },
       { status: 500 },
     );
   }

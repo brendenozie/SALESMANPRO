@@ -32,6 +32,7 @@ async function getHandler(request: Request) {
 
     let invoices = await prisma.patientInvoices.findMany({
       where: whereClause,
+      take: 100,
       include: {
         patient: { select: { name: true } },
       },
@@ -88,7 +89,7 @@ async function getHandler(request: Request) {
     return formatResponse(
       false,
       null,
-      err.message || "Internal server error",
+      "Failed to fetch invoices",
       500
     );
   }

@@ -33,6 +33,7 @@ async function getSubjects(request: Request) {
           some: { academicLevelId },
         },
       },
+      take: 100,
       select: {
         id: true,
         title: true,
@@ -48,7 +49,7 @@ async function getSubjects(request: Request) {
     return formatResponse(true, courseOptions, 'Subjects fetched successfully', 200);
   } catch (error: any) {
     console.error('Error fetching courses for academic level:', error);
-    return formatResponse(false, null, error.message || 'Failed to fetch subjects', 500);
+    return formatResponse(false, null, "Failed to fetch subjects", 500);
   }
 }
 

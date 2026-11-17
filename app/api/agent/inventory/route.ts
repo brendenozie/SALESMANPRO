@@ -20,6 +20,7 @@ async function getAgentInventory(req: Request, { params }: { params: { id: strin
     // Fetch agent inventory and related product data
     const agentInventory = await prisma.agentInventory.findMany({
       where: { salesAgentId },
+      take: 200,
       include: {
         inventoryItem: {
           include: {
@@ -32,6 +33,7 @@ async function getAgentInventory(req: Request, { params }: { params: { id: strin
     // Fetch client inventory related to the sales agent
     const clientInventory = await prisma.clientInventory.findMany({
       where: { salesAgentId },
+      take: 200,
       include: {
         inventoryItem: {
           include: {
@@ -93,7 +95,7 @@ async function getAgentInventory(req: Request, { params }: { params: { id: strin
     return NextResponse.json(
       {
         message: "An error occurred while fetching inventory.",
-        error: error.message || "Unknown error",
+        error: "Failed to fetch inventory",
       },
       { status: 500 }
     );

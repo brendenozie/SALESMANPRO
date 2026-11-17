@@ -73,6 +73,7 @@ salesAgent: true,
   const commissions: any[] = [];
   const productCommissions = await prisma.commission.findMany({
     where: { productId: product.id },
+    take: 50,
   });
 
   // Safely resolve a numeric sales price from the product (handle different possible field names)

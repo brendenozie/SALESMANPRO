@@ -19,6 +19,7 @@ export async function GET(req: Request) {
         userId,
         ...(companyId ? { companyId } : {}),
       },
+      take: 50,
       select: { id: true },
     });
 
@@ -31,6 +32,7 @@ export async function GET(req: Request) {
           { userId },
         ],
       },
+      take: 100,
       include: {
         educator: {
           select: {
@@ -65,6 +67,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ success: true, appointments: formatted });
   } catch (error: any) {
     console.error("Failed to fetch member appointments:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to fetch member appointments" }, { status: 500 });
   }
 }

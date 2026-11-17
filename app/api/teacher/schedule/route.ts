@@ -33,6 +33,7 @@ export const GET = withApiHandler(async (request: Request) => {
     // 2. Fetch ClassSchedule entries assigned to this educator
     const classSchedules = await prisma.classSchedule.findMany({
       where: { educatorId: educator.id },
+      take: 100,
       select: {
         id: true,
         dayOfWeek: true,
@@ -76,6 +77,7 @@ export const GET = withApiHandler(async (request: Request) => {
           { targetEducatorIds: { has: educator.id } },
         ],
       },
+      take: 100,
       select: {
         id: true,
         title: true,
@@ -112,6 +114,6 @@ export const GET = withApiHandler(async (request: Request) => {
     });
   } catch (error: any) {
     console.error("Error fetching teacher schedule:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch teacher schedule", 500);
+    return formatResponse(false, null, "Failed to fetch teacher schedule", 500);
   }
 });

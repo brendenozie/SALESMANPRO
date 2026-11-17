@@ -9,13 +9,14 @@ export const GET = withApiHandler(async (req: Request) => {
   try {
     // Example: fetch all tasks, ordered by dueTime ascending
     const tasks = await prisma.task.findMany({
+      take: 100,
       orderBy: { dueTime: "asc" },
     });
 
     return formatResponse(true, tasks);
   } catch (error: any) {
     console.error("Error fetching tasks:", error);
-    return formatResponse(false, null, error.message || "Internal server error", 500);
+    return formatResponse(false, null, "Failed to fetch tasks", 500);
   }
 });
 

@@ -84,6 +84,7 @@ async function getEvents(request: Request) {
     
     const events = await prisma.event.findMany({
       where: whereClause,
+      take: 100,
       include: {
         organizer: { select: { id: true, name: true, email: true } },
         company: { select: { id: true, name: true } },

@@ -25,6 +25,7 @@ async function getParents(request: Request) {
 
     const parents = await prisma.parent.findMany({
       where: { companyId: educator.companyId },
+      take: 100,
       include: {
         user: {
           select: { name: true, email: true },
@@ -42,7 +43,7 @@ async function getParents(request: Request) {
     return formatResponse(true, parentOptions, 'Parents fetched successfully', 200);
   } catch (error: any) {
     console.error('Error fetching parents:', error);
-    return formatResponse(false, null, error.message || 'Failed to fetch parents', 500);
+    return formatResponse(false, null, "Failed to fetch parents", 500);
   }
 }
 

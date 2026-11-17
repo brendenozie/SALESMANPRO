@@ -7,6 +7,7 @@ import { formatResponse } from "@/lib/formatResponse";
 export const GET = withApiHandler(async (request: Request) => {
 
 const agents = await prisma.salesAgent.findMany({
+  take: 100,
   include: {
     commissions: {
       orderBy: { createdAt: "desc" },

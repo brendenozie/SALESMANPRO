@@ -26,6 +26,7 @@ async function getEducators(request: Request) {
 
     // Find educators assigned to the academic level or instructing courses in that level
     const educators = await prisma.educator.findMany({
+      take: 100,
       where: {
         companyId,
         OR: [
@@ -62,7 +63,7 @@ async function getEducators(request: Request) {
     return formatResponse(true, educatorOptions, "Educators fetched successfully", 200);
   } catch (error: any) {
     console.error("Error fetching educators for academic level:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch educators", 500);
+    return formatResponse(false, null, "Failed to fetch educators", 500);
   }
 }
 

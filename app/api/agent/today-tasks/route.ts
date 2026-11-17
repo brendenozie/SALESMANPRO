@@ -20,6 +20,7 @@ export const GET = withApiHandler(async (req: Request) => {
 
     // Fetch tasks due today only
     const tasks = await prisma.task.findMany({
+      take: 100,
       where: {
         dueDate: {
           gte: today,    // Start of today
@@ -32,7 +33,7 @@ export const GET = withApiHandler(async (req: Request) => {
     return formatResponse(true, tasks);
   } catch (error: any) {
     console.error("Error fetching today's tasks:", error);
-    return formatResponse(false, null, error.message || "Internal server error", 500);
+    return formatResponse(false, null, "Failed to fetch today's tasks", 500);
   }
 });
 

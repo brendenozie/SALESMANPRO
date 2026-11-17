@@ -14,6 +14,7 @@ async function getAgents(req: Request) {
 
   try {
     const agents = await prisma.salesAgent.findMany({
+      take: 100,
       include: {
         user: {
           select: { id: true, name: true, email: true },

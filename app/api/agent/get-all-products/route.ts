@@ -11,7 +11,7 @@ async function getAllProducts(req: Request) {
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   try {
-    const products = await prisma.product.findMany();
+    const products = await prisma.product.findMany({ take: 100 });
     return formatResponse(true, products);
   } catch (error) {
     return formatResponse(false, null, "Error fetching products", 500);

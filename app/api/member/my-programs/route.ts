@@ -30,6 +30,7 @@ export async function GET(req: Request) {
 
     // Query active and valid paid programs
     const paidOrders = await prisma.customerOrder.findMany({
+      take: 100,
       where: {
         consumerId: consumerId,
         // Ensure to pull items where payment actually went through
@@ -70,7 +71,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("Failed to retrieve user programs:", error);
     return new NextResponse(
-      JSON.stringify({ success: false, error: error.message }),
+      JSON.stringify({ success: false, error: "Failed to retrieve user programs" }),
       {
         status: 500,
         headers: CORS_HEADERS,

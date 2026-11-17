@@ -17,6 +17,7 @@ export const GET = withApiHandler(async (request: Request) => {
       patientId: authCtx.patientId,
       status: "VERIFIED",
     },
+    take: 100,
     orderBy: { verifiedAt: "desc" },
     select: {
       id: true,

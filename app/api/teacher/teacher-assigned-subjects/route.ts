@@ -62,6 +62,7 @@ export const GET = withApiHandler(async (request: Request) => {
           },
         ],
       },
+      take: 100,
       include: {
         academicLevels: {
           select: { academicLevel: { select: { id: true, name: true, description: true } } },
@@ -88,6 +89,7 @@ export const GET = withApiHandler(async (request: Request) => {
     });
 
     // const assignedCourses = await prisma.course.findMany({
+    //   take: 100,
     //   where: {
     //     companyId: educator.companyId,
     //     OR: [
@@ -181,7 +183,7 @@ export const GET = withApiHandler(async (request: Request) => {
     return formatResponse(true, { teacherInfo, themeSettings, teacherClasses });
   } catch (error: any) {
     console.error("Error fetching teacher subjects:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch teacher subjects", 500);
+    return formatResponse(false, null, "Failed to fetch teacher subjects", 500);
   }
 });
 
