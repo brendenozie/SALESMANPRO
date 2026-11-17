@@ -43,8 +43,10 @@ export default function MediaEntertainmentView({ media, related, storeFormData }
 
   // Purchase modal
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [purchasing, setPurchasing] = useState(false);
   const [purchaseSuccess, setPurchaseSuccess] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Likes & Shares
@@ -110,7 +112,7 @@ export default function MediaEntertainmentView({ media, related, storeFormData }
     }
   };
 
-  // Perform purchase checkout
+  // Perform purchase checkout (M-Pesa STK Push + server-verified polling)
   const handleConfirmPurchase = async () => {
     if (authStatus === 'unauthenticated') {
       const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
@@ -118,33 +120,66 @@ export default function MediaEntertainmentView({ media, related, storeFormData }
       return;
     }
 
+    if (price > 0 && !phoneNumber.trim()) {
+      setErrorMessage('Please enter your M-Pesa phone number (e.g. 254712345678).');
+      return;
+    }
+
     setPurchasing(true);
     setErrorMessage(null);
+    setStatusMessage(null);
     try {
+      const contentType = media.contentType || 'CONTENT';
       const res = await fetch('/api/content/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contentType: media.contentType || 'CONTENT',
+          contentType,
           contentId: media.id,
-          amount: price,
-          currency,
-          paymentMethod: 'TEST_INSTANT',
+          phoneNumber: phoneNumber.trim(),
+          paymentMethod: 'MPESA',
           companyId: media.companyId,
         }),
       });
 
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error || 'Payment failed to process');
+        throw new Error(data.error || 'Payment failed to initiate');
       }
 
-      setPurchaseSuccess(true);
-      setHasAccess(true);
-      setTimeout(() => {
-        setIsCheckoutOpen(false);
-        setPurchaseSuccess(false);
-      }, 1500);
+      if (data.hasAccess) {
+        setPurchaseSuccess(true);
+        setHasAccess(true);
+        setTimeout(() => {
+          setIsCheckoutOpen(false);
+          setPurchaseSuccess(false);
+        }, 1500);
+        return;
+      }
+
+      // Async M-Pesa STK Push: poll /api/content/access until callback confirms payment
+      setStatusMessage('M-Pesa prompt sent to your phone. Waiting for confirmation...');
+      for (let attempt = 0; attempt < 20; attempt++) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const accessRes = await fetch(
+          `/api/content/access?contentType=${encodeURIComponent(contentType)}&contentId=${encodeURIComponent(media.id)}`
+        );
+        if (accessRes.ok) {
+          const accessData = await accessRes.json();
+          if (accessData.hasAccess) {
+            setPurchaseSuccess(true);
+            setHasAccess(true);
+            setStatusMessage(null);
+            setTimeout(() => {
+              setIsCheckoutOpen(false);
+              setPurchaseSuccess(false);
+            }, 1500);
+            return;
+          }
+        }
+      }
+
+      setStatusMessage('Payment prompt sent. Once you confirm on your phone, click Stream Now or refresh.');
     } catch (err: any) {
       setErrorMessage(err.message || 'Payment processing error');
     } finally {
@@ -409,13 +444,34 @@ export default function MediaEntertainmentView({ media, related, storeFormData }
               <div className="bg-slate-950 p-4 rounded-2xl border border-slate-800 mb-6">
                 <div className="flex justify-between items-center text-sm font-semibold text-white mb-2">
                   <span className="truncate pr-4">{media?.name}</span>
-                  <span className="text-amber-400 font-mono">${price.toFixed(2)}</span>
+                  <span className="text-amber-400 font-mono">{currency} {price.toFixed(2)}</span>
                 </div>
                 <div className="flex justify-between text-xs text-slate-400">
                   <span>Licence</span>
                   <span>Consumer Lifetime Entitlement</span>
                 </div>
               </div>
+
+              {price > 0 && !purchaseSuccess && (
+                <div className="mb-4">
+                  <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                    M-Pesa Phone Number
+                  </label>
+                  <input
+                    type="tel"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    placeholder="e.g. 254712345678"
+                    className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500"
+                  />
+                </div>
+              )}
+
+              {statusMessage && (
+                <div className="p-3 mb-4 rounded-xl bg-violet-950/40 border border-violet-800 text-violet-200 text-xs">
+                  {statusMessage}
+                </div>
+              )}
 
               {errorMessage && (
                 <div className="p-3 mb-4 rounded-xl bg-rose-950/40 border border-rose-900 text-rose-300 text-xs">
@@ -433,9 +489,9 @@ export default function MediaEntertainmentView({ media, related, storeFormData }
                   <button
                     onClick={handleConfirmPurchase}
                     disabled={purchasing}
-                    className="w-full py-3.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-violet-600/30 flex items-center justify-center gap-2"
+                    className="w-full py-3.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-bold text-xs uppercase tracking-wider transition-colors shadow-lg shadow-violet-600/30 flex items-center justify-center gap-2 disabled:opacity-50"
                   >
-                    {purchasing ? 'Processing Order...' : `Confirm & Pay $${price.toFixed(2)}`}
+                    {purchasing ? 'Waiting for M-Pesa...' : `Pay via M-Pesa (${currency} ${price.toFixed(2)})`}
                   </button>
                   <button
                     onClick={() => setIsCheckoutOpen(false)}

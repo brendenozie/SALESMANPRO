@@ -24,7 +24,6 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const contentId = searchParams.get("contentId");
     const contentType = (searchParams.get("contentType") || "VIDEO").toUpperCase();
-    const customerId = searchParams.get("customerId");
 
     if (!contentId) {
       return NextResponse.json({ error: "Missing contentId parameter" }, { status: 400 });
@@ -32,6 +31,7 @@ export async function GET(req: NextRequest) {
 
     const session = await getServerSession(authOptions);
     const userId = session?.user?.id;
+    const userEmail = session?.user?.email;
     const userRole = session?.user?.role;
     const userCompanyId = (session?.user as any)?.companyId;
 
@@ -39,6 +39,7 @@ export async function GET(req: NextRequest) {
     let mediaUrl: string | null = null;
     let isPremium = false;
     let companyId: string | null = null;
+    let isPubliclyPublished = true;
 
     if (contentType === "VIDEO") {
       const video = await prisma.video.findUnique({
@@ -50,6 +51,7 @@ export async function GET(req: NextRequest) {
       }
       mediaUrl = video.mediaAsset?.url || null;
       companyId = video.companyId;
+      isPubliclyPublished = video.status === "PUBLISHED";
 
       const parentBlog = await prisma.blog.findFirst({
         where: { videoAlbumId: video.albumId },
@@ -61,7 +63,7 @@ export async function GET(req: NextRequest) {
     } else if (contentType === "BLOG" || contentType === "ARTICLE") {
       const blog = await prisma.blog.findUnique({
         where: { id: contentId },
-        select: { isPremium: true, price: true, contentUrl: true, companyId: true, media: true },
+        select: { isPremium: true, price: true, contentUrl: true, companyId: true, media: true, status: true, scheduledAt: true },
       });
       if (!blog) {
         return NextResponse.json({ error: "Article not found" }, { status: 404 });
@@ -69,6 +71,19 @@ export async function GET(req: NextRequest) {
       mediaUrl = blog.contentUrl || null;
       companyId = blog.companyId;
       isPremium = Boolean(blog.isPremium && (blog.price || 0) > 0);
+      isPubliclyPublished = blog.status === "PUBLISHED" && (!blog.scheduledAt || blog.scheduledAt <= new Date());
+    } else if (contentType === "PODCAST") {
+      const podcast = await prisma.podcast.findUnique({
+        where: { id: contentId },
+        select: { audioUrl: true, companyId: true, isPremium: true, price: true, status: true },
+      });
+      if (!podcast) {
+        return NextResponse.json({ error: "Podcast not found" }, { status: 404 });
+      }
+      mediaUrl = podcast.audioUrl || null;
+      companyId = podcast.companyId;
+      isPremium = Boolean(podcast.isPremium && (podcast.price || 0) > 0);
+      isPubliclyPublished = podcast.status === "PUBLISHED";
     } else if (contentType === "CONTENT") {
       const content = await prisma.content.findUnique({
         where: { id: contentId },
@@ -81,28 +96,40 @@ export async function GET(req: NextRequest) {
       }
       mediaUrl = content.contentUrl || content.videoAlbum?.videos?.[0]?.mediaAsset?.url || null;
       companyId = content.companyId;
+      isPubliclyPublished =
+        (content.published || content.status === "Published") &&
+        (!content.publishDate || content.publishDate <= new Date());
     }
 
     if (!mediaUrl) {
       return NextResponse.json({ error: "No media stream associated with this content" }, { status: 404 });
     }
 
+    const isTenantStaff = Boolean(
+      userId &&
+      companyId &&
+      userCompanyId === companyId &&
+      ["ADMIN", "SUPER_ADMIN", "STAFF", "WRITER", "EDITOR", "EDITORIAL_MANAGER"].includes(
+        (userRole || "").toUpperCase()
+      )
+    );
+
+    if (!isPubliclyPublished && !isTenantStaff) {
+      return NextResponse.json(
+        { error: "Forbidden: This content is not published yet." },
+        { status: 403 }
+      );
+    }
+
     // 2. Access verification
     if (isPremium) {
-      let isAuthorized = false;
+      let isAuthorized = isTenantStaff;
 
-      // A. Tenant Admin / Staff bypass
-      if (userId && companyId && userCompanyId === companyId) {
-        if (userRole === "ADMIN" || userRole === "SUPER_ADMIN" || userRole === "STAFF" || userRole === "WRITER") {
-          isAuthorized = true;
-        }
-      }
-
-      // B. Entitlement check
+      // B. Entitlement check (using authenticated session identity only)
       if (!isAuthorized) {
         const orConditions: any[] = [];
-        if (userId) orConditions.push({ userId });
-        if (customerId) orConditions.push({ customerId });
+        if (userId) orConditions.push({ userId }, { consumerId: userId });
+        if (userEmail) orConditions.push({ customerId: userEmail });
 
         if (orConditions.length > 0) {
           const accessRecord = await prisma.contentAccess.findFirst({

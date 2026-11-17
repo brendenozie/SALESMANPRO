@@ -52,40 +52,51 @@ export default function MediaSite({ pageData, companyId }: { pageData: StoreForm
       }));
     }
 
-    // Fetch live media content for this tenant if not already present
-    const cid = companyId || pageData?.id || (pageData as any)?.companyId;
-    if (cid) {
-      fetch(`/api/admin/content?companyId=${cid}&limit=12`)
+    // Fetch live published media content from public tenant API
+    const storeSlug = pageData?.slug || storeFormData?.slug || companyId;
+    if (storeSlug) {
+      fetch(`/api/site/${encodeURIComponent(storeSlug)}/media?limit=12`)
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
-          if (data?.data && Array.isArray(data.data) && data.data.length > 0) {
-            const liveContent = data.data;
+          const liveContent = Array.isArray(data?.data) ? data.data : [];
+          if (liveContent.length > 0) {
+            const basePath = pageData?.slug ? `/site/${pageData.slug}` : `/site/${storeSlug}`;
             setDisplayData((prev: any) => ({
               ...prev,
-              latestVideos: prev.latestVideos?.length > 0 ? prev.latestVideos : liveContent.filter((c: any) => c.type === 'VIDEO').map((v: any) => ({
-                id: v.id,
-                title: v.title,
-                imageUrl: v.mediaAsset?.thumbnailUrl || v.mediaAsset?.url || '/images/default-video.jpg',
-                ctaLink: `/site/${pageData?.slug || ''}/media/products/${v.id}`,
-                duration: v.duration || 'Feature',
-                category: v.type || 'Video'
-              })),
-              latestReleases: prev.latestReleases?.length > 0 ? prev.latestReleases : liveContent.map((c: any) => ({
-                id: c.id,
-                title: c.title,
-                imageUrl: c.mediaAsset?.thumbnailUrl || c.mediaAsset?.url || '/images/default-media.jpg',
-                releaseDate: new Date(c.createdAt).toLocaleDateString(),
-                slug: `products/${c.id}`,
-                genre: c.type || 'Media'
-              })),
-              topPicks: prev.topPicks?.length > 0 ? prev.topPicks : liveContent.filter((c: any) => c.isFeature).map((f: any) => ({
-                id: f.id,
-                title: f.title,
-                description: f.description || '',
-                imageUrl: f.mediaAsset?.thumbnailUrl || f.mediaAsset?.url || '/images/default-media.jpg',
-                ctaLink: `/site/${pageData?.slug || ''}/media/products/${f.id}`,
-                type: f.type || 'Featured'
-              }))
+              latestVideos: prev.latestVideos?.length > 0
+                ? prev.latestVideos
+                : liveContent
+                    .filter((c: any) => c.contentType === 'VIDEO' || c.contentType === 'CONTENT')
+                    .map((v: any) => ({
+                      id: v.id,
+                      title: v.title,
+                      imageUrl: v.thumbnailUrl || '/images/default-video.jpg',
+                      ctaLink: `${basePath}/media/products/${v.id}`,
+                      duration: v.duration ? `${Math.round(v.duration)}m` : 'Feature',
+                      category: v.contentType || 'Video',
+                    })),
+              latestReleases: prev.latestReleases?.length > 0
+                ? prev.latestReleases
+                : liveContent.map((c: any) => ({
+                    id: c.id,
+                    title: c.title,
+                    imageUrl: c.thumbnailUrl || '/images/default-media.jpg',
+                    releaseDate: new Date(c.createdAt).toLocaleDateString(),
+                    slug: `products/${c.id}`,
+                    genre: c.contentType || 'Media',
+                  })),
+              topPicks: prev.topPicks?.length > 0
+                ? prev.topPicks
+                : liveContent
+                    .filter((c: any) => c.isFeatured)
+                    .map((f: any) => ({
+                      id: f.id,
+                      title: f.title,
+                      description: f.description || '',
+                      imageUrl: f.thumbnailUrl || '/images/default-media.jpg',
+                      ctaLink: `${basePath}/media/products/${f.id}`,
+                      type: f.contentType || 'Featured',
+                    })),
             }));
           }
         })
@@ -116,12 +127,18 @@ export default function MediaSite({ pageData, companyId }: { pageData: StoreForm
 
   const activeData = displayData || defaultStoreData;
 
+  const resolveMediaHref = (item: any) => {
+    const idOrSlug = item?.id || item?.slug || "";
+    const clean = String(idOrSlug).replace(/^products\//, "");
+    return `/site/${activeData.slug}/media/products/${clean}`;
+  };
+
   const sectionMap: Record<string, React.ReactNode> = {
     'media-hero': (
       <MediaHeroSection
         slideData={activeData.heroSlides}
         onPlay={(slide: any) =>
-          router.push(`/${activeData.slug}/video/${slide.slug}`)
+          router.push(resolveMediaHref(slide))
         }
       />
     ),
@@ -129,7 +146,7 @@ export default function MediaSite({ pageData, companyId }: { pageData: StoreForm
       <MediaHeroSection
         slideData={activeData.heroSlides}
         onPlay={(slide: any) =>
-          router.push(`/${activeData.slug}/video/${slide.slug}`)
+          router.push(resolveMediaHref(slide))
         }
       />
     ),
@@ -154,7 +171,7 @@ export default function MediaSite({ pageData, companyId }: { pageData: StoreForm
     'latest-releases': (
       <LatestReleasesSection
         releases={activeData.latestReleases}
-        onPlay={(item: any) => router.push(item.videoSlug ? `/${activeData.slug}/video/${item.videoSlug}` : `/${activeData.slug}/media/${item.slug}`)}
+        onPlay={(item: any) => router.push(resolveMediaHref(item))}
       />
     ),
     'featured-articles': (
@@ -188,7 +205,7 @@ export default function MediaSite({ pageData, companyId }: { pageData: StoreForm
         <MediaHeroSection
           slideData={activeData.heroSlides}
           onPlay={(slide: any) =>
-            router.push(`/${activeData.slug}/video/${slide.slug}`)
+            router.push(resolveMediaHref(slide))
           }
         />
       </div>
@@ -207,7 +224,7 @@ export default function MediaSite({ pageData, companyId }: { pageData: StoreForm
       <div id="section-latest-releases" data-editor-section="latest-releases" data-editor-component="LatestReleasesSection">
         <LatestReleasesSection
           releases={activeData.latestReleases}
-          onPlay={(item: any) => router.push(item.videoSlug ? `/${activeData.slug}/video/${item.videoSlug}` : `/${activeData.slug}/media/${item.slug}`)}
+          onPlay={(item: any) => router.push(resolveMediaHref(item))}
         />
       </div>
       <div id="section-featured-articles" data-editor-section="featured-articles" data-editor-component="FeaturedArticlesSection">

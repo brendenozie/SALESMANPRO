@@ -1,43 +1,93 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/users/[id]/route.ts
-import { NextRequest } from "next/server";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { ROLES, UserStatus } from "@prisma/client";
 
-// PUT /api/users/[id]
-// Handles updating an existing user
-async function handlePUT(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
+const ALLOWED_STAFF_ROLES = new Set<string>([
+  "ADMIN",
+  "STAFF",
+  "MODERATOR",
+  "EDITORIAL_MANAGER",
+  "EDITOR",
+  "WRITER",
+  "CONTRIBUTOR",
+  "SOCIAL_MANAGER",
+  "ANALYST",
+]);
+
+function normalizeStaffRole(role?: string): ROLES | undefined {
+  if (!role) return undefined;
+  const upper = role.toUpperCase();
+  const aliasMap: Record<string, ROLES> = {
+    ADMIN: ROLES.ADMIN,
+    EDITOR: ROLES.EDITOR,
+    CONTRIBUTOR: ROLES.CONTRIBUTOR,
+    WRITER: ROLES.WRITER,
+    MODERATOR: ROLES.MODERATOR,
+    VIEWER: ROLES.USER,
+  };
+  if (aliasMap[upper]) return aliasMap[upper];
+  if (ALLOWED_STAFF_ROLES.has(upper)) return upper as ROLES;
+  return undefined;
+}
+
+function normalizeUserStatus(status?: string): UserStatus | undefined {
+  if (!status) return undefined;
+  const upper = status.toUpperCase();
+  if (upper === "ACTIVE" || upper === "INACTIVE" || upper === "SUSPENDED") {
+    return upper as UserStatus;
+  }
+  if (upper === "PENDING") return UserStatus.INACTIVE;
+  return undefined;
+}
+
+// PUT /api/admin/users/[id]
+async function handlePUT(request: Request, context: any) {
   try {
-    const { id } = params;
-    const { companyId, ...userData } = await request.json();
+    const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
+    const id = resolvedParams?.id;
+    const companyId = context.companyId;
 
     if (!id) {
       return formatResponse(false, null, "User ID is required", 400);
     }
 
-    const existingUser = await prisma.user.findUnique({ where: { id } });
+    const existingUser = await prisma.user.findFirst({
+      where: { id, companyId },
+      select: { id: true, companyId: true },
+    });
     if (!existingUser) {
-      return formatResponse(false, null, "User not found", 404);
+      return formatResponse(false, null, "User not found in this store", 404);
     }
 
-    let updateData: any = { ...userData };
+    const body = await request.json();
+    const { name, email, role, status } = body;
 
-    if (companyId) {
-      updateData.company = { connect: { id: companyId } };
-    } else {
-      updateData.company = { disconnect: true };
-    }
+    const updateData: any = {};
+    if (typeof name === "string" && name.trim()) updateData.name = name.trim();
+    if (typeof email === "string" && email.trim()) updateData.email = email.trim().toLowerCase();
+
+    const mappedRole = normalizeStaffRole(role);
+    if (mappedRole) updateData.role = mappedRole;
+
+    const mappedStatus = normalizeUserStatus(status);
+    if (mappedStatus) updateData.status = mappedStatus;
 
     const updatedUser = await prisma.user.update({
       where: { id },
       data: updateData,
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        status: true,
+        companyId: true,
+        createdAt: true,
+      },
     });
 
-    
     try {
       await cacheDel(`tenant:${companyId}:users:*`);
       await cacheDel(`admin:users:*`);
@@ -49,38 +99,41 @@ async function handlePUT(
   }
 }
 
-// DELETE /api/users/[id]
-// Handles deleting a user
-async function handleDELETE(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
+// DELETE /api/admin/users/[id]
+async function handleDELETE(_request: Request, context: any) {
   try {
-    const { id } = params;
+    const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
+    const id = resolvedParams?.id;
+    const companyId = context.companyId;
 
     if (!id) {
       return formatResponse(false, null, "User ID is required", 400);
     }
 
-    const existingUser = await prisma.user.findUnique({ where: { id } });
+    if (context.user?.id === id) {
+      return formatResponse(false, null, "You cannot delete your own account", 400);
+    }
+
+    const existingUser = await prisma.user.findFirst({
+      where: { id, companyId },
+      select: { id: true },
+    });
     if (!existingUser) {
-      return formatResponse(false, null, "User not found", 404);
+      return formatResponse(false, null, "User not found in this store", 404);
     }
 
     await prisma.user.delete({ where: { id } });
 
-    
     try {
-      await cacheDel(`tenant:${'global'}:users:*`);
+      await cacheDel(`tenant:${companyId}:users:*`);
       await cacheDel(`admin:users:*`);
     } catch (e) {}
-    return formatResponse(true, null, "User deleted successfully", 204);
+    return formatResponse(true, null, "User deleted successfully", 200);
   } catch (error: any) {
     console.error("Error deleting user:", error);
     return formatResponse(false, null, error.message || "Failed to delete user", 500);
   }
 }
 
-// Export handlers wrapped with withApiHandler
 export const PUT = withApiHandler(handlePUT);
 export const DELETE = withApiHandler(handleDELETE);

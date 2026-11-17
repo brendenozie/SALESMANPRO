@@ -89,6 +89,17 @@ export async function POST(req: NextRequest) {
       });
       price = parentBlog?.price || 0;
       currency = parentBlog?.currency || "KES";
+    } else if (typeNormalized === "PODCAST") {
+      const podcast = await prisma.podcast.findUnique({
+        where: { id: contentId },
+        select: { title: true, price: true, currency: true, isPremium: true },
+      });
+      if (!podcast) {
+        return NextResponse.json({ error: "Podcast not found" }, { status: 404 });
+      }
+      title = podcast.title;
+      price = podcast.price || 0;
+      currency = podcast.currency || "KES";
     } else if (typeNormalized === "CONTENT") {
       const content = await prisma.content.findUnique({
         where: { id: contentId },
@@ -97,6 +108,16 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Content not found" }, { status: 404 });
       }
       title = content.title;
+    } else if (typeNormalized === "LISTING" || typeNormalized === "PRODUCT") {
+      const listing = await prisma.marketplaceListings.findUnique({
+        where: { id: contentId },
+        select: { name: true, finalPrice: true, sellingPrice: true },
+      });
+      if (!listing) {
+        return NextResponse.json({ error: "Media item not found" }, { status: 404 });
+      }
+      title = listing.name;
+      price = listing.finalPrice ?? listing.sellingPrice ?? 0;
     }
 
     // 2. Link or create consumer record if possible
@@ -111,26 +132,109 @@ export async function POST(req: NextRequest) {
       linkedConsumerId = consumer?.id || null;
     }
 
-    // 3. Handle Payment Processing (M-Pesa / Card)
+    // 3. Handle Payment Processing (Server-Verified Only)
     let mpesaResult: any = null;
-    let paymentStatus = "COMPLETED";
+    let paymentStatus = "PENDING";
+    let orderId = `ORD-${Date.now()}`;
+    const normalizedMethod = String(paymentMethod || "MPESA").toUpperCase();
 
-    if (paymentMethod === "MPESA" && phoneNumber && price > 0) {
-      try {
-        const paymentConfig = await getCompanyPaymentConfig(companyId);
-        if (paymentConfig?.credentials && (paymentConfig.provider === "mpesa" || paymentConfig.provider === "ghuba")) {
-          mpesaResult = await initiateMpesaPayment(
-            {
-              id: contentId,
-              trackingNumber: `MEDIA-${Date.now().toString().slice(-6)}`,
-              totalFinalPrice: price,
-            },
-            phoneNumber,
-            paymentConfig.credentials as any
+    if (price <= 0) {
+      // Free content requires no payment gateway verification
+      paymentStatus = "COMPLETED";
+    } else {
+      if (normalizedMethod === "TEST_INSTANT" || normalizedMethod === "FREE_PASS") {
+        return NextResponse.json(
+          { error: "Unverified instant payment methods are disabled for paid content." },
+          { status: 400 }
+        );
+      }
+
+      if (normalizedMethod === "MPESA") {
+        if (!phoneNumber) {
+          return NextResponse.json(
+            { error: "Phone number is required for M-Pesa payment." },
+            { status: 400 }
           );
         }
-      } catch (mpesaErr: any) {
-        console.warn("[ContentCheckout] M-Pesa push notice:", mpesaErr.message);
+
+        const paymentConfig = await getCompanyPaymentConfig(companyId);
+        if (!paymentConfig?.credentials || (paymentConfig.provider !== "mpesa" && paymentConfig.provider !== "ghuba")) {
+          return NextResponse.json(
+            { error: "M-Pesa payment gateway is not configured for this store." },
+            { status: 400 }
+          );
+        }
+
+        mpesaResult = await initiateMpesaPayment(
+          {
+            id: contentId,
+            trackingNumber: `MEDIA-${Date.now().toString().slice(-6)}`,
+            totalFinalPrice: price,
+          },
+          phoneNumber,
+          paymentConfig.credentials as any
+        );
+
+        const checkoutRequestId = mpesaResult?.CheckoutRequestID || mpesaResult?.MerchantRequestID;
+        if (!checkoutRequestId) {
+          return NextResponse.json(
+            { error: mpesaResult?.CustomerMessage || mpesaResult?.errorMessage || "Failed to initiate M-Pesa STK push." },
+            { status: 402 }
+          );
+        }
+
+        orderId = checkoutRequestId;
+        paymentStatus = "PENDING"; // Confirmed asynchronously via M-Pesa webhook callback
+      } else if (normalizedMethod === "PAYSTACK" || normalizedMethod === "CARD") {
+        const reference = body?.reference;
+        if (!reference) {
+          return NextResponse.json(
+            { error: "Payment reference is required to verify card/Paystack payment." },
+            { status: 400 }
+          );
+        }
+
+        const paymentConfig = await getCompanyPaymentConfig(companyId);
+        const secretKey =
+          (paymentConfig?.credentials as any)?.secretKey ||
+          process.env.PAYSTACK_SECRET_KEY;
+
+        if (!secretKey) {
+          return NextResponse.json(
+            { error: "Card payment verification gateway is not configured." },
+            { status: 400 }
+          );
+        }
+
+        const verifyRes = await fetch(
+          `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+          {
+            headers: { Authorization: `Bearer ${secretKey}` },
+          }
+        );
+        const verifyJson = await verifyRes.json().catch(() => null);
+        if (!verifyRes.ok || verifyJson?.data?.status !== "success") {
+          return NextResponse.json(
+            { error: "Card payment could not be verified." },
+            { status: 402 }
+          );
+        }
+
+        const paidMajor = (verifyJson.data.amount || 0) / 100;
+        if (paidMajor + 0.01 < price) {
+          return NextResponse.json(
+            { error: "Verified payment amount is less than content price." },
+            { status: 402 }
+          );
+        }
+
+        orderId = reference;
+        paymentStatus = "COMPLETED";
+      } else {
+        return NextResponse.json(
+          { error: `Unsupported payment method: ${paymentMethod}` },
+          { status: 400 }
+        );
       }
     }
 
@@ -140,16 +244,18 @@ export async function POST(req: NextRequest) {
         companyId,
         userId: userId || undefined,
         consumerId: linkedConsumerId || undefined,
-        customerId: customerId || undefined,
+        customerId: customerId || session?.user?.email || undefined,
         contentType: typeNormalized,
         contentId,
         amount: price,
         currency,
-        paymentMethod,
+        paymentMethod: normalizedMethod,
         paymentStatus,
-        orderId: `ORD-${Date.now()}`,
+        orderId,
       },
     });
+
+    const hasAccess = paymentStatus === "COMPLETED";
 
     // 5. Fire Telemetry Event
     tracker.track({
@@ -162,18 +268,23 @@ export async function POST(req: NextRequest) {
         contentId,
         amount: price,
         currency,
-        paymentMethod,
+        paymentMethod: normalizedMethod,
+        paymentStatus,
         title,
       },
     });
 
     return NextResponse.json({
       success: true,
-      hasAccess: true,
+      hasAccess,
+      pending: paymentStatus === "PENDING",
       accessId: accessRecord.id,
+      checkoutRequestId: orderId,
       amount: price,
       currency,
-      message: `Access granted for "${title}".`,
+      message: hasAccess
+        ? `Access granted for "${title}".`
+        : `Payment prompt sent for "${title}". Confirm on your phone to unlock.`,
       mpesaResponse: mpesaResult,
     });
   } catch (error: any) {

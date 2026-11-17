@@ -4,14 +4,16 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 export const GET = withApiHandler(async (request: Request, context: any) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.companyId;
+  const companyId = context.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "companyId is required", 400);
   }
 
-  const cacheKey = buildTenantCacheKey(companyId, "media-analytics", {});
+  const { searchParams } = new URL(request.url);
+  const rangeDays = Math.min(90, Math.max(7, parseInt(searchParams.get("range") || "30", 10) || 30));
+
+  const cacheKey = buildTenantCacheKey(companyId, "media-analytics", { rangeDays });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -19,7 +21,8 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   } catch (e) {}
 
   const now = new Date();
-  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const rangeStart = new Date(now.getTime() - rangeDays * 24 * 60 * 60 * 1000);
+  const rangeStartStr = rangeStart.toISOString().split("T")[0];
 
   // 1. Parallel counts and aggregations
   const [
@@ -28,9 +31,10 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     totalAlbums,
     totalConsumers,
     purchases,
+    videoViewsAgg,
     videoList,
-    blogList,
     dailyMetrics,
+    interactionEvents,
   ] = await Promise.all([
     prisma.video.count({ where: { companyId } }),
     prisma.blog.count({ where: { companyId } }),
@@ -40,34 +44,40 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
       where: { companyId, paymentStatus: "COMPLETED" },
       select: { amount: true, currency: true, createdAt: true },
     }),
+    prisma.video.aggregate({
+      where: { companyId },
+      _sum: { views: true },
+    }),
     prisma.video.findMany({
       where: { companyId },
       select: { id: true, title: true, views: true },
       orderBy: { views: "desc" },
       take: 5,
     }),
-    prisma.blog.findMany({
-      where: { companyId },
-      select: { id: true, title: true, isPremium: true },
-      take: 5,
-    }),
     prisma.blogDailyMetric.findMany({
-      where: { companyId, date: { gte: thirtyDaysAgo } },
+      where: { companyId, date: { gte: rangeStartStr } },
       orderBy: { date: "asc" },
+    }),
+    prisma.productInteractionEvent.findMany({
+      where: {
+        companyId,
+        createdAt: { gte: rangeStart },
+      },
+      select: { createdAt: true, eventType: true },
+      take: 2000,
     }),
   ]);
 
-  // Total revenue calculated from real purchases
+  // Total revenue calculated from real completed purchases
   const totalRevenue = purchases.reduce((acc, p) => acc + (p.amount || 0), 0);
 
-  // Compute views from video views + metrics
-  const totalVideoViews = videoList.reduce((acc, v) => acc + (v.views || 0), 0);
+  // Compute views from real video views + blog daily metrics (no artificial inflation)
+  const totalVideoViews = videoViewsAgg._sum.views || 0;
   const metricViews = dailyMetrics.reduce((acc, m) => acc + (m.views || 0), 0);
-  const totalViews = Math.max(totalVideoViews + metricViews, videoList.length * 10);
+  const totalViews = totalVideoViews + metricViews;
 
-  // Group daily views
+  // Group daily views for the last 7 days
   const dailyViewsMap: Record<string, number> = {};
-  // Initialize last 7 days
   for (let i = 6; i >= 0; i--) {
     const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
     const dateStr = d.toISOString().split("T")[0];
@@ -75,9 +85,16 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   }
 
   dailyMetrics.forEach((m) => {
-    const dStr = m.date.toISOString().split("T")[0];
+    const dStr = typeof m.date === "string" ? m.date.slice(0, 10) : String(m.date);
     if (dailyViewsMap[dStr] !== undefined) {
-      dailyViewsMap[dStr] += m.views || 1;
+      dailyViewsMap[dStr] += m.views || 0;
+    }
+  });
+
+  interactionEvents.forEach((ev) => {
+    const dStr = ev.createdAt.toISOString().split("T")[0];
+    if (dailyViewsMap[dStr] !== undefined) {
+      dailyViewsMap[dStr] += 1;
     }
   });
 
@@ -90,6 +107,10 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   const topContentCategories = videoList.map((v) => v.title || "Untitled Video");
   const topContentData = videoList.map((v) => v.views || 0);
 
+  // Real breakdown by content format instead of fabricated device percentages
+  const photoAlbumCount = await prisma.photoAlbum.count({ where: { companyId } });
+  const podcastCount = await prisma.podcast.count({ where: { companyId } });
+
   const payload = {
     overview: [
       {
@@ -99,7 +120,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
       },
       {
         title: "Total Content",
-        value: (totalVideos + totalArticles).toLocaleString(),
+        value: (totalVideos + totalArticles + photoAlbumCount + podcastCount).toLocaleString(),
         gradient: "from-green-600 to-teal-700",
       },
       {
@@ -119,13 +140,15 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
       data: topContentData.length > 0 ? topContentData : [0],
     },
     deviceBreakdown: {
-      labels: ["Mobile", "Desktop", "Tablet", "Smart TV"],
-      data: [65, 25, 8, 2],
+      labels: ["Videos", "Articles", "Photo Albums", "Podcasts"],
+      data: [totalVideos, totalArticles, photoAlbumCount, podcastCount],
     },
     recentPurchasesCount: purchases.length,
     totalVideos,
     totalArticles,
     totalAlbums,
+    photoAlbumCount,
+    podcastCount,
   };
 
   try {

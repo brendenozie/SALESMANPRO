@@ -6,10 +6,12 @@ import { formatResponse } from "@/lib/formatResponse";
 import { dispatchVideoTranscode } from "@/lib/media/transcoding/dispatcher";
 
 // GET /api/admin/videos - Fetch all videos
-async function handleGET(request: Request, context: any) {
+async function handleGET(_request: Request, context: any) {
   try {
-    const { searchParams } = new URL(request.url);
-    const companyId = searchParams.get("companyId") || context.companyId;
+    const companyId = context.companyId;
+    if (!companyId) {
+      return formatResponse(false, null, "companyId is required", 400);
+    }
 
     const cacheKey = buildTenantCacheKey(companyId, "videos", {});
 
@@ -19,7 +21,7 @@ async function handleGET(request: Request, context: any) {
     } catch (e) {}
 
     const videos = await prisma.video.findMany({
-      where: companyId ? { companyId } : {},
+      where: { companyId },
       include: { mediaAsset: true, album: true },
       orderBy: { createdAt: "desc" },
     });
@@ -64,12 +66,11 @@ async function handlePOST(request: Request, context: any) {
       description,
       duration,
       tags,
-      companyId: explicitCompanyId,
       userId,
       status,
       albumId,
     } = body;
-    const companyId = explicitCompanyId || context.companyId;
+    const companyId = context.companyId;
 
     if (!title || (!url && !thumbnailUrl)) {
       return formatResponse(false, null, "Title and video URL are required", 400);

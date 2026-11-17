@@ -8,7 +8,6 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const contentType = (searchParams.get("contentType") || "BLOG").toUpperCase();
     const contentId = searchParams.get("contentId");
-    const customerId = searchParams.get("customerId");
 
     if (!contentId) {
       return NextResponse.json({ error: "Missing contentId" }, { status: 400 });
@@ -17,6 +16,7 @@ export async function GET(req: NextRequest) {
     const session = await getServerSession(authOptions);
     const sessionUser = session?.user as any;
     const userId = sessionUser?.id;
+    const userEmail = sessionUser?.email;
     const userRole = sessionUser?.role;
     const userCompanyId = sessionUser?.companyId;
 
@@ -104,6 +104,18 @@ export async function GET(req: NextRequest) {
           currency = parentBlog.currency || "KES";
         }
       }
+    } else if (contentType === "PODCAST") {
+      const podcast = await prisma.podcast.findUnique({
+        where: { id: contentId },
+        select: { title: true, isPremium: true, price: true, currency: true, companyId: true },
+      });
+      if (podcast) {
+        title = podcast.title;
+        isPremium = Boolean(podcast.isPremium);
+        price = podcast.price || 0;
+        currency = podcast.currency || "KES";
+        companyId = podcast.companyId;
+      }
     } else if (contentType === "CONTENT") {
       const content = await prisma.content.findUnique({
         where: { id: contentId },
@@ -111,6 +123,17 @@ export async function GET(req: NextRequest) {
       if (content) {
         title = content.title;
         companyId = content.companyId;
+      }
+    } else if (contentType === "LISTING" || contentType === "PRODUCT") {
+      const listing = await prisma.marketplaceListings.findUnique({
+        where: { id: contentId },
+        select: { name: true, finalPrice: true, sellingPrice: true, companyId: true },
+      });
+      if (listing) {
+        title = listing.name;
+        price = listing.finalPrice ?? listing.sellingPrice ?? 0;
+        isPremium = price > 0;
+        companyId = listing.companyId;
       }
     }
 
@@ -143,10 +166,14 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    // 4. Check ContentAccess records
+    // 4. Check ContentAccess records (only using authenticated session identity)
     const orConditions: any[] = [];
-    if (userId) orConditions.push({ userId });
-    if (customerId) orConditions.push({ customerId });
+    if (userId) {
+      orConditions.push({ userId }, { consumerId: userId });
+    }
+    if (userEmail) {
+      orConditions.push({ customerId: userEmail });
+    }
 
     if (orConditions.length === 0) {
       return NextResponse.json({

@@ -17,8 +17,9 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
 
-  const photo = await prisma.photo.findUnique({
-    where: { id },
+  const companyId = context.companyId;
+  const photo = await prisma.photo.findFirst({
+    where: { id, companyId },
     include: { mediaAsset: true },
   });
 
@@ -54,8 +55,9 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
   const { title, description, imageUrl, tags } = body;
 
   try {
-    const existing = await prisma.photo.findUnique({
-      where: { id },
+    const companyId = context.companyId;
+    const existing = await prisma.photo.findFirst({
+      where: { id, companyId },
       include: { mediaAsset: true },
     });
 
@@ -112,8 +114,9 @@ export const DELETE = withApiHandler(async (request: Request, context: any) => {
   if (!id) return formatResponse(false, null, "Photo ID is required", 400);
 
   try {
-    const existing = await prisma.photo.findUnique({
-      where: { id },
+    const companyId = context.companyId;
+    const existing = await prisma.photo.findFirst({
+      where: { id, companyId },
       select: { id: true, mediaAssetId: true },
     });
 

@@ -1,140 +1,375 @@
-// app/[slug]/products/page.tsx
-import React from 'react';
-import { notFound } from 'next/navigation';
-import prisma from '@/server/db/prismadb';
-import Link from 'next/link';
-import Section from '@/components/site/Section/Section';
-import ProductGrid from '@/components/site/productGrid/ProductGrid';
-import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-type Category = { id: string; name: string };
-type Product = { id: string; name: string; price: number; imageUrl: string; slug?: string };
+import React from "react";
+import { notFound } from "next/navigation";
+import prisma from "@/server/db/prismadb";
+import Link from "next/link";
+import NewsletterSection from "@/components/site/NewsletterSection/NewsletterSection";
+import { findCompanyCached } from "@/lib/company-fetcher";
 
 interface PageProps {
-  params:Promise<{ slug: string }>
+  params: Promise<{ slug: string }>;
   searchParams: Promise<{
     page?: string;
     search?: string;
-    category?: string;
-    sort?: string;
+    type?: string;
   }>;
 }
 
 export const revalidate = 60;
 
-export default async function ProductListPage({ params, searchParams }: PageProps) {
+interface MediaCatalogCard {
+  id: string;
+  title: string;
+  description: string;
+  imageUrl: string;
+  contentType: "VIDEO" | "ARTICLE" | "GALLERY" | "PODCAST" | "CONTENT" | "PRODUCT";
+  price: number;
+  currency: string;
+  isPremium: boolean;
+  createdAt: Date;
+}
+
+export default async function MediaCatalogPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
-  
-  const { page, search, category, sort } = await searchParams;
-  
-  let pageSize = 12;
-  const pageNum = parseInt(page || '1', 10);
-  const categoryId = category || undefined;
-  const sortOption = sort || 'newest';
-  // Ensure store exists
+  const { page, search, type } = await searchParams;
+
+  const pageSize = 12;
+  const pageNum = Math.max(1, parseInt(page || "1", 10) || 1);
+  const typeFilter = (type || "ALL").toUpperCase();
+  const searchTerm = (search || "").trim();
+
   const baseCompany = await findCompanyCached(slug, "lean");
   if (!baseCompany) notFound();
 
-  // Build filters
-  const where: any = { companyId: baseCompany.id };
-  if (search) where.title = { contains: search, mode: 'insensitive' };
-  if (categoryId) {
-    if (/^[0-9a-fA-F]{24}$/.test(categoryId)) {
-      where.productCategoryId = categoryId;
-    } else {
-      where.OR = [
-        { category: { equals: categoryId, mode: "insensitive" } },
-        { subCategoryName: { equals: categoryId, mode: "insensitive" } },
-        { productCategory: { is: { OR: [{ slug: categoryId }, { name: { equals: categoryId, mode: "insensitive" } }] } } },
-      ];
-    }
-  }
+  const companyId = baseCompany.id;
+  const currency = baseCompany.currency || "KES";
+  const now = new Date();
 
-  // Determine sort order
-  let orderBy: any = { createdAt: 'desc' };
-  if (sort === 'priceAsc') orderBy = { finalPrice: 'asc' };
-  if (sort === 'priceDesc') orderBy = { finalPrice: 'desc' };
-  if (sort === 'rating') orderBy = { rating: 'desc' };
-
-  // Fetch data
-  const [listings, totalCount, categories] = await Promise.all([
-    prisma.marketplaceListings.findMany({
-      where,
-      skip: (pageNum - 1) * pageSize,
-      take: pageSize,
-      orderBy,
-      // include: { images: true }
-    }),
-    prisma.marketplaceListings.count({ where }),
-    prisma.productCategory.findMany({ orderBy: { name: 'asc' } }),
+  const [videos, blogs, photoAlbums, podcasts, contents, listings] = await Promise.all([
+    typeFilter === "ALL" || typeFilter === "VIDEO"
+      ? prisma.video.findMany({
+        where: {
+          companyId,
+          status: "PUBLISHED",
+          ...(searchTerm
+            ? {
+              OR: [
+                { title: { contains: searchTerm, mode: "insensitive" } },
+                { description: { contains: searchTerm, mode: "insensitive" } },
+              ],
+            }
+            : {}),
+        },
+        include: { mediaAsset: { select: { thumbnailUrl: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+      })
+      : Promise.resolve([]),
+    typeFilter === "ALL" || typeFilter === "ARTICLE" || typeFilter === "BLOG"
+      ? prisma.blog.findMany({
+        where: {
+          companyId,
+          status: "PUBLISHED",
+          OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+          ...(searchTerm
+            ? {
+              AND: [
+                {
+                  OR: [
+                    { title: { contains: searchTerm, mode: "insensitive" } },
+                    { excerpt: { contains: searchTerm, mode: "insensitive" } },
+                  ],
+                },
+              ],
+            }
+            : {}),
+        },
+        select: {
+          id: true,
+          title: true,
+          excerpt: true,
+          coverImage: true,
+          isPremium: true,
+          price: true,
+          currency: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+      })
+      : Promise.resolve([]),
+    typeFilter === "ALL" || typeFilter === "GALLERY"
+      ? prisma.photoAlbum.findMany({
+        where: {
+          companyId,
+          ...(searchTerm ? { title: { contains: searchTerm, mode: "insensitive" } } : {}),
+        },
+        include: {
+          photos: {
+            take: 1,
+            include: { mediaAsset: { select: { url: true, thumbnailUrl: true } } },
+          },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      })
+      : Promise.resolve([]),
+    typeFilter === "ALL" || typeFilter === "PODCAST"
+      ? prisma.podcast.findMany({
+        where: {
+          companyId,
+          status: "PUBLISHED",
+          ...(searchTerm ? { title: { contains: searchTerm, mode: "insensitive" } } : {}),
+        },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          coverImage: true,
+          isPremium: true,
+          price: true,
+          currency: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      })
+      : Promise.resolve([]),
+    typeFilter === "ALL" || typeFilter === "CONTENT"
+      ? prisma.content.findMany({
+        where: {
+          companyId,
+          AND: [
+            { OR: [{ published: true }, { status: "Published" }] },
+            { OR: [{ publishDate: null }, { publishDate: { lte: now } }] },
+          ],
+          ...(searchTerm ? { title: { contains: searchTerm, mode: "insensitive" } } : {}),
+        },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      })
+      : Promise.resolve([]),
+    typeFilter === "ALL"
+      ? prisma.marketplaceListings.findMany({
+        where: {
+          companyId,
+          ...(searchTerm ? { name: { contains: searchTerm, mode: "insensitive" } } : {}),
+        },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          finalPrice: true,
+          sellingPrice: true,
+          images: true,
+          createdAt: true,
+        },
+        orderBy: { createdAt: "desc" },
+        take: 20,
+      })
+      : Promise.resolve([]),
   ]);
 
-  const products: Product[] = listings.map(p => ({
-    id: p.id,
-    name: p.name,
-    price: p.finalPrice ?? 0,
-    imageUrl: 'p.images[0]?.url ',//|| '/placeholder.png',
-    slug: "",//p.slug || undefined,
-  }));
+  const allItems: MediaCatalogCard[] = [
+    ...videos.map((v) => ({
+      id: v.id,
+      title: v.title || "Untitled Video",
+      description: v.description || "",
+      imageUrl: v.mediaAsset?.thumbnailUrl || "/images/default-video.jpg",
+      contentType: "VIDEO" as const,
+      price: 0,
+      currency,
+      isPremium: false,
+      createdAt: v.createdAt,
+    })),
+    ...blogs.map((b) => ({
+      id: b.id,
+      title: b.title,
+      description: b.excerpt || "",
+      imageUrl: b.coverImage || "/images/default-media.jpg",
+      contentType: "ARTICLE" as const,
+      price: b.price || 0,
+      currency: b.currency || currency,
+      isPremium: Boolean(b.isPremium && (b.price || 0) > 0),
+      createdAt: b.createdAt,
+    })),
+    ...photoAlbums.map((a) => ({
+      id: a.id,
+      title: a.title,
+      description: a.description || "",
+      imageUrl: a.photos?.[0]?.mediaAsset?.thumbnailUrl || a.photos?.[0]?.mediaAsset?.url || "/images/default-media.jpg",
+      contentType: "GALLERY" as const,
+      price: 0,
+      currency,
+      isPremium: false,
+      createdAt: a.createdAt,
+    })),
+    ...podcasts.map((p) => ({
+      id: p.id,
+      title: p.title,
+      description: p.description || "",
+      imageUrl: p.coverImage || "/images/default-media.jpg",
+      contentType: "PODCAST" as const,
+      price: p.price || 0,
+      currency: p.currency || currency,
+      isPremium: Boolean(p.isPremium && (p.price || 0) > 0),
+      createdAt: p.createdAt,
+    })),
+    ...contents.map((c) => ({
+      id: c.id,
+      title: c.title,
+      description: c.description || c.excerpt || "",
+      imageUrl: c.thumbnailUrl || "/images/default-media.jpg",
+      contentType: "CONTENT" as const,
+      price: 0,
+      currency,
+      isPremium: false,
+      createdAt: c.createdAt,
+    })),
+    ...listings.map((l: any) => {
+      const firstImg = Array.isArray(l.images) && l.images.length > 0 ? (typeof l.images[0] === "string" ? l.images[0] : l.images[0]?.url) : "";
+      const p = l.finalPrice ?? l.sellingPrice ?? 0;
+      return {
+        id: l.id,
+        title: l.name,
+        description: l.description || "",
+        imageUrl: firstImg || "/images/default-media.jpg",
+        contentType: "PRODUCT" as const,
+        price: p,
+        currency,
+        isPremium: p > 0,
+        createdAt: l.createdAt,
+      };
+    }),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
-  const cats: Category[] = categories.map(c => ({ id: c.id, name: c.name }));
-  const totalPages = Math.ceil(totalCount / pageSize);
+  const totalCount = allItems.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const pagedItems = allItems.slice((pageNum - 1) * pageSize, pageNum * pageSize);
+
+  const tabs = [
+    { key: "ALL", label: "All Media" },
+    { key: "VIDEO", label: "Videos" },
+    { key: "ARTICLE", label: "Articles" },
+    { key: "GALLERY", label: "Galleries" },
+    { key: "PODCAST", label: "Podcasts" },
+  ];
 
   return (
-    <div className="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200">
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <Section title="Products">
-          <form method="get" className="flex flex-col lg:flex-row items-center justify-between mb-6 space-y-4 lg:space-y-0">
+    <div className="min-h-screen bg-[#090b10] text-slate-100 pt-28 pb-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-widest text-violet-400 mb-2">
+              {baseCompany.name}
+            </p>
+            <h1 className="text-3xl md:text-4xl font-black text-white">
+              Media &amp; Entertainment Catalog
+            </h1>
+          </div>
+
+          <form method="get" className="flex flex-wrap items-center gap-3">
+            <input type="hidden" name="type" value={typeFilter} />
             <input
               name="search"
-              defaultValue={search}
-              placeholder="Search products..."
-              className="border rounded-full px-4 py-2 w-full lg:w-1/3"
+              defaultValue={searchTerm}
+              placeholder="Search videos, articles, galleries..."
+              className="px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-violet-500 w-64"
             />
-            <select
-              name="category"
-              defaultValue={categoryId || ''}
-              className="border rounded px-4 py-2 w-full lg:w-1/4"
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-sm font-bold transition"
             >
-              <option value="">All Categories</option>
-              {cats.map(c => (
-                <option key={c.id} value={c.id}>{c.name}</option>
-              ))}
-            </select>
-            <select
-              name="sort"
-              defaultValue={sort}
-              className="border rounded px-4 py-2 w-full lg:w-1/4"
-            >
-              <option value="newest">Newest</option>
-              <option value="priceAsc">Price: Low to High</option>
-              <option value="priceDesc">Price: High to Low</option>
-              <option value="rating">Top Rated</option>
-            </select>
-            <button type="submit" className="px-4 py-2 bg-blue-600 text-white rounded">Apply</button>
+              Search
+            </button>
           </form>
+        </div>
 
-          <ProductGrid products={products} />
-
-          <div className="flex justify-center items-center space-x-2 mt-8">
-            <Link
-              href={`/${slug}/products?page=${pageNum - 1}&search=${search}&category=${categoryId || ''}&sort=${sortOption}`}
-              className={`px-3 py-1 border rounded ${pageNum <= 1 ? 'opacity-50 pointer-events-none' : ''}`}
-            >Previous</Link>
-            {Array.from({ length: totalPages }, (_, i) => (
+        {/* Type filter tabs */}
+        <div className="flex flex-wrap gap-2 mb-8">
+          {tabs.map((tab) => {
+            const active = typeFilter === tab.key;
+            return (
               <Link
-                key={i}
-                href={`/${slug}/products?page=${i + 1}&search=${search}&category=${categoryId || ''}&sort=${sortOption}`}
-                className={`px-3 py-1 border rounded ${i + 1 === pageNum ? 'bg-gray-200' : ''}`}
-              >{i + 1}</Link>
-            ))}
-            <Link
-              href={`/${slug}/products?page=${pageNum + 1}&search=${search}&category=${categoryId || ''}&sort=${sortOption}`}
-              className={`px-3 py-1 border rounded ${pageNum >= totalPages ? 'opacity-50 pointer-events-none' : ''}`}
-            >Next</Link>
+                key={tab.key}
+                href={`/site/${slug}/media/products?type=${tab.key}${searchTerm ? `&search=${encodeURIComponent(searchTerm)}` : ""}`}
+                className={`px-4 py-2 rounded-full text-xs font-bold uppercase tracking-wider transition ${active
+                  ? "bg-violet-600 text-white"
+                  : "bg-slate-900 text-slate-400 hover:text-white border border-slate-800"
+                  }`}
+              >
+                {tab.label}
+              </Link>
+            );
+          })}
+        </div>
+
+        {pagedItems.length === 0 ? (
+          <div className="rounded-3xl border border-slate-800 bg-slate-900/50 p-14 text-center">
+            <p className="text-lg font-bold text-white mb-2">No media items found</p>
+            <p className="text-sm text-slate-400">
+              Try clearing your search or switching to another media category.
+            </p>
           </div>
-        </Section>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {pagedItems.map((item) => (
+              <Link
+                key={`${item.contentType}-${item.id}`}
+                href={`/site/${slug}/media/products/${item.id}`}
+                className="group rounded-2xl overflow-hidden bg-slate-900 border border-slate-800 hover:border-violet-500/60 transition flex flex-col"
+              >
+                <div className="relative aspect-video bg-slate-950 overflow-hidden">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.title}
+                    className="w-full h-full object-cover group-hover:scale-105 transition duration-500"
+                  />
+                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-black/75 text-[10px] font-bold uppercase tracking-wider text-white">
+                    {item.contentType}
+                  </span>
+                  <span
+                    className={`absolute top-3 right-3 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider ${item.isPremium ? "bg-amber-500 text-black" : "bg-emerald-500/90 text-black"
+                      }`}
+                  >
+                    {item.isPremium ? `${item.currency} ${item.price.toLocaleString()}` : "Free"}
+                  </span>
+                </div>
+                <div className="p-4 flex-1 flex flex-col">
+                  <h3 className="font-bold text-white group-hover:text-violet-300 transition line-clamp-2 mb-1">
+                    {item.title}
+                  </h3>
+                  {item.description && (
+                    <p className="text-xs text-slate-400 line-clamp-2 mt-auto">
+                      {item.description}
+                    </p>
+                  )}
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+
+        {totalPages > 1 && (
+          <div className="flex justify-center items-center gap-3 mt-10">
+            <Link
+              href={`/site/${slug}/media/products?page=${Math.max(1, pageNum - 1)}&type=${typeFilter}`}
+              className={`px-4 py-2 rounded-xl border border-slate-800 text-sm ${pageNum <= 1 ? "opacity-40 pointer-events-none" : "hover:bg-slate-800"
+                }`}
+            >
+              Previous
+            </Link>
+            <span className="text-xs text-slate-400">
+              Page {pageNum} of {totalPages}
+            </span>
+            <Link
+              href={`/site/${slug}/media/products?page=${Math.min(totalPages, pageNum + 1)}&type=${typeFilter}`}
+              className={`px-4 py-2 rounded-xl border border-slate-800 text-sm ${pageNum >= totalPages ? "opacity-40 pointer-events-none" : "hover:bg-slate-800"
+                }`}
+            >
+              Next
+            </Link>
+          </div>
+        )}
       </div>
       <NewsletterSection />
     </div>

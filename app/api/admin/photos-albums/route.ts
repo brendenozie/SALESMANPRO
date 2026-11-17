@@ -5,19 +5,21 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 // GET /api/admin/photos-albums or /api/admin/photo-albums
-const getHandler = async (request: Request, context: any) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.companyId;
+const getHandler = async (_request: Request, context: any) => {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "companyId is required", 400);
+  }
 
   const cacheKey = buildTenantCacheKey(companyId, "photos-albums", {});
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   const photoAlbums = await prisma.photoAlbum.findMany({
-    where: companyId ? { companyId } : {},
+    where: { companyId },
     include: {
       photos: {
         include: {
@@ -49,7 +51,7 @@ const getHandler = async (request: Request, context: any) => {
     if (formattedAlbums) {
       await cacheSet(cacheKey, formattedAlbums, 60);
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return formatResponse(true, formattedAlbums, "Photo albums fetched successfully", 200);
 };
@@ -58,7 +60,7 @@ const getHandler = async (request: Request, context: any) => {
 const postHandler = async (request: Request, context: any) => {
   const body = await request.json();
   const { title, description, tags, photoUrls, userId } = body;
-  const companyId = body.companyId || context.companyId;
+  const companyId = context.companyId;
 
   if (!title || !Array.isArray(photoUrls) || photoUrls.length === 0) {
     return formatResponse(false, null, "Title and at least one image URL are required", 400);
@@ -126,7 +128,7 @@ const postHandler = async (request: Request, context: any) => {
       await cacheDel(`tenant:${companyId}:photos-albums:*`);
     }
     await cacheDel(`admin:photos-albums:*`);
-  } catch (e) {}
+  } catch (e) { }
 
   return formatResponse(true, result, "Photo album created successfully", 201);
 };

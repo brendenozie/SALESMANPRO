@@ -338,8 +338,14 @@ export default function ScheduleClient({ companyId }: ScheduleClientProps) {
         credentials: 'include',
       });
       if (!res.ok) throw new Error("Failed to fetch content");
-      const data: ScheduledContent[] = (await res.json()).data || [];
-      setScheduledContent(data || []);
+      const json = await res.json();
+      const rawData = json?.data;
+      const items: ScheduledContent[] = Array.isArray(rawData)
+        ? rawData
+        : Array.isArray(rawData?.items)
+          ? rawData.items
+          : [];
+      setScheduledContent(items);
     } catch {
       setScheduledContent([]);
     } finally {
@@ -389,7 +395,7 @@ export default function ScheduleClient({ companyId }: ScheduleClientProps) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ ...formData, companyId }),
+        body: JSON.stringify({ ...formData, status: "Scheduled", companyId }),
       });
       if (!res.ok) throw new Error("Failed to add schedule item");
       const added: ScheduledContent = (await res.json()).data;

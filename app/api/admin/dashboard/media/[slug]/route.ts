@@ -1,13 +1,16 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { resolveMediaProfile } from "@/lib/media/mediaProfile";
 
 export const GET = withApiHandler(
   async (_request, { params, user }) => {
-    const rawCompanyIdentifier = params?.slug as string;
+    const resolvedParams = await (params instanceof Promise ? params : Promise.resolve(params));
+    const rawCompanyIdentifier = resolvedParams?.slug as string;
 
-    const isObjectId = /^[0-9a-fA-F]{24}$/.test(rawCompanyIdentifier);
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(rawCompanyIdentifier || "");
     const companyRecord = await prisma.company.findFirst({
       where: {
         OR: [
@@ -15,108 +18,173 @@ export const GET = withApiHandler(
           { slug: rawCompanyIdentifier },
         ],
       },
-      select: { id: true },
+      select: { id: true, slug: true, currency: true, themeSettings: true },
     });
 
     if (!companyRecord) {
       return formatResponse(false, { message: "Company not found" }, "Not found", 404);
     }
 
-    const companyId = companyRecord.id;
-    const resolvedCompanyId = companyRecord.id;
-    const userId = user?.id;
-
-    if (!userId || !companyId) {
-      return formatResponse(false, { message: "User or Company not identified in session" });
+    const authRes = await resolveAuthorizedCompany(user as any, companyRecord.id);
+    if (!authRes.authorized || !authRes.companyId) {
+      return formatResponse(
+        false,
+        { message: authRes.error || "Forbidden: Tenant access denied" },
+        "Forbidden",
+        authRes.status || 403
+      );
     }
 
+    const companyId = companyRecord.id;
+    const userId = user?.id;
+
     try {
+      const cacheKey = buildTenantCacheKey(companyId, "media", {});
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch {}
+
       const now = new Date();
       const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-      const todayStart = new Date(now.setHours(0, 0, 0, 0));
-      const weekEnd = new Date(new Date().setDate(todayStart.getDate() + 7));
+      const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const sevenDaysAgoStr = sevenDaysAgo.toISOString().split("T")[0];
+      const todayStart = new Date(now);
+      todayStart.setHours(0, 0, 0, 0);
+      const weekEnd = new Date(todayStart.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-      // --- METRIC CALCULATIONS ---
-      
-    const cacheKey = buildTenantCacheKey(companyId, "media", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-
-  const [
+      const [
         totalVideos,
+        queuedVideos,
         totalArticles,
-        activeSubscribers,
-        revenueData,
+        totalPhotoAlbums,
+        totalPodcasts,
+        activeConsumers,
+        contentRevenueAgg,
+        billingRevenueAgg,
         premieresScheduled,
-        tasks
-      ] = await prisma.$transaction([
-        // 1. Total Videos
+        tasks,
+        dailyBlogMetrics,
+        recentInteractions,
+      ] = await Promise.all([
         prisma.video.count({ where: { companyId } }),
-        
-        // 2. Total Articles (Blogs)
+        prisma.video.count({
+          where: { companyId, status: { in: ["DRAFT", "PROCESSING"] } },
+        }),
         prisma.blog.count({ where: { companyId } }),
-
-        // 3. Active Subscribers
-        prisma.subscription.count({ where: { companyId, status: 'ACTIVE' } }),
-
-        // 4. Revenue This Month
+        prisma.photoAlbum.count({ where: { companyId } }),
+        prisma.podcast.count({ where: { companyId } }),
+        prisma.consumer.count({ where: { companyId } }),
+        prisma.contentAccess.aggregate({
+          _sum: { amount: true },
+          where: {
+            companyId,
+            paymentStatus: "COMPLETED",
+            createdAt: { gte: monthStart },
+          },
+        }),
         prisma.billingTransaction.aggregate({
           _sum: { amount: true },
-          where: { companyId, transactionDate: { gte: monthStart }, status: 'COMPLETED' },
+          where: {
+            companyId,
+            transactionDate: { gte: monthStart },
+            status: "COMPLETED",
+          },
         }),
-
-        // 5. Scheduled Premieres (using Content model)
         prisma.content.count({
-            where: { companyId, status: 'Scheduled', publishDate: { gte: now } }
+          where: { companyId, status: "Scheduled", publishDate: { gte: now } },
         }),
-
-        // 6. Editorial Tasks
         prisma.task.findMany({
-            where: {
-                assignedToId: userId,
-                companyId: companyId,
-                status: { in: ['PENDING', 'IN_PROGRESS'] },
-                dueDate: { gte: todayStart, lte: weekEnd }
-            },
-            take: 3,
-            orderBy: { dueDate: 'asc' },
-            select: { id: true, taskName: true, dueDate: true, dueTime: true },
-        })
+          where: {
+            assignedToId: userId,
+            companyId,
+            status: { in: ["PENDING", "IN_PROGRESS"] },
+            dueDate: { gte: todayStart, lte: weekEnd },
+          },
+          take: 5,
+          orderBy: { dueDate: "asc" },
+          select: { id: true, taskName: true, dueDate: true, dueTime: true },
+        }),
+        prisma.blogDailyMetric.findMany({
+          where: { companyId, date: { gte: sevenDaysAgoStr } },
+          select: { date: true, views: true },
+        }),
+        prisma.productInteractionEvent.findMany({
+          where: { companyId, createdAt: { gte: sevenDaysAgo } },
+          select: { createdAt: true },
+          take: 1500,
+        }),
       ]);
 
-      const revenueThisMonth = revenueData._sum.amount || 0;
+      // Build real 7-day trend series
+      const dayBuckets: Record<string, number> = {};
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
+        dayBuckets[d.toISOString().split("T")[0]] = 0;
+      }
+      dailyBlogMetrics.forEach((m) => {
+        const key = typeof m.date === "string" ? m.date.slice(0, 10) : String(m.date);
+        if (dayBuckets[key] !== undefined) dayBuckets[key] += m.views || 0;
+      });
+      recentInteractions.forEach((ev) => {
+        const key = ev.createdAt.toISOString().split("T")[0];
+        if (dayBuckets[key] !== undefined) dayBuckets[key] += 1;
+      });
 
-      // --- FINAL RESPONSE ---
+      const viewerTrends = Object.entries(dayBuckets).map(([date, views]) => ({
+        label: new Date(`${date}T00:00:00Z`).toLocaleDateString("en-US", { weekday: "short" }),
+        views,
+      }));
+
+      const revenueThisMonth =
+        (contentRevenueAgg._sum.amount || 0) + (billingRevenueAgg._sum.amount || 0);
+
       const responseData = {
         metrics: {
           totalVideos,
+          queuedVideos,
           totalArticles,
-          activeSubscribers,
+          totalPhotoAlbums,
+          totalPodcasts,
+          activeSubscribers: activeConsumers,
           revenueThisMonth,
           premieresScheduled,
+          currency: companyRecord.currency || "KES",
         },
-        tasks: tasks.map(task => ({
+        viewerTrends,
+        distribution: [
+          { label: "Videos", count: totalVideos },
+          { label: "Articles", count: totalArticles },
+          { label: "Galleries", count: totalPhotoAlbums },
+          { label: "Podcasts", count: totalPodcasts },
+        ],
+        mediaProfile: resolveMediaProfile(companyRecord.themeSettings),
+        tasks: tasks.map((task) => ({
           id: task.id,
           name: task.taskName,
-          dueDate: task.dueDate?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) || 'Today',
-          dueTime: task.dueTime || 'Any time',
+          dueDate:
+            task.dueDate?.toLocaleDateString("en-US", {
+              month: "short",
+              day: "numeric",
+            }) || "Today",
+          dueTime: task.dueTime || "Any time",
         })),
       };
 
       try {
-        await cacheSet(cacheKey, responseData, 60); // Cache for 60 seconds
-      } catch (e) {
-        console.error("Failed to cache media dashboard data:", e);
-      }
-      
+        await cacheSet(cacheKey, responseData, 60);
+      } catch {}
+
       return formatResponse(true, responseData);
     } catch (error) {
       console.error("Error fetching media dashboard data:", error);
       const errorMessage = error instanceof Error ? error.message : "Unknown error";
-      return formatResponse(false, { message: "Failed to fetch dashboard data", error: errorMessage });
+      return formatResponse(
+        false,
+        { message: "Failed to fetch dashboard data", error: errorMessage },
+        "Error",
+        500
+      );
     }
   },
   { requireAuth: true }

@@ -11,8 +11,8 @@ import {
     BellIcon,
     UserIcon,
 } from "@heroicons/react/24/outline";
-import { useStateContext } from "@/contexts/ContextProvider"; 
-import { useStoreContext } from "@/contexts/StoreContext"; 
+import { useStateContext } from "@/contexts/ContextProvider";
+import { useStoreContext } from "@/contexts/StoreContext";
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import StoreHeaderSearch from "@/components/search/StoreHeaderSearch";
@@ -64,24 +64,24 @@ export default function EnhancedMediaHeader() {
 
     /** Scroll behavior */
     useEffect(() => {
-    let ticking = false;
-    let lastScrolled = false;
-    const onScroll = () => {
-      if (!ticking) {
-        window.requestAnimationFrame(() => {
-          const isScrolled = window.scrollY > 20;
-          if (isScrolled !== lastScrolled) {
-            lastScrolled = isScrolled;
-            setScrolled(isScrolled);
-          }
-          ticking = false;
-        });
-        ticking = true;
-      }
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+        let ticking = false;
+        let lastScrolled = false;
+        const onScroll = () => {
+            if (!ticking) {
+                window.requestAnimationFrame(() => {
+                    const isScrolled = window.scrollY > 20;
+                    if (isScrolled !== lastScrolled) {
+                        lastScrolled = isScrolled;
+                        setScrolled(isScrolled);
+                    }
+                    ticking = false;
+                });
+                ticking = true;
+            }
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        return () => window.removeEventListener('scroll', onScroll);
+    }, []);
 
     /** Close dropdown when clicking outside */
     useEffect(() => {
@@ -97,11 +97,11 @@ export default function EnhancedMediaHeader() {
 
     /** Navigation */
     const navItems = [
-        { label: "Home", href: `/` },
-        { label: "Solutions", href: `/#solutions` }, // Renamed Articles to Solutions
-        { label: "Insights", href: `/#insights` }, // Renamed Videos to Insights
-        { label: "Industries", href: `/#industries` }, // Renamed Categories to Industries
-        { label: "About Us", href: `/#about` },
+        { label: "Home", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : "/"}` },
+        { label: "Browse Media", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : ""}/media/products` },
+        { label: "Categories", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : ""}/media/categories` },
+        { label: "My Library", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : ""}/media/dashboard` },
+        { label: "About", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : ""}/media/about` },
     ];
 
     /** Logo loader */
@@ -119,10 +119,10 @@ export default function EnhancedMediaHeader() {
         <header
             className={`fixed inset-x-0 top-0 z-50 transition-all border-b border-transparent ${
                 // Light mode background transition
-                scrolled 
-                    ? "bg-white/95 backdrop-blur-lg shadow-xl border-gray-100" 
+                scrolled
+                    ? "bg-white/95 backdrop-blur-lg shadow-xl border-gray-100"
                     : "bg-white/10 backdrop-blur-sm" // Slightly transparent when at the top
-            }`}
+                }`}
         >
             {/* MAIN NAV */}
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -237,14 +237,14 @@ export default function EnhancedMediaHeader() {
                                                 )}
 
                                                 <button
-                                                    onClick={()=> {
+                                                    onClick={() => {
                                                         const returnTo = window.location.origin;
 
                                                         signOut({
                                                             redirect: true,
                                                             callbackUrl: `/logout?returnTo=${encodeURIComponent(returnTo)}`,
                                                         });
-                                                        }}
+                                                    }}
                                                     className="w-full text-left px-4 py-2 rounded-lg hover:bg-red-50 text-red-600"
                                                 >
                                                     Logout
@@ -326,14 +326,14 @@ export default function EnhancedMediaHeader() {
                                         </button>
 
                                         <button
-                                            onClick={()=> {
-  const returnTo = window.location.origin;
+                                            onClick={() => {
+                                                const returnTo = window.location.origin;
 
-  signOut({
-    redirect: true,
-    callbackUrl: `/logout?returnTo=${encodeURIComponent(returnTo)}`,
-  });
-}}
+                                                signOut({
+                                                    redirect: true,
+                                                    callbackUrl: `/logout?returnTo=${encodeURIComponent(returnTo)}`,
+                                                });
+                                            }}
                                             className="block text-left w-full px-3 py-2 rounded-lg text-red-600 hover:bg-red-50"
                                         >
                                             Logout

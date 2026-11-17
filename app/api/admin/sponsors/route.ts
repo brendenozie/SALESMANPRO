@@ -1,33 +1,33 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/sponsors/route.ts
 import prisma from '@/server/db/prismadb';
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
-// GET all sponsors
-async function getSponsors(req: Request) {
-  
+// GET all sponsors (strictly tenant-scoped)
+async function getSponsors(_req: Request, context: any) {
   try {
-    const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get('companyId');
+    const companyId = context.companyId;
+    if (!companyId) {
+      return formatResponse(false, null, "companyId is required", 400);
+    }
 
     const cacheKey = buildTenantCacheKey(companyId, "sponsors", {});
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
-  const sponsors = await prisma.sponsor.findMany({
-      where: companyId ? { companyId } : undefined,
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) {}
+
+    const sponsors = await prisma.sponsor.findMany({
+      where: { companyId },
       orderBy: { createdAt: 'desc' },
     });
 
-  try {
-    if (sponsors) {
-      await cacheSet(cacheKey, sponsors, 60);
-    }
-  } catch (e) {}
+    try {
+      if (sponsors) {
+        await cacheSet(cacheKey, sponsors, 60);
+      }
+    } catch (e) {}
 
     return formatResponse(true, sponsors, 'Sponsors fetched successfully', 200);
   } catch (error: any) {
@@ -36,12 +36,12 @@ async function getSponsors(req: Request) {
   }
 }
 
-// POST a new sponsor
-async function createSponsor(req: Request) {
-  
+// POST a new sponsor (strictly tenant-scoped)
+async function createSponsor(req: Request, context: any) {
   try {
+    const companyId = context.companyId;
     const body = await req.json();
-    const { companyName, contactName, contactEmail, contactPhone, websiteUrl, logoUrl, status, companyId } = body;
+    const { companyName, contactName, contactEmail, contactPhone, websiteUrl, logoUrl, status } = body;
 
     if (!companyName || !contactEmail || !websiteUrl || !companyId) {
       return formatResponse(false, null, 'Company Name, Contact Email, Website URL, and Company ID are required', 400);
@@ -60,7 +60,6 @@ async function createSponsor(req: Request) {
       },
     });
 
-    
     try {
       await cacheDel(`tenant:${companyId}:sponsors:*`);
       await cacheDel(`admin:sponsors:*`);
@@ -72,6 +71,5 @@ async function createSponsor(req: Request) {
   }
 }
 
-// Export wrapped handlers
 export const GET = withApiHandler(getSponsors);
 export const POST = withApiHandler(createSponsor);

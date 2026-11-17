@@ -19,8 +19,9 @@ async function handleGET(request: Request, context: any) {
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
     } catch (e) {}
 
-    const video = await prisma.video.findUnique({
-      where: { id },
+    const companyId = context.companyId;
+    const video = await prisma.video.findFirst({
+      where: { id, companyId },
       include: { mediaAsset: true },
     });
 
@@ -61,11 +62,12 @@ async function handlePUT(request: Request, context: any) {
 
     if (!id) return formatResponse(false, null, "Video ID is required", 400);
 
+    const companyId = context.companyId;
     const body = await request.json();
-    const { title, url, thumbnailUrl, description, duration, tags, status, companyId } = body;
+    const { title, url, thumbnailUrl, description, duration, tags, status } = body;
 
-    const existing = await prisma.video.findUnique({
-      where: { id },
+    const existing = await prisma.video.findFirst({
+      where: { id, companyId },
       include: { mediaAsset: true },
     });
 
@@ -130,8 +132,9 @@ async function handleDELETE(request: Request, context: any) {
 
     if (!id) return formatResponse(false, null, "Video ID is required", 400);
 
-    const existing = await prisma.video.findUnique({
-      where: { id },
+    const companyId = context.companyId;
+    const existing = await prisma.video.findFirst({
+      where: { id, companyId },
       select: { id: true, mediaAssetId: true, companyId: true },
     });
 

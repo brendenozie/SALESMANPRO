@@ -18,7 +18,8 @@ async function getSponsor(req: Request, context: any) {
   } catch (e) {}
 
   try {
-    const sponsor = await prisma.sponsor.findUnique({ where: { id } });
+    const companyId = context.companyId;
+    const sponsor = await prisma.sponsor.findFirst({ where: { id, companyId } });
 
     if (!sponsor) return formatResponse(false, null, "Sponsor not found", 404);
 
@@ -41,6 +42,10 @@ async function updateSponsor(req: Request, context: any) {
   if (!id) return formatResponse(false, null, "Sponsor ID is required", 400);
 
   try {
+    const companyId = context.companyId;
+    const existing = await prisma.sponsor.findFirst({ where: { id, companyId }, select: { id: true } });
+    if (!existing) return formatResponse(false, null, "Sponsor not found", 404);
+
     const body = await req.json();
     const { companyName, contactName, contactEmail, contactPhone, websiteUrl, logoUrl, status } = body;
 
@@ -80,10 +85,12 @@ async function deleteSponsor(req: Request, context: any) {
   if (!id) return formatResponse(false, null, "Sponsor ID is required", 400);
 
   try {
-    const existing = await prisma.sponsor.findUnique({
-      where: { id },
-      select: { companyId: true },
+    const companyId = context.companyId;
+    const existing = await prisma.sponsor.findFirst({
+      where: { id, companyId },
+      select: { id: true, companyId: true },
     });
+    if (!existing) return formatResponse(false, null, "Sponsor not found", 404);
 
     await prisma.sponsor.delete({
       where: { id },

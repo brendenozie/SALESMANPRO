@@ -5,19 +5,21 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 // GET /api/admin/videos-albums
-export const GET = withApiHandler(async (request: Request, context: any) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.companyId;
+export const GET = withApiHandler(async (_request: Request, context: any) => {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return formatResponse(false, null, "companyId is required", 400);
+  }
 
   const cacheKey = buildTenantCacheKey(companyId, "videos-albums", {});
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   const videoAlbums = await prisma.videoAlbum.findMany({
-    where: companyId ? { companyId } : {},
+    where: { companyId },
     include: {
       videos: {
         include: { mediaAsset: true },
@@ -51,7 +53,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     if (formattedAlbums) {
       await cacheSet(cacheKey, formattedAlbums, 60);
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return formatResponse(true, formattedAlbums, "Video albums fetched successfully", 200);
 });
@@ -60,7 +62,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
 export const POST = withApiHandler(async (request: Request, context: any) => {
   const body = await request.json();
   const { title, description, tags, videoDetails, userId } = body;
-  const companyId = body.companyId || context.companyId;
+  const companyId = context.companyId;
 
   if (!title) {
     return formatResponse(false, null, "Title is required", 400);
@@ -136,7 +138,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
       await cacheDel(`tenant:${companyId}:videos-albums:*`);
     }
     await cacheDel(`admin:videos-albums:*`);
-  } catch (e) {}
+  } catch (e) { }
 
   return formatResponse(true, result, "Video album created successfully", 201);
 });

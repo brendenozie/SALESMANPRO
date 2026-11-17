@@ -641,6 +641,40 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
     }
   }
 
+  // =========================================================================
+  // 6. MATCH CONTENT ACCESS (MEDIA / BLOG / PODCAST PAYWALL)
+  // =========================================================================
+  const contentAccess = await prisma.contentAccess.findFirst({
+    where: {
+      orderId: { in: [CheckoutRequestID, MerchantRequestID].filter(Boolean) as string[] },
+    },
+  });
+
+  if (contentAccess) {
+    if (contentAccess.paymentStatus === "COMPLETED") {
+      return {
+        success: true,
+        message: "Content access already confirmed (idempotent).",
+        orderId: contentAccess.id,
+      };
+    }
+
+    await prisma.contentAccess.update({
+      where: { id: contentAccess.id },
+      data: {
+        paymentStatus: isSuccess ? "COMPLETED" : "FAILED",
+      },
+    });
+
+    return {
+      success: isSuccess,
+      message: isSuccess
+        ? `Content access unlocked via M-Pesa receipt ${mpesaReceipt}.`
+        : `Content access M-Pesa payment failed: ${ResultDesc || "Cancelled"}`,
+      orderId: contentAccess.id,
+    };
+  }
+
   console.warn("[MPESA_CALLBACK_UNMATCHED]", {
     CheckoutRequestID,
     MerchantRequestID,

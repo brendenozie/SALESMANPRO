@@ -3,9 +3,8 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-export const GET = withApiHandler(async (request: Request, context: any) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.companyId;
+export const GET = withApiHandler(async (_request: Request, context: any) => {
+  const companyId = context.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "companyId is required", 400);
@@ -90,32 +89,37 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
 
 export const POST = withApiHandler(async (request: Request, context: any) => {
   const body = await request.json();
-  const { id, type, isFeatured, companyId: explicitCompanyId } = body;
-  const companyId = explicitCompanyId || context.companyId;
+  const { id, type, isFeatured } = body;
+  const companyId = context.companyId;
 
-  if (!id) {
-    return formatResponse(false, null, "Item id is required", 400);
+  if (!id || !companyId) {
+    return formatResponse(false, null, "Item id and companyId are required", 400);
   }
 
   if (type === "Article") {
+    const existingBlog = await prisma.blog.findFirst({ where: { id, companyId }, select: { id: true } });
+    if (!existingBlog) {
+      return formatResponse(false, null, "Article not found for this store", 404);
+    }
     await prisma.blog.update({
       where: { id },
       data: { isFeature: Boolean(isFeatured), updatedAt: new Date() },
     });
   } else if (type === "Video") {
-    const video = await prisma.video.findUnique({ where: { id } });
-    if (video) {
-      let tags = video.tags || [];
-      if (isFeatured && !tags.includes("featured")) {
-        tags.push("featured");
-      } else if (!isFeatured) {
-        tags = tags.filter((t) => t !== "featured");
-      }
-      await prisma.video.update({
-        where: { id },
-        data: { tags, updatedAt: new Date() },
-      });
+    const video = await prisma.video.findFirst({ where: { id, companyId } });
+    if (!video) {
+      return formatResponse(false, null, "Video not found for this store", 404);
     }
+    let tags = video.tags || [];
+    if (isFeatured && !tags.includes("featured")) {
+      tags.push("featured");
+    } else if (!isFeatured) {
+      tags = tags.filter((t) => t !== "featured");
+    }
+    await prisma.video.update({
+      where: { id },
+      data: { tags, updatedAt: new Date() },
+    });
   }
 
   try {
