@@ -1,9 +1,44 @@
 "use client";
 
+import React, { useState } from "react";
 import { XMarkIcon } from "@heroicons/react/24/solid";
 import { AnimatePresence, motion } from "framer-motion";
 
-function DoctorModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
+interface DoctorModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSubmit?: (data: {
+    name: string;
+    specialty: string;
+    email: string;
+    phone: string;
+    status: "ACTIVE" | "ON_LEAVE" | "INACTIVE";
+  }) => Promise<void> | void;
+}
+
+function DoctorModal({ isOpen, onClose, onSubmit }: DoctorModalProps) {
+  const [name, setName] = useState("");
+  const [specialty, setSpecialty] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [status, setStatus] = useState<"ACTIVE" | "ON_LEAVE" | "INACTIVE">("ACTIVE");
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim() || !email.trim()) return;
+    setSubmitting(true);
+    try {
+      await onSubmit?.({ name: name.trim(), specialty: specialty.trim(), email: email.trim(), phone: phone.trim(), status });
+      setName("");
+      setSpecialty("");
+      setEmail("");
+      setPhone("");
+      setStatus("ACTIVE");
+    } finally {
+      setSubmitting(false);
+    }
+  };
   // 1. Define the Backdrop and Modal Animation Variants
   const backdropVariants = {
     hidden: { opacity: 0 },
@@ -71,7 +106,7 @@ function DoctorModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
             </div>
 
             {/* --- Form Content --- */}
-            <form className="space-y-5">
+            <form className="space-y-5" onSubmit={handleFormSubmit}>
               
               {/* Name Field with modern focus ring */}
               <div className="flex flex-col">
@@ -81,6 +116,9 @@ function DoctorModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
                 <input 
                   id="doctor-name"
                   type="text" 
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   placeholder="e.g., Dr. Evelyn Reed"
                   className="p-3 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white 
                              shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/50 outline-none transition duration-150" 
@@ -95,6 +133,8 @@ function DoctorModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
                 <input 
                   id="doctor-specialty"
                   type="text" 
+                  value={specialty}
+                  onChange={(e) => setSpecialty(e.target.value)}
                   placeholder="e.g., Cardiology, Pediatrics"
                   className="p-3 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white 
                              shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/50 outline-none transition duration-150"
@@ -110,6 +150,9 @@ function DoctorModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
                   <input 
                     id="doctor-email"
                     type="email" 
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     placeholder="email@clinic.com"
                     className="p-3 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white 
                                shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/50 outline-none transition duration-150" 
@@ -122,6 +165,8 @@ function DoctorModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
                   <input 
                     id="doctor-phone"
                     type="tel" 
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
                     placeholder="(555) 123-4567"
                     className="p-3 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white 
                                shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/50 outline-none transition duration-150"
@@ -136,6 +181,8 @@ function DoctorModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
                 </label>
                 <select 
                   id="doctor-status"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value as "ACTIVE" | "ON_LEAVE" | "INACTIVE")}
                   className="p-3 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white 
                              shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/50 outline-none transition duration-150 appearance-none cursor-pointer"
                 >
@@ -157,9 +204,10 @@ function DoctorModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void
                 </button>
                 <button 
                   type="submit" 
-                  className="px-6 py-2.5 text-sm font-medium bg-indigo-600 text-white rounded-full hover:bg-indigo-700 transition duration-200 shadow-lg shadow-indigo-500/40"
+                  disabled={submitting}
+                  className="px-6 py-2.5 text-sm font-medium bg-indigo-600 text-white rounded-full hover:bg-indigo-700 disabled:opacity-50 transition duration-200 shadow-lg shadow-indigo-500/40"
                 >
-                  ➕ Register Doctor
+                  {submitting ? 'Registering...' : '➕ Register Doctor'}
                 </button>
               </div>
             </form>

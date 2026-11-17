@@ -2,7 +2,8 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { cacheDel, cacheGet, cacheSet } from "@/lib/cache"; 
+import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { authenticatePatientRequest } from "@/lib/healthcare/auth";
 
 // Helper function to format patient data
 async function formatPatientProfile(user: any) {
@@ -24,19 +25,16 @@ async function formatPatientProfile(user: any) {
 }
 
 async function getHandler(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const patientId = searchParams.get("patientId");
-
-  if (!patientId) {
-    return formatResponse(false, null, "Missing patientId", 400);
-  }
+  const authCtx = await authenticatePatientRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const patientId = authCtx.patientUserId;
 
   const cacheKey = `patient:profile:${patientId}`;
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   try {
     const user = await prisma.user.findUnique({
@@ -67,29 +65,34 @@ async function getHandler(request: Request) {
 }
 
 async function putHandler(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const patientId = searchParams.get("patientId");
+  const authCtx = await authenticatePatientRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const patientId = authCtx.patientUserId;
+
   const body = await request.json();
   const { name, email, phone, profilePicture } = body;
 
-  if (!patientId) {
-    return formatResponse(false, null, "Missing patientId", 400);
-  }
+  const updateData: Record<string, any> = {};
+  if (typeof name === "string") updateData.name = name;
+  if (typeof email === "string") updateData.email = email;
+  if (typeof phone === "string") updateData.phone = phone;
+  if (typeof profilePicture === "string") updateData.profilePicture = profilePicture;
 
   try {
     const updatedUser = await prisma.user.update({
       where: { id: patientId },
-      data: { name, email, phone, profilePicture },
+      data: updateData,
       // include: { consumerProfile: true }, // uncomment if needed
     });
 
     const formattedUpdatedProfile = await formatPatientProfile(updatedUser);
     //invalidate cache
-    try {      await cacheDel(`patient:profile:${patientId}`);
+    try {
+      await cacheDel(`patient:profile:${patientId}`);
     } catch (e) {
       console.error("Failed to invalidate patient profile cache:", e);
     }
-    
+
     return formatResponse(true, formattedUpdatedProfile);
   } catch (err: any) {
     console.error("PUT /api/patient/profile error:", err);

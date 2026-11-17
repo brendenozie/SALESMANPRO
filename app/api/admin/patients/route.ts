@@ -1,149 +1,168 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 // app/api/admin/patients/route.ts
-import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
 // Helper function to format patient data
-async function formatPatientData(patient: any) {
-  const user = patient.user;
-  let lastVisitDate: string | null = null;
+  function formatPatientData(patient: any, lastVisitMap?: Map<string, string>) {
+    const user = patient.user;
+    const lastVisitDate = user?.id && lastVisitMap ? lastVisitMap.get(user.id) || null : null;
 
-  if (user?.id) {
-    const latestAppointment = await prisma.appointment.findFirst({
-      where: { userId: user.id },
-      orderBy: { date: "desc" },
-      select: { date: true },
-    });
-    if (latestAppointment?.date) {
-      lastVisitDate = new Date(latestAppointment.date).toLocaleDateString();
+    return {
+      id: patient.id,
+      userId: user?.id || null,
+      name: user?.name || "N/A",
+      email: user?.email || "N/A",
+      phone: user?.phone || "",
+      profilePicture:
+        user?.profilePicture ||
+        `https://placehold.co/100x100/A7F3D0/0D9488?text=${user?.name ? user.name.charAt(0) : "?"
+        }${user?.name ? user.name.charAt(1) : ""}`,
+      dob: user?.dateOfBirth
+        ? new Date(user.dateOfBirth).toISOString().split("T")[0]
+        : "N/A",
+      gender: user?.gender || "Other",
+      lastVisit: lastVisitDate || "N/A",
+      createdAt: patient.createdAt
+        ? new Date(patient.createdAt).toLocaleDateString()
+        : "N/A",
+    };
+  }
+
+  // GET /api/admin/patients
+    export const GET = withApiHandler(
+      async (request: Request, context) => {
+        const { searchParams } = new URL(request.url);
+        const scoped = resolveScopedCompanyId(context.companyId, searchParams.get("companyId"));
+        if (scoped.error) return scoped.error;
+        const companyId = scoped.companyId;
+        const searchTerm = searchParams.get("searchTerm") || "";
+
+        const cacheKey = buildTenantCacheKey(companyId, "patients", { searchTerm });
+
+        try {
+          const cached = await cacheGet(cacheKey);
+          if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+        } catch (e) { }
+
+                let patients = await prisma.patient.findMany({
+                  where: { user: { companyId } },
+                  include: {
+                    user: {
+                      select: {
+                        id: true,
+                        name: true,
+                        email: true,
+                        phone: true,
+                        profilePicture: true,
+                        dateOfBirth: true,
+                        gender: true,
+                      },
+                    },
+                  },
+        orderBy: { createdAt: "desc" },
+      });
+
+    if (searchTerm) {
+      const lower = searchTerm.toLowerCase();
+      patients = patients.filter(
+        (p) =>
+          p.user?.name?.toLowerCase().includes(lower) ||
+          p.user?.email?.toLowerCase().includes(lower) ||
+          p.user?.phone?.toLowerCase().includes(lower) ||
+          p.user?.dateOfBirth?.toISOString().toLowerCase().includes(lower),
+      );
     }
-  }
 
-  return {
-    id: patient.id,
-    userId: user?.id || null,
-    name: user?.name || "N/A",
-    email: user?.email || "N/A",
-    phone: user?.phone || "",
-    profilePicture:
-      user?.profilePicture ||
-      `https://placehold.co/100x100/A7F3D0/0D9488?text=${
-        user?.name ? user.name.charAt(0) : "?"
-      }${user?.name ? user.name.charAt(1) : ""}`,
-    dob: user?.dateOfBirth
-      ? new Date(user.dateOfBirth).toISOString().split("T")[0]
-      : "N/A",
-    gender: user?.gender || "Other",
-    lastVisit: lastVisitDate || "N/A",
-    createdAt: patient.createdAt
-      ? new Date(patient.createdAt).toLocaleDateString()
-      : "N/A",
-  };
-}
+    const userIds = patients.map((p) => p.user?.id).filter(Boolean) as string[];
+    const lastVisitMap = new Map<string, string>();
+    if (userIds.length > 0) {
+      const recentAppointments = await prisma.appointment.findMany({
+        where: { userId: { in: userIds }, companyId },
+        orderBy: { date: "desc" },
+        select: { userId: true, date: true },
+      });
+      for (const appt of recentAppointments) {
+        if (appt.userId && appt.date && !lastVisitMap.has(appt.userId)) {
+          lastVisitMap.set(appt.userId, new Date(appt.date).toLocaleDateString());
+        }
+      }
+    }
 
-// GET /api/admin/patients
-export const GET = withApiHandler(async (request: Request) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
-  const searchTerm = searchParams.get("searchTerm") || "";
-
-  if (!companyId) {
-    return formatResponse(false, null, "Missing companyId", 400);
-  }
-  
-  const cacheKey = buildTenantCacheKey(companyId, "patients", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-
-  let patients = await prisma.patient.findMany({
-    where: { user: { companyId } }, // filter by company via user
-    include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          phone: true,
-          profilePicture: true,
-          dateOfBirth: true,
-          gender: true,
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-
-  // Apply search filtering if searchTerm is provided
-  if (searchTerm) {
-    const lower = searchTerm.toLowerCase();
-    patients = patients.filter(
-      (p) =>
-        p.user?.name?.toLowerCase().includes(lower) ||
-        p.user?.email?.toLowerCase().includes(lower) ||
-        p.user?.phone?.toLowerCase().includes(lower) ||
-        p.user?.dateOfBirth?.toISOString().toLowerCase().includes(lower)
-    );
-  }
-
-  const enriched = await Promise.all(patients.map(formatPatientData));
+    const enriched = patients.map((p) => formatPatientData(p, lastVisitMap));
 
     try {
       await cacheSet(cacheKey, enriched, 60);
-    } catch (e) {}
-    
+    } catch (e) { }
+
   return formatResponse(true, enriched, null, 200);
-});
+},
+{ allowedRoles: HEALTHCARE_STAFF_ROLES },
+);
 
 // POST /api/admin/patients
-export const POST = withApiHandler(async (request: Request) => {
-  const body = await request.json();
-  const { name, email, phone, dob, gender, profilePicture, companyId, address, contactInfo } = body;
-
-  if (!companyId || !email || !name) {
-    return formatResponse(false, null, "companyId, name, and email are required", 400);
-  }
-
-  try {
-    // Create user record
-    const user = await prisma.user.create({
-      data: {
+  export const POST = withApiHandler(
+    async (request: Request, context) => {
+      const body = await request.json();
+      const {
         name,
         email,
         phone,
+        dob,
+        gender,
         profilePicture,
-        role: "PATIENT", // ensure role aligns with your ROLE enum
-        dateOfBirth: dob ? new Date(dob) : null,
-        gender: gender || null,
-        companyId,
-      },
-    });
+        companyId: bodyCompanyId,
+        address,
+        contactInfo,
+      } = body;
 
-    // Create patient record linked to user
-    const patient = await prisma.patient.create({
-      data: {
-        userId: user.id,
-        address: address || null,
-        contactInfo: contactInfo || null,
-      },
-      include: { user: true },
-    });
+      const scoped = resolveScopedCompanyId(context.companyId, bodyCompanyId);
+      if (scoped.error) return scoped.error;
+      const companyId = scoped.companyId;
 
-    const newPatient = await formatPatientData(patient);
-    
-    try {
-      await cacheDel(`tenant:${companyId}:patients:*`);
-      await cacheDel(`admin:patients:*`);
-    } catch (e) {}
-    return formatResponse(true, newPatient, null, 201);
-  } catch (err: any) {
-    if (err.code === "P2002" && err.meta?.target?.includes("email")) {
-      return formatResponse(false, null, "Email already exists", 409);
-    }
-    return formatResponse(false, null, err.message || "Internal server error", 500);
-  }
-});
+        if (!email || !name) {
+          return formatResponse(false, null, "name and email are required", 400);
+        }
+
+        try {
+          const user = await prisma.user.create({
+            data: {
+              name,
+              email,
+              phone,
+              profilePicture,
+              role: "PATIENT",
+              dateOfBirth: dob ? new Date(dob) : null,
+              gender: gender || null,
+              companyId,
+            },
+          });
+
+            const patient = await prisma.patient.create({
+              data: {
+                userId: user.id,
+                address: address || null,
+                contactInfo: contactInfo || null,
+              },
+              include: { user: true },
+            });
+
+            const newPatient = formatPatientData(patient);
+
+            try {
+              await cacheDel(`tenant:${companyId}:patients:*`);
+              await cacheDel(`admin:patients:*`);
+            } catch (e) { }
+
+            return formatResponse(true, newPatient, null, 201);
+          } catch (err: any) {
+            if (err.code === "P2002" && err.meta?.target?.includes("email")) {
+              return formatResponse(false, null, "Email already exists", 409);
+            }
+            return formatResponse(false, null, err.message || "Internal server error", 500);
+          }
+},
+  { allowedRoles: HEALTHCARE_STAFF_ROLES },
+);

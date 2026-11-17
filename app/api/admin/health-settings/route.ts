@@ -2,33 +2,41 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { SocialChannel } from "@prisma/client"; // Assuming SocialChannel enum is available
+import { SocialChannel } from "@prisma/client";
+import {
+  HEALTHCARE_STAFF_ROLES,
+  resolveAuthorizedHealthcareCompany,
+} from "@/lib/healthcare/auth";
 
-// Type definition for route parameters
-type SettingsParams = { params: { adminSlug: string } };
+const SETTINGS_ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
 
-// Utility function to fetch company data with related settings
-async function fetchCompanySettings(adminSlug: string) {
+async function fetchCompanySettings(companyId: string) {
   return prisma.company.findUnique({
-    where: { slug: adminSlug },
+    where: { id: companyId },
     select: {
       id: true,
+      slug: true,
       analyticsConfigId: true,
       paymentSettingsId: true,
       name: true,
       address: true,
       contactEmail: true,
       contactPhone: true,
-      openingHours: true, // JSON field
-      themeSettings: true, // JSON field
-      AnalyticsConfig: { select: { isActive: true, googleTag: true, facebookTag: true, hotjarSiteId: true } },
-      // PaymentSettings: { select: { stripeKey: true, paypalKey: true, mpesaShortcode: true } },
-      // SocialLink: { select: { channel: true, url: true } },
-    }
+      openingHours: true,
+      themeSettings: true,
+      AnalyticsConfig: {
+        select: { isActive: true, googleTag: true, facebookTag: true, hotjarSiteId: true },
+      },
+      PaymentSettings: {
+        select: { mpesaShortcode: true },
+      },
+      SocialLink: {
+        select: { channel: true, url: true },
+      },
+    },
   });
 }
 
-// Utility function to format the fetched data for the client
 function formatSettings(company: Awaited<ReturnType<typeof fetchCompanySettings>>) {
   if (!company) return null;
 
@@ -38,29 +46,35 @@ function formatSettings(company: Awaited<ReturnType<typeof fetchCompanySettings>
     clinicEmail: company.contactEmail,
     contactPhone: company.contactPhone,
     openingHours: company.openingHours,
-    // Mocking notificationsEnabled from AnalyticsConfig.isActive
-    // notificationsEnabled: company.AnalyticsConfig?.isActive || false,
-    // themeSettings: company.themeSettings,
-    // paymentSettings: {
-    //   stripeKey: company.PaymentSettings?.stripeKey,
-    //   paypalKey: company.PaymentSettings?.paypalKey,
-    //   mpesaShortcode: company.PaymentSettings?.mpesaShortcode,
-    // },
-    // socialLinks: company.SocialLink,
+    notificationsEnabled: company.AnalyticsConfig?.isActive || false,
+    themeSettings: company.themeSettings,
+    paymentSettings: {
+      mpesaShortcode: company.PaymentSettings?.mpesaShortcode || "",
+    },
+    socialLinks: company.SocialLink || [],
   };
 }
 
-async function handleGetSettings(request: Request, { params }: SettingsParams) {
+async function handleGetSettings(
+  _request: Request,
+  context: { params?: { adminSlug?: string }; companyId?: string; user?: any },
+) {
+  const resolved = await resolveAuthorizedHealthcareCompany(
+    context.companyId,
+    context.params?.adminSlug,
+    context.user?.role,
+  );
+  if (resolved.error) return resolved.error;
+  const companyId = resolved.company.id;
 
-  const cacheKey = buildTenantCacheKey(params.adminSlug, "health-settings", {});
+  const cacheKey = buildTenantCacheKey(companyId, "health-settings", {});
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
 
-  const company = await fetchCompanySettings(params.adminSlug);
-
+  const company = await fetchCompanySettings(companyId);
   if (!company) {
     return formatResponse(false, null, "Company not found", 404);
   }
@@ -75,15 +89,14 @@ async function handleGetSettings(request: Request, { params }: SettingsParams) {
     console.error("Error caching settings data:", e);
   }
 
-  // withApiHandler will wrap this in success: true and status 200
   return formatResponse(true, settings, "Settings fetched successfully", 200);
 }
 
-
-async function handleUpdateSettings(request: Request, { params }: SettingsParams) {
-  const { adminSlug } = params;
+async function handleUpdateSettings(
+  request: Request,
+  context: { params?: { adminSlug?: string }; companyId?: string; user?: any },
+) {
   const body = await request.json();
-
   const {
     clinicName,
     clinicAddress,
@@ -94,51 +107,56 @@ async function handleUpdateSettings(request: Request, { params }: SettingsParams
     themeSettings,
     paymentSettings,
     socialLinks,
+    companyId: bodyCompanyId,
   } = body;
 
+  const resolved = await resolveAuthorizedHealthcareCompany(
+    context.companyId,
+    context.params?.adminSlug || bodyCompanyId,
+    context.user?.role,
+  );
+  if (resolved.error) return resolved.error;
+  const companyId = resolved.company.id;
+
   const company = await prisma.company.findUnique({
-    where: { slug: adminSlug },
-    select: { id: true, analyticsConfigId: true, paymentSettingsId: true }
+    where: { id: companyId },
+    select: { id: true, analyticsConfigId: true, paymentSettingsId: true },
   });
 
   if (!company) {
     return formatResponse(false, null, "Company not found", 404);
   }
 
-  const companyId = company.id;
-
-  // 1. Update Company main fields
   await prisma.company.update({
     where: { id: companyId },
     data: {
       name: clinicName,
       address: clinicAddress,
       contactEmail: clinicEmail,
-      contactPhone: contactPhone,
-      openingHours: openingHours,
-      themeSettings: themeSettings,
+      contactPhone,
+      openingHours,
+      themeSettings,
       updatedAt: new Date(),
     },
   });
 
-  // 2. Update/Create AnalyticsConfig
-  const analyticsData = { isActive: notificationsEnabled };
-  if (company.analyticsConfigId) {
-    await prisma.analyticsConfig.update({ where: { id: company.analyticsConfigId }, data: analyticsData });
-  } else if (notificationsEnabled !== undefined) {
-    await prisma.analyticsConfig.create({
-      data: { 
-        ...analyticsData, 
-        company: { 
-          connect: { 
-            id: companyId 
-          } 
-        } 
-      }
-    });
+  if (notificationsEnabled !== undefined) {
+    const analyticsData = { isActive: Boolean(notificationsEnabled) };
+    if (company.analyticsConfigId) {
+      await prisma.analyticsConfig.update({
+        where: { id: company.analyticsConfigId },
+        data: analyticsData,
+      });
+    } else {
+      await prisma.analyticsConfig.create({
+        data: {
+          ...analyticsData,
+          company: { connect: { id: companyId } },
+        },
+      });
+    }
   }
 
-  // 3. Update/Create PaymentSettings
   if (paymentSettings) {
     const paymentData = {
       stripeKey: paymentSettings.stripeKey,
@@ -146,40 +164,46 @@ async function handleUpdateSettings(request: Request, { params }: SettingsParams
       mpesaShortcode: paymentSettings.mpesaShortcode,
     };
     if (company.paymentSettingsId) {
-      await prisma.paymentSettings.update({ where: { id: company.paymentSettingsId }, data: paymentData });
+      await prisma.paymentSettings.update({
+        where: { id: company.paymentSettingsId },
+        data: paymentData,
+      });
     } else {
       await prisma.paymentSettings.create({
-        data: { ...paymentData, company: { connect: { id: companyId } } }
+        data: { ...paymentData, company: { connect: { id: companyId } } },
       });
     }
   }
 
-  // 4. Update Social Links (Delete all and recreate/upsert is the simplest atomic approach)
-  if (socialLinks) {
-    await prisma.socialLink.deleteMany({ where: { companyId: companyId } });
-    const socialLinkData = socialLinks.map((link: any) => ({
-      companyId: companyId,
-      channel: link.channel as SocialChannel, // Cast to Prisma enum type
-      url: link.url,
-    }));
+  if (Array.isArray(socialLinks)) {
+    await prisma.socialLink.deleteMany({ where: { companyId } });
+    const socialLinkData = socialLinks
+      .filter((link: any) => link?.channel && link?.url)
+      .map((link: any) => ({
+        companyId,
+        channel: link.channel as SocialChannel,
+        url: link.url,
+      }));
     if (socialLinkData.length > 0) {
       await prisma.socialLink.createMany({ data: socialLinkData });
     }
   }
 
-  // Refetch data to ensure the response is up-to-date
-  const updatedCompany = await fetchCompanySettings(adminSlug);
+  const updatedCompany = await fetchCompanySettings(companyId);
   const updatedSettings = formatSettings(updatedCompany);
 
-  // Return success response with updated data
-  
-    try {
-      await cacheDel(`tenant:${companyId}:health-settings:*`);
-      await cacheDel(`admin:health-settings:*`);
-    } catch (e) {}
-    return formatResponse(true, { message: "Settings updated successfully", settings: updatedSettings }, "Settings updated successfully", 200);
+  try {
+    await cacheDel(`tenant:${companyId}:health-settings:*`);
+    await cacheDel(`admin:health-settings:*`);
+  } catch (e) {}
+
+  return formatResponse(
+    true,
+    { message: "Settings updated successfully", settings: updatedSettings },
+    "Settings updated successfully",
+    200,
+  );
 }
 
-// Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(handleGetSettings);
-export const PUT = withApiHandler(handleUpdateSettings);
+export const GET = withApiHandler(handleGetSettings, { allowedRoles: HEALTHCARE_STAFF_ROLES });
+export const PUT = withApiHandler(handleUpdateSettings, { allowedRoles: SETTINGS_ADMIN_ROLES });

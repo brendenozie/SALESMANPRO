@@ -12,7 +12,7 @@ type Category = { id: string; name: string };
 type Product = { id: string; name: string; price: number; imageUrl: string; slug?: string };
 
 interface PageProps {
-  params:Promise<{ slug: string }>
+  params: Promise<{ slug: string }>
   searchParams: Promise<{
     page?: string;
     search?: string;
@@ -25,9 +25,9 @@ export const revalidate = 60;
 
 export default async function ProductListPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
-  
+
   const { page, search, category, sort } = await searchParams;
-  
+
   let pageSize = 12;
   const pageNum = parseInt(page || '1', 10);
   const categoryId = category || undefined;
@@ -75,8 +75,8 @@ export default async function ProductListPage({ params, searchParams }: PageProp
     id: p.id,
     name: p.name,
     price: p.finalPrice ?? 0,
-    imageUrl: 'p.images[0]?.url ',//|| '/placeholder.png',
-    slug: "",//p.slug || undefined,
+    imageUrl: (p as any).images?.[0]?.url || (p as any).imageUrl || '/placeholder.png',
+    slug: (p as any).slug || p.id,
   }));
 
   const cats: Category[] = categories.map(c => ({ id: c.id, name: c.name }));

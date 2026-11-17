@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
+import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
 // Helper function to format doctor data
 async function formatDoctorProfile(doctor: any) {
@@ -31,15 +31,9 @@ async function formatDoctorProfile(doctor: any) {
 
 // ================= GET =================
 async function getDoctorProfile(request: Request) {
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
-
-  const { searchParams } = new URL(request.url);
-  const doctorId = searchParams.get("doctorId");
-
-  if (!doctorId) {
-    return formatResponse(false, null, "Missing doctorId", 400);
-  }
+  const authCtx = await authenticateDoctorRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const doctorId = authCtx.doctor.id;
 
   try {
     const doctor = await prisma.doctor.findUnique({
@@ -71,17 +65,12 @@ async function getDoctorProfile(request: Request) {
 
 // ================= PUT =================
 async function updateDoctorProfile(request: Request) {
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+  const authCtx = await authenticateDoctorRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const doctorId = authCtx.doctor.id;
 
-  const { searchParams } = new URL(request.url);
-  const doctorId = searchParams.get("doctorId");
   const body = await request.json();
   const { name, email, phone, profilePicture, specialty, status } = body;
-
-  if (!doctorId) {
-    return formatResponse(false, null, "Missing doctorId", 400);
-  }
 
   try {
     const existingDoctor = await prisma.doctor.findUnique({

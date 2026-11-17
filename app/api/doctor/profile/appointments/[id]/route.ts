@@ -3,7 +3,7 @@ import prisma from "@/server/db/prismadb"; // Adjust path as needed
 
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
+import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
 /**
  * Handler to update an appointment's status or notes by the assigned doctor.
@@ -12,13 +12,12 @@ async function updateAppointment(
   request: Request,
   { params }: { params: { id: string } }
 ) {
-  // 1. Authentication Check
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+  // 1. Authentication & Ownership Check
+  const authCtx = await authenticateDoctorRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const doctorId = authCtx.doctor.id;
 
   const { id } = params; // Appointment ID
-  const { searchParams } = new URL(request.url);
-  const doctorId = searchParams.get("doctorId"); // Doctor making the update
 
   // 2. Read and Parse JSON body
   let body;
@@ -31,10 +30,6 @@ async function updateAppointment(
   const { status, notes } = body;
 
   // 3. Validation
-  if (!doctorId) {
-    return formatResponse(false, null, "Missing required query parameter: doctorId.", 400);
-  }
-
   if (!status && !notes) {
     return formatResponse(false, null, "Update requires at least 'status' or 'notes' field.", 400);
   }

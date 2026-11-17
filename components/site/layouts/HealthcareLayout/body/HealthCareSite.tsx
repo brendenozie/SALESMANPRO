@@ -43,10 +43,10 @@ const sampleDoctors = [
 ];
 
 const sampleTestimonials = [
-  { id: 't1', author: 'Jane Doe', quote: 'The care at Harmony Health Clinic is exceptional. The doctors are incredibly knowledgeable and compassionate. I always feel heard and well-cared for.', rating: 5, service: 'General Consultation' },
-  { id: 't2', author: 'John P. Smart', quote: 'Booking appointments is so easy, and the staff is always friendly. My kids love Dr. Smith!', rating: 4, service: 'Pediatric Check-up' },
-  { id: 't3', author: 'Maria Garcia', quote: 'I suffered from chronic back pain, and their physiotherapy team helped me immensely. Highly recommend!', rating: 5, service: 'Physiotherapy' },
-  { id: 't4', author: 'David Lee', quote: 'Professional and efficient service. They made my first visit very comfortable.', rating: 4, service: 'Dental Cleaning' },
+  { id: 't1', authorName: 'Jane Doe', quote: 'The care at Harmony Health Clinic is exceptional. The doctors are incredibly knowledgeable and compassionate. I always feel heard and well-cared for.', rating: 5, service: 'General Consultation' },
+  { id: 't2', authorName: 'John P. Smart', quote: 'Booking appointments is so easy, and the staff is always friendly. My kids love Dr. Smith!', rating: 4, service: 'Pediatric Check-up' },
+  { id: 't3', authorName: 'Maria Garcia', quote: 'I suffered from chronic back pain, and their physiotherapy team helped me immensely. Highly recommend!', rating: 5, service: 'Physiotherapy' },
+  { id: 't4', authorName: 'David Lee', quote: 'Professional and efficient service. They made my first visit very comfortable.', rating: 4, service: 'Dental Cleaning' },
 ];
 
 const sampleFaqs = [
@@ -115,14 +115,14 @@ export default function HealthCareSite({ pageData, companyId }: { pageData: Stor
   };
 
 
-  
+
   const sectionMap: Record<string, React.ReactNode> = {
-    'healthcare-hero': <HealthcareHero heroSlides={pageData.heroSlides} slug={pageData.slug} themeSettings={pageData.themeSettings}/>,
-    'hero': <HealthcareHero heroSlides={pageData.heroSlides} slug={pageData.slug} themeSettings={pageData.themeSettings}/>,
+    'healthcare-hero': <HealthcareHero heroSlides={pageData.heroSlides} slug={pageData.slug} themeSettings={pageData.themeSettings} />,
+    'hero': <HealthcareHero heroSlides={pageData.heroSlides} slug={pageData.slug} themeSettings={pageData.themeSettings} />,
     'about': <AboutSection />,
     'medical-services': <MedicalServicesSection services={servicesData} storeSlug={slug} />,
     'services': <MedicalServicesSection services={servicesData} storeSlug={slug} />,
-    'health-tips': <HealthTipsSection/>,
+    'health-tips': <HealthTipsSection />,
     'doctors': <DoctorsSection doctors={doctorsData} storeSlug={slug} />,
     'patient': hasTestimonials ? <PatientSection name={name} slug={slug} testimonials={testimonialsDataState} /> : null,
     'testimonials': hasTestimonials ? <PatientSection name={name} slug={slug} testimonials={testimonialsDataState} /> : null,
@@ -143,7 +143,7 @@ export default function HealthCareSite({ pageData, companyId }: { pageData: Stor
   const staticFallback = (
     <>
       <div id="section-healthcare-hero" data-editor-section="healthcare-hero" data-editor-component="HealthcareHero">
-        <HealthcareHero heroSlides={pageData.heroSlides} slug={pageData.slug} themeSettings={pageData.themeSettings}/>
+        <HealthcareHero heroSlides={pageData.heroSlides} slug={pageData.slug} themeSettings={pageData.themeSettings} />
       </div>
       <div id="section-about" data-editor-section="about" data-editor-component="AboutSection">
         <AboutSection />
@@ -152,7 +152,7 @@ export default function HealthCareSite({ pageData, companyId }: { pageData: Stor
         <MedicalServicesSection services={servicesData} storeSlug={slug} />
       </div>
       <div id="section-health-tips" data-editor-section="health-tips" data-editor-component="HealthTipsSection">
-        <HealthTipsSection/>
+        <HealthTipsSection />
       </div>
       <div id="section-doctors" data-editor-section="doctors" data-editor-component="DoctorsSection">
         <DoctorsSection doctors={doctorsData} storeSlug={slug} />

@@ -41,7 +41,7 @@ const PatientFlowChart: React.FC<{ data?: any }> = ({ data }) => {
       gradient: { opacityFrom: 0.45, opacityTo: 0.05 },
     },
     xaxis: {
-      categories: data?.labels || ["08:00", "10:00", "12:00", "14:00", "16:00"],
+      categories: data?.labels || ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
     },
   };
 
@@ -78,7 +78,7 @@ export interface HealthcareDashboardData {
   };
 }
 
-type Props = HealthcareDashboardData &{
+type Props = HealthcareDashboardData & {
   slug: string;
 }
 
@@ -129,7 +129,7 @@ export default function HealthcareSystemOverview({ metrics, criticalAlerts = [],
       value: (safeMetrics.totalActivePatients ?? 0).toLocaleString(),
       description: "Currently under care",
       accentColor: "text-teal-600",
-      link: `/admin/${companyId}/patients`,
+      link: `/admin/${companyId}/health-patients`,
       delay: 0.1,
     },
     {
@@ -138,16 +138,16 @@ export default function HealthcareSystemOverview({ metrics, criticalAlerts = [],
       value: (safeMetrics.upcomingAppointments ?? 0).toLocaleString(),
       description: "Scheduled consultations",
       accentColor: "text-blue-600",
-      link: `/admin/${companyId}/appointments`,
+      link: `/admin/${companyId}/health-appointments`,
       delay: 0.2,
     },
     {
       icon: ClipboardDocumentListIcon,
-      title: "Unsigned Docs",
+      title: "Pending Prescriptions",
       value: (safeMetrics.unsignedDocuments ?? 0).toLocaleString(),
-      description: "Pending physician approval",
+      description: "Pending physician/pharmacy action",
       accentColor: "text-orange-600",
-      link: `/admin/${companyId}/documents`,
+      link: `/admin/${companyId}/health-prescriptions`,
       delay: 0.3,
     },
     {
@@ -156,7 +156,7 @@ export default function HealthcareSystemOverview({ metrics, criticalAlerts = [],
       value: (safeMetrics.activePhysicians ?? 0).toLocaleString(),
       description: "Active staff",
       accentColor: "text-indigo-600",
-      link: `/admin/${companyId}/doctors`,
+      link: `/admin/${companyId}/health-doctors`,
       delay: 0.4,
     },
   ];
@@ -244,7 +244,7 @@ export default function HealthcareSystemOverview({ metrics, criticalAlerts = [],
         <div className="mt-6 bg-white p-6 rounded-2xl shadow border-l-4 border-green-500">
           <p className="text-xs text-gray-400 uppercase">Today’s Revenue</p>
           <p className="text-3xl font-black text-gray-900">
-            ${metrics.todaysRevenue.toLocaleString()}
+            ${(safeMetrics.todaysRevenue ?? 0).toLocaleString()}
           </p>
         </div>
       </div>

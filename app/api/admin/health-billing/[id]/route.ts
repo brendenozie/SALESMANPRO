@@ -2,39 +2,46 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-
+import { HEALTHCARE_BILLING_ROLES } from "@/lib/healthcare/auth";
 
 async function formatInvoiceData(invoice: any) {
-  const patientName = invoice.patient?.name || 'N/A';
-  // Safely parse the 'items' field, which is stored as a JSON string in Prisma.
-  const itemsArray = typeof invoice.items === 'string'
-    ? JSON.parse(invoice.items)
-    : (Array.isArray(invoice.items) ? invoice.items : []);
+  const patientName = invoice.patient?.name || "N/A";
+  const itemsArray =
+    typeof invoice.items === "string"
+      ? JSON.parse(invoice.items)
+      : Array.isArray(invoice.items)
+        ? invoice.items
+        : [];
 
   return {
     id: invoice.id,
     patientId: invoice.patientId,
-    patientName: patientName,
+    patientName,
     amount: invoice.amount,
-    date: invoice.invoiceDate ? new Date(invoice.invoiceDate).toISOString().split('T')[0] : 'N/A',
-    dueDate: invoice.dueDate ? new Date(invoice.dueDate).toISOString().split('T')[0] : 'N/A',
+    date: invoice.invoiceDate
+      ? new Date(invoice.invoiceDate).toISOString().split("T")[0]
+      : "N/A",
+    dueDate: invoice.dueDate
+      ? new Date(invoice.dueDate).toISOString().split("T")[0]
+      : "N/A",
     status: invoice.status,
-    items: itemsArray, // Returns the parsed array
-    notes: invoice.notes || 'N/A',
-    createdAt: invoice.createdAt ? new Date(invoice.createdAt).toLocaleDateString() : 'N/A',
+    items: itemsArray,
+    notes: invoice.notes || "N/A",
+    createdAt: invoice.createdAt
+      ? new Date(invoice.createdAt).toLocaleDateString()
+      : "N/A",
   };
 }
 
-
 async function getInvoice(
-  request: Request,
-  { params }: { params: { adminSlug: string; id: string } }
+  _request: Request,
+  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
+  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
+  const tenantId = companyId || "global";
 
-  // --- Data Fetching ---
-  
-    const cacheKey = buildTenantCacheKey(params.adminSlug, "health-billing", {});
+  const cacheKey = buildTenantCacheKey(tenantId, "health-billing", { id });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -48,45 +55,69 @@ async function getInvoice(
     },
   });
 
-
   if (!invoice) {
     return formatResponse(false, null, "Invoice not found.", 404);
   }
+  if (!isSuperAdmin && companyId && invoice.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  }
 
-  // --- Success Response ---
   const formattedInvoice = await formatInvoiceData(invoice);
 
   try {
-    if (invoice) {
-      await cacheSet(cacheKey, formattedInvoice, 60);
-    }
+    await cacheSet(cacheKey, formattedInvoice, 60);
   } catch (e) {}
-  
+
   return formatResponse(true, formattedInvoice, "Invoice retrieved successfully.", 200);
 }
 
-
 async function updateInvoice(
   request: Request,
-  { params }: { params: { adminSlug: string; id: string } }
+  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
+  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
+
+  const existing = await prisma.patientInvoices.findUnique({
+    where: { id },
+    select: { id: true, companyId: true },
+  });
+
+  if (!existing) {
+    return formatResponse(false, null, "Invoice not found.", 404);
+  }
+  if (!isSuperAdmin && companyId && existing.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  }
+
   const body = await request.json();
   const { patientId, amount, invoiceDate, dueDate, items, notes, status } = body;
 
-  // --- Update Data Preparation ---
+  const normalizedItems =
+    items === undefined
+      ? undefined
+      : Array.isArray(items)
+        ? items
+        : typeof items === "string"
+          ? (() => {
+              try {
+                return JSON.parse(items);
+              } catch {
+                return [items];
+              }
+            })()
+          : [items];
+
   const updateData: any = {
-    patientId: patientId,
+    patientId,
     amount: amount !== undefined ? parseFloat(amount) : undefined,
     invoiceDate: invoiceDate ? new Date(invoiceDate) : undefined,
     dueDate: dueDate ? new Date(dueDate) : undefined,
-    // CRITICAL: Stringify the items array for storage
-    items: items !== undefined ? JSON.stringify(items) : undefined,
-    notes: notes,
-    status: status,
+    items: normalizedItems,
+    notes,
+    status,
   };
 
-  // --- Update Logic ---
   const updatedInvoice = await prisma.patientInvoices.update({
     where: { id },
     data: updateData,
@@ -95,45 +126,51 @@ async function updateInvoice(
     },
   });
 
-  // --- Success Response ---
   const formattedUpdatedInvoice = await formatInvoiceData(updatedInvoice);
-  
-    try {
-      await cacheDel(`tenant:${params.adminSlug}:health-billing:*`);
-      await cacheDel(`admin:health-billing:*`);
-    } catch (e) {}
-    return formatResponse(true, formattedUpdatedInvoice, "Invoice updated successfully.", 200);
-}
 
+  try {
+    const tenantId = existing.companyId || companyId || id;
+    await cacheDel(`tenant:${tenantId}:health-billing:*`);
+    await cacheDel(`admin:health-billing:*`);
+  } catch (e) {}
+
+  return formatResponse(true, formattedUpdatedInvoice, "Invoice updated successfully.", 200);
+}
 
 async function deleteInvoice(
-  request: Request,
-  { params }: { params: { adminSlug: string; id: string } }
+  _request: Request,
+  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
+  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
-  // --- Deletion Logic ---
-  // Check if the invoice exists before attempting delete
-  const existingInvoice = await prisma.patientInvoices.findUnique({ where: { id }, select: { id: true } });
+  const existingInvoice = await prisma.patientInvoices.findUnique({
+    where: { id },
+    select: { id: true, companyId: true },
+  });
   if (!existingInvoice) {
-      return formatResponse(false, null, "Invoice not found.", 404);
+    return formatResponse(false, null, "Invoice not found.", 404);
+  }
+  if (!isSuperAdmin && companyId && existingInvoice.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
   }
 
-  await prisma.patientInvoices.delete({
-    where: { id },
-  });
+  await prisma.patientInvoices.delete({ where: { id } });
 
-  // --- Success Response ---
-  
-    try {
-      await cacheDel(`tenant:${params.adminSlug}:health-billing:*`);
-      await cacheDel(`admin:health-billing:*`);
-    } catch (e) {}
-    return formatResponse(true, { message: "Invoice deleted successfully" }, "Invoice deleted successfully.", 200);
+  try {
+    const tenantId = existingInvoice.companyId || companyId || id;
+    await cacheDel(`tenant:${tenantId}:health-billing:*`);
+    await cacheDel(`admin:health-billing:*`);
+  } catch (e) {}
+
+  return formatResponse(
+    true,
+    { message: "Invoice deleted successfully" },
+    "Invoice deleted successfully.",
+    200,
+  );
 }
 
-
-// Wrap and export all handlers
-export const GET = withApiHandler(getInvoice);
-export const PUT = withApiHandler(updateInvoice);
-export const DELETE = withApiHandler(deleteInvoice);
+export const GET = withApiHandler(getInvoice, { allowedRoles: HEALTHCARE_BILLING_ROLES });
+export const PUT = withApiHandler(updateInvoice, { allowedRoles: HEALTHCARE_BILLING_ROLES });
+export const DELETE = withApiHandler(deleteInvoice, { allowedRoles: HEALTHCARE_BILLING_ROLES });

@@ -1,0 +1,122 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import {
+  HEALTHCARE_BILLING_ROLES,
+  HEALTHCARE_CLINICAL_ROLES,
+  HEALTHCARE_STAFF_ROLES,
+  resolveScopedCompanyId,
+  authenticateDoctorRequest,
+  authenticatePatientRequest,
+} from "../lib/healthcare/auth";
+
+async function runTests() {
+  console.log("Running Healthcare Security & Workflow Verification Tests...");
+
+  // 1. Tenant Scoping Helper Tests
+  {
+    const ok = resolveScopedCompanyId("company-a", "company-a");
+    assert.equal(ok.companyId, "company-a", "Matching companyId should succeed");
+
+    const okImplicit = resolveScopedCompanyId("company-a", null);
+    assert.equal(okImplicit.companyId, "company-a", "Implicit authorized companyId should succeed");
+
+    const crossTenant = resolveScopedCompanyId("company-a", "company-b");
+    assert.ok(crossTenant.error, "Cross-tenant companyId must return 403 error response");
+    assert.equal(crossTenant.error.status, 403);
+
+    const missingAuth = resolveScopedCompanyId(undefined, "company-a");
+    assert.ok(missingAuth.error, "Missing authorizedCompanyId must return 403 error response");
+    assert.equal(missingAuth.error.status, 403);
+  }
+
+  // 2. Role Allowlist Tests
+  {
+    for (const forbidden of ["PATIENT", "CONSUMER", "USER", "WRITER", "RIDER", "STUDENT"]) {
+      assert.equal(HEALTHCARE_STAFF_ROLES.includes(forbidden), false, `${forbidden} must not be in HEALTHCARE_STAFF_ROLES`);
+      assert.equal(HEALTHCARE_CLINICAL_ROLES.includes(forbidden), false, `${forbidden} must not be in HEALTHCARE_CLINICAL_ROLES`);
+      assert.equal(HEALTHCARE_BILLING_ROLES.includes(forbidden), false, `${forbidden} must not be in HEALTHCARE_BILLING_ROLES`);
+    }
+    assert.ok(HEALTHCARE_CLINICAL_ROLES.includes("DOCTOR"));
+    assert.ok(HEALTHCARE_STAFF_ROLES.includes("ADMIN"));
+  }
+
+  // 3. Unauthenticated Portal Request Rejection Tests
+  {
+    const unauthPatientReq = new Request("http://localhost:3000/api/patient/profile?patientId=123");
+    const patientRes = await authenticatePatientRequest(unauthPatientReq);
+    assert.ok(patientRes.error, "Unauthenticated patient request must fail");
+    assert.equal(patientRes.error.status, 401);
+
+    const unauthDoctorReq = new Request("http://localhost:3000/api/doctor/profile?doctorId=123");
+    const doctorRes = await authenticateDoctorRequest(unauthDoctorReq);
+    assert.ok(doctorRes.error, "Unauthenticated doctor request must fail");
+    assert.equal(doctorRes.error.status, 401);
+  }
+
+  // 4. Static Verification of Route Hardening & Dashboard Honesty
+  {
+    const root = process.cwd();
+    const patientRoutes = [
+      "app/api/patient/profile/route.ts",
+      "app/api/patient/appointments/route.ts",
+      "app/api/patient/appointments/[id]/route.ts",
+      "app/api/patient/prescriptions/route.ts",
+      "app/api/patient/invoices/route.ts",
+    ];
+    for (const rel of patientRoutes) {
+      const content = fs.readFileSync(path.join(root, rel), "utf8");
+      assert.ok(
+        content.includes("authenticatePatientRequest"),
+        `${rel} must enforce authenticatePatientRequest`,
+      );
+    }
+
+    const doctorRoutes = [
+      "app/api/doctor/profile/route.ts",
+      "app/api/doctor/profile/appointments/route.ts",
+      "app/api/doctor/profile/appointments/[id]/route.ts",
+      "app/api/doctor/profile/patients/route.ts",
+      "app/api/doctor/profile/prescriptions/route.ts",
+      "app/api/doctor/profile/prescriptions/[id]/route.ts",
+      "app/api/doctor/profile/products-used/route.ts",
+      "app/api/doctor/profile/diagnoses/route.ts",
+    ];
+    for (const rel of doctorRoutes) {
+      const content = fs.readFileSync(path.join(root, rel), "utf8");
+      assert.ok(
+        content.includes("authenticateDoctorRequest"),
+        `${rel} must enforce authenticateDoctorRequest`,
+      );
+    }
+
+    const dashboardSvc = fs.readFileSync(
+      path.join(root, "lib/multi-vertical-dashboard-service.ts"),
+      "utf8",
+    );
+    assert.equal(
+      dashboardSvc.includes("Math.max(totalActivePatients, 142)"),
+      false,
+      "Dashboard service must not fabricate minimum 142 patients",
+    );
+    assert.equal(
+      dashboardSvc.includes("upcomingAppointmentsToday * 2500"),
+      false,
+      "Dashboard service must not fabricate revenue",
+    );
+
+    // Public booking & settings routes exist
+    assert.ok(fs.existsSync(path.join(root, "app/admin/[slug]/health-settings/page.tsx")));
+    assert.ok(fs.existsSync(path.join(root, "app/site/[slug]/healthcare/booking/page.tsx")));
+    assert.ok(fs.existsSync(path.join(root, "app/site/[slug]/healthcare/services/page.tsx")));
+    assert.ok(fs.existsSync(path.join(root, "app/site/[slug]/healthcare/doctors/page.tsx")));
+    assert.ok(fs.existsSync(path.join(root, "app/api/site/[slug]/healthcare/booking/route.ts")));
+  }
+
+  console.log("ALL HEALTHCARE SECURITY & WORKFLOW TESTS PASSED!");
+}
+
+runTests().catch((err) => {
+  console.error("Test failed:", err);
+  process.exit(1);
+});

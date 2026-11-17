@@ -3,8 +3,12 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import {
+  HEALTHCARE_CLINICAL_ROLES,
+  HEALTHCARE_STAFF_ROLES,
+  resolveScopedCompanyId,
+} from "@/lib/healthcare/auth";
 
-// Helper to format prescription data for the frontend
 async function formatPrescriptionData(prescription: any) {
   const patientName = prescription.patient?.user?.name || "N/A";
   const doctorName = prescription.doctor?.User?.name || "N/A";
@@ -32,111 +36,146 @@ async function formatPrescriptionData(prescription: any) {
   };
 }
 
+export const GET = withApiHandler(
+  async (req, context) => {
+    const { searchParams } = new URL(req.url);
+    const scoped = resolveScopedCompanyId(context.companyId, searchParams.get("companyId"));
+    if (scoped.error) return scoped.error;
+    const companyId = scoped.companyId;
+    const searchTerm = searchParams.get("searchTerm") || "";
+    const filterStatus = searchParams.get("filterStatus") || "All";
 
-export const GET = withApiHandler(async (req) => {
-  const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
-  const searchTerm = searchParams.get("searchTerm") || "";
-  const filterStatus = searchParams.get("filterStatus"); // 'PENDING', 'DISPENSED', 'EXPIRED', 'All'
+      const whereClause: any = { companyId };
+      if (filterStatus && filterStatus !== "All") {
+        whereClause.status = filterStatus;
+      }
 
-  if (!companyId) {
-    return formatResponse(false, null, "Missing companyId", 400);
-  }
+      const cacheKey = buildTenantCacheKey(companyId, "prescriptions", {
+        searchTerm,
+        filterStatus,
+      });
 
-  const whereClause: any = { companyId };
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
 
-  if (filterStatus && filterStatus !== "All") {
-    whereClause.status = filterStatus;
-  }
+      let prescriptions = await prisma.prescription.findMany({
+        where: whereClause,
+        include: {
+          patient: { select: { user: { select: { name: true } } } },
+          doctor: { include: { User: { select: { name: true } } } },
+        },
+        orderBy: { issuedDate: "desc" },
+      });
 
-    const cacheKey = buildTenantCacheKey(companyId, "prescriptions", {});
+      if (searchTerm) {
+        const lower = searchTerm.toLowerCase();
+        prescriptions = prescriptions.filter(
+          (rx) =>
+            rx.patient?.user?.name?.toLowerCase().includes(lower) ||
+            rx.doctor?.User?.name?.toLowerCase().includes(lower) ||
+            rx.medication?.toLowerCase().includes(lower),
+        );
+      }
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
-  let prescriptions = await prisma.prescription.findMany({
-    where: whereClause,
-    include: {
-      patient: { select: { user: { select: { name: true } } } },
-      doctor: { include: { User: { select: { name: true } } } },
-    },
-    orderBy: { issuedDate: "desc" },
-  });
+    const enriched = await Promise.all(
+              prescriptions.map((rx) => formatPrescriptionData(rx)),
+            );
 
-  if (searchTerm) {
-    const lower = searchTerm.toLowerCase();
-    prescriptions = prescriptions.filter(
-      (rx) =>
-        rx.patient?.user?.name?.toLowerCase().includes(lower) ||
-        rx.doctor?.User?.name?.toLowerCase().includes(lower) ||
-        rx.medication?.toLowerCase().includes(lower)
-    );
-  }
+      try {
+          await cacheSet(cacheKey, enriched, 60);
+    } catch (e) { }
 
-  const enriched = await Promise.all(
-    prescriptions.map((rx) => formatPrescriptionData(rx))
+return formatResponse(true, enriched, "Prescriptions fetched successfully");
+  },
+{ allowedRoles: HEALTHCARE_STAFF_ROLES },
+);
+
+      export const POST = withApiHandler(
+        async (req, context) => {
+          const body = await req.json();
+          const {
+            patientId,
+            doctorId,
+            medication,
+            dosage,
+            instructions,
+                issuedDate,
+                expiryDate,
+                notes,
+  status,
+    companyId: bodyCompanyId,
+    } = body;
+
+const scoped = resolveScopedCompanyId(context.companyId, bodyCompanyId);
+if (scoped.error) return scoped.error;
+const companyId = scoped.companyId;
+
+if (!patientId || !doctorId || !medication || !dosage || !issuedDate) {
+  return formatResponse(
+    false,
+    null,
+    "Missing required fields: patientId, doctorId, medication, dosage, issuedDate",
+    400,
   );
+}
 
-    try {
-    if (enriched) {
-      await cacheSet(cacheKey, enriched, 60);
-    }
-  } catch (e) {}
+const [patientRecord, doctorRecord] = await Promise.all([
+  prisma.patient.findUnique({
+    where: { id: patientId },
+    select: { id: true, user: { select: { companyId: true } } },
+  }),
+  prisma.doctor.findUnique({
+    where: { id: doctorId },
+    select: { id: true, companyId: true },
+  }),
+]);
 
-  return formatResponse(true, enriched, "Prescriptions fetched successfully");
-});
+if (!patientRecord || patientRecord.user?.companyId !== companyId) {
+  return formatResponse(
+    false,
+    null,
+    "Forbidden: Patient does not belong to this clinic",
+    403,
+  );
+}
+if (!doctorRecord || doctorRecord.companyId !== companyId) {
+  return formatResponse(
+    false,
+    null,
+    "Forbidden: Doctor does not belong to this clinic",
+    403,
+  );
+}
 
-
-export const POST = withApiHandler(async (req) => {
-  const body = await req.json();
-  const {
-    patientId,
-    doctorId,
+const newPrescription = await prisma.prescription.create({
+  data: {
+    patient: { connect: { id: patientId } },
+    doctor: { connect: { id: doctorId } },
+    company: { connect: { id: companyId } },
     medication,
     dosage,
     instructions,
-    issuedDate,
-    expiryDate,
+    issuedDate: new Date(issuedDate),
+    expiryDate: expiryDate ? new Date(expiryDate) : undefined,
     notes,
-    status,
-    companyId,
-  } = body;
-
-  if (!patientId || !doctorId || !medication || !dosage || !issuedDate || !companyId) {
-    return formatResponse(
-      false,
-      null,
-      "Missing required fields: patientId, doctorId, medication, dosage, issuedDate, companyId",
-      400
-    );
-  }
-
-  const newPrescription = await prisma.prescription.create({
-    data: {
-      patient: { connect: { id: patientId } },
-      doctor: { connect: { id: doctorId } },
-      company: { connect: { id: companyId } },
-      medication,
-      dosage,
-      instructions,
-      issuedDate: new Date(issuedDate),
-      expiryDate: expiryDate ? new Date(expiryDate) : undefined,
-      notes,
-      status: status || "PENDING",
-    },
-    include: {
-      patient: { select: { user: { select: { name: true } } } },
-      doctor: { include: { User: { select: { name: true } } } },
-    },
-  });
-
-  const formatted = await formatPrescriptionData(newPrescription);
-  
-    try {
-      await cacheDel(`tenant:${companyId}:prescriptions:*`);
-      await cacheDel(`admin:prescriptions:*`);
-    } catch (e) {}
-    return formatResponse(true, formatted, "Prescription created successfully", 201);
+    status: status || "PENDING",
+  },
+  include: {
+    patient: { select: { user: { select: { name: true } } } },
+    doctor: { include: { User: { select: { name: true } } } },
+  },
 });
+
+const formatted = await formatPrescriptionData(newPrescription);
+
+try {
+  await cacheDel(`tenant:${companyId}:prescriptions:*`);
+  await cacheDel(`admin:prescriptions:*`);
+} catch (e) { }
+
+return formatResponse(true, formatted, "Prescription created successfully", 201);
+  },
+{ allowedRoles: HEALTHCARE_CLINICAL_ROLES },
+);

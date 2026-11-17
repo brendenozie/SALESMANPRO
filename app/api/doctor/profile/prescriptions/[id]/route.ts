@@ -3,21 +3,16 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
+import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
 async function putHandler(request: Request, { params }: { params: { id: string } }) {
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+  const authCtx = await authenticateDoctorRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const doctorId = authCtx.doctor.id;
 
   const { id } = params; // Prescription ID
-  const { searchParams } = new URL(request.url);
-  const doctorId = searchParams.get("doctorId"); // Doctor making the update
   const body = await request.json();
   const { status, notes, instructions, expiryDate } = body; // Allow specific fields to be updated
-
-  if (!doctorId) {
-    return formatResponse(false, null, "Missing doctorId", 400);
-  }
 
   try {
     // Verify that this prescription was issued by the doctor making the request

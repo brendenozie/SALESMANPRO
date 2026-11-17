@@ -118,13 +118,11 @@ export const StaffManagerClient: React.FC<StaffManagerProps> = ({ initialStaff, 
 
   // --- CRUD/Fetching Logic (Client-side for subsequent interactions) ---
 
-  const fetchStaff = async () => {
-    // This function now handles *re-fetching* after initial load, or for search/filter changes.
+  const fetchStaff = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const statusParam = filterStatus === 'All' ? '' : `&filterStatus=${filterStatus}`;
-      // NOTE: In a real app, you might want to debounce the search term.
       const response = await fetch(
         `${apiBaseUrl}/admin/staff?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`,
         { credentials: 'include' }
@@ -134,35 +132,27 @@ export const StaffManagerClient: React.FC<StaffManagerProps> = ({ initialStaff, 
         const errorData = await response.json();
         throw new Error(errorData.error || 'Failed to fetch staff members');
       }
-      const data: Staff[] = (await response.json()).data;
-
-      if (Array.isArray(data) && data.length > 0) {
-        setStaff(data);
-      } else {
-        setStaff([
-          {id: '', userId: '', name: 'No staff found', email: '', jobTitle: '', department: '', employmentStatus: 'ACTIVE', createdAt: ''},
-        ]); // Fallback to empty array if data is not an array
-      }
+      const json = await response.json();
+      const data: Staff[] = Array.isArray(json) ? json : (json?.data || []);
+      setStaff(data);
     } catch (e: any) {
-      // console.error("Error fetching staff:", e);
       setError(e.message || "Failed to load staff data.");
     } finally {
       setLoading(false);
     }
-  };//, [companyId, searchTerm, filterStatus]); // Dependencies trigger re-fetch
+  }, [companyId, searchTerm, filterStatus]);
 
-  // Re-fetch when search term or filter status changes (excluding initial load)
-  // useEffect(() => {
-  //     // Small optimization: skip fetch if component just mounted and search/filter is default.
-  //     if (staff.length === 0 && initialStaff.length > 0 && searchTerm === '' && filterStatus === 'All') return; 
-      
-  //     const handler = setTimeout(() => {
-  //         fetchStaff();
-  //     }, 300); // Debounce search
-      
-  //     return () => clearTimeout(handler);
-      
-  // }, [searchTerm, filterStatus]); // Removed fetchStaff from deps to avoid infinite loop due to its own definition changes
+  const hasMountedRef = React.useRef(false);
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    const handler = setTimeout(() => {
+      fetchStaff();
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [fetchStaff]);
 
 
   // Handlers for modal interactions
@@ -200,10 +190,10 @@ export const StaffManagerClient: React.FC<StaffManagerProps> = ({ initialStaff, 
     setError(null);
     try {
       const response = await fetch(`${apiBaseUrl}/admin/staff`, {
-        method: 'POST',        
-        headers: { 
-          'Content-Type': 'application/json', 
-          credentials: 'include', 
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify({ ...newStaffData, companyId }),
       });
@@ -233,9 +223,9 @@ export const StaffManagerClient: React.FC<StaffManagerProps> = ({ initialStaff, 
     try {
       const response = await fetch(`${apiBaseUrl}/admin/staff/${selectedStaff.id}`, {
         method: 'PUT',
-        headers: { 
-          'Content-Type': 'application/json', 
-          credentials: 'include', 
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
         },
         body: JSON.stringify(editStaffData),
       });
@@ -265,9 +255,9 @@ export const StaffManagerClient: React.FC<StaffManagerProps> = ({ initialStaff, 
     try {
       const response = await fetch(`${apiBaseUrl}/admin/staff/${selectedStaff.id}`, {
         method: 'DELETE',
-        headers: { 
-          'Content-Type': 'application/json', 
-          credentials: 'include', 
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
         },
       });
 

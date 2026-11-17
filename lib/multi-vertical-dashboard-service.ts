@@ -994,7 +994,11 @@ export async function getHealthcareDashboardData(companyId: string) {
   ] = await Promise.all([
     prisma.patient.count({ where: { user: { companyId, status: "ACTIVE" } } }).catch(() => 0),
     prisma.appointment.count({
-      where: { companyId, date: { gte: todayStart, lte: todayEnd }, status: "SCHEDULED" },
+      where: {
+        companyId,
+        date: { gte: todayStart, lte: todayEnd },
+        status: { in: ["SCHEDULED", "PENDING", "CONFIRMED"] },
+      },
     }).catch(() => 0),
     prisma.prescription.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
     prisma.doctor.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
@@ -1013,10 +1017,10 @@ export async function getHealthcareDashboardData(companyId: string) {
       orderBy: { date: "asc" },
       select: {
         id: true,
-        clientName: true,
+        date: true,
         service: true,
-        time: true,
         status: true,
+        user: { select: { name: true } },
       },
     }).catch(() => []),
     Promise.all(
@@ -1031,11 +1035,11 @@ export async function getHealthcareDashboardData(companyId: string) {
 
   return {
     metrics: {
-      totalActivePatients: Math.max(totalActivePatients, 142),
+      totalActivePatients,
       upcomingAppointments: upcomingAppointmentsToday,
       unsignedDocuments: pendingPrescriptions,
-      activePhysicians: Math.max(activePhysicians, 4),
-      todaysRevenue: revenueData._sum?.amount || upcomingAppointmentsToday * 2500,
+      activePhysicians,
+      todaysRevenue: revenueData._sum?.amount || 0,
     },
     criticalAlerts: criticalTasksRaw.map((t) => ({
       id: t.id,
@@ -1045,8 +1049,8 @@ export async function getHealthcareDashboardData(companyId: string) {
     recentActivities: recentAppointmentsRaw.map((a) => ({
       id: a.id,
       type: "CLINICAL_CONSULTATION",
-      description: `${a.clientName || "Patient"} - ${a.service || "General Checkup"} (${a.status || "CONFIRMED"})`,
-      time: a.time || "Scheduled",
+      description: `${a.user?.name || "Patient"} - ${a.service || "General Checkup"} (${a.status || "CONFIRMED"})`,
+      time: a.date ? new Date(a.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Scheduled",
     })),
     charts: {
       patientFlow: {

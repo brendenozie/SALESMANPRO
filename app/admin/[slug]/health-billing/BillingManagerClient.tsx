@@ -112,7 +112,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
   const [editItemsString, setEditItemsString] = useState(''); 
 
   // --- Client-side Refetch Logic (only for search/filter/CRUD) ---
-  const fetchInvoices = async () => {
+  const fetchInvoices = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -121,37 +121,43 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
         `${apiBaseUrl}/admin/billing/invoices?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`,
         {
           method: "GET",
-          headers: { 
-            "Content-Type": "application/json", 
-            'credentials': 'include'
-           },
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+          },
         }
       );
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || 'Failed to fetch invoices');
       }
-      const data: Invoice[] = await response.json();
+      const json = await response.json();
+      const data: Invoice[] = Array.isArray(json)
+        ? json
+        : Array.isArray(json?.data?.invoicesData)
+          ? json.data.invoicesData
+          : Array.isArray(json?.data)
+            ? json.data
+            : [];
       setInvoices(data);
     } catch (e: any) {
-      // console.error("Error fetching invoices:", e);
       setError(e.message || "Failed to load invoice data.");
     } finally {
       setLoading(false);
     }
-  };//, [companyId, searchTerm, filterStatus]);
+  }, [companyId, searchTerm, filterStatus]);
 
-  // Trigger refetch when search/filter changes (debounced for performance)
-  // useEffect(() => {
-  //   // Skip initial fetch since data is already populated
-  //   if (invoices.length === 0 && initialInvoices.length > 0 && searchTerm === '' && filterStatus === 'All') return; 
-
-  //   const handler = setTimeout(() => {
-  //       fetchInvoices();
-  //   }, 300); 
-    
-  //   return () => clearTimeout(handler);
-  // }, [searchTerm, filterStatus, fetchInvoices]);
+  const hasMountedRef = React.useRef(false);
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    const handler = setTimeout(() => {
+      fetchInvoices();
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [fetchInvoices]);
   
    // Handlers for modal interactions
   const handleAddInvoiceClick = () => {
@@ -164,15 +170,18 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
 
   const handleEdit = (invoice: Invoice) => {
     setSelectedInvoice(invoice);
-    // Format dates for input type="date"
-    const formattedInvoiceDate = invoice.dueDate || '';
+    const formattedInvoiceDate = invoice.issuedDate || '';
     const formattedDueDate = invoice.dueDate || '';
     setEditInvoiceData({
       ...invoice,
       issuedDate: formattedInvoiceDate,
       dueDate: formattedDueDate,
     });
-    setEditItemsString(invoice.lineItems);//.create.map(item => item.description).join(', ')); // Convert array to comma-separated string for editing
+    const rawItems = (invoice as any).lineItems ?? (invoice as any).items;
+    const itemsStr = Array.isArray(rawItems)
+      ? rawItems.map((it: any) => (typeof it === 'string' ? it : it?.description || it?.name || JSON.stringify(it))).join(', ')
+      : String(rawItems || '');
+    setEditItemsString(itemsStr);
     setIsEditModalOpen(true);
   };
 
@@ -200,9 +209,9 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
 
       const response = await fetch(`${apiBaseUrl}/admin/billing/invoices`, {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          'credentials': 'include'
         },
         body: JSON.stringify(payload),
       });
@@ -238,9 +247,9 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
 
       const response = await fetch(`${apiBaseUrl}/admin/billing/invoices/${selectedInvoice.id}`, {
         method: 'PUT',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          'credentials': 'include'
         },
         body: JSON.stringify(payload),
       });
@@ -549,7 +558,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
               >
                 <option value="">Select Patient</option>
                 {patients.map(p => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
+                  <option key={p.id} value={p.userId || p.id}>{p.name}</option>
                 ))}
               </select>
             </div>
@@ -683,13 +692,21 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
               <div>
                 <strong>Items:</strong>
                 <ul className="list-disc list-inside ml-4">
-                  {/* {selectedInvoice.items.length > 0 ? (
-                    selectedInvoice.items.map((item, index) => (
-                      <li key={index}>{item}</li>
-                    ))
-                  ) : ( */}
-                    <li>No items listed.</li>
-                  {/* // )} */}
+                  {(() => {
+                    const rawItems = (selectedInvoice as any).lineItems ?? (selectedInvoice as any).items;
+                    const list = Array.isArray(rawItems)
+                      ? rawItems
+                      : typeof rawItems === 'string' && rawItems.trim()
+                        ? rawItems.split(',').map((s: string) => s.trim())
+                        : [];
+                    return list.length > 0 ? (
+                      list.map((item: any, index: number) => (
+                        <li key={index}>{typeof item === 'string' ? item : item?.description || item?.name || JSON.stringify(item)}</li>
+                      ))
+                    ) : (
+                      <li>No items listed.</li>
+                    );
+                  })()}
                 </ul>
               </div>
               {/* <p><strong>Notes:</strong> {selectedInvoice.notes || 'N/A'}</p>

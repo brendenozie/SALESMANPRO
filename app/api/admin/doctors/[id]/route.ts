@@ -2,11 +2,15 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
 
-// =======================================================================
-// Reuse the formatter
-// =======================================================================
+const DOCTOR_ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
+
 async function formatDoctorData(doctor: any) {
+  const firstStaff = Array.isArray(doctor.StaffProfile)
+    ? doctor.StaffProfile[0]
+    : doctor.StaffProfile;
+
   return {
     id: doctor.id,
     userId: doctor.userId,
@@ -22,12 +26,12 @@ async function formatDoctorData(doctor: any) {
       ? new Date(doctor.createdAt).toLocaleDateString()
       : "N/A",
     loginCode: doctor.loginCode,
-    staffProfile: doctor.StaffProfile
+    staffProfile: firstStaff
       ? {
-          id: doctor.StaffProfile.id,
-          jobTitle: doctor.StaffProfile.jobTitle,
-          department: doctor.StaffProfile.department,
-          employmentStatus: doctor.StaffProfile.employmentStatus,
+          id: firstStaff.id,
+          jobTitle: firstStaff.jobTitle,
+          department: firstStaff.department,
+          employmentStatus: firstStaff.employmentStatus,
         }
       : null,
   };
@@ -36,11 +40,15 @@ async function formatDoctorData(doctor: any) {
 // =======================================================================
 // GET: Fetch single doctor
 // =======================================================================
-async function getDoctor(_req: Request, { params }: { params: { id: string } }) {
+async function getDoctor(
+  _req: Request,
+  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+) {
   const { id } = params;
+  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
+  const tenantId = companyId || "global";
 
-  
-    const cacheKey = buildTenantCacheKey(id, "doctors", {});
+  const cacheKey = buildTenantCacheKey(tenantId, "doctors", { id });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -56,10 +64,15 @@ async function getDoctor(_req: Request, { params }: { params: { id: string } }) 
   });
 
   if (!doctor) return formatResponse(false, null, "Doctor not found", 404);
+  if (!isSuperAdmin && companyId && doctor.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  }
 
   const formatted = await formatDoctorData(doctor);
 
-  try { await cacheSet(cacheKey, formatted, 60); } catch (e) {}
+  try {
+    await cacheSet(cacheKey, formatted, 60);
+  } catch (e) {}
 
   return formatResponse(true, formatted, "Doctor fetched successfully", 200);
 }
@@ -67,22 +80,41 @@ async function getDoctor(_req: Request, { params }: { params: { id: string } }) 
 // =======================================================================
 // PUT: Update doctor (+ user + staff profile)
 // =======================================================================
-async function updateDoctor(req: Request, { params }: { params: { id: string } }) {
+async function updateDoctor(
+  req: Request,
+  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+) {
   const { id } = params;
+  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
   const body = await req.json();
-  const { name, email, phone, profilePicture, specialty, status, jobTitle, department, employmentStatus } = body;
+  const {
+    name,
+    email,
+    phone,
+    profilePicture,
+    specialty,
+    status,
+    jobTitle,
+    department,
+    employmentStatus,
+  } = body;
 
   const doctor = await prisma.doctor.findUnique({
     where: { id },
-    include: { User: true, StaffProfile: {
-      select: { id: true, jobTitle: true, department: true, employmentStatus: true }
-    } },
+    include: {
+      User: true,
+      StaffProfile: {
+        select: { id: true, jobTitle: true, department: true, employmentStatus: true },
+      },
+    },
   });
 
   if (!doctor) return formatResponse(false, null, "Doctor not found", 404);
+  if (!isSuperAdmin && companyId && doctor.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  }
 
   try {
-    // Update related User
     if (doctor.userId) {
       await prisma.user.update({
         where: { id: doctor.userId },
@@ -90,16 +122,17 @@ async function updateDoctor(req: Request, { params }: { params: { id: string } }
       });
     }
 
-    // Update Doctor profile
     const updatedDoctor = await prisma.doctor.update({
       where: { id },
       data: { specialty, status, phone, profilePicture },
-      include: { User: true, StaffProfile: {
-        select: { id: true, jobTitle: true, department: true, employmentStatus: true }
-      } },
+      include: {
+        User: true,
+        StaffProfile: {
+          select: { id: true, jobTitle: true, department: true, employmentStatus: true },
+        },
+      },
     });
 
-    // Update StaffProfile(s) if exist
     if (doctor.StaffProfile && Array.isArray(doctor.StaffProfile)) {
       for (const staff of doctor.StaffProfile) {
         await prisma.staffProfile.update({
@@ -110,11 +143,13 @@ async function updateDoctor(req: Request, { params }: { params: { id: string } }
     }
 
     const formatted = await formatDoctorData(updatedDoctor);
-    
+
     try {
-      await cacheDel(`tenant:${id}:doctors:*`);
+      const tenantId = doctor.companyId || companyId || id;
+      await cacheDel(`tenant:${tenantId}:doctors:*`);
       await cacheDel(`admin:doctors:*`);
     } catch (e) {}
+
     return formatResponse(true, formatted, "Doctor updated successfully", 200);
   } catch (err: any) {
     if (err.code === "P2002" && err.meta?.target?.includes("email")) {
@@ -127,46 +162,51 @@ async function updateDoctor(req: Request, { params }: { params: { id: string } }
 // =======================================================================
 // DELETE: Remove doctor (+ user + staffProfile)
 // =======================================================================
-async function deleteDoctor(_req: Request, { params }: { params: { id: string } }) {
+async function deleteDoctor(
+  _req: Request,
+  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+) {
   const { id } = params;
+  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
   const doctor = await prisma.doctor.findUnique({
     where: { id },
-    include: { StaffProfile: {
-      select: { id: true }
-    } },
+    include: {
+      StaffProfile: {
+        select: { id: true },
+      },
+    },
   });
 
   if (!doctor) return formatResponse(false, null, "Doctor not found", 404);
+  if (!isSuperAdmin && companyId && doctor.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  }
 
-  // Delete staff profiles if exist
   if (doctor.StaffProfile && Array.isArray(doctor.StaffProfile)) {
     for (const staff of doctor.StaffProfile) {
       await prisma.staffProfile.delete({ where: { id: staff.id } });
     }
   }
 
-  // Delete doctor
   await prisma.doctor.delete({ where: { id } });
 
-  // Optionally delete User (only if not tied to other roles)
   if (doctor.userId) {
     const userLinks = await prisma.doctor.count({ where: { userId: doctor.userId } });
     if (userLinks === 0) {
       await prisma.user.delete({ where: { id: doctor.userId } });
     }
   }
-  
-    try {
-      await cacheDel(`tenant:${id}:doctors:*`);
-      await cacheDel(`admin:doctors:*`);
-    } catch (e) {}
-    return formatResponse(true, { deletedId: id }, "Doctor deleted successfully", 200);
+
+  try {
+    const tenantId = doctor.companyId || companyId || id;
+    await cacheDel(`tenant:${tenantId}:doctors:*`);
+    await cacheDel(`admin:doctors:*`);
+  } catch (e) {}
+
+  return formatResponse(true, { deletedId: id }, "Doctor deleted successfully", 200);
 }
 
-// =======================================================================
-// Exports
-// =======================================================================
-export const GET = withApiHandler(getDoctor);
-export const PUT = withApiHandler(updateDoctor);
-export const DELETE = withApiHandler(deleteDoctor);
+export const GET = withApiHandler(getDoctor, { allowedRoles: HEALTHCARE_STAFF_ROLES });
+export const PUT = withApiHandler(updateDoctor, { allowedRoles: DOCTOR_ADMIN_ROLES });
+export const DELETE = withApiHandler(deleteDoctor, { allowedRoles: DOCTOR_ADMIN_ROLES });

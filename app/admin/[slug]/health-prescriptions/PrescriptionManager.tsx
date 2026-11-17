@@ -148,41 +148,40 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
   const [editPrescriptionData, setEditPrescriptionData] = useState<Partial<Prescription>>({});
 
   // --- Client-side Refetch Logic (for search/filter/CRUD refresh) ---
-  const fetchPrescriptions = async () => {
+  const fetchPrescriptions = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      // NOTE: This now handles *re-fetching* after the initial server-side load
       const statusParam = filterStatus === 'All' ? '' : `&filterStatus=${filterStatus}`;
-      // In a real app, this should debounce to prevent rapid fire API calls
-      const response = await fetch(`${apiBaseUrl}/admin/prescriptions?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`);
+      const response = await fetch(`${apiBaseUrl}/admin/prescriptions?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`, {
+        credentials: 'include',
+      });
       
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || 'Failed to fetch prescriptions');
       }
-      const data: Prescription[] = await response.json();
+      const json = await response.json();
+      const data: Prescription[] = Array.isArray(json) ? json : (json?.data || []);
       setPrescriptions(data);
     } catch (e: any) {
-      // console.error("Error fetching prescriptions:", e);
       setError(e.message || "Failed to load prescription data.");
     } finally {
       setLoading(false);
     }
-  };//, [companyId, searchTerm, filterStatus]);
+  }, [companyId, searchTerm, filterStatus]);
 
-  // Trigger refetch when search term or filter status changes (excluding initial load)
-  // useEffect(() => {
-  //   // Skip initial fetch since data is already populated
-  //   if (prescriptions.length === 0 && initialPrescriptions.length > 0 && searchTerm === '' && filterStatus === 'All') return; 
-    
-  //   const handler = setTimeout(() => {
-  //       fetchPrescriptions();
-  //   }, 300); // Debounce search
-    
-  //   return () => clearTimeout(handler);
-    
-  // }, [searchTerm, filterStatus]); 
+  const hasMountedRef = React.useRef(false);
+  useEffect(() => {
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
+    }
+    const handler = setTimeout(() => {
+      fetchPrescriptions();
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [fetchPrescriptions]);
 
   // --- Handlers & CRUD operations (mostly the same as original, calling fetchPrescriptions to refresh) ---
  

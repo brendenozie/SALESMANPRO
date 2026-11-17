@@ -117,39 +117,39 @@ export const ServiceManagerClient: React.FC<ServiceManagerProps> = ({ initialSer
   
   // --- Client-side Fetch/Refetch Logic ---
 
-  const fetchServices = async () => {
+  const fetchServices = React.useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      // API call remains the same, but now it's only triggered by user interaction
       const statusParam = filterStatus === 'All' ? '' : `&filterStatus=${filterStatus}`;
-      const response = await fetch(`${apiBaseUrl}/admin/health-services?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`);
-      
-      // ... (Error handling and data parsing)
+      const response = await fetch(`${apiBaseUrl}/admin/health-services?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`, {
+        credentials: 'include',
+      });
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.error || 'Failed to fetch services');
       }
-      const data: Service[] = await response.json();
+      const json = await response.json();
+      const data: Service[] = Array.isArray(json) ? json : (json?.data || []);
       setServices(data);
     } catch (e: any) {
-      // console.error("Error fetching services:", e);
       setError(e.message || "Failed to load service data.");
     } finally {
       setLoading(false);
     }
-  };//, [companyId, searchTerm, filterStatus]);
+  }, [companyId, searchTerm, filterStatus]);
 
-  // Debounce the fetch call for search/filter changes
+  const hasMountedRef = React.useRef(false);
   useEffect(() => {
-    // Only fetch if initial data is loaded or if user explicitly searched/filtered
-    if (searchTerm !== '' || filterStatus !== 'All') {
-        const handler = setTimeout(() => {
-            fetchServices();
-        }, 300); // Debounce search input
-        return () => clearTimeout(handler);
+    if (!hasMountedRef.current) {
+      hasMountedRef.current = true;
+      return;
     }
-  }, [searchTerm, filterStatus, fetchServices]); // Added fetchServices to dependencies
+    const handler = setTimeout(() => {
+      fetchServices();
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [fetchServices]);
 
   // Handlers for modal interactions
     const handleAddServiceClick = () => {

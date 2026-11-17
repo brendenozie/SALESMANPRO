@@ -3,24 +3,24 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheGet, cacheSet } from "@/lib/cache";
+import { authenticatePatientRequest } from "@/lib/healthcare/auth";
 
 async function getHandler(request: Request) {
+  const authCtx = await authenticatePatientRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const patientId = authCtx.patientUserId;
+
   const { searchParams } = new URL(request.url);
-  const patientId = searchParams.get("patientId"); // User.id for the patient
-  const startDateParam = searchParams.get("startDate");
-  const endDateParam = searchParams.get("endDate");
-  const status = searchParams.get("status"); // 'PENDING', 'CONFIRMED', 'CANCELED', 'COMPLETED', 'All'
+  const startDateParam = searchParams.get("startDate") || "";
+  const endDateParam = searchParams.get("endDate") || "";
+  const status = searchParams.get("status") || "All"; // 'PENDING', 'CONFIRMED', 'CANCELED', 'COMPLETED', 'All'
 
-  if (!patientId) {
-    return formatResponse(false, null, "Missing patientId", 400);
-  }
-
-  const cacheKey = `patient:appointments:${patientId}`;
+  const cacheKey = `patient:appointments:${patientId}:${status}:${startDateParam}:${endDateParam}`;
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   try {
     const whereClause: any = {
@@ -62,11 +62,11 @@ async function getHandler(request: Request) {
         : "N/A",
     }));
 
-      try {
-        await cacheSet(cacheKey, formattedAppointments, 60);
-      } catch (e) {
-        console.error("Failed to cache patient appointments data:", e);
-      }
+    try {
+      await cacheSet(cacheKey, formattedAppointments, 60);
+    } catch (e) {
+      console.error("Failed to cache patient appointments data:", e);
+    }
 
     return formatResponse(true, formattedAppointments);
   } catch (err: any) {

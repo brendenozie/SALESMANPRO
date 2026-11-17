@@ -266,11 +266,11 @@ export default function CTASection({ storeSlug }: CTASectionProps) {
                     whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.99 }}
                     type="submit"
-                    disabled={status === 'submitting'}
+                    disabled={status === 'loading'}
                     className="group relative w-full py-4 text-xs font-extrabold tracking-wider text-white uppercase rounded-xl transition-all duration-300 shadow-xl flex items-center justify-center gap-2 disabled:opacity-80"
                     style={{ backgroundColor: primaryColor }}
                   >
-                    {status === 'submitting' ? (
+                    {status === 'loading' ? (
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                     ) : (
                       <>

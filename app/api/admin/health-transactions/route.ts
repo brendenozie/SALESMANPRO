@@ -1,103 +1,120 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import {
+  HEALTHCARE_BILLING_ROLES,
+  resolveAuthorizedHealthcareCompany,
+} from "@/lib/healthcare/auth";
 
-// Define the expected structure for route parameters (adminSlug)
-type POSTParams = { params: { adminSlug: string } };
-
-
-async function handlePostTransaction(request: Request, { params }: POSTParams) {
-  const { adminSlug } = params;
+async function handlePostTransaction(
+  request: Request,
+  context: { params?: { adminSlug?: string }; companyId?: string; user?: any },
+) {
   const body = await request.json();
+  const { patientId, items, paymentMethod, amountPaid, notes, companyId: bodyCompanyId } = body;
 
-  const { patientId, items, paymentMethod, amountPaid, notes } = body;
-
-  if (!items || items.length === 0 || paymentMethod === undefined || amountPaid === undefined) {
-    return formatResponse(false, null, "Missing required fields: items, paymentMethod, amountPaid", 400);
+  if (!items || !Array.isArray(items) || items.length === 0 || paymentMethod === undefined || amountPaid === undefined) {
+    return formatResponse(
+      false,
+      null,
+      "Missing required fields: items, paymentMethod, amountPaid",
+      400,
+    );
   }
 
-  const company = await prisma.company.findUnique({
-    where: { slug: adminSlug },
-    select: { id: true }
-  });
+  const resolved = await resolveAuthorizedHealthcareCompany(
+    context.companyId,
+    context.params?.adminSlug || bodyCompanyId,
+    context.user?.role,
+  );
+  if (resolved.error) return resolved.error;
+  const companyId = resolved.company.id;
 
-  if (!company) {
-    return formatResponse(false, null, "Company not found", 404);
-  }
-
-  const companyId = company.id;
-
-  // 1. Find or verify Consumer/Patient
-  let consumer = null;
-  if (patientId) {
-    consumer = await prisma.consumer.findUnique({
-      where: { userId: patientId }, // Assuming patientId is a userId
-      select: { id: true }
+  const productIds = items.map((i: any) => i.productId).filter(Boolean);
+  if (productIds.length > 0) {
+    const ownedListings = await prisma.marketplaceListings.findMany({
+      where: { id: { in: productIds }, companyId },
+      select: { id: true },
     });
-    if (!consumer) {
-      console.warn(`Patient with userId ${patientId} not found as a Consumer. Proceeding as a walk-in/unlinked customer.`);
+    const ownedSet = new Set(ownedListings.map((l) => l.id));
+    for (const pid of productIds) {
+      if (!ownedSet.has(pid)) {
+        return formatResponse(
+          false,
+          null,
+          "Forbidden: One or more items do not belong to this clinic",
+          403,
+        );
+      }
     }
   }
 
-  // 2. Create the CustomerOrder (Transaction)
-  const orderData: any = {
-    companyId: companyId,
-    totalPrice: amountPaid,
-    orderSource: "IN_PERSON", // Mark as POS transaction
-    status: "COMPLETED", // Assuming POS transactions are immediately completed
-    paymentOption: paymentMethod,
-    name: patientId ? undefined : (body.patientName || 'Walk-in Customer'),
-    email: patientId ? undefined : (body.patientEmail || 'N/A'),
-    phone: patientId ? undefined : (body.patientPhone || 'N/A'),
-    notes: notes,
-    items: {
-      create: items.map((item: any) => ({
-        marketplaceListingId: item.productId,
-        quantity: item.quantity,
-        price: item.unitPrice,
-        status: "COMPLETED",
-        // The order item must link to an actual order item model, not just a service/product.
-        // Assuming 'price' here is the final amount paid for that item instance.
-      })),
-    },
-  };
-  if (consumer) {
-    orderData.consumerId = consumer.id;
-  }
-
-  const newOrder = await prisma.customerOrder.create({
-    data: orderData,
-  });
-
-  // 3. Create a Payment record for the order
-  // NOTE: This links the payment to the order and the user who processed the order (auth.user.id)
-  const processorUserId = (request as any).auth?.user?.id || 'default_admin_id';
-  
-  await prisma.payment.create({
-    data: {
-      userId: processorUserId,
-      orderId: newOrder.id,
-      amount: amountPaid,
-      status: "COMPLETED",
-      transactionId: `POS-${newOrder.id}-${Date.now()}`,
-    },
-  });
-
-  // 4. Update inventory for each item (decrement quantity)
-  // NOTE: This should likely be a transaction or use a safer inventory logic in a real app
-  for (const item of items) {
-    await prisma.marketplaceListings.update({
-      where: { id: item.productId },
-      data: {
-        quantity: {
-          decrement: item.quantity,
-        },
-      },
+  let consumer = null;
+  if (patientId) {
+    consumer = await prisma.consumer.findUnique({
+      where: { userId: patientId },
+      select: { id: true },
     });
   }
 
-  // Return success response with status 201
+  const processorUserId = context.user?.id;
+  if (!processorUserId) {
+    return formatResponse(false, null, "Unauthorized: Missing operator identity", 401);
+  }
+
+  const newOrder = await prisma.$transaction(async (tx) => {
+    const orderData: any = {
+      companyId,
+      totalPrice: Number(amountPaid),
+      orderSource: "IN_PERSON",
+      status: "COMPLETED",
+      paymentOption: paymentMethod,
+      name: patientId ? undefined : body.patientName || "Walk-in Customer",
+      email: patientId ? undefined : body.patientEmail || "N/A",
+      phone: patientId ? undefined : body.patientPhone || "N/A",
+      notes,
+      items: {
+        create: items.map((item: any) => ({
+          marketplaceListingId: item.productId,
+          quantity: Number(item.quantity),
+          price: Number(item.unitPrice),
+          status: "COMPLETED",
+        })),
+      },
+    };
+    if (consumer) {
+      orderData.consumerId = consumer.id;
+    }
+
+    const createdOrder = await tx.customerOrder.create({ data: orderData });
+
+    await tx.payment.create({
+      data: {
+        userId: processorUserId,
+        orderId: createdOrder.id,
+        amount: Number(amountPaid),
+        status: "COMPLETED",
+        transactionId: `POS-${createdOrder.id}-${Date.now()}`,
+      },
+    });
+
+    for (const item of items) {
+      if (item.productId && item.quantity > 0) {
+        await tx.marketplaceListings.update({
+          where: { id: item.productId },
+          data: {
+            quantity: {
+              decrement: Number(item.quantity),
+            },
+          },
+        });
+      }
+    }
+
+    return createdOrder;
+  });
+
   const responseData = {
     message: "POS transaction processed successfully",
     orderId: newOrder.id,
@@ -106,13 +123,14 @@ async function handlePostTransaction(request: Request, { params }: POSTParams) {
     timestamp: newOrder.createdAt,
   };
 
-  
-    try {
-      await cacheDel(`tenant:${companyId}:health-transactions:*`);
-      await cacheDel(`admin:health-transactions:*`);
-    } catch (e) {}
-    return formatResponse(true, responseData, "Transaction successful", 201);
+  try {
+    await cacheDel(`tenant:${companyId}:health-transactions:*`);
+    await cacheDel(`admin:health-transactions:*`);
+  } catch (e) {}
+
+  return formatResponse(true, responseData, "Transaction successful", 201);
 }
 
-// Wrap the core logic with the API handler middleware
-export const POST = withApiHandler(handlePostTransaction);
+export const POST = withApiHandler(handlePostTransaction, {
+  allowedRoles: HEALTHCARE_BILLING_ROLES,
+});

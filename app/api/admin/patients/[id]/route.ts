@@ -3,6 +3,7 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
 
 // --- Helper to format patient data ---
 async function formatPatientData(patient: any) {
@@ -44,10 +45,15 @@ async function formatPatientData(patient: any) {
 }
 
 // --- GET /api/admin/patients/[id] ---
-async function handleGetPatient(request: Request, { params }: { params: { id: string } }) {
+async function handleGetPatient(
+  _request: Request,
+  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+) {
   const { id } = params;
-  
-  const cacheKey = buildTenantCacheKey(id, "patients", {});
+  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
+  const tenantId = companyId || "global";
+
+  const cacheKey = buildTenantCacheKey(tenantId, "patients", { id });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -60,6 +66,7 @@ async function handleGetPatient(request: Request, { params }: { params: { id: st
       user: {
         select: {
           id: true,
+          companyId: true,
           name: true,
           email: true,
           phone: true,
@@ -72,33 +79,40 @@ async function handleGetPatient(request: Request, { params }: { params: { id: st
   });
 
   if (!patient) return formatResponse(false, null, "Patient not found", 404);
+  if (!isSuperAdmin && companyId && patient.user?.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  }
 
   const formatted = await formatPatientData(patient);
 
   try {
-    if (patient) {
-      await cacheSet(cacheKey, formatted, 60);
-    }
+    await cacheSet(cacheKey, formatted, 60);
   } catch (e) {}
 
   return formatResponse(true, formatted, "Patient fetched successfully", 200);
 }
 
 // --- PUT /api/admin/patients/[id] ---
-async function handlePutPatient(request: Request, { params }: { params: { id: string } }) {
+async function handlePutPatient(
+  request: Request,
+  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+) {
   const { id } = params;
+  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
   const body = await request.json();
   const { name, email, phone, dob, gender, profilePicture, address, contactInfo } = body;
 
   const patient = await prisma.patient.findUnique({
     where: { id },
-    select: { userId: true },
+    select: { userId: true, user: { select: { companyId: true } } },
   });
 
   if (!patient) return formatResponse(false, null, "Patient not found", 404);
+  if (!isSuperAdmin && companyId && patient.user?.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  }
 
   try {
-    // Update linked user
     await prisma.user.update({
       where: { id: patient.userId },
       data: {
@@ -111,7 +125,6 @@ async function handlePutPatient(request: Request, { params }: { params: { id: st
       },
     });
 
-    // Update patient-specific info
     await prisma.patient.update({
       where: { id },
       data: {
@@ -126,12 +139,13 @@ async function handlePutPatient(request: Request, { params }: { params: { id: st
     });
 
     const formatted = await formatPatientData(updatedPatient);
-    
+
     try {
-      await cacheDel(`tenant:${id}:patients:*`);
+      const tenantId = patient.user?.companyId || companyId || id;
+      await cacheDel(`tenant:${tenantId}:patients:*`);
       await cacheDel(`admin:patients:*`);
     } catch (e) {}
-    
+
     return formatResponse(true, formatted, "Patient updated successfully", 200);
   } catch (err: any) {
     if (err.code === "P2002" && err.meta?.target?.includes("email")) {
@@ -142,29 +156,35 @@ async function handlePutPatient(request: Request, { params }: { params: { id: st
 }
 
 // --- DELETE /api/admin/patients/[id] ---
-async function handleDeletePatient(request: Request, { params }: { params: { id: string } }) {
+async function handleDeletePatient(
+  _request: Request,
+  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+) {
   const { id } = params;
+  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
   const patient = await prisma.patient.findUnique({
     where: { id },
-    select: { userId: true },
+    select: { userId: true, user: { select: { companyId: true } } },
   });
 
   if (!patient) return formatResponse(false, null, "Patient not found", 404);
+  if (!isSuperAdmin && companyId && patient.user?.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  }
 
-  // Delete patient record first, then user
   await prisma.patient.delete({ where: { id } });
   await prisma.user.delete({ where: { id: patient.userId } });
 
-  
-    try {
-      await cacheDel(`tenant:${id}:patients:*`);
-      await cacheDel(`admin:patients:*`);
-    } catch (e) {}
-    return formatResponse(true, { deletedId: id }, "Patient deleted successfully", 200);
+  try {
+    const tenantId = patient.user?.companyId || companyId || id;
+    await cacheDel(`tenant:${tenantId}:patients:*`);
+    await cacheDel(`admin:patients:*`);
+  } catch (e) {}
+
+  return formatResponse(true, { deletedId: id }, "Patient deleted successfully", 200);
 }
 
-// --- Export with handler wrapper ---
-export const GET = withApiHandler(handleGetPatient);
-export const PUT = withApiHandler(handlePutPatient);
-export const DELETE = withApiHandler(handleDeletePatient);
+export const GET = withApiHandler(handleGetPatient, { allowedRoles: HEALTHCARE_STAFF_ROLES });
+export const PUT = withApiHandler(handlePutPatient, { allowedRoles: HEALTHCARE_STAFF_ROLES });
+export const DELETE = withApiHandler(handleDeletePatient, { allowedRoles: HEALTHCARE_STAFF_ROLES });

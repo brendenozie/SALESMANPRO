@@ -3,26 +3,29 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheGet, cacheSet } from "@/lib/cache";
+import { authenticatePatientRequest } from "@/lib/healthcare/auth";
 
 async function getHandler(request: Request) {
+  const authCtx = await authenticatePatientRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const patientUserId = authCtx.patientUserId;
+  const patientId = authCtx.patientId;
+
   const { searchParams } = new URL(request.url);
-  const patientId = searchParams.get("patientId"); // User.id of patient
-  const status = searchParams.get("status"); // 'PENDING', 'DISPENSED', 'EXPIRED', 'All'
+  const status = searchParams.get("status") || "All"; // 'PENDING', 'DISPENSED', 'EXPIRED', 'All'
   const searchTerm = searchParams.get("searchTerm") || "";
 
-  if (!patientId) {
-    return formatResponse(false, null, "Missing patientId", 400);
-  }
-
-  const cacheKey = `patient:prescriptions:${patientId}`;
+  const cacheKey = `patient:prescriptions:${patientUserId}:${status}:${searchTerm}`;
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   try {
-    const whereClause: any = { patientId };
+    const whereClause: any = patientId
+      ? { OR: [{ patientId }, { userId: patientUserId }] }
+      : { userId: patientUserId };
 
     if (status && status !== "All") {
       whereClause.status = status;

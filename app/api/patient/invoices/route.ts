@@ -3,22 +3,23 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheGet, cacheSet } from "@/lib/cache";
+import { authenticatePatientRequest } from "@/lib/healthcare/auth";
 
 async function getHandler(request: Request) {
+  const authCtx = await authenticatePatientRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const patientId = authCtx.patientUserId;
+
   const { searchParams } = new URL(request.url);
-  const patientId = searchParams.get("patientId"); // User.id of patient
-  const status = searchParams.get("status"); // 'PAID', 'PENDING', 'OVERDUE', 'CANCELED', 'All'
+  const status = searchParams.get("status") || "All"; // 'PAID', 'PENDING', 'OVERDUE', 'CANCELED', 'All'
   const searchTerm = searchParams.get("searchTerm") || "";
 
-  if (!patientId) {
-    return formatResponse(false, null, "Missing patientId", 400);
-  }
-  const cacheKey = `patient:invoices:${patientId}`;
+  const cacheKey = `patient:invoices:${patientId}:${status}:${searchTerm}`;
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   try {
     const whereClause: any = {
@@ -44,8 +45,8 @@ async function getHandler(request: Request) {
         const itemsString = Array.isArray(invoice.items)
           ? JSON.stringify(invoice.items).toLowerCase()
           : typeof invoice.items === "string"
-          ? (invoice.items as string).toLowerCase()
-          : "";
+            ? (invoice.items as string).toLowerCase()
+            : "";
         return (
           invoice.id.toLowerCase().includes(lowerCaseSearchTerm) ||
           itemsString.includes(lowerCaseSearchTerm)
@@ -68,8 +69,8 @@ async function getHandler(request: Request) {
       items: Array.isArray(invoice.items)
         ? invoice.items
         : typeof invoice.items === "string"
-        ? JSON.parse(invoice.items)
-        : [],
+          ? JSON.parse(invoice.items)
+          : [],
       notes: invoice.notes || "N/A",
       createdAt: invoice.createdAt
         ? new Date(invoice.createdAt).toLocaleDateString()

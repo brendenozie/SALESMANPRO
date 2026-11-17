@@ -2,55 +2,54 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-// Note: verifyAuth and NextResponse are no longer needed here, as they are managed by the middleware utilities.
-
+import { HEALTHCARE_BILLING_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
 async function formatInvoiceData(invoice: any) {
-  const patientName = invoice.patient?.name || 'N/A';
-  // Safely parse the 'items' field, which is stored as a JSON string in Prisma.
-  const itemsArray = typeof invoice.items === 'string'
-    ? JSON.parse(invoice.items)
-    : (Array.isArray(invoice.items) ? invoice.items : []);
+  const patientName = invoice.patient?.name || "N/A";
+  const itemsArray =
+    typeof invoice.items === "string"
+      ? JSON.parse(invoice.items)
+      : Array.isArray(invoice.items)
+        ? invoice.items
+        : [];
 
   return {
     id: invoice.id,
     patientId: invoice.patientId,
-    patientName: patientName,
+    patientName,
     amount: invoice.amount,
-    date: invoice.invoiceDate ? new Date(invoice.invoiceDate).toISOString().split('T')[0] : 'N/A',
-    dueDate: invoice.dueDate ? new Date(invoice.dueDate).toISOString().split('T')[0] : 'N/A',
+    date: invoice.invoiceDate
+      ? new Date(invoice.invoiceDate).toISOString().split("T")[0]
+      : "N/A",
+    dueDate: invoice.dueDate
+      ? new Date(invoice.dueDate).toISOString().split("T")[0]
+      : "N/A",
     status: invoice.status,
     items: itemsArray,
-    notes: invoice.notes || 'N/A',
-    createdAt: invoice.createdAt ? new Date(invoice.createdAt).toLocaleDateString() : 'N/A',
+    notes: invoice.notes || "N/A",
+    createdAt: invoice.createdAt
+      ? new Date(invoice.createdAt).toLocaleDateString()
+      : "N/A",
   };
 }
 
-
-async function getInvoices(request: Request) {
+async function getInvoices(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const scoped = resolveScopedCompanyId(context.companyId, searchParams.get("companyId"));
+  if (scoped.error) return scoped.error;
+  const companyId = scoped.companyId;
   const searchTerm = searchParams.get("searchTerm") || "";
-  const filterStatus = searchParams.get("filterStatus");
+  const filterStatus = searchParams.get("filterStatus") || "All";
 
-  // --- Input Validation ---
-  if (!companyId) {
-    return formatResponse(false, null, "Missing required query parameter: companyId", 400);
-  }
-
-  // --- Where Clause Construction ---
-  const whereClause: any = {
-    companyId: companyId,
-  };
-
-  if (filterStatus && filterStatus !== 'All') {
+  const whereClause: any = { companyId };
+  if (filterStatus && filterStatus !== "All") {
     whereClause.status = filterStatus;
   }
 
-  // --- Data Fetching ---
-  // Fetching all relevant data first, as the search filter logic is client-side/in-memory
-  
-  const cacheKey = buildTenantCacheKey(companyId, "health-billing", {});
+  const cacheKey = buildTenantCacheKey(companyId, "health-billing", {
+    searchTerm,
+    filterStatus,
+  });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -62,101 +61,110 @@ async function getInvoices(request: Request) {
     include: {
       patient: { select: { name: true } },
     },
-    orderBy: { invoiceDate: 'desc' },
+    orderBy: { invoiceDate: "desc" },
   });
 
-  // --- In-Memory Search Filtering ---
   if (searchTerm) {
     const lowerCaseSearchTerm = searchTerm.toLowerCase();
-    invoices = invoices.filter(invoice => {
-      // Safely parse items for search, checking for both array and string storage
+    invoices = invoices.filter((invoice) => {
       const rawItems = (invoice as any).items;
-      let itemsString = '';
-
-      if (Array.isArray(rawItems)) {
-        itemsString = JSON.stringify(rawItems).toLowerCase();
-      } else {
-        itemsString = String(rawItems ?? '').toLowerCase();
-      }
+      const itemsString = Array.isArray(rawItems)
+        ? JSON.stringify(rawItems).toLowerCase()
+        : String(rawItems ?? "").toLowerCase();
 
       return (
         invoice.patient?.name?.toLowerCase().includes(lowerCaseSearchTerm) ||
-        String(invoice.id ?? '').toLowerCase().includes(lowerCaseSearchTerm) ||
+        String(invoice.id ?? "").toLowerCase().includes(lowerCaseSearchTerm) ||
         itemsString.includes(lowerCaseSearchTerm)
       );
     });
   }
 
-  // --- Data Formatting ---
   const enrichedInvoices = await Promise.all(
-    invoices.map(async (invoice) => formatInvoiceData(invoice))
+    invoices.map((invoice) => formatInvoiceData(invoice)),
   );
 
   try {
     await cacheSet(cacheKey, enrichedInvoices, 60);
   } catch (e) {}
 
-  // --- Success Response ---
   return formatResponse(true, enrichedInvoices, "Invoices list fetched successfully", 200);
 }
 
-
-async function createInvoice(request: Request) {
+async function createInvoice(request: Request, context: { companyId?: string }) {
   const body = await request.json();
-  const { patientId, amount, invoiceDate, dueDate, items, notes, status, companyId } = body;
+  const {
+    patientId,
+    amount,
+    invoiceDate,
+    dueDate,
+    items,
+    notes,
+    status,
+    companyId: bodyCompanyId,
+  } = body;
 
-  // --- Input Validation ---
-  if (!patientId || !amount || !invoiceDate || !items || !companyId) {
+  const scoped = resolveScopedCompanyId(context.companyId, bodyCompanyId);
+  if (scoped.error) return scoped.error;
+  const companyId = scoped.companyId;
+
+  if (!patientId || amount === undefined || !invoiceDate || !items) {
     return formatResponse(
       false,
       null,
-      "Missing required fields: patientId, amount, invoiceDate, items, companyId",
-      400
+      "Missing required fields: patientId, amount, invoiceDate, items",
+      400,
     );
   }
 
-  // --- Creation Logic ---
+  const patientUser = await prisma.user.findUnique({
+    where: { id: patientId },
+    select: { id: true, companyId: true },
+  });
+  if (!patientUser || (patientUser.companyId && patientUser.companyId !== companyId)) {
+    return formatResponse(
+      false,
+      null,
+      "Forbidden: Patient does not belong to this clinic",
+      403,
+    );
+  }
+
   const newInvoice = await prisma.patientInvoices.create({
     data: {
-      patientId: patientId,
-      companyId: companyId,
+      patientId,
+      companyId,
       amount: parseFloat(amount),
       invoiceDate: new Date(invoiceDate),
       dueDate: dueDate ? new Date(dueDate) : undefined,
-      // Store items as JSON (not as a string) to satisfy Prisma InputJsonValue[] type.
-      // Ensure items is parsed if it's a string coming from the client.
       items: (() => {
         if (Array.isArray(items)) return items;
-        if (typeof items === 'string') {
+        if (typeof items === "string") {
           try {
             return JSON.parse(items);
           } catch {
-            // fallback: wrap primitive/string in an array
             return [items];
           }
         }
-        // fallback to array containing the value or empty array
         return items ? [items] : [];
       })() as any,
-      notes: notes,
-      status: status || 'PENDING',
+      notes,
+      status: status || "PENDING",
     },
     include: {
       patient: { select: { name: true } },
     },
   });
 
-  // --- Success Response ---
   const formattedNewInvoice = await formatInvoiceData(newInvoice);
-  
-    try {
-      await cacheDel(`tenant:${companyId}:health-billing:*`);
-      await cacheDel(`admin:health-billing:*`);
-    } catch (e) {}
-    return formatResponse(true, formattedNewInvoice, "Invoice created successfully", 201);
+
+  try {
+    await cacheDel(`tenant:${companyId}:health-billing:*`);
+    await cacheDel(`admin:health-billing:*`);
+  } catch (e) {}
+
+  return formatResponse(true, formattedNewInvoice, "Invoice created successfully", 201);
 }
 
-
-// Wrap and export all handlers
-export const GET = withApiHandler(getInvoices);
-export const POST = withApiHandler(createInvoice);
+export const GET = withApiHandler(getInvoices, { allowedRoles: HEALTHCARE_BILLING_ROLES });
+export const POST = withApiHandler(createInvoice, { allowedRoles: HEALTHCARE_BILLING_ROLES });

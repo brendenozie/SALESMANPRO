@@ -3,27 +3,23 @@ import prisma from "@/server/db/prismadb"; // Adjust path as needed
 
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
+import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
 /**
  * Handler to fetch a list of appointments for a specific doctor,
  * with optional filtering by date range and status.
  */
 async function getDoctorAppointments(request: Request) {
-  // 1. Authentication Check
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+  // 1. Authentication & Ownership Check
+  const authCtx = await authenticateDoctorRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const doctorId = authCtx.doctor.id;
 
   // 2. Extract and Validate Parameters
   const { searchParams } = new URL(request.url);
-  const doctorId = searchParams.get("doctorId");
   const startDateParam = searchParams.get("startDate");
   const endDateParam = searchParams.get("endDate");
   const status = searchParams.get("status"); // 'PENDING', 'CONFIRMED', 'CANCELED', 'COMPLETED', 'All'
-
-  if (!doctorId) {
-    return formatResponse(false, null, "Missing required query parameter: doctorId.", 400);
-  }
 
   try {
     const whereClause: any = {

@@ -3,25 +3,21 @@ import prisma from "@/server/db/prismadb"; // Adjust path as needed
 
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
+import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
 /**
  * Handler to fetch unique patients associated with a doctor.
  * Supports optional search filtering.
  */
 async function getDoctorPatients(request: Request) {
-  // 1. Authentication Check
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+  // 1. Authentication & Ownership Check
+  const authCtx = await authenticateDoctorRequest(request);
+  if (authCtx.error) return authCtx.error;
+  const doctorId = authCtx.doctor.id;
 
   // 2. Extract Query Params
   const { searchParams } = new URL(request.url);
-  const doctorId = searchParams.get("doctorId");
   const searchTerm = searchParams.get("searchTerm") || "";
-
-  if (!doctorId) {
-    return formatResponse(false, null, "Missing required query parameter: doctorId.", 400);
-  }
 
   try {
     // 3. Fetch distinct patients linked to this doctor

@@ -1,19 +1,36 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+const DOCTOR_ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
+
 // =======================================================================
 // PATCH: Regenerate loginCode for a doctor (and sync staffProfile)
 // =======================================================================
-async function regenerateLoginCode(req: Request, { params }: { params: { id: string } }) {
+async function regenerateLoginCode(
+  _req: Request,
+  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+) {
   const doctorId = params.id;
+  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
   if (!doctorId) {
     return formatResponse(false, null, "Missing doctorId", 400);
   }
 
-  // Generate unique loginCode
+  const existing = await prisma.doctor.findUnique({
+    where: { id: doctorId },
+    select: { id: true, companyId: true },
+  });
+
+  if (!existing) {
+    return formatResponse(false, null, "Doctor not found", 404);
+  }
+  if (!isSuperAdmin && companyId && existing.companyId !== companyId) {
+    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  }
+
   let loginCode: string;
   let unique = false;
   do {
@@ -23,14 +40,12 @@ async function regenerateLoginCode(req: Request, { params }: { params: { id: str
     if (!existingDoctor && !existingStaff) unique = true;
   } while (!unique);
 
-  // Update doctor
   const updatedDoctor = await prisma.doctor.update({
     where: { id: doctorId },
     data: { loginCode },
     include: { User: true, StaffProfile: true },
   });
 
-  // Sync staffProfile
   if (updatedDoctor.StaffProfile && Array.isArray(updatedDoctor.StaffProfile)) {
     for (const staff of updatedDoctor.StaffProfile) {
       await prisma.staffProfile.update({
@@ -40,12 +55,14 @@ async function regenerateLoginCode(req: Request, { params }: { params: { id: str
     }
   }
 
-  
-    try {
-      await cacheDel(`tenant:${doctorId}:regenerate-code:*`);
-      await cacheDel(`admin:regenerate-code:*`);
-    } catch (e) {}
-    return formatResponse(true, { data: { ...updatedDoctor, loginCode } }, null, 200);
+  try {
+    const tenantId = existing.companyId || companyId || doctorId;
+    await cacheDel(`tenant:${tenantId}:doctors:*`);
+    await cacheDel(`tenant:${doctorId}:regenerate-code:*`);
+    await cacheDel(`admin:regenerate-code:*`);
+  } catch (e) {}
+
+  return formatResponse(true, { data: { ...updatedDoctor, loginCode } }, null, 200);
 }
 
-export const PATCH = withApiHandler(regenerateLoginCode);
+export const PATCH = withApiHandler(regenerateLoginCode, { allowedRoles: DOCTOR_ADMIN_ROLES });

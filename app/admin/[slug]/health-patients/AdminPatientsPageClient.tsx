@@ -94,183 +94,186 @@ export default function AdminPatientsPageClient({
   initialPatients,
   companyId,
 }: AdminPatientsPageClientProps) {
-  
+
   const [patients, setPatients] = useState<Patient[]>(initialPatients);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-  
-    const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-    const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
-    const [isViewModalOpen, setIsViewModalOpen] = useState(false);
-    const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
-  
-    const [editPatientData, setEditPatientData] = useState<Partial<Patient>>({});
-  
-    const [newPatientData, setNewPatientData] = useState({
-      name: "",
-      email: "",
-      phone: "",
-      dob: "", // YYYY-MM-DD format
-      gender: "",
-      profilePicture: "",
-    });
-  
-    // Fetch patients from the backend API
-    const fetchPatients = useCallback(async () => {
-      setLoading(true);
-      setError(null);
-      try {
-  
-        const response = await fetch(
-          `${apiBaseUrl}/admin/patients?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}`,
-          {
-            method: "GET",
-            credentials: "include", // ensures NextAuth session cookies are sent
-            headers: {
-              "Content-Type": "application/json",
-            },
-          }
-        );
-  
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || 'Failed to fetch patients');
-        }
-        const data: Patient[] = (await response.json()).data;
-        setPatients(data);
-      } catch (e: any) {
-        // console.error("Error fetching patients:", e);
-        setError(e.message || "Failed to load patient data.");
-      } finally {
-        setLoading(false);
-      }
-    }, [companyId, searchTerm]); // Re-fetch when companyId or searchTerm changes
-  
-    // Initial fetch on component mount and when search term changes
-    // useEffect(() => {
-    //   fetchPatients();
-    // }, [fetchPatients]);
-  
-    // Handlers for modal interactions
-    const handleAddPatientClick = () => {
-      setNewPatientData({ name: '', email: '', phone: '', dob: '', gender: '', profilePicture: '' });
-      setIsAddModalOpen(true);
-    };
-  
-    const handleEdit = (patient: Patient) => {
-      setSelectedPatient(patient);
-      // Ensure DOB is in YYYY-MM-DD format for input type="date"
-      const formattedDob = patient.dob && patient.dob !== 'N/A' ? new Date(patient.dob).toISOString().split('T')[0] : '';
-      setEditPatientData({ ...patient, dob: formattedDob });
-      setIsEditModalOpen(true);
-    };
-  
-    const handleDelete = (patient: Patient) => {
-      setSelectedPatient(patient);
-      setIsDeleteConfirmOpen(true);
-    };
-  
-    const handleView = (patient: Patient) => {
-      setSelectedPatient(patient);
-      setIsViewModalOpen(true);
-    };
-  
-    // CRUD operations via API
-    const addNewPatient = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await fetch(`${apiBaseUrl}/admin/patients`, {
-          method: "POST",
-          credentials: "include", // 🔑 ensures NextAuth cookies are sent
+  const [searchTerm, setSearchTerm] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
+
+  const [editPatientData, setEditPatientData] = useState<Partial<Patient>>({});
+
+  const [newPatientData, setNewPatientData] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    dob: "", // YYYY-MM-DD format
+    gender: "",
+    profilePicture: "",
+  });
+
+  // Fetch patients from the backend API
+  const fetchPatients = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+
+      const response = await fetch(
+        `${apiBaseUrl}/admin/patients?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}`,
+        {
+          method: "GET",
+          credentials: "include", // ensures NextAuth session cookies are sent
           headers: {
             "Content-Type": "application/json",
           },
-          body: JSON.stringify({ ...newPatientData, companyId }),
-        });
-  
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || 'Failed to add patient');
         }
-  
-        setIsAddModalOpen(false);
-        fetchPatients(); // Refresh list
-      } catch (e: any) {
-        // console.error("Error adding patient:", e);
-        setError(e.message || "Failed to add new patient.");
-      } finally {
-        setLoading(false);
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to fetch patients');
       }
-    };
-  
-    const updatePatient = async () => {
-      if (!selectedPatient) {
-        setError("No patient selected for update.");
-        return;
+      const data: Patient[] = (await response.json()).data;
+      setPatients(data);
+    } catch (e: any) {
+      // console.error("Error fetching patients:", e);
+      setError(e.message || "Failed to load patient data.");
+    } finally {
+      setLoading(false);
+    }
+  }, [companyId, searchTerm]); // Re-fetch when companyId or searchTerm changes
+
+  // Debounced search fetch (preserves initial SSR data on first render)
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      fetchPatients();
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [fetchPatients]);
+
+  // Handlers for modal interactions
+  const handleAddPatientClick = () => {
+    setNewPatientData({ name: '', email: '', phone: '', dob: '', gender: '', profilePicture: '' });
+    setIsAddModalOpen(true);
+  };
+
+  const handleEdit = (patient: Patient) => {
+    setSelectedPatient(patient);
+    // Ensure DOB is in YYYY-MM-DD format for input type="date"
+    const formattedDob = patient.dob && patient.dob !== 'N/A' ? new Date(patient.dob).toISOString().split('T')[0] : '';
+    setEditPatientData({ ...patient, dob: formattedDob });
+    setIsEditModalOpen(true);
+  };
+
+  const handleDelete = (patient: Patient) => {
+    setSelectedPatient(patient);
+    setIsDeleteConfirmOpen(true);
+  };
+
+  const handleView = (patient: Patient) => {
+    setSelectedPatient(patient);
+    setIsViewModalOpen(true);
+  };
+
+  // CRUD operations via API
+  const addNewPatient = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${apiBaseUrl}/admin/patients`, {
+        method: "POST",
+        credentials: "include", // 🔑 ensures NextAuth cookies are sent
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ...newPatientData, companyId }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to add patient');
       }
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await fetch(`${apiBaseUrl}/admin/patients/${selectedPatient.id}`, {
-          method: 'PUT',
-          credentials: "include", // 🔑 ensures NextAuth cookies are sent
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(editPatientData),
-        });
-  
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || 'Failed to update patient');
-        }
-  
-        setIsEditModalOpen(false);
-        fetchPatients(); // Refresh list
-      } catch (e: any) {
-        // console.error("Error updating patient:", e);
-        setError(e.message || "Failed to update patient.");
-      } finally {
-        setLoading(false);
+
+      setIsAddModalOpen(false);
+      fetchPatients(); // Refresh list
+    } catch (e: any) {
+      // console.error("Error adding patient:", e);
+      setError(e.message || "Failed to add new patient.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updatePatient = async () => {
+    if (!selectedPatient) {
+      setError("No patient selected for update.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${apiBaseUrl}/admin/patients/${selectedPatient.id}`, {
+        method: 'PUT',
+        credentials: "include", // 🔑 ensures NextAuth cookies are sent
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(editPatientData),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to update patient');
       }
-    };
-  
-    const confirmDeletePatient = async () => {
-      if (!selectedPatient) {
-        setError("No patient selected for deletion.");
-        return;
+
+      setIsEditModalOpen(false);
+      fetchPatients(); // Refresh list
+    } catch (e: any) {
+      // console.error("Error updating patient:", e);
+      setError(e.message || "Failed to update patient.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const confirmDeletePatient = async () => {
+    if (!selectedPatient) {
+      setError("No patient selected for deletion.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      const response = await fetch(`${apiBaseUrl}/admin/patients/${selectedPatient.id}`, {
+        method: 'DELETE',
+        credentials: "include", // 🔑 ensures NextAuth cookies are sent
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to delete patient');
       }
-      setLoading(true);
-      setError(null);
-      try {
-        const response = await fetch(`${apiBaseUrl}/admin/patients/${selectedPatient.id}`, {
-          method: 'DELETE',
-          credentials: "include", // 🔑 ensures NextAuth cookies are sent
-          headers: {
-            'Content-Type': 'application/json',
-          },
-        });
-  
-        if (!response.ok) {
-          const errorData = await response.json();
-          throw new Error(errorData.error || 'Failed to delete patient');
-        }
-  
-        setIsDeleteConfirmOpen(false);
-        fetchPatients(); // Refresh list
-      } catch (e: any) {
-        // console.error("Error deleting patient:", e);
-        setError(e.message || "Failed to delete patient.");
-      } finally {
-        setLoading(false);
-      }
-    };
+
+      setIsDeleteConfirmOpen(false);
+      fetchPatients(); // Refresh list
+    } catch (e: any) {
+      // console.error("Error deleting patient:", e);
+      setError(e.message || "Failed to delete patient.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    
+
     <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 dark:from-gray-900 dark:to-gray-800 p-8 font-inter">
       <div className="max-w-7xl mx-auto">
         <motion.h1

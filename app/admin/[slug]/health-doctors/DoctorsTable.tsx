@@ -49,14 +49,14 @@ function DoctorsTable({
           </tr>
         </thead>
         <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-          {doctors.length === 0 ? (
+          {filtered.length === 0 ? (
             <tr>
               <td colSpan={5} className="px-6 py-4 whitespace-nowrap text-center text-gray-500 dark:text-gray-400">
                 No doctors found.
               </td>
             </tr>
           ) : (
-            doctors.map((doctor) => (
+            filtered.map((doctor) => (
               <tr key={doctor.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center">

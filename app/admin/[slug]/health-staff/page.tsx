@@ -46,19 +46,8 @@ async function getInitialStaffData(companyId: string, searchTerm: string, status
           }
 
           const dataRes = await response.json();
-          // console.log("Fetched staff data:", dataRes);
           const data: Staff[] = dataRes.data || [];
-          // console.log("Staff data array:", data);
-    
-    // MOCK DATA: Replace with your actual database/API call
-    const mockStaffData: Staff[] = [
-      { id: '1', userId: 'u1', name: 'Alice Smith', email: 'alice@corp.com', jobTitle: 'Software Engineer', department: 'Technology', employmentStatus: 'ACTIVE', createdAt: '2023-01-15' },
-      { id: '2', userId: 'u2', name: 'Bob Johnson', email: 'bob@corp.com', phone: '555-1234', jobTitle: 'Project Manager', department: 'Operations', employmentStatus: 'ON_LEAVE', createdAt: '2022-05-20' },
-      { id: '3', userId: 'u3', name: 'Charlie Brown', email: 'charlie@corp.com', jobTitle: 'HR Specialist', department: 'Human Resources', employmentStatus: 'TERMINATED', createdAt: '2021-11-01' },
-      { id: '4', userId: 'u4', name: 'Diana Prince', email: 'diana@corp.com', jobTitle: 'Software Engineer', department: 'Technology', employmentStatus: 'ACTIVE', createdAt: '2023-03-01' },
-    ];
-    
-    return data.length > 0 ? data : mockStaffData;
+          return data;
 
   } catch (error) {
     // console.error("Server-side initial data fetch failed:", error);

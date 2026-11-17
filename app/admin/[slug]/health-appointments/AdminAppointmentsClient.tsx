@@ -133,7 +133,7 @@ export default function AdminAppointmentsClient({
       return matchesSearch && matchesStatus;
     }) : [];
   }, [appointments, searchTerm, filterStatus]);
-  
+
   const handleAddAppointmentClick = () => {
     setNewAppointmentData({
       userId: '',
@@ -148,14 +148,18 @@ export default function AdminAppointmentsClient({
 
   const handleEdit = (appointment: Appointment) => {
     setSelectedAppointment(appointment);
-    // Format date and time for input fields
-    const formattedDate = appointment.date; // Already YYYY-MM-DD
-    // Convert HH:MM AM/PM to HH:MM (24-hour) for input type="time"
-    const [timePart, ampm] = appointment.time.split(' ');
-    let [hours, minutes] = timePart.split(':').map(Number);
-    if (ampm === 'PM' && hours !== 12) hours += 12;
-    if (ampm === 'AM' && hours === 12) hours = 0; // Midnight
-    const formattedTime = `${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    const formattedDate = appointment.date;
+    let formattedTime = '09:00';
+    if (appointment.time && appointment.time !== 'N/A') {
+      const [timePart, ampm] = appointment.time.split(' ');
+      const [rawHours, rawMinutes] = (timePart || '').split(':').map(Number);
+      if (!Number.isNaN(rawHours) && !Number.isNaN(rawMinutes)) {
+        let hours = rawHours;
+        if (ampm?.toUpperCase() === 'PM' && hours !== 12) hours += 12;
+        if (ampm?.toUpperCase() === 'AM' && hours === 12) hours = 0;
+        formattedTime = `${String(hours).padStart(2, '0')}:${String(rawMinutes).padStart(2, '0')}`;
+      }
+    }
 
     setEditAppointmentData({
       ...appointment,
@@ -186,7 +190,14 @@ export default function AdminAppointmentsClient({
         const errorData = await response.json();
         throw new Error(errorData.error || 'Failed to fetch appointments');
       }
-      const data: Appointment[] = await response.json();
+      const json = await response.json();
+      const data: Appointment[] = Array.isArray(json)
+        ? json
+        : Array.isArray(json?.data?.data)
+          ? json.data.data
+          : Array.isArray(json?.data)
+            ? json.data
+            : [];
       setAppointments(data);
     } catch (e: any) {
       // console.error("Error fetching appointments:", e);
@@ -204,7 +215,8 @@ export default function AdminAppointmentsClient({
         const errorData = await response.json();
         throw new Error(errorData.error || 'Failed to fetch patients list');
       }
-      const data: PatientOption[] = await response.json();
+      const json = await response.json();
+      const data: PatientOption[] = Array.isArray(json) ? json : (json?.data || []);
       setPatients(data.map(p => ({ id: p.id, name: p.name, userId: p.userId }))); // Map to PatientOption
     } catch (e: any) {
       // console.error("Error fetching patients list:", e);
@@ -405,14 +417,14 @@ export default function AdminAppointmentsClient({
                   </tr>
                 </thead>
                 <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
-                  {appointments.length === 0 ? (
+                  {filteredAppointments().length === 0 ? (
                     <tr>
                       <td colSpan={6} className="px-6 py-4 whitespace-nowrap text-center text-gray-500 dark:text-gray-400">
                         No appointments found.
                       </td>
                     </tr>
                   ) : (
-                    appointments.map((appt) => (
+                    filteredAppointments().map((appt) => (
                       <tr key={appt.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="flex items-center">
@@ -473,8 +485,8 @@ export default function AdminAppointmentsClient({
         </motion.div>
       </div>
 
-      
-    {/* Add Appointment Modal */}
+
+      {/* Add Appointment Modal */}
       <AnimatePresence>
         <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Schedule New Appointment">
           <form onSubmit={(e) => { e.preventDefault(); addNewAppointment(); }} className="space-y-4">
