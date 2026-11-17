@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { evaluateMediaRights } from "@/lib/media/rights";
+import { hasActiveMediaSubscription } from "@/lib/media/subscriptions";
 
 const s3 = new S3Client({
   region: process.env.AREGION || process.env.AWS_REGION || "eu-north-1",
@@ -48,6 +50,13 @@ export async function GET(req: NextRequest) {
       });
       if (!video) {
         return NextResponse.json({ error: "Video not found" }, { status: 404 });
+      }
+      const rightsCheck = evaluateMediaRights(video.mediaAsset?.metadata);
+      if (!rightsCheck.allowed) {
+        return NextResponse.json(
+          { error: rightsCheck.reason || "Media rights restricted", rightsStatus: rightsCheck.status },
+          { status: 403 }
+        );
       }
       mediaUrl = video.mediaAsset?.url || null;
       companyId = video.companyId;
@@ -142,6 +151,17 @@ export async function GET(req: NextRequest) {
           if (accessRecord) {
             isAuthorized = true;
           }
+        }
+      }
+
+      // C. Active recurring media subscription check
+      if (!isAuthorized && companyId) {
+        const subResult = await hasActiveMediaSubscription(companyId, {
+          userId,
+          userEmail,
+        });
+        if (subResult.active) {
+          isAuthorized = true;
         }
       }
 

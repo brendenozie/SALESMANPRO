@@ -3,8 +3,10 @@ import fs from "fs";
 import path from "path";
 import {
   MEDIA_MODE_PRESETS,
+  filterMediaMenuItems,
   resolveMediaProfile,
 } from "../lib/media/mediaProfile";
+import { evaluateMediaRights } from "../lib/media/rights";
 
 console.log("========================================================");
 console.log("  SALESMANPRO MEDIA & ENTERTAINMENT AUDIT TEST SUITE");
@@ -148,6 +150,99 @@ console.log("[TEST 3] Verifying Tenant Isolation & Runtime Bug Fixes...");
   );
 
   console.log("  ✓ Tenant isolation and runtime bug fixes verified.");
+}
+
+// 4. Digital Rights & Licensing Enforcement Tests
+console.log("[TEST 4] Verifying Digital Rights & Licensing Evaluation...");
+{
+  const now = new Date("2026-11-17T12:00:00Z");
+
+  const active = evaluateMediaRights(
+    {
+      rights: {
+        rightsHolder: "Solaris Studios",
+        licenseType: "EXCLUSIVE",
+        territory: "KE",
+        startsAt: "2026-01-01T00:00:00Z",
+        expiresAt: "2027-01-01T00:00:00Z",
+        takedownStatus: "NONE",
+      },
+    },
+    now
+  );
+  assert.strictEqual(active.allowed, true);
+  assert.strictEqual(active.status, "ACTIVE");
+
+  const expired = evaluateMediaRights(
+    { rights: { expiresAt: "2026-10-01T00:00:00Z" } },
+    now
+  );
+  assert.strictEqual(expired.allowed, false);
+  assert.strictEqual(expired.status, "EXPIRED");
+
+  const notYet = evaluateMediaRights(
+    { rights: { startsAt: "2026-12-01T00:00:00Z" } },
+    now
+  );
+  assert.strictEqual(notYet.allowed, false);
+  assert.strictEqual(notYet.status, "NOT_YET_VALID");
+
+  const takedown = evaluateMediaRights(
+    { rights: { takedownStatus: "TAKEDOWN_ACTIVE", takedownReason: "DMCA" } },
+    now
+  );
+  assert.strictEqual(takedown.allowed, false);
+  assert.strictEqual(takedown.status, "TAKEDOWN");
+
+  const streamSrc = fs.readFileSync(
+    path.join(process.cwd(), "app/api/content/stream/route.ts"),
+    "utf8"
+  );
+  assert.ok(streamSrc.includes("evaluateMediaRights"));
+  assert.ok(streamSrc.includes("hasActiveMediaSubscription"));
+
+  const accessSrc = fs.readFileSync(
+    path.join(process.cwd(), "app/api/content/access/route.ts"),
+    "utf8"
+  );
+  assert.ok(accessSrc.includes("evaluateMediaRights"));
+  assert.ok(accessSrc.includes("hasActiveMediaSubscription"));
+  console.log("  ✓ Digital rights evaluation and subscription checks verified.");
+}
+
+// 5. Admin Sidebar Module Filtering Tests
+console.log("[TEST 5] Verifying Admin Sidebar Module Filtering...");
+{
+  const sampleMenu = [
+    { label: "Dashboard", href: "/admin/demo" },
+    { label: "Gallery Management", href: "/admin/demo/media-gallery" },
+    { label: "Video Management", href: "/admin/demo/media-videos" },
+    { label: "Blogs", href: "/admin/demo/blogs" },
+    { label: "Sponsors & Partnerships", href: "/admin/demo/media-sponsors" },
+    { label: "AI Media Studio", subItems: [{ href: "/admin/demo/ai-images" }] },
+  ];
+
+  const publisherFiltered = filterMediaMenuItems(
+    sampleMenu,
+    resolveMediaProfile({ mediaProfile: { mode: "PUBLISHER" } })
+  );
+  assert.ok(!publisherFiltered.some((m) => m.label === "Video Management"));
+  assert.ok(publisherFiltered.some((m) => m.label === "Blogs"));
+
+  const ottFiltered = filterMediaMenuItems(
+    sampleMenu,
+    resolveMediaProfile({ mediaProfile: { mode: "OTT_STREAMING" } })
+  );
+  assert.ok(ottFiltered.some((m) => m.label === "Video Management"));
+  assert.ok(!ottFiltered.some((m) => m.label === "Blogs"));
+  assert.ok(!ottFiltered.some((m) => m.label === "Gallery Management"));
+
+  const adminLayoutSrc = fs.readFileSync(
+    path.join(process.cwd(), "components/AdminLayout.tsx"),
+    "utf8"
+  );
+  assert.ok(adminLayoutSrc.includes("filterMediaMenuItems"));
+  console.log("  ✓ Admin sidebar module filtering verified.");
 }
 
 console.log("\n========================================================");

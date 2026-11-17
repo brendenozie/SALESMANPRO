@@ -25,6 +25,7 @@ import {
 } from "@heroicons/react/24/outline";
 import dynamic from "next/dynamic";
 import { getCategoryMenus } from "@/constant/CATEGORY_MENUS";
+import { filterMediaMenuItems, resolveMediaProfile } from "@/lib/media/mediaProfile";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { MascotProvider } from "@/contexts/MascotContext";
 import PricingSection from "@/app/stores/PricingSection";
@@ -379,10 +380,13 @@ export default function AdminLayout({
     [slug, userRole, currentTier, isSubscriptionActive]
   );
 
-  const menuItems = useMemo(
-    () => getMenuItemsFor(userRole, categoryType, menus),
-    [userRole, categoryType, menus]
-  );
+  const menuItems = useMemo(() => {
+    const items = getMenuItemsFor(userRole, categoryType, menus);
+    if (categoryType === "Media & Entertainment") {
+      return filterMediaMenuItems(items, resolveMediaProfile(storeFormData?.themeSettings));
+    }
+    return items;
+  }, [userRole, categoryType, menus, storeFormData?.themeSettings]);
 
   useEffect(() => {
     // Check if the current route is a core dashboard route
@@ -679,10 +683,10 @@ export default function AdminLayout({
                           href={item.href || "#"}
                           onClick={(e) => handleNavigation(e, item)}
                           className={`flex items-center px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-200 ${item.isLocked
-                              ? "text-slate-400 dark:text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                              : isActiveParent
-                                ? "bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                                : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-200"
+                            ? "text-slate-400 dark:text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                            : isActiveParent
+                              ? "bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-200"
                             } ${isCollapsed && !mobileOpen ? "justify-center" : "space-x-3.5"}`}
                         >
                           {item.icon ? (
@@ -717,10 +721,10 @@ export default function AdminLayout({
                           }
                         }}
                         className={`w-full flex items-center justify-between px-3.5 py-3 rounded-2xl text-sm font-semibold transition-all duration-200 ${item.isLocked
-                            ? "text-slate-400 dark:text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                            : isActiveParent || isOpen
-                              ? "bg-slate-100/50 dark:bg-slate-800/50 text-slate-900 dark:text-white"
-                              : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-200"
+                          ? "text-slate-400 dark:text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                          : isActiveParent || isOpen
+                            ? "bg-slate-100/50 dark:bg-slate-800/50 text-slate-900 dark:text-white"
+                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/50 hover:text-slate-900 dark:hover:text-slate-200"
                           } ${isCollapsed && !mobileOpen ? "justify-center" : ""}`}
                       >
                         <div className={`flex items-center ${isCollapsed && !mobileOpen ? "" : "space-x-3.5 truncate"}`}>
@@ -760,10 +764,10 @@ export default function AdminLayout({
                                     href={sub.href || "#"}
                                     onClick={(e) => handleNavigation(e, sub, item)}
                                     className={`flex items-center justify-between px-3 py-2.5 text-sm rounded-xl transition-all duration-200 ${sub.isLocked
-                                        ? "text-slate-400 dark:text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800/30"
-                                        : isActiveSub
-                                          ? "bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold"
-                                          : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/30"
+                                      ? "text-slate-400 dark:text-slate-600 hover:bg-slate-50 dark:hover:bg-slate-800/30"
+                                      : isActiveSub
+                                        ? "bg-sky-50 dark:bg-sky-500/10 text-sky-600 dark:text-sky-400 font-bold"
+                                        : "text-slate-500 dark:text-slate-400 font-medium hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/30"
                                       }`}
                                   >
                                     <span className="truncate">{sub.label}</span>

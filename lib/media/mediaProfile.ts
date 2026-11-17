@@ -132,3 +132,28 @@ export function resolveMediaProfile(themeSettings: any): MediaProfileConfig {
     },
   };
 }
+
+const MEDIA_MENU_MODULE_MAP: Array<{ match: string; module: MediaModuleKey }> = [
+  { match: "/media-gallery", module: "galleries" },
+  { match: "/media-videos", module: "videos" },
+  { match: "/blogs", module: "articles" },
+  { match: "/media-sponsors", module: "sponsors" },
+  { match: "/ai-", module: "aiStudio" },
+];
+
+export function filterMediaMenuItems<
+  T extends { label?: string; href?: string; subItems?: Array<{ href?: string }> }
+>(items: T[], profile: MediaProfileConfig): T[] {
+  return items.filter((item) => {
+    const href = item.href || "";
+    const subHrefs = (item.subItems || []).map((s) => s.href || "").join(" ");
+    const combined = `${href} ${subHrefs}`;
+
+    for (const rule of MEDIA_MENU_MODULE_MAP) {
+      if (combined.includes(rule.match) && !profile.enabledModules[rule.module]) {
+        return false;
+      }
+    }
+    return true;
+  });
+}

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import { evaluateMediaRights } from "@/lib/media/rights";
+import { hasActiveMediaSubscription } from "@/lib/media/subscriptions";
 
 export async function GET(req: NextRequest) {
   try {
@@ -57,6 +59,16 @@ export async function GET(req: NextRequest) {
         include: { mediaAsset: true, album: true },
       });
       if (video) {
+        const rightsCheck = evaluateMediaRights(video.mediaAsset?.metadata);
+        if (!rightsCheck.allowed) {
+          return NextResponse.json({
+            hasAccess: false,
+            rightsBlocked: true,
+            rightsStatus: rightsCheck.status,
+            reason: rightsCheck.reason,
+            title: video.title || "Video",
+          });
+        }
         title = video.title || "Video";
         companyId = video.companyId;
         // Check if attached to a premium blog or album
@@ -195,13 +207,30 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const granted = Boolean(accessRecord);
+    let granted = Boolean(accessRecord);
+    let grantedBySubscription = false;
+    let subscriptionPlan: string | undefined;
+
+    if (!granted && companyId) {
+      const subResult = await hasActiveMediaSubscription(companyId, {
+        userId,
+        userEmail,
+      });
+      if (subResult.active) {
+        granted = true;
+        grantedBySubscription = true;
+        subscriptionPlan = subResult.planName;
+      }
+    }
+
     return NextResponse.json({
       hasAccess: granted,
       isPremium: true,
       price,
       currency,
       title,
+      grantedBySubscription,
+      subscriptionPlan,
       purchasedAt: accessRecord?.createdAt || null,
       accessId: accessRecord?.id || null,
       ...(granted ? { content: blogContent, blocks: blogBlocks } : {}),
