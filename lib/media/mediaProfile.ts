@@ -138,6 +138,7 @@ const MEDIA_MENU_MODULE_MAP: Array<{ match: string; module: MediaModuleKey }> = 
   { match: "/media-videos", module: "videos" },
   { match: "/blogs", module: "articles" },
   { match: "/media-sponsors", module: "sponsors" },
+  { match: "/media-subscriptions", module: "subscriptions" },
   { match: "/ai-", module: "aiStudio" },
 ];
 

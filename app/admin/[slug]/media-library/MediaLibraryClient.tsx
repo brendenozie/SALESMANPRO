@@ -67,6 +67,64 @@ export default function MediaLibraryClient({
   const [selectedAsset, setSelectedAsset] = useState<MediaAssetRecord | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState<string | null>(null);
+  const [savingRights, setSavingRights] = useState<boolean>(false);
+  const [rightsForm, setRightsForm] = useState<{
+    rightsHolder: string;
+    licenseType: string;
+    territory: string;
+    expiresAt: string;
+    takedownStatus: string;
+    takedownReason: string;
+  }>({
+    rightsHolder: "",
+    licenseType: "OWNED",
+    territory: "WORLDWIDE",
+    expiresAt: "",
+    takedownStatus: "NONE",
+    takedownReason: "",
+  });
+
+  useEffect(() => {
+    const r = selectedAsset?.metadata?.rights || {};
+    setRightsForm({
+      rightsHolder: r.rightsHolder || "",
+      licenseType: r.licenseType || "OWNED",
+      territory: r.territory || "WORLDWIDE",
+      expiresAt: r.expiresAt ? String(r.expiresAt).slice(0, 10) : "",
+      takedownStatus: r.takedownStatus || "NONE",
+      takedownReason: r.takedownReason || "",
+    });
+  }, [selectedAsset]);
+
+  const handleSaveRights = async () => {
+    if (!selectedAsset) return;
+    setSavingRights(true);
+    try {
+      const res = await fetch(`/api/admin/media/rights?companyId=${encodeURIComponent(companyId)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          mediaAssetId: selectedAsset.id,
+          rights: {
+            rightsHolder: rightsForm.rightsHolder,
+            licenseType: rightsForm.licenseType,
+            territory: rightsForm.territory,
+            expiresAt: rightsForm.expiresAt ? new Date(`${rightsForm.expiresAt}T23:59:59Z`).toISOString() : undefined,
+            takedownStatus: rightsForm.takedownStatus,
+            takedownReason: rightsForm.takedownReason,
+          },
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to update rights");
+      toast.success("Digital rights & licensing updated");
+      fetchAssets();
+    } catch (err: any) {
+      toast.error(err?.message || "Could not save rights");
+    } finally {
+      setSavingRights(false);
+    }
+  };
 
   // Upload modal & queue state
   const [isUploadModalOpen, setIsUploadModalOpen] = useState<boolean>(false);
@@ -770,6 +828,81 @@ export default function MediaLibraryClient({
                       </div>
                     </div>
                   )}
+
+                  {/* Digital Rights & Licensing */}
+                  <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800 space-y-2.5">
+                    <span className="text-zinc-400 text-[10px] font-bold uppercase block">
+                      Digital Rights &amp; Licensing
+                    </span>
+                    <input
+                      type="text"
+                      placeholder="Rights Holder / Copyright Owner"
+                      value={rightsForm.rightsHolder}
+                      onChange={(e) => setRightsForm({ ...rightsForm, rightsHolder: e.target.value })}
+                      className="w-full px-2.5 py-1.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <select
+                        value={rightsForm.licenseType}
+                        onChange={(e) => setRightsForm({ ...rightsForm, licenseType: e.target.value })}
+                        className="px-2 py-1.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs"
+                      >
+                        <option value="OWNED">Owned</option>
+                        <option value="EXCLUSIVE">Exclusive</option>
+                        <option value="NON_EXCLUSIVE">Non-Exclusive</option>
+                        <option value="CREATIVE_COMMONS">Creative Commons</option>
+                        <option value="SYNDICATED">Syndicated</option>
+                        <option value="USER_SUBMITTED">User Submitted</option>
+                      </select>
+                      <input
+                        type="text"
+                        placeholder="Territory (e.g. KE, WORLDWIDE)"
+                        value={rightsForm.territory}
+                        onChange={(e) => setRightsForm({ ...rightsForm, territory: e.target.value })}
+                        className="px-2 py-1.5 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-0.5">Expires At</label>
+                        <input
+                          type="date"
+                          value={rightsForm.expiresAt}
+                          onChange={(e) => setRightsForm({ ...rightsForm, expiresAt: e.target.value })}
+                          className="w-full px-2 py-1 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="text-[10px] text-zinc-400 block mb-0.5">Takedown Status</label>
+                        <select
+                          value={rightsForm.takedownStatus}
+                          onChange={(e) => setRightsForm({ ...rightsForm, takedownStatus: e.target.value })}
+                          className="w-full px-2 py-1 bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 rounded-lg text-xs"
+                        >
+                          <option value="NONE">Active (No Takedown)</option>
+                          <option value="PENDING_REVIEW">Pending Review</option>
+                          <option value="TAKEDOWN_ACTIVE">Takedown Active</option>
+                        </select>
+                      </div>
+                    </div>
+                    {rightsForm.takedownStatus !== "NONE" && (
+                      <input
+                        type="text"
+                        placeholder="Takedown / Copyright Reason"
+                        value={rightsForm.takedownReason}
+                        onChange={(e) => setRightsForm({ ...rightsForm, takedownReason: e.target.value })}
+                        className="w-full px-2.5 py-1.5 bg-rose-950/20 border border-rose-500/40 rounded-lg text-xs"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleSaveRights}
+                      disabled={savingRights}
+                      className="w-full py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs transition-colors disabled:opacity-50"
+                    >
+                      {savingRights ? "Saving Rights..." : "Save Rights & License"}
+                    </button>
+                  </div>
 
                   {/* Actions */}
                   <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800 flex items-center gap-2">

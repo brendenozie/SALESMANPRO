@@ -499,6 +499,14 @@ export default function MediaEntertainmentView({ media, related, storeFormData }
                   >
                     Cancel
                   </button>
+                  {storeFormData?.slug && (
+                    <Link
+                      href={`/site/${storeFormData.slug}/media/subscriptions`}
+                      className="block text-center text-xs font-semibold text-violet-400 hover:text-violet-300 pt-1"
+                    >
+                      Or unlock all content with a Membership Pass →
+                    </Link>
+                  )}
                 </div>
               )}
             </motion.div>

@@ -100,6 +100,7 @@ export default function EnhancedMediaHeader() {
         { label: "Home", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : "/"}` },
         { label: "Browse Media", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : ""}/media/products` },
         { label: "Categories", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : ""}/media/categories` },
+        { label: "Memberships", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : ""}/media/subscriptions` },
         { label: "My Library", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : ""}/media/dashboard` },
         { label: "About", href: `${storeFormData?.slug ? `/site/${storeFormData.slug}` : ""}/media/about` },
     ];

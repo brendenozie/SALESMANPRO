@@ -5644,6 +5644,12 @@ export const getCategoryMenus = (
         // minTier removed: payments dashboard always accessible
       },
       {
+        label: "Subscriptions",
+        href: `/admin/${adminSlug}/media-subscriptions`,
+        icon: StarIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Sponsors & Partnerships", // More descriptive
         href: `/admin/${adminSlug}/media-sponsors`,
         icon: BriefcaseIcon,

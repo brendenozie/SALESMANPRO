@@ -317,6 +317,12 @@ export default function MediaDashboardClient({
               <Cog6ToothIcon className="w-4 h-4 text-cyan-400" /> Business Mode
             </button>
             <Link
+              href={`/admin/${slug}/media-subscriptions`}
+              className="bg-gray-800 hover:bg-gray-700 px-4 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 transition"
+            >
+              <CurrencyDollarIcon className="w-4 h-4 text-amber-400" /> Subscriptions
+            </Link>
+            <Link
               href={`/admin/${slug}/media-schedule`}
               className="bg-gray-800 hover:bg-gray-700 px-5 py-2.5 rounded-xl font-bold text-sm flex items-center gap-2 transition"
             >
