@@ -16,6 +16,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
         const vendors = await prisma.hostelVendor.findMany({
           where: { companyId },
+          take: 200,
           include: {
         _count: { select: { items: true } },
         },

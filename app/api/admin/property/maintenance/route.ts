@@ -30,6 +30,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
                 },
               },
       orderBy: { createdAt: "desc" },
+      take: 200,
     });
 
       const data = tickets.map((t) => ({

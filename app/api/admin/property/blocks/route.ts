@@ -17,6 +17,7 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 
     const blocks = await prisma.hostelBlock.findMany({
       where: { companyId },
+      take: 200,
       include: {
         _count: { select: { rooms: true } },
         rooms: {

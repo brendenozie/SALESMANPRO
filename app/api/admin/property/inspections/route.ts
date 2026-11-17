@@ -21,6 +21,7 @@ async function getInspections(req: Request, context: HandlerContext) {
       lease: { select: { id: true, leaseNumber: true } },
     },
     orderBy: { scheduledDate: "desc" },
+    take: 200,
   });
 
   return formatResponse(true, inspections, "Inspections fetched successfully", 200);

@@ -21,6 +21,7 @@ async function getExpenses(req: Request, context: HandlerContext) {
       owner: { select: { id: true, name: true } },
     },
     orderBy: { incurredAt: "desc" },
+    take: 200,
   });
 
   return formatResponse(true, expenses, "Expenses fetched successfully", 200);

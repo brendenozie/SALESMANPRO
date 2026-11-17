@@ -24,6 +24,7 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
             hostelMember: { include: { consumer: { select: { name: true } } } },
           },
           orderBy: { checkIn: "desc" },
+          take: 200,
         });
 
             try {

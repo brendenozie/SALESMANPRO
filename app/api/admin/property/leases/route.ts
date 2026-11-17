@@ -23,6 +23,7 @@ async function getLeases(req: Request, context: HandlerContext) {
       inspections: { select: { id: true, type: true, status: true, scheduledDate: true } },
     },
     orderBy: { createdAt: "desc" },
+    take: 200,
   });
 
   return formatResponse(true, leases, "Leases fetched successfully", 200);

@@ -20,6 +20,7 @@ async function getOwners(_req: Request, context: HandlerContext) {
       },
     },
     orderBy: { createdAt: "desc" },
+    take: 200,
   });
 
   const enriched = owners.map((o) => {

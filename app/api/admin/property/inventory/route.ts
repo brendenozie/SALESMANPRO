@@ -18,6 +18,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
         const items = await prisma.hostelInventory.findMany({
           where: { companyId },
       orderBy: { itemName: "asc" },
+          take: 500,
         });
 
           const data = items.map((item: any) => {

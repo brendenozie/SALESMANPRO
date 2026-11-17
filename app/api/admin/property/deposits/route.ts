@@ -19,6 +19,7 @@ async function getDeposits(req: Request, context: HandlerContext) {
       lease: { select: { id: true, leaseNumber: true, roomId: true, status: true } },
     },
     orderBy: { createdAt: "desc" },
+    take: 200,
   });
 
   return formatResponse(true, deposits, "Deposits fetched successfully", 200);

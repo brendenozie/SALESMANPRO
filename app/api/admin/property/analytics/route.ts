@@ -44,6 +44,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
           resolvedDate: { not: null },
         },
         select: { createdAt: true, resolvedDate: true },
+        take: 1000,
       });
 
       const totalRepairTime = resolvedTickets.reduce((acc, ticket) => {

@@ -22,6 +22,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
         user: { select: { image: true, email: true } },
           },
       orderBy: { createdAt: "desc" },
+      take: 200,
         });
 
             try {

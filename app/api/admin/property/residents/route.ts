@@ -42,6 +42,7 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 
       const residents = await prisma.hostelAllocation.findMany({
         where: whereClause,
+        take: 200,
         include: {
           hostelMember: {
             include: {
