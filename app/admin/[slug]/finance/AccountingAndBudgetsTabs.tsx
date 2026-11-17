@@ -1,0 +1,677 @@
+"use client";
+
+import React, { useState, useEffect, useCallback } from "react";
+
+interface Account {
+  id: string;
+  code: string;
+  name: string;
+  type: "ASSET" | "LIABILITY" | "EQUITY" | "REVENUE" | "EXPENSE";
+  category?: string | null;
+  openingBalance: number;
+  isActive: boolean;
+}
+
+interface JournalLine {
+  id?: string;
+  accountId: string;
+  description?: string;
+  debit: number;
+  credit: number;
+  account?: { id: string; code: string; name: string; type: string };
+}
+
+interface JournalEntry {
+  id: string;
+  entryNumber: string;
+  date: string;
+  description: string;
+  reference?: string | null;
+  status: "DRAFT" | "POSTED" | "REVERSED";
+  lines: JournalLine[];
+}
+
+interface TrialBalanceRow {
+  accountId: string;
+  code: string;
+  name: string;
+  type: string;
+  debitBalance: number;
+  creditBalance: number;
+}
+
+interface BudgetItem {
+  id: string;
+  name: string;
+  category: string;
+  department: string;
+  period: string;
+  startDate: string;
+  endDate: string;
+  allocatedAmount: number;
+  actualSpent: number;
+  remaining: number;
+  utilizationPct: number;
+  alertState: "ON_TRACK" | "APPROACHING_LIMIT" | "OVER_BUDGET";
+}
+
+export function AccountingTab({
+  companyId,
+  currency,
+  isDarkMode,
+}: {
+  companyId: string;
+  currency: string;
+  isDarkMode: boolean;
+}) {
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [journals, setJournals] = useState<JournalEntry[]>([]);
+  const [trialBalance, setTrialBalance] = useState<{
+    rows: TrialBalanceRow[];
+    totalDebit: number;
+    totalCredit: number;
+    isBalanced: boolean;
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // New Account form
+  const [newAcc, setNewAcc] = useState({
+    code: "",
+    name: "",
+    type: "EXPENSE",
+    category: "",
+    openingBalance: "0",
+  });
+
+  // New Journal Entry form
+  const [journalDesc, setJournalDesc] = useState("");
+  const [journalRef, setJournalRef] = useState("");
+  const [lines, setLines] = useState<{ accountId: string; description: string; debit: string; credit: string }[]>([
+    { accountId: "", description: "", debit: "", credit: "" },
+    { accountId: "", description: "", debit: "", credit: "" },
+  ]);
+
+  const cardBg = isDarkMode
+    ? "bg-slate-900 border-slate-800 text-slate-100"
+    : "bg-white border-slate-200 text-slate-900";
+  const inputBg = isDarkMode
+    ? "bg-slate-800 border-slate-700 text-white"
+    : "bg-slate-50 border-slate-300 text-slate-900";
+  const muted = isDarkMode ? "text-slate-400" : "text-slate-500";
+
+  const loadData = useCallback(async (seedDefaults = false) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [accRes, jeRes] = await Promise.all([
+        fetch(`/api/admin/finance/accounts?companyId=${companyId}${seedDefaults ? "&seedDefaults=true" : ""}`, {
+          credentials: "include",
+        }),
+        fetch(`/api/admin/finance/journals?companyId=${companyId}`, {
+          credentials: "include",
+        }),
+      ]);
+      const accJson = await accRes.json();
+      const jeJson = await jeRes.json();
+      if (accJson.success) setAccounts(accJson.data?.accounts || []);
+      if (jeJson.success) {
+        setJournals(jeJson.data?.journals || []);
+        setTrialBalance(jeJson.data?.trialBalance || null);
+      }
+    } catch (e: any) {
+      setError(e?.message || "Failed to load accounting records");
+    } finally {
+      setLoading(false);
+    }
+  }, [companyId]);
+
+  useEffect(() => {
+    loadData(false);
+  }, [loadData]);
+
+  const handleCreateAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setMessage(null);
+    const res = await fetch(`/api/admin/finance/accounts`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...newAcc, companyId }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json.message || json.error || "Failed to create account");
+      return;
+    }
+    setNewAcc({ code: "", name: "", type: "EXPENSE", category: "", openingBalance: "0" });
+    setMessage("Account added to Chart of Accounts.");
+    loadData(false);
+  };
+
+  const totalDebit = lines.reduce((s, l) => s + (parseFloat(l.debit) || 0), 0);
+  const totalCredit = lines.reduce((s, l) => s + (parseFloat(l.credit) || 0), 0);
+  const isBalanced = totalDebit > 0 && Math.abs(totalDebit - totalCredit) <= 0.01;
+
+  const handleCreateJournal = async (postImmediately: boolean) => {
+    setError(null);
+    setMessage(null);
+    const res = await fetch(`/api/admin/finance/journals`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        companyId,
+        description: journalDesc,
+        reference: journalRef,
+        postImmediately,
+        lines: lines.map((l) => ({
+          accountId: l.accountId,
+          description: l.description,
+          debit: parseFloat(l.debit) || 0,
+          credit: parseFloat(l.credit) || 0,
+        })),
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json.message || json.error || "Failed to save journal entry");
+      return;
+    }
+    setJournalDesc("");
+    setJournalRef("");
+    setLines([
+      { accountId: "", description: "", debit: "", credit: "" },
+      { accountId: "", description: "", debit: "", credit: "" },
+    ]);
+    setMessage(postImmediately ? "Journal entry posted to General Ledger." : "Draft journal saved.");
+    loadData(false);
+  };
+
+  const handleReverse = async (journalEntryId: string) => {
+    setError(null);
+    const res = await fetch(`/api/admin/finance/journals`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ companyId, action: "REVERSE", journalEntryId }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json.message || "Failed to reverse journal");
+      return;
+    }
+    setMessage("Controlled reversal entry posted.");
+    loadData(false);
+  };
+
+  return (
+    <div className="space-y-6">
+      {error && (
+        <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 text-xs font-semibold">
+          {error}
+        </div>
+      )}
+      {message && (
+        <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 text-xs font-semibold">
+          {message}
+        </div>
+      )}
+
+      {/* Chart of Accounts */}
+      <div className={`rounded-2xl p-6 border space-y-4 ${cardBg}`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-black">Chart of Accounts</h2>
+            <p className={`text-xs ${muted}`}>
+              Standardized Asset, Liability, Equity, Revenue, and Expense accounts
+            </p>
+          </div>
+          {accounts.length === 0 && (
+            <button
+              type="button"
+              onClick={() => loadData(true)}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+            >
+              Seed Standard Accounts
+            </button>
+          )}
+        </div>
+
+        <form onSubmit={handleCreateAccount} className="grid grid-cols-1 md:grid-cols-6 gap-2">
+          <input
+            placeholder="Code (e.g. 5300)"
+            value={newAcc.code}
+            onChange={(e) => setNewAcc({ ...newAcc, code: e.target.value })}
+            required
+            className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+          />
+          <input
+            placeholder="Account Name"
+            value={newAcc.name}
+            onChange={(e) => setNewAcc({ ...newAcc, name: e.target.value })}
+            required
+            className={`px-3 py-2 rounded-xl border text-xs md:col-span-2 ${inputBg}`}
+          />
+          <select
+            value={newAcc.type}
+            onChange={(e) => setNewAcc({ ...newAcc, type: e.target.value })}
+            className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+          >
+            <option value="ASSET">ASSET</option>
+            <option value="LIABILITY">LIABILITY</option>
+            <option value="EQUITY">EQUITY</option>
+            <option value="REVENUE">REVENUE</option>
+            <option value="EXPENSE">EXPENSE</option>
+          </select>
+          <input
+            placeholder="Opening Balance"
+            type="number"
+            step="0.01"
+            value={newAcc.openingBalance}
+            onChange={(e) => setNewAcc({ ...newAcc, openingBalance: e.target.value })}
+            className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white text-xs font-bold"
+          >
+            + Add Account
+          </button>
+        </form>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className={`border-b ${isDarkMode ? "border-slate-800" : "border-slate-200"} ${muted}`}>
+                <th className="py-2 text-left">Code</th>
+                <th className="py-2 text-left">Account</th>
+                <th className="py-2 text-left">Type</th>
+                <th className="py-2 text-right">Opening ({currency})</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={4} className="py-4 text-center">Loading accounts...</td>
+                </tr>
+              ) : (
+                accounts.map((a) => (
+                  <tr key={a.id} className={`border-b ${isDarkMode ? "border-slate-800/60" : "border-slate-100"}`}>
+                    <td className="py-2 font-mono font-bold">{a.code}</td>
+                    <td className="py-2 font-medium">{a.name}</td>
+                    <td className="py-2">{a.type}</td>
+                    <td className="py-2 text-right font-mono">{a.openingBalance.toLocaleString()}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Double-Entry Journal Entry Builder */}
+      <div className={`rounded-2xl p-6 border space-y-4 ${cardBg}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-black">Double-Entry Journal</h2>
+            <p className={`text-xs ${muted}`}>
+              Every posted journal must balance (Debits = Credits)
+            </p>
+          </div>
+          <span
+            className={`px-3 py-1 rounded-full text-xs font-bold ${
+              isBalanced ? "bg-emerald-500/20 text-emerald-400" : "bg-amber-500/20 text-amber-400"
+            }`}
+          >
+            Dr {totalDebit.toFixed(2)} / Cr {totalCredit.toFixed(2)} {isBalanced ? "• BALANCED" : "• UNBALANCED"}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <input
+            placeholder="Journal Description (e.g. Client retainer receipt)"
+            value={journalDesc}
+            onChange={(e) => setJournalDesc(e.target.value)}
+            className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+          />
+          <input
+            placeholder="Reference (optional, e.g. INV-1024)"
+            value={journalRef}
+            onChange={(e) => setJournalRef(e.target.value)}
+            className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+          />
+        </div>
+
+        <div className="space-y-2">
+          {lines.map((line, idx) => (
+            <div key={idx} className="grid grid-cols-1 md:grid-cols-5 gap-2">
+              <select
+                value={line.accountId}
+                onChange={(e) => {
+                  const next = [...lines];
+                  next[idx].accountId = e.target.value;
+                  setLines(next);
+                }}
+                className={`px-3 py-2 rounded-xl border text-xs md:col-span-2 ${inputBg}`}
+              >
+                <option value="">Select Account...</option>
+                {accounts.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.code} — {a.name} ({a.type})
+                  </option>
+                ))}
+              </select>
+              <input
+                placeholder="Line memo"
+                value={line.description}
+                onChange={(e) => {
+                  const next = [...lines];
+                  next[idx].description = e.target.value;
+                  setLines(next);
+                }}
+                className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+              />
+              <input
+                type="number"
+                step="0.01"
+                placeholder="Debit"
+                value={line.debit}
+                onChange={(e) => {
+                  const next = [...lines];
+                  next[idx].debit = e.target.value;
+                  if (e.target.value) next[idx].credit = "";
+                  setLines(next);
+                }}
+                className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+              />
+              <input
+                type="number"
+                step="0.01"
+                placeholder="Credit"
+                value={line.credit}
+                onChange={(e) => {
+                  const next = [...lines];
+                  next[idx].credit = e.target.value;
+                  if (e.target.value) next[idx].debit = "";
+                  setLines(next);
+                }}
+                className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+              />
+            </div>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setLines([...lines, { accountId: "", description: "", debit: "", credit: "" }])}
+            className="px-3 py-2 rounded-xl border border-slate-500/30 text-xs font-semibold"
+          >
+            + Add Line
+          </button>
+          <button
+            type="button"
+            disabled={!isBalanced || !journalDesc}
+            onClick={() => handleCreateJournal(false)}
+            className="px-4 py-2 rounded-xl bg-slate-700 text-white text-xs font-bold disabled:opacity-40"
+          >
+            Save Draft
+          </button>
+          <button
+            type="button"
+            disabled={!isBalanced || !journalDesc}
+            onClick={() => handleCreateJournal(true)}
+            className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold disabled:opacity-40"
+          >
+            Post Journal Entry
+          </button>
+        </div>
+
+        {/* Recent Journals */}
+        {journals.length > 0 && (
+          <div className="pt-4 border-t border-slate-500/20 space-y-2">
+            <h3 className="text-sm font-bold">General Ledger Entries</h3>
+            {journals.slice(0, 10).map((j) => (
+              <div
+                key={j.id}
+                className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+                  isDarkMode ? "border-slate-800 bg-slate-800/40" : "border-slate-200 bg-slate-50"
+                }`}
+              >
+                <div>
+                  <span className="font-mono font-bold">{j.entryNumber}</span> — {j.description}
+                  <div className={muted}>
+                    {new Date(j.date).toLocaleDateString()} • Status: <strong>{j.status}</strong>
+                  </div>
+                </div>
+                {j.status === "POSTED" && (
+                  <button
+                    type="button"
+                    onClick={() => handleReverse(j.id)}
+                    className="px-3 py-1 rounded-lg bg-amber-500/20 text-amber-400 font-semibold hover:bg-amber-500/30"
+                  >
+                    Reverse Entry
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Trial Balance */}
+      {trialBalance && (
+        <div className={`rounded-2xl p-6 border space-y-4 ${cardBg}`}>
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-black">Trial Balance</h2>
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-bold ${
+                trialBalance.isBalanced ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"
+              }`}
+            >
+              {trialBalance.isBalanced ? "BALANCED" : "OUT OF BALANCE"}
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className={`border-b ${isDarkMode ? "border-slate-800" : "border-slate-200"} ${muted}`}>
+                  <th className="py-2 text-left">Code</th>
+                  <th className="py-2 text-left">Account</th>
+                  <th className="py-2 text-right">Debit ({currency})</th>
+                  <th className="py-2 text-right">Credit ({currency})</th>
+                </tr>
+              </thead>
+              <tbody>
+                {trialBalance.rows.map((r) => (
+                  <tr key={r.accountId} className={`border-b ${isDarkMode ? "border-slate-800/60" : "border-slate-100"}`}>
+                    <td className="py-2 font-mono">{r.code}</td>
+                    <td className="py-2">{r.name}</td>
+                    <td className="py-2 text-right font-mono">{r.debitBalance > 0 ? r.debitBalance.toLocaleString() : "—"}</td>
+                    <td className="py-2 text-right font-mono">{r.creditBalance > 0 ? r.creditBalance.toLocaleString() : "—"}</td>
+                  </tr>
+                ))}
+                <tr className="font-black">
+                  <td colSpan={2} className="py-3">Total</td>
+                  <td className="py-3 text-right font-mono">{trialBalance.totalDebit.toLocaleString()}</td>
+                  <td className="py-3 text-right font-mono">{trialBalance.totalCredit.toLocaleString()}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function BudgetsTab({
+  companyId,
+  currency,
+  isDarkMode,
+}: {
+  companyId: string;
+  currency: string;
+  isDarkMode: boolean;
+}) {
+  const [budgets, setBudgets] = useState<BudgetItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [form, setForm] = useState({
+    name: "",
+    category: "Operations",
+    department: "General",
+    period: new Date().toISOString().slice(0, 7),
+    startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10),
+    endDate: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10),
+    allocatedAmount: "",
+    alertThresholdPct: "80",
+  });
+
+  const cardBg = isDarkMode
+    ? "bg-slate-900 border-slate-800 text-slate-100"
+    : "bg-white border-slate-200 text-slate-900";
+  const inputBg = isDarkMode
+    ? "bg-slate-800 border-slate-700 text-white"
+    : "bg-slate-50 border-slate-300 text-slate-900";
+  const muted = isDarkMode ? "text-slate-400" : "text-slate-500";
+
+  const loadBudgets = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(`/api/admin/finance/budgets?companyId=${companyId}`, {
+        credentials: "include",
+      });
+      const json = await res.json();
+      if (json.success) setBudgets(json.data?.budgets || []);
+    } finally {
+      setLoading(false);
+    }
+  }, [companyId]);
+
+  useEffect(() => {
+    loadBudgets();
+  }, [loadBudgets]);
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch(`/api/admin/finance/budgets`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...form, companyId }),
+    });
+    if (res.ok) {
+      setForm({ ...form, name: "", allocatedAmount: "" });
+      loadBudgets();
+    }
+  };
+
+  return (
+    <div className={`rounded-2xl p-6 border space-y-6 ${cardBg}`}>
+      <div>
+        <h2 className="text-xl font-black">Budgets &amp; Expenditure Controls</h2>
+        <p className={`text-xs ${muted}`}>
+          Track planned allocations against approved/paid expenses with automated threshold alerts
+        </p>
+      </div>
+
+      <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-6 gap-2">
+        <input
+          placeholder="Budget Name"
+          value={form.name}
+          onChange={(e) => setForm({ ...form, name: e.target.value })}
+          required
+          className={`px-3 py-2 rounded-xl border text-xs md:col-span-2 ${inputBg}`}
+        />
+        <input
+          placeholder="Expense Category (or All)"
+          value={form.category}
+          onChange={(e) => setForm({ ...form, category: e.target.value })}
+          required
+          className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+        />
+        <input
+          type="date"
+          value={form.startDate}
+          onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+          required
+          className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+        />
+        <input
+          type="number"
+          step="0.01"
+          placeholder={`Amount (${currency})`}
+          value={form.allocatedAmount}
+          onChange={(e) => setForm({ ...form, allocatedAmount: e.target.value })}
+          required
+          className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+        />
+        <button
+          type="submit"
+          className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+        >
+          + Create Budget
+        </button>
+      </form>
+
+      {loading ? (
+        <p className={`text-xs ${muted}`}>Loading budgets...</p>
+      ) : budgets.length === 0 ? (
+        <p className={`text-xs ${muted}`}>No budgets configured yet.</p>
+      ) : (
+        <div className="space-y-3">
+          {budgets.map((b) => {
+            const barColor =
+              b.alertState === "OVER_BUDGET"
+                ? "bg-rose-500"
+                : b.alertState === "APPROACHING_LIMIT"
+                  ? "bg-amber-500"
+                  : "bg-emerald-500";
+            return (
+              <div
+                key={b.id}
+                className={`p-4 rounded-xl border ${
+                  isDarkMode ? "border-slate-800 bg-slate-800/40" : "border-slate-200 bg-slate-50"
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div>
+                    <div className="font-bold text-sm">{b.name}</div>
+                    <div className={`text-xs ${muted}`}>
+                      Category: {b.category} • Period: {b.period}
+                    </div>
+                  </div>
+                  <div className="text-right text-xs">
+                    <div className="font-mono font-bold">
+                      {currency} {b.actualSpent.toLocaleString()} / {b.allocatedAmount.toLocaleString()} ({b.utilizationPct}%)
+                    </div>
+                    <span
+                      className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                        b.alertState === "OVER_BUDGET"
+                          ? "bg-rose-500/20 text-rose-400"
+                          : b.alertState === "APPROACHING_LIMIT"
+                            ? "bg-amber-500/20 text-amber-400"
+                            : "bg-emerald-500/20 text-emerald-400"
+                      }`}
+                    >
+                      {b.alertState.replace("_", " ")}
+                    </span>
+                  </div>
+                </div>
+                <div className="w-full h-2 rounded-full bg-slate-700/30 overflow-hidden">
+                  <div
+                    className={`h-full ${barColor}`}
+                    style={{ width: `${Math.min(100, b.utilizationPct)}%` }}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

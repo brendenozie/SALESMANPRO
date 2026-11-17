@@ -1,76 +1,136 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse, NextRequest } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from '@/lib/verifyAuth';
+import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
 
-const prisma = new PrismaClient();
+function mapDocumentResponse(doc: any) {
+  return {
+    id: doc.id,
+    name: doc.name,
+    mediaAssetId: doc.mediaAssetId,
+    fileUrl: doc.mediaAsset?.url || "",
+    mimeType: doc.mediaAsset?.mimeType || "application/octet-stream",
+    fileSize: doc.mediaAsset?.size || 0,
+    visibility: doc.mediaAsset?.visibility || "PRIVATE",
+    uploaderId: doc.uploaderId,
+    uploader: doc.uploader || null,
+    companyId: doc.companyId,
+    company: doc.company || null,
+    createdAt: doc.createdAt,
+    updatedAt: doc.updatedAt,
+  };
+}
 
-// =======================================================================
-// GET: Fetch all documents
-// =======================================================================
-async function getDocuments(request: Request,) {
-    
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+async function getDocuments(request: Request) {
+  const auth = await authorizeFinanceTenant(request);
+  if (!auth.authorized) return auth.response;
+  const companyId = auth.companyId;
 
   const cacheKey = buildTenantCacheKey(companyId, "documents", {});
-
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
+
   const documents = await prisma.document.findMany({
+    where: { companyId },
     include: {
+      mediaAsset: {
+        select: { id: true, url: true, mimeType: true, size: true, visibility: true },
+      },
       uploader: {
-        select: { name: true, email: true },
+        select: { id: true, name: true, email: true },
       },
       company: {
         select: { name: true },
       },
     },
+    orderBy: { createdAt: "desc" },
   });
 
+  const mapped = documents.map(mapDocumentResponse);
+
   try {
-    if (documents) {
-      await cacheSet(cacheKey, { data: documents }, 60);
-    }
+    await cacheSet(cacheKey, { data: mapped }, 60);
   } catch (e) {}
 
-  return formatResponse(true, { data: documents }, null, 200);
+  return formatResponse(true, { data: mapped }, null, 200);
 }
 
-// =======================================================================
-// POST: Create a new document
-// =======================================================================
 async function createDocument(request: Request) {
-  
-  const { name, fileUrl, mimeType, fileSize, uploaderId, companyId } = await request.json();
+  const body = await request.json();
+  const auth = await authorizeFinanceTenant(request, body?.companyId || null);
+  if (!auth.authorized) return auth.response;
+  const companyId = auth.companyId;
 
-  if (!name || !fileUrl || !mimeType || !fileSize || !uploaderId || !companyId) {
-    return formatResponse(false, null, 'Missing required fields', 400);
+  const { name, fileUrl, mimeType, fileSize, mediaAssetId } = body;
+
+  if (!name || (!mediaAssetId && !fileUrl)) {
+    return formatResponse(false, null, "Document name and fileUrl or mediaAssetId are required", 400);
+  }
+
+  let resolvedAssetId = mediaAssetId;
+
+  if (!resolvedAssetId) {
+    const isImage = typeof mimeType === "string" && mimeType.startsWith("image/");
+    const asset = await prisma.mediaAsset.create({
+      data: {
+        ownerId: auth.userId,
+        companyId,
+        type: isImage ? "IMAGE" : "DOCUMENT",
+        source: "UPLOAD",
+        status: "READY",
+        originalName: String(name).trim(),
+        mimeType: mimeType || "application/octet-stream",
+        size: typeof fileSize === "number" ? fileSize : Number(fileSize) || 0,
+        url: String(fileUrl),
+        visibility: "PRIVATE",
+        applicationModule: "finance-legal",
+      },
+      select: { id: true },
+    });
+    resolvedAssetId = asset.id;
   }
 
   const newDocument = await prisma.document.create({
     data: {
-      name,
-      fileUrl,
-      mimeType,
-      fileSize,
-      uploaderId,
+      name: String(name).trim(),
+      mediaAssetId: resolvedAssetId,
+      uploaderId: auth.userId,
       companyId,
+    },
+    include: {
+      mediaAsset: {
+        select: { id: true, url: true, mimeType: true, size: true, visibility: true },
+      },
+      uploader: {
+        select: { id: true, name: true, email: true },
+      },
     },
   });
 
-  // Clear cache for documents in this company
-    try {
-      await cacheDel(`tenant:${companyId}:documents:*`);
-      await cacheDel(`admin:documents:*`);
-    } catch (e) {}
-    return formatResponse(true, { data: newDocument }, null, 201);
+  try {
+    await prisma.auditLog.create({
+      data: {
+        action: "DOCUMENT_UPLOADED",
+        userId: auth.userId,
+        details: JSON.stringify({
+          companyId,
+          documentId: newDocument.id,
+          name: newDocument.name,
+        }),
+      },
+    });
+  } catch (e) {}
+
+  try {
+    await cacheDel(`tenant:${companyId}:documents:*`);
+    await cacheDel(`admin:documents:*`);
+  } catch (e) {}
+
+  return formatResponse(true, { data: mapDocumentResponse(newDocument) }, null, 201);
 }
 
-// Export handlers with standardized wrapper
 export const GET = withApiHandler(getDocuments);
 export const POST = withApiHandler(createDocument);

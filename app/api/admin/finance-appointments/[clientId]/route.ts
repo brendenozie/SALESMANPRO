@@ -1,103 +1,115 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-
-
-import { PrismaClient } from '@prisma/client';
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
-import { formatResponse } from '@/lib/formatResponse';
-
+import { cacheDel } from "@/lib/cache";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
+import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
 
-interface Context {
-  params: { id: string };
-}
+async function handleGetAppointment(_request: Request, context: { params: any; user?: any }) {
+  const params = await Promise.resolve(context.params);
+  const id = params?.clientId || params?.id;
 
-// =======================================================================
-// GET /api/appointments/[id]
-// Fetches a single appointment by ID
-// =======================================================================
-async function handleGetAppointment(request: Request, context: Context) {
-  
-  const { id } = context.params;
-
-  const cacheKey = buildTenantCacheKey(id, "finance-appointments", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid appointment ID", 400);
+  }
 
   const appointment = await prisma.financeAppointment.findUnique({
-    where: { id: String(id) },
-    include: { client: { include: { user: true } }, expert: true },
+    where: { id },
+    include: {
+      client: { include: { user: { select: { name: true, email: true } } } },
+      expert: { include: { user: { select: { name: true } } } },
+    },
   });
 
   if (!appointment) {
-    return formatResponse(false, null, 'Appointment not found', 404);
+    return formatResponse(false, null, "Appointment not found", 404);
   }
 
-  try {
-    if (appointment) {
-      await cacheSet(cacheKey, appointment, 60);
-    }
-  } catch (e) {}
+  const tenantScope = await resolveAuthorizedCompany(context.user, appointment.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
 
   return formatResponse(true, appointment, null, 200);
 }
 
-// =======================================================================
-// PUT /api/appointments/[id]
-// Updates an existing appointment by ID
-// =======================================================================
-async function handlePutAppointment(request: Request, context: Context) {
-  
-  const { id } = context.params;
+async function handlePutAppointment(request: Request, context: { params: any; user?: any }) {
+  const params = await Promise.resolve(context.params);
+  const id = params?.clientId || params?.id;
 
-  const cacheKey = buildTenantCacheKey(id, "finance-appointments", {});
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid appointment ID", 400);
+  }
+
+  const existing = await prisma.financeAppointment.findUnique({ where: { id } });
+  if (!existing) {
+    return formatResponse(false, null, "Appointment not found", 404);
+  }
+
+  const tenantScope = await resolveAuthorizedCompany(context.user, existing.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
 
   const { date, notes, status } = await request.json();
 
   const updatedAppointment = await prisma.financeAppointment.update({
-    where: { id: String(id) },
+    where: { id },
     data: {
-      date: date ? new Date(date) : undefined,
-      notes,
-      status,
+      ...(date && { date: new Date(date) }),
+      ...(notes !== undefined && { notes }),
+      ...(status && { status }),
     },
   });
 
-  // Clear cache for this specific appointment
   try {
-    await cacheDel(cacheKey);
+    await cacheDel(`tenant:${existing.companyId}:finance-appointments:*`);
   } catch (e) {}
 
   return formatResponse(true, updatedAppointment, null, 200);
 }
 
-// =======================================================================
-// DELETE /api/appointments/[id]
-// Deletes an appointment by ID
-// =======================================================================
-async function handleDeleteAppointment(request: Request, context: Context) {
-  
-  const { id } = context.params;
-  const cacheKey = buildTenantCacheKey(id, "finance-appointments", {});
+async function handleDeleteAppointment(_request: Request, context: { params: any; user?: any }) {
+  const params = await Promise.resolve(context.params);
+  const id = params?.clientId || params?.id;
 
-  // Note: The original code deleted from `prisma.appointment` but included
-  // `financeAppointment` in other parts. Assuming `financeAppointment` is correct.
-  // If the model is wrong, this will throw an error and be caught by the handler.
-  await prisma.financeAppointment.delete({
-    where: { id: String(id) },
-  });
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid appointment ID", 400);
+  }
 
-  // Successful deletion returns a 204 No Content response
+  const existing = await prisma.financeAppointment.findUnique({ where: { id } });
+  if (!existing) {
+    return formatResponse(false, null, "Appointment not found", 404);
+  }
+
+  const tenantScope = await resolveAuthorizedCompany(context.user, existing.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
+
+  await prisma.financeAppointment.delete({ where: { id } });
+
   try {
-    await cacheDel(cacheKey);
+    await cacheDel(`tenant:${existing.companyId}:finance-appointments:*`);
   } catch (e) {}
-  
-  return formatResponse(true, null, 'Appointment deleted successfully', 204);
+
+  return formatResponse(true, null, "Appointment deleted successfully", 200);
 }
 
-// Export the handlers wrapped in withApiHandler
 export const GET = withApiHandler(handleGetAppointment);
 export const PUT = withApiHandler(handlePutAppointment);
 export const DELETE = withApiHandler(handleDeleteAppointment);

@@ -60,7 +60,7 @@ export default function ClientsClient({ companyId }: ClientsClientProps) {
         `${apiBaseUrl}/admin/finance-clients?companyId=${companyId}`,
         {
           method: 'GET',
-          headers: { Credentials: 'include' },
+          credentials: "include",
         }
       );
       const resJson = await res.json();
@@ -88,10 +88,8 @@ export default function ClientsClient({ companyId }: ClientsClientProps) {
     try {
       const res = await fetch(url, {
         method,
-        headers: {
-          'Content-Type': 'application/json',
-          Credentials: 'include',
-        },
+        credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formState),
       });
 
@@ -114,7 +112,7 @@ export default function ClientsClient({ companyId }: ClientsClientProps) {
       try {
         const res = await fetch(`${apiBaseUrl}/admin/finance-clients/${id}`, {
           method: 'DELETE',
-          headers: { Credentials: 'include' },
+          credentials: "include",
         });
         if (!res.ok) {
           throw new Error('API request failed');

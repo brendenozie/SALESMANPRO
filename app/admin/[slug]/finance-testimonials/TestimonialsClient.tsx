@@ -77,7 +77,8 @@ const TestimonialsPage = async ({ params }: PageProps) => {
     try {
       const res = await fetch(
         `${apiBaseUrl}/admin/testimonials?companyId=${companyId}`, {
-        headers: { "Content-Type": "application/json", "Credentials": "include" },}
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },}
       );
       if (!res.ok) throw new Error("Failed to fetch testimonials");
       const data = (await res.json()).data;
@@ -133,8 +134,8 @@ const TestimonialsPage = async ({ params }: PageProps) => {
 
       const res = await fetch(url, {
         method,        
-        headers: { 
-          "Content-Type": "application/json", "Credentials": "include" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...formState, companyId }),
       });
 
@@ -155,8 +156,8 @@ const TestimonialsPage = async ({ params }: PageProps) => {
     try {
       const res = await fetch(`${apiBaseUrl}/admin/testimonials/${id}`, {
         method: "PUT",
-        headers: { 
-          "Content-Type": "application/json", "Credentials": "include" },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
       if (!res.ok) throw new Error("Failed to update testimonial status");
@@ -173,8 +174,8 @@ const TestimonialsPage = async ({ params }: PageProps) => {
       setLoading(true);
       try {
         const res = await fetch(`${apiBaseUrl}/admin/testimonials/${id}`, { method: "DELETE",
-        headers: { 
-          "Content-Type": "application/json", "Credentials": "include" }, });
+        credentials: "include",
+        headers: { "Content-Type": "application/json" }, });
         if (!res.ok) throw new Error("Failed to delete testimonial");
         await fetchTestimonials();
       } catch (error) {

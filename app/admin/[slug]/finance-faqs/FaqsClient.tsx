@@ -47,7 +47,7 @@ export default function FaqsClient({ companyId }: FaqsClientProps) {
     setLoading(true);
     try {
       const res = await fetch(`${apiBaseUrl}/admin/faqs?companyId=${companyId}`, {
-        headers: { Credentials: 'include' },
+        credentials: "include",
       });
       const resJson = await res.json();
       const faqList: FAQ[] = resJson?.data?.faqs || resJson?.faqs || [];
@@ -106,10 +106,8 @@ export default function FaqsClient({ companyId }: FaqsClientProps) {
 
       const res = await fetch(url, {
         method,
-        headers: {
-          'Content-Type': 'application/json',
-          Credentials: 'include',
-        },
+        credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...formState, companyId }),
       });
 
@@ -130,10 +128,8 @@ export default function FaqsClient({ companyId }: FaqsClientProps) {
       try {
         const res = await fetch(`${apiBaseUrl}/admin/faqs/${id}`, {
           method: 'DELETE',
-          headers: {
-            'Content-Type': 'application/json',
-            Credentials: 'include',
-          },
+          credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
         });
         if (!res.ok) throw new Error('Failed to delete FAQ');
         await fetchFaqs();

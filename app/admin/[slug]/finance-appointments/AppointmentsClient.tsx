@@ -137,10 +137,10 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
     try {
       const [clientsRes, usersRes] = await Promise.all([
         fetch(`${apiBaseUrl}/admin/finance-clients?companyId=${companyId}`, {
-          headers: { Credentials: 'include' },
+          credentials: "include",
         }),
         fetch(`${apiBaseUrl}/admin/experts?companyId=${companyId}`, {
-          headers: { Credentials: 'include' },
+          credentials: "include",
         }),
       ]);
 
@@ -213,10 +213,8 @@ export default function AppointmentsClient({ companyId }: AppointmentsClientProp
           : `${apiBaseUrl}/admin/finance-appointments`,
         {
           method: isEditing ? 'PUT' : 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Credentials: 'include',
-          },
+          credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...appointmentData, companyId }),
         }
       );

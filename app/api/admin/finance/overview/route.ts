@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { formatResponse } from "@/lib/formatResponse";
 import {
   getIncomeStatement,
@@ -9,28 +8,17 @@ import {
   getTaxReport,
   getAttentionItems,
 } from "@/lib/finance/financeService";
-import prisma from "@/server/db/prismadb";
+import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
 
 export async function GET(req: Request) {
   try {
+    const auth = await authorizeFinanceTenant(req);
+    if (!auth.authorized) return auth.response;
+
     const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
-    const slug = searchParams.get("slug");
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
-
-    let targetCompanyId = companyId;
-    if (!targetCompanyId && slug) {
-      const comp = await prisma.company.findUnique({
-        where: { slug },
-        select: { id: true },
-      });
-      if (comp) targetCompanyId = comp.id;
-    }
-
-    if (!targetCompanyId) {
-      return formatResponse(false, null, "companyId or slug is required", 400);
-    }
+    const targetCompanyId = auth.companyId;
 
     const filter = { startDate, endDate };
 

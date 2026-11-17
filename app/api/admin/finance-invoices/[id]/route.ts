@@ -1,121 +1,149 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/invoices/[id]/route.ts
-
-// Incorporate the new imports
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
-import { formatResponse } from '@/lib/formatResponse'; 
-
+import { cacheDel } from "@/lib/cache";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
+import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
 
-// Type definition for the context object, which includes dynamic parameters
 type RouteContext = {
-    params: {
-        id: string; // The dynamic part of the URL: /invoices/[id]
-    };
+  params: Promise<{ id: string }> | { id: string };
+  user?: any;
 };
 
-// Helper to access the dynamic 'id' parameter
-const getInvoiceId = (context: RouteContext) => context.params.id;
+const getInvoiceLogic = async (_req: Request, context: RouteContext) => {
+  const params = await Promise.resolve(context.params);
+  const invoiceId = params?.id;
 
-
-// --- GET Handler Logic ---
-const getInvoiceLogic = async (req: Request, context: RouteContext) => {
-    const invoiceId = getInvoiceId(context);
-
-    const cacheKey = buildTenantCacheKey(invoiceId, "finance-invoices", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  if (!isValidObjectId(invoiceId)) {
+    return formatResponse(false, null, "Invalid invoice ID", 400);
+  }
 
   const invoice = await prisma.invoice.findUnique({
-        where: { id: invoiceId },
-        include: { client: { include: { user: true } } }
-    });
+    where: { id: invoiceId },
+    include: {
+      items: true,
+      client: { include: { user: { select: { name: true, email: true, phone: true } } } },
+    },
+  });
 
-    if (!invoice) {
-        // Use formatResponse for business-logic failure (404 Not Found)
-        return formatResponse(false, null, 'Invoice not found', 404);
-    }
-    
-    try {
-        if (invoice) {
-        await cacheSet(cacheKey, invoice, 60);
-        }
-    } catch (e) {}
+  if (!invoice) {
+    return formatResponse(false, null, "Invoice not found", 404);
+  }
 
-    // Use formatResponse for success
-    return formatResponse(true, invoice, 'Invoice retrieved successfully', 200);
+  const tenantScope = await resolveAuthorizedCompany(context.user, invoice.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
+
+  return formatResponse(true, invoice, "Invoice retrieved successfully", 200);
 };
 
-// Export the wrapped GET function
 export const GET = withApiHandler(getInvoiceLogic);
 
-
-// --- PUT Handler Logic ---
 const putInvoiceLogic = async (req: Request, context: RouteContext) => {
-    const invoiceId = getInvoiceId(context);
-    const body = await req.json();
+  const params = await Promise.resolve(context.params);
+  const invoiceId = params?.id;
 
-    const { clientId, invoiceNumber, amount, issueDate, dueDate, status, notes } = body;
+  if (!isValidObjectId(invoiceId)) {
+    return formatResponse(false, null, "Invalid invoice ID", 400);
+  }
 
-    // Data parsing for Prisma (dates and float)
-    const data: any = {
-        clientId,
-        invoiceNumber,
-        status,
-        notes,
-    };
+  const existing = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+  if (!existing) {
+    return formatResponse(false, null, "Invoice not found", 404);
+  }
 
-    if (amount !== undefined) {
-        data.amount = parseFloat(amount);
+  const tenantScope = await resolveAuthorizedCompany(context.user, existing.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
+
+  const body = await req.json();
+  const { clientId, invoiceNumber, amount, issueDate, dueDate, status, notes } = body;
+
+  const data: any = {};
+  if (clientId) data.clientId = clientId;
+  if (invoiceNumber) data.invoiceNumber = invoiceNumber;
+  if (status) data.status = status;
+  if (notes !== undefined) data.notes = notes;
+
+  if (amount !== undefined) {
+    const parsedAmount = parseFloat(amount);
+    if (!isNaN(parsedAmount) && parsedAmount >= 0) {
+      data.amount = parsedAmount;
+      data.amountDue = Math.max(0, parsedAmount - (existing.amountPaid || 0));
     }
-    if (issueDate) {
-        data.issueDate = new Date(issueDate);
-    }
-    if (dueDate) {
-        data.dueDate = new Date(dueDate);
-    }
-    
-    const cacheKey = buildTenantCacheKey(invoiceId, "finance-invoices", { status });
+  }
+  if (status === "PAID" && existing.amountPaid === 0) {
+    data.amountPaid = data.amount ?? existing.amount;
+    data.amountDue = 0;
+  }
+  if (issueDate) data.issueDate = new Date(issueDate);
+  if (dueDate) data.dueDate = new Date(dueDate);
 
-    const updatedInvoice = await prisma.invoice.update({
-        where: { id: invoiceId },
-        data: data,
-    });
+  const updatedInvoice = await prisma.invoice.update({
+    where: { id: invoiceId },
+    data,
+    include: {
+      items: true,
+      client: { include: { user: { select: { name: true, email: true } } } },
+    },
+  });
 
-    // Use formatResponse for success
-    
-    try { await cacheDel(cacheKey); } catch (e) {}
-    return formatResponse(true, updatedInvoice, 'Invoice updated successfully', 200);
+  try {
+    await cacheDel(`tenant:${existing.companyId}:finance-invoices:*`);
+    await cacheDel(`admin:finance-invoices:*`);
+  } catch (e) {}
+
+  return formatResponse(true, updatedInvoice, "Invoice updated successfully", 200);
 };
 
-// Export the wrapped PUT function
 export const PUT = withApiHandler(putInvoiceLogic);
 
+const deleteInvoiceLogic = async (_req: Request, context: RouteContext) => {
+  const params = await Promise.resolve(context.params);
+  const invoiceId = params?.id;
 
-// --- DELETE Handler Logic ---
-const deleteInvoiceLogic = async (req: Request, context: RouteContext) => {
-    const invoiceId = getInvoiceId(context);
+  if (!isValidObjectId(invoiceId)) {
+    return formatResponse(false, null, "Invalid invoice ID", 400);
+  }
 
-    // Check if the invoice exists before attempting delete to return a proper 404 if needed
-    // (though Prisma delete will throw an error if not found, which withApiHandler will catch)
-    
-    // Attempt to delete
-    await prisma.invoice.delete({
-        where: { id: invoiceId },
-    });
-    
-    // Use formatResponse for success (no data returned)
-    
-    try {
-      await cacheDel(`tenant:${invoiceId}:finance-invoices:*`);
-      await cacheDel(`admin:finance-invoices:*`);
-    } catch (e) {}
-    
-    return formatResponse(true, null, 'Invoice deleted successfully', 200);
+  const existing = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+  if (!existing) {
+    return formatResponse(false, null, "Invoice not found", 404);
+  }
+
+  const tenantScope = await resolveAuthorizedCompany(context.user, existing.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
+
+  if (existing.status === "PAID" || (existing.amountPaid && existing.amountPaid > 0)) {
+    return formatResponse(false, null, "Cannot delete an invoice with recorded payments", 400);
+  }
+
+  await prisma.invoice.delete({ where: { id: invoiceId } });
+
+  try {
+    await cacheDel(`tenant:${existing.companyId}:finance-invoices:*`);
+    await cacheDel(`admin:finance-invoices:*`);
+  } catch (e) {}
+
+  return formatResponse(true, null, "Invoice deleted successfully", 200);
 };
 
-// Export the wrapped DELETE function
 export const DELETE = withApiHandler(deleteInvoiceLogic);

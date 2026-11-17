@@ -16002,3 +16002,141 @@ model GovernanceMeeting {
 
   @@index([companyId, meetingDate])
 }
+
+
+// ============================================================================
+// FINANCE & LEGAL ENTERPRISE ACCOUNTING, BUDGETING, CONTRACTS & COMPLIANCE
+// ============================================================================
+
+model ChartOfAccount {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId      String   @db.ObjectId
+  code           String
+  name           String
+  type           String   // ASSET | LIABILITY | EQUITY | REVENUE | EXPENSE
+  category       String?
+  description    String?
+  openingBalance Float    @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  journalLines JournalLine[]
+
+  @@unique([companyId, code])
+  @@index([companyId, type])
+  @@index([companyId, isActive])
+}
+
+model JournalEntry {
+  id              String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String    @db.ObjectId
+  entryNumber     String
+  date            DateTime  @default(now())
+  description     String
+  reference       String?
+  sourceType      String?   // MANUAL | INVOICE | EXPENSE | PAYMENT | CONTRACT | REVERSAL
+  sourceId        String?
+  status          String    @default("DRAFT") // DRAFT | POSTED | REVERSED
+  reversedEntryId String?   @db.ObjectId
+  createdById     String?   @db.ObjectId
+  approvedById    String?   @db.ObjectId
+  postedAt        DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  lines JournalLine[]
+
+  @@unique([companyId, entryNumber])
+  @@index([companyId, date])
+  @@index([companyId, status])
+}
+
+model JournalLine {
+  id             String         @id @default(auto()) @map("_id") @db.ObjectId
+  journalEntryId String         @db.ObjectId
+  journalEntry   JournalEntry   @relation(fields: [journalEntryId], references: [id], onDelete: Cascade)
+  accountId      String         @db.ObjectId
+  account        ChartOfAccount @relation(fields: [accountId], references: [id])
+  description    String?
+  debit          Float          @default(0)
+  credit         Float          @default(0)
+
+  @@index([journalEntryId])
+  @@index([accountId])
+}
+
+model Budget {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String   @db.ObjectId
+  name              String
+  category          String
+  department        String   @default("General")
+  period            String   // e.g. "2026-11", "2026-Q4", "2026"
+  startDate         DateTime
+  endDate           DateTime
+  allocatedAmount   Float
+  alertThresholdPct Float    @default(80)
+  status            String   @default("ACTIVE") // ACTIVE | CLOSED
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([companyId, period])
+  @@index([companyId, status])
+}
+
+model LegalContract {
+  id                 String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId          String    @db.ObjectId
+  contractNumber     String
+  title              String
+  category           String    @default("Service Agreement")
+  clientId           String?   @db.ObjectId
+  counterpartyName   String
+  counterpartyEmail  String?
+  value              Float     @default(0)
+  currency           String    @default("KES")
+  status             String    @default("DRAFT") // DRAFT | INTERNAL_REVIEW | LEGAL_REVIEW | APPROVED | SIGNED | ACTIVE | RENEWAL_PENDING | EXPIRED | TERMINATED | ARCHIVED
+  startDate          DateTime?
+  endDate            DateTime?
+  renewalDate        DateTime?
+  autoRenew          Boolean   @default(false)
+  signedAt           DateTime?
+  documentUrl        String?
+  paymentTerms       String?
+  obligationsSummary String?
+  notes              String?
+  version            Int       @default(1)
+  createdById        String?   @db.ObjectId
+  approvedById       String?   @db.ObjectId
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@unique([companyId, contractNumber])
+  @@index([companyId, status])
+  @@index([companyId, endDate])
+}
+
+model ComplianceObligation {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String    @db.ObjectId
+  title             String
+  framework         String    // Kenya DPA 2019 | KRA / eTIMS | Companies Act | AML / CFT | Sector Regulation | Internal Policy
+  department        String    @default("Legal & Compliance")
+  ownerName         String?
+  ownerId           String?   @db.ObjectId
+  dueDate           DateTime
+  reviewFrequency   String    @default("QUARTERLY") // MONTHLY | QUARTERLY | ANNUAL | ONE_TIME
+  status            String    @default("PENDING") // PENDING | IN_REVIEW | COMPLIANT | OVERDUE | REMEDIATION
+  riskSeverity      String    @default("MEDIUM") // LOW | MEDIUM | HIGH | CRITICAL
+  financialExposure Float     @default(0)
+  evidenceUrl       String?
+  notes             String?
+  completedAt       DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([companyId, status])
+  @@index([companyId, dueDate])
+}

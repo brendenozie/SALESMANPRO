@@ -1,99 +1,107 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/clients/route.ts
-
-// 1. Incorporate the new imports
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
-import { formatResponse } from '@/lib/formatResponse'; 
-
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
+import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
+import bcrypt from "bcryptjs";
+import crypto from "crypto";
 
-// --- GET Handler Logic ---
-// Note: We use the function wrapper to apply the HOF
+const CLIENT_USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  status: true,
+  image: true,
+};
+
 const getClientsLogic = async (req: Request) => {
-  // Access query parameters from the Request object
-  
-  const { searchParams } = new URL(req.url);
-  
-  const companyId = searchParams.get('companyId');
+  const auth = await authorizeFinanceTenant(req);
+  if (!auth.authorized) return auth.response;
+  const companyId = auth.companyId;
 
-  // Find all clients and include their associated user data
-  
-    const cacheKey = buildTenantCacheKey(companyId, "finance-clients", {});
-
+  const cacheKey = buildTenantCacheKey(companyId, "finance-clients", {});
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   const clients = await prisma.client.findMany({
-    where: { companyId: companyId || undefined },
+    where: { companyId },
     include: {
-      user: true, // Includes the related User model fields
+      user: { select: CLIENT_USER_SELECT },
     },
+    orderBy: { createdAt: "desc" },
   });
 
   try {
     if (clients) {
       await cacheSet(cacheKey, clients, 60);
     }
-  } catch (e) {}
+  } catch (e) { }
 
-  // Use formatResponse to generate the final NextResponse
-  // ASSUMPTION: formatResponse is modified to return a NextResponse/Response object
-  return formatResponse(true, clients, 'Clients retrieved successfully', 200);
+  return formatResponse(true, clients, "Clients retrieved successfully", 200);
 };
 
-// Export the wrapped GET function
-// ASSUMPTION: withApiHandler takes the logic function and returns a new route handler function (Request -> Response)
 export const GET = withApiHandler(getClientsLogic);
 
-
-// --- POST Handler Logic ---
 const postClientLogic = async (req: Request) => {
-  const { searchParams } = new URL(req.url);
-  
-  const companyId = searchParams.get('companyId');
-
   const body = await req.json();
-  const { name, email, phone, status, ...clientData } = body;
+  const auth = await authorizeFinanceTenant(req, body?.companyId || null);
+  if (!auth.authorized) return auth.response;
+  const companyId = auth.companyId;
 
-  // 1. Create a new User first
-  const newUser = await prisma.user.create({
-    data: {
-      name,
-      email,
-      phone,
-      status,
-      role: 'CLIENT',
-      password: 'default_password', // WARN: Use a proper hashing mechanism
-      companyId: companyId || undefined,
-    },
+  const { name, email, phone, status, companyId: _ignoredCompanyId, ...clientData } = body;
+
+  if (!name || !email) {
+    return formatResponse(false, null, "Client name and email are required", 400);
+  }
+
+  const normalizedEmail = String(email).trim().toLowerCase();
+  const existingUser = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true },
   });
 
-  // 2. Then create a new Client linked to the new User
+  let userId = existingUser?.id;
+
+  if (!userId) {
+    const tempSecret = crypto.randomBytes(24).toString("hex");
+    const hashedPassword = await bcrypt.hash(tempSecret, 10);
+    const newUser = await prisma.user.create({
+      data: {
+        name: String(name).trim(),
+        email: normalizedEmail,
+        phone: phone ? String(phone).trim() : undefined,
+        status: status || "ACTIVE",
+        role: "CLIENT",
+        password: hashedPassword,
+        companyId,
+      },
+      select: { id: true },
+    });
+    userId = newUser.id;
+  }
+
   const newClient = await prisma.client.create({
     data: {
-      userId: newUser.id,
-      companyId: companyId,
+      userId,
+      companyId,
       inquiryCount: 0,
-      dealStatus: 'LEAD',
-      notes: '',
-      ...clientData,
+      dealStatus: clientData.dealStatus || "LEAD",
+      notes: clientData.notes || "",
     },
     include: {
-      user: true,
+      user: { select: CLIENT_USER_SELECT },
     },
   });
 
-  // Use formatResponse for success
-  
-    try {
-      await cacheDel(`tenant:${companyId}:finance-clients:*`);
-      await cacheDel(`admin:finance-clients:*`);
-    } catch (e) {}
-    
-    return formatResponse(true, newClient, 'Client created successfully', 201);
+  try {
+    await cacheDel(`tenant:${companyId}:finance-clients:*`);
+    await cacheDel(`admin:finance-clients:*`);
+  } catch (e) { }
+
+  return formatResponse(true, newClient, "Client created successfully", 201);
 };
 
-// Export the wrapped POST function
 export const POST = withApiHandler(postClientLogic);

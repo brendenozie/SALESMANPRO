@@ -1,20 +1,30 @@
-import { NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 import { encryptCredential, maskSensitive } from "@/lib/etims/crypto";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 /**
  * GET /api/admin/etims/config?companyId=XYZ
  * Fetch store eTIMS configuration with masked credentials.
  */
-export async function GET(req: Request) {
+export async function GET(req: NextRequest) {
+  const authUser = await verifyAuth(req);
   const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
+  const requestedCompanyId = searchParams.get("companyId");
 
-  if (!companyId) {
-    return formatResponse(false, null, "Company ID is required.", 400);
+  const tenantScope = await resolveAuthorizedCompany(authUser, requestedCompanyId);
+  if (!tenantScope.authorized || !tenantScope.companyId) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
   }
+  const companyId = tenantScope.companyId;
 
   const cacheKey = `admin:etims:config:${companyId}`;
   try {
@@ -63,11 +73,12 @@ export async function GET(req: Request) {
  * POST /api/admin/etims/config
  * Create or update store eTIMS configuration.
  */
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
+    const authUser = await verifyAuth(req);
     const body = await req.json();
     const {
-      companyId,
+      companyId: requestedCompanyId,
       invoicingRequirement,
       integrationMode,
       environment,
@@ -86,9 +97,16 @@ export async function POST(req: Request) {
       etimsEnabled,
     } = body;
 
-    if (!companyId) {
-      return formatResponse(false, null, "Company ID is required.", 400);
+    const tenantScope = await resolveAuthorizedCompany(authUser, requestedCompanyId);
+    if (!tenantScope.authorized || !tenantScope.companyId) {
+      return formatResponse(
+        false,
+        null,
+        tenantScope.error || "Forbidden: Tenant isolation check failed",
+        tenantScope.status || 403
+      );
     }
+    const companyId = tenantScope.companyId;
 
     const formattedPin = kraPin ? kraPin.toUpperCase().trim() : "";
     const encryptedManagerKey = managerKey && !managerKey.includes("•••") ? encryptCredential(managerKey) : undefined;

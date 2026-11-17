@@ -145,10 +145,8 @@ const ExpertModal: React.FC<ExpertModalProps> = ({ isOpen, onClose, onSave, expe
     try {
       const response = await fetch(url, {
         method: method,
-        headers: {
-          'Content-Type': 'application/json',
-          'Credentials': 'include',
-        },
+        credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name, email, phone: phone || null, specialty,
           experienceYears: Number(experienceYears), travelsCompleted: Number(travelsCompleted),

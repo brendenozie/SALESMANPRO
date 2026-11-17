@@ -1,89 +1,164 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse, NextRequest } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { cacheDel } from "@/lib/cache";
+import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from '@/lib/verifyAuth';
+import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
 
-const prisma = new PrismaClient();
-
-// Define the type for the dynamic segment 'id' from the URL
-interface Params {
-  params: { id: string };
+interface RouteContext {
+  params: Promise<{ id: string }> | { id: string };
+  user?: any;
 }
 
-// =======================================================================
-// GET: Fetch a single document by ID
-// =======================================================================
-async function getDocument(request: Request, { params }: Params) {
-  
-  const { id } = params;
-  
-  const cacheKey = buildTenantCacheKey(id, "documents", {});
+async function getDocument(_request: Request, context: RouteContext) {
+  const params = await Promise.resolve(context.params);
+  const id = params?.id;
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid document ID", 400);
+  }
 
   const document = await prisma.document.findUnique({
     where: { id },
+    include: {
+      mediaAsset: {
+        select: { id: true, url: true, mimeType: true, size: true, visibility: true },
+      },
+      uploader: {
+        select: { id: true, name: true, email: true },
+      },
+    },
   });
 
   if (!document) {
-    return formatResponse(false, null, 'Document not found', 404);
+    return formatResponse(false, null, "Document not found", 404);
   }
 
-  try {
-    if (document) {
-      await cacheSet(cacheKey, { data: document }, 60);
-    }
-  } catch (e) {}
+  const tenantScope = await resolveAuthorizedCompany(context.user, document.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
 
-
-  return formatResponse(true, { data: document }, null, 200);
+  return formatResponse(
+    true,
+    {
+      data: {
+        ...document,
+        fileUrl: document.mediaAsset?.url || "",
+        mimeType: document.mediaAsset?.mimeType || "application/octet-stream",
+        fileSize: document.mediaAsset?.size || 0,
+      },
+    },
+    null,
+    200
+  );
 }
 
-// =======================================================================
-// PUT: Update an existing document by ID
-// =======================================================================
-async function updateDocument(request: Request, { params }: Params) {
-  
-  const { id } = params;
-  const body = await request.json();
+async function updateDocument(request: Request, context: RouteContext) {
+  const params = await Promise.resolve(context.params);
+  const id = params?.id;
 
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid document ID", 400);
+  }
+
+  const existing = await prisma.document.findUnique({
+    where: { id },
+    select: { id: true, companyId: true },
+  });
+
+  if (!existing) {
+    return formatResponse(false, null, "Document not found", 404);
+  }
+
+  const tenantScope = await resolveAuthorizedCompany(context.user, existing.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
+
+  const body = await request.json();
   const updatedDocument = await prisma.document.update({
     where: { id },
-    data: body,
+    data: {
+      ...(body.name && { name: String(body.name).trim() }),
+    },
+    include: {
+      mediaAsset: {
+        select: { id: true, url: true, mimeType: true, size: true, visibility: true },
+      },
+    },
   });
 
-    try {
-      await cacheDel(`tenant:${id}:documents:*`);
-      await cacheDel(`admin:documents:*`);
-    } catch (e) {}
-    return formatResponse(true, { data: updatedDocument }, null, 200);
+  try {
+    await cacheDel(`tenant:${existing.companyId}:documents:*`);
+    await cacheDel(`admin:documents:*`);
+  } catch (e) { }
+
+  return formatResponse(true, { data: updatedDocument }, null, 200);
 }
 
-// =======================================================================
-// DELETE: Delete a document by ID
-// =======================================================================
-async function deleteDocument(request: Request, { params }: Params) {
-  
-  const { id } = params;
+async function deleteDocument(_request: Request, context: RouteContext) {
+  const params = await Promise.resolve(context.params);
+  const id = params?.id;
 
-  await prisma.document.delete({
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid document ID", 400);
+  }
+
+  const existing = await prisma.document.findUnique({
     where: { id },
+    select: { id: true, companyId: true, name: true },
   });
 
-  // Clear cache for this document
-    try {
-      await cacheDel(`tenant:${id}:documents:*`);
-      await cacheDel(`admin:documents:*`);
-    } catch (e) {}
-    return formatResponse(true, { message: 'Document deleted successfully' }, null, 200);
+  if (!existing) {
+    return formatResponse(false, null, "Document not found", 404);
+  }
+
+  const tenantScope = await resolveAuthorizedCompany(context.user, existing.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
+
+  await prisma.document.delete({ where: { id } });
+
+  try {
+    if (context.user?.id) {
+      await prisma.auditLog.create({
+        data: {
+          action: "DOCUMENT_DELETED",
+          userId: context.user.id,
+          details: JSON.stringify({
+            companyId: existing.companyId,
+            documentId: existing.id,
+            name: existing.name,
+          }),
+        },
+      });
+    }
+  } catch (e) { }
+
+  try {
+    await cacheDel(`tenant:${existing.companyId}:documents:*`);
+    await cacheDel(`admin:documents:*`);
+  } catch (e) { }
+
+  return formatResponse(true, null, "Document deleted successfully", 200);
 }
 
-// Export handlers with standardized wrapper
 export const GET = withApiHandler(getDocument);
 export const PUT = withApiHandler(updateDocument);
 export const DELETE = withApiHandler(deleteDocument);

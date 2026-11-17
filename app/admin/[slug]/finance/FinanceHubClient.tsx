@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { AccountingTab, BudgetsTab } from "./AccountingAndBudgetsTabs";
 import {
   BanknotesIcon,
   ArrowTrendingUpIcon,
@@ -629,6 +630,8 @@ export default function FinanceHubClient({
               { id: "expenses", label: "Expenses" },
               { id: "receivables", label: "Receivables (AR)" },
               { id: "payables", label: "Payables (AP)" },
+              { id: "accounting", label: "Accounting & GL" },
+              { id: "budgets", label: "Budgets" },
               { id: "tax", label: "Tax / VAT" },
             ].map((tab) => (
               <button
@@ -1199,6 +1202,16 @@ export default function FinanceHubClient({
               </div>
             </div>
           </div>
+        )}
+
+        {/* TAB 8: DOUBLE-ENTRY ACCOUNTING & GENERAL LEDGER */}
+        {activeTab === "accounting" && (
+          <AccountingTab companyId={companyId} currency={currency} isDarkMode={isDarkMode} />
+        )}
+
+        {/* TAB 9: BUDGETS & EXPENDITURE CONTROLS */}
+        {activeTab === "budgets" && (
+          <BudgetsTab companyId={companyId} currency={currency} isDarkMode={isDarkMode} />
         )}
 
       </div>

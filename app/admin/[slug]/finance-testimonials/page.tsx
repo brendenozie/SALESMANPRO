@@ -53,7 +53,8 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
       const res = await fetch(
         `${apiBaseUrl}/admin/testimonials?companyId=${companyId}`,
         {
-          headers: { "Content-Type": "application/json", Credentials: "include" },
+          credentials: "include",
+        headers: { "Content-Type": "application/json" },
         }
       );
       if (!res.ok) throw new Error("Failed to fetch testimonials");
@@ -109,10 +110,8 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
 
       const res = await fetch(url, {
         method,
-        headers: {
-          "Content-Type": "application/json",
-          Credentials: "include",
-        },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...formState, companyId }),
       });
 
@@ -133,10 +132,8 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
     try {
       const res = await fetch(`${apiBaseUrl}/admin/testimonials/${id}`, {
         method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Credentials: "include",
-        },
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus }),
       });
       if (!res.ok) throw new Error("Failed to update testimonial status");
@@ -154,10 +151,8 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
       try {
         const res = await fetch(`${apiBaseUrl}/admin/testimonials/${id}`, {
           method: "DELETE",
-          headers: {
-            "Content-Type": "application/json",
-            Credentials: "include",
-          },
+          credentials: "include",
+        headers: { "Content-Type": "application/json" },
         });
         if (!res.ok) throw new Error("Failed to delete testimonial");
         await fetchTestimonials();

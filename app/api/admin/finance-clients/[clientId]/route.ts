@@ -1,126 +1,144 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/clients/[id]/route.ts
-// Incorporate the new imports
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
-import { formatResponse } from '@/lib/formatResponse'; 
-
+import { cacheDel } from "@/lib/cache";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
+import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
 
-// Helper to extract ID and ensure it's a string, as required by Prisma where clause
-const getClientId = (req: Request, context: { params: { id: string } }) => {
-    return context.params.id;
+const CLIENT_USER_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  status: true,
+  image: true,
 };
 
-// --- GET Handler Logic ---
-const getClientLogic = async (req: Request, context: { params: { id: string } }) => {
-    
-const clientId = getClientId(req, context);
+const getClientLogic = async (_req: Request, context: { params: any; user?: any }) => {
+  const params = await Promise.resolve(context.params);
+  const clientId = params?.clientId || params?.id;
 
-const cacheKey = buildTenantCacheKey(clientId, "finance-clients", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  if (!isValidObjectId(clientId)) {
+    return formatResponse(false, null, "Invalid client ID", 400);
+  }
 
   const client = await prisma.client.findUnique({
-        where: { id: clientId },
-        include: {
-            user: true,
-        },
-    });
+    where: { id: clientId },
+    include: {
+      user: { select: CLIENT_USER_SELECT },
+    },
+  });
 
-    if (!client) {
-        // Use formatResponse for business-logic failure (404)
-        return formatResponse(false, null, 'Client not found', 404);
-    }
+  if (!client) {
+    return formatResponse(false, null, "Client not found", 404);
+  }
 
-    try {
-      await cacheSet(cacheKey, client, 60);
-    } catch (e) {}
+  const tenantScope = await resolveAuthorizedCompany(context.user, client.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
 
-    // Use formatResponse for success
-    return formatResponse(true, client, 'Client retrieved successfully', 200);
+  return formatResponse(true, client, "Client retrieved successfully", 200);
 };
 
-// Export the wrapped GET function
 export const GET = withApiHandler(getClientLogic);
 
+const putClientLogic = async (req: Request, context: { params: any; user?: any }) => {
+  const params = await Promise.resolve(context.params);
+  const clientId = params?.clientId || params?.id;
 
-// --- PUT Handler Logic ---
-const putClientLogic = async (req: Request, context: { params: { id: string } }) => {
-    const clientId = getClientId(req, context);
-    const body = await req.json();
-    const { name, email, phone, status, ...clientData } = body;
-    
-    const cacheKey = buildTenantCacheKey(clientId, "finance-clients", { status });
+  if (!isValidObjectId(clientId)) {
+    return formatResponse(false, null, "Invalid client ID", 400);
+  }
 
-    const existingClient = await prisma.client.findUnique({
-        where: { id: clientId },
-    });
+  const existingClient = await prisma.client.findUnique({
+    where: { id: clientId },
+  });
 
-    if (!existingClient) {
-        return formatResponse(false, null, 'Client not found', 404);
-    }
+  if (!existingClient) {
+    return formatResponse(false, null, "Client not found", 404);
+  }
 
-    // Update the related User model fields
-    await prisma.user.update({
-        where: { id: existingClient.userId },
-        data: {
-            name,
-            email,
-            phone,
-            status,
-        },
-    });
+  const tenantScope = await resolveAuthorizedCompany(context.user, existingClient.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
 
-    // Update the Client-specific fields
-    const updatedClient = await prisma.client.update({
-        where: { id: clientId },
-        data: clientData,
-        include: {
-            user: true,
-        },
-    });
+  const body = await req.json();
+  const { name, email, phone, status, dealStatus, notes } = body;
 
-    // Clear cache for this specific client
-    try { await cacheDel(cacheKey); } catch (e) {}
+  await prisma.user.update({
+    where: { id: existingClient.userId },
+    data: {
+      ...(name !== undefined && { name }),
+      ...(email !== undefined && { email: String(email).trim().toLowerCase() }),
+      ...(phone !== undefined && { phone }),
+      ...(status !== undefined && { status }),
+    },
+  });
 
-    return formatResponse(true, updatedClient, 'Client updated successfully', 200);
+  const updatedClient = await prisma.client.update({
+    where: { id: clientId },
+    data: {
+      ...(dealStatus !== undefined && { dealStatus }),
+      ...(notes !== undefined && { notes }),
+    },
+    include: {
+      user: { select: CLIENT_USER_SELECT },
+    },
+  });
+
+  try {
+    await cacheDel(`tenant:${existingClient.companyId}:finance-clients:*`);
+  } catch (e) {}
+
+  return formatResponse(true, updatedClient, "Client updated successfully", 200);
 };
 
-// Export the wrapped PUT function
 export const PUT = withApiHandler(putClientLogic);
 
+const deleteClientLogic = async (_req: Request, context: { params: any; user?: any }) => {
+  const params = await Promise.resolve(context.params);
+  const clientId = params?.clientId || params?.id;
 
-// --- DELETE Handler Logic ---
-const deleteClientLogic = async (req: Request, context: { params: { id: string } }) => {
-    
-    const clientId = getClientId(req, context);
+  if (!isValidObjectId(clientId)) {
+    return formatResponse(false, null, "Invalid client ID", 400);
+  }
 
-    const cacheKey = buildTenantCacheKey(clientId, "finance-clients", {});
+  const existingClient = await prisma.client.findUnique({
+    where: { id: clientId },
+  });
 
-    const existingClient = await prisma.client.findUnique({
-        where: { id: clientId },
-    });
+  if (!existingClient) {
+    return formatResponse(false, null, "Client not found", 404);
+  }
 
-    if (!existingClient) {
-        return formatResponse(false, null, 'Client not found', 404);
-    }
+  const tenantScope = await resolveAuthorizedCompany(context.user, existingClient.companyId);
+  if (!tenantScope.authorized) {
+    return formatResponse(
+      false,
+      null,
+      tenantScope.error || "Forbidden: Tenant isolation check failed",
+      tenantScope.status || 403
+    );
+  }
 
-    // Delete the Client and its associated User record
-    await prisma.client.delete({
-        where: { id: clientId },
-    });
-    await prisma.user.delete({
-        where: { id: existingClient.userId },
-    });
+  await prisma.client.delete({ where: { id: clientId } });
 
-    // Clear cache for this specific client and any related lists
-    try { await cacheDel(cacheKey); } catch (e) {}
-    
-    return formatResponse(true, null, 'Client and user deleted successfully', 200);
+  try {
+    await cacheDel(`tenant:${existingClient.companyId}:finance-clients:*`);
+  } catch (e) {}
+
+  return formatResponse(true, null, "Client deleted successfully", 200);
 };
 
-// Export the wrapped DELETE function
 export const DELETE = withApiHandler(deleteClientLogic);

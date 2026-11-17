@@ -73,7 +73,7 @@ export default function CasesClient({ companyId }: CasesClientProps) {
     setLoading(true);
     try {
       const res = await fetch(`${apiBaseUrl}/admin/cases?companyId=${companyId}`, {
-        headers: { Credentials: 'include' },
+        credentials: "include",
       });
       const dataRes = await res.json();
       const data = Array.isArray(dataRes) ? dataRes : dataRes?.data || [];
@@ -89,10 +89,10 @@ export default function CasesClient({ companyId }: CasesClientProps) {
     try {
       const [clientsRes, usersRes] = await Promise.all([
         fetch(`${apiBaseUrl}/admin/finance-clients?companyId=${companyId}`, {
-          headers: { Credentials: 'include' },
+          credentials: "include",
         }),
         fetch(`${apiBaseUrl}/admin/experts?companyId=${companyId}`, {
-          headers: { Credentials: 'include' },
+          credentials: "include",
         }),
       ]);
 
@@ -126,10 +126,8 @@ export default function CasesClient({ companyId }: CasesClientProps) {
     try {
       const res = await fetch(url, {
         method,
-        headers: {
-          'Content-Type': 'application/json',
-          Credentials: 'include',
-        },
+        credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...formState, companyId }),
       });
 
@@ -159,7 +157,7 @@ export default function CasesClient({ companyId }: CasesClientProps) {
       try {
         const res = await fetch(`${apiBaseUrl}/admin/cases/${id}`, {
           method: 'DELETE',
-          headers: { Credentials: 'include' },
+          credentials: "include",
         });
         if (!res.ok) {
           throw new Error('API request failed');

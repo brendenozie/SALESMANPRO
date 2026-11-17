@@ -5677,6 +5677,11 @@ export const getCategoryMenus = (
         // minTier removed: dashboard always accessible
       },
       {
+        label: "Financial Hub",
+        href: `/admin/${adminSlug}/finance`,
+        icon: BanknotesIcon,
+      },
+      {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
         icon: ClipboardDocumentListIcon,
@@ -5732,7 +5737,7 @@ export const getCategoryMenus = (
       }, // General admin settings
       {
         label: "Clients",
-        href: `/admin/${adminSlug}/consumers`,
+        href: `/admin/${adminSlug}/finance-clients`,
         icon: UsersIcon,
         minTier: "Ghuba Growth",
       },
@@ -5839,6 +5844,18 @@ export const getCategoryMenus = (
         icon: BriefcaseIcon,
         minTier: "Ghuba Pro",
       }, // For legal cases/financial matters
+      {
+        label: "Contracts",
+        href: `/admin/${adminSlug}/finance-contracts`,
+        icon: DocumentTextIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Compliance & Risk",
+        href: `/admin/${adminSlug}/finance-compliance`,
+        icon: ShieldCheckIcon,
+        minTier: "Ghuba Growth",
+      },
       {
         label: "Billing & Invoices",
         href: `/admin/${adminSlug}/finance-invoices`,

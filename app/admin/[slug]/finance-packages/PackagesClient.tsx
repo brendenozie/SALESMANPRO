@@ -62,7 +62,7 @@ export default function PackagesClient({ companyId }: PackagesClientProps) {
     setLoading(true);
     try {
       const res = await fetch(`${apiBaseUrl}/admin/packages?companyId=${companyId}`, {
-        headers: { Credentials: 'include' },
+        credentials: "include",
       });
       const resJson = await res.json();
       const pkgList = resJson?.data?.packages || resJson?.packages || [];
@@ -156,10 +156,8 @@ export default function PackagesClient({ companyId }: PackagesClientProps) {
           : `${apiBaseUrl}/admin/packages`,
         {
           method: isEditing ? 'PUT' : 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Credentials: 'include',
-          },
+          credentials: "include",
+        headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...packageData, companyId }),
         }
       );
@@ -181,7 +179,7 @@ export default function PackagesClient({ companyId }: PackagesClientProps) {
       try {
         const res = await fetch(`${apiBaseUrl}/admin/packages/${id}`, {
           method: 'DELETE',
-          headers: { Credentials: 'include' },
+          credentials: "include",
         });
         if (!res.ok) throw new Error('Failed to delete package');
         await fetchPackages();

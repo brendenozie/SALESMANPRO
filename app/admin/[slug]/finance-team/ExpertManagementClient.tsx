@@ -29,9 +29,7 @@ export default function ExpertManagementClient({ companyId }: ExpertManagementCl
       const res = await fetch(
         `${apiBaseUrl}/admin/experts?companyId=${companyId}`,
         {
-          headers: {
-            Credentials: "include",
-          },
+          credentials: "include",
         }
       );
       const dataRes = (await res.json()).data;
@@ -69,10 +67,8 @@ export default function ExpertManagementClient({ companyId }: ExpertManagementCl
           : `${apiBaseUrl}/admin/experts?companyId=${companyId}`,
         {
           method: isEditing ? "PUT" : "POST",
-          headers: { 
-            "Content-Type": "application/json", 
-            Credentials: "include" 
-          },
+          credentials: "include",
+        headers: { "Content-Type": "application/json" },
           body: JSON.stringify(expert),
         }
       );
@@ -94,7 +90,7 @@ export default function ExpertManagementClient({ companyId }: ExpertManagementCl
       try {
         const res = await fetch(`${apiBaseUrl}/admin/experts/${id}`, {
           method: "DELETE",
-          headers: { Credentials: "include" },
+          credentials: "include",
         });
         if (!res.ok) throw new Error("Failed to delete expert");
         await fetchExperts();

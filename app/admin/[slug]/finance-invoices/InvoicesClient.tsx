@@ -1,85 +1,85 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useEffect, useCallback } from "react";
 import {
   ClipboardDocumentListIcon,
   PlusCircleIcon,
-  ArrowDownTrayIcon,
   XMarkIcon,
   CheckCircleIcon,
   ExclamationCircleIcon,
   ClockIcon,
-  PencilIcon,
-  TrashIcon,
-  ArrowPathIcon,
-} from '@heroicons/react/24/solid';
+  BanknotesIcon,
+  PrinterIcon,
+} from "@heroicons/react/24/solid";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
-// --- Types ---
 interface Client {
   id: string;
   user: {
     name: string;
+    email?: string;
+    phone?: string;
   };
+}
+
+interface InvoiceItemInput {
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  taxRate: number;
+  discount: number;
 }
 
 interface Invoice {
   id: string;
-  clientId: string;
-  client: Client;
   invoiceNumber: string;
+  customerName: string;
+  customerEmail?: string | null;
+  subtotal: number;
+  taxAmount: number;
+  discountAmount: number;
   amount: number;
+  amountPaid: number;
+  amountDue: number;
+  currency: string;
   issueDate: string;
   dueDate: string;
-  status: 'PENDING' | 'PAID' | 'OVERDUE' | 'CANCELLED';
-  notes?: string;
-}
-
-interface FormState {
-  clientId: string;
-  invoiceNumber: string;
-  amount: string;
-  issueDate: string;
-  dueDate: string;
-  status: 'PENDING' | 'PAID' | 'OVERDUE' | 'CANCELLED';
-  notes: string;
+  status: string;
+  notes?: string | null;
+  items?: InvoiceItemInput[];
 }
 
 interface InvoicesClientProps {
   companyId: string;
 }
 
-// --- Status Badge ---
-const InvoiceStatusBadge = ({ status }: { status: Invoice['status'] }) => {
-  let colorClass = '';
+const InvoiceStatusBadge = ({ status }: { status: string }) => {
+  let colorClass = "bg-gray-600 text-gray-100";
   let Icon = ClockIcon;
 
   switch (status) {
-    case 'PAID':
-      colorClass = 'bg-green-600 text-green-100';
+    case "PAID":
+      colorClass = "bg-emerald-600 text-emerald-100";
       Icon = CheckCircleIcon;
       break;
-    case 'PENDING':
-      colorClass = 'bg-yellow-600 text-yellow-100';
+    case "PARTIALLY_PAID":
+      colorClass = "bg-blue-600 text-blue-100";
       Icon = ClockIcon;
       break;
-    case 'OVERDUE':
-      colorClass = 'bg-red-600 text-red-100';
-      Icon = ExclamationCircleIcon;
+    case "PENDING":
+      colorClass = "bg-amber-600 text-amber-100";
+      Icon = ClockIcon;
       break;
-    case 'CANCELLED':
-      colorClass = 'bg-gray-600 text-gray-100';
-      Icon = XMarkIcon;
+    case "OVERDUE":
+      colorClass = "bg-rose-600 text-rose-100";
+      Icon = ExclamationCircleIcon;
       break;
   }
 
   return (
-    <span
-      className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase ${colorClass}`}
-    >
-      <Icon className="h-4 w-4 mr-1" /> {status}
+    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase ${colorClass}`}>
+      <Icon className="h-3.5 w-3.5 mr-1" /> {status.replace("_", " ")}
     </span>
   );
 };
@@ -87,48 +87,62 @@ const InvoiceStatusBadge = ({ status }: { status: Invoice['status'] }) => {
 export default function InvoicesClient({ companyId }: InvoicesClientProps) {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
+  const [metrics, setMetrics] = useState({ totalBilled: 0, totalPaid: 0, totalDue: 0 });
   const [loading, setLoading] = useState(false);
-  const [showModal, setShowModal] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [currentInvoice, setCurrentInvoice] = useState<Invoice | null>(null);
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [search, setSearch] = useState("");
+  const [error, setError] = useState<string | null>(null);
 
-  const [formState, setFormState] = useState<FormState>({
-    clientId: '',
-    invoiceNumber: '',
-    amount: '',
-    issueDate: '',
-    dueDate: '',
-    status: 'PENDING',
-    notes: '',
-  });
+  // Create Invoice Modal
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [selectedClientId, setSelectedClientId] = useState("");
+  const [dueDate, setDueDate] = useState(
+    new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  );
+  const [notes, setNotes] = useState("");
+  const [items, setItems] = useState<InvoiceItemInput[]>([
+    { description: "Legal / Financial Advisory Services", quantity: 1, unitPrice: 0, taxRate: 16, discount: 0 },
+  ]);
 
-  // --- Fetch Invoices ---
+  // Record Payment Modal
+  const [paymentInvoice, setPaymentInvoice] = useState<Invoice | null>(null);
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("MPESA");
+  const [paymentRef, setPaymentRef] = useState("");
+
   const fetchInvoices = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/finance-invoices?companyId=${companyId}`, {
-        headers: { Credentials: 'include' },
+      const params = new URLSearchParams({ companyId });
+      if (statusFilter !== "All") params.append("status", statusFilter);
+      if (search.trim()) params.append("search", search.trim());
+
+      const res = await fetch(`${apiBaseUrl}/admin/invoices?${params.toString()}`, {
+        credentials: "include",
       });
-      const data = await res.json();
-      setInvoices(Array.isArray(data) ? data : data.data || []);
-    } catch (err) {
-      // console.error("Error fetching invoices:", err);
+      const json = await res.json();
+      if (json.success && json.data) {
+        setInvoices(json.data.invoices || []);
+        if (json.data.metrics) setMetrics(json.data.metrics);
+      } else {
+        setInvoices(Array.isArray(json.data) ? json.data : []);
+      }
+    } catch (err: any) {
+      setError(err?.message || "Failed to load invoices");
     } finally {
       setLoading(false);
     }
-  }, [companyId]);
+  }, [companyId, statusFilter, search]);
 
-  // --- Fetch Clients ---
   const fetchClients = useCallback(async () => {
     try {
       const res = await fetch(`${apiBaseUrl}/admin/finance-clients?companyId=${companyId}`, {
-        headers: { Credentials: 'include' },
+        credentials: "include",
       });
-      const data = await res.json();
-      setClients(data.data || []);
-    } catch (err) {
-      // console.error("Error fetching clients:", err);
-    }
+      const json = await res.json();
+      setClients(Array.isArray(json.data) ? json.data : []);
+    } catch {}
   }, [companyId]);
 
   useEffect(() => {
@@ -136,394 +150,410 @@ export default function InvoicesClient({ companyId }: InvoicesClientProps) {
     fetchClients();
   }, [fetchInvoices, fetchClients]);
 
-  // --- Modal Open/Close ---
-  const handleOpenModal = (invoice: Invoice | null = null) => {
-    if (invoice) {
-      setIsEditing(true);
-      setCurrentInvoice(invoice);
-      setFormState({
-        clientId: invoice.clientId,
-        invoiceNumber: invoice.invoiceNumber,
-        amount: invoice.amount.toString(),
-        issueDate: new Date(invoice.issueDate).toISOString().split('T')[0],
-        dueDate: new Date(invoice.dueDate).toISOString().split('T')[0],
-        status: invoice.status,
-        notes: invoice.notes || '',
-      });
-    } else {
-      setIsEditing(false);
-      setCurrentInvoice(null);
-      setFormState({
-        clientId: '',
-        invoiceNumber: '',
-        amount: '',
-        issueDate: '',
-        dueDate: '',
-        status: 'PENDING',
-        notes: '',
-      });
-    }
-    setShowModal(true);
-  };
-
-  // --- Form Handling ---
-  const handleFormChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
-  ) => {
-    const { name, value } = e.target;
-    setFormState((prev) => ({ ...prev, [name]: value }));
-  };
-
-  const handleFormSubmit = async (e: React.FormEvent) => {
+  const handleCreateInvoice = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
+    setError(null);
+    const chosenClient = clients.find((c) => c.id === selectedClientId);
 
-    try {
-      const res = await fetch(
-        isEditing
-          ? `${apiBaseUrl}/admin/finance-invoices/${currentInvoice?.id}`
-          : `${apiBaseUrl}/admin/finance-invoices`,
-        {
-          method: isEditing ? 'PUT' : 'POST',
-          headers: { 'Content-Type': 'application/json', Credentials: 'include' },
-          body: JSON.stringify({ ...formState, companyId }),
-        }
-      );
+    const res = await fetch(`${apiBaseUrl}/admin/invoices`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        companyId,
+        clientId: selectedClientId || undefined,
+        customerName: chosenClient?.user?.name || "Client",
+        customerEmail: chosenClient?.user?.email || undefined,
+        customerPhone: chosenClient?.user?.phone || undefined,
+        dueDate,
+        notes,
+        items: items.map((it) => ({
+          description: it.description,
+          quantity: Number(it.quantity),
+          unitPrice: Number(it.unitPrice),
+          taxRate: Number(it.taxRate),
+          discount: Number(it.discount),
+        })),
+      }),
+    });
 
-      if (!res.ok) throw new Error('Failed to save invoice');
-
-      await fetchInvoices();
-      setShowModal(false);
-    } catch (err) {
-      // console.error("Error saving invoice:", err);
-    } finally {
-      setLoading(false);
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json.message || "Failed to create invoice");
+      return;
     }
+
+    setShowCreateModal(false);
+    setSelectedClientId("");
+    setNotes("");
+    setItems([{ description: "Legal / Financial Advisory Services", quantity: 1, unitPrice: 0, taxRate: 16, discount: 0 }]);
+    fetchInvoices();
   };
 
-  // --- Delete Invoice ---
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to delete this invoice?')) return;
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paymentInvoice) return;
+    setError(null);
 
-    setLoading(true);
-    try {
-      const res = await fetch(`${apiBaseUrl}/admin/finance-invoices/${id}`, {
-        method: 'DELETE',
-        headers: { Credentials: 'include' },
-      });
-      if (!res.ok) throw new Error('Failed to delete invoice');
-      await fetchInvoices();
-    } catch (err) {
-      // console.error("Error deleting invoice:", err);
-    } finally {
-      setLoading(false);
+    const res = await fetch(`${apiBaseUrl}/admin/invoices/${paymentInvoice.id}`, {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "RECORD_PAYMENT",
+        amountPaid: parseFloat(paymentAmount),
+        paymentMethod,
+        transactionId: paymentRef || undefined,
+      }),
+    });
+
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json.message || "Failed to record payment");
+      return;
     }
+
+    setPaymentInvoice(null);
+    setPaymentAmount("");
+    setPaymentRef("");
+    fetchInvoices();
   };
 
-  // --- Download Invoice ---
-  const handleDownload = (id: string) => {
-    window.open(`${apiBaseUrl}/admin/finance-invoices/download/${id}`, '_blank');
-  };
+  const draftTotal = items.reduce((sum, it) => {
+    const base = Number(it.quantity || 0) * Number(it.unitPrice || 0);
+    const afterDiscount = Math.max(0, base - Number(it.discount || 0));
+    const tax = afterDiscount * (Number(it.taxRate || 0) / 100);
+    return sum + afterDiscount + tax;
+  }, 0);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-      className="p-6 md:p-10 bg-gray-900 min-h-screen text-gray-100 font-sans"
-    >
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8">
-        <div>
-          <h1 className="text-3xl md:text-4xl font-extrabold text-blue-400 mb-2">Invoices</h1>
-          <p className="text-gray-400">Manage all client invoices and financial records.</p>
+    <div className="min-h-screen bg-gray-900 text-white p-6 md:p-10">
+      <div className="max-w-screen-xl mx-auto space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-extrabold flex items-center gap-3">
+              <ClipboardDocumentListIcon className="w-8 h-8 text-amber-400" />
+              Billing &amp; Invoices
+            </h1>
+            <p className="text-gray-400 text-sm mt-1">
+              Itemized invoicing, tax calculations, partial payments, and collections tracking.
+            </p>
+          </div>
+          <button
+            onClick={() => setShowCreateModal(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-gray-900 font-bold text-sm"
+          >
+            <PlusCircleIcon className="w-5 h-5" />
+            Create Itemized Invoice
+          </button>
         </div>
-        <button
-          onClick={() => handleOpenModal()}
-          className="mt-4 md:mt-0 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 px-6 rounded-full transition-all duration-300 transform hover:scale-105 flex items-center shadow-lg"
-        >
-          <PlusCircleIcon className="h-5 w-5 mr-2" /> Create New Invoice
-        </button>
+
+        {/* Summary Metrics */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-gray-800 p-5 rounded-2xl border border-gray-700">
+            <div className="text-xs text-gray-400 uppercase">Total Billed</div>
+            <div className="text-2xl font-extrabold mt-1">{metrics.totalBilled.toLocaleString()}</div>
+          </div>
+          <div className="bg-gray-800 p-5 rounded-2xl border border-gray-700">
+            <div className="text-xs text-gray-400 uppercase">Total Collected</div>
+            <div className="text-2xl font-extrabold text-emerald-400 mt-1">{metrics.totalPaid.toLocaleString()}</div>
+          </div>
+          <div className="bg-gray-800 p-5 rounded-2xl border border-gray-700">
+            <div className="text-xs text-gray-400 uppercase">Outstanding Receivables</div>
+            <div className="text-2xl font-extrabold text-amber-400 mt-1">{metrics.totalDue.toLocaleString()}</div>
+          </div>
+        </div>
+
+        {error && (
+          <div className="p-3 rounded-xl bg-rose-900/40 border border-rose-500/40 text-rose-200 text-sm">
+            {error}
+          </div>
+        )}
+
+        {/* Filters */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex gap-2 flex-wrap">
+            {["All", "PENDING", "PARTIALLY_PAID", "PAID", "OVERDUE"].map((st) => (
+              <button
+                key={st}
+                onClick={() => setStatusFilter(st)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold ${
+                  statusFilter === st ? "bg-amber-500 text-gray-900" : "bg-gray-800 text-gray-400 hover:text-white"
+                }`}
+              >
+                {st.replace("_", " ")}
+              </button>
+            ))}
+          </div>
+          <input
+            placeholder="Search invoice # or client..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="px-3 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm w-64"
+          />
+        </div>
+
+        {/* Table */}
+        <div className="bg-gray-800 rounded-2xl border border-gray-700 overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-gray-700 text-gray-400 text-xs uppercase">
+                <th className="p-4 text-left">Invoice #</th>
+                <th className="p-4 text-left">Client</th>
+                <th className="p-4 text-right">Total</th>
+                <th className="p-4 text-right">Paid / Due</th>
+                <th className="p-4 text-left">Due Date</th>
+                <th className="p-4 text-left">Status</th>
+                <th className="p-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-gray-400">Loading invoices...</td>
+                </tr>
+              ) : invoices.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="p-8 text-center text-gray-400">No invoices found.</td>
+                </tr>
+              ) : (
+                invoices.map((inv) => (
+                  <tr key={inv.id} className="border-b border-gray-700/60 hover:bg-gray-700/30">
+                    <td className="p-4 font-mono font-bold text-amber-300">{inv.invoiceNumber}</td>
+                    <td className="p-4">
+                      <div className="font-semibold">{inv.customerName}</div>
+                      {inv.customerEmail && <div className="text-xs text-gray-400">{inv.customerEmail}</div>}
+                    </td>
+                    <td className="p-4 text-right font-mono">
+                      {inv.currency} {Number(inv.amount || 0).toLocaleString()}
+                    </td>
+                    <td className="p-4 text-right font-mono text-xs">
+                      <div className="text-emerald-400">Paid: {Number(inv.amountPaid || 0).toLocaleString()}</div>
+                      <div className="text-amber-300">Due: {Number(inv.amountDue || 0).toLocaleString()}</div>
+                    </td>
+                    <td className="p-4 text-xs text-gray-300">
+                      {new Date(inv.dueDate).toLocaleDateString()}
+                    </td>
+                    <td className="p-4">
+                      <InvoiceStatusBadge status={inv.status} />
+                    </td>
+                    <td className="p-4 text-right space-x-2">
+                      {inv.status !== "PAID" && (
+                        <button
+                          onClick={() => {
+                            setPaymentInvoice(inv);
+                            setPaymentAmount(String(inv.amountDue || inv.amount));
+                          }}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold"
+                        >
+                          <BanknotesIcon className="w-4 h-4" /> Record Payment
+                        </button>
+                      )}
+                      <button
+                        onClick={() => window.print()}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-700 hover:bg-gray-600 text-xs"
+                        title="Print / Save PDF"
+                      >
+                        <PrinterIcon className="w-4 h-4" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {loading && invoices.length === 0 ? (
-        <div className="flex items-center justify-center p-10 text-gray-400">
-          <ArrowPathIcon className="h-8 w-8 animate-spin mr-3" />
-          Loading invoices...
-        </div>
-      ) : (
-        <div className="bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-700">
-          {/* Table View for larger screens */}
-          <div className="hidden md:block">
-            <table className="min-w-full divide-y divide-gray-700">
-              <thead className="bg-gray-700">
-                <tr>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Invoice ID</th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Client</th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Amount</th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Status</th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Issue Date</th>
-                  <th scope="col" className="px-6 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Due Date</th>
-                  <th scope="col" className="px-6 py-4 text-right text-xs font-semibold text-gray-400 uppercase tracking-wider">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-700">
-                <AnimatePresence>
-                  {invoices.length > 0 &&
-                    invoices.map((invoice) => (
-                      <motion.tr
-                        key={invoice.id}
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        exit={{ opacity: 0, x: 20 }}
-                        transition={{ duration: 0.3 }}
-                        className="hover:bg-gray-700/50 transition-colors"
-                      >
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-white">{invoice.invoiceNumber}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{invoice.client?.user?.name || 'N/A'}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">${invoice.amount.toFixed(2)}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm">
-                          <InvoiceStatusBadge status={invoice.status} />
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{new Date(invoice.issueDate).toLocaleDateString()}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-300">{new Date(invoice.dueDate).toLocaleDateString()}</td>
-                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                          <div className="flex justify-end space-x-3">
-                            <motion.button
-                              onClick={() => handleOpenModal(invoice)}
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.95 }}
-                              className="text-blue-400 hover:text-blue-300 transition-colors"
-                            >
-                              <PencilIcon className="h-5 w-5" />
-                            </motion.button>
-                            <motion.button
-                              onClick={() => handleDownload(invoice.id)}
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.95 }}
-                              className="text-green-400 hover:text-green-300 transition-colors"
-                            >
-                              <ArrowDownTrayIcon className="h-5 w-5" />
-                            </motion.button>
-                            <motion.button
-                              onClick={() => handleDelete(invoice.id)}
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.95 }}
-                              className="text-red-400 hover:text-red-300 transition-colors"
-                            >
-                              <TrashIcon className="h-5 w-5" />
-                            </motion.button>
-                          </div>
-                        </td>
-                      </motion.tr>
-                    ))}
-                </AnimatePresence>
-              </tbody>
-            </table>
-          </div>
+      {/* Create Invoice Modal */}
+      {showCreateModal && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleCreateInvoice}
+            className="bg-gray-800 border border-gray-700 rounded-2xl max-w-2xl w-full p-6 space-y-4"
+          >
+            <div className="flex justify-between items-center">
+              <h2 className="text-xl font-bold">Create Itemized Invoice</h2>
+              <button type="button" onClick={() => setShowCreateModal(false)}>
+                <XMarkIcon className="w-6 h-6 text-gray-400" />
+              </button>
+            </div>
 
-          {/* Card View for mobile screens */}
-          <div className="md:hidden p-4 space-y-4">
-            <AnimatePresence>
-              {invoices.length > 0 &&
-                invoices.map((invoice) => (
-                  <motion.div
-                    key={invoice.id}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    exit={{ opacity: 0, x: 20 }}
-                    transition={{ duration: 0.3 }}
-                    className="bg-gray-700 rounded-lg p-4 shadow-md space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center">
-                        <h4 className="text-lg font-bold text-white truncate">{invoice.invoiceNumber}</h4>
-                      </div>
-                      <InvoiceStatusBadge status={invoice.status} />
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-sm text-gray-300">
-                      <div className="flex items-center">
-                        <ClockIcon className="h-4 w-4 mr-2" />
-                        <span>Due: {new Date(invoice.dueDate).toLocaleDateString()}</span>
-                      </div>
-                      <div className="flex items-center">
-                        <ClipboardDocumentListIcon className="h-4 w-4 mr-2" />
-                        <span>Client: {invoice.client?.user?.name || 'N/A'}</span>
-                      </div>
-                      <div className="flex items-center col-span-2">
-                        <div className="text-xl font-bold text-green-400">{`$${invoice.amount.toFixed(2)}`}</div>
-                      </div>
-                    </div>
-                    <div className="flex justify-end space-x-3 pt-2">
-                      <motion.button
-                        onClick={() => handleOpenModal(invoice)}
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.95 }}
-                        className="p-2 rounded-full bg-gray-600 text-blue-400 hover:text-blue-300 transition-colors"
-                      >
-                        <PencilIcon className="h-5 w-5" />
-                      </motion.button>
-                      <motion.button
-                        onClick={() => handleDownload(invoice.id)}
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.95 }}
-                        className="p-2 rounded-full bg-gray-600 text-green-400 hover:text-green-300 transition-colors"
-                      >
-                        <ArrowDownTrayIcon className="h-5 w-5" />
-                      </motion.button>
-                      <motion.button
-                        onClick={() => handleDelete(invoice.id)}
-                        whileHover={{ scale: 1.1 }}
-                        whileTap={{ scale: 0.95 }}
-                        className="p-2 rounded-full bg-gray-600 text-red-400 hover:text-red-300 transition-colors"
-                      >
-                        <TrashIcon className="h-5 w-5" />
-                      </motion.button>
-                    </div>
-                  </motion.div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <select
+                value={selectedClientId}
+                onChange={(e) => setSelectedClientId(e.target.value)}
+                required
+                className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+              >
+                <option value="">Select Client...</option>
+                {clients.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.user?.name || "Client"}
+                  </option>
                 ))}
-            </AnimatePresence>
-          </div>
+              </select>
+              <input
+                type="date"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+                required
+                className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs font-bold uppercase text-gray-400">Line Items</div>
+              {items.map((it, idx) => (
+                <div key={idx} className="grid grid-cols-1 md:grid-cols-5 gap-2">
+                  <input
+                    placeholder="Description"
+                    required
+                    value={it.description}
+                    onChange={(e) => {
+                      const next = [...items];
+                      next[idx].description = e.target.value;
+                      setItems(next);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs md:col-span-2"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="Qty"
+                    value={it.quantity}
+                    onChange={(e) => {
+                      const next = [...items];
+                      next[idx].quantity = Number(e.target.value);
+                      setItems(next);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs"
+                  />
+                  <input
+                    type="number"
+                    step="0.01"
+                    placeholder="Unit Price"
+                    value={it.unitPrice}
+                    onChange={(e) => {
+                      const next = [...items];
+                      next[idx].unitPrice = Number(e.target.value);
+                      setItems(next);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs"
+                  />
+                  <input
+                    type="number"
+                    step="0.1"
+                    placeholder="Tax %"
+                    value={it.taxRate}
+                    onChange={(e) => {
+                      const next = [...items];
+                      next[idx].taxRate = Number(e.target.value);
+                      setItems(next);
+                    }}
+                    className="px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-xs"
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                onClick={() =>
+                  setItems([...items, { description: "", quantity: 1, unitPrice: 0, taxRate: 16, discount: 0 }])
+                }
+                className="text-xs text-amber-400 font-semibold"
+              >
+                + Add Line Item
+              </button>
+            </div>
+
+            <textarea
+              placeholder="Notes / Payment terms..."
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+            />
+
+            <div className="flex justify-between items-center pt-2 border-t border-gray-700">
+              <div className="text-sm font-bold">
+                Estimated Total: <span className="text-amber-400 font-mono">{draftTotal.toLocaleString()}</span>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowCreateModal(false)}
+                  className="px-4 py-2 rounded-xl bg-gray-700 text-sm"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-amber-500 text-gray-900 font-bold text-sm"
+                >
+                  Issue Invoice
+                </button>
+              </div>
+            </div>
+          </form>
         </div>
       )}
 
-      {/* Modal for Creating/Editing an Invoice */}
-      <AnimatePresence>
-        {showModal && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50"
+      {/* Record Payment Modal */}
+      {paymentInvoice && (
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleRecordPayment}
+            className="bg-gray-800 border border-gray-700 rounded-2xl max-w-md w-full p-6 space-y-4"
           >
-            <motion.div
-              initial={{ scale: 0.9, y: 20 }}
-              animate={{ scale: 1, y: 0 }}
-              exit={{ scale: 0.9, y: 20 }}
-              className="bg-gray-800 rounded-2xl shadow-xl p-8 max-w-lg w-full text-gray-100 border border-gray-700"
+            <div className="flex justify-between items-center">
+              <h2 className="text-lg font-bold">Record Payment ({paymentInvoice.invoiceNumber})</h2>
+              <button type="button" onClick={() => setPaymentInvoice(null)}>
+                <XMarkIcon className="w-6 h-6 text-gray-400" />
+              </button>
+            </div>
+            <input
+              type="number"
+              step="0.01"
+              required
+              placeholder="Amount Paid"
+              value={paymentAmount}
+              onChange={(e) => setPaymentAmount(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+            />
+            <select
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
             >
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold text-blue-400">{isEditing ? 'Edit Invoice' : 'Create New Invoice'}</h2>
-                <button onClick={() => setShowModal(false)} className="p-1 rounded-full hover:bg-gray-700">
-                  <XMarkIcon className="h-6 w-6 text-gray-400 hover:text-white" />
-                </button>
-              </div>
-              <form onSubmit={handleFormSubmit} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div>
-                    <label htmlFor="clientId" className="block text-sm font-medium text-gray-400">Client</label>
-                    <select
-                      id="clientId"
-                      name="clientId"
-                      value={formState.clientId}
-                      onChange={handleFormChange}
-                      required
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
-                    >
-                      <option value="">Select a client...</option>
-                      {clients.length > 0 &&
-                        clients.map((client) => (
-                          <option key={client.id} value={client.id}>
-                            {client.user.name}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="invoiceNumber" className="block text-sm font-medium text-gray-400">Invoice Number</label>
-                    <input
-                      type="text"
-                      id="invoiceNumber"
-                      name="invoiceNumber"
-                      value={formState.invoiceNumber}
-                      onChange={handleFormChange}
-                      required
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="amount" className="block text-sm font-medium text-gray-400">Amount ($)</label>
-                    <input
-                      type="number"
-                      id="amount"
-                      name="amount"
-                      value={formState.amount}
-                      onChange={handleFormChange}
-                      required
-                      step="0.01"
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="status" className="block text-sm font-medium text-gray-400">Status</label>
-                    <select
-                      id="status"
-                      name="status"
-                      value={formState.status}
-                      onChange={handleFormChange}
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
-                    >
-                      <option value="PENDING">Pending</option>
-                      <option value="PAID">Paid</option>
-                      <option value="OVERDUE">Overdue</option>
-                      <option value="CANCELLED">Cancelled</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="issueDate" className="block text-sm font-medium text-gray-400">Issue Date</label>
-                    <input
-                      type="date"
-                      id="issueDate"
-                      name="issueDate"
-                      value={formState.issueDate}
-                      onChange={handleFormChange}
-                      required
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="dueDate" className="block text-sm font-medium text-gray-400">Due Date</label>
-                    <input
-                      type="date"
-                      id="dueDate"
-                      name="dueDate"
-                      value={formState.dueDate}
-                      onChange={handleFormChange}
-                      required
-                      className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label htmlFor="notes" className="block text-sm font-medium text-gray-400">Notes (Optional)</label>
-                  <textarea
-                    id="notes"
-                    name="notes"
-                    rows={3}
-                    value={formState.notes}
-                    onChange={handleFormChange}
-                    className="mt-1 block w-full rounded-md bg-gray-700 border-gray-600 text-white shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm p-2.5"
-                  ></textarea>
-                </div>
-                <div className="flex justify-end space-x-3 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => setShowModal(false)}
-                    className="px-4 py-2 text-sm font-medium rounded-md text-gray-300 hover:bg-gray-700 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="px-4 py-2 text-sm font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700 transition-colors"
-                  >
-                    {isEditing ? 'Save Changes' : 'Create Invoice'}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </motion.div>
+              <option value="MPESA">M-Pesa</option>
+              <option value="BANK">Bank Transfer</option>
+              <option value="CASH">Cash</option>
+              <option value="CARD">Card</option>
+            </select>
+            <input
+              placeholder="Transaction Reference (optional)"
+              value={paymentRef}
+              onChange={(e) => setPaymentRef(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl bg-gray-900 border border-gray-700 text-sm"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPaymentInvoice(null)}
+                className="px-4 py-2 rounded-xl bg-gray-700 text-sm"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-sm font-bold"
+              >
+                Confirm Payment
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
   );
 }
