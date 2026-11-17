@@ -14,10 +14,22 @@ async function createHandler(request: NextRequest, context: { params: any }) {
   const proto = rawProto || (host.includes("localhost") || host.includes("127.0.0.1") ? "http" : "https");
   const cookieHeader = headerList.get("cookie") || "";
 
-  // Dynamically set NEXTAUTH_URL so OAuth providers receive the exact matching redirect_uri for the active tenant host
-  if (host) {
-    process.env.NEXTAUTH_URL = `${proto}://${host}`;
+  // Do NOT mutate global process.env.NEXTAUTH_URL per request (concurrency race condition across tenant hosts).
+  // Instead, ensure x-forwarded-host / x-forwarded-proto are preserved on the request for NextAuth v4.
+  const reqHeaders = new Headers(request.headers);
+  if (host && !reqHeaders.get("x-forwarded-host")) {
+    reqHeaders.set("x-forwarded-host", rawHost);
   }
+  if (!reqHeaders.get("x-forwarded-proto")) {
+    reqHeaders.set("x-forwarded-proto", proto);
+  }
+  const scopedRequest = new Request(request.url, {
+    method: request.method,
+    headers: reqHeaders,
+    body: request.method !== "GET" && request.method !== "HEAD" ? request.body : undefined,
+    // @ts-ignore - duplex required in Node fetch/Request when forwarding a stream body
+    duplex: request.method !== "GET" && request.method !== "HEAD" ? "half" : undefined,
+  });
 
   const options = authOptions({
     host,
@@ -31,7 +43,7 @@ async function createHandler(request: NextRequest, context: { params: any }) {
   const handler = NextAuth(options as any);
 
   // 2. Pass context as the second argument
-  return handler(request, context);
+  return handler(scopedRequest as any, context);
 }
 
 // 3. Receive the context parameter from Next.js in the GET and POST handlers

@@ -234,9 +234,47 @@ export function withApiHandler(
         const queryCompanyId =
           url.searchParams.get("companyId") ||
           request.headers.get("x-company-id");
+
+        let bodyCompanyId: string | undefined;
+        const contentType = request.headers.get("content-type") || "";
+        if (
+          (request.method === "POST" ||
+            request.method === "PUT" ||
+            request.method === "PATCH" ||
+            request.method === "DELETE") &&
+          contentType.includes("application/json")
+        ) {
+          try {
+            const clonedBody = await request.clone().json();
+            const rawBodyCompany =
+              clonedBody?.companyId ?? clonedBody?.storeId;
+            if (typeof rawBodyCompany === "string" && rawBodyCompany.trim()) {
+              bodyCompanyId = rawBodyCompany.trim();
+            }
+          } catch {
+            // Invalid JSON will be handled by downstream route handler
+          }
+        }
+
+        if (queryCompanyId && bodyCompanyId && queryCompanyId.trim() !== bodyCompanyId) {
+          return sendResponse(
+            formatResponse(
+              false,
+              null,
+              "Forbidden: Conflicting tenant companyId between query and request body",
+              403,
+              undefined,
+              requestId,
+            ),
+            Date.now() - startTime,
+            requestId,
+          );
+        }
+
+        const requestedCompanyId = queryCompanyId?.trim() || bodyCompanyId;
         const tenantResolution = await resolveAuthorizedCompany(
           context.user,
-          queryCompanyId,
+          requestedCompanyId,
         );
 
         if (!tenantResolution.authorized) {

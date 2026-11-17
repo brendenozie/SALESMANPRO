@@ -15,8 +15,16 @@ export async function POST(req: Request) {
     const clientSecret = process.env.PAYPAL_SECRET || process.env.PAYPAL_CLIENT_SECRET;
     const webhookId = process.env.PAYPAL_WEBHOOK_ID;
 
+    if (!clientId || !clientSecret || !webhookId) {
+      console.error("[PAYPAL_WEBHOOK_CONFIG_ERROR] PayPal webhook credentials missing");
+      return NextResponse.json(
+        { ok: false, error: "PayPal webhook verification unavailable" },
+        { status: 500 },
+      );
+    }
+
     // Verify PayPal signature via PayPal verification API
-    if (clientId && clientSecret && webhookId) {
+    {
       const authHeader = `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`;
       const baseUrl =
         process.env.PAYPAL_USE_SANDBOX === "true"
@@ -40,6 +48,7 @@ export async function POST(req: Request) {
             webhook_id: webhookId,
             webhook_event: body,
           }),
+          signal: AbortSignal.timeout(10_000),
         },
       );
 

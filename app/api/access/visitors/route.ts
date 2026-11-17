@@ -5,14 +5,43 @@ import {
   verifyDynamicQrToken,
 } from "@/lib/access/credentialService";
 import prisma from "@/server/db/prismadb";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = await req.json();
-    const { action } = body;
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!rateLimit(`access_visitors:${ip}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+      return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
+    }
 
-    // Action 1: Verify an ephemeral dynamic QR token presented at gate
+    const body = await req.json().catch(() => null);
+    if (!body) {
+      return NextResponse.json({ success: false, error: "Invalid JSON payload" }, { status: 400 });
+    }
+
+    const { action } = body;
+    const deviceKey = req.headers.get("x-device-key")?.trim();
+
+    // Action 1: Verify an ephemeral dynamic QR token presented at gate (authorized device or authenticated staff)
     if (action === "VERIFY_TOKEN") {
+      let authorized = false;
+      if (deviceKey) {
+        const device = await prisma.accessDevice.findFirst({
+          where: { deviceKeyHash: deviceKey },
+          select: { id: true },
+        });
+        authorized = Boolean(device);
+      }
+      if (!authorized) {
+        const auth = await verifyAuth(req);
+        authorized = Boolean(auth.success && auth.user);
+      }
+      if (!authorized) {
+        return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+      }
+
       const { token } = body;
       if (!token) {
         return NextResponse.json(
@@ -28,9 +57,18 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    // All other actions require authenticated user session
+    const auth = await verifyAuth(req);
+    if (!auth.success || !auth.user) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+
     // Action 2: Generate current 60s dynamic QR token for an active pass
     if (action === "GET_DYNAMIC_TOKEN") {
       const { passId } = body;
+      if (!passId || !isValidObjectId(String(passId))) {
+        return NextResponse.json({ success: false, error: "Valid passId is required" }, { status: 400 });
+      }
       const pass = await prisma.visitorPass.findUnique({
         where: { id: passId },
       });
@@ -40,6 +78,10 @@ export async function POST(req: NextRequest) {
           { status: 404 },
         );
       }
+      const tenantCheck = await resolveAuthorizedCompany(auth.user, pass.companyId);
+      if (!tenantCheck.authorized) {
+        return NextResponse.json({ success: false, error: tenantCheck.error || "Forbidden" }, { status: tenantCheck.status });
+      }
       const token = generateDynamicQrToken(pass);
       return NextResponse.json({
         success: true,
@@ -47,7 +89,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Action 3: Issue a new visitor preauthorization pass
+    // Action 3: Issue a new visitor preauthorization pass (tenant-isolated)
     const {
       companyId,
       hostSubjectId,
@@ -61,7 +103,15 @@ export async function POST(req: NextRequest) {
       maxUses,
     } = body;
 
-    if (!companyId || !hostSubjectId || !visitorName || !visitorPhone || !validTo) {
+    const tenantCheck = await resolveAuthorizedCompany(auth.user, companyId);
+    if (!tenantCheck.authorized || !tenantCheck.companyId) {
+      return NextResponse.json(
+        { success: false, error: tenantCheck.error || "Forbidden" },
+        { status: tenantCheck.status },
+      );
+    }
+
+    if (!hostSubjectId || !visitorName || !visitorPhone || !validTo) {
       return NextResponse.json(
         { success: false, error: "Missing required fields for visitor pass" },
         { status: 400 },
@@ -69,7 +119,7 @@ export async function POST(req: NextRequest) {
     }
 
     const pass = await issueVisitorPass({
-      companyId,
+      companyId: tenantCheck.companyId,
       hostSubjectId,
       visitorName,
       visitorPhone,
@@ -83,19 +133,21 @@ export async function POST(req: NextRequest) {
 
     const initialToken = generateDynamicQrToken(pass);
 
-    return NextResponse.json({
-      success: true,
-      data: {
-        pass,
-        dynamicQrToken: initialToken,
+    return NextResponse.json(
+      {
+        success: true,
+        data: {
+          pass,
+          dynamicQrToken: initialToken,
+        },
       },
-    });
+      { status: 201 },
+    );
   } catch (err: any) {
     console.error("[VisitorsApi POST] Error:", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to process visitor request" },
+      { success: false, error: "Failed to process visitor request" },
       { status: 500 },
     );
   }
 }
-

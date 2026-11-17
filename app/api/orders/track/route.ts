@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveOrderTracking } from "@/lib/tracking/orderTrackingService";
+import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 
 function withCors(data: any, status = 200) {
   return NextResponse.json(data, {
@@ -19,6 +20,16 @@ export async function OPTIONS() {
 
 export async function GET(req: NextRequest) {
   try {
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const allowed = await rateLimitAsync(
+      `orders_track:${ip}`,
+      TIER_LIMITS.search.limit,
+      TIER_LIMITS.search.windowMs,
+    );
+    if (!allowed) {
+      return withCors({ success: false, error: "Too many tracking requests. Please try again shortly." }, 429);
+    }
+
     const { searchParams } = new URL(req.url);
     const query =
       searchParams.get("query") ||

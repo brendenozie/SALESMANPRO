@@ -87,6 +87,77 @@ export default async function middleware(
   }
 
   if (pathname.startsWith("/api/")) {
+    const isAdminApi = pathname.startsWith("/api/admin/") || pathname === "/api/admin";
+    const isSuperAdminApi = pathname.startsWith("/api/super-admin/") || pathname === "/api/super-admin";
+
+    if ((isAdminApi || isSuperAdminApi) && request.method !== "OPTIONS") {
+      const isPublicAdminForm =
+        (pathname === "/api/admin/contact" && request.method === "POST") ||
+        (pathname === "/api/admin/inquiries" && request.method === "POST") ||
+        (pathname === "/api/admin/offers" && request.method === "POST") ||
+        (pathname === "/api/admin/showings" && request.method === "POST") ||
+        (pathname === "/api/admin/plan" && request.method === "GET") ||
+        (pathname === "/api/admin/activities" && request.method === "GET") ||
+        (pathname === "/api/admin/activity-types" && request.method === "GET") ||
+        (pathname === "/api/admin/activity-attempts" && request.method === "POST") ||
+        pathname.startsWith("/api/admin/db/backup");
+
+      if (!isPublicAdminForm) {
+        const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET;
+        if (secret) {
+          let apiToken = await getToken({
+            req: request,
+            secret,
+            cookieName: tokenCookieName(),
+          });
+          if (!apiToken) {
+            apiToken = await getToken({ req: request, secret });
+          }
+
+          if (!apiToken) {
+            return NextResponse.json(
+              { success: false, error: "Unauthorized: Valid session required" },
+              { status: 401, headers: { "x-request-id": requestId } },
+            );
+          }
+
+          if (apiToken.isActive === false) {
+            return NextResponse.json(
+              { success: false, error: "Forbidden: Account is inactive" },
+              { status: 403, headers: { "x-request-id": requestId } },
+            );
+          }
+
+          if (
+            isSuperAdminApi &&
+            apiToken.role !== "SUPER_ADMIN" &&
+            apiToken.role !== "GHUBA_ADMIN"
+          ) {
+            return NextResponse.json(
+              { success: false, error: "Forbidden: Super Admin access required" },
+              { status: 403, headers: { "x-request-id": requestId } },
+            );
+          }
+
+          if (
+            isAdminApi &&
+            !canAccessDashboard({
+              role: apiToken.role as string,
+              companyId: apiToken.companyId as string | undefined,
+              emailVerified: apiToken.emailVerified as boolean | null,
+              isActive: apiToken.isActive as boolean | null,
+              hasTenantAccess: apiToken.hasTenantAccess as boolean | undefined,
+            })
+          ) {
+            return NextResponse.json(
+              { success: false, error: "Forbidden: Insufficient permissions" },
+              { status: 403, headers: { "x-request-id": requestId } },
+            );
+          }
+        }
+      }
+    }
+
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set("x-requested-host", host);
     requestHeaders.set("x-forwarded-proto", proto);

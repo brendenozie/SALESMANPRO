@@ -1,12 +1,15 @@
 // app/api/payments/[gateway]/test/route.ts
 import { NextResponse } from "next/server";
 import { getCompanyPaymentConfig } from "@/lib/paymentsv2/index";
-import { getCompanyPaymentConfig as _noop } from "@/lib/paymentsv2/index"; // keep import lint happy
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function POST(req: Request, { params }: { params: { gateway: string } }) {
-  const { gateway } = params;
-  const body = await req.json().catch(() => ({}));
-  const companyId = body.companyId;
+export const POST = withApiHandler(
+  async (req: Request, context) => {
+    const { gateway } = context.params || {};
+    const companyId = context.companyId;
+    if (!companyId) {
+      return NextResponse.json({ success: false, response: "Authorized companyId required" }, { status: 400 });
+    }
 
   try {
     const cfg = await getCompanyPaymentConfig(companyId);
@@ -79,6 +82,6 @@ export async function POST(req: Request, { params }: { params: { gateway: string
 
     return NextResponse.json({ label: gateway, success: false, response: "Unknown gateway" }, { status: 404 });
   } catch (err: any) {
-    return NextResponse.json({ label: gateway, success: false, response: err?.message ?? String(err) }, { status: 500 });
+    return NextResponse.json({ label: gateway, success: false, response: "Gateway test failed" }, { status: 500 });
   }
-}
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true });

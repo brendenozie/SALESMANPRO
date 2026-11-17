@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { sendWhatsApp } from "@/lib/whatsapp";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 // POST /api/pos/receipt/whatsapp
-export async function POST(req: NextRequest) {
-  try {
+export const POST = withApiHandler(
+  async (req: NextRequest) => {
+    try {
     const body = await req.json();
     const { phone, receiptType = "SALE_RECEIPT", storeName = "SalesMan Pro", data } = body;
 
@@ -78,6 +80,7 @@ export async function POST(req: NextRequest) {
       preview: message,
     });
   } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    console.error("[POS_WHATSAPP_RECEIPT_ERROR]", e);
+    return NextResponse.json({ error: "Failed to send WhatsApp receipt" }, { status: 500 });
   }
-}
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true });

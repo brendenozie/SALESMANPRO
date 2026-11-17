@@ -44,12 +44,10 @@ if (!(Issuer as any)._isCached) {
   (Issuer as any)._isCached = true;
 }
 
+import { getAuthSecret } from "@/lib/auth/secret";
+
 function getSharedSecret(): string {
-  return (
-    process.env.NEXTAUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    "default-salesmanpro-auth-secret-32-chars-min"
-  );
+  return getAuthSecret();
 }
 
 function createResilientPrismaAdapter(p: typeof prisma) {

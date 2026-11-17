@@ -1,5 +1,6 @@
 import { getToken } from "next-auth/jwt";
 import { NextRequest } from "next/server";
+import { getAuthSecret } from "@/lib/auth/secret";
 
 // This interface now reflects the shape of the token
 // as defined in your auth.ts jwt callback.
@@ -31,10 +32,7 @@ export interface AuthResult {
  */
 export async function verifyAuth(request: Request | NextRequest): Promise<AuthResult> {
   try {
-    const secret =
-      process.env.NEXTAUTH_SECRET ||
-      process.env.AUTH_SECRET ||
-      "default-salesmanpro-auth-secret-32-chars-min";
+    const secret = getAuthSecret();
 
     // Primary attempt: try with standard environment-based cookie name
     let token = await getToken({ 

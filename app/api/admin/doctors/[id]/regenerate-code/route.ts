@@ -46,13 +46,11 @@ async function regenerateLoginCode(
     include: { User: true, StaffProfile: true },
   });
 
-  if (updatedDoctor.StaffProfile && Array.isArray(updatedDoctor.StaffProfile)) {
-    for (const staff of updatedDoctor.StaffProfile) {
-      await prisma.staffProfile.update({
-        where: { id: staff.id },
-        data: { loginCode },
-      });
-    }
+  if (updatedDoctor.StaffProfile && Array.isArray(updatedDoctor.StaffProfile) && updatedDoctor.StaffProfile.length > 0) {
+    await prisma.staffProfile.updateMany({
+      where: { id: { in: updatedDoctor.StaffProfile.map((staff) => staff.id) } },
+      data: { loginCode },
+    });
   }
 
   try {

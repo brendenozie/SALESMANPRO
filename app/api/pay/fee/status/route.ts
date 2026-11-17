@@ -1,11 +1,22 @@
 import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const allowed = await rateLimitAsync(
+      `fee_status:${ip}`,
+      TIER_LIMITS.standard.limit,
+      TIER_LIMITS.standard.windowMs,
+    );
+    if (!allowed) {
+      return formatResponse(false, null, "Too many status requests. Please try again shortly.", 429);
+    }
+
     const { searchParams } = new URL(request.url);
     const code = searchParams.get("code");
     const checkoutRequestId = searchParams.get("checkoutRequestId");

@@ -133,13 +133,11 @@ async function updateDoctor(
       },
     });
 
-    if (doctor.StaffProfile && Array.isArray(doctor.StaffProfile)) {
-      for (const staff of doctor.StaffProfile) {
-        await prisma.staffProfile.update({
-          where: { id: staff.id },
-          data: { jobTitle, department, employmentStatus },
-        });
-      }
+    if (doctor.StaffProfile && Array.isArray(doctor.StaffProfile) && doctor.StaffProfile.length > 0) {
+      await prisma.staffProfile.updateMany({
+        where: { id: { in: doctor.StaffProfile.map((staff) => staff.id) } },
+        data: { jobTitle, department, employmentStatus },
+      });
     }
 
     const formatted = await formatDoctorData(updatedDoctor);

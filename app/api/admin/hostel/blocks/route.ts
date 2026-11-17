@@ -8,14 +8,14 @@ export async function GET(req: Request) {
   const companyId = searchParams.get("companyId");
 
   if (!companyId) return formatResponse(false, null, "Missing companyId", 400);
-  
+
   const cacheKey = buildTenantCacheKey(companyId, "blocks", {});
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
+  } catch (e) { }
+
   const blocks = await prisma.hostelBlock.findMany({
     where: { companyId },
     include: {
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
     try {
       await cacheDel(`tenant:${companyId}:blocks:*`);
       await cacheDel(`admin:blocks:*`);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, block, "Block created successfully", 201);
   } catch (error: any) {
@@ -100,7 +100,7 @@ export async function PUT(req: Request) {
     try {
       await cacheDel(`tenant:${existing.companyId}:blocks:*`);
       await cacheDel(`admin:blocks:*`);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, updated, "Block updated successfully", 200);
   } catch (error: any) {
@@ -136,19 +136,22 @@ export async function DELETE(req: Request) {
       return formatResponse(false, null, "Cannot delete block with active residents", 400);
     }
 
-    // Cascade delete rooms, maintenance requests, and past allocations of this block
-    for (const r of block.rooms) {
-      await prisma.hostelMaintenanceRequest.deleteMany({ where: { roomId: r.id } });
-      await prisma.hostelAllocation.deleteMany({ where: { roomId: r.id } });
+    // Cascade delete rooms, maintenance requests, and past allocations of this block in parallel
+    const roomIds = block.rooms.map((r) => r.id);
+    if (roomIds.length > 0) {
+      await Promise.all([
+        prisma.hostelMaintenanceRequest.deleteMany({ where: { roomId: { in: roomIds } } }),
+        prisma.hostelAllocation.deleteMany({ where: { roomId: { in: roomIds } } }),
+      ]);
     }
     await prisma.hostelRoom.deleteMany({ where: { blockId: id } });
 
     await prisma.hostelBlock.delete({ where: { id } });
-    
+
     try {
       await cacheDel(`tenant:${block.companyId}:blocks:*`);
       await cacheDel(`admin:blocks:*`);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, null, "Block deleted successfully", 200);
   } catch (error: any) {

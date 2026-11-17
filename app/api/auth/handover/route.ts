@@ -7,13 +7,7 @@ import { authLog, generateCorrelationId } from "@/lib/auth/telemetry";
 import { resolveUserDestination } from "@/lib/auth/destinationResolver";
 import prisma from "@/server/db/prismadb";
 
-function getAuthSecret(): string {
-  return (
-    process.env.NEXTAUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    "default-salesmanpro-auth-secret-32-chars-min"
-  );
-}
+import { getAuthSecret } from "@/lib/auth/secret";
 
 function sessionCookieName(): string {
   return process.env.NODE_ENV === "production"

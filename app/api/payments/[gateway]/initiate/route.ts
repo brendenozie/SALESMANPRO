@@ -6,8 +6,19 @@ import { initiatePaystackPayment } from "@/lib/payments/paystack";
 import { initiateStripePaymentIntent } from "@/lib/paymentsv2/stripe";
 import { createPaypalOrder } from "@/lib/paymentsv2/paypal";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
+import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function POST(req: Request, { params }: { params: { gateway: string } }) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const allowed = await rateLimitAsync(
+    `pay_initiate:${ip}`,
+    TIER_LIMITS.checkout.limit,
+    TIER_LIMITS.checkout.windowMs,
+  );
+  if (!allowed) {
+    return NextResponse.json({ success: false, error: "Too many payment requests" }, { status: 429 });
+  }
+
   const { gateway } = params;
   const body = await req.json().catch(() => ({}));
   const { companyId, order, email, phone, mpesaPhone } = body;
@@ -70,18 +81,20 @@ export async function POST(req: Request, { params }: { params: { gateway: string
       }
       case "till":
       case "mpesatill": {
+        const safeCreds = resolved.credentials as any;
         return NextResponse.json({
           success: true,
           provider: "till",
           ownership: resolved.ownership,
           credentialSource: resolved.credentialSource,
-          credentials: resolved.credentials,
+          tillNumber: safeCreds?.tillNumber || safeCreds?.shortcode || null,
         });
       }
       default:
         return NextResponse.json({ success: false, error: "Unsupported provider" }, { status: 400 });
     }
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err?.message ?? String(err) }, { status: 500 });
+    console.error("[PAYMENT_INITIATE_ERROR]", err);
+    return NextResponse.json({ success: false, error: "Payment initiation failed" }, { status: 500 });
   }
 }

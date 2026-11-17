@@ -42,5 +42,5 @@ async function updateAttendeeStatus(request: Request) {
   return formatResponse(true, updated, "Attendee check-in status updated", 200);
 }
 
-export const PATCH = withApiHandler(updateAttendeeStatus, { requireAuth: false });
-export const PUT = withApiHandler(updateAttendeeStatus, { requireAuth: false });
+export const PATCH = withApiHandler(updateAttendeeStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const PUT = withApiHandler(updateAttendeeStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true });

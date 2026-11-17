@@ -9,17 +9,26 @@ export async function POST(req: Request) {
   try {
     const raw = await req.text();
     const apiKey = process.env.GHUBA_API_KEY || "";
-    const sentSig = req.headers.get("x-ghuba-signature");
+    const sentSig = req.headers.get("x-ghuba-signature") || "";
 
-    if (apiKey) {
-      const expected = crypto
-        .createHmac("sha256", apiKey)
-        .update(raw)
-        .digest("hex");
+    if (!apiKey) {
+      console.error("[GHUBA_WEBHOOK_CONFIG_ERROR] GHUBA_API_KEY is not configured");
+      return NextResponse.json({ ok: false, error: "Webhook verification unavailable" }, { status: 500 });
+    }
 
-      if (sentSig && sentSig !== expected) {
-        return new NextResponse("Invalid Ghuba webhook signature", { status: 400 });
-      }
+    if (!sentSig) {
+      return new NextResponse("Missing Ghuba webhook signature", { status: 400 });
+    }
+
+    const expected = crypto
+      .createHmac("sha256", apiKey)
+      .update(raw)
+      .digest("hex");
+
+    const sentBuf = Buffer.from(sentSig, "utf8");
+    const expectedBuf = Buffer.from(expected, "utf8");
+    if (sentBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sentBuf, expectedBuf)) {
+      return new NextResponse("Invalid Ghuba webhook signature", { status: 401 });
     }
 
     const event = JSON.parse(raw);

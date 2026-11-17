@@ -22,13 +22,8 @@ const CORS_HEADERS = {
     "Content-Type, Authorization, x-device-id, x-client-platform, x-company-id, x-store-id",
 };
 
-function getAuthSecret(): string {
-  return (
-    process.env.NEXTAUTH_SECRET ||
-    process.env.AUTH_SECRET ||
-    "default-salesmanpro-auth-secret-32-chars-min"
-  );
-}
+import { getAuthSecret } from "@/lib/auth/secret";
+import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function OPTIONS() {
   return new NextResponse(null, {
@@ -175,6 +170,19 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const allowed = await rateLimitAsync(
+      `app_login:${ip}`,
+      TIER_LIMITS.auth.limit,
+      TIER_LIMITS.auth.windowMs,
+    );
+    if (!allowed) {
+      return NextResponse.json(
+        { success: false, message: "Too many login attempts. Please try again shortly." },
+        { status: 429, headers: CORS_HEADERS },
+      );
+    }
+
     const body = await req.json().catch(() => ({}));
     const {
       email,

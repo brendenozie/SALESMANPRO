@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "node:crypto";
 import {
   processMpesaCallback,
   processMpesaC2bCallback,
@@ -8,14 +9,25 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. Optional Webhook Shared Secret / Passkey validation if configured
+    // 1. Webhook Shared Secret / Passkey validation (timing-safe; fail-closed in production)
     const expectedSecret = process.env.MPESA_WEBHOOK_SECRET;
-    if (expectedSecret) {
+    if (!expectedSecret) {
+      if (process.env.NODE_ENV === "production" && process.env.MPESA_ALLOW_UNVERIFIED_WEBHOOK !== "true") {
+        console.error("❌ [MPESA_WEBHOOK_CONFIG_ERROR] MPESA_WEBHOOK_SECRET is not configured");
+        return NextResponse.json(
+          { success: false, error: "Webhook verification unavailable" },
+          { status: 500 },
+        );
+      }
+    } else {
       const incomingSecret =
         req.headers.get("x-mpesa-secret") ||
-        req.nextUrl.searchParams.get("secret");
+        req.nextUrl.searchParams.get("secret") ||
+        "";
 
-      if (incomingSecret !== expectedSecret) {
+      const inBuf = Buffer.from(incomingSecret, "utf8");
+      const expBuf = Buffer.from(expectedSecret, "utf8");
+      if (inBuf.length !== expBuf.length || !crypto.timingSafeEqual(inBuf, expBuf)) {
         console.warn("❌ [MPESA_WEBHOOK_REJECTED] Invalid webhook secret");
         return NextResponse.json(
           { success: false, error: "Unauthorized: Invalid webhook secret" },

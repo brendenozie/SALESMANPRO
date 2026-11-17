@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -8,6 +9,16 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { code: string } },
 ) {
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const allowed = await rateLimitAsync(
+    `fee_link_get:${ip}`,
+    TIER_LIMITS.standard.limit,
+    TIER_LIMITS.standard.windowMs,
+  );
+  if (!allowed) {
+    return formatResponse(false, null, "Too many requests. Please try again shortly.", 429);
+  }
+
   const { code } = params;
 
   if (!code) {

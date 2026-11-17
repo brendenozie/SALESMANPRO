@@ -1,20 +1,31 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import crypto from "crypto";
+import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
+import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
 
 export async function POST(req: Request) {
   try {
     const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY;
-    const rawBody = await req.text();
+    if (!PAYSTACK_SECRET_KEY) {
+      console.error("[MPESAV1_WEBHOOK_CONFIG_ERROR] PAYSTACK_SECRET_KEY missing");
+      return NextResponse.json({ error: "Webhook verification unavailable" }, { status: 500 });
+    }
 
-    // Verify webhook signature
+    const rawBody = await req.text();
     const signature = req.headers.get("x-paystack-signature") || "";
+    if (!signature) {
+      return NextResponse.json({ error: "Missing signature" }, { status: 400 });
+    }
+
     const expectedSignature = crypto
-      .createHmac("sha512", PAYSTACK_SECRET_KEY!)
+      .createHmac("sha512", PAYSTACK_SECRET_KEY)
       .update(rawBody)
       .digest("hex");
 
-    if (signature !== expectedSignature) {
+    const sigBuf = Buffer.from(signature, "utf8");
+    const expBuf = Buffer.from(expectedSignature, "utf8");
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
       console.error("❌ Invalid Paystack signature");
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
     }
@@ -22,25 +33,39 @@ export async function POST(req: Request) {
     const event = JSON.parse(rawBody);
     const data = event.data;
 
-    // Only handle successful charge events
     if (event.event === "charge.success") {
-      const reference = data.reference;
-      const amount = data.amount / 100; // Convert from kobo to currency units
+      const reference = String(data?.reference || "");
+      const amount = Number(data?.amount || 0) / 100;
 
-      // Match order by reference or metadata
-      const order = await prisma.customerOrder.findFirst({
-        where: { trackingNumber: reference },
-      });
+      const order = reference
+        ? await prisma.customerOrder.findFirst({
+            where: {
+              OR: [{ trackingNumber: reference }, { transactionReference: reference }],
+            },
+          })
+        : null;
 
       if (order) {
-        await prisma.customerOrder.update({
-          where: { id: order.id },
-          data: {
-            status: "PAID",
-            deliveryStatus: "Payment Received",
-          },
+        const expected = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
+        if (expected > 0 && amount < expected - 1) {
+          console.warn(`[MPESAV1_UNDERPAYMENT] Order ${order.id}: got ${amount}, expected ${expected}`);
+          return NextResponse.json({ success: true, warning: "Underpayment flagged" });
+        }
+
+        await syncAuthoritativePayment({
+          orderId: order.id,
+          transactionId: String(data?.id || reference),
+          providerTransactionId: String(data?.id || reference),
+          internalReference: reference,
+          amount,
+          currency: data?.currency || "NGN",
+          provider: PaymentMethodType.PAYSTACK,
+          channel: order.channel || OrderChannel.WEBSITE,
+          status: PaymentStatus.COMPLETED,
+          companyId: order.companyId,
+          metadata: data,
+          paidAt: new Date(),
         });
-        // console.log(`✅ Order ${order.trackingNumber} marked as PAID`);
       }
     }
 

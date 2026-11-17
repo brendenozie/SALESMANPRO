@@ -3,11 +3,22 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { executeStkPush } from "@/lib/payments/mpesa";
 import { resolvePaymentConfiguration } from "@/lib/payments/resolver";
+import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const allowed = await rateLimitAsync(
+      `fee_stk:${ip}`,
+      TIER_LIMITS.checkout.limit,
+      TIER_LIMITS.checkout.windowMs,
+    );
+    if (!allowed) {
+      return formatResponse(false, null, "Too many payment requests. Please try again shortly.", 429);
+    }
+
     const body = await request.json().catch(() => ({}));
     const { code, phoneNumber, amount } = body;
 

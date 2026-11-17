@@ -188,43 +188,43 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    // Update vehicle records if provided
+    // Update vehicle records if provided (scoped to riderProfileId to prevent IDOR)
     if (Array.isArray(vehicles) && vehicles.length > 0) {
-      for (const v of vehicles) {
-        if (v.id) {
-          await prisma.riderVehicle.update({
-            where: { id: v.id },
-            data: {
-              vehicleType: v.vehicleType || "MOTORBIKE",
-              make: v.make || null,
-              model: v.model || null,
-              plateNumber: v.plateNumber || null,
-              color: v.color || null,
-              vehiclePhoto: v.vehiclePhoto || null,
-              insuranceNumber: v.insuranceNumber || null,
-              insuranceExpiry: v.insuranceExpiry ? new Date(v.insuranceExpiry) : null,
-              insuranceCertUrl: v.insuranceCertUrl || null,
-              logbookUrl: v.logbookUrl || null,
-            },
-          });
-        } else {
-          await prisma.riderVehicle.create({
-            data: {
-              riderProfileId: profile.id,
-              vehicleType: v.vehicleType || "MOTORBIKE",
-              make: v.make || null,
-              model: v.model || null,
-              plateNumber: v.plateNumber || null,
-              color: v.color || null,
-              vehiclePhoto: v.vehiclePhoto || null,
-              insuranceNumber: v.insuranceNumber || null,
-              insuranceExpiry: v.insuranceExpiry ? new Date(v.insuranceExpiry) : null,
-              insuranceCertUrl: v.insuranceCertUrl || null,
-              logbookUrl: v.logbookUrl || null,
-            },
-          });
-        }
-      }
+      await Promise.all(
+        vehicles.map((v) =>
+          v.id
+            ? prisma.riderVehicle.updateMany({
+                where: { id: v.id, riderProfileId: profile.id },
+                data: {
+                  vehicleType: v.vehicleType || "MOTORBIKE",
+                  make: v.make || null,
+                  model: v.model || null,
+                  plateNumber: v.plateNumber || null,
+                  color: v.color || null,
+                  vehiclePhoto: v.vehiclePhoto || null,
+                  insuranceNumber: v.insuranceNumber || null,
+                  insuranceExpiry: v.insuranceExpiry ? new Date(v.insuranceExpiry) : null,
+                  insuranceCertUrl: v.insuranceCertUrl || null,
+                  logbookUrl: v.logbookUrl || null,
+                },
+              })
+            : prisma.riderVehicle.create({
+                data: {
+                  riderProfileId: profile.id,
+                  vehicleType: v.vehicleType || "MOTORBIKE",
+                  make: v.make || null,
+                  model: v.model || null,
+                  plateNumber: v.plateNumber || null,
+                  color: v.color || null,
+                  vehiclePhoto: v.vehiclePhoto || null,
+                  insuranceNumber: v.insuranceNumber || null,
+                  insuranceExpiry: v.insuranceExpiry ? new Date(v.insuranceExpiry) : null,
+                  insuranceCertUrl: v.insuranceCertUrl || null,
+                  logbookUrl: v.logbookUrl || null,
+                },
+              }),
+        ),
+      );
     }
 
     // Ensure user role includes RIDER if not already an ADMIN

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/server/db/prismadb';
-import { unstable_cache } from 'next/cache';
+import { rateLimitAsync, TIER_LIMITS } from '@/lib/rate-limit';
 
 // --------------- 🧹 HELPERS ---------------
 // ---------------------------
@@ -49,7 +49,7 @@ async function generateUniqueName(base: string): Promise<string> {
   let name = base;
   let counter = 2;
 
-  while (true) {
+  for (let i = 0; i < 20; i++) {
     const exists = await prisma.company.findFirst({
       where: { name: { equals: name, mode: "insensitive" } },
       select: { id: true },
@@ -66,7 +66,7 @@ async function generateUniqueSlug(base: string): Promise<string> {
   let slug = base;
   let counter = 2;
 
-  while (true) {
+  for (let i = 0; i < 20; i++) {
     const exists = await prisma.company.findUnique({ where: { slug }, select: { id: true } });
     if (!exists) break;
     slug = `${base}-${counter++}`;
@@ -75,35 +75,12 @@ async function generateUniqueSlug(base: string): Promise<string> {
   return slug;
 }
 
-// ---------------- 🔒 RATE LIMITER ----------------
-
-// Simple in-memory rate limiter per IP
-const rateLimitMap = new Map<string, { count: number; lastReset: number }>();
-const RATE_LIMIT = 60; // 60 checks per minute per IP
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const record = rateLimitMap.get(ip);
-
-  if (!record || now - record.lastReset > 60_000) {
-    rateLimitMap.set(ip, { count: 1, lastReset: now });
-    return true;
-  }
-
-  if (record.count < RATE_LIMIT) {
-    record.count++;
-    return true;
-  }
-
-  return false;
-}
-
 // --------------- 🚀 API ROUTE ---------------
 
 export async function GET(req: Request) {
-  const ip = req.headers.get("x-forwarded-for") || "unknown";
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
 
-  if (!checkRateLimit(ip)) {
+  if (!(await rateLimitAsync(`check_unique:${ip}`, TIER_LIMITS.search.limit, TIER_LIMITS.search.windowMs))) {
     return withCors({ error: "Rate limit exceeded. Try again later." }, 429);
   }
 

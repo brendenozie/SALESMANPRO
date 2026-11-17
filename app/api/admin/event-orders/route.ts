@@ -6,21 +6,23 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-async function getEventOrders(request: Request) {
+async function getEventOrders(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   const eventId = searchParams.get("eventId");
   const status = searchParams.get("status");
   const search = searchParams.get("search");
 
-  const whereClause: any = {};
+  if (!companyId) {
+    return formatResponse(false, null, "Authorized companyId is required", 403);
+  }
 
-  if (companyId) {
-    whereClause.OR = [
+  const whereClause: any = {
+    OR: [
       { companyId: companyId },
       { event: { companyId: companyId } }
-    ];
-  }
+    ],
+  };
 
   if (eventId) {
     whereClause.eventId = eventId;
@@ -136,5 +138,7 @@ async function getEventOrders(request: Request) {
 }
 
 export const GET = withApiHandler(getEventOrders, {
-  requireAuth: false,
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
 });

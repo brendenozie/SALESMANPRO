@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 const MPESA_BASE_URL = process.env.MPESA_BASE_URL!;
 const MPESA_SHORTCODE = process.env.MPESA_SHORTCODE!;
 const MPESA_PASSKEY = process.env.MPESA_PASSKEY!;
-const CALLBACK_URL = process.env.MPESA_CALLBACK_URL!; // e.g. https://yourdomain.com/api/mpesa/callback
+const CALLBACK_URL = process.env.MPESA_CALLBACK_URL!;
 
-// ---------------------------
-// GLOBAL CORS HEADERS
-// ---------------------------
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
@@ -27,9 +26,6 @@ function withCors(json: any, status = 200, extraHeaders: Record<string, string> 
   });
 }
 
-// ---------------------------
-// OPTIONS (PRE-FLIGHT)
-// ---------------------------
 export function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
@@ -37,16 +33,19 @@ export function OPTIONS() {
   });
 }
 
-
-// Function to get access token
 async function getMpesaToken() {
   const auth = Buffer.from(
-    `${process.env.MPESA_CONSUMER_KEY}:${process.env.MPESA_CONSUMER_SECRET}`
+    `${process.env.MPESA_CONSUMER_KEY}:${process.env.MPESA_CONSUMER_SECRET}`,
   ).toString("base64");
 
   const res = await fetch(`${MPESA_BASE_URL}/oauth/v1/generate?grant_type=client_credentials`, {
     headers: { Authorization: `Basic ${auth}` },
+    signal: AbortSignal.timeout(10_000),
   });
+
+  if (!res.ok) {
+    throw new Error(`M-Pesa OAuth failed with status ${res.status}`);
+  }
 
   const data = await res.json();
   return data.access_token;
@@ -54,56 +53,86 @@ async function getMpesaToken() {
 
 export async function POST(req: Request) {
   try {
-    const { orderId, phoneNumber, amount } = await req.json();
+    const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    const allowed = await rateLimitAsync(
+      `mpesa_init:${ip}`,
+      TIER_LIMITS.checkout.limit,
+      TIER_LIMITS.checkout.windowMs,
+    );
+    if (!allowed) {
+      return withCors({ message: "Too many payment requests. Please try again shortly." }, 429);
+    }
 
-    // ✅ Get order
-    const order = await prisma.customerOrder.findUnique({ where: { id: orderId } });
+    const bodyJson = await req.json().catch(() => null);
+    if (!bodyJson) {
+      return withCors({ message: "Invalid JSON payload" }, 400);
+    }
+
+    const { orderId, phoneNumber } = bodyJson;
+
+    if (!orderId || !isValidObjectId(String(orderId))) {
+      return withCors({ message: "Valid orderId is required" }, 400);
+    }
+
+    const normalizedPhone = String(phoneNumber || "").replace(/\s+/g, "");
+    if (!/^(?:\+?254|0)?[17]\d{8}$/.test(normalizedPhone)) {
+      return withCors({ message: "Valid M-Pesa phone number is required" }, 400);
+    }
+
+    const order = await prisma.customerOrder.findUnique({ where: { id: String(orderId) } });
     if (!order) {
       return withCors({ message: "Order not found" }, 404);
     }
 
+    if (order.paymentStatus === "COMPLETED" || order.status === "PAID") {
+      return withCors({ message: "Order is already paid" }, 409);
+    }
+
+    // Derive authoritative amount from the persisted order (never trust client-supplied amount)
+    const authoritativeAmount = Math.ceil(Number(order.totalFinalPrice ?? order.totalPrice ?? 0));
+    if (!Number.isFinite(authoritativeAmount) || authoritativeAmount <= 0) {
+      return withCors({ message: "Order has no payable balance" }, 400);
+    }
+
     const token = await getMpesaToken();
 
-    // Generate password
     const timestamp = new Date()
       .toISOString()
       .replace(/[-:TZ.]/g, "")
       .slice(0, 14);
     const password = Buffer.from(`${MPESA_SHORTCODE}${MPESA_PASSKEY}${timestamp}`).toString("base64");
 
-    // STK push request payload
-    const body = {
+    const payload = {
       BusinessShortCode: MPESA_SHORTCODE,
       Password: password,
       Timestamp: timestamp,
       TransactionType: "CustomerPayBillOnline",
-      Amount: amount,
-      PartyA: phoneNumber,
+      Amount: authoritativeAmount,
+      PartyA: normalizedPhone,
       PartyB: MPESA_SHORTCODE,
-      PhoneNumber: phoneNumber,
+      PhoneNumber: normalizedPhone,
       CallBackURL: CALLBACK_URL,
-      AccountReference: order.id, // Optional: internal reference
+      AccountReference: order.id,
       TransactionDesc: `Payment for order ${order.id}`,
     };
 
-    // 🔹 Initiate STK Push
     const response = await fetch(`${MPESA_BASE_URL}/mpesa/stkpush/v1/processrequest`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(15_000),
     });
 
     const result = await response.json();
 
-    // If Safaricom accepted the request, store the CheckoutRequestID on the order
     if (result.ResponseCode === "0" && result.CheckoutRequestID) {
       await prisma.customerOrder.update({
         where: { id: order.id },
         data: {
-          trackingNumber: result.CheckoutRequestID, // ✅ store this for callback matching
+          trackingNumber: result.CheckoutRequestID,
           transactionReference: result.MerchantRequestID,
           paymentMethod: "MPESA",
           paymentStatus: "PENDING",
@@ -118,6 +147,6 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("STK Push initiation error:", error);
-    return withCors({ error: "Server error" }, 500);
+    return withCors({ message: "Failed to initiate M-Pesa payment" }, 500);
   }
 }

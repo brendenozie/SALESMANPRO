@@ -190,5 +190,5 @@ export const POST = withApiHandler(
       200
     );
   },
-  { requireAuth: false }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
 );

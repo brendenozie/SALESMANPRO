@@ -28,11 +28,17 @@ async function dispatchReminders(req: Request, context: HandlerContext) {
       take: 50,
     });
 
+    const memberIds = Array.from(new Set(expiringLeases.map((l) => l.hostelMemberId).filter(Boolean)));
+    const members = memberIds.length
+      ? await prisma.hostelMember.findMany({
+          where: { id: { in: memberIds } },
+          include: { consumer: { select: { name: true, email: true, phone: true } } },
+        })
+      : [];
+    const memberMap = new Map(members.map((m) => [m.id, m]));
+
     for (const lease of expiringLeases) {
-      const member = await prisma.hostelMember.findUnique({
-        where: { id: lease.hostelMemberId },
-        include: { consumer: { select: { name: true, email: true, phone: true } } },
-      });
+      const member = memberMap.get(lease.hostelMemberId);
       if (member?.consumer) {
         await dispatchPropertyNotification({
           companyId,

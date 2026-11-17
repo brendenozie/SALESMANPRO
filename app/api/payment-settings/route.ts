@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -15,17 +16,17 @@ export function OPTIONS() {
   });
 }
 
-export async function GET(req: NextRequest) {
-  try {
-    const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId") || searchParams.get("storeId");
+export const GET = withApiHandler(
+  async (_req: NextRequest, context) => {
+    try {
+      const companyId = context.companyId;
 
-    if (!companyId) {
-      return NextResponse.json(
-        { success: false, error: "Missing companyId parameter." },
-        { status: 400, headers: CORS_HEADERS }
-      );
-    }
+      if (!companyId) {
+        return NextResponse.json(
+          { success: false, error: "Authorized companyId is required." },
+          { status: 400, headers: CORS_HEADERS },
+        );
+      }
 
     const company = await prisma.company.findUnique({
       where: { id: companyId },
@@ -87,8 +88,8 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[GET_PAYMENT_SETTINGS_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error?.message || "Failed to retrieve payment settings." },
-      { status: 500, headers: CORS_HEADERS }
+      { success: false, error: "Failed to retrieve payment settings." },
+      { status: 500, headers: CORS_HEADERS },
     );
   }
-}
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true });

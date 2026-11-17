@@ -94,20 +94,23 @@ export async function POST(req: Request) {
       },
     });
 
-    for (const platform of targetPlatforms) {
-      const account = connectedAccounts.find((a) => a.platform === platform);
-      if (account) {
-        await prisma.socialPublication.create({
-          data: {
-            companyId: auth.companyId,
-            postId: post.id,
-            socialAccountId: account.id,
-            platform,
-            status: scheduledAt ? "SCHEDULED" : "SCHEDULED",
-            scheduledAt: scheduledAt ? new Date(scheduledAt) : new Date(),
-          },
-        });
-      }
+    const publicationRows = targetPlatforms
+      .map((platform) => {
+        const account = connectedAccounts.find((a) => a.platform === platform);
+        if (!account) return null;
+        return {
+          companyId: auth.companyId,
+          postId: post.id,
+          socialAccountId: account.id,
+          platform,
+          status: "SCHEDULED" as const,
+          scheduledAt: scheduledAt ? new Date(scheduledAt) : new Date(),
+        };
+      })
+      .filter((row): row is NonNullable<typeof row> => row !== null);
+
+    if (publicationRows.length > 0) {
+      await prisma.socialPublication.createMany({ data: publicationRows });
     }
 
     return NextResponse.json({

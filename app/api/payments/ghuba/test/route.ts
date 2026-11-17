@@ -1,9 +1,11 @@
 import { jsonResponse } from "@/lib/apiResponse";
 import * as Sentry from "@sentry/nextjs";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { getPlatformMpesaCredentials, getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 
-export async function POST(req: Request) {
-  try {
+export const POST = withApiHandler(
+  async (req: Request) => {
+    try {
     const body = await req.json().catch(() => ({}));
     const { ghubaMerchantId, ghubaApiKey } = body;
 
@@ -78,7 +80,7 @@ export async function POST(req: Request) {
     });
   } catch (err: any) {
     Sentry.captureException(err);
-    return jsonResponse({ ok: false, error: err.message ?? String(err) }, 500);
+    return jsonResponse({ ok: false, error: "Ghuba credential test failed" }, 500);
   }
-}
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
 

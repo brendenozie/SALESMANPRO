@@ -10,9 +10,32 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import crypto from "node:crypto";
 import prisma from "@/server/db/prismadb";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { normalizeKenyanPhoneNumber } from "@/lib/outreach/smsService";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+
+function verifySmsWebhookSecret(req: NextRequest): NextResponse | null {
+  const expected = process.env.SMS_WEBHOOK_SECRET;
+  if (!expected) {
+    if (process.env.NODE_ENV === "production" && process.env.SMS_ALLOW_UNVERIFIED_WEBHOOK !== "true") {
+      console.error("[SMS_WEBHOOK_CONFIG_ERROR] SMS_WEBHOOK_SECRET not configured");
+      return NextResponse.json({ success: false, error: "Webhook verification unavailable" }, { status: 500 });
+    }
+    return null;
+  }
+  const provided =
+    req.headers.get("x-sms-secret") ||
+    req.nextUrl.searchParams.get("secret") ||
+    "";
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  }
+  return null;
+}
 
 const OPT_OUT_KEYWORDS = new Set([
   "STOP",
@@ -242,6 +265,13 @@ async function processSmsPayload(params: Record<string, any>) {
 }
 
 export async function GET(req: NextRequest) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`sms_webhook:${ip}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
+  }
+  const authErr = verifySmsWebhookSecret(req);
+  if (authErr) return authErr;
+
   try {
     const url = new URL(req.url);
     const params: Record<string, string> = {};
@@ -258,6 +288,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`sms_webhook:${ip}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
+  }
+  const authErr = verifySmsWebhookSecret(req);
+  if (authErr) return authErr;
+
   try {
     const contentType = req.headers.get("content-type") || "";
     let params: Record<string, any> = {};
