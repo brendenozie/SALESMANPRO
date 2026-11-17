@@ -1,17 +1,14 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// // // app/api/custom-domain/route.ts
-
-// app/api/custom-domain/route.ts
+import { cacheDel } from "@/lib/cache";
 import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { resolveCname, resolveTxt } from "dns/promises";
-import { verifyAuth } from "@/lib/verifyAuth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody } from "@/lib/api/parseBody";
 import { formatResponse } from "@/lib/formatResponse";
 import { enforceCustomDomain } from "@/lib/subscriptions/enforce-limits";
 import { z } from "zod";
 
 const EXPECTED_TARGET = "app.your-production-domain.com";
-
 
 const DomainSchema = z.object({
   domain: z
@@ -24,62 +21,38 @@ const DomainSchema = z.object({
     ),
 });
 
+export const POST = withApiHandler(
+  async (req: NextRequest, context) => {
+    const user = context.user!;
+    const companyId = context.companyId!;
 
-export async function POST(req: NextRequest) {
-  
-  const auth = await verifyAuth(req);
-  if (!auth.success) {
-    return formatResponse(false, null, auth.error, 401);
-  }
+    const parsed = await parseJsonBody(req, DomainSchema);
+    if ("error" in parsed) {
+      return parsed.error;
+    }
 
-  const user = auth.user;
-  if (!user) {
-    return formatResponse(false, null, "User not found", 404);
-  }
+    // Normalize domain
+    const domain = parsed.data.domain.toLowerCase().trim();
 
-  const body = await req.json();
-  const parsed = DomainSchema.safeParse(body);
+    const existingDomain = await prisma.company.findFirst({
+      where: { domain },
+      select: { id: true },
+    });
 
-  if (!parsed.success) {
-    return formatResponse(
-      false,
-      null,
-      parsed.error.errors[0].message,
-      400
-    );
-  }
+    if (existingDomain) {
+      return formatResponse(
+        false,
+        null,
+        "Domain is already connected to another company.",
+        409
+      );
+    }
 
-  // Normalize domain
-  const domain = parsed.data.domain.toLowerCase().trim();
-
-  const existingDomain = await prisma.company.findFirst({
-    where: { domain },
-    select: { id: true },
-  });
-
-  if (existingDomain) {
-    return formatResponse(
-      false,
-      null,
-      "Domain is already connected to another company.",
-      409
-    );
-  }
-
-  const userCompany = await prisma.company.findFirst({
-    where: { userId: user.id },
-    select: { id: true },
-  });
-
-  if (!userCompany) {
-    return formatResponse(false, null, "Company not found", 404);
-  }
-
-  // --- Subscription Plan Enforcement: Custom Domain Gate ---
-  const domainCheck = await enforceCustomDomain(userCompany.id);
-  if (!domainCheck.allowed) {
-    return formatResponse(false, { upgradeRequired: domainCheck.upgradeRequired }, domainCheck.message, 403);
-  }
+    // --- Subscription Plan Enforcement: Custom Domain Gate ---
+    const domainCheck = await enforceCustomDomain(companyId);
+    if (!domainCheck.allowed) {
+      return formatResponse(false, { upgradeRequired: domainCheck.upgradeRequired }, domainCheck.message, 403);
+    }
 
   let cnameRecords: string[] = [];
   let txtRecords: string[] = [];
@@ -131,31 +104,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const company = await prisma.company.findFirst({
-    where: { userId: user.id },
-    select: { id: true },
-  });
-
-  if (!company) {
-    return formatResponse(false, null, "Company not found", 404);
-  }
-
-  await prisma.company.update({
-    where: { id: company.id },
-    data: { domain },
-  });
+    await prisma.company.update({
+      where: { id: companyId },
+      data: { domain },
+    });
 
     try {
       await cacheDel(`tenant:${user.id}:custom-domain:*`);
       await cacheDel(`admin:custom-domain:*`);
     } catch (e) {}
     return formatResponse(
-    true,
-    { domain },
-    `${domain} connected successfully!`,
-    200
-  );
-}
+      true,
+      { domain },
+      `${domain} connected successfully!`,
+      200
+    );
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 // import { NextRequest } from "next/server";
 // import prisma from "@/server/db/prismadb";
 // import { resolveCname, resolveTxt } from "dns/promises";

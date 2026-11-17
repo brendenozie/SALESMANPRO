@@ -1,18 +1,18 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 950,
+    "withApiHandlerCount": 960,
     "withApiHandlerAuthDisabledCount": 21,
     "withApiHandlerTenantDisabledCount": 75,
-    "unauthenticatedAdminOrSuperAdminCount": 49,
+    "unauthenticatedAdminOrSuperAdminCount": 46,
     "unauthenticatedFinancialOrOrdersCount": 22,
     "bodyCompanyIdTrustRiskCount": 263,
-    "errorMessageLeakageCount": 409,
-    "unboundedFindManyCount": 281,
+    "errorMessageLeakageCount": 405,
+    "unboundedFindManyCount": 278,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 1002,
-    "noRateLimitFiles": 421
+    "wildcardCorsFiles": 1012,
+    "noRateLimitFiles": 411
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -217,36 +217,12 @@
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
       {
-        "routeFile": "app/api/admin/library/issuance/route.ts",
-        "endpoint": "/api/admin/library/issuance",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
         "routeFile": "app/api/admin/library/issuance/[id]/return/route.tsx",
         "endpoint": "/api/admin/library/issuance/[id]/return",
         "category": "admin",
         "priorityTier": "P0",
         "methods": [
           "PATCH"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/library/suppliers-categories/route.ts",
-        "endpoint": "/api/admin/library/suppliers-categories",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "PATCH",
-          "DELETE"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -433,17 +409,6 @@
           "POST",
           "PATCH",
           "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/students/bulk-import/route.ts",
-        "endpoint": "/api/admin/students/bulk-import",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -4244,18 +4209,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/admin/library/issuance/route.ts",
-        "endpoint": "/api/admin/library/issuance",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 77,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/library/issuance/[id]/return/route.tsx",
         "endpoint": "/api/admin/library/issuance/[id]/return",
         "category": "admin",
@@ -4264,28 +4217,6 @@
           "PATCH"
         ],
         "line": 61,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/marketing/email/audience/route.ts",
-        "endpoint": "/api/admin/marketing/email/audience",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 165,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/marketing/email/broadcast/route.ts",
-        "endpoint": "/api/admin/marketing/email/broadcast",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 324,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4778,16 +4709,6 @@
           "POST"
         ],
         "line": 65,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/students/nemis-export/route.ts",
-        "endpoint": "/api/admin/students/nemis-export",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -9379,18 +9300,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/library/issuance/route.ts",
-        "endpoint": "/api/admin/library/issuance",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 19,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/library/issuance/return-scan/route.ts",
         "endpoint": "/api/admin/library/issuance/return-scan",
         "category": "admin",
@@ -9448,20 +9357,6 @@
           "POST"
         ],
         "line": 23,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/library/suppliers-categories/route.ts",
-        "endpoint": "/api/admin/library/suppliers-categories",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "PATCH",
-          "DELETE"
-        ],
-        "line": 25,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -10191,17 +10086,6 @@
           "GET"
         ],
         "line": 14,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/students/nemis-export/route.ts",
-        "endpoint": "/api/admin/students/nemis-export",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 32,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -11693,9 +11577,9 @@
       }
     ],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 1002,
-    "noRateLimitFiles": 421,
-    "withApiHandlerCount": 950,
+    "wildcardCorsFiles": 1012,
+    "noRateLimitFiles": 411,
+    "withApiHandlerCount": 960,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",

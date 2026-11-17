@@ -1,46 +1,35 @@
-import { NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: Request) {
-  try {
-    const session = await getServerSession(authOptions);
-    if (!session?.user) {
-      return NextResponse.json({ success: false, message: "Unauthorized" }, { status: 401 });
-    }
+    export const GET = withApiHandler(
+      async (req: NextRequest, context) => {
+        try {
+          const companyId = context.companyId!;
+          const { searchParams } = new URL(req.url);
+          const classFilter = searchParams.get("class");
 
-    const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
-    const classFilter = searchParams.get("class");
+          const whereClause: any = { companyId };
+          if (classFilter && classFilter !== "All") {
+            whereClause.OR = [
+              { currentClass: classFilter },
+              { currentClass: { contains: classFilter } },
+            ];
+          }
 
-    if (!companyId) {
-      return NextResponse.json(
-        { success: false, message: "companyId is required" },
-        { status: 400 }
-      );
-    }
-
-    const whereClause: any = { companyId };
-    if (classFilter && classFilter !== "All") {
-      whereClause.OR = [
-        { currentClass: classFilter },
-        { currentClass: { contains: classFilter } },
-      ];
-    }
-
-    const students = await prisma.student.findMany({
-      where: whereClause,
-      include: {
-        parent: {
-          include: {
-            user: { select: { name: true, phone: true } },
-          },
-        },
-        Company: { select: { name: true } },
-      },
-      orderBy: [{ currentClass: "asc" }, { lastName: "asc" }],
-    });
+                  const students = await prisma.student.findMany({
+                    where: whereClause,
+                    include: {
+                      parent: {
+                        include: {
+                          user: { select: { name: true, phone: true } },
+                        },
+                      },
+                      Company: { select: { name: true } },
+                    },
+          orderBy: [{ currentClass: "asc" }, { lastName: "asc" }],
+            take: 5000,
+      });
 
     // Build CSV Headers matching official KNEC / MoE NEMIS format
     const headers = [
@@ -123,12 +112,14 @@ export async function GET(req: Request) {
         "Cache-Control": "no-store",
       },
     });
-  } catch (error: any) {
-    console.error("[NEMIS_EXPORT_ERROR]", error);
-    return NextResponse.json(
-      { success: false, message: error.message || "Failed to generate NEMIS/KPSEA export" },
-      { status: 500 }
-    );
-  }
+    } catch (error: any) {
+  console.error("[NEMIS_EXPORT_ERROR]", error);
+  return NextResponse.json(
+    { success: false, message: "Failed to generate NEMIS/KPSEA export" },
+    { status: 500 }
+  );
 }
+  },
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
