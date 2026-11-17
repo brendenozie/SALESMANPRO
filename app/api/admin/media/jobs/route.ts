@@ -1,58 +1,79 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { createMediaAIJob } from "@/lib/media/mediaAIService";
 import { MediaAIAction } from "@prisma/client";
 import { MediaAIConfig } from "@/lib/media/types";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import prisma from "@/server/db/prismadb";
 
-export async function POST(request: NextRequest) {
-  try {
-    /*
-     * Replace this with your existing
-     * authentication helper.
-     */
-    const userId = "authenticated-user";
+    const mediaJobSchema = z.object({
+      mediaId: objectIdSchema,
+      inputVersionId: objectIdSchema.optional(),
+      action: z.nativeEnum(MediaAIAction),
+      config: z.record(z.unknown()).optional(),
+      tenantId: objectIdSchema.optional(),
+    });
 
-    const body = await request.json();
+    export const POST = withApiHandler(
+      async (request: NextRequest, context) => {
+        try {
+          const companyId = context.companyId!;
+          if (!isValidObjectId(companyId)) {
+            return NextResponse.json({ error: "Active store tenant required" }, { status: 403 });
+          }
 
-    const { mediaId, inputVersionId, action, config, tenantId } = body;
+          const parsed = await parseJsonBody(request, mediaJobSchema);
+          if ("error" in parsed) {
+            return parsed.error;
+          }
 
-    if (!action || !Object.values(MediaAIAction).includes(action)) {
+          const { mediaId, inputVersionId, action, config, tenantId } = parsed.data;
+          const role = (context.user?.role || "").toUpperCase();
+
+            if(tenantId && tenantId !== companyId && role !== "SUPER_ADMIN") {
+              return NextResponse.json({ error: "Cross-tenant access forbidden" }, { status: 403 });
+        }
+
+      const resolvedTenantId = role === "SUPER_ADMIN" && tenantId ? tenantId : companyId;
+
+      const mediaAsset = await prisma.mediaAsset.findFirst({
+          where: { id: mediaId, tenantId: resolvedTenantId },
+          select: { id: true },
+        });
+
+    if (!mediaAsset) {
       return NextResponse.json(
-        {
-          error: "Invalid media AI action",
-        },
-        { status: 400 },
+        { error: "Media asset not found or does not belong to this store" },
+        { status: 403 }
       );
     }
 
-    const job = await createMediaAIJob({
-      userId,
-      tenantId,
+      const job = await createMediaAIJob({
+        userId: context.user!.id,
+        tenantId: resolvedTenantId,
+        mediaId,
+        inputVersionId,
+        action,
+        config: (config || {}) as MediaAIConfig,
+      });
 
-      mediaId,
-      inputVersionId,
-
-      action: action as MediaAIAction,
-
-      config: config as MediaAIConfig,
-    });
-
-    return NextResponse.json({
-      success: true,
-
-      job: {
-        id: job.id,
-        status: job.status,
-        progress: job.progress,
-      },
-    });
-  } catch (error) {
-    console.error("MEDIA_AI_ERROR", error);
-
-    return NextResponse.json(
-      {
-        error: "Unable to create media AI job",
-      },
-      { status: 500 },
-    );
-  }
+return NextResponse.json({
+  success: true,
+  job: {
+    id: job.id,
+    status: job.status,
+    progress: job.progress,
+  },
+});
+    } catch (error) {
+  console.error("MEDIA_AI_ERROR", error);
+  return NextResponse.json(
+    { error: "Unable to create media AI job" },
+    { status: 500 }
+  );
 }
+  },
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

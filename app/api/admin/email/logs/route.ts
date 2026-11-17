@@ -1,42 +1,45 @@
 import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { resolveAIAuth } from "@/lib/ai/authHelper";
-import { EmailDeliveryLogDTO } from "@/lib/email/types";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: NextRequest) {
-  try {
-    const auth = await resolveAIAuth(req);
-    const companyId = auth.companyId;
+    export const GET = withApiHandler(
+      async (req: NextRequest, context) => {
+        try {
+          const companyId = context.companyId!;
 
-    const url = new URL(req.url);
-    const limit = Math.min(parseInt(url.searchParams.get("limit") || "20", 10), 100);
+          const url = new URL(req.url);
+          const parsedLimit = parseInt(url.searchParams.get("limit") || "20", 10);
+          const limit = Math.min(Math.max(1, Number.isFinite(parsedLimit) ? parsedLimit : 20), 100);
+          const status = url.searchParams.get("status");
 
-    const logs = await prisma.emailDeliveryLog.findMany({
-      where: { companyId },
-      orderBy: { createdAt: "desc" },
-      take: limit,
-    });
+          const where: any = { companyId };
+          if (status && status !== "ALL") {
+            where.status = status;
+          }
 
-    const dtoList: EmailDeliveryLogDTO[] = logs.map((log) => ({
-      id: log.id,
-      scope: log.scope,
-      companyId: log.companyId,
-      recipient: log.recipient,
-      template: log.template,
-      provider: log.provider,
-      fromAddress: log.fromAddress,
-      status: log.status as any,
-      providerMessageId: log.providerMessageId,
-      error: log.error,
-      attempts: log.attempts,
-      createdAt: log.createdAt.toISOString(),
-      sentAt: log.sentAt?.toISOString() || null,
-    }));
+          const logs = await prisma.emailDispatchLog.findMany({
+            where,
+            orderBy: { createdAt: "desc" },
+            take: limit,
+            select: {
+              id: true,
+              recipientEmail: true,
+              subject: true,
+              provider: true,
+              status: true,
+              errorMessage: true,
+              attempts: true,
+              createdAt: true,
+              sentAt: true,
+            },
+          });
 
-    return formatResponse(true, { logs: dtoList }, "Email logs fetched successfully", 200);
+      return formatResponse(true, logs, "Email logs fetched successfully", 200);
   } catch (err: any) {
     console.error("[EmailLogs API] GET error:", err);
-    return formatResponse(false, null, err.message || "Failed to fetch email logs", err.statusCode || 500);
+    return formatResponse(false, null, "Failed to fetch email logs", err?.statusCode || 500);
   }
-}
+},
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

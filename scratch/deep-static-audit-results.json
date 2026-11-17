@@ -1,18 +1,18 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 914,
+    "withApiHandlerCount": 926,
     "withApiHandlerAuthDisabledCount": 20,
-    "withApiHandlerTenantDisabledCount": 58,
-    "unauthenticatedAdminOrSuperAdminCount": 65,
+    "withApiHandlerTenantDisabledCount": 61,
+    "unauthenticatedAdminOrSuperAdminCount": 63,
     "unauthenticatedFinancialOrOrdersCount": 22,
     "bodyCompanyIdTrustRiskCount": 260,
-    "errorMessageLeakageCount": 426,
-    "unboundedFindManyCount": 285,
+    "errorMessageLeakageCount": 420,
+    "unboundedFindManyCount": 284,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 966,
-    "noRateLimitFiles": 457
+    "wildcardCorsFiles": 978,
+    "noRateLimitFiles": 445
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -301,16 +301,6 @@
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
       {
-        "routeFile": "app/api/admin/leads/import/route.ts",
-        "endpoint": "/api/admin/leads/import",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
         "routeFile": "app/api/admin/library/issuance/route.ts",
         "endpoint": "/api/admin/library/issuance",
         "category": "admin",
@@ -341,16 +331,6 @@
           "POST",
           "PATCH",
           "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/media/jobs/route.ts",
-        "endpoint": "/api/admin/media/jobs",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -4284,40 +4264,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/admin/email/logs/route.ts",
-        "endpoint": "/api/admin/email/logs",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 40,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/email/settings/route.ts",
-        "endpoint": "/api/admin/email/settings",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 63,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/email/test/route.ts",
-        "endpoint": "/api/admin/email/test",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 65,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/exam-categories/route.ts",
         "endpoint": "/api/admin/exam-categories",
         "category": "admin",
@@ -4454,38 +4400,6 @@
           "GET"
         ],
         "line": 234,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/leads/import/route.ts",
-        "endpoint": "/api/admin/leads/import",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/leads/send-whatsapp/route.ts",
-        "endpoint": "/api/admin/leads/send-whatsapp",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 65,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/leads/update-status/route.ts",
-        "endpoint": "/api/admin/leads/update-status",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 43,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -10797,18 +10711,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/super-admin/deliveries/disputes/route.ts",
-        "endpoint": "/api/super-admin/deliveries/disputes",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 21,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/super-admin/social/config/route.ts",
         "endpoint": "/api/super-admin/social/config",
         "category": "super-admin",
@@ -12057,9 +11959,9 @@
       }
     ],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 966,
-    "noRateLimitFiles": 457,
-    "withApiHandlerCount": 914,
+    "wildcardCorsFiles": 978,
+    "noRateLimitFiles": 445,
+    "withApiHandlerCount": 926,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",
@@ -12634,6 +12536,38 @@
         "priorityTier": "P0",
         "methods": [
           "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/deliveries/config/route.ts",
+        "endpoint": "/api/super-admin/deliveries/config",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET",
+          "PATCH"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/deliveries/disputes/route.ts",
+        "endpoint": "/api/super-admin/deliveries/disputes",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/deliveries/operations/route.ts",
+        "endpoint": "/api/super-admin/deliveries/operations",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
         ],
         "detail": "withApiHandler with requireTenant: false"
       },

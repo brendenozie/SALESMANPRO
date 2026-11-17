@@ -1,31 +1,26 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { getAuthSession } from "@/lib/auth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
 }
 
 // GET /api/super-admin/deliveries/operations: Real-time network operations overview
-export async function GET() {
-  try {
-    const session = await getAuthSession();
-    const role = (session?.user as any)?.role?.toUpperCase();
-    if (!session?.user?.id || (role !== "SUPER_ADMIN" && role !== "ADMIN")) {
-      return json({ success: false, message: "Super Admin authorization required" }, 403);
-    }
-
-    const [
-      totalRequests,
-      searchingRequests,
-      activeDeliveries,
-      completedDeliveries,
-      onlineRiders,
-      verifiedRiders,
-      pendingVerificationRiders,
-      recentRequests,
-      disputesCount,
-    ] = await Promise.all([
+        export const GET = withApiHandler(
+          async () => {
+            try {
+              const [
+                totalRequests,
+                searchingRequests,
+                activeDeliveries,
+                completedDeliveries,
+                onlineRiders,
+                verifiedRiders,
+                pendingVerificationRiders,
+                recentRequests,
+                disputesCount,
+      ] = await Promise.all([
       prisma.deliveryRequest.count(),
       prisma.deliveryRequest.count({
         where: { status: { in: ["SEARCHING_FOR_RIDER", "OFFERED", "BIDDING"] } },
@@ -88,6 +83,8 @@ export async function GET() {
     });
   } catch (error: any) {
     console.error("[SUPER_ADMIN_OPERATIONS_GET_ERROR]", error);
-    return json({ success: false, message: error.message || "Failed to load operations metrics" }, 500);
+    return json({ success: false, message: "Failed to load operations metrics" }, 500);
   }
-}
+},
+{ requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+);

@@ -1,45 +1,61 @@
-import { NextRequest, NextResponse } from "next/server";
-import { resolveAIAuth } from "@/lib/ai/authHelper";
+import { NextRequest } from "next/server";
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
+import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 import { cacheDel } from "@/lib/cache";
 
-export async function POST(req: NextRequest) {
-  try {
-    const auth = await resolveAIAuth(req);
-    const { leadId, scriptVersion, stage, automationStatus } = await req.json();
-
-    if (!leadId) {
-      return NextResponse.json({ error: "leadId is required" }, { status: 400 });
-    }
-
-    // Verify lead belongs to authenticated tenant
-    const existing = await prisma.lead.findFirst({
-      where: { id: leadId, companyId: auth.companyId },
+    const updateStatusSchema = z.object({
+      leadId: objectIdSchema,
+      scriptVersion: z.string().trim().optional(),
+      stage: z.string().trim().optional(),
+      automationStatus: z.string().trim().optional(),
     });
 
-    if (!existing) {
-      return NextResponse.json({ error: "Lead not found in this company" }, { status: 404 });
-    }
+    export const POST = withApiHandler(
+      async (req: NextRequest, context) => {
+        try {
+          const companyId = context.companyId!;
+          const parsed = await parseJsonBody(req, updateStatusSchema);
+          if ("error" in parsed) {
+            return parsed.error;
+          }
 
-    const updateData: any = {
-      lastPingAt: new Date(),
-    };
-    if (scriptVersion) updateData.scriptVersion = scriptVersion;
-    if (stage) updateData.stage = stage;
-    if (automationStatus) updateData.automationStatus = automationStatus;
+          const { leadId, scriptVersion, stage, automationStatus } = parsed.data;
 
-    const updatedLead = await prisma.lead.update({
-      where: { id: leadId },
-      data: updateData,
-    });
+          const existing = await prisma.lead.findFirst({
+            where: { id: leadId, companyId },
+          });
 
-    try {
-      await cacheDel(`tenant:${auth.companyId}:leads:*`);
+          if (!existing) {
+            return formatResponse(false, null, "Lead not found or unauthorized", 404);
+          }
+
+          const updateData: any = {
+            lastPingAt: new Date(),
+          };
+          if (scriptVersion !== undefined) updateData.scriptVersion = scriptVersion;
+          if (stage !== undefined) updateData.stage = stage;
+          if (automationStatus !== undefined) updateData.automationStatus = automationStatus;
+
+          const updated = await prisma.lead.update({
+            where: { id: leadId },
+            data: updateData,
+          });
+
+      try {
+      await cacheDel(`tenant:${companyId}:leads:*`);
       await cacheDel(`admin:leads:*`);
-    } catch (e) {}
+    } catch (e) {
+      // silent
+    }
 
-    return NextResponse.json({ success: true, lead: updatedLead });
+    return formatResponse(true, updated, "Lead updated successfully", 200);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || "Failed to update lead" }, { status: 500 });
+    console.error("[UpdateLead API Error]:", error);
+    return formatResponse(false, null, "Failed to update lead", error?.statusCode || 500);
   }
-}
+},
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

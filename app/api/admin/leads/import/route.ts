@@ -9,73 +9,85 @@
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { cacheDel } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function POST(req: Request) {
-  try {
-    const contentType = req.headers.get("content-type") || "";
-    let fileText = "";
-    let companyId = "";
-    let fileName = "";
+    export const POST = withApiHandler(
+      async (req: NextRequest, context) => {
+        try {
+          const contentType = req.headers.get("content-type") || "";
+          let fileText = "";
+          let requestedCompanyId = "";
 
-    if (contentType.includes("multipart/form-data")) {
-      const formData = await req.formData();
-      const file = formData.get("file") as File;
-      companyId = (formData.get("companyId") as string) || "";
+            if (contentType.includes("multipart/form-data")) {
+              const formData = await req.formData();
+              const file = formData.get("file") as File;
+              requestedCompanyId = (formData.get("companyId") as string) || "";
 
-      if (!file) {
-        return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
-      }
+                if (!file) {
+                  return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
+                }
 
-      fileText = await file.text();
-      fileName = file.name || "";
-    } else if (contentType.includes("application/json")) {
-      const body = await req.json();
-      companyId = body.companyId;
-      if (Array.isArray(body.leads)) {
-        return processLeadsArray(body.leads, companyId);
-      }
-      fileText = body.content || "";
-      fileName = body.fileName || "";
-    } else {
-      fileText = await req.text();
-    }
+                fileText = await file.text();
+              } else if (contentType.includes("application/json")) {
+                const body = await req.json();
+                requestedCompanyId = typeof body?.companyId === "string" ? body.companyId : "";
+                const role = (context.user?.role || "").toUpperCase();
+                if (requestedCompanyId && requestedCompanyId !== context.companyId && role !== "SUPER_ADMIN") {
+                  return NextResponse.json({ error: "Forbidden: Cross-tenant import denied" }, { status: 403 });
+                }
+                const effectiveCompanyId = role === "SUPER_ADMIN" && requestedCompanyId ? requestedCompanyId : context.companyId!;
+                if (Array.isArray(body?.leads)) {
+                  return processLeadsArray(body.leads, effectiveCompanyId);
+                }
+                fileText = body?.content || "";
+              } else {
+                fileText = await req.text();
+              }
 
-    if (!companyId) {
-      return NextResponse.json({ error: "Company ID is required" }, { status: 400 });
-    }
+                const role = (context.user?.role || "").toUpperCase();
+                if (requestedCompanyId && requestedCompanyId !== context.companyId && role !== "SUPER_ADMIN") {
+                  return NextResponse.json({ error: "Forbidden: Cross-tenant import denied" }, { status: 403 });
+                }
+              const companyId = role === "SUPER_ADMIN" && requestedCompanyId ? requestedCompanyId : context.companyId!;
 
-    let records: any[] = [];
+              if (!companyId) {
+                return NextResponse.json({ error: "Company ID is required" }, { status: 400 });
+              }
 
-    // Detect JSON vs CSV
-    const trimmed = fileText.trim();
-    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        records = Array.isArray(parsed) ? parsed : [parsed];
-      } catch {
-        records = parseCsv(trimmed);
-      }
-    } else {
-      records = parseCsv(trimmed);
-    }
+              let records: any[] = [];
 
-    if (!records || records.length === 0) {
-      return NextResponse.json(
-        { error: "No valid lead records found in the uploaded file" },
-        { status: 400 }
-      );
-    }
+                  // Detect JSON vs CSV
+                  const trimmed = fileText.trim();
+                  if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+                    try {
+                      const parsed = JSON.parse(trimmed);
+                      records = Array.isArray(parsed) ? parsed : [parsed];
+                    } catch {
+                      records = parseCsv(trimmed);
+                    }
+                  } else {
+                    records = parseCsv(trimmed);
+                  }
 
-    return await processLeadsArray(records, companyId);
-  } catch (error: any) {
-    console.error("[LEAD_IMPORT_ERROR]", error);
-    return NextResponse.json(
-      { error: error.message || "Failed to process lead import" },
-      { status: 500 }
-    );
-  }
-}
+                  if (!records || records.length === 0) {
+                    return NextResponse.json(
+                      { error: "No valid lead records found in the uploaded file" },
+                      { status: 400 }
+                    );
+                  }
+
+                  return await processLeadsArray(records, companyId);
+                } catch (error: any) {
+                  console.error("[LEAD_IMPORT_ERROR]", error);
+                  return NextResponse.json(
+        { error: "Failed to process lead import" },
+                    { status: 500 }
+                  );
+                }
+              },
+              { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
 async function processLeadsArray(rawLeads: any[], companyId: string) {
   let created = 0;
@@ -126,6 +138,13 @@ async function processLeadsArray(rawLeads: any[], companyId: string) {
       });
 
       if (existing) {
+        if (existing.companyId && existing.companyId !== companyId) {
+          skipped++;
+          if (errors.length < 5) {
+            errors.push(`Row ${i + 1} (${phone}): Lead belongs to another tenant`);
+          }
+          continue;
+        }
         await prisma.lead.update({
           where: { id: existing.id },
           data: {
@@ -135,7 +154,7 @@ async function processLeadsArray(rawLeads: any[], companyId: string) {
             businessType: businessType || undefined,
             preferredChannel,
             tag: tag || undefined,
-            companyId, // reassign/ensure scoped to importing store
+            companyId,
           },
         });
         updated++;
@@ -198,8 +217,8 @@ function parseCsv(text: string): any[] {
   const delimiter = headerLine.includes("\t")
     ? "\t"
     : headerLine.includes(";")
-    ? ";"
-    : ",";
+      ? ";"
+      : ",";
 
   const headers = splitCsvRow(headerLine, delimiter).map((h) =>
     h.trim().toLowerCase().replace(/[^a-z0-9]/g, "")
