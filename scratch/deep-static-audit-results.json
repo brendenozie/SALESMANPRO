@@ -1,18 +1,18 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 895,
+    "withApiHandlerCount": 902,
     "withApiHandlerAuthDisabledCount": 20,
-    "withApiHandlerTenantDisabledCount": 55,
-    "unauthenticatedAdminOrSuperAdminCount": 72,
+    "withApiHandlerTenantDisabledCount": 58,
+    "unauthenticatedAdminOrSuperAdminCount": 69,
     "unauthenticatedFinancialOrOrdersCount": 22,
     "bodyCompanyIdTrustRiskCount": 260,
-    "errorMessageLeakageCount": 432,
-    "unboundedFindManyCount": 287,
+    "errorMessageLeakageCount": 429,
+    "unboundedFindManyCount": 286,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 947,
-    "noRateLimitFiles": 476
+    "wildcardCorsFiles": 954,
+    "noRateLimitFiles": 469
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -653,36 +653,6 @@
           "PATCH",
           "PUT",
           "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/transport/shifts/[id]/route.ts",
-        "endpoint": "/api/admin/transport/shifts/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/transport/shifts/[id]/manifest/route.ts",
-        "endpoint": "/api/admin/transport/shifts/[id]/manifest",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/transport/shifts/check-availability/route.ts",
-        "endpoint": "/api/admin/transport/shifts/check-availability",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -5898,38 +5868,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/super-admin/email/audience/route.ts",
-        "endpoint": "/api/super-admin/email/audience",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/super-admin/email/overview/route.ts",
-        "endpoint": "/api/super-admin/email/overview",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 69,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/super-admin/email/test/route.ts",
-        "endpoint": "/api/super-admin/email/test",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 41,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/super-admin/integrations/route.ts",
         "endpoint": "/api/super-admin/integrations",
         "category": "super-admin",
@@ -10783,17 +10721,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/transport/shifts/[id]/manifest/route.ts",
-        "endpoint": "/api/admin/transport/shifts/[id]/manifest",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 34,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/travel-bookings/route.ts",
         "endpoint": "/api/admin/travel-bookings",
         "category": "admin",
@@ -12212,9 +12139,9 @@
       }
     ],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 947,
-    "noRateLimitFiles": 476,
-    "withApiHandlerCount": 895,
+    "wildcardCorsFiles": 954,
+    "noRateLimitFiles": 469,
+    "withApiHandlerCount": 902,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",
@@ -12793,8 +12720,38 @@
         "detail": "withApiHandler with requireTenant: false"
       },
       {
+        "routeFile": "app/api/super-admin/email/audience/route.ts",
+        "endpoint": "/api/super-admin/email/audience",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
         "routeFile": "app/api/super-admin/email/broadcast/route.ts",
         "endpoint": "/api/super-admin/email/broadcast",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/email/overview/route.ts",
+        "endpoint": "/api/super-admin/email/overview",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/email/test/route.ts",
+        "endpoint": "/api/super-admin/email/test",
         "category": "super-admin",
         "priorityTier": "P0",
         "methods": [
