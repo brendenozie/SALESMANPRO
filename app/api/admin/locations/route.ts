@@ -23,6 +23,7 @@ async function handleGetLocations(request: Request) {
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
   const rawLocations = await prisma.location.findMany({
+    take: 500,
     orderBy: {
       sortOrder: "asc", // Order by sortOrder for consistent list/tree building
     },

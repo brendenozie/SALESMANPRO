@@ -27,6 +27,7 @@ async function handleGetPackages(request: Request, { params }: RouteParams) {
   } catch (e) {}
 
   const packages = await prisma.package.findMany({
+    take: 200,
     where: { companyId },
     orderBy: {
       createdAt: 'desc'

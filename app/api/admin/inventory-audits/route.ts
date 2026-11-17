@@ -16,6 +16,7 @@ async function handleGetAudits(request: Request) {
   }
 
   const audits = await prisma.inventoryAudit.findMany({
+    take: 200,
     where: { companyId },
     include: { conductor: { select: { id: true, name: true, email: true } } },
     orderBy: { auditDate: "desc" },

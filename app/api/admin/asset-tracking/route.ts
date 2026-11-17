@@ -21,6 +21,7 @@ async function handleGetAssetTracking(request: Request) {
   }
 
   const logs = await prisma.assetTracking.findMany({
+    take: 500,
     where: whereClause,
     include: {
       asset: true,

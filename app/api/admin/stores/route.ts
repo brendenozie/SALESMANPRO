@@ -61,6 +61,7 @@ async function getStaff(req: Request) {
   } catch (e) {}
 
   let staffMembers = await prisma.staffProfile.findMany({
+      take: 500,
       where: whereClause,
       include: {
         user: { select: { id: true, name: true, email: true, phone: true, profilePicture: true } },

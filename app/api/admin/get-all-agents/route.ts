@@ -27,6 +27,7 @@ const getAgentsLogic = async (req: Request) => {
   } catch (e) {}
 
   const agents = await prisma.salesAgent.findMany({
+        take: 200,
         where: { companyId },
         include: { user: {
             select: { id: true, name: true, email: true }

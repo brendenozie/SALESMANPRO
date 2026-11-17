@@ -45,6 +45,7 @@ async function handleGetLocations(req: Request, { params }: RouteParams) {
   const resolvedCompanyId = company ? company.id : companyId;
 
   const companyLocations = await prisma.companyLocation.findMany({
+    take: 500,
     where: { companyId: resolvedCompanyId },
     include: { location: true },
     orderBy: { sortOrder: "asc" },
@@ -62,6 +63,7 @@ async function handleGetLocations(req: Request, { params }: RouteParams) {
   let parentLocations: any[] = [];
   if (missingParentIds.length > 0) {
     parentLocations = await prisma.location.findMany({
+      take: 200,
       where: { id: { in: missingParentIds } },
     });
   }

@@ -15,6 +15,7 @@ async function handleGetInventoryItems(request: Request) {
   }
 
   const items = await prisma.inventoryItem.findMany({
+    take: 500,
     where: { companyId },
     include: { product: true },
     orderBy: { createdAt: "desc" },

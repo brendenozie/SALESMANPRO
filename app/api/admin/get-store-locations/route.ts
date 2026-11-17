@@ -48,6 +48,7 @@ async function fetchCompanyLocations(
 
   // 3. Retrieve CompanyLocation records
   const companyLocations = await prisma.companyLocation.findMany({
+    take: 200,
     where: { companyId: companyId },
     include: {
       location: { // Include the full Location object

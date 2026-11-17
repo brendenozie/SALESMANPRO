@@ -16,6 +16,7 @@ async function handleGetAssets(request: Request) {
   }
 
   const assets = await prisma.asset.findMany({
+    take: 500,
     where: { companyId },
     include: { tracking: true },
     orderBy: { createdAt: "desc" },

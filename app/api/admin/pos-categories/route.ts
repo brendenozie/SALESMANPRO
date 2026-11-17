@@ -29,6 +29,7 @@ const getStoreCategories = async (request: Request) => {
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
   const storeCategories = await prisma.storeCategory.findMany({
+    take: 200,
     where: whereClause,
     include: {
       category: {

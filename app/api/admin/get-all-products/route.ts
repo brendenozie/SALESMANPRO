@@ -28,6 +28,7 @@ async function fetchProductsByCompany(req: Request) {
   } catch (e) {}
   
   const products = await prisma.product.findMany({
+    take: 500,
     where: { companyId },
     include: {
       inventoryItems: true,

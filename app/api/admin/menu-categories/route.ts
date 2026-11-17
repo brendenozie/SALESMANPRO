@@ -22,6 +22,7 @@ async function handleGetCategories(request: Request, context: { params: any; com
   } catch (e) {}
 
   const categories = await prisma.productCategory.findMany({
+    take: 200,
     where: { companyId },
     orderBy: { sortOrder: 'asc' },
   });

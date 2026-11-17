@@ -42,6 +42,7 @@ export const GET = withApiHandler(
     } catch (e) {}
 
     const categories = await prisma.productCategory.findMany({
+      take: 200,
       where: { companyId },
       orderBy: { sortOrder: "asc" },
     });

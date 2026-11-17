@@ -29,6 +29,7 @@ async function fetchAllAgents(request: Request) {
   } catch (e) {}
 
   const agents = await prisma.salesAgent.findMany({
+    take: 200,
     where: {
       AgentInventory: {
         some: {
