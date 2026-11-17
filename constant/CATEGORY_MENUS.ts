@@ -6095,13 +6095,11 @@ export const getCategoryMenus = (
     ],
   },
   {
-    label: "Showings",
     label: "Test Drives & Viewings",
     href: `/admin/${adminSlug}/showings`,
     icon: CalendarDaysIcon,
     minTier: "Ghuba Growth",
   }, // Schedule and manage property viewings
-      },
   {
     label: "Quotations",
     href: `/admin/${adminSlug}/quotations`,
@@ -6120,7 +6118,6 @@ export const getCategoryMenus = (
     icon: DocumentTextIcon,
     // minTier removed: payments dashboard always accessible
   }, // Manage offers, sales agreements, and contracts
-      },
   {
     label: "Payments",
     href: `/admin/${adminSlug}/companyPaymentsDashboard`,
@@ -6272,13 +6269,11 @@ export const getCategoryMenus = (
       ],
     },
     {
-      label: "Showings",
       label: "Test Drives & Viewings",
       href: `/admin/${adminSlug}/showings`,
       icon: CalendarDaysIcon,
       minTier: "Ghuba Growth",
     }, // Schedule and manage property viewings
-      },
     {
       label: "Quotations",
       href: `/admin/${adminSlug}/quotations`,
@@ -6297,7 +6292,6 @@ export const getCategoryMenus = (
       icon: DocumentTextIcon,
       // minTier removed: payments dashboard always accessible
     }, // Manage offers, sales agreements, and contracts
-      },
     {
       label: "Payments",
       href: `/admin/${adminSlug}/companyPaymentsDashboard`,
