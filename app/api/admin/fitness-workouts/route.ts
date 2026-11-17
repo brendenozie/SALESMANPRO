@@ -11,10 +11,12 @@ export const GET = withApiHandler(
 
     const [exercises, plans] = await Promise.all([
       prisma.fitnessExercise.findMany({
+        take: 200,
         where: { companyId },
         orderBy: { createdAt: "desc" },
       }),
       prisma.fitnessTrainingPlan.findMany({
+        take: 200,
         where: { companyId },
         include: {
           consumer: { select: { id: true, user: { select: { name: true, email: true } } } },

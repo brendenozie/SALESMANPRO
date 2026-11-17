@@ -17,6 +17,7 @@ const getClients = async (_req: Request, context: HandlerContext) => {
     } catch (e) { }
 
     const clients = await prisma.client.findMany({
+      take: 500,
       where: { companyId },
       include: {
         user: { select: { name: true, email: true, phone: true } },

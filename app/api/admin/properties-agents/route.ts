@@ -18,6 +18,7 @@ import { formatResponse } from "@/lib/formatResponse";
       } catch (e) { }
 
       const salesAgents = await prisma.salesAgent.findMany({
+        take: 200,
         where: { companyId },
         include: { user: true },
         orderBy: { createdAt: "desc" },

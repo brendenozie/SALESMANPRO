@@ -19,6 +19,7 @@ const getLocations = async (req: Request) => {
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
   const locations = await prisma.location.findMany({
+    take: 200,
     include: {
       _count: { select: { marketplaceListings: true } },
       parent: { select: { id: true, name: true } },

@@ -20,6 +20,7 @@ import { FitnessMembershipStatus } from "@prisma/client";
       if (consumerId) where.consumerId = consumerId;
 
               const memberships = await prisma.fitnessMembership.findMany({
+                take: 500,
                 where,
                 include: {
                   plan: true,

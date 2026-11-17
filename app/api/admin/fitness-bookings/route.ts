@@ -29,6 +29,7 @@ const formatTime = (date: Date | null) =>
       } catch (e) { }
 
       const bookings = await prisma.booking.findMany({
+        take: 500,
         where: {
           companyId,
         },

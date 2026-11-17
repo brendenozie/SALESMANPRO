@@ -50,6 +50,7 @@ const getProgramsLogic = async (request: Request, context: RouteContext) => {
 
   // 2. Fetch courses (programs) for this company
   const courses = await prisma.course.findMany({
+    take: 200,
     where: {
       companyId: company.id,
     },

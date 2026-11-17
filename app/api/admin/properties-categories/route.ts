@@ -17,6 +17,7 @@ const getCategories = async (_request: Request, context: HandlerContext) => {
     } catch (e) { }
 
     const categories = await prisma.propertyCategory.findMany({
+      take: 200,
       include: {
         _count: { select: { properties: true } },
         parentCategory: { select: { id: true, name: true } },

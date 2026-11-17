@@ -47,6 +47,7 @@ import { formatResponse } from "@/lib/formatResponse";
       } catch (e) { }
 
             const properties = await prisma.property.findMany({
+              take: 200,
               where,
               include: {
                 category: true,

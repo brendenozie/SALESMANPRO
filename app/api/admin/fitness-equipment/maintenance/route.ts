@@ -18,6 +18,7 @@ import { MaintenanceStatus } from "@prisma/client";
       if (equipmentId) where.equipmentId = equipmentId;
 
       const logs = await prisma.equipmentMaintenance.findMany({
+        take: 200,
         where,
         include: {
           equipment: { select: { id: true, name: true, category: true, roomOrArea: true } },
