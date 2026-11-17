@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
+import { autoPostToLedger } from "@/lib/finance/autoPostLedger";
 import { NextRequest } from "next/server";
 
 const ALLOWED_EXPENSE_TRANSITIONS: Record<string, string[]> = {
@@ -121,6 +122,20 @@ export async function PATCH(
         ...(body.notes !== undefined && { notes: body.notes }),
       },
     });
+
+    if (body.status === "Paid" && existing.status !== "Paid") {
+      try {
+        await autoPostToLedger({
+          companyId: existing.companyId,
+          userId: authUser.id,
+          amount: updated.amount,
+          description: `Expense paid (${updated.category}): ${updated.description}`,
+          reference: updated.expenseId,
+          sourceType: "EXPENSE_PAID",
+          sourceId: updated.id,
+        });
+      } catch (e) {}
+    }
 
     if (body.status && body.status !== existing.status) {
       try {

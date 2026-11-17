@@ -6,7 +6,10 @@ import {
   PlusCircleIcon,
   ExclamationTriangleIcon,
   XMarkIcon,
+  ArrowDownTrayIcon,
+  DocumentPlusIcon,
 } from "@heroicons/react/24/solid";
+import { downloadCsv } from "@/lib/finance/csvExport";
 
 interface Contract {
   id: string;
@@ -134,6 +137,41 @@ export default function ContractsClient({
     fetchContracts();
   };
 
+  const handleGenerateInvoice = async (contractId: string) => {
+    setError(null);
+    const res = await fetch(`/api/admin/finance-contracts`, {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ companyId, action: "GENERATE_INVOICE", contractId }),
+    });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      setError(json.message || "Failed to generate invoice");
+      return;
+    }
+    alert(json.message || `Invoice ${json.data?.invoice?.invoiceNumber} generated`);
+  };
+
+  const handleExportCsv = () => {
+    downloadCsv(
+      `contracts-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Contract #", "Title", "Category", "Counterparty", "Value", "Currency", "Status", "Start Date", "End Date", "Version"],
+      contracts.map((c) => [
+        c.contractNumber,
+        c.title,
+        c.category,
+        c.counterpartyName,
+        c.value,
+        c.currency,
+        c.status,
+        c.startDate ? new Date(c.startDate).toISOString().slice(0, 10) : "",
+        c.endDate ? new Date(c.endDate).toISOString().slice(0, 10) : "",
+        c.version,
+      ])
+    );
+  };
+
   return (
     <div className="min-h-screen bg-gray-900 text-white p-6 md:p-10">
       <div className="max-w-screen-xl mx-auto space-y-6">
@@ -147,13 +185,22 @@ export default function ContractsClient({
               Draft, review, approve, sign, and monitor contract obligations &amp; renewals.
             </p>
           </div>
-          <button
-            onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 font-semibold text-sm"
-          >
-            <PlusCircleIcon className="w-5 h-5" />
-            New Contract
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 font-semibold text-sm"
+            >
+              <ArrowDownTrayIcon className="w-4 h-4" />
+              Export CSV
+            </button>
+            <button
+              onClick={() => setShowModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 font-semibold text-sm"
+            >
+              <PlusCircleIcon className="w-5 h-5" />
+              New Contract
+            </button>
+          </div>
         </div>
 
         {expiringSoonCount > 0 && (
@@ -238,6 +285,14 @@ export default function ContractsClient({
                       </span>
                     </td>
                     <td className="p-4 text-right space-x-2">
+                      {["SIGNED", "ACTIVE", "RENEWAL_PENDING"].includes(c.status) && c.value > 0 && (
+                        <button
+                          onClick={() => handleGenerateInvoice(c.id)}
+                          className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-xs font-semibold"
+                        >
+                          <DocumentPlusIcon className="w-3.5 h-3.5" /> Generate Invoice
+                        </button>
+                      )}
                       {(NEXT_STAGE_MAP[c.status] || []).map((action) => (
                         <button
                           key={action.next}

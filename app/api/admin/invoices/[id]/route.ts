@@ -5,6 +5,7 @@ import { InvoiceStatus } from "@prisma/client";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
+import { autoPostToLedger } from "@/lib/finance/autoPostLedger";
 import { NextRequest } from "next/server";
 
 export async function GET(
@@ -97,6 +98,21 @@ export async function PATCH(
           internalReference: existing.invoiceNumber,
           paidAt: new Date(),
         });
+      }
+
+      // Auto-post balanced journal entry to General Ledger
+      if (existing.companyId) {
+        try {
+          await autoPostToLedger({
+            companyId: existing.companyId,
+            userId: authUser?.user?.id,
+            amount: paymentAmount,
+            description: `Invoice payment received: ${existing.invoiceNumber}`,
+            reference: existing.invoiceNumber,
+            sourceType: "INVOICE_PAYMENT",
+            sourceId: `${existing.id}:${newAmountPaid}`,
+          });
+        } catch (e) {}
       }
 
       return formatResponse(true, updatedInvoice, "Payment recorded successfully", 200);

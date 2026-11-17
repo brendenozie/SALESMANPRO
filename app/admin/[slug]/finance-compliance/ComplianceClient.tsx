@@ -6,7 +6,9 @@ import {
   PlusCircleIcon,
   ExclamationTriangleIcon,
   XMarkIcon,
+  ArrowDownTrayIcon,
 } from "@heroicons/react/24/solid";
+import { downloadCsv } from "@/lib/finance/csvExport";
 
 interface Obligation {
   id: string;
@@ -97,6 +99,23 @@ export default function ComplianceClient({
     fetchObligations();
   };
 
+  const handleExportCsv = () => {
+    downloadCsv(
+      `compliance-register-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Title", "Framework", "Department", "Owner", "Due Date", "Risk Severity", "Financial Exposure", "Status"],
+      obligations.map((o) => [
+        o.title,
+        o.framework,
+        o.department,
+        o.ownerName || "",
+        new Date(o.dueDate).toISOString().slice(0, 10),
+        o.riskSeverity,
+        o.financialExposure,
+        o.status,
+      ])
+    );
+  };
+
   return (
     <div className="min-h-screen bg-gray-900 text-white p-6 md:p-10">
       <div className="max-w-screen-xl mx-auto space-y-6">
@@ -110,13 +129,22 @@ export default function ComplianceClient({
               Track regulatory obligations (Kenya DPA 2019, KRA/eTIMS, Companies Act, AML/CFT) and risk exposure.
             </p>
           </div>
-          <button
-            onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm"
-          >
-            <PlusCircleIcon className="w-5 h-5" />
-            Add Obligation
-          </button>
+          <div className="flex gap-2">
+            <button
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 border border-gray-700 font-semibold text-sm"
+            >
+              <ArrowDownTrayIcon className="w-4 h-4" />
+              Export CSV
+            </button>
+            <button
+              onClick={() => setShowModal(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-semibold text-sm"
+            >
+              <PlusCircleIcon className="w-5 h-5" />
+              Add Obligation
+            </button>
+          </div>
         </div>
 
         {overdueCount > 0 && (
@@ -165,11 +193,10 @@ export default function ComplianceClient({
                     <td className="p-4 text-xs text-gray-300">{o.framework}</td>
                     <td className="p-4 text-xs">
                       <span
-                        className={`px-2 py-0.5 rounded-full font-bold ${
-                          o.riskSeverity === "CRITICAL" || o.riskSeverity === "HIGH"
+                        className={`px-2 py-0.5 rounded-full font-bold ${o.riskSeverity === "CRITICAL" || o.riskSeverity === "HIGH"
                             ? "bg-rose-500/20 text-rose-300"
                             : "bg-amber-500/20 text-amber-300"
-                        }`}
+                          }`}
                       >
                         {o.riskSeverity}
                       </span>
@@ -184,11 +211,10 @@ export default function ComplianceClient({
                     </td>
                     <td className="p-4">
                       <span
-                        className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                          o.status === "COMPLIANT"
+                        className={`px-2.5 py-1 rounded-full text-xs font-bold ${o.status === "COMPLIANT"
                             ? "bg-emerald-500/20 text-emerald-300"
                             : "bg-gray-700 text-gray-200"
-                        }`}
+                          }`}
                       >
                         {o.status}
                       </span>

@@ -3,6 +3,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { roundMoney } from "@/lib/finance/accountingEngine";
+import { emitFinanceLegalNotification } from "@/lib/finance/autoPostLedger";
 
 export async function GET(req: Request) {
   try {
@@ -16,9 +17,23 @@ export async function GET(req: Request) {
     });
 
     const now = new Date();
-    const overdueCount = obligations.filter(
+    const overdue = obligations.filter(
       (o) => new Date(o.dueDate) < now && o.status !== "COMPLIANT"
-    ).length;
+    );
+    const overdueCount = overdue.length;
+
+    for (const o of overdue.slice(0, 5)) {
+      emitFinanceLegalNotification({
+        companyId,
+        title: `Overdue Compliance Obligation: ${o.title}`,
+        message: `${o.framework} obligation was due on ${new Date(o.dueDate).toLocaleDateString()} (Risk: ${o.riskSeverity}).`,
+        eventType: "COMPLIANCE_OVERDUE",
+        severity: o.riskSeverity === "CRITICAL" || o.riskSeverity === "HIGH" ? "CRITICAL" : "WARNING",
+        resourceType: "compliance",
+        resourceId: o.id,
+        idempotencyKey: `compliance-overdue-${o.id}-${new Date(o.dueDate).toISOString().slice(0, 10)}`,
+      }).catch(() => { });
+    }
 
     return formatResponse(
       true,
@@ -81,7 +96,7 @@ export async function POST(req: Request) {
           details: JSON.stringify({ companyId, id: obligation.id, title: obligation.title, framework: obligation.framework }),
         },
       });
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, { obligation }, "Compliance obligation created", 201);
   } catch (error: any) {
@@ -133,7 +148,7 @@ export async function PATCH(req: Request) {
             }),
           },
         });
-      } catch (e) {}
+      } catch (e) { }
     }
 
     return formatResponse(true, { obligation: updated }, "Compliance obligation updated", 200);

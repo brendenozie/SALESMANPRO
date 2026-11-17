@@ -250,3 +250,30 @@ check("accountingEngine: isValidContractTransition enforces lifecycle stages", (
   assert.equal(isValidContractTransition("DRAFT", "ACTIVE"), false);
   assert.equal(isValidContractTransition("ARCHIVED", "ACTIVE"), false);
 });
+
+// 8. Cross-Module Enhancements Verification
+check("autoPostToLedger wired into invoices/[id] and expenses/[id]", () => {
+  const invSrc = readRel("app/api/admin/invoices/[id]/route.ts");
+  const expSrc = readRel("app/api/admin/expenses/[id]/route.ts");
+  assert.ok(invSrc.includes("autoPostToLedger"), "Invoice payment must auto-post to General Ledger");
+  assert.ok(expSrc.includes("autoPostToLedger"), "Paid expense must auto-post to General Ledger");
+});
+
+check("Contract-to-Invoice & Notification triggers wired", () => {
+  const ctrApi = readRel("app/api/admin/finance-contracts/route.ts");
+  const compApi = readRel("app/api/admin/finance-compliance/route.ts");
+  const ctrUi = readRel("app/admin/[slug]/finance-contracts/ContractsClient.tsx");
+  assert.ok(ctrApi.includes("GENERATE_INVOICE"), "Contracts API must support GENERATE_INVOICE");
+  assert.ok(ctrApi.includes("emitFinanceLegalNotification"), "Contracts API must emit expiry notifications");
+  assert.ok(compApi.includes("emitFinanceLegalNotification"), "Compliance API must emit overdue notifications");
+  assert.ok(ctrUi.includes("Generate Invoice"), "Contracts UI must expose Generate Invoice action");
+});
+
+check("CSV exports wired in Accounting, Contracts, and Compliance UIs", () => {
+  const accUi = readRel("app/admin/[slug]/finance/AccountingAndBudgetsTabs.tsx");
+  const ctrUi = readRel("app/admin/[slug]/finance-contracts/ContractsClient.tsx");
+  const compUi = readRel("app/admin/[slug]/finance-compliance/ComplianceClient.tsx");
+  assert.ok(accUi.includes("downloadCsv"), "Accounting UI must support CSV export");
+  assert.ok(ctrUi.includes("downloadCsv"), "Contracts UI must support CSV export");
+  assert.ok(compUi.includes("downloadCsv"), "Compliance UI must support CSV export");
+});

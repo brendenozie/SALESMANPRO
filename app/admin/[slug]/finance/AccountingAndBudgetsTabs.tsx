@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { downloadCsv } from "@/lib/finance/csvExport";
 
 interface Account {
   id: string;
@@ -322,9 +323,8 @@ export function AccountingTab({
             </p>
           </div>
           <span
-            className={`px-3 py-1 rounded-full text-xs font-bold ${
-              isBalanced ? "bg-emerald-500/20 text-emerald-400" : "bg-amber-500/20 text-amber-400"
-            }`}
+            className={`px-3 py-1 rounded-full text-xs font-bold ${isBalanced ? "bg-emerald-500/20 text-emerald-400" : "bg-amber-500/20 text-amber-400"
+              }`}
           >
             Dr {totalDebit.toFixed(2)} / Cr {totalCredit.toFixed(2)} {isBalanced ? "• BALANCED" : "• UNBALANCED"}
           </span>
@@ -433,13 +433,33 @@ export function AccountingTab({
         {/* Recent Journals */}
         {journals.length > 0 && (
           <div className="pt-4 border-t border-slate-500/20 space-y-2">
-            <h3 className="text-sm font-bold">General Ledger Entries</h3>
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold">General Ledger Entries</h3>
+              <button
+                type="button"
+                onClick={() =>
+                  downloadCsv(
+                    `general-ledger-${new Date().toISOString().slice(0, 10)}.csv`,
+                    ["Entry #", "Date", "Description", "Reference", "Status"],
+                    journals.map((j) => [
+                      j.entryNumber,
+                      new Date(j.date).toISOString().slice(0, 10),
+                      j.description,
+                      j.reference || "",
+                      j.status,
+                    ])
+                  )
+                }
+                className="px-3 py-1 rounded-lg border border-slate-500/30 text-xs font-semibold"
+              >
+                Export GL CSV
+              </button>
+            </div>
             {journals.slice(0, 10).map((j) => (
               <div
                 key={j.id}
-                className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
-                  isDarkMode ? "border-slate-800 bg-slate-800/40" : "border-slate-200 bg-slate-50"
-                }`}
+                className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${isDarkMode ? "border-slate-800 bg-slate-800/40" : "border-slate-200 bg-slate-50"
+                  }`}
               >
                 <div>
                   <span className="font-mono font-bold">{j.entryNumber}</span> — {j.description}
@@ -465,213 +485,225 @@ export function AccountingTab({
       {/* Trial Balance */}
       {trialBalance && (
         <div className={`rounded-2xl p-6 border space-y-4 ${cardBg}`}>
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-black">Trial Balance</h2>
-            <span
-              className={`px-3 py-1 rounded-full text-xs font-bold ${
-                trialBalance.isBalanced ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"
-              }`}
-            >
-              {trialBalance.isBalanced ? "BALANCED" : "OUT OF BALANCE"}
-            </span>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className={`border-b ${isDarkMode ? "border-slate-800" : "border-slate-200"} ${muted}`}>
-                  <th className="py-2 text-left">Code</th>
-                  <th className="py-2 text-left">Account</th>
-                  <th className="py-2 text-right">Debit ({currency})</th>
-                  <th className="py-2 text-right">Credit ({currency})</th>
-                </tr>
-              </thead>
-              <tbody>
-                {trialBalance.rows.map((r) => (
-                  <tr key={r.accountId} className={`border-b ${isDarkMode ? "border-slate-800/60" : "border-slate-100"}`}>
-                    <td className="py-2 font-mono">{r.code}</td>
-                    <td className="py-2">{r.name}</td>
-                    <td className="py-2 text-right font-mono">{r.debitBalance > 0 ? r.debitBalance.toLocaleString() : "—"}</td>
-                    <td className="py-2 text-right font-mono">{r.creditBalance > 0 ? r.creditBalance.toLocaleString() : "—"}</td>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-xl font-black">Trial Balance</h2>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadCsv(
+                      `trial-balance-${new Date().toISOString().slice(0, 10)}.csv`,
+                      ["Code", "Account", "Type", `Debit (${currency})`, `Credit (${currency})`],
+                      trialBalance.rows.map((r) => [r.code, r.name, r.type, r.debitBalance, r.creditBalance])
+                    )
+                  }
+                  className="px-3 py-1 rounded-lg border border-slate-500/30 text-xs font-semibold"
+                >
+                  Export CSV
+                </button>
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-bold ${trialBalance.isBalanced ? "bg-emerald-500/20 text-emerald-400" : "bg-rose-500/20 text-rose-400"
+                    }`}
+                >
+                  {trialBalance.isBalanced ? "BALANCED" : "OUT OF BALANCE"}
+                </span>
+              </div>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className={`border-b ${isDarkMode ? "border-slate-800" : "border-slate-200"} ${muted}`}>
+                    <th className="py-2 text-left">Code</th>
+                    <th className="py-2 text-left">Account</th>
+                    <th className="py-2 text-right">Debit ({currency})</th>
+                    <th className="py-2 text-right">Credit ({currency})</th>
                   </tr>
-                ))}
-                <tr className="font-black">
-                  <td colSpan={2} className="py-3">Total</td>
-                  <td className="py-3 text-right font-mono">{trialBalance.totalDebit.toLocaleString()}</td>
-                  <td className="py-3 text-right font-mono">{trialBalance.totalCredit.toLocaleString()}</td>
-                </tr>
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {trialBalance.rows.map((r) => (
+                    <tr key={r.accountId} className={`border-b ${isDarkMode ? "border-slate-800/60" : "border-slate-100"}`}>
+                      <td className="py-2 font-mono">{r.code}</td>
+                      <td className="py-2">{r.name}</td>
+                      <td className="py-2 text-right font-mono">{r.debitBalance > 0 ? r.debitBalance.toLocaleString() : "—"}</td>
+                      <td className="py-2 text-right font-mono">{r.creditBalance > 0 ? r.creditBalance.toLocaleString() : "—"}</td>
+                    </tr>
+                  ))}
+                  <tr className="font-black">
+                    <td colSpan={2} className="py-3">Total</td>
+                    <td className="py-3 text-right font-mono">{trialBalance.totalDebit.toLocaleString()}</td>
+                    <td className="py-3 text-right font-mono">{trialBalance.totalCredit.toLocaleString()}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
       )}
-    </div>
-  );
+        </div>
+      );
 }
 
-export function BudgetsTab({
-  companyId,
-  currency,
-  isDarkMode,
+      export function BudgetsTab({
+        companyId,
+        currency,
+        isDarkMode,
 }: {
-  companyId: string;
-  currency: string;
-  isDarkMode: boolean;
+        companyId: string;
+      currency: string;
+      isDarkMode: boolean;
 }) {
   const [budgets, setBudgets] = useState<BudgetItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState({
-    name: "",
-    category: "Operations",
-    department: "General",
-    period: new Date().toISOString().slice(0, 7),
-    startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10),
-    endDate: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10),
-    allocatedAmount: "",
-    alertThresholdPct: "80",
+      const [loading, setLoading] = useState(true);
+      const [form, setForm] = useState({
+        name: "",
+      category: "Operations",
+      department: "General",
+      period: new Date().toISOString().slice(0, 7),
+      startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10),
+      endDate: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10),
+      allocatedAmount: "",
+      alertThresholdPct: "80",
   });
 
-  const cardBg = isDarkMode
-    ? "bg-slate-900 border-slate-800 text-slate-100"
-    : "bg-white border-slate-200 text-slate-900";
-  const inputBg = isDarkMode
-    ? "bg-slate-800 border-slate-700 text-white"
-    : "bg-slate-50 border-slate-300 text-slate-900";
-  const muted = isDarkMode ? "text-slate-400" : "text-slate-500";
+      const cardBg = isDarkMode
+      ? "bg-slate-900 border-slate-800 text-slate-100"
+      : "bg-white border-slate-200 text-slate-900";
+      const inputBg = isDarkMode
+      ? "bg-slate-800 border-slate-700 text-white"
+      : "bg-slate-50 border-slate-300 text-slate-900";
+      const muted = isDarkMode ? "text-slate-400" : "text-slate-500";
 
   const loadBudgets = useCallback(async () => {
-    setLoading(true);
-    try {
+        setLoading(true);
+      try {
       const res = await fetch(`/api/admin/finance/budgets?companyId=${companyId}`, {
         credentials: "include",
       });
       const json = await res.json();
       if (json.success) setBudgets(json.data?.budgets || []);
     } finally {
-      setLoading(false);
+        setLoading(false);
     }
   }, [companyId]);
 
   useEffect(() => {
-    loadBudgets();
+        loadBudgets();
   }, [loadBudgets]);
 
   const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await fetch(`/api/admin/finance/budgets`, {
-      method: "POST",
+        e.preventDefault();
+      const res = await fetch(`/api/admin/finance/budgets`, {
+        method: "POST",
       credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...form, companyId }),
+      headers: {"Content-Type": "application/json" },
+      body: JSON.stringify({...form, companyId}),
     });
-    if (res.ok) {
-      setForm({ ...form, name: "", allocatedAmount: "" });
+      if (res.ok) {
+        setForm({ ...form, name: "", allocatedAmount: "" });
       loadBudgets();
     }
   };
 
-  return (
-    <div className={`rounded-2xl p-6 border space-y-6 ${cardBg}`}>
-      <div>
-        <h2 className="text-xl font-black">Budgets &amp; Expenditure Controls</h2>
-        <p className={`text-xs ${muted}`}>
-          Track planned allocations against approved/paid expenses with automated threshold alerts
-        </p>
-      </div>
-
-      <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-6 gap-2">
-        <input
-          placeholder="Budget Name"
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-          required
-          className={`px-3 py-2 rounded-xl border text-xs md:col-span-2 ${inputBg}`}
-        />
-        <input
-          placeholder="Expense Category (or All)"
-          value={form.category}
-          onChange={(e) => setForm({ ...form, category: e.target.value })}
-          required
-          className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-        />
-        <input
-          type="date"
-          value={form.startDate}
-          onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-          required
-          className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-        />
-        <input
-          type="number"
-          step="0.01"
-          placeholder={`Amount (${currency})`}
-          value={form.allocatedAmount}
-          onChange={(e) => setForm({ ...form, allocatedAmount: e.target.value })}
-          required
-          className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
-        />
-        <button
-          type="submit"
-          className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
-        >
-          + Create Budget
-        </button>
-      </form>
-
-      {loading ? (
-        <p className={`text-xs ${muted}`}>Loading budgets...</p>
-      ) : budgets.length === 0 ? (
-        <p className={`text-xs ${muted}`}>No budgets configured yet.</p>
-      ) : (
-        <div className="space-y-3">
-          {budgets.map((b) => {
-            const barColor =
-              b.alertState === "OVER_BUDGET"
-                ? "bg-rose-500"
-                : b.alertState === "APPROACHING_LIMIT"
-                  ? "bg-amber-500"
-                  : "bg-emerald-500";
-            return (
-              <div
-                key={b.id}
-                className={`p-4 rounded-xl border ${
-                  isDarkMode ? "border-slate-800 bg-slate-800/40" : "border-slate-200 bg-slate-50"
-                }`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <div>
-                    <div className="font-bold text-sm">{b.name}</div>
-                    <div className={`text-xs ${muted}`}>
-                      Category: {b.category} • Period: {b.period}
-                    </div>
-                  </div>
-                  <div className="text-right text-xs">
-                    <div className="font-mono font-bold">
-                      {currency} {b.actualSpent.toLocaleString()} / {b.allocatedAmount.toLocaleString()} ({b.utilizationPct}%)
-                    </div>
-                    <span
-                      className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        b.alertState === "OVER_BUDGET"
-                          ? "bg-rose-500/20 text-rose-400"
-                          : b.alertState === "APPROACHING_LIMIT"
-                            ? "bg-amber-500/20 text-amber-400"
-                            : "bg-emerald-500/20 text-emerald-400"
-                      }`}
-                    >
-                      {b.alertState.replace("_", " ")}
-                    </span>
-                  </div>
-                </div>
-                <div className="w-full h-2 rounded-full bg-slate-700/30 overflow-hidden">
-                  <div
-                    className={`h-full ${barColor}`}
-                    style={{ width: `${Math.min(100, b.utilizationPct)}%` }}
-                  />
-                </div>
-              </div>
-            );
-          })}
+      return (
+      <div className={`rounded-2xl p-6 border space-y-6 ${cardBg}`}>
+        <div>
+          <h2 className="text-xl font-black">Budgets &amp; Expenditure Controls</h2>
+          <p className={`text-xs ${muted}`}>
+            Track planned allocations against approved/paid expenses with automated threshold alerts
+          </p>
         </div>
-      )}
-    </div>
-  );
+
+        <form onSubmit={handleCreate} className="grid grid-cols-1 md:grid-cols-6 gap-2">
+          <input
+            placeholder="Budget Name"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            required
+            className={`px-3 py-2 rounded-xl border text-xs md:col-span-2 ${inputBg}`}
+          />
+          <input
+            placeholder="Expense Category (or All)"
+            value={form.category}
+            onChange={(e) => setForm({ ...form, category: e.target.value })}
+            required
+            className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+          />
+          <input
+            type="date"
+            value={form.startDate}
+            onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+            required
+            className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+          />
+          <input
+            type="number"
+            step="0.01"
+            placeholder={`Amount (${currency})`}
+            value={form.allocatedAmount}
+            onChange={(e) => setForm({ ...form, allocatedAmount: e.target.value })}
+            required
+            className={`px-3 py-2 rounded-xl border text-xs ${inputBg}`}
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+          >
+            + Create Budget
+          </button>
+        </form>
+
+        {loading ? (
+          <p className={`text-xs ${muted}`}>Loading budgets...</p>
+        ) : budgets.length === 0 ? (
+          <p className={`text-xs ${muted}`}>No budgets configured yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {budgets.map((b) => {
+              const barColor =
+                b.alertState === "OVER_BUDGET"
+                  ? "bg-rose-500"
+                  : b.alertState === "APPROACHING_LIMIT"
+                    ? "bg-amber-500"
+                    : "bg-emerald-500";
+              return (
+                <div
+                  key={b.id}
+                  className={`p-4 rounded-xl border ${isDarkMode ? "border-slate-800 bg-slate-800/40" : "border-slate-200 bg-slate-50"
+                    }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div>
+                      <div className="font-bold text-sm">{b.name}</div>
+                      <div className={`text-xs ${muted}`}>
+                        Category: {b.category} • Period: {b.period}
+                      </div>
+                    </div>
+                    <div className="text-right text-xs">
+                      <div className="font-mono font-bold">
+                        {currency} {b.actualSpent.toLocaleString()} / {b.allocatedAmount.toLocaleString()} ({b.utilizationPct}%)
+                      </div>
+                      <span
+                        className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${b.alertState === "OVER_BUDGET"
+                            ? "bg-rose-500/20 text-rose-400"
+                            : b.alertState === "APPROACHING_LIMIT"
+                              ? "bg-amber-500/20 text-amber-400"
+                              : "bg-emerald-500/20 text-emerald-400"
+                          }`}
+                      >
+                        {b.alertState.replace("_", " ")}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-slate-700/30 overflow-hidden">
+                    <div
+                      className={`h-full ${barColor}`}
+                      style={{ width: `${Math.min(100, b.utilizationPct)}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+      );
 }

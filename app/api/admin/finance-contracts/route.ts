@@ -3,6 +3,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { isValidContractTransition, roundMoney } from "@/lib/finance/accountingEngine";
+import { emitFinanceLegalNotification } from "@/lib/finance/autoPostLedger";
 
 export async function GET(req: Request) {
   try {
@@ -23,13 +24,28 @@ export async function GET(req: Request) {
 
     const now = new Date();
     const in30Days = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-    const expiringSoonCount = contracts.filter(
+    const expiringSoon = contracts.filter(
       (c) =>
         c.endDate &&
         new Date(c.endDate) >= now &&
         new Date(c.endDate) <= in30Days &&
         !["EXPIRED", "TERMINATED", "ARCHIVED"].includes(c.status)
-    ).length;
+    );
+    const expiringSoonCount = expiringSoon.length;
+
+    // Emit idempotent notifications for contracts expiring within 30 days
+    for (const c of expiringSoon.slice(0, 5)) {
+      emitFinanceLegalNotification({
+        companyId,
+        title: `Contract Expiring Soon: ${c.contractNumber}`,
+        message: `"${c.title}" with ${c.counterpartyName} expires on ${new Date(c.endDate!).toLocaleDateString()}.`,
+        eventType: "CONTRACT_EXPIRING",
+        severity: "WARNING",
+        resourceType: "contract",
+        resourceId: c.id,
+        idempotencyKey: `contract-expiring-${c.id}-${new Date(c.endDate!).toISOString().slice(0, 10)}`,
+      }).catch(() => { });
+    }
 
     return formatResponse(
       true,
@@ -49,6 +65,77 @@ export async function POST(req: Request) {
     const auth = await authorizeFinanceTenant(req, body?.companyId || null);
     if (!auth.authorized) return auth.response;
     const companyId = auth.companyId;
+
+    // Contract-to-Invoice generation
+    if (body.action === "GENERATE_INVOICE") {
+      const contractId = body.contractId;
+      if (!contractId || !isValidObjectId(contractId)) {
+        return formatResponse(false, null, "Valid contractId is required", 400);
+      }
+
+      const contract = await prisma.legalContract.findFirst({
+        where: { id: contractId, companyId },
+      });
+      if (!contract) {
+        return formatResponse(false, null, "Contract not found", 404);
+      }
+
+      const invoiceAmount = roundMoney(Number(body.amount ?? contract.value ?? 0));
+      if (invoiceAmount <= 0) {
+        return formatResponse(false, null, "Contract value or invoice amount must be greater than zero", 400);
+      }
+
+      const invoiceNumber = `INV-CTR-${Date.now().toString().slice(-7)}`;
+      const invoice = await prisma.invoice.create({
+        data: {
+          companyId,
+          ...(contract.clientId && { clientId: contract.clientId }),
+          invoiceNumber,
+          customerName: contract.counterpartyName,
+          customerEmail: contract.counterpartyEmail || undefined,
+          subtotal: invoiceAmount,
+          amount: invoiceAmount,
+          amountPaid: 0,
+          amountDue: invoiceAmount,
+          currency: contract.currency || "KES",
+          issueDate: new Date(),
+          dueDate: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+          status: "PENDING",
+          notes: `Generated from Contract ${contract.contractNumber}: ${contract.title}`,
+          terms: contract.paymentTerms || "Net 14",
+          items: {
+            create: [
+              {
+                description: `${contract.title} (${contract.contractNumber})`,
+                quantity: 1,
+                unitPrice: invoiceAmount,
+                taxRate: 0,
+                discount: 0,
+                totalPrice: invoiceAmount,
+              },
+            ],
+          },
+        },
+        include: { items: true },
+      });
+
+      try {
+        await prisma.auditLog.create({
+          data: {
+            action: "CONTRACT_INVOICE_GENERATED",
+            userId: auth.userId,
+            details: JSON.stringify({
+              companyId,
+              contractNumber: contract.contractNumber,
+              invoiceNumber: invoice.invoiceNumber,
+              amount: invoice.amount,
+            }),
+          },
+        });
+      } catch (e) { }
+
+      return formatResponse(true, { invoice }, `Invoice ${invoiceNumber} generated from contract`, 201);
+    }
 
     const {
       title,
@@ -127,7 +214,7 @@ export async function POST(req: Request) {
           }),
         },
       });
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, { contract }, "Contract created", 201);
   } catch (error: any) {
@@ -190,7 +277,7 @@ export async function PATCH(req: Request) {
             }),
           },
         });
-      } catch (e) {}
+      } catch (e) { }
     }
 
     return formatResponse(true, { contract: updated }, "Contract updated", 200);
