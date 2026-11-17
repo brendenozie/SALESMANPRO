@@ -106,7 +106,7 @@ export const GET = withApiHandler(async (request: Request) => {
     //             },
     //           },
     //         },
-            
+
     //       },
     //     ],
     //   },
@@ -189,7 +189,7 @@ export const GET = withApiHandler(async (request: Request) => {
 
 
 
-  const formatTime = (date: Date) =>
+const formatTime = (date: Date) =>
   new Date(date).toLocaleTimeString("en-US", {
     hour: "2-digit",
     minute: "2-digit",
