@@ -5,62 +5,72 @@
  * Requires authenticated store admin session, validates consent, and records durable logs.
  */
 
-import { NextRequest } from "next/server";
+import { z } from "zod";
 import { formatResponse } from "@/lib/formatResponse";
-import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { CommunicationService } from "@/lib/outreach/communicationService";
 import { OutreachChannel } from "@/lib/outreach/types";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
-export async function POST(req: NextRequest) {
-  try {
-    const auth = await resolveAIAuth(req);
-    const body = await req.json().catch(() => ({}));
+const sendDirectSchema = z.object({
+  leadId: objectIdSchema.optional().nullable(),
+  recipient: z.string().trim().min(1, "Recipient is required"),
+  recipientName: z.string().trim().optional(),
+  channel: z.enum(["EMAIL", "WHATSAPP", "SMS"]),
+  contentSubject: z.string().optional(),
+  contentBody: z.string().trim().min(1, "Message content is required"),
+  campaignId: objectIdSchema.optional().nullable(),
+  metadata: z.record(z.string(), z.any()).optional(),
+});
 
-    const {
-      leadId,
-      recipient,
-      recipientName,
-      channel,
-      contentSubject,
-      contentBody,
-      campaignId,
-      metadata,
-    } = body;
+export const POST = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      const userId = context.user?.id;
+      if (!companyId || !userId) {
+        return formatResponse(false, null, "Unauthorized", 401);
+      }
 
-    if (!recipient || !recipient.trim()) {
-      return formatResponse(false, null, "Recipient is required", 400);
+      const parsed = await parseJsonBody(req, sendDirectSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
+
+      const {
+        leadId,
+        recipient,
+        recipientName,
+        channel,
+        contentSubject,
+        contentBody,
+        campaignId,
+        metadata,
+      } = parsed.data;
+
+      const result = await CommunicationService.sendDirectMessage({
+        companyId,
+        leadId: leadId || undefined,
+        recipient,
+        recipientName,
+        channel: channel as OutreachChannel,
+        contentSubject,
+        contentBody,
+        campaignId: campaignId || undefined,
+        metadata,
+        userId,
+      });
+
+      return formatResponse(
+        result.success,
+        result,
+        result.success ? "Message dispatched successfully" : result.error || "Message delivery failed",
+        result.success ? 200 : 422
+      );
+    } catch (error) {
+      console.error("[outreach/send-direct] Error:", error);
+      return formatResponse(false, null, "Communication dispatch failed", 500);
     }
-
-    if (!contentBody || !contentBody.trim()) {
-      return formatResponse(false, null, "Message content is required", 400);
-    }
-
-    if (!channel || !["EMAIL", "WHATSAPP", "SMS"].includes(channel)) {
-      return formatResponse(false, null, "Valid channel (EMAIL, WHATSAPP, SMS) is required", 400);
-    }
-
-    const result = await CommunicationService.sendDirectMessage({
-      companyId: auth.companyId,
-      leadId,
-      recipient: recipient.trim(),
-      recipientName,
-      channel: channel as OutreachChannel,
-      contentSubject,
-      contentBody,
-      campaignId,
-      metadata,
-      userId: auth.userId,
-    });
-
-    return formatResponse(
-      result.success,
-      result,
-      result.success ? "Message dispatched successfully" : (result.error || "Message delivery failed"),
-      result.success ? 200 : 422
-    );
-  } catch (error: any) {
-    console.error("[outreach/send-direct] Error:", error);
-    return formatResponse(false, null, error.message || "Communication dispatch failed", 500);
-  }
-}
-
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

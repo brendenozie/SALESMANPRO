@@ -96,17 +96,17 @@ export const GET = withApiHandler(
       const [blogs, podcasts] = await Promise.all([
         blogIds.length > 0
           ? prisma.blog.findMany({
-              where: { id: { in: blogIds } },
-              select: { id: true, title: true, price: true },
-              take: 200,
-            })
+            where: { id: { in: blogIds } },
+            select: { id: true, title: true, price: true },
+            take: 200,
+          })
           : [],
         podcastIds.length > 0
           ? prisma.podcast.findMany({
-              where: { id: { in: podcastIds } },
-              select: { id: true, title: true, price: true },
-              take: 200,
-            })
+            where: { id: { in: podcastIds } },
+            select: { id: true, title: true, price: true },
+            take: 200,
+          })
           : [],
       ]);
 

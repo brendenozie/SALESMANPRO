@@ -7,31 +7,24 @@
 
 import { NextResponse } from "next/server";
 import { SearchAnalyticsService } from "@/lib/search/searchAnalyticsService";
-import { verifyAuth } from "@/lib/verifyAuth";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: Request) {
-  try {
-    const authResult = await verifyAuth(req);
-    if (!authResult.success || !authResult.user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export const GET = withApiHandler(
+  async (req) => {
+    try {
+      const { searchParams } = new URL(req.url);
+      const days = Math.min(365, Math.max(1, parseInt(searchParams.get("days") || "30", 10) || 30));
+
+      const analytics = await SearchAnalyticsService.getSearchAnalytics({ days });
+
+      return NextResponse.json(analytics, { status: 200 });
+    } catch (error) {
+      console.error("[API/admin/ghuba/search-analytics] Error:", error);
+      return NextResponse.json(
+        { error: "Failed to fetch search analytics" },
+        { status: 500 }
+      );
     }
-
-    const role = (authResult.user.role || "").toUpperCase();
-    if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Forbidden: Admin access required" }, { status: 403 });
-    }
-
-    const { searchParams } = new URL(req.url);
-    const days = parseInt(searchParams.get("days") || "30", 10);
-
-    const analytics = await SearchAnalyticsService.getSearchAnalytics({ days });
-
-    return NextResponse.json(analytics, { status: 200 });
-  } catch (error: any) {
-    console.error("[API/admin/ghuba/search-analytics] Error:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch search analytics", details: error.message },
-      { status: 500 }
-    );
-  }
-}
+  },
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+);

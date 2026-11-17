@@ -5,104 +5,131 @@
  * Supports listing campaigns and creating new campaigns.
  */
 
-import { NextRequest } from "next/server";
+import { z } from "zod";
 import { formatResponse } from "@/lib/formatResponse";
-import { resolveAIAuth } from "@/lib/ai/authHelper";
 import prisma from "@/server/db/prismadb";
 import { CampaignService } from "@/lib/outreach/campaignService";
 import { OutreachChannel } from "@/lib/outreach/types";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody } from "@/lib/api/parseBody";
 
-export async function GET(req: NextRequest) {
-  try {
-    const auth = await resolveAIAuth(req);
-    const { searchParams } = new URL(req.url);
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "10", 10);
-    const status = searchParams.get("status");
+const createCampaignSchema = z.object({
+  name: z.string().trim().min(1, "Campaign name is required"),
+  objective: z.string().optional(),
+  channel: z.string().trim().optional(),
+  contentSubject: z.string().optional(),
+  contentBody: z.string().trim().min(1, "Campaign message content is required"),
+  headline: z.string().optional(),
+  badgeText: z.string().optional(),
+  ctaLabel: z.string().optional(),
+  ctaUrl: z.string().optional(),
+  audienceFilter: z.any().optional(),
+  scheduledAt: z.string().optional().nullable(),
+  autoApprove: z.boolean().optional(),
+});
 
-    const where: any = { companyId: auth.companyId };
-    if (status && status !== "ALL") {
-      where.status = status;
-    }
+export const GET = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      if (!companyId) {
+        return formatResponse(false, null, "Company ID is required", 400);
+      }
 
-    const skip = (page - 1) * limit;
+      const { searchParams } = new URL(req.url);
+      const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+      const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "10", 10) || 10));
+      const status = searchParams.get("status");
 
-    const [campaigns, total] = await Promise.all([
-      prisma.outreachCampaign.findMany({
-        where,
-        orderBy: { createdAt: "desc" },
-        skip,
-        take: limit,
-      }),
-      prisma.outreachCampaign.count({ where }),
-    ]);
+      const where: any = { companyId };
+      if (status && status !== "ALL") {
+        where.status = status;
+      }
 
-    return formatResponse(
-      true,
-      {
-        campaigns,
-        pagination: {
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
+      const skip = (page - 1) * limit;
+
+      const [campaigns, total] = await Promise.all([
+        prisma.outreachCampaign.findMany({
+          where,
+          orderBy: { createdAt: "desc" },
+          skip,
+          take: limit,
+        }),
+        prisma.outreachCampaign.count({ where }),
+      ]);
+
+      return formatResponse(
+        true,
+        {
+          campaigns,
+          pagination: {
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit),
+          },
         },
-      },
-      "Campaigns retrieved successfully",
-      200
-    );
-  } catch (error: any) {
-    return formatResponse(false, null, error.message || "Failed to retrieve campaigns", 500);
-  }
-}
-
-export async function POST(req: NextRequest) {
-  try {
-    const auth = await resolveAIAuth(req);
-    const body = await req.json().catch(() => ({}));
-
-    const {
-      name,
-      objective,
-      channel,
-      contentSubject,
-      contentBody,
-      headline,
-      badgeText,
-      ctaLabel,
-      ctaUrl,
-      audienceFilter,
-      scheduledAt,
-      autoApprove = false,
-    } = body;
-
-    if (!name || !name.trim()) {
-      return formatResponse(false, null, "Campaign name is required", 400);
+        "Campaigns retrieved successfully",
+        200
+      );
+    } catch (error) {
+      console.error("[outreach/campaigns] GET Error:", error);
+      return formatResponse(false, null, "Failed to retrieve campaigns", 500);
     }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
-    if (!contentBody || !contentBody.trim()) {
-      return formatResponse(false, null, "Campaign message content is required", 400);
+export const POST = withApiHandler(
+  async (req, context) => {
+    try {
+      const companyId = context.companyId;
+      const userId = context.user?.id;
+      if (!companyId || !userId) {
+        return formatResponse(false, null, "Unauthorized", 401);
+      }
+
+      const parsed = await parseJsonBody(req, createCampaignSchema);
+      if ("error" in parsed) {
+        return parsed.error;
+      }
+
+      const {
+        name,
+        objective,
+        channel,
+        contentSubject,
+        contentBody,
+        headline,
+        badgeText,
+        ctaLabel,
+        ctaUrl,
+        audienceFilter,
+        scheduledAt,
+        autoApprove = false,
+      } = parsed.data;
+
+      const campaign = await CampaignService.createCampaign({
+        companyId,
+        name,
+        objective,
+        channel: (channel as OutreachChannel) || "WHATSAPP",
+        contentSubject,
+        contentBody,
+        headline,
+        badgeText,
+        ctaLabel,
+        ctaUrl,
+        audienceFilter,
+        scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
+        approvedBy: autoApprove ? userId : undefined,
+      });
+
+      return formatResponse(true, campaign, "Campaign created successfully", 201);
+    } catch (error) {
+      console.error("[outreach/campaigns] POST Error:", error);
+      return formatResponse(false, null, "Failed to create campaign", 500);
     }
-
-    const campaign = await CampaignService.createCampaign({
-      companyId: auth.companyId,
-      name: name.trim(),
-      objective,
-      channel: (channel as OutreachChannel) || "WHATSAPP",
-      contentSubject,
-      contentBody: contentBody.trim(),
-      headline,
-      badgeText,
-      ctaLabel,
-      ctaUrl,
-      audienceFilter,
-      scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
-      approvedBy: autoApprove ? auth.userId : undefined,
-    });
-
-    return formatResponse(true, campaign, "Campaign created successfully", 201);
-  } catch (error: any) {
-    return formatResponse(false, null, error.message || "Failed to create campaign", 500);
-  }
-}
-
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

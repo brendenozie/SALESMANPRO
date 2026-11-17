@@ -6,31 +6,14 @@
  * conversion funnels, channels, and trending listings.
  */
 
-import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(request: NextRequest) {
-  try {
-    const session = await getServerSession(authOptions);
-    const user = session?.user as any;
-
-    if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const isAdmin =
-      user.role === "ADMIN" ||
-      user.role === "SUPER_ADMIN" ||
-      user.role === "admin" ||
-      user.email === process.env.ADMIN_EMAIL;
-
-    if (!isAdmin) {
-      return NextResponse.json({ error: "Forbidden: Ghuba Admin access required" }, { status: 403 });
-    }
-
-    const { searchParams } = new URL(request.url);
+export const GET = withApiHandler(
+  async (request) => {
+    try {
+      const { searchParams } = new URL(request.url);
     const daysParam = parseInt(searchParams.get("days") || "30", 10);
     const channelParam = searchParams.get("channel");
 
@@ -53,6 +36,7 @@ export async function GET(request: NextRequest) {
     const ghubaMetrics = await prisma.ghubaDailyMetric.findMany({
       where: metricWhere,
       orderBy: { date: "asc" },
+      take: 2000,
     });
 
     let totalImpressions = 0;
@@ -262,11 +246,13 @@ export async function GET(request: NextRequest) {
         topListings,
       },
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error("[Ghuba Admin Analytics API Error]:", error);
     return NextResponse.json(
       { error: "Internal server error fetching marketplace analytics" },
       { status: 500 }
     );
   }
-}
+},
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+);

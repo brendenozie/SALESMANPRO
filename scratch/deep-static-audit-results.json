@@ -1,18 +1,18 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 877,
+    "withApiHandlerCount": 890,
     "withApiHandlerAuthDisabledCount": 20,
-    "withApiHandlerTenantDisabledCount": 44,
+    "withApiHandlerTenantDisabledCount": 50,
     "unauthenticatedAdminOrSuperAdminCount": 76,
     "unauthenticatedFinancialOrOrdersCount": 22,
-    "bodyCompanyIdTrustRiskCount": 256,
-    "errorMessageLeakageCount": 441,
-    "unboundedFindManyCount": 289,
+    "bodyCompanyIdTrustRiskCount": 257,
+    "errorMessageLeakageCount": 433,
+    "unboundedFindManyCount": 287,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 929,
-    "noRateLimitFiles": 494
+    "wildcardCorsFiles": 942,
+    "noRateLimitFiles": 481
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -2195,6 +2195,17 @@
         "methods": [
           "PATCH"
         ],
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
+        "routeFile": "app/api/admin/ghuba/capacity/adjust/route.ts",
+        "endpoint": "/api/admin/ghuba/capacity/adjust",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "line": 25,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -4438,16 +4449,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/admin/ghuba/search-analytics/route.ts",
-        "endpoint": "/api/admin/ghuba/search-analytics",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/grades/route.ts",
         "endpoint": "/api/admin/grades",
         "category": "admin",
@@ -4666,86 +4667,6 @@
           "GET"
         ],
         "line": 174,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/outreach/ai-generate/route.ts",
-        "endpoint": "/api/admin/outreach/ai-generate",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 128,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/outreach/analytics/route.ts",
-        "endpoint": "/api/admin/outreach/analytics",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 20,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/outreach/campaigns/route.ts",
-        "endpoint": "/api/admin/outreach/campaigns",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 55,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/outreach/campaigns/[id]/route.ts",
-        "endpoint": "/api/admin/outreach/campaigns/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 37,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/outreach/inbox/route.ts",
-        "endpoint": "/api/admin/outreach/inbox",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 38,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/outreach/send-direct/route.ts",
-        "endpoint": "/api/admin/outreach/send-direct",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 63,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/outreach/settings/route.ts",
-        "endpoint": "/api/admin/outreach/settings",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 77,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -9610,30 +9531,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/ghuba/capacity/analytics/route.ts",
-        "endpoint": "/api/admin/ghuba/capacity/analytics",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 27,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/ghuba/capacity/packages/route.ts",
-        "endpoint": "/api/admin/ghuba/capacity/packages",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "PATCH"
-        ],
-        "line": 27,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/grades/route.ts",
         "endpoint": "/api/admin/grades",
         "category": "admin",
@@ -12336,9 +12233,9 @@
       }
     ],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 929,
-    "noRateLimitFiles": 494,
-    "withApiHandlerCount": 877,
+    "wildcardCorsFiles": 942,
+    "noRateLimitFiles": 481,
+    "withApiHandlerCount": 890,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",
@@ -12679,6 +12576,68 @@
         "priorityTier": "P0",
         "methods": [
           "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/ghuba/analytics/route.ts",
+        "endpoint": "/api/admin/ghuba/analytics",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/ghuba/capacity/adjust/route.ts",
+        "endpoint": "/api/admin/ghuba/capacity/adjust",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/ghuba/capacity/analytics/route.ts",
+        "endpoint": "/api/admin/ghuba/capacity/analytics",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/ghuba/capacity/packages/route.ts",
+        "endpoint": "/api/admin/ghuba/capacity/packages",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET",
+          "POST",
+          "PATCH"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/ghuba/capacity/purchases/route.ts",
+        "endpoint": "/api/admin/ghuba/capacity/purchases",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/ghuba/search-analytics/route.ts",
+        "endpoint": "/api/admin/ghuba/search-analytics",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
         ],
         "detail": "withApiHandler with requireTenant: false"
       },
