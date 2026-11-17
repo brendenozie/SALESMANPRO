@@ -35,7 +35,7 @@ export const GET = withApiHandler(
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch {}
+    } catch { }
 
     try {
       const now = new Date();
@@ -147,7 +147,7 @@ export const GET = withApiHandler(
 
       try {
         await cacheSet(cacheKey, responseData, 60);
-      } catch {}
+      } catch { }
 
       return formatResponse(true, responseData);
     } catch (error) {

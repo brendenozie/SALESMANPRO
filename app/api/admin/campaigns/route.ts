@@ -39,7 +39,7 @@ const getCampaigns = async (request: Request, context: { user?: any; companyId?:
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return NextResponse.json(cached, { status: 200 });
-  } catch {}
+  } catch { }
 
   const [total, campaigns] = await prisma.$transaction([
     prisma.campaign.count({ where }),
@@ -82,7 +82,7 @@ const getCampaigns = async (request: Request, context: { user?: any; companyId?:
 
   try {
     await cacheSet(cacheKey, payload, 60);
-  } catch {}
+  } catch { }
 
   return NextResponse.json(payload, { status: 200 });
 };
@@ -141,7 +141,7 @@ const createCampaign = async (request: Request, context: { user?: any; companyId
   try {
     await cacheDel(`tenant:${companyId}:campaigns:*`);
     await cacheDel(`tenant:${companyId}:nonprofit:*`);
-  } catch {}
+  } catch { }
 
   return NextResponse.json(newCampaign, { status: 201 });
 };

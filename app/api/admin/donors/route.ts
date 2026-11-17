@@ -33,7 +33,7 @@ async function getDonors(request: Request, { companyId, user }: { companyId?: st
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch {}
+  } catch { }
 
   const where = { companyId };
 
@@ -60,7 +60,7 @@ async function getDonors(request: Request, { companyId, user }: { companyId?: st
 
   try {
     await cacheSet(cacheKey, payload, 60);
-  } catch {}
+  } catch { }
 
   return formatResponse(true, payload, null, 200);
 }
@@ -155,7 +155,7 @@ async function createDonor(request: Request, { companyId, user }: { companyId?: 
 
   try {
     await cacheDel(`tenant:${companyId}:donors:*`);
-  } catch {}
+  } catch { }
 
   return formatResponse(true, { data: newDonor }, "Donor created successfully", 201);
 }
