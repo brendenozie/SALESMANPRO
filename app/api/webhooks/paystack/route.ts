@@ -254,6 +254,30 @@ export async function POST(req: Request) {
       }
 
       // =========================================================================
+      // 2B. NONPROFIT DONATION RECONCILIATION
+      // =========================================================================
+      if (purpose === "NONPROFIT_DONATION" || reference.startsWith("DON-")) {
+        const { reconcileNonprofitDonation } = await import("@/lib/nonprofit/donationSettlement");
+        const settled = await reconcileNonprofitDonation({
+          reference,
+          donationId: data.metadata?.donationId,
+          gateway: "PAYSTACK",
+          isSuccess: true,
+          amountPaid: amountInUnits,
+          receiptNumber: `PAYSTACK-${data.id}`,
+        });
+
+        if (settled.matched) {
+          console.log(`✅ [PAYSTACK_WEBHOOK] Nonprofit donation ${reference} settled.`);
+          return NextResponse.json({
+            ok: true,
+            type: "NONPROFIT_DONATION",
+            alreadyProcessed: settled.alreadyProcessed,
+          });
+        }
+      }
+
+      // =========================================================================
       // 3. CUSTOMER ORDER RECONCILIATION
       // =========================================================================
       const order = await prisma.customerOrder.findFirst({

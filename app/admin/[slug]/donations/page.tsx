@@ -1,17 +1,9 @@
-// app/admin/donations/page.tsx
 import React from "react";
 import DonationsClient from "./DonationsClient";
-import { cookies } from "next/headers";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-type UserOption = { id: string; name: string; email: string };
-type ProjectOption = { id: string; name: string };
-type CampaignOption = { id: string; name: string };
-
-// Define the Donation type based on your Prisma schema
 export type Donation = {
   id: string;
   donorId: string;
@@ -22,147 +14,105 @@ export type Donation = {
   };
   amount: number;
   currency: string;
-  donationDate: string; // ISO string
+  donationDate: string;
   paymentMethod: string | null;
   notes: string | null;
-  status: 'SUCCESS' | 'PENDING' | 'FAILED' | 'REFUNDED';
+  status: "SUCCESS" | "PENDING" | "FAILED" | "REFUNDED";
+  donationType?: string;
+  isAnonymous?: boolean;
+  receiptNumber?: string | null;
   projectId: string | null;
-  project: {
-    id: string;
-    name: string;
-  } | null;
+  project: { id: string; name: string } | null;
   campaignId: string | null;
-  campaign: {
-    id: string;
-    name: string;
-  } | null;
+  campaign: { id: string; name: string } | null;
   transactionId: string | null;
   createdAt: string;
 };
 
 interface PageProps {
-  params:Promise<{ slug: string }>
+  params: Promise<{ slug: string }>;
 }
 
-/**
- * Server Component: fetches the donations on every request (next: { revalidate: 60 }),
- * then renders the client component with the fetched data.
- */
 export default async function DonationsPage({ params }: PageProps) {
+  const { slug } = await params;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  const { slug } = await params; // Assuming donations can be filtered by companyId
-  const cookieHeader = (await cookies()).toString();
-  let donationsData: Donation[] = [];
-  let donorsData: UserOption[] = [];
-  let projectsData: ProjectOption[] = [];
-  let campaignsData: CampaignOption[] = [];
-    
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
-
-  try {
-    // Adjust the API endpoint if your donations API supports companyId filtering
-    const res = await fetch(`${apiBaseUrl}/admin/donations?companyId=${companyId}`, { next: { revalidate: 60 }, headers: { cookie: cookieHeader } });
-    if (res.ok) {
-      let data = await res.json();
-      // console.log("Fetched donations data:", data);
-      // Convert donationDate and createdAt to ISO strings if they are Date objects
-      donationsData = data.data.map((donation: any) => ({
-        ...donation,
-        donationDate: new Date(donation.donationDate).toISOString(),
-        createdAt: new Date(donation.createdAt).toISOString(),
-      }));
-    } else {
-      console.error(
-        "[DonationsPage] Failed to fetch donations →",
-        res.status,
-        res.statusText
-      );
-    }
-  } catch (err: any) {
-    console.error("[DonationsPage] Error fetching donations →", err.message);
+  if (!company) {
+    return <div className="p-8 text-center text-red-600">Company not found</div>;
   }
 
-  
-  try {
-    // Adjust the API endpoint if your donors API supports companyId filtering
-    const res = await fetch(`${apiBaseUrl}/admin/donors?companyId=${companyId}`, { next: { revalidate: 60 }, headers: { cookie: cookieHeader } });
-    if (res.ok) {
-      let data = await res.json();
-      donorsData = data.map((donor: any) => ({
-        id: donor.id,
-        name: donor.name,
-        email: donor.email,
-      })) as UserOption[];
-    } else {
-      console.error(
-        "[DonationsPage] Failed to fetch donations →",
-        res.status,
-        res.statusText
-      );
-    }
-  } catch (err: any) {
-    console.error("[DonationsPage] Error fetching donations →", err.message);
-  }
+  const companyId = company.id;
 
+  const [donations, donors, projects, campaigns] = await Promise.all([
+    prisma.donation.findMany({
+      where: {
+        OR: [{ companyId }, { project: { companyId } }, { donor: { companyId } }],
+      },
+      include: {
+        donor: { include: { user: { select: { id: true, name: true, email: true } } } },
+        project: { select: { id: true, name: true } },
+        campaign: { select: { id: true, name: true } },
+      },
+      orderBy: { donationDate: "desc" },
+      take: 100,
+    }),
+    prisma.donor.findMany({
+      where: { companyId },
+      include: { user: { select: { id: true, name: true, email: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    }),
+    prisma.project.findMany({
+      where: { companyId },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.campaign.findMany({
+      where: { companyId },
+      select: { id: true, name: true },
+      orderBy: { name: "asc" },
+    }),
+  ]);
 
-  
-  try {
-    // Adjust the API endpoint if your projects API supports companyId filtering
-    const res = await fetch(`${apiBaseUrl}/admin/projects?companyId=${companyId}`, { next: { revalidate: 60 }, headers: { cookie: cookieHeader } });
-    if (res.ok) {
-      let data = await res.json();
-      projectsData = data.map((project: any) => ({
-        id: project.id,
-        name: project.name,
-      })) as ProjectOption[];
-    } else {
-      console.error(
-        "[DonationsPage] Failed to fetch donations →",
-        res.status,
-        res.statusText
-      );
-    }
-  } catch (err: any) {
-    console.error("[DonationsPage] Error fetching donations →", err.message);
-  }
+  const donationsData: Donation[] = donations.map((d) => ({
+    id: d.id,
+    donorId: d.donorId,
+    donor: {
+      id: d.donor.id,
+      name: d.isAnonymous ? "Anonymous Donor" : (d.donorName || d.donor.name || d.donor.user?.name || "Donor"),
+      email: d.isAnonymous ? "hidden@anonymous" : (d.donorEmail || d.donor.email || d.donor.user?.email || ""),
+    },
+    amount: d.amount,
+    currency: d.currency,
+    donationDate: d.donationDate.toISOString(),
+    paymentMethod: d.paymentMethod,
+    notes: d.notes,
+    status: d.status as Donation["status"],
+    donationType: d.donationType,
+    isAnonymous: d.isAnonymous,
+    receiptNumber: d.receiptNumber,
+    projectId: d.projectId,
+    project: d.project,
+    campaignId: d.campaignId,
+    campaign: d.campaign,
+    transactionId: d.transactionId,
+    createdAt: d.createdAt.toISOString(),
+  }));
 
-  
-  try {
-    // Adjust the API endpoint if your campaigns API supports companyId filtering
-    const res = await fetch(`${apiBaseUrl}/admin/campaigns?companyId=${companyId}`, { next: { revalidate: 60 }, headers: { cookie: cookieHeader } });
-    if (res.ok) {
-      let data = await res.json();
-      campaignsData = data.map((campaign: any) => ({
-        id: campaign.id,
-        name: campaign.name,
-      })) as CampaignOption[];
-    } else {
-      console.error(
-        "[DonationsPage] Failed to fetch donations →",
-        res.status,
-        res.statusText
-      );
-    }
-  } catch (err: any) {
-    console.error("[DonationsPage] Error fetching donations →", err.message);
-  }
+  const donorsData = donors.map((d) => ({
+    id: d.id,
+    name: d.name || d.user?.name || "Unnamed Donor",
+    email: d.email || d.user?.email || "",
+  }));
 
-  return <DonationsClient donationsData={donationsData}
-              donorsData={donorsData}
-              projectsData={projectsData}
-              campaignsData={campaignsData}
-   />;
+  return (
+    <DonationsClient
+      donationsData={donationsData}
+      donorsData={donorsData}
+      projectsData={projects}
+      campaignsData={campaigns}
+    />
+  );
 }

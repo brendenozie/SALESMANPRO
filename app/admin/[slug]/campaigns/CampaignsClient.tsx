@@ -39,10 +39,10 @@ const CampaignsClient: React.FC<ClientProps> = ({ campaignsData: initialCampaign
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/campaigns`, { next: { revalidate: 60 } }); // Adjust for companyId if needed
+      const res = await fetch(`${apiBaseUrl}/admin/campaigns`);
       if (res.ok) {
-        const data = await res.json();
-        setCampaignsData(data);
+        const json = await res.json();
+        setCampaignsData(json?.data || (Array.isArray(json) ? json : []));
       } else {
         throw new Error(`Failed to fetch campaigns: ${res.statusText}`);
       }
@@ -110,7 +110,7 @@ const CampaignsClient: React.FC<ClientProps> = ({ campaignsData: initialCampaign
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/campaigns`, {
+      const res = await fetch(`${apiBaseUrl}/admin/campaigns`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -33,12 +33,12 @@ interface ClientProps {
   campaignsData: CampaignOption[];
 }
 
-const DonationsClient: React.FC<ClientProps> = ({ 
-                                                  donationsData: initialDonationsData, 
-                                                  donorsData: initialDonorsData, 
-                                                  projectsData: initialProjectsData, 
-                                                  campaignsData: initialCampaignsData }) => {
-  
+const DonationsClient: React.FC<ClientProps> = ({
+  donationsData: initialDonationsData,
+  donorsData: initialDonorsData,
+  projectsData: initialProjectsData,
+  campaignsData: initialCampaignsData }) => {
+
   const [donationsData, setDonationsData] = useState<Donation[]>(initialDonationsData);
   const [donorsData, setDonorsData] = useState<UserOption[]>(initialDonorsData);
   const [projectsData, setProjectsData] = useState<ProjectOption[]>(initialProjectsData);
@@ -58,10 +58,11 @@ const DonationsClient: React.FC<ClientProps> = ({
     setError(null);
 
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/donations`, { next: { revalidate: 60 } }); // Adjust for companyId if needed
+      const res = await fetch(`${apiBaseUrl}/admin/donations`);
       if (res.ok) {
-        const data = await res.json();
-        setDonationsData(data);
+        const json = await res.json();
+        const rows = json?.data?.data || json?.data || (Array.isArray(json) ? json : []);
+        setDonationsData(rows);
       } else {
         throw new Error(`Failed to fetch donations: ${res.statusText}`);
       }
@@ -279,7 +280,7 @@ const DonationsClient: React.FC<ClientProps> = ({
                     }
                   },
                   y: {
-                    grid: { 
+                    grid: {
                       color: "#444",
                       // drawBorder: false 
                     },

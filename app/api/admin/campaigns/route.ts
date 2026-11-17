@@ -2,26 +2,44 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
+import { recordNonprofitAudit } from "@/lib/nonprofit/audit";
+import { z } from "zod";
 
-const getCampaigns = async (request: Request, context: { user?: any }) => {
-  const user = context.user;
+const createCampaignSchema = z.object({
+  name: z.string().min(2, "Campaign name is required"),
+  description: z.string().min(2, "Description is required"),
+  cause: z.string().optional().nullable(),
+  imageUrl: z.string().optional().nullable(),
+  currency: z.string().min(3).max(5).default("KES"),
+  isPublic: z.boolean().default(true),
+  projectId: z.string().optional().nullable(),
+  startDate: z.string().optional().nullable(),
+  endDate: z.string().optional().nullable(),
+  goalAmount: z.number().positive("Goal amount must be positive"),
+  status: z.enum(["PLANNED", "ACTIVE", "COMPLETED", "PAUSED", "CANCELLED"]).default("ACTIVE"),
+});
+
+const getCampaigns = async (request: Request, context: { user?: any; companyId?: string }) => {
+  const companyId = context.companyId;
+  if (!companyId) {
+    return NextResponse.json({ error: "Tenant companyId is required" }, { status: 400 });
+  }
 
   const { searchParams } = new URL(request.url);
-  const page = Number(searchParams.get("page") || 1);
-  const limit = Number(searchParams.get("limit") || 10);
-  const status = searchParams.get("status");
-
+  const page = Math.max(1, Number(searchParams.get("page") || 1));
+  const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit") || 20)));
+  const status = searchParams.get("status") || undefined;
   const skip = (page - 1) * limit;
 
-  const where: any = {};
+  const where: any = { companyId };
   if (status) where.status = status;
 
-  const cacheKey = `admin:campaigns:${status || 'all'}:page:${page}:limit:${limit}`;
-
-  try {    
+  const cacheKey = buildTenantCacheKey(companyId, "campaigns", { status, page, limit });
+  try {
     const cached = await cacheGet(cacheKey);
     if (cached) return NextResponse.json(cached, { status: 200 });
-  } catch (e) {}
+  } catch {}
 
   const [total, campaigns] = await prisma.$transaction([
     prisma.campaign.count({ where }),
@@ -32,40 +50,27 @@ const getCampaigns = async (request: Request, context: { user?: any }) => {
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
+        companyId: true,
+        projectId: true,
         name: true,
         description: true,
+        cause: true,
+        imageUrl: true,
+        currency: true,
+        isPublic: true,
         startDate: true,
         endDate: true,
         goalAmount: true,
         currentAmount: true,
         status: true,
         createdAt: true,
-        _count: {
-          select: { donations: true },
-        },
+        updatedAt: true,
+        _count: { select: { donations: true } },
       },
     }),
   ]);
 
-  // Cache total count for pagination (optional)
-  try {
-    await cacheSet(`admin:campaigns:total:${status || 'all'}`, total, 60); // Cache for 1 minute
-  } catch (e) {}
-  
-  try {
-    await cacheSet(cacheKey, {
-      data: campaigns.map((c) => ({
-        ...c,
-        donationsCount: c._count.donations,
-      })),
-      page,
-      totalPages: Math.ceil(total / limit),
-      total,
-    },
-    60); // Cache for 60 seconds
-  } catch (e) {}
-  
-  return NextResponse.json({
+  const payload = {
     data: campaigns.map((c) => ({
       ...c,
       donationsCount: c._count.donations,
@@ -73,197 +78,73 @@ const getCampaigns = async (request: Request, context: { user?: any }) => {
     page,
     totalPages: Math.ceil(total / limit),
     total,
-  });
+  };
+
+  try {
+    await cacheSet(cacheKey, payload, 60);
+  } catch {}
+
+  return NextResponse.json(payload, { status: 200 });
 };
 
-const createCampaign = async (request: Request, context: { user?: any }) => {
-  const user = context.user;
-  const body = await request.json();
-
-  const { name, description, startDate, endDate, goalAmount, status } = body;
-
-  if (!name || !description || !goalAmount || !status) {
-    return NextResponse.json(
-      { error: "Missing required fields." },
-      { status: 400 }
-    );
+const createCampaign = async (request: Request, context: { user?: any; companyId?: string }) => {
+  const { user, companyId } = context;
+  if (!companyId || !user?.id) {
+    return NextResponse.json({ error: "Unauthorized or missing tenant context" }, { status: 401 });
+  }
+  if (!hasNonprofitCapability(user, "CAMPAIGN_MANAGE")) {
+    return NextResponse.json({ error: "Forbidden: Insufficient permissions to create campaigns" }, { status: 403 });
   }
 
-  const parsedGoal = Number(goalAmount);
-  if (isNaN(parsedGoal) || parsedGoal <= 0) {
-    return NextResponse.json({ error: "Invalid goalAmount." }, { status: 400 });
+  const raw = await request.json();
+  const parsed = createCampaignSchema.safeParse({
+    ...raw,
+    goalAmount: typeof raw.goalAmount === "string" ? Number(raw.goalAmount) : raw.goalAmount,
+  });
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.errors[0]?.message || "Invalid campaign payload" }, { status: 400 });
   }
 
-  const parsedStartDate = startDate ? new Date(startDate) : null;
-  const parsedEndDate = endDate ? new Date(endDate) : null;
-
+  const data = parsed.data;
+  const parsedStartDate = data.startDate ? new Date(data.startDate) : null;
+  const parsedEndDate = data.endDate ? new Date(data.endDate) : null;
   if (parsedStartDate && parsedEndDate && parsedStartDate > parsedEndDate) {
-    return NextResponse.json(
-      { error: "End date cannot be before start date." },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: "End date cannot be before start date." }, { status: 400 });
   }
 
   const newCampaign = await prisma.campaign.create({
     data: {
-      name,
-      description,
+      companyId,
+      projectId: data.projectId || null,
+      name: data.name,
+      description: data.description,
+      cause: data.cause || null,
+      imageUrl: data.imageUrl || null,
+      currency: data.currency,
+      isPublic: data.isPublic,
       startDate: parsedStartDate,
       endDate: parsedEndDate,
-      goalAmount: parsedGoal,
+      goalAmount: data.goalAmount,
       currentAmount: 0,
-      status,
-    },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      startDate: true,
-      endDate: true,
-      goalAmount: true,
-      currentAmount: true,
-      status: true,
-      createdAt: true,
+      status: data.status,
     },
   });
 
-    // Invalidate relevant caches
+  await recordNonprofitAudit({
+    action: "CAMPAIGN_CREATED",
+    userId: user.id,
+    companyId,
+    entityType: "Campaign",
+    entityId: newCampaign.id,
+  });
+
   try {
-    await cacheDel(`tenant:${'unscoped'}:campaigns:*`);
-    await cacheDel(`admin:campaigns:*`);
-  } catch (e) {}
+    await cacheDel(`tenant:${companyId}:campaigns:*`);
+    await cacheDel(`tenant:${companyId}:nonprofit:*`);
+  } catch {}
 
   return NextResponse.json(newCampaign, { status: 201 });
 };
 
-export const GET = withApiHandler(getCampaigns, {
-  requireAuth: true,
-  requireRateLimit: true,
-});
-
-export const POST = withApiHandler(createCampaign, {
-  requireAuth: true,
-  requireRateLimit: true,
-});
-// import { NextResponse } from "next/server";
-//  => {
-//   const companyId = context.user?.companyId;
-
-//   if (!companyId) return formatResponse(false, null, "Unauthorized", 401);
-
-//   // OPTIMIZATION: Database Aggregation
-//   const campaigns = await prisma.campaign.findMany({
-//     where: { companyId },
-//     select: {
-//       id: true,
-//       name: true,
-//       description: true,
-//       status: true,
-//       goalAmount: true,
-//       currentAmount: true, // Assuming this is a tracked field
-//       startDate: true,
-//       endDate: true,
-//       _count: {
-//         select: { donations: true } // Only get the NUMBER of donations, not the data
-//       }
-//     },
-//     orderBy: { createdAt: "desc" },
-//   });
-
-//   return formatResponse(true, campaigns, "Campaigns fetched", 200);
-// };
-
-// // ✅ POST: Create a new campaign
-// const createCampaign = async (request: Request, context: { user?: any }) => {
-//   const companyId = context.user?.companyId;
-//   if (!companyId) return formatResponse(false, null, "Unauthorized", 401);
-
-//   const body = await request.json();
-//   const { name, description, startDate, endDate, goalAmount, status } = body;
-
-//   // 1. Validation Logic
-//   if (!name || !description || !goalAmount || goalAmount <= 0) {
-//     return formatResponse(false, null, "Invalid name or goal amount.", 400);
-//   }
-
-//   const start = startDate ? new Date(startDate) : null;
-//   const end = endDate ? new Date(endDate) : null;
-
-//   if (start && end && start > end) {
-//     return formatResponse(false, null, "End date cannot be before start date.", 400);
-//   }
-
-//   // 2. Atomic Create
-//   const newCampaign = await prisma.campaign.create({
-//     data: {
-//       name,
-//       description,
-//       goalAmount,
-//       status: status || "DRAFT",
-//       startDate: start,
-//       endDate: end,
-//       company: { connect: { id: companyId } }, // Securely link to company
-//     },
-//   });
-
-//   return formatResponse(true, newCampaign, "Campaign created", 201);
-// };
-
-// export const GET = withApiHandler(getCampaigns, { requireAuth: true });
-// export const POST = withApiHandler(createCampaign, { requireAuth: true });
-// import { NextResponse } from "next/server";
-//  => {
-//   const campaigns = await prisma.campaign.findMany({
-//     include: {
-//       donations: true, // include related donations
-//     },
-//     orderBy: {
-//       createdAt: "desc", // newest first
-//     },
-//   });
-
-//   return NextResponse.json(campaigns, { status: 200 });
-// };
-
-// // ✅ POST a new campaign
-// const createCampaign = async (request: Request, _context: { user?: any }) => {
-//   const body = await request.json();
-//   const { name, description, startDate, endDate, goalAmount, currentAmount, status } = body;
-
-//   // Basic validation
-//   if (!name || !description || typeof goalAmount !== "number" || goalAmount <= 0 || !status) {
-//     return NextResponse.json(
-//       { message: "Missing required fields (name, description, goalAmount, status) or invalid data." },
-//       { status: 400 }
-//     );
-//   }
-
-//   // Parse dates safely
-//   const parsedStartDate = startDate ? new Date(startDate) : null;
-//   const parsedEndDate = endDate ? new Date(endDate) : null;
-
-//   if (parsedStartDate && parsedEndDate && parsedStartDate > parsedEndDate) {
-//     return NextResponse.json(
-//       { message: "End date cannot be before start date." },
-//       { status: 400 }
-//     );
-//   }
-
-//   const newCampaign = await prisma.campaign.create({
-//     data: {
-//       name,
-//       description,
-//       startDate: parsedStartDate,
-//       endDate: parsedEndDate,
-//       goalAmount,
-//       currentAmount: currentAmount || 0,
-//       status,
-//     },
-//   });
-
-//   return NextResponse.json(newCampaign, { status: 201 });
-// };
-
-// // ✅ Export wrapped handlers
-// export const GET = withApiHandler(getCampaigns, { requireAuth: true, requireRateLimit: true });
-// export const POST = withApiHandler(createCampaign, { requireAuth: true, requireRateLimit: true });
+export const GET = withApiHandler(getCampaigns, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const POST = withApiHandler(createCampaign, { requireAuth: true, requireTenant: true, requireRateLimit: true });

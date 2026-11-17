@@ -1,106 +1,130 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse, NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
+import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
+import { recordNonprofitAudit } from "@/lib/nonprofit/audit";
+import { z } from "zod";
 
-// Define the type for the dynamic segment 'id' from the URL
-interface Params {
+const updateDonorSchema = z.object({
+  name: z.string().min(1).optional().nullable(),
+  email: z.string().email().optional().nullable(),
+  phoneNumber: z.string().optional().nullable(),
+  donorType: z.enum(["INDIVIDUAL", "CORPORATE", "FOUNDATION", "INSTITUTIONAL"]).optional(),
+  isAnonymousPreferred: z.boolean().optional(),
+  notes: z.string().max(1000).optional().nullable(),
+});
+
+interface Context {
   params: { id: string };
+  companyId?: string;
+  user?: any;
 }
 
-// =======================================================================
-// GET: Fetch a single Donor profile by ID
-// =======================================================================
-async function getDonor(request: Request, { params }: Params) {
-  
+async function getDonor(_request: Request, { params, companyId, user }: Context) {
+  if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
+  if (!hasNonprofitCapability(user, "DONOR_READ")) {
+    return formatResponse(false, null, "Forbidden", 403);
+  }
+
   const { id } = params;
-
-  const cacheKey = buildTenantCacheKey(id, "donors", {});
-
+  const cacheKey = buildTenantCacheKey(companyId, "donor-detail", { id });
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch { }
 
-  const donor = await prisma.donor.findUnique({
-    where: { id },
+  const donor = await prisma.donor.findFirst({
+    where: { id, companyId },
     include: {
-      user: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-        },
-      },
-      company: true,
+      user: { select: { id: true, name: true, email: true } },
+      company: { select: { id: true, name: true } },
       Donation: {
-        orderBy: { createdAt: 'desc' },
-        take: 5,
+        where: { companyId },
+        orderBy: { donationDate: "desc" },
+        take: 20,
       },
     },
   });
 
-  if (!donor) {
-    return formatResponse(false, null, 'Donor profile not found.', 404);
-  }
+  if (!donor) return formatResponse(false, null, "Donor profile not found.", 404);
 
-  try{
-    if (donor) {
-      await cacheSet(cacheKey, { data: donor }, 60);
-    }
-  } catch (e) {}
+  try {
+    await cacheSet(cacheKey, { data: donor }, 60);
+  } catch { }
 
   return formatResponse(true, { data: donor }, null, 200);
 }
 
-// =======================================================================
-// PUT: Update an existing Donor profile by ID
-// =======================================================================
-async function updateDonor(request: Request, { params }: Params) {
-  
+async function updateDonor(request: Request, { params, companyId, user }: Context) {
+  if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
+  if (!hasNonprofitCapability(user, "DONATION_FINANCE")) {
+    return formatResponse(false, null, "Forbidden", 403);
+  }
+
   const { id } = params;
-  const body = await request.json();
-  const { phoneNumber, companyId } = body;
+  const existing = await prisma.donor.findFirst({ where: { id, companyId } });
+  if (!existing) return formatResponse(false, null, "Donor profile not found.", 404);
+
+  const raw = await request.json();
+  const parsed = updateDonorSchema.safeParse(raw);
+  if (!parsed.success) {
+    return formatResponse(false, null, parsed.error.errors[0]?.message || "Invalid payload", 400);
+  }
 
   const updatedDonor = await prisma.donor.update({
     where: { id },
-    data: {
-      phoneNumber: phoneNumber || null,
-      companyId: companyId || null,
+    data: parsed.data,
+    include: {
+      user: { select: { id: true, name: true, email: true } },
+      company: { select: { id: true, name: true } },
     },
-    include: { user: true, company: true },
   });
 
-  
-    try {
-      await cacheDel(`tenant:${id}:donors:*`);
-      await cacheDel(`admin:donors:*`);
-    } catch (e) {}
-    return formatResponse(true, { data: updatedDonor }, null, 200);
-}
-
-// =======================================================================
-// DELETE: Delete a Donor profile by ID
-// =======================================================================
-async function deleteDonor(request: Request, { params }: Params) {
-  
-  const { id } = params;
-
-  await prisma.donor.delete({
-    where: { id },
+  await recordNonprofitAudit({
+    action: "DONOR_UPDATED",
+    userId: user.id,
+    companyId,
+    entityType: "Donor",
+    entityId: id,
   });
 
   try {
-    await cacheDel(`tenant:${id}:donors:*`);
-    await cacheDel(`admin:donors:*`);
-  } catch (e) {}
-  
+    await cacheDel(`tenant:${companyId}:donors:*`);
+    await cacheDel(`tenant:${companyId}:donor-detail:*`);
+  } catch { }
+
+  return formatResponse(true, { data: updatedDonor }, "Donor updated", 200);
+}
+
+async function deleteDonor(_request: Request, { params, companyId, user }: Context) {
+  if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
+  if (!hasNonprofitCapability(user, "DONATION_FINANCE")) {
+    return formatResponse(false, null, "Forbidden", 403);
+  }
+
+  const { id } = params;
+  const existing = await prisma.donor.findFirst({ where: { id, companyId } });
+  if (!existing) return formatResponse(false, null, "Donor profile not found.", 404);
+
+  await prisma.donor.delete({ where: { id } });
+
+  await recordNonprofitAudit({
+    action: "DONOR_DELETED",
+    userId: user.id,
+    companyId,
+    entityType: "Donor",
+    entityId: id,
+  });
+
+  try {
+    await cacheDel(`tenant:${companyId}:donors:*`);
+    await cacheDel(`tenant:${companyId}:donor-detail:*`);
+  } catch { }
+
   return formatResponse(true, { message: "Donor profile deleted successfully" }, null, 200);
 }
 
-// Export handlers with standardized wrapper
-export const GET = withApiHandler(getDonor);
-export const PUT = withApiHandler(updateDonor);
-export const DELETE = withApiHandler(deleteDonor);
+export const GET = withApiHandler(getDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const PUT = withApiHandler(updateDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const DELETE = withApiHandler(deleteDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true });

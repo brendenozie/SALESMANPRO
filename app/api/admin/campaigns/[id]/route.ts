@@ -1,202 +1,124 @@
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
+import { recordNonprofitAudit } from "@/lib/nonprofit/audit";
+import { z } from "zod";
+
+const updateCampaignSchema = z.object({
+  name: z.string().min(2).optional(),
+  description: z.string().optional().nullable(),
+  cause: z.string().optional().nullable(),
+  imageUrl: z.string().optional().nullable(),
+  currency: z.string().min(3).max(5).optional(),
+  isPublic: z.boolean().optional(),
+  projectId: z.string().optional().nullable(),
+  startDate: z.string().optional().nullable(),
+  endDate: z.string().optional().nullable(),
+  goalAmount: z.number().positive().optional(),
+  status: z.enum(["PLANNED", "ACTIVE", "COMPLETED", "PAUSED", "CANCELLED"]).optional(),
+});
 
 const updateCampaign = async (
   request: Request,
-  context: { params: { id: string }; user?: any }
+  context: { params: { id: string }; user?: any; companyId?: string }
 ) => {
   const { id } = context.params;
-  const user = context.user;
+  const { user, companyId } = context;
 
-  const body = await request.json();
-  const { name, description, startDate, endDate, goalAmount, status } = body;
-
-  if (!id) {
-    return NextResponse.json({ error: "Missing campaign id" }, { status: 400 });
+  if (!companyId || !user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!hasNonprofitCapability(user, "CAMPAIGN_MANAGE")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // ✅ Build update object safely (only defined fields)
+  const existing = await prisma.campaign.findFirst({ where: { id, companyId } });
+  if (!existing) {
+    return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
+  }
+
+  const raw = await request.json();
+  const parsed = updateCampaignSchema.safeParse({
+    ...raw,
+    goalAmount: raw.goalAmount !== undefined ? Number(raw.goalAmount) : undefined,
+  });
+  if (!parsed.success) {
+    return NextResponse.json({ error: parsed.error.errors[0]?.message || "Invalid payload" }, { status: 400 });
+  }
+
+  const d = parsed.data;
   const updateData: any = {};
+  if (d.name !== undefined) updateData.name = d.name;
+  if (d.description !== undefined) updateData.description = d.description;
+  if (d.cause !== undefined) updateData.cause = d.cause;
+  if (d.imageUrl !== undefined) updateData.imageUrl = d.imageUrl;
+  if (d.currency !== undefined) updateData.currency = d.currency;
+  if (d.isPublic !== undefined) updateData.isPublic = d.isPublic;
+  if (d.projectId !== undefined) updateData.projectId = d.projectId;
+  if (d.goalAmount !== undefined) updateData.goalAmount = d.goalAmount;
+  if (d.status !== undefined) updateData.status = d.status;
+  if (d.startDate !== undefined) updateData.startDate = d.startDate ? new Date(d.startDate) : null;
+  if (d.endDate !== undefined) updateData.endDate = d.endDate ? new Date(d.endDate) : null;
 
-  if (name !== undefined) updateData.name = name;
-  if (description !== undefined) updateData.description = description;
-  if (goalAmount !== undefined) updateData.goalAmount = Number(goalAmount);
-  if (status !== undefined) updateData.status = status;
+  const updatedCampaign = await prisma.campaign.update({
+    where: { id },
+    data: updateData,
+  });
 
-  if (startDate !== undefined) {
-    updateData.startDate = startDate ? new Date(startDate) : null;
-  }
-
-  if (endDate !== undefined) {
-    updateData.endDate = endDate ? new Date(endDate) : null;
-  }
-
-  if (!Object.keys(updateData).length) {
-    return NextResponse.json({ error: "No fields to update" }, { status: 400 });
-  }
+  await recordNonprofitAudit({
+    action: "CAMPAIGN_UPDATED",
+    userId: user.id,
+    companyId,
+    entityType: "Campaign",
+    entityId: id,
+  });
 
   try {
-    const updatedCampaign = await prisma.campaign.update({
-      where: { id },
-      data: updateData,
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        startDate: true,
-        endDate: true,
-        goalAmount: true,
-        status: true,
-        updatedAt: true,
-      },
-    });
+    await cacheDel(`tenant:${companyId}:campaigns:*`);
+    await cacheDel(`tenant:${companyId}:nonprofit:*`);
+  } catch { }
 
-    return NextResponse.json(updatedCampaign, { status: 200 });
-  } catch (error: any) {
-    if (error.code === "P2025") {
-      return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
-    }
-
-    console.error("Update campaign error:", error);
-    return NextResponse.json({ error: "Failed to update campaign" }, { status: 500 });
-  }
+  return NextResponse.json(updatedCampaign, { status: 200 });
 };
 
 const deleteCampaign = async (
   _request: Request,
-  context: { params: { id: string }; user?: any }
+  context: { params: { id: string }; user?: any; companyId?: string }
 ) => {
   const { id } = context.params;
+  const { user, companyId } = context;
 
-  if (!id) {
-    return NextResponse.json({ error: "Missing campaign id" }, { status: 400 });
+  if (!companyId || !user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  if (!hasNonprofitCapability(user, "CAMPAIGN_MANAGE")) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const existing = await prisma.campaign.findFirst({ where: { id, companyId } });
+  if (!existing) {
+    return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
+  }
+
+  await prisma.campaign.delete({ where: { id } });
+
+  await recordNonprofitAudit({
+    action: "CAMPAIGN_DELETED",
+    userId: user.id,
+    companyId,
+    entityType: "Campaign",
+    entityId: id,
+  });
 
   try {
-    await prisma.$transaction(async (tx) => {
-      // ✅ future safe for relations
-      await tx.campaign.delete({ where: { id } });
-    });
+    await cacheDel(`tenant:${companyId}:campaigns:*`);
+    await cacheDel(`tenant:${companyId}:nonprofit:*`);
+  } catch { }
 
-    return new NextResponse(null, { status: 204 });
-  } catch (error: any) {
-    if (error.code === "P2025") {
-      return NextResponse.json({ error: "Campaign not found" }, { status: 404 });
-    }
-
-    console.error("Delete campaign error:", error);
-    return NextResponse.json({ error: "Failed to delete campaign" }, { status: 500 });
-  }
+  return new NextResponse(null, { status: 204 });
 };
 
-
-export const PUT = withApiHandler(updateCampaign, {
-  requireAuth: true,
-  requireRateLimit: true,
-});
-
-export const DELETE = withApiHandler(deleteCampaign, {
-  requireAuth: true,
-  requireRateLimit: true,
-});
-// import { NextResponse } from "next/server";
-//  => {
-//   const { id } = context.params;
-//   const userCompanyId = context.user?.companyId;
-//   const body = await request.json();
-//   const { name, description, startDate, endDate, goalAmount, status } = body;
-
-//   if (!userCompanyId) return formatResponse(false, null, "Unauthorized", 401);
-
-//   // OPTIMIZATION: Clean object construction
-//   const updateData: Prisma.CampaignUpdateInput = {
-//     ...(name && { name }),
-//     ...(description !== undefined && { description }),
-//     ...(goalAmount !== undefined && { goalAmount: parseFloat(goalAmount) }),
-//     ...(status && { status }),
-//     ...(startDate !== undefined && { startDate: startDate ? new Date(startDate) : null }),
-//     ...(endDate !== undefined && { endDate: endDate ? new Date(endDate) : null }),
-//   };
-
-//   try {
-//     // OPTIMIZATION: Atomic Security - Ensure campaign belongs to user's company
-//     const updatedCampaign = await prisma.campaign.update({
-//       where: { 
-//         id,
-//         companyId: userCompanyId // Multi-tenant guard
-//       },
-//       data: updateData,
-//     });
-
-//     return formatResponse(true, updatedCampaign, "Campaign updated", 200);
-//   } catch (error) {
-//     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-//       return formatResponse(false, null, "Campaign not found or access denied", 404);
-//     }
-//     throw error;
-//   }
-// };
-
-// // ✅ DELETE: Delete Campaign
-// const deleteCampaign = async (_request: Request, context: { params: { id: string }; user?: any }) => {
-//   const { id } = context.params;
-//   const userCompanyId = context.user?.companyId;
-
-//   if (!userCompanyId) return formatResponse(false, null, "Unauthorized", 401);
-
-//   try {
-//     // OPTIMIZATION: Atomic Delete with security scoping
-//     await prisma.campaign.delete({
-//       where: { 
-//         id,
-//         companyId: userCompanyId 
-//       },
-//     });
-
-//     return new NextResponse(null, { status: 204 });
-//   } catch (error) {
-//     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
-//       return formatResponse(false, null, "Campaign not found or access denied", 404);
-//     }
-//     throw error;
-//   }
-// };
-
-// export const PUT = withApiHandler(updateCampaign, { requireAuth: true });
-// export const DELETE = withApiHandler(deleteCampaign, { requireAuth: true });
-// import { NextResponse } from "next/server";
-//  => {
-//   const { id } = context.params;
-//   const body = await request.json();
-//   const { name, description, startDate, endDate, goalAmount, status } = body;
-
-//   // Construct update data, handle dates correctly
-//   const updateData: any = { name, description, goalAmount, status };
-//   if (startDate !== undefined) updateData.startDate = startDate ? new Date(startDate) : null;
-//   if (endDate !== undefined) updateData.endDate = endDate ? new Date(endDate) : null;
-
-//   const updatedCampaign = await prisma.campaign.update({
-//     where: { id },
-//     data: updateData,
-//   });
-
-//   return NextResponse.json(updatedCampaign, { status: 200 });
-// };
-
-// // ✅ DELETE handler (delete campaign)
-// const deleteCampaign = async (_request: Request, context: { params: { id: string }; user?: any }) => {
-//   const { id } = context.params;
-
-//   // Consider cascade delete or validations here
-//   await prisma.campaign.delete({
-//     where: { id },
-//   });
-
-//   return new NextResponse(null, { status: 204 }); // No Content
-// };
-
-// // ✅ Wrap both handlers with API handler
-// export const PUT = withApiHandler(updateCampaign, { requireAuth: true, requireRateLimit: true });
-// export const DELETE = withApiHandler(deleteCampaign, { requireAuth: true, requireRateLimit: true });
+export const PUT = withApiHandler(updateCampaign, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const DELETE = withApiHandler(deleteCampaign, { requireAuth: true, requireTenant: true, requireRateLimit: true });

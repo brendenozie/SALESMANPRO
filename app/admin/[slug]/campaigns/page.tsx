@@ -1,78 +1,57 @@
-// app/admin/campaigns/page.tsx
 import React from "react";
 import CampaignsClient from "./CampaignsClient";
-import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-// Define the Campaign type based on your Prisma schema
 export type Campaign = {
   id: string;
   name: string;
   description: string | null;
-  startDate: string | null; // ISO string
-  endDate: string | null; // ISO string
+  cause?: string | null;
+  currency?: string;
+  startDate: string | null;
+  endDate: string | null;
   goalAmount: number | null;
   currentAmount: number;
-  status: 'PLANNED' | 'ACTIVE' | 'COMPLETED' | 'PAUSED' | 'CANCELLED';
-  // Include relations if needed
-  // donations: any[];
+  status: "PLANNED" | "ACTIVE" | "COMPLETED" | "PAUSED" | "CANCELLED";
   createdAt: string;
   updatedAt: string;
 };
 
 interface PageProps {
-  params:Promise<{ slug: string }>
+  params: Promise<{ slug: string }>;
 }
 
-/**
- * Server Component: fetches the campaigns on every request (next: { revalidate: 60 }),
- * then renders the client component with the fetched data.
- */
 export default async function CampaignsPage({ params }: PageProps) {
-  const { slug } = await params; // Assuming campaigns can be filtered by companyId
-  const cookieHeader = (await cookies()).toString();
-  let campaignsData: Campaign[] = [];
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const { slug } = await params;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  try {
-    // Adjust the API endpoint if your campaigns API supports companyId filtering
-    const res = await fetch(`${apiBaseUrl}/campaigns?companyId=${companyId}`, { next: { revalidate: 60 }, headers: { cookie: cookieHeader } });
-    if (res.ok) {
-      let data = await res.json();
-      campaignsData = data.map((campaign: any) => ({
-        ...campaign,
-        startDate: campaign.startDate ? new Date(campaign.startDate).toISOString() : null,
-        endDate: campaign.endDate ? new Date(campaign.endDate).toISOString() : null,
-        createdAt: new Date(campaign.createdAt).toISOString(),
-        updatedAt: new Date(campaign.updatedAt).toISOString(),
-      })) as Campaign[];
-    } else {
-      console.error(
-        "[CampaignsPage] Failed to fetch campaigns →",
-        res.status,
-        res.statusText
-      );
-    }
-  } catch (err: any) {
-    console.error("[CampaignsPage] Error fetching campaigns →", err.message);
+  if (!company) {
+    return <div className="p-8 text-center text-red-600">Company not found</div>;
   }
+
+  const campaigns = await prisma.campaign.findMany({
+    where: { companyId: company.id },
+    orderBy: { createdAt: "desc" },
+  });
+
+  const campaignsData: Campaign[] = campaigns.map((c) => ({
+    id: c.id,
+    name: c.name,
+    description: c.description,
+    cause: c.cause,
+    currency: c.currency,
+    startDate: c.startDate ? c.startDate.toISOString() : null,
+    endDate: c.endDate ? c.endDate.toISOString() : null,
+    goalAmount: c.goalAmount,
+    currentAmount: c.currentAmount ?? 0,
+    status: c.status as Campaign["status"],
+    createdAt: c.createdAt.toISOString(),
+    updatedAt: c.updatedAt.toISOString(),
+  }));
 
   return <CampaignsClient campaignsData={campaignsData} />;
 }

@@ -477,6 +477,36 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
     }
   }
 
+  // =========================================================================
+  // 3c. MATCH NONPROFIT DONATION (STK PUSH)
+  // =========================================================================
+  const nonprofitDonation = await prisma.donation.findFirst({
+    where: {
+      transactionId: { in: [CheckoutRequestID, MerchantRequestID].filter(Boolean) as string[] },
+      status: "PENDING",
+    },
+  });
+
+  if (nonprofitDonation && nonprofitDonation.transactionId) {
+    const { reconcileNonprofitDonation } = await import("@/lib/nonprofit/donationSettlement");
+    await reconcileNonprofitDonation({
+      reference: nonprofitDonation.transactionId,
+      donationId: nonprofitDonation.id,
+      gateway: "MPESA",
+      isSuccess,
+      amountPaid: amountPaid || nonprofitDonation.amount,
+      receiptNumber: mpesaReceipt,
+      failureReason: ResultDesc,
+    });
+
+    return {
+      success: isSuccess,
+      message: isSuccess
+        ? `Nonprofit donation verified via M-Pesa (${mpesaReceipt})`
+        : `Nonprofit donation failed: ${ResultDesc}`,
+    };
+  }
+
   // 4. MATCH SCHOOL FEE PAYMENT LINK / STUDENT FEE RECORD
   // =========================================================================
   const schoolFeeLink = await (prisma as any).schoolFeePaymentLink.findFirst({
@@ -652,6 +682,24 @@ export async function processMpesaC2bCallback(payload: MpesaC2bCallbackPayload):
   const amountPaid = Number(TransAmount) || 0;
   const cleanRef = (BillRefNumber || "").trim();
   const phone = MSISDN ? String(MSISDN) : "";
+
+  // 0. Try matching PENDING Nonprofit Donation by transactionId (e.g. DON-2026-XXXXXX)
+  if (cleanRef.toUpperCase().startsWith("DON-")) {
+    const { reconcileNonprofitDonation } = await import("@/lib/nonprofit/donationSettlement");
+    const settled = await reconcileNonprofitDonation({
+      reference: cleanRef,
+      gateway: "MPESA",
+      isSuccess: true,
+      amountPaid,
+      receiptNumber: TransID,
+    });
+    if (settled.matched) {
+      return {
+        success: true,
+        message: `Nonprofit donation ${cleanRef} settled via M-Pesa C2B (${TransID})`,
+      };
+    }
+  }
 
   // 1. Try matching student by Admission Number
   const student = await prisma.student.findFirst({

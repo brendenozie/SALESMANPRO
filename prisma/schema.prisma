@@ -712,6 +712,11 @@ model Company {
   accessEvents             AccessEvent[]
   visitorPasses            VisitorPass[]
 
+  // Nonprofit & Community Relations
+  campaigns                Campaign[]
+  donations                Donation[]
+  nonprofitOrgProfile      NonprofitOrgProfile?
+
   @@index([userId])
   @@index([name])
   @@index([companyCategoryId])
@@ -6982,27 +6987,37 @@ model ProductMetrics {
 
 // New model for managing Projects
 model Project {
-  id          String        @id @default(auto()) @map("_id") @db.ObjectId
-  name        String
-  description String?
-  startDate   DateTime?
-  endDate     DateTime?
-  status      ProjectStatus @default(ONGOING) // Define ProjectStatus enum below
-  budget      Float?
-  companyId   String?       @db.ObjectId // Link to Company if projects are company-specific
-  company     Company?      @relation(fields: [companyId], references: [id])
-  mediaUrls   String?
+  id                  String        @id @default(auto()) @map("_id") @db.ObjectId
+  name                String
+  description         String?
+  objectives          String?
+  category            String?
+  location            String?
+  targetBeneficiaries Int?
+  startDate           DateTime?
+  endDate             DateTime?
+  status              ProjectStatus @default(ONGOING) // Define ProjectStatus enum below
+  budget              Float?
+  companyId           String?       @db.ObjectId // Link to Company if projects are company-specific
+  company             Company?      @relation(fields: [companyId], references: [id])
+  programId           String?       @db.ObjectId
+  program             NonprofitProgram? @relation(fields: [programId], references: [id])
+  mediaUrls           String?
 
   // Relationships
-  tasks     Task[]
-  events    Event[]
-  donations Donation[] // Link donations to projects
-  members   ProjectMember[] // Many-to-many relationship with Users for project members
+  tasks            Task[]
+  events           Event[]
+  donations        Donation[] // Link donations to projects
+  members          ProjectMember[] // Many-to-many relationship with Users for project members
+  milestones       ProjectMilestone[]
+  impactIndicators ImpactIndicator[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([status])
+  @@index([companyId, status])
+  @@index([programId])
 }
 
 // Enum for Project Status
@@ -7034,8 +7049,15 @@ model ProjectMember {
 // New model for managing Donation Campaigns
 model Campaign {
   id            String         @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String?        @db.ObjectId
+  company       Company?       @relation(fields: [companyId], references: [id])
+  projectId     String?        @db.ObjectId
   name          String
   description   String?
+  cause         String?
+  imageUrl      String?
+  currency      String         @default("KES")
+  isPublic      Boolean        @default(true)
   startDate     DateTime?
   endDate       DateTime?
   goalAmount    Float?
@@ -7048,6 +7070,7 @@ model Campaign {
   updatedAt DateTime @updatedAt
 
   @@index([status])
+  @@index([companyId, status])
 }
 
 // Enum for Campaign Status
@@ -7062,15 +7085,25 @@ enum CampaignStatus {
 // New model for managing Donations
 model Donation {
   id                 String         @id @default(auto()) @map("_id") @db.ObjectId
+  companyId          String?        @db.ObjectId
+  company            Company?       @relation(fields: [companyId], references: [id])
   donorId            String         @db.ObjectId
   donor              Donor          @relation(fields: [donorId], references: [id])
+  donorName          String?
+  donorEmail         String?
+  isAnonymous        Boolean        @default(false)
+  isRecurring        Boolean        @default(false)
+  donationType       String         @default("ONE_TIME") // ONE_TIME, RECURRING, PLEDGE, IN_KIND
   amount             Float
-  currency           String         @default("USD")
+  currency           String         @default("KES")
   donationDate       DateTime       @default(now())
   paymentMethod      String? // e.g., "Credit Card", "M-Pesa", "Bank Transfer"
   notes              String?
-  status             DonationStatus @default(SUCCESS) // Define DonationStatus enum below
+  status             DonationStatus @default(PENDING) // Define DonationStatus enum below
   acknowledgmentSent Boolean        @default(false)
+  receiptNumber      String?
+  verifiedAt         DateTime?
+  verifiedBy         String?
 
   // Optional relationships to projects and campaigns
   projectId String?  @db.ObjectId
@@ -7085,6 +7118,7 @@ model Donation {
   User      User?    @relation(fields: [userId], references: [id])
   userId    String?  @db.ObjectId
 
+  @@index([companyId, status, donationDate])
   @@index([donorId])
   @@index([projectId])
   @@index([campaignId])
@@ -7448,9 +7482,14 @@ model StudentFeeRecord {
 model Donor {
   id String @id @default(auto()) @map("_id") @db.ObjectId
 
-  phoneNumber String?
-  companyId   String?  @db.ObjectId
-  company     Company? @relation(fields: [companyId], references: [id])
+  name                 String?
+  email                String?
+  phoneNumber          String?
+  donorType            String  @default("INDIVIDUAL") // INDIVIDUAL, CORPORATE, FOUNDATION, INSTITUTIONAL
+  isAnonymousPreferred Boolean @default(false)
+  notes                String?
+  companyId            String?  @db.ObjectId
+  company              Company? @relation(fields: [companyId], references: [id])
 
   // Link to User model (one-to-one relationship)
   // userId is unique, ensuring one Donor profile per User
@@ -7463,7 +7502,7 @@ model Donor {
   ClientInventoryLog ClientInventoryLog[] // If Donor also logs inventory
   Donation           Donation[] // Donations made specifically through this Donor profile
 
-  // @@index([userId])
+  @@index([companyId])
 }
 
 model Inquiry {
@@ -15540,4 +15579,314 @@ model PropertyInspection {
   @@index([companyId, status])
   @@index([roomId])
   @@index([leaseId])
+}
+
+// ============================================================
+// NON-PROFIT & COMMUNITY MANAGEMENT SYSTEM MODELS
+// ============================================================
+
+model NonprofitOrgProfile {
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId           String   @unique @db.ObjectId
+  company             Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  organizationType    String   @default("NGO") // NGO, CBO, FOUNDATION, CHARITY, ASSOCIATION, VOLUNTEER_ORG, COMMUNITY_GROUP, FAITH_BASED, SOCIAL_ENTERPRISE
+  legalName           String?
+  registrationNumber  String?
+  taxExemptNumber     String?
+  missionStatement    String?
+  visionStatement     String?
+  objectives          String[] @default([])
+  operatingRegions    String[] @default([])
+  operatingLanguages  String[] @default(["English"])
+  departments         String[] @default([])
+  foundedYear         Int?
+  safeguardingPolicy  String?
+  privacyPolicyUrl    String?
+  dataProtectionOfficer String?
+  dataRetentionDays   Int      @default(2555)
+  enabledModules      Json?    // Configurable module toggles
+  membershipFeeAmount Float    @default(0)
+  membershipCurrency  String   @default("KES")
+  autoApproveMembers  Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model NonprofitProgram {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String    @db.ObjectId
+  name        String
+  description String?
+  category    String?
+  objectives  String?
+  budget      Float?    @default(0)
+  status      String    @default("ACTIVE") // PLANNED, ACTIVE, COMPLETED, PAUSED
+  startDate   DateTime?
+  endDate     DateTime?
+  projects    Project[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([companyId, status])
+}
+
+model ProjectMilestone {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String    @db.ObjectId
+  projectId   String    @db.ObjectId
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  dueDate     DateTime?
+  completedAt DateTime?
+  progress    Int       @default(0) // 0-100
+  status      String    @default("PENDING") // PENDING, IN_PROGRESS, COMPLETED, DELAYED
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([companyId, projectId])
+}
+
+model NonprofitMember {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String    @db.ObjectId
+  userId           String?   @db.ObjectId
+  membershipNumber String?
+  fullName         String
+  email            String
+  phone            String?
+  category         String    @default("REGULAR") // REGULAR, YOUTH, CORPORATE, HONORARY, LIFE
+  region           String?
+  interests        String[]  @default([])
+  status           String    @default("PENDING") // PENDING, ACTIVE, SUSPENDED, REJECTED, EXPIRED
+  feeAmount        Float     @default(0)
+  feePaid          Boolean   @default(false)
+  agreedToPolicies Boolean   @default(true)
+  notes            String?
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  joinedAt         DateTime?
+  expiresAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([companyId, status])
+  @@index([companyId, email])
+  @@index([userId])
+}
+
+model VolunteerProfile {
+  id               String                @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String                @db.ObjectId
+  userId           String?               @db.ObjectId
+  fullName         String
+  email            String
+  phone            String?
+  skills           String[]              @default([])
+  interests        String[]              @default([])
+  availability     String?               // e.g., Weekends, Weekdays, Remote
+  preferredRegion  String?
+  status           String                @default("PENDING") // PENDING, APPROVED, REJECTED, INACTIVE
+  totalHours       Float                 @default(0)
+  agreedToPolicies Boolean               @default(true)
+  reviewedBy       String?
+  reviewedAt       DateTime?
+  assignments      VolunteerAssignment[]
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+
+  @@index([companyId, status])
+  @@index([companyId, email])
+}
+
+model VolunteerOpportunity {
+  id            String                @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String                @db.ObjectId
+  projectId     String?               @db.ObjectId
+  title         String
+  description   String?
+  location      String?
+  requiredSkills String[]             @default([])
+  startDate     DateTime?
+  endDate       DateTime?
+  slots         Int                   @default(10)
+  status        String                @default("OPEN") // OPEN, FILLED, CLOSED
+  assignments   VolunteerAssignment[]
+  createdAt     DateTime              @default(now())
+  updatedAt     DateTime              @updatedAt
+
+  @@index([companyId, status])
+}
+
+model VolunteerAssignment {
+  id            String               @id @default(auto()) @map("_id") @db.ObjectId
+  companyId     String               @db.ObjectId
+  volunteerId   String               @db.ObjectId
+  volunteer     VolunteerProfile     @relation(fields: [volunteerId], references: [id], onDelete: Cascade)
+  opportunityId String               @db.ObjectId
+  opportunity   VolunteerOpportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  status        String               @default("ASSIGNED") // ASSIGNED, ACCEPTED, DECLINED, COMPLETED, ABSENT
+  hoursLogged   Float                @default(0)
+  attendanceAt  DateTime?
+  notes         String?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  @@index([companyId, volunteerId])
+  @@index([opportunityId])
+}
+
+model CommunityGroup {
+  id          String                 @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String                 @db.ObjectId
+  name        String
+  description String?
+  category    String                 @default("INTEREST") // GEOGRAPHICAL, YOUTH, WOMEN, PROJECT, VOLUNTEER, INTEREST, CHAPTER
+  region      String?
+  isPrivate   Boolean                @default(false)
+  leaderName  String?
+  leaderEmail String?
+  status      String                 @default("ACTIVE") // ACTIVE, ARCHIVED
+  members     CommunityGroupMember[]
+  posts       CommunityPost[]
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  @@index([companyId, status])
+}
+
+model CommunityGroupMember {
+  id        String         @id @default(auto()) @map("_id") @db.ObjectId
+  companyId String         @db.ObjectId
+  groupId   String         @db.ObjectId
+  group     CommunityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId    String?        @db.ObjectId
+  fullName  String
+  email     String
+  role      String         @default("MEMBER") // MEMBER, LEADER, MODERATOR
+  status    String         @default("PENDING") // PENDING, APPROVED, REJECTED, REMOVED
+  joinedAt  DateTime?
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@index([companyId, groupId, status])
+}
+
+model CommunityPost {
+  id         String         @id @default(auto()) @map("_id") @db.ObjectId
+  companyId  String         @db.ObjectId
+  groupId    String         @db.ObjectId
+  group      CommunityGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  authorId   String?        @db.ObjectId
+  authorName String
+  title      String?
+  content    String
+  postType   String         @default("DISCUSSION") // ANNOUNCEMENT, DISCUSSION, EVENT_UPDATE
+  status     String         @default("PUBLISHED") // PUBLISHED, FLAGGED, HIDDEN
+  reportCount Int           @default(0)
+  createdAt  DateTime       @default(now())
+  updatedAt  DateTime       @updatedAt
+
+  @@index([companyId, groupId, status])
+}
+
+model Beneficiary {
+  id                   String             @id @default(auto()) @map("_id") @db.ObjectId
+  companyId            String             @db.ObjectId
+  referenceCode        String
+  fullName             String
+  category             String             @default("INDIVIDUAL") // INDIVIDUAL, HOUSEHOLD, GROUP, INSTITUTION
+  contactPhone         String?
+  region               String?
+  eligibilityStatus    String             @default("PENDING") // PENDING, VERIFIED, INELIGIBLE
+  caseStatus           String             @default("OPEN") // OPEN, IN_PROGRESS, CLOSED
+  assignedCaseWorkerId String?            @db.ObjectId
+  consentObtained      Boolean            @default(false)
+  isMinorOrVulnerable  Boolean            @default(false)
+  safeguardingNotes    String?
+  assistances          AssistanceRecord[]
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([companyId, caseStatus])
+  @@index([companyId, referenceCode])
+}
+
+model AssistanceRecord {
+  id             String      @id @default(auto()) @map("_id") @db.ObjectId
+  companyId      String      @db.ObjectId
+  beneficiaryId  String      @db.ObjectId
+  beneficiary    Beneficiary @relation(fields: [beneficiaryId], references: [id], onDelete: Cascade)
+  projectId      String?     @db.ObjectId
+  assistanceType String      // FOOD, EDUCATION, HEALTHCARE, FINANCIAL, SHELTER, TRAINING, EMERGENCY, OTHER
+  description    String
+  amountOrValue  Float?      @default(0)
+  deliveredAt    DateTime    @default(now())
+  deliveredBy    String?
+  followUpDate   DateTime?
+  status         String      @default("DELIVERED") // APPROVED, DELIVERED, FOLLOW_UP_REQUIRED, CLOSED
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([companyId, beneficiaryId])
+}
+
+model Grant {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String    @db.ObjectId
+  title             String
+  funderName        String
+  programId         String?   @db.ObjectId
+  projectId         String?   @db.ObjectId
+  amountRequested   Float     @default(0)
+  amountAwarded     Float     @default(0)
+  currency          String    @default("KES")
+  status            String    @default("IDENTIFIED") // IDENTIFIED, DRAFTING, SUBMITTED, AWARDED, ACTIVE, REPORTING, CLOSED, REJECTED
+  applicationDate   DateTime?
+  reportingDeadline DateTime?
+  conditions        String?
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([companyId, status])
+}
+
+model ImpactIndicator {
+  id                String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String   @db.ObjectId
+  projectId         String?  @db.ObjectId
+  project           Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  name              String
+  unit              String   @default("count")
+  baselineValue     Float    @default(0)
+  targetValue       Float    @default(0)
+  actualValue       Float    @default(0)
+  measurementPeriod String?
+  evidenceNotes     String?
+  isVerified        Boolean  @default(false)
+  isPublic          Boolean  @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([companyId, isPublic])
+  @@index([projectId])
+}
+
+model GovernanceMeeting {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String   @db.ObjectId
+  title       String
+  meetingType String   @default("BOARD") // BOARD, COMMITTEE, AGM, LEADERSHIP
+  meetingDate DateTime
+  location    String?
+  agenda      String?
+  minutes     String?
+  resolutions String[] @default([])
+  attendees   String[] @default([])
+  status      String   @default("SCHEDULED") // SCHEDULED, COMPLETED, CANCELLED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([companyId, meetingDate])
 }

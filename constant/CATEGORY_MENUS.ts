@@ -4041,6 +4041,11 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Organization Profile",
+        href: `/admin/${adminSlug}/nonprofit-settings`,
+        icon: BuildingOfficeIcon,
+      },
+      {
         label: "Projects",
         href: `/admin/${adminSlug}/projects`,
         icon: PresentationChartBarIcon,
@@ -4065,6 +4070,46 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
+        label: "Members",
+        href: `/admin/${adminSlug}/members`,
+        icon: UsersIcon,
+      },
+      {
+        label: "Volunteers",
+        href: `/admin/${adminSlug}/volunteers`,
+        icon: HeartIcon,
+      },
+      {
+        label: "Community Groups",
+        href: `/admin/${adminSlug}/community-groups`,
+        icon: UserGroupIcon,
+      },
+      {
+        label: "Beneficiaries",
+        href: `/admin/${adminSlug}/beneficiaries`,
+        icon: ShieldCheckIcon,
+      },
+      {
+        label: "Grants & Sponsors",
+        href: `/admin/${adminSlug}/grants`,
+        icon: BanknotesIcon,
+      },
+      {
+        label: "Impact & M&E",
+        href: `/admin/${adminSlug}/impact`,
+        icon: ChartBarIcon,
+      },
+      {
+        label: "Governance",
+        href: `/admin/${adminSlug}/governance`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Reports & Exports",
+        href: `/admin/${adminSlug}/nonprofit-reports`,
+        icon: DocumentTextIcon,
+      },
+      {
         label: "Clients",
         href: `/admin/${adminSlug}/consumers`,
         icon: UsersIcon,
@@ -4079,13 +4124,6 @@ export const getCategoryMenus = (
             href: `/admin/${adminSlug}/salesleads`,
             minTier: "Ghuba Growth",
           },
-          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-          // {
-          //   label: "Lead Statuses",
-          //   href: `/admin/${adminSlug}/saasleadstatuses`,
-          // },
         ],
       },
       {
@@ -4095,7 +4133,7 @@ export const getCategoryMenus = (
         subItems: [
           {
             label: "Vehicles",
-            href: `/admin/${adminSlug}/non-profit-transport-vehicles`,
+            href: `/admin/${adminSlug}/vehicles`,
             minTier: "Ghuba Pro",
           },
           {
