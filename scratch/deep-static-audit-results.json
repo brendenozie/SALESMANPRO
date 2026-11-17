@@ -1,32 +1,22 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 988,
+    "withApiHandlerCount": 1002,
     "withApiHandlerAuthDisabledCount": 21,
     "withApiHandlerTenantDisabledCount": 84,
-    "unauthenticatedAdminOrSuperAdminCount": 39,
+    "unauthenticatedAdminOrSuperAdminCount": 29,
     "unauthenticatedFinancialOrOrdersCount": 22,
     "bodyCompanyIdTrustRiskCount": 266,
-    "errorMessageLeakageCount": 390,
-    "unboundedFindManyCount": 271,
+    "errorMessageLeakageCount": 383,
+    "unboundedFindManyCount": 269,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 1040,
-    "noRateLimitFiles": 383
+    "wildcardCorsFiles": 1054,
+    "noRateLimitFiles": 369
   },
   "results": {
     "totalFilesScanned": 1383,
     "unauthenticatedAdminOrSuperAdmin": [
-      {
-        "routeFile": "app/api/admin/academic-terms/[id]/activate/route.ts",
-        "endpoint": "/api/admin/academic-terms/[id]/activate",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
       {
         "routeFile": "app/api/admin/activities/route.ts",
         "endpoint": "/api/admin/activities",
@@ -57,17 +47,6 @@
         "methods": [
           "GET",
           "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/agents/[agentId]/route.ts",
-        "endpoint": "/api/admin/agents/[agentId]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PUT",
-          "DELETE"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -105,69 +84,12 @@
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
       {
-        "routeFile": "app/api/admin/consumers/[consumerId]/route.ts",
-        "endpoint": "/api/admin/consumers/[consumerId]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PUT",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
         "routeFile": "app/api/admin/contact/route.ts",
         "endpoint": "/api/admin/contact",
         "category": "admin",
         "priorityTier": "P0",
         "methods": [
           "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/events/[id]/check-in-attendees/route.ts",
-        "endpoint": "/api/admin/events/[id]/check-in-attendees",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/galleries-items/[id]/route.ts",
-        "endpoint": "/api/admin/galleries-items/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH",
-          "PUT",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/galleries/[id]/route.ts",
-        "endpoint": "/api/admin/galleries/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PATCH",
-          "PUT",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/grades/[agentId]/route.ts",
-        "endpoint": "/api/admin/grades/[agentId]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PUT",
-          "DELETE"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -314,26 +236,6 @@
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
       {
-        "routeFile": "app/api/admin/school-staff/route.ts",
-        "endpoint": "/api/admin/school-staff",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/share-login-code/route.ts",
-        "endpoint": "/api/admin/share-login-code",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
         "routeFile": "app/api/admin/showings/route.ts",
         "endpoint": "/api/admin/showings",
         "category": "admin",
@@ -376,19 +278,6 @@
         "methods": [
           "PATCH",
           "PUT",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/vacancies/route.ts",
-        "endpoint": "/api/admin/vacancies",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "PATCH",
           "DELETE"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
@@ -3712,27 +3601,6 @@
     ],
     "errorMessageLeakage": [
       {
-        "routeFile": "app/api/admin/calendar-services/route.ts",
-        "endpoint": "/api/admin/calendar-services",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/cbc/broadsheet/route.ts",
-        "endpoint": "/api/admin/cbc/broadsheet",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 171,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/checkout-store-payments/[id]/route.ts",
         "endpoint": "/api/admin/checkout-store-payments/[id]",
         "category": "admin",
@@ -4020,33 +3888,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/admin/galleries-items/[id]/route.ts",
-        "endpoint": "/api/admin/galleries-items/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH",
-          "PUT",
-          "DELETE"
-        ],
-        "line": 32,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/galleries/[id]/route.ts",
-        "endpoint": "/api/admin/galleries/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PATCH",
-          "PUT",
-          "DELETE"
-        ],
-        "line": 25,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/grades/route.ts",
         "endpoint": "/api/admin/grades",
         "category": "admin",
@@ -4066,17 +3907,6 @@
           "GET"
         ],
         "line": 181,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/inquiries/[inquiryId]/reply/route.ts",
-        "endpoint": "/api/admin/inquiries/[inquiryId]/reply",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 145,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4418,27 +4248,6 @@
           "DELETE"
         ],
         "line": 63,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/school/send-report-card/route.ts",
-        "endpoint": "/api/admin/school/send-report-card",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/share-login-code/route.ts",
-        "endpoint": "/api/admin/share-login-code",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 242,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -8094,17 +7903,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/cbc/broadsheet/route.ts",
-        "endpoint": "/api/admin/cbc/broadsheet",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 35,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/class-schedules/route.ts",
         "endpoint": "/api/admin/class-schedules",
         "category": "admin",
@@ -8402,17 +8200,6 @@
           "POST"
         ],
         "line": 150,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/events/[id]/check-in-attendees/route.ts",
-        "endpoint": "/api/admin/events/[id]/check-in-attendees",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 35,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -9726,17 +9513,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/school-staff/route.ts",
-        "endpoint": "/api/admin/school-staff",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 22,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/school-staff/reports/route.ts",
         "endpoint": "/api/admin/school-staff/reports",
         "category": "admin",
@@ -9745,6 +9521,17 @@
           "GET"
         ],
         "line": 46,
+        "detail": "prisma.*.findMany() without take: limit"
+      },
+      {
+        "routeFile": "app/api/admin/school/send-report-card/route.ts",
+        "endpoint": "/api/admin/school/send-report-card",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "line": 22,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -11284,9 +11071,9 @@
       }
     ],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 1040,
-    "noRateLimitFiles": 383,
-    "withApiHandlerCount": 988,
+    "wildcardCorsFiles": 1054,
+    "noRateLimitFiles": 369,
+    "withApiHandlerCount": 1002,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",

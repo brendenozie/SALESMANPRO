@@ -1,39 +1,48 @@
-
+import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { NextResponse } from "next/server";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function PATCH(
-  req: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const { companyId, academicYearId } = await req.json();
+    export const PATCH = withApiHandler(
+      async (req: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
+        try {
+          const { id } = await routeContext.params;
+          if (!isValidObjectId(id)) {
+            return NextResponse.json({ error: "Invalid term ID" }, { status: 400 });
+          }
+          const companyId = context.companyId!;
+          const { academicYearId } = await req.json();
 
-    // console.log("Activating term", { termId: params.id, companyId, academicYearId });
+          const existing = await prisma.term.findFirst({
+            where: { id, companyId },
+            select: { id: true },
+          });
+          if (!existing) {
+            return NextResponse.json({ error: "Term not found" }, { status: 404 });
+          }
 
-    const [deactivated, activated] = await prisma.$transaction([
-      // 1. Deactivate all terms for this specific year and company
-      prisma.term.updateMany({
-        where: {
-          academicYearId: academicYearId,
-          companyId: companyId,
-          isActive: true,
-        },
-        data: { isActive: false },
-      }),
-      // 2. Activate the target term
-      prisma.term.update({
-        where: { id: params.id },
-        data: { isActive: true },
-      }),
-    ]);
+          await prisma.$transaction([
+            prisma.term.updateMany({
+              where: {
+                academicYearId,
+                companyId,
+                isActive: true,
+              },
+              data: { isActive: false },
+            }),
+            prisma.term.update({
+              where: { id },
+              data: { isActive: true },
+            }),
+          ]);
 
-    return NextResponse.json({ success: true });
+      return NextResponse.json({ success: true });
   } catch (error) {
-    // console.error("TERM_ACTIVATE_ERROR", error);
     return NextResponse.json(
       { error: "Internal Server Error" },
-      { status: 500 },
+      { status: 500 }
     );
   }
-}
+},
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

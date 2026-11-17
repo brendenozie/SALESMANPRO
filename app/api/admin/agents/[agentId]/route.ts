@@ -1,197 +1,188 @@
-import { buildTenantCacheKey, cacheDel } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
+import { NextRequest } from "next/server";
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withAuthAndRateLimit } from "@/lib/hooks/withAuthAndRateLimit";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody } from "@/lib/api/parseBody";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { Prisma } from "@prisma/client";
 
 interface RouteContext {
   params: Promise<{ agentId: string }> | { agentId: string };
 }
 
+const updateAgentSchema = z.object({
+  name: z.string().trim().min(1).optional(),
+  email: z.string().trim().email().optional(),
+  phoneNumber: z.string().trim().optional(),
+});
+
 // =====================
-// PUT /api/sales-agents/[agentId]
+// PUT /api/admin/agents/[agentId]
 // =====================
-export const PUT = withAuthAndRateLimit(
-  async (request, context: RouteContext) => {
-    // Safe resolution handling for modern Next.js async parameters
-    const resolvedParams = await context.params;
-    const { agentId } = resolvedParams;
+    export const PUT = withApiHandler(
+      async (request: NextRequest, context, routeContext: RouteContext) => {
+        const resolvedParams = await routeContext.params;
+        const { agentId } = resolvedParams;
 
-    if (!agentId) {
-      return formatResponse(
-        false,
-        null,
-        "Agent identifier parameter is required",
-        400,
-      );
-    }
+          if (!agentId || !isValidObjectId(agentId)) {
+            return formatResponse(
+              false,
+              null,
+              "Valid agent identifier parameter is required",
+              400
+            );
+          }
 
-    try {
-      const body = await request.json();
-      const { name, email, phoneNumber, companyId } = body;
+          try {
+              const parsed = await parseJsonBody(request, updateAgentSchema);
+              if ("error" in parsed) {
+                return parsed.error;
+              }
 
-      if (!companyId) {
-        return formatResponse(
-          false,
-          null,
-          "Company verification context parameter is missing",
-          400,
-        );
-      }
+              const { name, email, phoneNumber } = parsed.data;
+              const companyId = context.companyId!;
 
-      // Single atomic operation updates the profile and nested user concurrently
-      const updatedAgent = await prisma.salesAgent.update({
-        where: {
-          id: agentId,
-          companyId: companyId, // Scope isolation security constraint
-        },
-        data: {
-          phoneNumber,
-          user: {
-            update: {
-              name,
-              email: email ? email.toLowerCase().trim() : undefined,
-              phone: phoneNumber,
-            },
+              const updatedAgent = await prisma.salesAgent.update({
+                where: {
+                  id: agentId,
+                  companyId,
+                },
+                data: {
+                  phoneNumber,
+                  user: {
+                    update: {
+                      ...(name && { name }),
+                      ...(email && { email: email.toLowerCase().trim() }),
+                      ...(phoneNumber !== undefined && { phone: phoneNumber }),
+                    },
+                  },
+                },
+                select: {
+                  id: true,
+                  phoneNumber: true,
+                  companyId: true,
+                  user: {
+                    select: { name: true, email: true },
+                  },
+                },
+              });
+
+              try {
+                await cacheDel(`tenant:${updatedAgent.companyId}:agents:*`);
+                await cacheDel(`admin:agents:*`);
+              } catch (e) { }
+
+              return formatResponse(
+                true,
+                updatedAgent,
+                "Agent profile updated successfully",
+                200
+              );
+            } catch (error) {
+              if (
+                error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === "P2025"
+              ) {
+                return formatResponse(
+                  false,
+                  null,
+                  "Agent profile not found within this company",
+                  404
+                );
+              }
+              if (
+                error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === "P2002"
+              ) {
+                return formatResponse(
+                  false,
+                  null,
+                  "Email address conflict occurred",
+                  409
+                );
+              }
+              return formatResponse(
+                false,
+                null,
+                "Internal modification transaction error",
+                500
+              );
+            }
           },
-        },
-        select: {
-          id: true,
-          phoneNumber: true,
-          companyId: true,
-          user: {
-            select: { name: true, email: true },
-          },
-        },
-      });
-
-      // Target the precise key created by your GET route
-      try {
-        await cacheDel(`tenant:${updatedAgent.companyId}:agents:*`);
-        await cacheDel(`admin:agents:*`);
-      } catch (e) {}
-
-      return formatResponse(
-        true,
-        updatedAgent,
-        "Agent profile updated successfully",
-        200,
-      );
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2025"
-      ) {
-        return formatResponse(
-          false,
-          null,
-          "Agent profile not found within this company",
-          404,
-        );
-      }
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
-      ) {
-        return formatResponse(
-          false,
-          null,
-          "Email address conflict occurred",
-          409,
-        );
-      }
-      return formatResponse(
-        false,
-        null,
-        "Internal modification transaction error",
-        500,
-      );
-    }
-  },
+          { requireAuth: true, requireTenant: true, requireRateLimit: true }
 );
 
-// =====================
-// DELETE /api/sales-agents/[agentId]
-// =====================
-export const DELETE = withAuthAndRateLimit(
-  async (request, context: RouteContext) => {
-    const resolvedParams = await context.params;
-    const { agentId } = resolvedParams;
+    // =====================
+    // DELETE /api/admin/agents/[agentId]
+    // =====================
+        export const DELETE = withApiHandler(
+          async (_request: NextRequest, context, routeContext: RouteContext) => {
+            const resolvedParams = await routeContext.params;
+            const { agentId } = resolvedParams;
+            const companyId = context.companyId!;
 
-    const { searchParams } = new URL(request.url);
-    const companyId = searchParams.get("companyId");
+              if (!agentId || !isValidObjectId(agentId)) {
+                return formatResponse(
+                  false,
+                  null,
+                  "Valid agent identifier parameter is required",
+                  400
+                );
+              }
 
-    if (!agentId) {
-      return formatResponse(
-        false,
-        null,
-        "Agent identifier parameter is required",
-        400,
-      );
-    }
-    if (!companyId) {
-      return formatResponse(
-        false,
-        null,
-        "Company context verification query is missing",
-        400,
-      );
-    }
+              try {
+                const result = await prisma.$transaction(async (tx) => {
+                  const agentProfile = await tx.salesAgent.findFirst({
+                    where: { id: agentId, companyId },
+                    select: { userId: true },
+                  });
 
-    try {
-      // Transactional block ensures parent and child profiles are wiped atomically
-      const result = await prisma.$transaction(async (tx) => {
-        // 1. Verify existence and retrieve internal user lookup key inside tenant sandbox boundary
-        const agentProfile = await tx.salesAgent.findFirst({
-          where: { id: agentId, companyId },
-          select: { userId: true },
-        });
+                  if (!agentProfile) {
+                    throw new Error("NOT_FOUND");
+                  }
 
-        if (!agentProfile) {
-          throw new Error("NOT_FOUND");
-        }
+                  await tx.salesAgent.delete({
+                    where: { id: agentId },
+                  });
 
-        // 2. Drop profile record
-        await tx.salesAgent.delete({
-          where: { id: agentId },
-        });
+                  if (agentProfile.userId) {
+                    await tx.user.delete({
+                      where: { id: agentProfile.userId },
+                    });
+                  }
 
-        // 3. Drop primary authenticating account user profile if schema cascading isn't present
-        if (agentProfile.userId) {
-          await tx.user.delete({
-            where: { id: agentProfile.userId },
-          });
-        }
+                  return { deletedId: agentId };
+                });
 
-        return { deletedId: agentId };
-      });
+                try {
+                  await cacheDel(`tenant:${companyId}:agents:*`);
+                  await cacheDel(`admin:agents:*`);
+                } catch (e) { }
 
-      try {
-        await cacheDel(`tenant:${companyId}:agents:*`);
-        await cacheDel(`admin:agents:*`);
-      } catch (e) {}
-
-      return formatResponse(
-        true,
-        result,
-        "Agent records purged successfully",
-        200,
-      );
-    } catch (error: any) {
-      if (error.message === "NOT_FOUND") {
-        return formatResponse(
-          false,
-          null,
-          "Agent profile not found within this company",
-          404,
-        );
-      }
-      return formatResponse(
-        false,
-        null,
-        "Atomic deletion process chain failed",
-        500,
-      );
-    }
-  },
+                return formatResponse(
+                  true,
+                  result,
+                  "Agent records purged successfully",
+                  200
+                );
+              } catch (error: any) {
+                if (error.message === "NOT_FOUND") {
+                  return formatResponse(
+                    false,
+                    null,
+                    "Agent profile not found within this company",
+                    404
+                  );
+                }
+                return formatResponse(
+                  false,
+                  null,
+                  "Atomic deletion process chain failed",
+                  500
+                );
+              }
+            },
+            { requireAuth: true, requireTenant: true, requireRateLimit: true }
 );

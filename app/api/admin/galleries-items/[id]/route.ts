@@ -1,96 +1,128 @@
+import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { buildTenantCacheKey, cacheDel } from "@/lib/cache";
+import { cacheDel } from "@/lib/cache";
 import { formatResponse } from "@/lib/formatResponse";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 /**
  * PATCH: Update existing term details
  */
-export async function PATCH(
-  req: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const body = await req.json();
+    export const PATCH = withApiHandler(
+      async (req: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
+        try {
+          const { id } = await routeContext.params;
+          if (!isValidObjectId(id)) {
+            return formatResponse(false, null, "Invalid term ID", 400);
+          }
+          const companyId = context.companyId!;
+          const body = await req.json();
 
-    const updatedTerm = await prisma.term.update({
-      where: { id: params.id },
-      data: {
-        name: body.name,
-        startDate: body.startDate ? new Date(body.startDate) : undefined,
-        endDate: body.endDate ? new Date(body.endDate) : undefined,
-        termNumber: body.termNumber ? parseInt(body.termNumber) : undefined,
-      },
-    });
+          const existing = await prisma.term.findFirst({
+            where: { id, companyId },
+            select: { id: true },
+          });
+          if (!existing) {
+            return formatResponse(false, null, "Term not found", 404);
+          }
 
-    // Invalidate terms cache for this company
-    await cacheDel(`tenant:${updatedTerm.companyId}:terms:*`);
+          const updatedTerm = await prisma.term.update({
+            where: { id },
+            data: {
+              name: body.name,
+              startDate: body.startDate ? new Date(body.startDate) : undefined,
+              endDate: body.endDate ? new Date(body.endDate) : undefined,
+              termNumber: body.termNumber ? parseInt(body.termNumber, 10) : undefined,
+            },
+          });
+
+      await cacheDel(`tenant:${updatedTerm.companyId}:terms:*`);
     await cacheDel(`admin:terms:*`);
 
     return formatResponse(true, updatedTerm, "Term updated successfully", 200);
   } catch (error: any) {
-    // console.error("[TERM_PATCH_ERROR]:", error);
-    return formatResponse(false, null, error.message || "Update failed", 500);
+    return formatResponse(false, null, "Update failed", 500);
   }
-}
+},
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
 
 /**
- * PUT/PATCH: Specific handler for Activating a Term
+ * PUT: Specific handler for Activating a Term
  * This ensures only one term is active per Academic Year
  */
-export async function PUT(
-  req: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const { companyId, academicYearId } = await req.json();
+    export const PUT = withApiHandler(
+      async (req: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
+        try {
+          const { id } = await routeContext.params;
+          if (!isValidObjectId(id)) {
+            return formatResponse(false, null, "Invalid term ID", 400);
+          }
+          const companyId = context.companyId!;
+          const { academicYearId } = await req.json();
 
-    const activatedTerm = await prisma.$transaction(async (tx) => {
-      // 1. Deactivate all other terms in this specific academic year
-      await tx.term.updateMany({
-        where: { academicYearId, companyId, isActive: true },
-        data: { isActive: false },
-      });
+              const existing = await prisma.term.findFirst({
+                where: { id, companyId },
+                select: { id: true },
+              });
+              if(!existing) {
+                return formatResponse(false, null, "Term not found", 404);
+              }
 
-      // 2. Activate the target term
-      return await tx.term.update({
-        where: { id: params.id },
-        data: { isActive: true },
-      });
-    });
+                const activatedTerm = await prisma.$transaction(async (tx) => {
+                  await tx.term.updateMany({
+                    where: { academicYearId, companyId, isActive: true },
+                    data: { isActive: false },
+                  });
 
-    await cacheDel(`tenant:${companyId}:terms:*`);
-    await cacheDel(`admin:terms:*`);
+                  return await tx.term.update({
+                    where: { id },
+                    data: { isActive: true },
+                  });
+                });
 
-    return formatResponse(
-      true,
-      activatedTerm,
-      "Term activated successfully",
-      200,
+              await cacheDel(`tenant:${companyId}:terms:*`);
+              await cacheDel(`admin:terms:*`);
+
+      return formatResponse(true, activatedTerm, "Term activated successfully", 200);
+        } catch (error: any) {
+          return formatResponse(false, null, "Activation failed", 500);
+        }
+      },
+      { requireAuth: true, requireTenant: true, requireRateLimit: true }
     );
-  } catch (error: any) {
-    return formatResponse(false, null, "Activation failed", 500);
-  }
-}
 
-/**
- * DELETE: Remove a term
- */
-export async function DELETE(
-  req: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const term = await prisma.term.delete({
-      where: { id: params.id },
-    });
+    /**
+     * DELETE: Remove a term
+     */
+        export const DELETE = withApiHandler(
+          async (_req: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
+            try {
+              const { id } = await routeContext.params;
+              if (!isValidObjectId(id)) {
+                return formatResponse(false, null, "Invalid term ID", 400);
+              }
+              const companyId = context.companyId!;
 
-    // Clean up cache
-    await cacheDel(`tenant:${term.companyId}:terms:*`);
-    await cacheDel(`admin:terms:*`);
+              const existing = await prisma.term.findFirst({
+                where: { id, companyId },
+                select: { id: true },
+              });
+              if (!existing) {
+                return formatResponse(false, null, "Term not found", 404);
+              }
 
-    return formatResponse(true, term, "Term deleted successfully", 200);
-  } catch (error: any) {
-    // console.error("[TERM_DELETE_ERROR]:", error);
-    return formatResponse(false, null, error.message || "Delete failed", 500);
-  }
-}
+      const term = await prisma.term.delete({
+            where: { id },
+          });
+
+        await cacheDel(`tenant:${term.companyId}:terms:*`);
+        await cacheDel(`admin:terms:*`);
+
+        return formatResponse(true, term, "Term deleted successfully", 200);
+      } catch (error: any) {
+        return formatResponse(false, null, "Delete failed", 500);
+      }
+    },
+    { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
