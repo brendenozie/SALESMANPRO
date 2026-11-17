@@ -41,6 +41,7 @@ export async function GET(
     const holdExpirationThreshold = new Date(Date.now() - 30 * 60 * 1000); // 30 minutes hold
 
     const bookings = await prisma.booking.findMany({
+      take: 500,
       where: {
         companyId: listing.companyId || undefined,
         bookingType: "ACCOMMODATION_BOOKING",

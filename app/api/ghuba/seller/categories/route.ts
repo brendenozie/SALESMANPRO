@@ -278,6 +278,7 @@ export async function GET() {
 
     // 2. Fetch from ProductCategory (primary product taxonomy with subcategories & brands)
     const productCategories = await prisma.productCategory.findMany({
+      take: 500,
       where: {
         OR: [
           { visible: true },
@@ -299,6 +300,7 @@ export async function GET() {
 
     // 3. Fetch from CompanyCategory (Active)
     const companyCategories = await prisma.companyCategory.findMany({
+      take: 200,
       where: { status: "active" },
       select: {
         id: true,

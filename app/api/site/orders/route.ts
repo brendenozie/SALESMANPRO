@@ -10,6 +10,7 @@ async function GETHandler() {
   if (!session) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
   const orders = await prisma.customerOrder.findMany({
+    take: 200,
     where: { consumerId: (session.user as any).id },
     include: { items: { include: { marketplaceListing: true } } },
     orderBy: { createdAt: "desc" },

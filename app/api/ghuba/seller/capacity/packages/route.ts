@@ -8,6 +8,7 @@ export async function GET(req: NextRequest) {
   try {
     let packages = await (prisma as any).listingCapacityPackage.findMany({
       where: { isActive: true },
+      take: 50,
       orderBy: { sortOrder: "asc" },
     });
 
@@ -15,6 +16,7 @@ export async function GET(req: NextRequest) {
       await ensureDefaultCapacityPackages();
       packages = await (prisma as any).listingCapacityPackage.findMany({
         where: { isActive: true },
+      take: 50,
         orderBy: { sortOrder: "asc" },
       });
     }

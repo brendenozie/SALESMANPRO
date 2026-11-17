@@ -35,6 +35,7 @@ export async function GET(req: NextRequest) {
 
     // Strictly PII-safe projection: no customerName, customerPhone, or internal IDs
     const tickets = await (prisma as any).serviceQueueTicket.findMany({
+      take: 500,
       where: {
         companyId: company.id,
         createdAt: { gte: startOfDay },

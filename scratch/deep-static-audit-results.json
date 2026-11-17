@@ -8,7 +8,7 @@
     "unauthenticatedFinancialOrOrdersCount": 19,
     "bodyCompanyIdTrustRiskCount": 256,
     "errorMessageLeakageCount": 383,
-    "unboundedFindManyCount": 103,
+    "unboundedFindManyCount": 91,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
@@ -8151,40 +8151,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/ghuba/seller/capacity/packages/route.ts",
-        "endpoint": "/api/ghuba/seller/capacity/packages",
-        "category": "ghuba",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 9,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/ghuba/seller/categories/route.ts",
-        "endpoint": "/api/ghuba/seller/categories",
-        "category": "ghuba",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 280,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/ghuba/seller/listings/route.ts",
-        "endpoint": "/api/ghuba/seller/listings",
-        "category": "ghuba",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 35,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/me/wishlist/route.ts",
         "endpoint": "/api/me/wishlist",
         "category": "me",
@@ -8242,28 +8208,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/properties/[id]/availability/route.ts",
-        "endpoint": "/api/properties/[id]/availability",
-        "category": "properties",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 43,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/properties/[id]/book/route.ts",
-        "endpoint": "/api/properties/[id]/book",
-        "category": "properties",
-        "priorityTier": "P1",
-        "methods": [
-          "POST"
-        ],
-        "line": 105,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/rider/payouts/route.ts",
         "endpoint": "/api/rider/payouts",
         "category": "rider",
@@ -8284,30 +8228,6 @@
           "GET"
         ],
         "line": 56,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/services/queue/route.ts",
-        "endpoint": "/api/services/queue",
-        "category": "services",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST",
-          "PATCH"
-        ],
-        "line": 43,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/services/queue/public/route.ts",
-        "endpoint": "/api/services/queue/public",
-        "category": "services",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 37,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -8448,31 +8368,6 @@
           "POST"
         ],
         "line": 32,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/ai/workforce/agents/route.ts",
-        "endpoint": "/api/ai/workforce/agents",
-        "category": "ai",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "PATCH"
-        ],
-        "line": 24,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/ai/workforce/tasks/[id]/route.ts",
-        "endpoint": "/api/ai/workforce/tasks/[id]",
-        "category": "ai",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "DELETE",
-          "PATCH"
-        ],
-        "line": 33,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -8652,39 +8547,6 @@
           "GET"
         ],
         "line": 32,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/orders/route.ts",
-        "endpoint": "/api/site/orders",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
-        ],
-        "line": 12,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/orders/active/route.ts",
-        "endpoint": "/api/site/orders/active",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
-        ],
-        "line": 12,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/orders/history/route.ts",
-        "endpoint": "/api/site/orders/history",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
-        ],
-        "line": 12,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {

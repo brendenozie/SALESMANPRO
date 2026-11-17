@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
     }
 
     const listings = await prisma.marketplaceListings.findMany({
+      take: 500,
       where: {
         companyId: company.id,
       },

@@ -103,6 +103,7 @@ export async function POST(
 
       // Fetch active bookings for this property
       const conflictingBookings = await tx.booking.findMany({
+        take: 500,
         where: {
           companyId: listing.companyId!,
           bookingType: "ACCOMMODATION_BOOKING",

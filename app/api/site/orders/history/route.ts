@@ -10,6 +10,7 @@ async function GETHandler() {
     return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
   const history = await prisma.customerOrder.findMany({
+    take: 200,
     where: {
       consumerId: (session.user as any).id,
       status: "COMPLETED",

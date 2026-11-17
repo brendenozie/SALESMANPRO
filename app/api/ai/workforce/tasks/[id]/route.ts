@@ -31,6 +31,7 @@ export async function GET(
 
     // Include executions for granular step inspection
     const executions = await prisma.aIAgentExecution.findMany({
+      take: 500,
       where: { taskId: canonicalTask.id },
       orderBy: { stepNumber: "asc" },
     });

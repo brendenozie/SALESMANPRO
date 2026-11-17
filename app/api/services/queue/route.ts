@@ -41,6 +41,7 @@ export const GET = withApiHandler(
     startOfDay.setUTCHours(0, 0, 0, 0);
 
     const tickets = await (prisma as any).serviceQueueTicket.findMany({
+      take: 500,
       where: {
         companyId,
         createdAt: { gte: startOfDay },

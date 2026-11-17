@@ -22,6 +22,7 @@ export async function GET(req: NextRequest) {
 
     // 1. Fetch existing DB records for this company (or platform)
     const existingDbAgents = await prisma.aIAgent.findMany({
+      take: 200,
       where: isSuperAdmin && !requestedLevel
         ? {}
         : {
