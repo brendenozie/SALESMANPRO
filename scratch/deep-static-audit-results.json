@@ -8,7 +8,7 @@
     "unauthenticatedFinancialOrOrdersCount": 19,
     "bodyCompanyIdTrustRiskCount": 256,
     "errorMessageLeakageCount": 383,
-    "unboundedFindManyCount": 118,
+    "unboundedFindManyCount": 103,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
@@ -589,7 +589,7 @@
           "GET",
           "POST"
         ],
-        "line": 92,
+        "line": 93,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -825,7 +825,7 @@
           "GET",
           "POST"
         ],
-        "line": 144,
+        "line": 145,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1219,7 +1219,7 @@
           "GET",
           "POST"
         ],
-        "line": 63,
+        "line": 64,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1416,7 +1416,7 @@
           "GET",
           "POST"
         ],
-        "line": 57,
+        "line": 58,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1660,7 +1660,7 @@
           "GET",
           "POST"
         ],
-        "line": 38,
+        "line": 39,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -3488,7 +3488,7 @@
           "PUT",
           "DELETE"
         ],
-        "line": 77,
+        "line": 78,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -7660,44 +7660,6 @@
     ],
     "unboundedFindMany": [
       {
-        "routeFile": "app/api/admin/announcements/route.ts",
-        "endpoint": "/api/admin/announcements",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 45,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/clients/route.ts",
-        "endpoint": "/api/admin/clients",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "PUT",
-          "DELETE"
-        ],
-        "line": 21,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/communications/route.ts",
-        "endpoint": "/api/admin/communications",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 33,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/company-admin-dashboard-summary/[id]/route.ts",
         "endpoint": "/api/admin/company-admin-dashboard-summary/[id]",
         "category": "admin",
@@ -7708,54 +7670,6 @@
           "DELETE"
         ],
         "line": 229,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/company-events-pos-sale/route.ts",
-        "endpoint": "/api/admin/company-events-pos-sale",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 73,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/company-events/[eventId]/check-in-attendees/route.ts",
-        "endpoint": "/api/admin/company-events/[eventId]/check-in-attendees",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 59,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/consumers/route.ts",
-        "endpoint": "/api/admin/consumers",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 23,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/conversations/[conversationId]/participants/route.ts",
-        "endpoint": "/api/admin/conversations/[conversationId]/participants",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PATCH",
-          "POST",
-          "DELETE"
-        ],
-        "line": 67,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -7772,66 +7686,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/destinations/route.ts",
-        "endpoint": "/api/admin/destinations",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 17,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/documents/route.ts",
-        "endpoint": "/api/admin/documents",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 36,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/event-registrations/route.ts",
-        "endpoint": "/api/admin/event-registrations",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 55,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/experts/route.ts",
-        "endpoint": "/api/admin/experts",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 82,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/faqs/route.ts",
-        "endpoint": "/api/admin/faqs",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 33,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/fitness-curriculum/[id]/route.ts",
         "endpoint": "/api/admin/fitness-curriculum/[id]",
         "category": "admin",
@@ -7842,43 +7696,6 @@
           "DELETE"
         ],
         "line": 214,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/galleries/route.ts",
-        "endpoint": "/api/admin/galleries",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 21,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/media-featured-picks/route.ts",
-        "endpoint": "/api/admin/media-featured-picks",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 22,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/media-subscriptions/route.ts",
-        "endpoint": "/api/admin/media-subscriptions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "PATCH"
-        ],
-        "line": 21,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {

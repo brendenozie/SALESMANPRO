@@ -53,6 +53,7 @@ async function getRegistrations(request: Request) {
   } catch (e) {}
 
   const registrations = await prisma.eventRegistration.findMany({
+    take: 500,
     where: whereClause,
     include: {
       event: {

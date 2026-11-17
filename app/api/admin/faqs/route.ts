@@ -31,6 +31,7 @@ async function getFaqs(request: Request) {
   } catch (e) {}
 
   const faqs = await prisma.fAQ.findMany({
+    take: 200,
     where: { companyId },
     orderBy: {
       createdAt: 'asc'

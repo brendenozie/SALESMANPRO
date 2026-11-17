@@ -19,6 +19,7 @@ export const GET = withApiHandler(async (request) => {
   } catch {}
 
   const galleries = await prisma.gallery.findMany({
+    take: 200,
     where: { companyId },
     include: {
       items: { orderBy: { order: "asc" } },

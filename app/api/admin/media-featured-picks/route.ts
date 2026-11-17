@@ -20,6 +20,7 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
   // Fetch blogs, videos, and albums for this company
   const [blogs, videos, contentItems] = await Promise.all([
     prisma.blog.findMany({
+      take: 200,
       where: { companyId },
       select: {
         id: true,
@@ -33,11 +34,13 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
       orderBy: { createdAt: "desc" },
     }),
     prisma.video.findMany({
+      take: 200,
       where: { companyId },
       include: { mediaAsset: true },
       orderBy: { createdAt: "desc" },
     }),
     prisma.content.findMany({
+      take: 200,
       where: { companyId },
       select: {
         id: true,

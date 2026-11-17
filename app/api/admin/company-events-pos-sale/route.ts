@@ -71,6 +71,7 @@ async function handlePost(req: Request, context: any) {
   // Fetch ticket products and verify tenant ownership
   const productIds = items.map((i) => i.ticketProductId);
   const products = await prisma.marketplaceListings.findMany({
+    take: 200,
     where: {
       id: { in: productIds },
       companyId,

@@ -34,6 +34,7 @@ async function getDocuments(request: Request) {
   } catch (e) {}
 
   const documents = await prisma.document.findMany({
+    take: 200,
     where: { companyId },
     include: {
       mediaAsset: {

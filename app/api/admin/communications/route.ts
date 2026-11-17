@@ -31,6 +31,7 @@ async function handleGet(request: Request, context: { user?: any }) {
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
   const communications = await prisma.communication.findMany({
+    take: 500,
     where: { companyId },
     select: COMM_SELECT,
     orderBy: { createdAt: 'desc' },

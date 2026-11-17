@@ -80,6 +80,7 @@ async function getExperts(request: Request) {
   }
 
   const experts = await prisma.expert.findMany({
+    take: 200,
     where: {
       companyId: company.id,
     },

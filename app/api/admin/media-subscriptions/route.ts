@@ -19,10 +19,12 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
 
   const [plans, subAccesses] = await Promise.all([
     prisma.membershipPlan.findMany({
+      take: 100,
       where: { companyId, hasDigitalAccess: true },
       orderBy: { price: "asc" },
     }),
     prisma.contentAccess.findMany({
+      take: 1000,
       where: {
         companyId,
         contentType: "MEDIA_SUBSCRIPTION",

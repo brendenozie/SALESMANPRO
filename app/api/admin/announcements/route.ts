@@ -43,6 +43,7 @@ export const GET = withApiHandler(async (request) => {
 
   try {
     const announcements = await prisma.announcement.findMany({
+      take: 200,
       where,
       orderBy: { publishedAt: "desc" },
       select: {

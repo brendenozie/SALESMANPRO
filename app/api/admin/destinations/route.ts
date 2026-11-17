@@ -15,6 +15,7 @@ async function getDestinations(_request: Request, context: HandlerContext) {
   } catch { }
 
   const destinations = await prisma.destination.findMany({
+    take: 200,
     where: { companyId },
     include: {
       location: true,

@@ -21,6 +21,7 @@ export const GET = withApiHandler(async (request, context) => {
   if (cached) return formatResponse(true, cached, "Fetched (cached)", 200);
 
   const consumers = await prisma.consumer.findMany({
+    take: 500,
     where: { companyId },
     include: {
       user: {

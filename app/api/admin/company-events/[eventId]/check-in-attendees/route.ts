@@ -57,6 +57,7 @@ async function handleGet(req: Request, context: HandlerContext) {
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
   const attendees = await prisma.eventRegistration.findMany({
+    take: 500,
     where,
     orderBy: {
       user: { name: "asc" },

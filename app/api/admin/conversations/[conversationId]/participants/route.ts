@@ -65,6 +65,7 @@ export const GET = withApiHandler(
     }
 
     const participants = await prisma.conversationParticipant.findMany({
+      take: 200,
       where: { conversationId, isDeleted: false },
       include: {
         user: { select: { id: true, name: true, email: true } },
