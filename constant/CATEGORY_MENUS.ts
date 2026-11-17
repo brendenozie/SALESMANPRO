@@ -2024,6 +2024,18 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
+        label: "Laboratory",
+        href: `/admin/${adminSlug}/health-lab`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Referrals & Follow-ups",
+        href: `/admin/${adminSlug}/health-referrals`,
+        icon: UserGroupIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
         label: "Billing & Invoices",
         href: `/admin/${adminSlug}/health-billing`,
         icon: CreditCardIcon,

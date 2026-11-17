@@ -63,6 +63,7 @@ async function runTests() {
       "app/api/patient/appointments/[id]/route.ts",
       "app/api/patient/prescriptions/route.ts",
       "app/api/patient/invoices/route.ts",
+      "app/api/patient/lab-results/route.ts",
     ];
     for (const rel of patientRoutes) {
       const content = fs.readFileSync(path.join(root, rel), "utf8");
@@ -108,8 +109,12 @@ async function runTests() {
     // Public booking, settings, queue & EMR routes exist
     assert.ok(fs.existsSync(path.join(root, "app/admin/[slug]/health-settings/page.tsx")));
     assert.ok(fs.existsSync(path.join(root, "app/admin/[slug]/health-queue/page.tsx")));
+    assert.ok(fs.existsSync(path.join(root, "app/admin/[slug]/health-lab/page.tsx")));
+    assert.ok(fs.existsSync(path.join(root, "app/admin/[slug]/health-referrals/page.tsx")));
     assert.ok(fs.existsSync(path.join(root, "app/api/admin/health-queue/route.ts")));
     assert.ok(fs.existsSync(path.join(root, "app/api/admin/health-emr/route.ts")));
+    assert.ok(fs.existsSync(path.join(root, "app/api/admin/health-lab/route.ts")));
+    assert.ok(fs.existsSync(path.join(root, "app/api/admin/health-referrals/route.ts")));
     assert.ok(fs.existsSync(path.join(root, "app/api/admin/prescriptions/[id]/dispense/route.ts")));
     assert.ok(fs.existsSync(path.join(root, "app/site/[slug]/healthcare/booking/page.tsx")));
     assert.ok(fs.existsSync(path.join(root, "app/site/[slug]/healthcare/services/page.tsx")));
@@ -122,6 +127,8 @@ async function runTests() {
       assert.ok(schema.includes(status), `AppointmentStatus must include ${status}`);
     }
     assert.ok(schema.includes("model ClinicalEncounter"), "ClinicalEncounter model must exist");
+    assert.ok(schema.includes("model LabOrder"), "LabOrder model must exist");
+    assert.ok(schema.includes("model Referral"), "Referral model must exist");
   }
 
   console.log("ALL HEALTHCARE SECURITY & WORKFLOW TESTS PASSED!");

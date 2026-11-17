@@ -8056,6 +8056,8 @@ model Patient {
   prescriptions      Prescription[]
   diagnoses          Diagnosis[]
   clinicalEncounters ClinicalEncounter[]
+  labOrders          LabOrder[]
+  referrals          Referral[]
 
   createdAt DateTime? @default(now())
   updatedAt DateTime? @updatedAt
@@ -8125,6 +8127,69 @@ model ClinicalEncounter {
   @@index([appointmentId])
   @@index([doctorId])
   @@index([createdAt(sort: Desc)])
+}
+
+// Laboratory & Diagnostic Orders with sample tracking and result verification gate
+model LabOrder {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String    @db.ObjectId
+  patientId        String    @db.ObjectId
+  patient          Patient   @relation(fields: [patientId], references: [id])
+  encounterId      String?   @db.ObjectId
+  appointmentId    String?   @db.ObjectId
+  doctorId         String?   @db.ObjectId
+  orderedByUserId  String    @db.ObjectId
+
+  testName         String
+  testCategory     String    @default("General")
+  sampleCode       String
+  priority         String    @default("ROUTINE") // ROUTINE, URGENT, STAT
+  status           String    @default("ORDERED") // ORDERED, SAMPLE_COLLECTED, PROCESSING, COMPLETED, VERIFIED, CANCELED
+  price            Float     @default(0)
+
+  results          Json?
+  resultNotes      String?
+  verifiedByUserId String?   @db.ObjectId
+  verifiedAt       DateTime?
+
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([companyId])
+  @@index([patientId])
+  @@index([encounterId])
+  @@index([status])
+  @@index([sampleCode])
+}
+
+// Internal/External Referrals and Follow-up Tracking
+model Referral {
+  id                         String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId                  String    @db.ObjectId
+  patientId                  String    @db.ObjectId
+  patient                    Patient   @relation(fields: [patientId], references: [id])
+  encounterId                String?   @db.ObjectId
+  referringDoctorId          String?   @db.ObjectId
+  createdByUserId            String    @db.ObjectId
+
+  referralType               String    @default("INTERNAL") // INTERNAL, EXTERNAL
+  targetDepartmentOrFacility String
+  targetSpecialist           String?
+  reason                     String
+  clinicalSummary            String?
+  status                     String    @default("PENDING") // PENDING, ACCEPTED, COMPLETED, CANCELED
+
+  followUpDate               DateTime?
+  followUpNotes              String?
+  reminderSent               Boolean   @default(false)
+
+  createdAt                  DateTime  @default(now())
+  updatedAt                  DateTime  @updatedAt
+
+  @@index([companyId])
+  @@index([patientId])
+  @@index([status])
+  @@index([followUpDate])
 }
 
 // InvoiceStatus Enum for billing
