@@ -39,7 +39,7 @@ export default function Header() {
 
   // AUTH
   const { data: session } = useSession();
-  const user = session?.user as { role?: string; name?: string } | undefined;
+  const user = session?.user as { id?: string; role?: string; name?: string } | undefined;
 
   const handleGoogleSignIn = () => {
     const authUrl = new URL("https://auth.salesmanpro.store/signin");
@@ -58,7 +58,7 @@ export default function Header() {
     if (user.role?.toLowerCase() === "admin") {
       router.push("/dashboards");
     } else {
-      router.push(`/healthcare/profile`);
+      router.push(user.id ? `/patient/${user.id}` : `/site/${slug}/healthcare/profile`);
     }
   };
 
@@ -118,29 +118,27 @@ export default function Header() {
       initial={{ y: -20, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-      className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${
-        scrolled
+      className={`fixed inset-x-0 top-0 z-50 transition-all duration-500 ${scrolled
           ? 'bg-white/90 dark:bg-slate-950/90 backdrop-blur-md py-3 shadow-[0_4px_30px_rgba(15,23,42,0.03)] border-b border-slate-200/50 dark:border-slate-800/50'
           : 'bg-transparent py-5'
-      }`}
+        }`}
     >
       {/* PROFESSIONAL INFO TOP BAR */}
-      <div 
-        className={`hidden md:block transition-all duration-300 overflow-hidden ${
-          scrolled ? 'max-h-0 opacity-0' : 'max-h-10 opacity-100 pb-3'
-        }`}
+      <div
+        className={`hidden md:block transition-all duration-300 overflow-hidden ${scrolled ? 'max-h-0 opacity-0' : 'max-h-10 opacity-100 pb-3'
+          }`}
       >
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center text-xs font-semibold tracking-wide">
           <div className="flex items-center space-x-6 text-slate-600 dark:text-slate-300">
             {contactEmail && (
               <a href={`mailto:${contactEmail}`} className="flex items-center space-x-2 hover:text-teal-600 dark:hover:text-teal-400 transition-colors">
-                <EnvelopeIcon className="w-3.5 h-3.5 opacity-80" /> 
+                <EnvelopeIcon className="w-3.5 h-3.5 opacity-80" />
                 <span>{contactEmail}</span>
               </a>
             )}
             {contactPhone && (
               <a href={`tel:${contactPhone}`} className="flex items-center space-x-2 hover:text-teal-600 dark:hover:text-teal-400 transition-colors">
-                <PhoneIcon className="w-3.5 h-3.5 opacity-80" /> 
+                <PhoneIcon className="w-3.5 h-3.5 opacity-80" />
                 <span>{contactPhone}</span>
               </a>
             )}
@@ -164,7 +162,7 @@ export default function Header() {
 
       {/* MAIN NAVIGATION BAR */}
       <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
-        
+
         {/* BRAND IDENTITY LOGO */}
         <div
           onClick={() => router.push(`/${slug}`)}
@@ -190,7 +188,7 @@ export default function Header() {
               inline
             >
               {(val) => (
-                <span 
+                <span
                   className="text-2xl font-black tracking-tight bg-clip-text text-transparent transition-all duration-300 group-hover:opacity-90"
                   style={{ backgroundImage: `linear-gradient(135deg, ${primary}, ${secondary})` }}
                 >
@@ -204,9 +202,9 @@ export default function Header() {
         {/* DESKTOP CONTENT SYSTEM */}
         <nav className="hidden md:flex items-center space-x-7 text-sm font-bold text-slate-700 dark:text-slate-200">
           {navItems.map(({ label, href }, index) => (
-            <Link 
-              key={label} 
-              href={href} 
+            <Link
+              key={label}
+              href={href}
               className="relative py-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors group"
             >
               <EditableElement
@@ -282,7 +280,7 @@ export default function Header() {
         {mobileMenuOpen && (
           <>
             {/* Backdrop lock */}
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
@@ -300,7 +298,7 @@ export default function Header() {
               <div>
                 <div className="flex justify-between items-center mb-8 pb-4 border-b border-slate-100 dark:border-slate-900">
                   <span className="text-lg font-black tracking-tight dark:text-white">{name}</span>
-                  <button 
+                  <button
                     onClick={() => setMobileMenuOpen(false)}
                     className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-400 hover:text-slate-600"
                   >

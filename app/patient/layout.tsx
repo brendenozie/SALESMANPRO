@@ -1,6 +1,11 @@
-// app/site/layout.tsx
-import { ReactNode } from 'react';
+import { ReactNode } from "react";
+import { redirect } from "next/navigation";
+import { getAuthSession } from "@/lib/auth";
 
-export default function SiteLayout({ children }: { children: ReactNode }) {
-  return <>{children}</>;
-}
+  export default async function PatientLayout({ children }: { children: ReactNode }) {
+    const session = await getAuthSession();
+    if (!session?.user) {
+      redirect("/signin");
+    }
+    return <>{children}</>;
+  }

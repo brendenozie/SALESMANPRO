@@ -39,6 +39,7 @@ const OPERATOR_PREFIXES = [
   "/dashboards",
   "/stores",
   "/admin",
+  "/doctor",
   "/clients",
   "/agents",
   "/agent",

@@ -2025,10 +2025,16 @@ export const getCategoryMenus = (
       },
       {
         label: "Inventory",
+        label: "Inventory & Pharmacy",
         icon: ClipboardDocumentListIcon,
         minTier: "Ghuba Growth",
 
         subItems: [
+          {
+            label: "Medical Inventory",
+            href: `/admin/${adminSlug}/health-inventory`,
+            minTier: "Ghuba Basic",
+          },
           {
             label: "Browse Catalog",
             href: `/admin/${adminSlug}/inventory`,
@@ -5982,369 +5988,369 @@ export const getCategoryMenus = (
         icon: DocumentTextIcon,
         // minTier removed: payments dashboard always accessible
       }, // Manage offers, sales agreements, and contracts
-    {
-      label: "Payments",
-      href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
         // minTier removed: payments dashboard always accessible
       },
-  // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
-  // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
-  {
-    label: "Notifications",
-    href: `/admin/${adminSlug}/notifications`,
-      icon: BellIcon,
+      // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
+      // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
         minTier: "Ghuba Basic",
       },
     ]),
 
-"Car Dealership": filterTiers([
-  {
-    label: "Dashboard",
-    href: `/admin/${adminSlug}`,
-    icon: HomeIcon,
-    // minTier removed: dashboard always accessible
-  },
-  {
-    label: "Categories",
-    href: `/admin/${adminSlug}/categories`,
-    icon: ClipboardDocumentListIcon,
-    minTier: "Ghuba Starter",
-  },
-  {
-    label: "Website Builder",
-    href: `/admin/${adminSlug}/website-builder`,
-    icon: GlobeAltIcon,
-    minTier: "Ghuba Starter",
-  },
-  {
-    label: "Media Library",
-    href: `/admin/${adminSlug}/media-library`,
-    icon: PhotoIcon,
-    minTier: "Ghuba Starter",
-  },
-  {
-    label: "Vehicles",
-    href: `/admin/${adminSlug}/vehicles`,
-    icon: BuildingOfficeIcon,
-    minTier: "Ghuba Starter",
-  }, // vehicle-manage Manage all property listings (add, edit, delete, status)
-  {
-    label: "Inquiries",
-    href: `/admin/${adminSlug}/inquiries`,
-    icon: ChatBubbleLeftRightIcon,
-    minTier: "Ghuba Starter",
-  }, // Track and manage all property inquiries and messages
-  {
-    label: "Blogs",
-    icon: DocumentTextIcon,
-    href: `/admin/${adminSlug}/blogs`,
-    minTier: "Ghuba Starter",
-  },
-  {
-    label: "Locations",
-    href: `/admin/${adminSlug}/locations`,
-    icon: MapPinIcon,
-    minTier: "Ghuba Growth",
-  }, // company-locations properties-locations Manage geographic locations for listings
-  {
-    label: "Agents",
-    href: `/admin/${adminSlug}/sales-agents`,
-    icon: UsersIcon,
-    minTier: "Ghuba Growth",
-  }, // Manage agent profiles, performance, and assignments
-  {
-    label: "Clients",
-    href: `/admin/${adminSlug}/consumers`,
-    icon: UsersIcon,
-    minTier: "Ghuba Growth",
-  },
-  {
-    label: "leads",
-    icon: UsersIcon,
-    subItems: [
+    "Car Dealership": filterTiers([
       {
-        label: "All Leads",
-        href: `/admin/${adminSlug}/salesleads`,
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      },
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Vehicles",
+        href: `/admin/${adminSlug}/vehicles`,
+        icon: BuildingOfficeIcon,
+        minTier: "Ghuba Starter",
+      }, // vehicle-manage Manage all property listings (add, edit, delete, status)
+      {
+        label: "Inquiries",
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Starter",
+      }, // Track and manage all property inquiries and messages
+      {
+        label: "Blogs",
+        icon: DocumentTextIcon,
+        href: `/admin/${adminSlug}/blogs`,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Locations",
+        href: `/admin/${adminSlug}/locations`,
+        icon: MapPinIcon,
+        minTier: "Ghuba Growth",
+      }, // company-locations properties-locations Manage geographic locations for listings
+      {
+        label: "Agents",
+        href: `/admin/${adminSlug}/sales-agents`,
+        icon: UsersIcon,
+        minTier: "Ghuba Growth",
+      }, // Manage agent profiles, performance, and assignments
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UsersIcon,
         minTier: "Ghuba Growth",
       },
-      // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-      // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-      // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-      // {
-      //   label: "Lead Statuses",
-      //   href: `/admin/${adminSlug}/saasleadstatuses`,
-      // },
-    ],
-  },
-  {
-    label: "WhatsApp Engine",
-    // href: `/admin/${adminSlug}/whatsapp-inbox`,
-    icon: ChatBubbleLeftRightIcon,
-    minTier: "Ghuba Pro",
-    subItems: [
       {
-        label: "Live Inbox",
-        href: `/admin/${adminSlug}/whatsapp-inbox`,
-        minTier: "Ghuba Pro",
+        label: "leads",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Growth",
+          },
+          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
+          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
+          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
+          // {
+          //   label: "Lead Statuses",
+          //   href: `/admin/${adminSlug}/saasleadstatuses`,
+          // },
+        ],
       },
       {
-        label: "Conversations & Logs",
-        href: `/admin/${adminSlug}/whatsapp-conversations`,
+        label: "WhatsApp Engine",
+        // href: `/admin/${adminSlug}/whatsapp-inbox`,
+        icon: ChatBubbleLeftRightIcon,
         minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Live Inbox",
+            href: `/admin/${adminSlug}/whatsapp-inbox`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Conversations & Logs",
+            href: `/admin/${adminSlug}/whatsapp-conversations`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Templates & Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "AI Automation & Rules",
+            href: `/admin/${adminSlug}/whatsapp-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
       },
       {
-        label: "Templates & Broadcasts",
-        href: `/admin/${adminSlug}/whatsapp-templates`,
+        label: "AI Media Studio",
+        icon: SparklesIcon,
         minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Image Generation",
+            href: `/admin/${adminSlug}/ai-images`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Video Generation",
+            href: `/admin/${adminSlug}/ai-videos`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Generated Library",
+            href: `/admin/${adminSlug}/ai-media-library`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Integration Settings",
+            href: `/admin/${adminSlug}/ai-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
       },
       {
-        label: "AI Automation & Rules",
-        href: `/admin/${adminSlug}/whatsapp-settings`,
-        minTier: "Ghuba Pro",
-      },
-    ],
-  },
-  {
-    label: "AI Media Studio",
-    icon: SparklesIcon,
-    minTier: "Ghuba Pro",
-    subItems: [
+        label: "Test Drives & Viewings",
+        href: `/admin/${adminSlug}/showings`,
+        icon: CalendarDaysIcon,
+        minTier: "Ghuba Growth",
+      }, // Schedule and manage property viewings
       {
-        label: "Image Generation",
-        href: `/admin/${adminSlug}/ai-images`,
-        minTier: "Ghuba Pro",
+        label: "Quotations",
+        href: `/admin/${adminSlug}/quotations`,
+        icon: DocumentTextIcon,
+        minTier: "Ghuba Starter",
       },
       {
-        label: "Video Generation",
-        href: `/admin/${adminSlug}/ai-videos`,
-        minTier: "Ghuba Pro",
+        label: "Service Job Cards",
+        href: `/admin/${adminSlug}/job-cards`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Growth",
       },
       {
-        label: "Generated Library",
-        href: `/admin/${adminSlug}/ai-media-library`,
-        minTier: "Ghuba Pro",
-      },
+        label: "Offers & Contracts",
+        href: `/admin/${adminSlug}/offers`,
+        icon: DocumentTextIcon,
+        // minTier removed: payments dashboard always accessible
+      }, // Manage offers, sales agreements, and contracts
       {
-        label: "Integration Settings",
-        href: `/admin/${adminSlug}/ai-settings`,
-        minTier: "Ghuba Pro",
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
+        // minTier removed: payments dashboard always accessible
       },
-    ],
-  },
-  {
-    label: "Test Drives & Viewings",
-    href: `/admin/${adminSlug}/showings`,
-    icon: CalendarDaysIcon,
-    minTier: "Ghuba Growth",
-  }, // Schedule and manage property viewings
-  {
-    label: "Quotations",
-    href: `/admin/${adminSlug}/quotations`,
-    icon: DocumentTextIcon,
-    minTier: "Ghuba Starter",
-  },
-  {
-    label: "Service Job Cards",
-    href: `/admin/${adminSlug}/job-cards`,
-    icon: ClipboardDocumentListIcon,
-    minTier: "Ghuba Growth",
-  },
-  {
-    label: "Offers & Contracts",
-    href: `/admin/${adminSlug}/offers`,
-    icon: DocumentTextIcon,
-    // minTier removed: payments dashboard always accessible
-  }, // Manage offers, sales agreements, and contracts
-  {
-    label: "Payments",
-    href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-    icon: BanknotesIcon,
-    // minTier removed: payments dashboard always accessible
-  },
-  // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
-  // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
-  {
-    label: "Notifications",
-    href: `/admin/${adminSlug}/notifications`,
-    icon: BellIcon,
-    minTier: "Ghuba Basic",
-  },
-]),
+      // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
+      // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+    ]),
 
-  "Car Dealership 2": filterTiers([
-    {
-      label: "Dashboard",
-      href: `/admin/${adminSlug}`,
-      icon: HomeIcon,
-      // minTier removed: dashboard always accessible
-    },
-    {
-      label: "Categories",
-      href: `/admin/${adminSlug}/categories`,
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Starter",
-    },
-    {
-      label: "Website Builder",
-      href: `/admin/${adminSlug}/website-builder`,
-      icon: GlobeAltIcon,
-      minTier: "Ghuba Starter",
-    },
-    {
-      label: "Media Library",
-      href: `/admin/${adminSlug}/media-library`,
-      icon: PhotoIcon,
-      minTier: "Ghuba Starter",
-    },
-    {
-      label: "Vehicles",
-      href: `/admin/${adminSlug}/vehicles`,
-      icon: BuildingOfficeIcon,
-      minTier: "Ghuba Starter",
-    }, // vehicle-manage Manage all property listings (add, edit, delete, status)
-    {
-      label: "Inquiries",
-      href: `/admin/${adminSlug}/inquiries`,
-      icon: ChatBubbleLeftRightIcon,
-      minTier: "Ghuba Starter",
-    }, // Track and manage all property inquiries and messages
-    {
-      label: "Blogs",
-      icon: DocumentTextIcon,
-      href: `/admin/${adminSlug}/blogs`,
-      minTier: "Ghuba Starter",
-    },
-    {
-      label: "Locations",
-      href: `/admin/${adminSlug}/locations`,
-      icon: MapPinIcon,
-      minTier: "Ghuba Growth",
-    }, // company-locations properties-locations Manage geographic locations for listings
-    {
-      label: "Agents",
-      href: `/admin/${adminSlug}/sales-agents`,
-      icon: UsersIcon,
-      minTier: "Ghuba Growth",
-    }, // Manage agent profiles, performance, and assignments
-    {
-      label: "Clients",
-      href: `/admin/${adminSlug}/consumers`,
-      icon: UsersIcon,
-      minTier: "Ghuba Growth",
-    },
-    {
-      label: "leads",
-      icon: UsersIcon,
-      subItems: [
-        {
-          label: "All Leads",
-          href: `/admin/${adminSlug}/salesleads`,
-          minTier: "Ghuba Growth",
-        },
-        // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-        // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-        // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-        // {
-        //   label: "Lead Statuses",
-        //   href: `/admin/${adminSlug}/saasleadstatuses`,
-        // },
-      ],
-    },
-    {
-      label: "WhatsApp Engine",
-      // href: `/admin/${adminSlug}/whatsapp-inbox`,
-      icon: ChatBubbleLeftRightIcon,
-      minTier: "Ghuba Pro",
-      subItems: [
-        {
-          label: "Live Inbox",
-          href: `/admin/${adminSlug}/whatsapp-inbox`,
-          minTier: "Ghuba Pro",
-        },
-        {
-          label: "Conversations & Logs",
-          href: `/admin/${adminSlug}/whatsapp-conversations`,
-          minTier: "Ghuba Pro",
-        },
-        {
-          label: "Templates & Broadcasts",
-          href: `/admin/${adminSlug}/whatsapp-templates`,
-          minTier: "Ghuba Pro",
-        },
-        {
-          label: "AI Automation & Rules",
-          href: `/admin/${adminSlug}/whatsapp-settings`,
-          minTier: "Ghuba Pro",
-        },
-      ],
-    },
-    {
-      label: "AI Media Studio",
-      icon: SparklesIcon,
-      minTier: "Ghuba Pro",
-      subItems: [
-        {
-          label: "Image Generation",
-          href: `/admin/${adminSlug}/ai-images`,
-          minTier: "Ghuba Pro",
-        },
-        {
-          label: "Video Generation",
-          href: `/admin/${adminSlug}/ai-videos`,
-          minTier: "Ghuba Pro",
-        },
-        {
-          label: "Generated Library",
-          href: `/admin/${adminSlug}/ai-media-library`,
-          minTier: "Ghuba Pro",
-        },
-        {
-          label: "Integration Settings",
-          href: `/admin/${adminSlug}/ai-settings`,
-          minTier: "Ghuba Pro",
-        },
-      ],
-    },
-    {
-      label: "Test Drives & Viewings",
-      href: `/admin/${adminSlug}/showings`,
-      icon: CalendarDaysIcon,
-      minTier: "Ghuba Growth",
-    }, // Schedule and manage property viewings
-    {
-      label: "Quotations",
-      href: `/admin/${adminSlug}/quotations`,
-      icon: DocumentTextIcon,
-      minTier: "Ghuba Starter",
-    },
-    {
-      label: "Service Job Cards",
-      href: `/admin/${adminSlug}/job-cards`,
-      icon: ClipboardDocumentListIcon,
-      minTier: "Ghuba Growth",
-    },
-    {
-      label: "Offers & Contracts",
-      href: `/admin/${adminSlug}/offers`,
-      icon: DocumentTextIcon,
-      // minTier removed: payments dashboard always accessible
-    }, // Manage offers, sales agreements, and contracts
-    {
-      label: "Payments",
-      href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-      icon: BanknotesIcon,
-      // minTier removed: payments dashboard always accessible
-    },
-    // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
-    // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
-    {
-      label: "Notifications",
-      href: `/admin/${adminSlug}/notifications`,
-      icon: BellIcon,
-      minTier: "Ghuba Basic",
-    },
-  ]),
+    "Car Dealership 2": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      },
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Vehicles",
+        href: `/admin/${adminSlug}/vehicles`,
+        icon: BuildingOfficeIcon,
+        minTier: "Ghuba Starter",
+      }, // vehicle-manage Manage all property listings (add, edit, delete, status)
+      {
+        label: "Inquiries",
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Starter",
+      }, // Track and manage all property inquiries and messages
+      {
+        label: "Blogs",
+        icon: DocumentTextIcon,
+        href: `/admin/${adminSlug}/blogs`,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Locations",
+        href: `/admin/${adminSlug}/locations`,
+        icon: MapPinIcon,
+        minTier: "Ghuba Growth",
+      }, // company-locations properties-locations Manage geographic locations for listings
+      {
+        label: "Agents",
+        href: `/admin/${adminSlug}/sales-agents`,
+        icon: UsersIcon,
+        minTier: "Ghuba Growth",
+      }, // Manage agent profiles, performance, and assignments
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UsersIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "leads",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Growth",
+          },
+          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
+          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
+          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
+          // {
+          //   label: "Lead Statuses",
+          //   href: `/admin/${adminSlug}/saasleadstatuses`,
+          // },
+        ],
+      },
+      {
+        label: "WhatsApp Engine",
+        // href: `/admin/${adminSlug}/whatsapp-inbox`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Live Inbox",
+            href: `/admin/${adminSlug}/whatsapp-inbox`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Conversations & Logs",
+            href: `/admin/${adminSlug}/whatsapp-conversations`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Templates & Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "AI Automation & Rules",
+            href: `/admin/${adminSlug}/whatsapp-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "AI Media Studio",
+        icon: SparklesIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Image Generation",
+            href: `/admin/${adminSlug}/ai-images`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Video Generation",
+            href: `/admin/${adminSlug}/ai-videos`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Generated Library",
+            href: `/admin/${adminSlug}/ai-media-library`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Integration Settings",
+            href: `/admin/${adminSlug}/ai-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "Test Drives & Viewings",
+        href: `/admin/${adminSlug}/showings`,
+        icon: CalendarDaysIcon,
+        minTier: "Ghuba Growth",
+      }, // Schedule and manage property viewings
+      {
+        label: "Quotations",
+        href: `/admin/${adminSlug}/quotations`,
+        icon: DocumentTextIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Service Job Cards",
+        href: `/admin/${adminSlug}/job-cards`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Offers & Contracts",
+        href: `/admin/${adminSlug}/offers`,
+        icon: DocumentTextIcon,
+        // minTier removed: payments dashboard always accessible
+      }, // Manage offers, sales agreements, and contracts
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      // { label: "Requests", href: `/admin/${adminSlug}/vehicle-requests`, icon: ClipboardDocumentListIcon },
+      // { label: "Clients", href: `/admin/${adminSlug}/vehicle-clients`, icon: UsersIcon },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+    ]),
 
     "Travel & Tourism": filterTiers([
       {
@@ -6660,3206 +6666,3206 @@ export const getCategoryMenus = (
       },
     ]),
 
-      "Property Management": filterTiers([
-        {
-          label: "Dashboard",
-          href: `/admin/${adminSlug}`,
-          icon: HomeIcon,
-          // minTier removed: dashboard always accessible
-        }, // Overall view of key metrics
-        {
-          label: "Categories",
-          href: `/admin/${adminSlug}/categories`,
-          icon: ClipboardDocumentListIcon,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Website Builder",
-          href: `/admin/${adminSlug}/website-builder`,
-          icon: GlobeAltIcon,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Media Library",
-          href: `/admin/${adminSlug}/media-library`,
-          icon: PhotoIcon,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Properties",
-          href: `/admin/${adminSlug}/properties`,
-          icon: BuildingOfficeIcon,
-          minTier: "Ghuba Starter",
-        }, // Schedule and manage property viewings
-        {
-          label: "Inquiries",
-          href: `/admin/${adminSlug}/properties-inquiries`,
-          icon: ChatBubbleLeftRightIcon,
-          minTier: "Ghuba Starter",
-        }, // Track and manage all property inquiries and messages
-        {
-          label: "Media Library",
-          href: `/admin/${adminSlug}/properties-media`,
-          icon: PhotoIcon,
-          minTier: "Ghuba Starter",
-        }, // Central place for property images, videos, and virtual tour media
-        {
-          label: "Testimonials",
-          href: `/admin/${adminSlug}/properties-testimonials`,
-          icon: ChatBubbleLeftRightIcon,
-          minTier: "Ghuba Starter",
-        }, // Manage client testimonials for properties
-        {
-          label: "FAQs",
-          href: `/admin/${adminSlug}/properties-faqs`,
-          icon: QuestionMarkCircleIcon,
-          minTier: "Ghuba Starter",
-        }, // Manage frequently asked questions related to properties
-        {
-          label: "Blogs",
-          icon: DocumentTextIcon,
-          href: `/admin/${adminSlug}/blogs`,
-          minTier: "Ghuba Starter",
-        },
-        {
-          label: "Notifications",
-          href: `/admin/${adminSlug}/notifications`,
-          icon: BellIcon,
-          minTier: "Ghuba Basic",
-        },
-        {
-          label: "Settings",
-          href: `/admin/${adminSlug}/properties-settings`,
-          icon: Cog6ToothIcon,
-          minTier: "Ghuba Starter",
-        }, // General administrative settings
-        {
-          label: "Locations",
-          href: `/admin/${adminSlug}/locations`,
-          icon: MapPinIcon,
-          minTier: "Ghuba Growth",
-        }, // company-locations properties-locations Manage geographic locations for listings
-        {
-          label: "Agents",
-          href: `/admin/${adminSlug}/properties-agents`,
-          icon: UsersIcon,
-          minTier: "Ghuba Growth",
-        }, // Manage agent profiles, performance, and assignments
-        {
-          label: "Clients",
-          href: `/admin/${adminSlug}/consumers`,
-          icon: UsersIcon,
-          minTier: "Ghuba Growth",
-        },
-        {
-          label: "leads",
-          icon: UsersIcon,
-          subItems: [
-            {
-              label: "All Leads",
-              href: `/admin/${adminSlug}/salesleads`,
-              minTier: "Ghuba Growth",
-            },
-            // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-            // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-            // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-            // {
-            //   label: "Lead Statuses",
-            //   href: `/admin/${adminSlug}/saasleadstatuses`,
-            // },
-          ],
-        },
-        {
-          label: "WhatsApp Engine",
-          // href: `/admin/${adminSlug}/whatsapp-inbox`,
-          icon: ChatBubbleLeftRightIcon,
-          minTier: "Ghuba Pro",
-          subItems: [
-            {
-              label: "Live Inbox",
-              href: `/admin/${adminSlug}/whatsapp-inbox`,
-              minTier: "Ghuba Pro",
-            },
-            {
-              label: "Conversations & Logs",
-              href: `/admin/${adminSlug}/whatsapp-conversations`,
-              minTier: "Ghuba Pro",
-            },
-            {
-              label: "Templates & Broadcasts",
-              href: `/admin/${adminSlug}/whatsapp-templates`,
-              minTier: "Ghuba Pro",
-            },
-            {
-              label: "AI Automation & Rules",
-              href: `/admin/${adminSlug}/whatsapp-settings`,
-              minTier: "Ghuba Pro",
-            },
-          ],
-        },
-        {
-          label: "AI Media Studio",
-          icon: SparklesIcon,
-          minTier: "Ghuba Pro",
-          subItems: [
-            {
-              label: "Image Generation",
-              href: `/admin/${adminSlug}/ai-images`,
-              minTier: "Ghuba Pro",
-            },
-            {
-              label: "Video Generation",
-              href: `/admin/${adminSlug}/ai-videos`,
-              minTier: "Ghuba Pro",
-            },
-            {
-              label: "Generated Library",
-              href: `/admin/${adminSlug}/ai-media-library`,
-              minTier: "Ghuba Pro",
-            },
-            {
-              label: "Integration Settings",
-              href: `/admin/${adminSlug}/ai-settings`,
-              minTier: "Ghuba Pro",
-            },
-          ],
-        },
-        {
-          label: "Property Units",
-          // href: `/admin/${adminSlug}/hostel`,
-          icon: HomeIcon,
-          subItems: [
-            {
-              label: "Blocks",
-              href: `/admin/${adminSlug}/property-blocks`,
-              minTier: "Ghuba Growth",
-            },
-            {
-              label: "Rooms",
-              href: `/admin/${adminSlug}/property-rooms`,
-              minTier: "Ghuba Growth",
-            },
-            {
-              label: "Residents",
-              href: `/admin/${adminSlug}/property-residents`,
-              minTier: "Ghuba Growth",
-            },
-            {
-              label: "Room Assignments",
-              href: `/admin/${adminSlug}/property-room-assignments`,
-              minTier: "Ghuba Growth",
-            },
-            {
-              label: "Maintenance Requests",
-              href: `/admin/${adminSlug}/property-maintenance-requests`,
-              minTier: "Ghuba Growth",
-            },
-            {
-              label: "Visitors",
-              href: `/admin/${adminSlug}/property-visitors`,
-              minTier: "Ghuba Growth",
-            },
-            {
-              label: "Fee Management",
-              href: `/admin/${adminSlug}/property-fee-management`,
-              minTier: "Ghuba Growth",
-            },
-            // { label: "Inventory", href: `/admin/${adminSlug}/property-inventory` },
-            {
-              label: "Staff",
-              href: `/admin/${adminSlug}/property-staff`,
-              minTier: "Ghuba Growth",
-            },
-            {
-              label: "Reports",
-              href: `/admin/${adminSlug}/property-reports`,
-              minTier: "Ghuba Growth",
-            },
-          ],
-        },
-        {
-          label: "Showings",
-          href: `/admin/${adminSlug}/properties-showings`,
-          icon: CalendarDaysIcon,
-          minTier: "Ghuba Growth",
-        },
-        {
-          label: "Virtual Tours",
-          href: `/admin/${adminSlug}/properties-virtual-tours`,
-          icon: PlayCircleIcon,
-          minTier: "Ghuba Growth",
-        }, // Manage virtual tour content for listings
-        {
-          label: "Promotions & Deals",
-          href: `/admin/${adminSlug}/properties-promotions`,
-          icon: TagIcon,
-          minTier: "Ghuba Growth",
-        }, // Create and manage discounts, special offers for listings
-        {
-          label: "Reports",
-          href: `/admin/${adminSlug}/properties-reports`,
-          icon: ChartBarIcon,
-          minTier: "Ghuba Growth",
-        }, // Generate various reports (sales, agent performance, market trends)
-        {
-          label: "Offers & Contracts",
-          href: `/admin/${adminSlug}/properties-offers`,
-          icon: DocumentTextIcon,
-          // minTier removed: payments dashboard always accessible
-        },
-        {
-          label: "Payments",
-          href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-          icon: BanknotesIcon,
-          // minTier removed: payments dashboard always accessible
-        },
-      ]),
-
-        "Fitness & Wellness": filterTiers([
+    "Property Management": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      }, // Overall view of key metrics
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Properties",
+        href: `/admin/${adminSlug}/properties`,
+        icon: BuildingOfficeIcon,
+        minTier: "Ghuba Starter",
+      }, // Schedule and manage property viewings
+      {
+        label: "Inquiries",
+        href: `/admin/${adminSlug}/properties-inquiries`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Starter",
+      }, // Track and manage all property inquiries and messages
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/properties-media`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      }, // Central place for property images, videos, and virtual tour media
+      {
+        label: "Testimonials",
+        href: `/admin/${adminSlug}/properties-testimonials`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Starter",
+      }, // Manage client testimonials for properties
+      {
+        label: "FAQs",
+        href: `/admin/${adminSlug}/properties-faqs`,
+        icon: QuestionMarkCircleIcon,
+        minTier: "Ghuba Starter",
+      }, // Manage frequently asked questions related to properties
+      {
+        label: "Blogs",
+        icon: DocumentTextIcon,
+        href: `/admin/${adminSlug}/blogs`,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/properties-settings`,
+        icon: Cog6ToothIcon,
+        minTier: "Ghuba Starter",
+      }, // General administrative settings
+      {
+        label: "Locations",
+        href: `/admin/${adminSlug}/locations`,
+        icon: MapPinIcon,
+        minTier: "Ghuba Growth",
+      }, // company-locations properties-locations Manage geographic locations for listings
+      {
+        label: "Agents",
+        href: `/admin/${adminSlug}/properties-agents`,
+        icon: UsersIcon,
+        minTier: "Ghuba Growth",
+      }, // Manage agent profiles, performance, and assignments
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UsersIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "leads",
+        icon: UsersIcon,
+        subItems: [
           {
-            label: "Dashboard",
-            href: `/admin/${adminSlug}`,
-            icon: HomeIcon,
-            // minTier removed: dashboard always accessible
-          }, // Overview of gym activity
-          {
-            label: "POS",
-            icon: ClipboardDocumentListIcon,
-            minTier: "Ghuba Basic",
-            subItems: [
-              {
-                label: "Store POS Register",
-                href: `/admin/${adminSlug}/fitness-pos`,
-                minTier: "Ghuba Basic",
-              },
-              {
-                label: "Customer Display (CFD)",
-                href: `/pos/cfd`,
-                minTier: "Ghuba Basic",
-              },
-              {
-                label: "Hardware Settings",
-                href: `/admin/${adminSlug}/settings/pos-hardware`,
-                minTier: "Ghuba Basic",
-              },
-              {
-                label: "Kitchen Display (KDS)",
-                href: `/admin/${adminSlug}/pos/kds`,
-                minTier: "Ghuba Basic",
-              },
-              {
-                label: "Loyalty Programme",
-                href: `/admin/${adminSlug}/loyalty`,
-                minTier: "Ghuba Basic",
-              },
-              {
-                label: "Customer Credit Accounts",
-                href: `/admin/${adminSlug}/credit-accounts`,
-                minTier: "Ghuba Basic",
-              },
-              {
-                label: "Devices & Sync",
-                href: `/admin/${adminSlug}/settings/devices-sync`,
-                minTier: "Ghuba Basic",
-              },
-            ],
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Growth",
           },
+          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
+          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
+          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
+          // {
+          //   label: "Lead Statuses",
+          //   href: `/admin/${adminSlug}/saasleadstatuses`,
+          // },
+        ],
+      },
+      {
+        label: "WhatsApp Engine",
+        // href: `/admin/${adminSlug}/whatsapp-inbox`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Live Inbox",
+            href: `/admin/${adminSlug}/whatsapp-inbox`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Conversations & Logs",
+            href: `/admin/${adminSlug}/whatsapp-conversations`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Templates & Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "AI Automation & Rules",
+            href: `/admin/${adminSlug}/whatsapp-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "AI Media Studio",
+        icon: SparklesIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Image Generation",
+            href: `/admin/${adminSlug}/ai-images`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Video Generation",
+            href: `/admin/${adminSlug}/ai-videos`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Generated Library",
+            href: `/admin/${adminSlug}/ai-media-library`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Integration Settings",
+            href: `/admin/${adminSlug}/ai-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "Property Units",
+        // href: `/admin/${adminSlug}/hostel`,
+        icon: HomeIcon,
+        subItems: [
+          {
+            label: "Blocks",
+            href: `/admin/${adminSlug}/property-blocks`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Rooms",
+            href: `/admin/${adminSlug}/property-rooms`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Residents",
+            href: `/admin/${adminSlug}/property-residents`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Room Assignments",
+            href: `/admin/${adminSlug}/property-room-assignments`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Maintenance Requests",
+            href: `/admin/${adminSlug}/property-maintenance-requests`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Visitors",
+            href: `/admin/${adminSlug}/property-visitors`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Fee Management",
+            href: `/admin/${adminSlug}/property-fee-management`,
+            minTier: "Ghuba Growth",
+          },
+          // { label: "Inventory", href: `/admin/${adminSlug}/property-inventory` },
+          {
+            label: "Staff",
+            href: `/admin/${adminSlug}/property-staff`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Reports",
+            href: `/admin/${adminSlug}/property-reports`,
+            minTier: "Ghuba Growth",
+          },
+        ],
+      },
+      {
+        label: "Showings",
+        href: `/admin/${adminSlug}/properties-showings`,
+        icon: CalendarDaysIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Virtual Tours",
+        href: `/admin/${adminSlug}/properties-virtual-tours`,
+        icon: PlayCircleIcon,
+        minTier: "Ghuba Growth",
+      }, // Manage virtual tour content for listings
+      {
+        label: "Promotions & Deals",
+        href: `/admin/${adminSlug}/properties-promotions`,
+        icon: TagIcon,
+        minTier: "Ghuba Growth",
+      }, // Create and manage discounts, special offers for listings
+      {
+        label: "Reports",
+        href: `/admin/${adminSlug}/properties-reports`,
+        icon: ChartBarIcon,
+        minTier: "Ghuba Growth",
+      }, // Generate various reports (sales, agent performance, market trends)
+      {
+        label: "Offers & Contracts",
+        href: `/admin/${adminSlug}/properties-offers`,
+        icon: DocumentTextIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+    ]),
+
+    "Fitness & Wellness": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      }, // Overview of gym activity
+      {
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/fitness-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Programs",
+        href: `/admin/${adminSlug}/fitness-listings`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      }, // Manage fitness programs, classes, schedules
+      {
+        label: "Classes",
+        href: `/admin/${adminSlug}/fitness-classes`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      }, // Manage fitness programs, classes, schedules
+      {
+        label: "Trainers & Staff",
+        href: `/admin/${adminSlug}/fitness-trainers`,
+        icon: BriefcaseIcon,
+        minTier: "Ghuba Starter",
+      }, // Manage trainer profiles, availability
+      {
+        label: "Trainer Portal",
+        href: `/admin/${adminSlug}/fitness-trainer-portal`,
+        icon: BriefcaseIcon,
+      },
+      {
+        label: "Gallery",
+        href: `/admin/${adminSlug}/gallery`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "blogs",
+        href: `/admin/${adminSlug}/blogs`,
+        icon: WrenchScrewdriverIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/fitness-settings`,
+        icon: Cog6ToothIcon,
+        minTier: "Ghuba Starter",
+      }, // General administrative settings, user roles
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UsersIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "leads",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Growth",
+          },
+          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
+          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
+          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
+          // {
+          //   label: "Lead Statuses",
+          //   href: `/admin/${adminSlug}/saasleadstatuses`,
+          // },
+        ],
+      },
+      {
+        label: "WhatsApp Engine",
+        // href: `/admin/${adminSlug}/whatsapp-inbox`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Live Inbox",
+            href: `/admin/${adminSlug}/whatsapp-inbox`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Conversations & Logs",
+            href: `/admin/${adminSlug}/whatsapp-conversations`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Templates & Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "AI Automation & Rules",
+            href: `/admin/${adminSlug}/whatsapp-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "AI Media Studio",
+        icon: SparklesIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Image Generation",
+            href: `/admin/${adminSlug}/ai-images`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Video Generation",
+            href: `/admin/${adminSlug}/ai-videos`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Generated Library",
+            href: `/admin/${adminSlug}/ai-media-library`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Integration Settings",
+            href: `/admin/${adminSlug}/ai-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "Clients & Members",
+        href: `/admin/${adminSlug}/fitness-clients`,
+        icon: UsersIcon,
+      },
+      {
+        label: "Memberships & Plans",
+        href: `/admin/${adminSlug}/fitness-memberships`,
+        icon: BanknotesIcon,
+      },
+      {
+        label: "Gym Check-In",
+        href: `/admin/${adminSlug}/fitness-check-in`,
+        icon: CalendarDaysIcon,
+      },
+      {
+        label: "Workouts & Exercises",
+        href: `/admin/${adminSlug}/fitness-workouts`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Operations Monitor",
+        href: `/admin/${adminSlug}/fitness-dashboard`,
+        icon: ChartBarIcon,
+      },
+      {
+        label: "Locations & Facilities",
+        href: `/admin/${adminSlug}/fitness-locations`,
+        icon: MapPinIcon,
+        minTier: "Ghuba Growth",
+      }, // Manage physical gym locations, equipment, rooms
+      {
+        label: "Equipment & Maintenance",
+        href: `/admin/${adminSlug}/fitness-equipment`,
+        icon: WrenchScrewdriverIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Notifications & Comms",
+        href: `/admin/${adminSlug}/fitness-notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Growth",
+      }, // Send announcements, newsletters, client messages
+      {
+        label: "Virtual Tours",
+        href: `/admin/${adminSlug}/fitness-virtual-tours`,
+        icon: PlayCircleIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Reports & Analytics",
+        href: `/admin/${adminSlug}/fitness-reports`,
+        icon: ChartBarIcon,
+        minTier: "Ghuba Growth",
+      }, // View performance metrics, sales reports
+      {
+        label: "Bookings & Schedule",
+        href: `/admin/${adminSlug}/fitness-bookings`,
+        icon: CalendarDaysIcon,
+        // minTier removed: payments dashboard always accessible
+      }, // Manage class and personal training bookings
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+    ]),
+
+    // You could also categorize into more specific sections if the admin grows
+    "Marketing & Engagement": filterTiers([
+      {
+        label: "Content Management",
+        href: `/admin/${adminSlug}/content`,
+        icon: PencilSquareIcon,
+        minTier: "Ghuba Starter",
+      }, // Blog posts, articles, website content
+      {
+        label: "Promotions & Deals",
+        href: `/admin/${adminSlug}/promotions`,
+        icon: TagIcon,
+        minTier: "Ghuba Starter",
+      }, // Create and manage discounts, special offers
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UserGroupIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "leads",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Starter",
+          },
+          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
+          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
+          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
+          // {
+          //   label: "Lead Statuses",
+          //   href: `/admin/${adminSlug}/saasleadstatuses`,
+          // },
+        ],
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Testimonials",
+        href: `/admin/${adminSlug}/testimonials`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Starter",
+      }, // Manage client testimonials
+      {
+        label: "FAQs",
+        href: `/admin/${adminSlug}/faqs`,
+        icon: QuestionMarkCircleIcon,
+        minTier: "Ghuba Starter",
+      }, // Manage frequently asked questions
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+    ]),
+
+    "Billing & Finance": filterTiers([
+      {
+        label: "Invoices",
+        href: `/admin/${adminSlug}/invoices`,
+        icon: DocumentTextIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/payments`,
+        icon: CreditCardIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Refunds",
+        href: `/admin/${adminSlug}/refunds`,
+        icon: ArrowUturnLeftIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+    ]),
+
+    "Consultant & Coach": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      }, // Overview of key metrics
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Programs & Courses",
+        icon: BookOpenIcon, // Icon for a book or learning
+        subItems: [
           {
             label: "Categories",
             href: `/admin/${adminSlug}/categories`,
-            icon: ClipboardDocumentListIcon,
             minTier: "Ghuba Starter",
+
+            // icon: ClipboardDocumentListIcon,
           },
           {
-            label: "Website Builder",
-            href: `/admin/${adminSlug}/website-builder`,
-            icon: GlobeAltIcon,
-            minTier: "Ghuba Starter",
-          },
-          {
-            label: "Media Library",
-            href: `/admin/${adminSlug}/media-library`,
-            icon: PhotoIcon,
+            label: "Ebooks",
+            href: `/admin/${adminSlug}/ebooks`,
             minTier: "Ghuba Starter",
           },
           {
             label: "Programs",
-            href: `/admin/${adminSlug}/fitness-listings`,
-            icon: ClipboardDocumentListIcon,
+            href: `/admin/${adminSlug}/programs`,
             minTier: "Ghuba Starter",
-          }, // Manage fitness programs, classes, schedules
+          },
+          // { label: "Course Builder", href: `/admin/${adminSlug}/course-builder` },
+          // { label: "Content Library", href: `/admin/${adminSlug}/content-library` },
+          // { label: "Resource Downloads", href: `/admin/${adminSlug}/resources` },
+        ],
+      },
+      {
+        label: "WhatsApp Engine",
+        // href: `/admin/${adminSlug}/whatsapp-inbox`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
           {
-            label: "Classes",
-            href: `/admin/${adminSlug}/fitness-classes`,
-            icon: ClipboardDocumentListIcon,
-            minTier: "Ghuba Starter",
-          }, // Manage fitness programs, classes, schedules
-          {
-            label: "Trainers & Staff",
-            href: `/admin/${adminSlug}/fitness-trainers`,
-            icon: BriefcaseIcon,
-            minTier: "Ghuba Starter",
-          }, // Manage trainer profiles, availability
-          {
-            label: "Trainer Portal",
-            href: `/admin/${adminSlug}/fitness-trainer-portal`,
-            icon: BriefcaseIcon,
+            label: "Live Inbox",
+            href: `/admin/${adminSlug}/whatsapp-inbox`,
+            minTier: "Ghuba Pro",
           },
           {
-            label: "Gallery",
-            href: `/admin/${adminSlug}/gallery`,
-            icon: PhotoIcon,
+            label: "Conversations & Logs",
+            href: `/admin/${adminSlug}/whatsapp-conversations`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Templates & Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "AI Automation & Rules",
+            href: `/admin/${adminSlug}/whatsapp-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "AI Media Studio",
+        icon: SparklesIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Image Generation",
+            href: `/admin/${adminSlug}/ai-images`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Video Generation",
+            href: `/admin/${adminSlug}/ai-videos`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Generated Library",
+            href: `/admin/${adminSlug}/ai-media-library`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Integration Settings",
+            href: `/admin/${adminSlug}/ai-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "Blogs",
+        icon: DocumentTextIcon,
+        href: `/admin/${adminSlug}/blogs`,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Gallery",
+        href: `/admin/${adminSlug}/gallery`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+        minTier: "Ghuba Starter",
+      }, // Icon for gear/settings
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UserGroupIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "leads",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Growth",
+          },
+          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
+          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
+          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
+          // {
+          //   label: "Lead Statuses",
+          //   href: `/admin/${adminSlug}/saasleadstatuses`,
+          // },
+        ],
+      },
+      // {
+      //   label: "Clients",
+      //   icon: UsersIcon, // Icon for people/groups
+      //   subItems: [
+      //     { label: "Client List", href: `/admin/${adminSlug}/clients` },
+      //     // { label: "Leads/Prospects", href: `/admin/${adminSlug}/leads` },
+      //     // { label: "Client History", href: `/admin/${adminSlug}/client-history` },
+      //   ],
+      // },
+      {
+        label: "Reports & Analytics",
+        href: `/admin/${adminSlug}/analytics`,
+        icon: ChartBarIcon,
+        minTier: "Ghuba Growth",
+      }, // Icon for charts/graphs
+      {
+        label: "Messaging",
+        href: `/admin/${adminSlug}/messages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+        minTier: "Ghuba Growth",
+      }, // Icon for chat/messages
+      {
+        label: "Appointments",
+        href: `/admin/${adminSlug}/appointments`,
+        icon: ClipboardDocumentListIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
+      // {
+      //   label: "Payments & Invoicing",
+      //   icon: CurrencyDollarIcon, // Icon for money/finance
+      //   subItems: [
+      //     { label: "Invoices", href: `/admin/${adminSlug}/invoices` },
+      //     { label: "Subscriptions", href: `/admin/${adminSlug}/subscriptions` },
+      //     { label: "Payment History", href: `/admin/${adminSlug}/payments` },
+      //   ],
+      // },
+    ]),
+
+    "Public Speaking": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      }, // Overview of key metrics
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Programs & Courses",
+        icon: BookOpenIcon, // Icon for a book or learning
+        subItems: [
+          {
+            label: "Categories",
+            href: `/admin/${adminSlug}/categories`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Ebooks",
+            href: `/admin/${adminSlug}/ebooks`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Programs",
+            href: `/admin/${adminSlug}/programs`,
             minTier: "Ghuba Starter",
           },
           {
             label: "blogs",
             href: `/admin/${adminSlug}/blogs`,
-            icon: WrenchScrewdriverIcon,
+            minTier: "Ghuba Starter",
+          },
+          // { label: "Course Builder", href: `/admin/${adminSlug}/course-builder` },
+          // { label: "Content Library", href: `/admin/${adminSlug}/content-library` },
+          // { label: "Resource Downloads", href: `/admin/${adminSlug}/resources` },
+        ],
+      },
+
+      {
+        label: "WhatsApp Engine",
+        // href: `/admin/${adminSlug}/whatsapp-inbox`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Live Inbox",
+            href: `/admin/${adminSlug}/whatsapp-inbox`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Conversations & Logs",
+            href: `/admin/${adminSlug}/whatsapp-conversations`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Templates & Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "AI Automation & Rules",
+            href: `/admin/${adminSlug}/whatsapp-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "AI Media Studio",
+        icon: SparklesIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Image Generation",
+            href: `/admin/${adminSlug}/ai-images`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Video Generation",
+            href: `/admin/${adminSlug}/ai-videos`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Generated Library",
+            href: `/admin/${adminSlug}/ai-media-library`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Integration Settings",
+            href: `/admin/${adminSlug}/ai-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "Gallery",
+        href: `/admin/${adminSlug}/gallery`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+        minTier: "Ghuba Starter",
+      }, // Icon for gear/settings
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UserCircleIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "leads",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Growth",
+          },
+          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
+          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
+          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
+          // {
+          //   label: "Lead Statuses",
+          //   href: `/admin/${adminSlug}/saasleadstatuses`,
+          // },
+        ],
+      },
+      {
+        label: "WhatsApp Engine",
+        // href: `/admin/${adminSlug}/whatsapp-inbox`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Live Inbox",
+            href: `/admin/${adminSlug}/whatsapp-inbox`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Conversations & Logs",
+            href: `/admin/${adminSlug}/whatsapp-conversations`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Templates & Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "AI Automation & Rules",
+            href: `/admin/${adminSlug}/whatsapp-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "AI Media Studio",
+        icon: SparklesIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Image Generation",
+            href: `/admin/${adminSlug}/ai-images`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Video Generation",
+            href: `/admin/${adminSlug}/ai-videos`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Generated Library",
+            href: `/admin/${adminSlug}/ai-media-library`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Integration Settings",
+            href: `/admin/${adminSlug}/ai-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      // {
+      //   label: "Clients",
+      //   icon: UsersIcon, // Icon for people/groups
+      //   subItems: [
+      //     { label: "Client List", href: `/admin/${adminSlug}/clients` },
+      //     // { label: "Leads/Prospects", href: `/admin/${adminSlug}/leads` },
+      //     // { label: "Client History", href: `/admin/${adminSlug}/client-history` },
+      //   ],
+      // },
+      {
+        label: "Messaging",
+        href: `/admin/${adminSlug}/messages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+        minTier: "Ghuba Growth",
+      }, // Icon for chat/messages
+      {
+        label: "Appointments",
+        href: `/admin/${adminSlug}/appointments`,
+        icon: ClipboardDocumentListIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
+      // {
+      //   label: "Payments & Invoicing",
+      //   icon: CurrencyDollarIcon, // Icon for money/finance
+      //   subItems: [
+      //     { label: "Invoices", href: `/admin/${adminSlug}/invoices` },
+      //     { label: "Subscriptions", href: `/admin/${adminSlug}/subscriptions` },
+      //     { label: "Payment History", href: `/admin/${adminSlug}/payments` },
+      //   ],
+      // },
+      // { label: "Reports & Analytics", href: `/admin/${adminSlug}/analytics`, icon: ChartBarIcon }, // Icon for charts/graphs
+    ]),
+
+    // "Security Services":[
+    //   { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+    //   { label: "Clients", href: `/admin/${adminSlug}/security-clients`, icon: UsersIcon },
+    //   { label: "Security Personnel", href: `/admin/${adminSlug}/security-personnel`, icon: ShieldCheckIcon },
+    //   { label: "Service Requests", href: `/admin/${adminSlug}/security-requests`, icon: ClipboardDocumentListIcon },
+    //   { label: "Schedules & Assignments", href: `/admin/${adminSlug}/security-schedules`, icon: CalendarDaysIcon },
+    //   { label: "Incidents & Reports", href: `/admin/${adminSlug}/security-incidents`, icon: DocumentTextIcon },
+    //   { label: "Billing & Invoices", href: `/admin/${adminSlug}/security-billing`, icon: CreditCardIcon },
+    //   { label: "Equipment & Inventory", href: `/admin/${adminSlug}/security-equipment`, icon: CubeTransparentIcon },
+    //   { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
+    //   { label: "Settings", href: `/admin/${adminSlug}/security-settings`, icon: Cog6ToothIcon },
+    // ],
+
+    "Security": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      }, // Overview of key metrics
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UserGroupIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "leads",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Starter",
+          },
+          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
+          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
+          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
+          // {
+          //   label: "Lead Statuses",
+          //   href: `/admin/${adminSlug}/saasleadstatuses`,
+          // },
+        ],
+      },
+      {
+        label: "WhatsApp Engine",
+        // href: `/admin/${adminSlug}/whatsapp-inbox`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Live Inbox",
+            href: `/admin/${adminSlug}/whatsapp-inbox`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Conversations & Logs",
+            href: `/admin/${adminSlug}/whatsapp-conversations`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Templates & Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "AI Automation & Rules",
+            href: `/admin/${adminSlug}/whatsapp-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "AI Media Studio",
+        icon: SparklesIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Image Generation",
+            href: `/admin/${adminSlug}/ai-images`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Video Generation",
+            href: `/admin/${adminSlug}/ai-videos`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Generated Library",
+            href: `/admin/${adminSlug}/ai-media-library`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Integration Settings",
+            href: `/admin/${adminSlug}/ai-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      // {
+      //   label: "Clients",
+      //   href: `/admin/${adminSlug}/finance-clients`,
+      //   icon: UsersIcon,
+      // },
+      {
+        label: "Experts/Team",
+        href: `/admin/${adminSlug}/finance-team`,
+        icon: ShieldCheckIcon,
+        minTier: "Ghuba Growth",
+      }, // Manage experts/advisors
+      // { label: "Cases & Matters", href: `/admin/${adminSlug}/finance-cases`, icon: BriefcaseIcon }, // For legal cases/financial matters
+      {
+        label: "Documents",
+        href: `/admin/${adminSlug}/finance-documents`,
+        icon: DocumentTextIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Appointments",
+        href: `/admin/${adminSlug}/finance-appointments`,
+        icon: CalendarDaysIcon,
+        minTier: "Ghuba Pro",
+      }, // For scheduling consultations
+      {
+        label: "Services",
+        href: `/admin/${adminSlug}/services`,
+        icon: WrenchScrewdriverIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Billing & Invoices",
+        href: `/admin/${adminSlug}/finance-invoices`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Growth",
+      }, // More explicit name
+      {
+        label: "Packages & Pricing",
+        href: `/admin/${adminSlug}/finance-packages`,
+        icon: TagIcon,
+        minTier: "Ghuba Growth",
+      }, // Manage consultation packages
+      {
+        label: "Testimonials",
+        href: `/admin/${adminSlug}/finance-testimonials`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Starter",
+      }, // Manage client feedback
+      {
+        label: "FAQs",
+        href: `/admin/${adminSlug}/finance-faqs`,
+        icon: QuestionMarkCircleIcon,
+        minTier: "Ghuba Starter",
+      }, // Manage frequently asked questions
+      {
+        label: "Blogs",
+        icon: DocumentTextIcon,
+        subItems: [
+          {
+            label: "All Blogs",
+            href: `/admin/${adminSlug}/blogs`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
+      {
+        label: "Gallery",
+        href: `/admin/${adminSlug}/gallery`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/finance-settings`,
+        icon: Cog6ToothIcon,
+        minTier: "Ghuba Starter",
+      }, // General admin settings
+    ]),
+
+    "Delivery & Logistics": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      }, // Overview of key metrics
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Services",
+        icon: ClipboardDocumentListIcon,
+        href: `/admin/${adminSlug}/services`,
+        minTier: "Ghuba Starter",
+      },
+      // {
+      //   label: "Bookings",
+      //   href: `/admin/${adminSlug}/appointments`,
+      //   icon: UsersIcon,
+      // },
+      {
+        label: "Orders",
+        icon: UsersIcon,
+        subItems: [
+          // { label: "Agent Orders", href: `/admin/${adminSlug}/agentorders` },
+          // { label: "Client Orders", href: `/admin/${adminSlug}/clientorders` },
+          {
+            label: "Marketplace",
+            href: `/admin/${adminSlug}/customerorders`,
             minTier: "Ghuba Starter",
           },
           {
-            label: "Notifications",
-            href: `/admin/${adminSlug}/notifications`,
-            icon: BellIcon,
-            minTier: "Ghuba Basic",
-          },
-          {
-            label: "Settings",
-            href: `/admin/${adminSlug}/fitness-settings`,
-            icon: Cog6ToothIcon,
-            minTier: "Ghuba Starter",
-          }, // General administrative settings, user roles
-          {
-            label: "Clients",
-            href: `/admin/${adminSlug}/consumers`,
-            icon: UsersIcon,
-            minTier: "Ghuba Growth",
-          },
-          {
-            label: "leads",
-            icon: UsersIcon,
-            subItems: [
-              {
-                label: "All Leads",
-                href: `/admin/${adminSlug}/salesleads`,
-                minTier: "Ghuba Growth",
-              },
-              // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-              // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-              // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-              // {
-              //   label: "Lead Statuses",
-              //   href: `/admin/${adminSlug}/saasleadstatuses`,
-              // },
-            ],
-          },
-          {
-            label: "WhatsApp Engine",
-            // href: `/admin/${adminSlug}/whatsapp-inbox`,
-            icon: ChatBubbleLeftRightIcon,
-            minTier: "Ghuba Pro",
-            subItems: [
-              {
-                label: "Live Inbox",
-                href: `/admin/${adminSlug}/whatsapp-inbox`,
-                minTier: "Ghuba Pro",
-              },
-              {
-                label: "Conversations & Logs",
-                href: `/admin/${adminSlug}/whatsapp-conversations`,
-                minTier: "Ghuba Pro",
-              },
-              {
-                label: "Templates & Broadcasts",
-                href: `/admin/${adminSlug}/whatsapp-templates`,
-                minTier: "Ghuba Pro",
-              },
-              {
-                label: "AI Automation & Rules",
-                href: `/admin/${adminSlug}/whatsapp-settings`,
-                minTier: "Ghuba Pro",
-              },
-            ],
-          },
-          {
-            label: "AI Media Studio",
-            icon: SparklesIcon,
-            minTier: "Ghuba Pro",
-            subItems: [
-              {
-                label: "Image Generation",
-                href: `/admin/${adminSlug}/ai-images`,
-                minTier: "Ghuba Pro",
-              },
-              {
-                label: "Video Generation",
-                href: `/admin/${adminSlug}/ai-videos`,
-                minTier: "Ghuba Pro",
-              },
-              {
-                label: "Generated Library",
-                href: `/admin/${adminSlug}/ai-media-library`,
-                minTier: "Ghuba Pro",
-              },
-              {
-                label: "Integration Settings",
-                href: `/admin/${adminSlug}/ai-settings`,
-                minTier: "Ghuba Pro",
-              },
-            ],
-          },
-          {
-            label: "Clients & Members",
-            href: `/admin/${adminSlug}/fitness-clients`,
-            icon: UsersIcon,
-          },
-          {
-            label: "Memberships & Plans",
-            href: `/admin/${adminSlug}/fitness-memberships`,
-            icon: BanknotesIcon,
-          },
-          {
-            label: "Gym Check-In",
-            href: `/admin/${adminSlug}/fitness-check-in`,
-            icon: CalendarDaysIcon,
-          },
-          {
-            label: "Workouts & Exercises",
-            href: `/admin/${adminSlug}/fitness-workouts`,
-            icon: ClipboardDocumentListIcon,
-          },
-          {
-            label: "Operations Monitor",
-            href: `/admin/${adminSlug}/fitness-dashboard`,
-            icon: ChartBarIcon,
-          },
-          {
-            label: "Locations & Facilities",
-            href: `/admin/${adminSlug}/fitness-locations`,
-            icon: MapPinIcon,
-            minTier: "Ghuba Growth",
-          }, // Manage physical gym locations, equipment, rooms
-          {
-            label: "Equipment & Maintenance",
-            href: `/admin/${adminSlug}/fitness-equipment`,
-            icon: WrenchScrewdriverIcon,
-            minTier: "Ghuba Growth",
-          },
-          {
-            label: "Notifications & Comms",
-            href: `/admin/${adminSlug}/fitness-notifications`,
-            icon: BellIcon,
-            minTier: "Ghuba Growth",
-          }, // Send announcements, newsletters, client messages
-          {
-            label: "Virtual Tours",
-            href: `/admin/${adminSlug}/fitness-virtual-tours`,
-            icon: PlayCircleIcon,
-            minTier: "Ghuba Growth",
-          },
-          {
-            label: "Reports & Analytics",
-            href: `/admin/${adminSlug}/fitness-reports`,
-            icon: ChartBarIcon,
-            minTier: "Ghuba Growth",
-          }, // View performance metrics, sales reports
-          {
-            label: "Bookings & Schedule",
-            href: `/admin/${adminSlug}/fitness-bookings`,
-            icon: CalendarDaysIcon,
+            label: "Delivery",
+            href: `/admin/${adminSlug}/deliveries`,
             // minTier removed: payments dashboard always accessible
-          }, // Manage class and personal training bookings
+          },
+          {
+            label: "Dispatch Center",
+            href: `/admin/${adminSlug}/deliveries-dispatch`,
+            minTier: "Ghuba Starter",
+          },
           {
             label: "Payments",
             href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-            icon: BanknotesIcon,
             // minTier removed: payments dashboard always accessible
           },
-        ]),
+        ],
+      },
+      {
+        label: "Transport",
+        href: `/admin/${adminSlug}/transport`,
+        icon: HomeIcon,
+        subItems: [
+          {
+            label: "Vehicles",
+            href: `/admin/${adminSlug}/store-transport-vehicles`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Routes",
+            href: `/admin/${adminSlug}/store-transport-routes`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Drivers",
+            href: `/admin/${adminSlug}/store-transport-drivers`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Schedules",
+            href: `/admin/${adminSlug}/store-transport-schedules`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Maintenance Records",
+            href: `/admin/${adminSlug}/store-transport-maintenance-records`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Fuel Logs",
+            href: `/admin/${adminSlug}/store-transport-fuel-logs`,
+            minTier: "Ghuba Growth",
+          },
+          // {
+          //   label: "Assignments",
+          //   href: `/admin/${adminSlug}/store-transport-assignments`,
+          // },
+          {
+            label: "Incidents",
+            href: `/admin/${adminSlug}/store-transport-incidents`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Reports",
+            href: `/admin/${adminSlug}/store-transport-reports`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "WhatsApp Engine",
+        // href: `/admin/${adminSlug}/whatsapp-inbox`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Live Inbox",
+            href: `/admin/${adminSlug}/whatsapp-inbox`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Conversations & Logs",
+            href: `/admin/${adminSlug}/whatsapp-conversations`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Templates & Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "AI Automation & Rules",
+            href: `/admin/${adminSlug}/whatsapp-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "AI Media Studio",
+        icon: SparklesIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Image Generation",
+            href: `/admin/${adminSlug}/ai-images`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Video Generation",
+            href: `/admin/${adminSlug}/ai-videos`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Generated Library",
+            href: `/admin/${adminSlug}/ai-media-library`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Integration Settings",
+            href: `/admin/${adminSlug}/ai-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      // {
+      //   label: "Drivers & Personnel",
+      //   href: `/admin/${adminSlug}/logistics-drivers`,
+      //   icon: UsersIcon,
+      // },
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UserGroupIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "leads",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Starter",
+          },
+          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
+          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
+          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
+          // {
+          //   label: "Lead Statuses",
+          //   href: `/admin/${adminSlug}/saasleadstatuses`,
+          // },
+        ],
+      },
+      // {
+      //   label: "Clients",
+      //   href: `/admin/${adminSlug}/logistics-clients`,
+      //   icon: UserGroupIcon,
+      // },
+      // {
+      //   label: "Vehicles & Fleet",
+      //   href: `/admin/${adminSlug}/logistics-vehicles`,
+      //   icon: TruckIcon,
+      // },
+      // {
+      //   label: "Routes & Schedules",
+      //   href: `/admin/${adminSlug}/logistics-routes`,
+      //   icon: MapPinIcon,
+      // },
+      {
+        label: "Inquirys & Requests",
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Shipments & Orders",
+        href: `/admin/${adminSlug}/logistics-shipments`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Tracking & Status",
+        href: `/admin/${adminSlug}/logistics-tracking`,
+        icon: EyeIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Billing & Invoices",
+        href: `/admin/${adminSlug}/logistics-billing`,
+        icon: CreditCardIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Reports & Analytics",
+        href: `/admin/${adminSlug}/logistics-reports`,
+        icon: ChartBarIcon,
+        minTier: "Ghuba Pro",
+      },
+      {
+        label: "Blogs",
+        icon: DocumentTextIcon,
+        href: `/admin/${adminSlug}/blogs`,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Gallery",
+        href: `/admin/${adminSlug}/gallery`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Messages",
+        href: `/admin/${adminSlug}/messages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+        minTier: "Ghuba Starter",
+      },
+    ]),
 
-          // You could also categorize into more specific sections if the admin grows
-          "Marketing & Engagement": filterTiers([
-            {
-              label: "Content Management",
-              href: `/admin/${adminSlug}/content`,
-              icon: PencilSquareIcon,
-              minTier: "Ghuba Starter",
-            }, // Blog posts, articles, website content
-            {
-              label: "Promotions & Deals",
-              href: `/admin/${adminSlug}/promotions`,
-              icon: TagIcon,
-              minTier: "Ghuba Starter",
-            }, // Create and manage discounts, special offers
-            {
-              label: "Clients",
-              href: `/admin/${adminSlug}/consumers`,
-              icon: UserGroupIcon,
-              minTier: "Ghuba Starter",
-            },
-            {
-              label: "leads",
-              icon: UsersIcon,
-              subItems: [
-                {
-                  label: "All Leads",
-                  href: `/admin/${adminSlug}/salesleads`,
-                  minTier: "Ghuba Starter",
-                },
-                // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-                // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-                // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-                // {
-                //   label: "Lead Statuses",
-                //   href: `/admin/${adminSlug}/saasleadstatuses`,
-                // },
-              ],
-            },
-            {
-              label: "Payments",
-              href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-              icon: BanknotesIcon,
-              // minTier removed: payments dashboard always accessible
-            },
-            {
-              label: "Testimonials",
-              href: `/admin/${adminSlug}/testimonials`,
-              icon: ChatBubbleLeftRightIcon,
-              minTier: "Ghuba Starter",
-            }, // Manage client testimonials
-            {
-              label: "FAQs",
-              href: `/admin/${adminSlug}/faqs`,
-              icon: QuestionMarkCircleIcon,
-              minTier: "Ghuba Starter",
-            }, // Manage frequently asked questions
-            {
-              label: "Notifications",
-              href: `/admin/${adminSlug}/notifications`,
-              icon: BellIcon,
-              minTier: "Ghuba Basic",
-            },
-          ]),
+    "Social Media Manager": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      },
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UserGroupIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "leads",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "All Leads",
+            href: `/admin/${adminSlug}/salesleads`,
+            minTier: "Ghuba Starter",
+          },
+          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
+          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
+          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
+          // {
+          //   label: "Lead Statuses",
+          //   href: `/admin/${adminSlug}/saasleadstatuses`,
+          // },
+        ],
+      },
+      // {
+      //   label: "Clients & Accounts",
+      //   href: `/admin/${adminSlug}/social-clients`,
+      //   icon: UsersIcon,
+      // },
+      {
+        label: "Content Calendar",
+        href: `/admin/${adminSlug}/social-calendar`,
+        icon: CalendarDaysIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Post Management",
+        href: `/admin/${adminSlug}/social-posts`,
+        icon: PencilSquareIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Analytics & Reports",
+        href: `/admin/${adminSlug}/social-analytics`,
+        icon: ChartBarIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: BanknotesIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Gallery",
+        href: `/admin/${adminSlug}/gallery`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Messages & Engagement",
+        href: `/admin/${adminSlug}/social-messages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "WhatsApp Engine",
+        // href: `/admin/${adminSlug}/whatsapp-inbox`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Live Inbox",
+            href: `/admin/${adminSlug}/whatsapp-inbox`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Conversations & Logs",
+            href: `/admin/${adminSlug}/whatsapp-conversations`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Templates & Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "AI Automation & Rules",
+            href: `/admin/${adminSlug}/whatsapp-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "AI Media Studio",
+        icon: SparklesIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Image Generation",
+            href: `/admin/${adminSlug}/ai-images`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Video Generation",
+            href: `/admin/${adminSlug}/ai-videos`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Generated Library",
+            href: `/admin/${adminSlug}/ai-media-library`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Integration Settings",
+            href: `/admin/${adminSlug}/ai-settings`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/social-settings`,
+        icon: Cog6ToothIcon,
+        minTier: "Ghuba Starter",
+      },
+    ]),
 
-            "Billing & Finance": filterTiers([
-              {
-                label: "Invoices",
-                href: `/admin/${adminSlug}/invoices`,
-                icon: DocumentTextIcon,
-                minTier: "Ghuba Starter",
-              },
-              {
-                label: "Payments",
-                href: `/admin/${adminSlug}/payments`,
-                icon: CreditCardIcon,
-                minTier: "Ghuba Starter",
-              },
-              {
-                label: "Refunds",
-                href: `/admin/${adminSlug}/refunds`,
-                icon: ArrowUturnLeftIcon,
-                minTier: "Ghuba Starter",
-              },
-              {
-                label: "Notifications",
-                href: `/admin/${adminSlug}/notifications`,
-                icon: BellIcon,
-                minTier: "Ghuba Basic",
-              },
-            ]),
+    SCHOOL_DRIVER: filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      },
 
-              "Consultant & Coach": filterTiers([
-                {
-                  label: "Dashboard",
-                  href: `/admin/${adminSlug}`,
-                  icon: HomeIcon,
-                  // minTier removed: dashboard always accessible
-                }, // Overview of key metrics
-                {
-                  label: "Website Builder",
-                  href: `/admin/${adminSlug}/website-builder`,
-                  icon: GlobeAltIcon,
-                  minTier: "Ghuba Starter",
-                },
-                {
-                  label: "Media Library",
-                  href: `/admin/${adminSlug}/media-library`,
-                  icon: PhotoIcon,
-                  minTier: "Ghuba Starter",
-                },
-                {
-                  label: "Programs & Courses",
-                  icon: BookOpenIcon, // Icon for a book or learning
-                  subItems: [
-                    {
-                      label: "Categories",
-                      href: `/admin/${adminSlug}/categories`,
-                      minTier: "Ghuba Starter",
+      // Trips & Routes
+      {
+        label: "My Routes",
+        href: `/admin/${adminSlug}/school-driver-routes`,
+        icon: MapIcon,
+      }, //today-trips
+      // { label: "Today's Trips", href: `/admin/${adminSlug}/school-driver-trips/today`, icon: ClockIcon },
+      {
+        label: "Trip History",
+        href: `/admin/${adminSlug}/school-driver-trips/history`,
+        icon: CalendarIcon,
+      },
 
-                      // icon: ClipboardDocumentListIcon,
-                    },
-                    {
-                      label: "Ebooks",
-                      href: `/admin/${adminSlug}/ebooks`,
-                      minTier: "Ghuba Starter",
-                    },
-                    {
-                      label: "Programs",
-                      href: `/admin/${adminSlug}/programs`,
-                      minTier: "Ghuba Starter",
-                    },
-                    // { label: "Course Builder", href: `/admin/${adminSlug}/course-builder` },
-                    // { label: "Content Library", href: `/admin/${adminSlug}/content-library` },
-                    // { label: "Resource Downloads", href: `/admin/${adminSlug}/resources` },
-                  ],
-                },
-                {
-                  label: "WhatsApp Engine",
-                  // href: `/admin/${adminSlug}/whatsapp-inbox`,
-                  icon: ChatBubbleLeftRightIcon,
-                  minTier: "Ghuba Pro",
-                  subItems: [
-                    {
-                      label: "Live Inbox",
-                      href: `/admin/${adminSlug}/whatsapp-inbox`,
-                      minTier: "Ghuba Pro",
-                    },
-                    {
-                      label: "Conversations & Logs",
-                      href: `/admin/${adminSlug}/whatsapp-conversations`,
-                      minTier: "Ghuba Pro",
-                    },
-                    {
-                      label: "Templates & Broadcasts",
-                      href: `/admin/${adminSlug}/whatsapp-templates`,
-                      minTier: "Ghuba Pro",
-                    },
-                    {
-                      label: "AI Automation & Rules",
-                      href: `/admin/${adminSlug}/whatsapp-settings`,
-                      minTier: "Ghuba Pro",
-                    },
-                  ],
-                },
-                {
-                  label: "AI Media Studio",
-                  icon: SparklesIcon,
-                  minTier: "Ghuba Pro",
-                  subItems: [
-                    {
-                      label: "Image Generation",
-                      href: `/admin/${adminSlug}/ai-images`,
-                      minTier: "Ghuba Pro",
-                    },
-                    {
-                      label: "Video Generation",
-                      href: `/admin/${adminSlug}/ai-videos`,
-                      minTier: "Ghuba Pro",
-                    },
-                    {
-                      label: "Generated Library",
-                      href: `/admin/${adminSlug}/ai-media-library`,
-                      minTier: "Ghuba Pro",
-                    },
-                    {
-                      label: "Integration Settings",
-                      href: `/admin/${adminSlug}/ai-settings`,
-                      minTier: "Ghuba Pro",
-                    },
-                  ],
-                },
-                {
-                  label: "Blogs",
-                  icon: DocumentTextIcon,
-                  href: `/admin/${adminSlug}/blogs`,
-                  minTier: "Ghuba Starter",
-                },
-                {
-                  label: "Gallery",
-                  href: `/admin/${adminSlug}/gallery`,
-                  icon: PhotoIcon,
-                  minTier: "Ghuba Starter",
-                },
-                {
-                  label: "Notifications",
-                  href: `/admin/${adminSlug}/notifications`,
-                  icon: BellIcon,
-                  minTier: "Ghuba Basic",
-                },
-                {
-                  label: "Settings",
-                  href: `/admin/${adminSlug}/settings`,
-                  icon: Cog6ToothIcon,
-                  minTier: "Ghuba Starter",
-                }, // Icon for gear/settings
-                {
-                  label: "Clients",
-                  href: `/admin/${adminSlug}/consumers`,
-                  icon: UserGroupIcon,
-                  minTier: "Ghuba Growth",
-                },
-                {
-                  label: "leads",
-                  icon: UsersIcon,
-                  subItems: [
-                    {
-                      label: "All Leads",
-                      href: `/admin/${adminSlug}/salesleads`,
-                      minTier: "Ghuba Growth",
-                    },
-                    // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-                    // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-                    // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-                    // {
-                    //   label: "Lead Statuses",
-                    //   href: `/admin/${adminSlug}/saasleadstatuses`,
-                    // },
-                  ],
-                },
-                // {
-                //   label: "Clients",
-                //   icon: UsersIcon, // Icon for people/groups
-                //   subItems: [
-                //     { label: "Client List", href: `/admin/${adminSlug}/clients` },
-                //     // { label: "Leads/Prospects", href: `/admin/${adminSlug}/leads` },
-                //     // { label: "Client History", href: `/admin/${adminSlug}/client-history` },
-                //   ],
-                // },
-                {
-                  label: "Reports & Analytics",
-                  href: `/admin/${adminSlug}/analytics`,
-                  icon: ChartBarIcon,
-                  minTier: "Ghuba Growth",
-                }, // Icon for charts/graphs
-                {
-                  label: "Messaging",
-                  href: `/admin/${adminSlug}/messages`,
-                  icon: ChatBubbleBottomCenterTextIcon,
-                  minTier: "Ghuba Growth",
-                }, // Icon for chat/messages
-                {
-                  label: "Appointments",
-                  href: `/admin/${adminSlug}/appointments`,
-                  icon: ClipboardDocumentListIcon,
-                  // minTier removed: payments dashboard always accessible
-                },
-                {
-                  label: "Payments",
-                  href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-                  icon: BanknotesIcon,
-                  // minTier removed: payments dashboard always accessible
-                },
-                // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
-                // {
-                //   label: "Payments & Invoicing",
-                //   icon: CurrencyDollarIcon, // Icon for money/finance
-                //   subItems: [
-                //     { label: "Invoices", href: `/admin/${adminSlug}/invoices` },
-                //     { label: "Subscriptions", href: `/admin/${adminSlug}/subscriptions` },
-                //     { label: "Payment History", href: `/admin/${adminSlug}/payments` },
-                //   ],
-                // },
-              ]),
+      // Students
+      // { label: "Assigned Students", href: `/admin/${adminSlug}/school-driver-students`, icon: UsersIcon },
+      // { label: "Attendance", href: `/admin/${adminSlug}/school-driver-attendance`, icon: ClipboardDocumentCheckIcon },
 
-                "Public Speaking": filterTiers([
-                  {
-                    label: "Dashboard",
-                    href: `/admin/${adminSlug}`,
-                    icon: HomeIcon,
-                    // minTier removed: dashboard always accessible
-                  }, // Overview of key metrics
-                  {
-                    label: "Website Builder",
-                    href: `/admin/${adminSlug}/website-builder`,
-                    icon: GlobeAltIcon,
-                    minTier: "Ghuba Starter",
-                  },
-                  {
-                    label: "Media Library",
-                    href: `/admin/${adminSlug}/media-library`,
-                    icon: PhotoIcon,
-                    minTier: "Ghuba Starter",
-                  },
-                  {
-                    label: "Programs & Courses",
-                    icon: BookOpenIcon, // Icon for a book or learning
-                    subItems: [
-                      {
-                        label: "Categories",
-                        href: `/admin/${adminSlug}/categories`,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "Ebooks",
-                        href: `/admin/${adminSlug}/ebooks`,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "Programs",
-                        href: `/admin/${adminSlug}/programs`,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "blogs",
-                        href: `/admin/${adminSlug}/blogs`,
-                        minTier: "Ghuba Starter",
-                      },
-                      // { label: "Course Builder", href: `/admin/${adminSlug}/course-builder` },
-                      // { label: "Content Library", href: `/admin/${adminSlug}/content-library` },
-                      // { label: "Resource Downloads", href: `/admin/${adminSlug}/resources` },
-                    ],
-                  },
+      // Vehicle
+      {
+        label: "Vehicle Details",
+        href: `/admin/${adminSlug}/school-driver-vehicle`,
+        icon: TruckIcon,
+      },
+      // { label: "Fuel & Mileage", href: `/admin/${adminSlug}/school-driver-vehicle/fuel`, icon: BoltIcon },
+      // { label: "Maintenance Logs", href: `/admin/${adminSlug}/school-driver-vehicle/maintenance`, icon: WrenchScrewdriverIcon },
 
-                  {
-                    label: "WhatsApp Engine",
-                    // href: `/admin/${adminSlug}/whatsapp-inbox`,
-                    icon: ChatBubbleLeftRightIcon,
-                    minTier: "Ghuba Pro",
-                    subItems: [
-                      {
-                        label: "Live Inbox",
-                        href: `/admin/${adminSlug}/whatsapp-inbox`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Conversations & Logs",
-                        href: `/admin/${adminSlug}/whatsapp-conversations`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Templates & Broadcasts",
-                        href: `/admin/${adminSlug}/whatsapp-templates`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "AI Automation & Rules",
-                        href: `/admin/${adminSlug}/whatsapp-settings`,
-                        minTier: "Ghuba Pro",
-                      },
-                    ],
-                  },
-                  {
-                    label: "AI Media Studio",
-                    icon: SparklesIcon,
-                    minTier: "Ghuba Pro",
-                    subItems: [
-                      {
-                        label: "Image Generation",
-                        href: `/admin/${adminSlug}/ai-images`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Video Generation",
-                        href: `/admin/${adminSlug}/ai-videos`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Generated Library",
-                        href: `/admin/${adminSlug}/ai-media-library`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Integration Settings",
-                        href: `/admin/${adminSlug}/ai-settings`,
-                        minTier: "Ghuba Pro",
-                      },
-                    ],
-                  },
-                  {
-                    label: "Gallery",
-                    href: `/admin/${adminSlug}/gallery`,
-                    icon: PhotoIcon,
-                    minTier: "Ghuba Starter",
-                  },
-                  {
-                    label: "Notifications",
-                    href: `/admin/${adminSlug}/notifications`,
-                    icon: BellIcon,
-                    minTier: "Ghuba Basic",
-                  },
-                  {
-                    label: "Settings",
-                    href: `/admin/${adminSlug}/settings`,
-                    icon: Cog6ToothIcon,
-                    minTier: "Ghuba Starter",
-                  }, // Icon for gear/settings
-                  {
-                    label: "Clients",
-                    href: `/admin/${adminSlug}/consumers`,
-                    icon: UserCircleIcon,
-                    minTier: "Ghuba Growth",
-                  },
-                  {
-                    label: "leads",
-                    icon: UsersIcon,
-                    subItems: [
-                      {
-                        label: "All Leads",
-                        href: `/admin/${adminSlug}/salesleads`,
-                        minTier: "Ghuba Growth",
-                      },
-                      // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-                      // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-                      // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-                      // {
-                      //   label: "Lead Statuses",
-                      //   href: `/admin/${adminSlug}/saasleadstatuses`,
-                      // },
-                    ],
-                  },
-                  {
-                    label: "WhatsApp Engine",
-                    // href: `/admin/${adminSlug}/whatsapp-inbox`,
-                    icon: ChatBubbleLeftRightIcon,
-                    minTier: "Ghuba Pro",
-                    subItems: [
-                      {
-                        label: "Live Inbox",
-                        href: `/admin/${adminSlug}/whatsapp-inbox`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Conversations & Logs",
-                        href: `/admin/${adminSlug}/whatsapp-conversations`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Templates & Broadcasts",
-                        href: `/admin/${adminSlug}/whatsapp-templates`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "AI Automation & Rules",
-                        href: `/admin/${adminSlug}/whatsapp-settings`,
-                        minTier: "Ghuba Pro",
-                      },
-                    ],
-                  },
-                  {
-                    label: "AI Media Studio",
-                    icon: SparklesIcon,
-                    minTier: "Ghuba Pro",
-                    subItems: [
-                      {
-                        label: "Image Generation",
-                        href: `/admin/${adminSlug}/ai-images`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Video Generation",
-                        href: `/admin/${adminSlug}/ai-videos`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Generated Library",
-                        href: `/admin/${adminSlug}/ai-media-library`,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Integration Settings",
-                        href: `/admin/${adminSlug}/ai-settings`,
-                        minTier: "Ghuba Pro",
-                      },
-                    ],
-                  },
-                  // {
-                  //   label: "Clients",
-                  //   icon: UsersIcon, // Icon for people/groups
-                  //   subItems: [
-                  //     { label: "Client List", href: `/admin/${adminSlug}/clients` },
-                  //     // { label: "Leads/Prospects", href: `/admin/${adminSlug}/leads` },
-                  //     // { label: "Client History", href: `/admin/${adminSlug}/client-history` },
-                  //   ],
-                  // },
-                  {
-                    label: "Messaging",
-                    href: `/admin/${adminSlug}/messages`,
-                    icon: ChatBubbleBottomCenterTextIcon,
-                    minTier: "Ghuba Growth",
-                  }, // Icon for chat/messages
-                  {
-                    label: "Appointments",
-                    href: `/admin/${adminSlug}/appointments`,
-                    icon: ClipboardDocumentListIcon,
-                    // minTier removed: payments dashboard always accessible
-                  },
-                  {
-                    label: "Payments",
-                    href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-                    icon: BanknotesIcon,
-                    // minTier removed: payments dashboard always accessible
-                  },
-                  // { label: "Schedule & Booking", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon }, // Icon for a calendar
-                  // {
-                  //   label: "Payments & Invoicing",
-                  //   icon: CurrencyDollarIcon, // Icon for money/finance
-                  //   subItems: [
-                  //     { label: "Invoices", href: `/admin/${adminSlug}/invoices` },
-                  //     { label: "Subscriptions", href: `/admin/${adminSlug}/subscriptions` },
-                  //     { label: "Payment History", href: `/admin/${adminSlug}/payments` },
-                  //   ],
-                  // },
-                  // { label: "Reports & Analytics", href: `/admin/${adminSlug}/analytics`, icon: ChartBarIcon }, // Icon for charts/graphs
-                ]),
+      // Safety & Communication
+      // { label: "Live Tracking", href: `/admin/${adminSlug}/school-driver-tracking`, icon: MapPinIcon },
+      {
+        label: "Incidents & Reports",
+        href: `/admin/${adminSlug}/school-driver-incidents`,
+        icon: ExclamationTriangleIcon,
+      },
+      {
+        label: "Messages",
+        href: `/admin/${adminSlug}/school-driver-messages`,
+        icon: ChatBubbleLeftRightIcon,
+      },
 
-                  // "Security Services":[
-                  //   { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                  //   { label: "Clients", href: `/admin/${adminSlug}/security-clients`, icon: UsersIcon },
-                  //   { label: "Security Personnel", href: `/admin/${adminSlug}/security-personnel`, icon: ShieldCheckIcon },
-                  //   { label: "Service Requests", href: `/admin/${adminSlug}/security-requests`, icon: ClipboardDocumentListIcon },
-                  //   { label: "Schedules & Assignments", href: `/admin/${adminSlug}/security-schedules`, icon: CalendarDaysIcon },
-                  //   { label: "Incidents & Reports", href: `/admin/${adminSlug}/security-incidents`, icon: DocumentTextIcon },
-                  //   { label: "Billing & Invoices", href: `/admin/${adminSlug}/security-billing`, icon: CreditCardIcon },
-                  //   { label: "Equipment & Inventory", href: `/admin/${adminSlug}/security-equipment`, icon: CubeTransparentIcon },
-                  //   { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
-                  //   { label: "Settings", href: `/admin/${adminSlug}/security-settings`, icon: Cog6ToothIcon },
-                  // ],
+      // Profile
+      {
+        label: "My Profile",
+        href: `/admin/${adminSlug}/school-driver-profile`,
+        icon: UserCircleIcon,
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+    ]),
 
-                  "Security": filterTiers([
-                    {
-                      label: "Dashboard",
-                      href: `/admin/${adminSlug}`,
-                      icon: HomeIcon,
-                      // minTier removed: dashboard always accessible
-                    }, // Overview of key metrics
-                    {
-                      label: "Categories",
-                      href: `/admin/${adminSlug}/categories`,
-                      icon: ClipboardDocumentListIcon,
-                      minTier: "Ghuba Starter",
-                    },
-                    {
-                      label: "Website Builder",
-                      href: `/admin/${adminSlug}/website-builder`,
-                      icon: GlobeAltIcon,
-                      minTier: "Ghuba Starter",
-                    },
-                    {
-                      label: "Media Library",
-                      href: `/admin/${adminSlug}/media-library`,
-                      icon: PhotoIcon,
-                      minTier: "Ghuba Starter",
-                    },
-                    {
-                      label: "Clients",
-                      href: `/admin/${adminSlug}/consumers`,
-                      icon: UserGroupIcon,
-                      minTier: "Ghuba Starter",
-                    },
-                    {
-                      label: "leads",
-                      icon: UsersIcon,
-                      subItems: [
-                        {
-                          label: "All Leads",
-                          href: `/admin/${adminSlug}/salesleads`,
-                          minTier: "Ghuba Starter",
-                        },
-                        // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-                        // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-                        // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-                        // {
-                        //   label: "Lead Statuses",
-                        //   href: `/admin/${adminSlug}/saasleadstatuses`,
-                        // },
-                      ],
-                    },
-                    {
-                      label: "WhatsApp Engine",
-                      // href: `/admin/${adminSlug}/whatsapp-inbox`,
-                      icon: ChatBubbleLeftRightIcon,
-                      minTier: "Ghuba Pro",
-                      subItems: [
-                        {
-                          label: "Live Inbox",
-                          href: `/admin/${adminSlug}/whatsapp-inbox`,
-                          minTier: "Ghuba Pro",
-                        },
-                        {
-                          label: "Conversations & Logs",
-                          href: `/admin/${adminSlug}/whatsapp-conversations`,
-                          minTier: "Ghuba Pro",
-                        },
-                        {
-                          label: "Templates & Broadcasts",
-                          href: `/admin/${adminSlug}/whatsapp-templates`,
-                          minTier: "Ghuba Pro",
-                        },
-                        {
-                          label: "AI Automation & Rules",
-                          href: `/admin/${adminSlug}/whatsapp-settings`,
-                          minTier: "Ghuba Pro",
-                        },
-                      ],
-                    },
-                    {
-                      label: "AI Media Studio",
-                      icon: SparklesIcon,
-                      minTier: "Ghuba Pro",
-                      subItems: [
-                        {
-                          label: "Image Generation",
-                          href: `/admin/${adminSlug}/ai-images`,
-                          minTier: "Ghuba Pro",
-                        },
-                        {
-                          label: "Video Generation",
-                          href: `/admin/${adminSlug}/ai-videos`,
-                          minTier: "Ghuba Pro",
-                        },
-                        {
-                          label: "Generated Library",
-                          href: `/admin/${adminSlug}/ai-media-library`,
-                          minTier: "Ghuba Pro",
-                        },
-                        {
-                          label: "Integration Settings",
-                          href: `/admin/${adminSlug}/ai-settings`,
-                          minTier: "Ghuba Pro",
-                        },
-                      ],
-                    },
-                    // {
-                    //   label: "Clients",
-                    //   href: `/admin/${adminSlug}/finance-clients`,
-                    //   icon: UsersIcon,
-                    // },
-                    {
-                      label: "Experts/Team",
-                      href: `/admin/${adminSlug}/finance-team`,
-                      icon: ShieldCheckIcon,
-                      minTier: "Ghuba Growth",
-                    }, // Manage experts/advisors
-                    // { label: "Cases & Matters", href: `/admin/${adminSlug}/finance-cases`, icon: BriefcaseIcon }, // For legal cases/financial matters
-                    {
-                      label: "Documents",
-                      href: `/admin/${adminSlug}/finance-documents`,
-                      icon: DocumentTextIcon,
-                      minTier: "Ghuba Growth",
-                    },
-                    {
-                      label: "Appointments",
-                      href: `/admin/${adminSlug}/finance-appointments`,
-                      icon: CalendarDaysIcon,
-                      minTier: "Ghuba Pro",
-                    }, // For scheduling consultations
-                    {
-                      label: "Services",
-                      href: `/admin/${adminSlug}/services`,
-                      icon: WrenchScrewdriverIcon,
-                      // minTier removed: payments dashboard always accessible
-                    },
-                    {
-                      label: "Payments",
-                      href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-                      icon: BanknotesIcon,
-                      // minTier removed: payments dashboard always accessible
-                    },
-                    {
-                      label: "Billing & Invoices",
-                      href: `/admin/${adminSlug}/finance-invoices`,
-                      icon: ClipboardDocumentListIcon,
-                      minTier: "Ghuba Growth",
-                    }, // More explicit name
-                    {
-                      label: "Packages & Pricing",
-                      href: `/admin/${adminSlug}/finance-packages`,
-                      icon: TagIcon,
-                      minTier: "Ghuba Growth",
-                    }, // Manage consultation packages
-                    {
-                      label: "Testimonials",
-                      href: `/admin/${adminSlug}/finance-testimonials`,
-                      icon: ChatBubbleLeftRightIcon,
-                      minTier: "Ghuba Starter",
-                    }, // Manage client feedback
-                    {
-                      label: "FAQs",
-                      href: `/admin/${adminSlug}/finance-faqs`,
-                      icon: QuestionMarkCircleIcon,
-                      minTier: "Ghuba Starter",
-                    }, // Manage frequently asked questions
-                    {
-                      label: "Blogs",
-                      icon: DocumentTextIcon,
-                      subItems: [
-                        {
-                          label: "All Blogs",
-                          href: `/admin/${adminSlug}/blogs`,
-                          minTier: "Ghuba Starter",
-                        },
-                      ],
-                    },
-                    {
-                      label: "Gallery",
-                      href: `/admin/${adminSlug}/gallery`,
-                      icon: PhotoIcon,
-                      minTier: "Ghuba Starter",
-                    },
-                    {
-                      label: "Notifications",
-                      href: `/admin/${adminSlug}/notifications`,
-                      icon: BellIcon,
-                      minTier: "Ghuba Basic",
-                    },
-                    {
-                      label: "Settings",
-                      href: `/admin/${adminSlug}/finance-settings`,
-                      icon: Cog6ToothIcon,
-                      minTier: "Ghuba Starter",
-                    }, // General admin settings
-                  ]),
+    STORE_DRIVER: filterTiers([
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
 
-                    "Delivery & Logistics": filterTiers([
-                      {
-                        label: "Dashboard",
-                        href: `/admin/${adminSlug}`,
-                        icon: HomeIcon,
-                        // minTier removed: dashboard always accessible
-                      }, // Overview of key metrics
-                      {
-                        label: "Categories",
-                        href: `/admin/${adminSlug}/categories`,
-                        icon: ClipboardDocumentListIcon,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "Website Builder",
-                        href: `/admin/${adminSlug}/website-builder`,
-                        icon: GlobeAltIcon,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "Media Library",
-                        href: `/admin/${adminSlug}/media-library`,
-                        icon: PhotoIcon,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "Services",
-                        icon: ClipboardDocumentListIcon,
-                        href: `/admin/${adminSlug}/services`,
-                        minTier: "Ghuba Starter",
-                      },
-                      // {
-                      //   label: "Bookings",
-                      //   href: `/admin/${adminSlug}/appointments`,
-                      //   icon: UsersIcon,
-                      // },
-                      {
-                        label: "Orders",
-                        icon: UsersIcon,
-                        subItems: [
-                          // { label: "Agent Orders", href: `/admin/${adminSlug}/agentorders` },
-                          // { label: "Client Orders", href: `/admin/${adminSlug}/clientorders` },
-                          {
-                            label: "Marketplace",
-                            href: `/admin/${adminSlug}/customerorders`,
-                            minTier: "Ghuba Starter",
-                          },
-                          {
-                            label: "Delivery",
-                            href: `/admin/${adminSlug}/deliveries`,
-                            // minTier removed: payments dashboard always accessible
-                          },
-                          {
-                            label: "Dispatch Center",
-                            href: `/admin/${adminSlug}/deliveries-dispatch`,
-                            minTier: "Ghuba Starter",
-                          },
-                          {
-                            label: "Payments",
-                            href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-                            // minTier removed: payments dashboard always accessible
-                          },
-                        ],
-                      },
-                      {
-                        label: "Transport",
-                        href: `/admin/${adminSlug}/transport`,
-                        icon: HomeIcon,
-                        subItems: [
-                          {
-                            label: "Vehicles",
-                            href: `/admin/${adminSlug}/store-transport-vehicles`,
-                            minTier: "Ghuba Growth",
-                          },
-                          {
-                            label: "Routes",
-                            href: `/admin/${adminSlug}/store-transport-routes`,
-                            minTier: "Ghuba Growth",
-                          },
-                          {
-                            label: "Drivers",
-                            href: `/admin/${adminSlug}/store-transport-drivers`,
-                            minTier: "Ghuba Growth",
-                          },
-                          {
-                            label: "Schedules",
-                            href: `/admin/${adminSlug}/store-transport-schedules`,
-                            minTier: "Ghuba Growth",
-                          },
-                          {
-                            label: "Maintenance Records",
-                            href: `/admin/${adminSlug}/store-transport-maintenance-records`,
-                            minTier: "Ghuba Pro",
-                          },
-                          {
-                            label: "Fuel Logs",
-                            href: `/admin/${adminSlug}/store-transport-fuel-logs`,
-                            minTier: "Ghuba Growth",
-                          },
-                          // {
-                          //   label: "Assignments",
-                          //   href: `/admin/${adminSlug}/store-transport-assignments`,
-                          // },
-                          {
-                            label: "Incidents",
-                            href: `/admin/${adminSlug}/store-transport-incidents`,
-                            minTier: "Ghuba Pro",
-                          },
-                          {
-                            label: "Reports",
-                            href: `/admin/${adminSlug}/store-transport-reports`,
-                            minTier: "Ghuba Pro",
-                          },
-                        ],
-                      },
-                      {
-                        label: "WhatsApp Engine",
-                        // href: `/admin/${adminSlug}/whatsapp-inbox`,
-                        icon: ChatBubbleLeftRightIcon,
-                        minTier: "Ghuba Pro",
-                        subItems: [
-                          {
-                            label: "Live Inbox",
-                            href: `/admin/${adminSlug}/whatsapp-inbox`,
-                            minTier: "Ghuba Pro",
-                          },
-                          {
-                            label: "Conversations & Logs",
-                            href: `/admin/${adminSlug}/whatsapp-conversations`,
-                            minTier: "Ghuba Pro",
-                          },
-                          {
-                            label: "Templates & Broadcasts",
-                            href: `/admin/${adminSlug}/whatsapp-templates`,
-                            minTier: "Ghuba Pro",
-                          },
-                          {
-                            label: "AI Automation & Rules",
-                            href: `/admin/${adminSlug}/whatsapp-settings`,
-                            minTier: "Ghuba Pro",
-                          },
-                        ],
-                      },
-                      {
-                        label: "AI Media Studio",
-                        icon: SparklesIcon,
-                        minTier: "Ghuba Pro",
-                        subItems: [
-                          {
-                            label: "Image Generation",
-                            href: `/admin/${adminSlug}/ai-images`,
-                            minTier: "Ghuba Pro",
-                          },
-                          {
-                            label: "Video Generation",
-                            href: `/admin/${adminSlug}/ai-videos`,
-                            minTier: "Ghuba Pro",
-                          },
-                          {
-                            label: "Generated Library",
-                            href: `/admin/${adminSlug}/ai-media-library`,
-                            minTier: "Ghuba Pro",
-                          },
-                          {
-                            label: "Integration Settings",
-                            href: `/admin/${adminSlug}/ai-settings`,
-                            minTier: "Ghuba Pro",
-                          },
-                        ],
-                      },
-                      // {
-                      //   label: "Drivers & Personnel",
-                      //   href: `/admin/${adminSlug}/logistics-drivers`,
-                      //   icon: UsersIcon,
-                      // },
-                      {
-                        label: "Clients",
-                        href: `/admin/${adminSlug}/consumers`,
-                        icon: UserGroupIcon,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "leads",
-                        icon: UsersIcon,
-                        subItems: [
-                          {
-                            label: "All Leads",
-                            href: `/admin/${adminSlug}/salesleads`,
-                            minTier: "Ghuba Starter",
-                          },
-                          // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-                          // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-                          // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-                          // {
-                          //   label: "Lead Statuses",
-                          //   href: `/admin/${adminSlug}/saasleadstatuses`,
-                          // },
-                        ],
-                      },
-                      // {
-                      //   label: "Clients",
-                      //   href: `/admin/${adminSlug}/logistics-clients`,
-                      //   icon: UserGroupIcon,
-                      // },
-                      // {
-                      //   label: "Vehicles & Fleet",
-                      //   href: `/admin/${adminSlug}/logistics-vehicles`,
-                      //   icon: TruckIcon,
-                      // },
-                      // {
-                      //   label: "Routes & Schedules",
-                      //   href: `/admin/${adminSlug}/logistics-routes`,
-                      //   icon: MapPinIcon,
-                      // },
-                      {
-                        label: "Inquirys & Requests",
-                        href: `/admin/${adminSlug}/inquiries`,
-                        icon: ChatBubbleLeftRightIcon,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "Shipments & Orders",
-                        href: `/admin/${adminSlug}/logistics-shipments`,
-                        icon: ClipboardDocumentListIcon,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "Tracking & Status",
-                        href: `/admin/${adminSlug}/logistics-tracking`,
-                        icon: EyeIcon,
-                        minTier: "Ghuba Growth",
-                      },
-                      {
-                        label: "Billing & Invoices",
-                        href: `/admin/${adminSlug}/logistics-billing`,
-                        icon: CreditCardIcon,
-                        minTier: "Ghuba Growth",
-                      },
-                      {
-                        label: "Reports & Analytics",
-                        href: `/admin/${adminSlug}/logistics-reports`,
-                        icon: ChartBarIcon,
-                        minTier: "Ghuba Pro",
-                      },
-                      {
-                        label: "Blogs",
-                        icon: DocumentTextIcon,
-                        href: `/admin/${adminSlug}/blogs`,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "Gallery",
-                        href: `/admin/${adminSlug}/gallery`,
-                        icon: PhotoIcon,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "Messages",
-                        href: `/admin/${adminSlug}/messages`,
-                        icon: ChatBubbleBottomCenterTextIcon,
-                        minTier: "Ghuba Starter",
-                      },
-                      {
-                        label: "Notifications",
-                        href: `/admin/${adminSlug}/notifications`,
-                        icon: BellIcon,
-                        minTier: "Ghuba Basic",
-                      },
-                      {
-                        label: "Settings",
-                        href: `/admin/${adminSlug}/settings`,
-                        icon: Cog6ToothIcon,
-                        minTier: "Ghuba Starter",
-                      },
-                    ]),
+      // Deliveries
+      {
+        label: "Assigned Deliveries",
+        href: `/admin/${adminSlug}/deliveries`,
+        icon: CubeIcon,
+      },
+      {
+        label: "Today's Deliveries",
+        href: `/admin/${adminSlug}/deliveries/today`,
+        icon: ClockIcon,
+      },
+      {
+        label: "Delivery History",
+        href: `/admin/${adminSlug}/deliveries/history`,
+        icon: CalendarIcon,
+      },
 
-                      "Social Media Manager": filterTiers([
-                        {
-                          label: "Dashboard",
-                          href: `/admin/${adminSlug}`,
-                          icon: HomeIcon,
-                          // minTier removed: dashboard always accessible
-                        },
-                        {
-                          label: "Categories",
-                          href: `/admin/${adminSlug}/categories`,
-                          icon: ClipboardDocumentListIcon,
-                          minTier: "Ghuba Starter",
-                        },
-                        {
-                          label: "Website Builder",
-                          href: `/admin/${adminSlug}/website-builder`,
-                          icon: GlobeAltIcon,
-                          minTier: "Ghuba Starter",
-                        },
-                        {
-                          label: "Media Library",
-                          href: `/admin/${adminSlug}/media-library`,
-                          icon: PhotoIcon,
-                          minTier: "Ghuba Starter",
-                        },
-                        {
-                          label: "Clients",
-                          href: `/admin/${adminSlug}/consumers`,
-                          icon: UserGroupIcon,
-                          minTier: "Ghuba Starter",
-                        },
-                        {
-                          label: "leads",
-                          icon: UsersIcon,
-                          subItems: [
-                            {
-                              label: "All Leads",
-                              href: `/admin/${adminSlug}/salesleads`,
-                              minTier: "Ghuba Starter",
-                            },
-                            // { label: "Lead Bulk", href: `/admin/${adminSlug}/salesleads/imports` },
-                            // { label: "Add New Lead", href: `/admin/${adminSlug}/salesleads/new` },
-                            // { label: "Lead Sources", href: `/admin/${adminSlug}/saasleadsources` },
-                            // {
-                            //   label: "Lead Statuses",
-                            //   href: `/admin/${adminSlug}/saasleadstatuses`,
-                            // },
-                          ],
-                        },
-                        // {
-                        //   label: "Clients & Accounts",
-                        //   href: `/admin/${adminSlug}/social-clients`,
-                        //   icon: UsersIcon,
-                        // },
-                        {
-                          label: "Content Calendar",
-                          href: `/admin/${adminSlug}/social-calendar`,
-                          icon: CalendarDaysIcon,
-                          minTier: "Ghuba Growth",
-                        },
-                        {
-                          label: "Post Management",
-                          href: `/admin/${adminSlug}/social-posts`,
-                          icon: PencilSquareIcon,
-                          minTier: "Ghuba Starter",
-                        },
-                        {
-                          label: "Analytics & Reports",
-                          href: `/admin/${adminSlug}/social-analytics`,
-                          icon: ChartBarIcon,
-                          // minTier removed: payments dashboard always accessible
-                        },
-                        {
-                          label: "Payments",
-                          href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-                          icon: BanknotesIcon,
-                          // minTier removed: payments dashboard always accessible
-                        },
-                        {
-                          label: "Gallery",
-                          href: `/admin/${adminSlug}/gallery`,
-                          icon: PhotoIcon,
-                          minTier: "Ghuba Starter",
-                        },
-                        {
-                          label: "Messages & Engagement",
-                          href: `/admin/${adminSlug}/social-messages`,
-                          icon: ChatBubbleBottomCenterTextIcon,
-                          minTier: "Ghuba Growth",
-                        },
-                        {
-                          label: "WhatsApp Engine",
-                          // href: `/admin/${adminSlug}/whatsapp-inbox`,
-                          icon: ChatBubbleLeftRightIcon,
-                          minTier: "Ghuba Pro",
-                          subItems: [
-                            {
-                              label: "Live Inbox",
-                              href: `/admin/${adminSlug}/whatsapp-inbox`,
-                              minTier: "Ghuba Pro",
-                            },
-                            {
-                              label: "Conversations & Logs",
-                              href: `/admin/${adminSlug}/whatsapp-conversations`,
-                              minTier: "Ghuba Pro",
-                            },
-                            {
-                              label: "Templates & Broadcasts",
-                              href: `/admin/${adminSlug}/whatsapp-templates`,
-                              minTier: "Ghuba Pro",
-                            },
-                            {
-                              label: "AI Automation & Rules",
-                              href: `/admin/${adminSlug}/whatsapp-settings`,
-                              minTier: "Ghuba Pro",
-                            },
-                          ],
-                        },
-                        {
-                          label: "AI Media Studio",
-                          icon: SparklesIcon,
-                          minTier: "Ghuba Pro",
-                          subItems: [
-                            {
-                              label: "Image Generation",
-                              href: `/admin/${adminSlug}/ai-images`,
-                              minTier: "Ghuba Pro",
-                            },
-                            {
-                              label: "Video Generation",
-                              href: `/admin/${adminSlug}/ai-videos`,
-                              minTier: "Ghuba Pro",
-                            },
-                            {
-                              label: "Generated Library",
-                              href: `/admin/${adminSlug}/ai-media-library`,
-                              minTier: "Ghuba Pro",
-                            },
-                            {
-                              label: "Integration Settings",
-                              href: `/admin/${adminSlug}/ai-settings`,
-                              minTier: "Ghuba Pro",
-                            },
-                          ],
-                        },
-                        {
-                          label: "Notifications",
-                          href: `/admin/${adminSlug}/notifications`,
-                          icon: BellIcon,
-                          minTier: "Ghuba Basic",
-                        },
-                        {
-                          label: "Settings",
-                          href: `/admin/${adminSlug}/social-settings`,
-                          icon: Cog6ToothIcon,
-                          minTier: "Ghuba Starter",
-                        },
-                      ]),
+      // Orders
+      {
+        label: "Order Details",
+        href: `/admin/${adminSlug}/orders`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Proof of Delivery",
+        href: `/admin/${adminSlug}/deliveries/proof`,
+        icon: CameraIcon,
+      },
 
-                        SCHOOL_DRIVER: filterTiers([
-                          {
-                            label: "Dashboard",
-                            href: `/admin/${adminSlug}`,
-                            icon: HomeIcon,
-                            // minTier removed: dashboard always accessible
-                          },
+      // Navigation
+      { label: "Live Map", href: `/admin/${adminSlug}/map`, icon: MapIcon },
+      {
+        label: "Route Optimization",
+        href: `/admin/${adminSlug}/routes/optimize`,
+        icon: ArrowsRightLeftIcon,
+      },
 
-                          // Trips & Routes
-                          {
-                            label: "My Routes",
-                            href: `/admin/${adminSlug}/school-driver-routes`,
-                            icon: MapIcon,
-                          }, //today-trips
-                          // { label: "Today's Trips", href: `/admin/${adminSlug}/school-driver-trips/today`, icon: ClockIcon },
-                          {
-                            label: "Trip History",
-                            href: `/admin/${adminSlug}/school-driver-trips/history`,
-                            icon: CalendarIcon,
-                          },
+      // Vehicle
+      {
+        label: "Vehicle Status",
+        href: `/admin/${adminSlug}/vehicle`,
+        icon: TruckIcon,
+      },
+      {
+        label: "Fuel & Mileage",
+        href: `/admin/${adminSlug}/vehicle/fuel`,
+        icon: BoltIcon,
+      },
 
-                          // Students
-                          // { label: "Assigned Students", href: `/admin/${adminSlug}/school-driver-students`, icon: UsersIcon },
-                          // { label: "Attendance", href: `/admin/${adminSlug}/school-driver-attendance`, icon: ClipboardDocumentCheckIcon },
+      // Earnings & Performance
+      {
+        label: "Earnings",
+        href: `/admin/${adminSlug}/earnings`,
+        icon: BanknotesIcon,
+      },
+      {
+        label: "Performance",
+        href: `/admin/${adminSlug}/performance`,
+        icon: ChartBarIcon,
+      },
 
-                          // Vehicle
-                          {
-                            label: "Vehicle Details",
-                            href: `/admin/${adminSlug}/school-driver-vehicle`,
-                            icon: TruckIcon,
-                          },
-                          // { label: "Fuel & Mileage", href: `/admin/${adminSlug}/school-driver-vehicle/fuel`, icon: BoltIcon },
-                          // { label: "Maintenance Logs", href: `/admin/${adminSlug}/school-driver-vehicle/maintenance`, icon: WrenchScrewdriverIcon },
+      // Profile
+      {
+        label: "My Profile",
+        href: `/admin/${adminSlug}/profile`,
+        icon: UserCircleIcon,
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+    ]),
 
-                          // Safety & Communication
-                          // { label: "Live Tracking", href: `/admin/${adminSlug}/school-driver-tracking`, icon: MapPinIcon },
-                          {
-                            label: "Incidents & Reports",
-                            href: `/admin/${adminSlug}/school-driver-incidents`,
-                            icon: ExclamationTriangleIcon,
-                          },
-                          {
-                            label: "Messages",
-                            href: `/admin/${adminSlug}/school-driver-messages`,
-                            icon: ChatBubbleLeftRightIcon,
-                          },
+    //Old PAths
+    // "Marketplace": [
+    //   { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+    //   { label: "POS", href: `/admin/${adminSlug}/pos`, icon: ClipboardDocumentListIcon },
+    //   { label: "Vendors", href: `/admin/${adminSlug}/vendors`, icon: UsersIcon },
+    //   { label: "Products", href: `/admin/${adminSlug}/products`, icon: ClipboardDocumentListIcon },
+    //   { label: "Orders", href: `/admin/${adminSlug}/orders`, icon: UsersIcon },
+    // ],
 
-                          // Profile
-                          {
-                            label: "My Profile",
-                            href: `/admin/${adminSlug}/school-driver-profile`,
-                            icon: UserCircleIcon,
-                          },
-                          {
-                            label: "Notifications",
-                            href: `/admin/${adminSlug}/notifications`,
-                            icon: BellIcon,
-                            minTier: "Ghuba Basic",
-                          },
-                        ]),
+    Tutor: filterTiers([
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      // {
+      //   label: "My Classes",
+      //   icon: ClipboardDocumentListIcon,
+      //   subItems: [
+      //     { label: "Assigned Classes", href: `/admin/${adminSlug}/teacherclasslist` },
+      //     { label: "Assigned Subjects", href: `/admin/${adminSlug}/teachersubjectlist` },
+      //     { label: "Assignments", href: `/admin/${adminSlug}/teacherassignments` },
+      //     { label: "Materials", href: `/admin/${adminSlug}/teachermaterials` },
+      //   ],
+      // },
+      // {
+      //   label: "Students",
+      //   icon: UsersIcon,
+      //   subItems: [
+      //     { label: "Student List", href: `/admin/${adminSlug}/teacherstudents` },
+      //     { label: "Grades & Feedback", href: `/admin/${adminSlug}/teachergrades` },
+      //     { label: "Attendance", href: `/admin/${adminSlug}/teacherattendance` },
+      //   ],
+      // },
+      {
+        label: "Assigned Classes",
+        href: `/admin/${adminSlug}/teacherclasslist`,
+        icon: UsersIcon,
+      },
+      {
+        label: "Assigned Subjects",
+        href: `/admin/${adminSlug}/teachersubjectlist`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Schedule",
+        href: `/admin/${adminSlug}/teacherschedule`,
+        icon: CalendarIcon,
+      },
+      {
+        label: "Messages",
+        href: `/admin/${adminSlug}/messages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+      },
+    ]),
 
-                          STORE_DRIVER: filterTiers([
-                            { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+    Lecturer: filterTiers([
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      {
+        label: "Assigned Classes",
+        href: `/admin/${adminSlug}/teacherclasslist`,
+        icon: UsersIcon,
+      },
+      {
+        label: "Assigned Subjects",
+        href: `/admin/${adminSlug}/teachersubjectlist`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Schedule",
+        href: `/admin/${adminSlug}/teacherschedule`,
+        icon: CalendarIcon,
+      },
+      {
+        label: "Messages",
+        href: `/admin/${adminSlug}/messages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+      },
+      // {
+      //   label: "My Classes",
+      //   icon: ClipboardDocumentListIcon,
+      //   subItems: [
+      //     { label: "Class List", href: `/admin/${adminSlug}/teacherclasseslist` },
+      //     { label: "Assignments", href: `/admin/${adminSlug}/teacherassignments` },
+      //     { label: "Materials", href: `/admin/${adminSlug}/teachermaterials` },
+      //   ],
+      // },
+      // {
+      //   label: "Students",
+      //   icon: UsersIcon,
+      //   subItems: [
+      //     { label: "Student List", href: `/admin/${adminSlug}/students` },
+      //     { label: "Grades & Feedback", href: `/admin/${adminSlug}/grades` },
+      //     { label: "Attendance", href: `/admin/${adminSlug}/attendance` },
+      //   ],
+      // },
+      // { label: "Schedule", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon },
+      // { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
+      // { label: "Settings", href: `/admin/${adminSlug}/settings`, icon: Cog6ToothIcon },
+    ]),
 
-                            // Deliveries
-                            {
-                              label: "Assigned Deliveries",
-                              href: `/admin/${adminSlug}/deliveries`,
-                              icon: CubeIcon,
-                            },
-                            {
-                              label: "Today's Deliveries",
-                              href: `/admin/${adminSlug}/deliveries/today`,
-                              icon: ClockIcon,
-                            },
-                            {
-                              label: "Delivery History",
-                              href: `/admin/${adminSlug}/deliveries/history`,
-                              icon: CalendarIcon,
-                            },
+    Teacher: filterTiers([
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      {
+        label: "My Classes & Students",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "Assigned Classes",
+            href: `/admin/${adminSlug}/teacherclasslist`,
+          },
+          {
+            label: "Assigned Subjects",
+            href: `/admin/${adminSlug}/teachersubjectlist`,
+          },
+          {
+            label: "Student Roster",
+            href: `/admin/${adminSlug}/teacherstudents`,
+          },
+          {
+            label: "Course Materials",
+            href: `/admin/${adminSlug}/teachermaterials`,
+          },
+        ],
+      },
+      {
+        label: "Academic Work",
+        icon: ClipboardDocumentListIcon,
+        subItems: [
+          {
+            label: "Assignments & Submissions",
+            href: `/admin/${adminSlug}/teacherassignments`,
+          },
+          {
+            label: "Grades & Grading",
+            href: `/admin/${adminSlug}/teachergrades`,
+          },
+          {
+            label: "Attendance Register",
+            href: `/admin/${adminSlug}/teacherattendance`,
+          },
+        ],
+      },
+      {
+        label: "Schedule",
+        href: `/admin/${adminSlug}/teacherschedule`,
+        icon: CalendarIcon,
+      },
+      {
+        label: "Messages",
+        href: `/admin/${adminSlug}/messages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+      },
+    ]),
 
-                            // Orders
-                            {
-                              label: "Order Details",
-                              href: `/admin/${adminSlug}/orders`,
-                              icon: ClipboardDocumentListIcon,
-                            },
-                            {
-                              label: "Proof of Delivery",
-                              href: `/admin/${adminSlug}/deliveries/proof`,
-                              icon: CameraIcon,
-                            },
+    Educator: filterTiers([
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      {
+        label: "My Classes & Students",
+        icon: UsersIcon,
+        subItems: [
+          {
+            label: "Assigned Classes",
+            href: `/admin/${adminSlug}/teacherclasslist`,
+          },
+          {
+            label: "Assigned Subjects",
+            href: `/admin/${adminSlug}/teachersubjectlist`,
+          },
+          {
+            label: "Student Roster",
+            href: `/admin/${adminSlug}/teacherstudents`,
+          },
+          {
+            label: "Course Materials",
+            href: `/admin/${adminSlug}/teachermaterials`,
+          },
+        ],
+      },
+      {
+        label: "Academic Work",
+        icon: ClipboardDocumentListIcon,
+        subItems: [
+          {
+            label: "Assignments & Submissions",
+            href: `/admin/${adminSlug}/teacherassignments`,
+          },
+          {
+            label: "Grades & Grading",
+            href: `/admin/${adminSlug}/teachergrades`,
+          },
+          {
+            label: "Attendance Register",
+            href: `/admin/${adminSlug}/teacherattendance`,
+          },
+        ],
+      },
+      {
+        label: "Schedule",
+        href: `/admin/${adminSlug}/teacherschedule`,
+        icon: CalendarIcon,
+      },
+      {
+        label: "Messages",
+        href: `/admin/${adminSlug}/messages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+      },
+    ]),
 
-                            // Navigation
-                            { label: "Live Map", href: `/admin/${adminSlug}/map`, icon: MapIcon },
-                            {
-                              label: "Route Optimization",
-                              href: `/admin/${adminSlug}/routes/optimize`,
-                              icon: ArrowsRightLeftIcon,
-                            },
+    Student: filterTiers([
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "AI Study Coach", href: `/admin/${adminSlug}?tab=coach`, icon: AcademicCapIcon },
+      {
+        label: "My Classes",
+        href: `/admin/${adminSlug}/studentclasses`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Assignments",
+        href: `/admin/${adminSlug}/studentassignments`,
+        icon: DocumentTextIcon,
+      },
+      {
+        label: "Exams",
+        href: `/admin/${adminSlug}/student-exams`,
+        icon: AcademicCapIcon,
+      },
+      {
+        label: "Grades",
+        href: `/admin/${adminSlug}/studentgrades`,
+        icon: ChartBarIcon,
+      },
+      {
+        label: "Schedule",
+        href: `/admin/${adminSlug}/studentschedule`,
+        icon: CalendarIcon,
+      },
+      {
+        label: "Messages",
+        href: `/admin/${adminSlug}/studentmessages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+      },
+      {
+        label: "Resources",
+        href: `/admin/${adminSlug}/studentresources`,
+        icon: PresentationChartBarIcon,
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+    ]),
 
-                            // Vehicle
-                            {
-                              label: "Vehicle Status",
-                              href: `/admin/${adminSlug}/vehicle`,
-                              icon: TruckIcon,
-                            },
-                            {
-                              label: "Fuel & Mileage",
-                              href: `/admin/${adminSlug}/vehicle/fuel`,
-                              icon: BoltIcon,
-                            },
+    OnlineLearner: filterTiers([
+      { label: "My Learning Home", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "Live Sessions & Paths", href: `/admin/${adminSlug}/learning-paths`, icon: CalendarIcon },
+      { label: "Certificates", href: `/admin/${adminSlug}/certificates`, icon: AcademicCapIcon },
+      { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      { label: "Settings", href: `/admin/${adminSlug}/settings`, icon: Cog6ToothIcon },
+    ]),
 
-                            // Earnings & Performance
-                            {
-                              label: "Earnings",
-                              href: `/admin/${adminSlug}/earnings`,
-                              icon: BanknotesIcon,
-                            },
-                            {
-                              label: "Performance",
-                              href: `/admin/${adminSlug}/performance`,
-                              icon: ChartBarIcon,
-                            },
+    OnlineInstructor: filterTiers([
+      { label: "Instructor Studio", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "Course Builder", href: `/admin/${adminSlug}/course-builder`, icon: AcademicCapIcon },
+      { label: "Course Catalog", href: `/admin/${adminSlug}/courses`, icon: ClipboardDocumentListIcon },
+      { label: "Course Materials", href: `/admin/${adminSlug}/course-materials`, icon: DocumentTextIcon },
+      { label: "Quizzes & Assignments", href: `/admin/${adminSlug}/course-assignments`, icon: ChartBarIcon },
+      { label: "Live Sessions & Paths", href: `/admin/${adminSlug}/learning-paths`, icon: CalendarIcon },
+      { label: "Certificates", href: `/admin/${adminSlug}/certificates`, icon: PresentationChartBarIcon },
+      { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      { label: "Settings", href: `/admin/${adminSlug}/settings`, icon: Cog6ToothIcon },
+    ]),
 
-                            // Profile
-                            {
-                              label: "My Profile",
-                              href: `/admin/${adminSlug}/profile`,
-                              icon: UserCircleIcon,
-                            },
-                            {
-                              label: "Notifications",
-                              href: `/admin/${adminSlug}/notifications`,
-                              icon: BellIcon,
-                              minTier: "Ghuba Basic",
-                            },
-                          ]),
+    Pupil: filterTiers([
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "Learning Portal", href: `/admin/${adminSlug}/student-portal`, icon: AcademicCapIcon },
+      {
+        label: "Play & Activities",
+        icon: PuzzlePieceIcon,
+        subItems: [
+          { label: "Play Hub", href: `/admin/${adminSlug}/play` },
+          { label: "Drawing & Art", href: `/admin/${adminSlug}/play/drawing` },
+          { label: "Story Time", href: `/admin/${adminSlug}/play/story-time` },
+          { label: "Puzzles", href: `/admin/${adminSlug}/play/puzzle-play` },
+          { label: "Sing-Along", href: `/admin/${adminSlug}/play/sing-along` },
+          {
+            label: "Make Friends",
+            href: `/admin/${adminSlug}/play/make-friends`,
+          },
+        ],
+      },
+      {
+        label: "My Classes",
+        href: `/admin/${adminSlug}/studentclasses`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Assignments",
+        href: `/admin/${adminSlug}/studentassignments`,
+        icon: DocumentTextIcon,
+      },
+      {
+        label: "Exams",
+        href: `/admin/${adminSlug}/student-exams`,
+        icon: AcademicCapIcon,
+      },
+      {
+        label: "Grades",
+        href: `/admin/${adminSlug}/studentgrades`,
+        icon: ChartBarIcon,
+      },
+      {
+        label: "Schedule",
+        href: `/admin/${adminSlug}/studentschedule`,
+        icon: CalendarIcon,
+      },
+      {
+        label: "Messages",
+        href: `/admin/${adminSlug}/studentmessages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+      },
+      {
+        label: "Resources",
+        href: `/admin/${adminSlug}/studentresources`,
+        icon: PresentationChartBarIcon,
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+    ]),
 
-                            //Old PAths
-                            // "Marketplace": [
-                            //   { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                            //   { label: "POS", href: `/admin/${adminSlug}/pos`, icon: ClipboardDocumentListIcon },
-                            //   { label: "Vendors", href: `/admin/${adminSlug}/vendors`, icon: UsersIcon },
-                            //   { label: "Products", href: `/admin/${adminSlug}/products`, icon: ClipboardDocumentListIcon },
-                            //   { label: "Orders", href: `/admin/${adminSlug}/orders`, icon: UsersIcon },
-                            // ],
+    Parent: filterTiers([
+      { label: "Family Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      { label: "Fees, M-Pesa Pay & Parent Portal", href: `/admin/${adminSlug}/parent-portal`, icon: BanknotesIcon },
+      { label: "Children & Academics", href: `/admin/${adminSlug}/parentchildren`, icon: UsersIcon },
+      // { label: "Child Assignments", href: `/admin/${adminSlug}/parentassignments`, icon: DocumentTextIcon },
+      // { label: "Child Grades", href: `/admin/${adminSlug}/parentgrades`, icon: ChartBarIcon },
+      // { label: "Schedule", href: `/admin/${adminSlug}/parentschedule`, icon: CalendarIcon },
+      {
+        label: "Messages",
+        href: `/admin/${adminSlug}/parentmessages`,
+        icon: ChatBubbleBottomCenterTextIcon,
+      },
+      {
+        label: "Resources",
+        href: `/admin/${adminSlug}/parentresources`,
+        icon: PresentationChartBarIcon,
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+    ]),
 
-                            Tutor: filterTiers([
-                              { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                              // {
-                              //   label: "My Classes",
-                              //   icon: ClipboardDocumentListIcon,
-                              //   subItems: [
-                              //     { label: "Assigned Classes", href: `/admin/${adminSlug}/teacherclasslist` },
-                              //     { label: "Assigned Subjects", href: `/admin/${adminSlug}/teachersubjectlist` },
-                              //     { label: "Assignments", href: `/admin/${adminSlug}/teacherassignments` },
-                              //     { label: "Materials", href: `/admin/${adminSlug}/teachermaterials` },
-                              //   ],
-                              // },
-                              // {
-                              //   label: "Students",
-                              //   icon: UsersIcon,
-                              //   subItems: [
-                              //     { label: "Student List", href: `/admin/${adminSlug}/teacherstudents` },
-                              //     { label: "Grades & Feedback", href: `/admin/${adminSlug}/teachergrades` },
-                              //     { label: "Attendance", href: `/admin/${adminSlug}/teacherattendance` },
-                              //   ],
-                              // },
-                              {
-                                label: "Assigned Classes",
-                                href: `/admin/${adminSlug}/teacherclasslist`,
-                                icon: UsersIcon,
-                              },
-                              {
-                                label: "Assigned Subjects",
-                                href: `/admin/${adminSlug}/teachersubjectlist`,
-                                icon: ClipboardDocumentListIcon,
-                              },
-                              {
-                                label: "Schedule",
-                                href: `/admin/${adminSlug}/teacherschedule`,
-                                icon: CalendarIcon,
-                              },
-                              {
-                                label: "Messages",
-                                href: `/admin/${adminSlug}/messages`,
-                                icon: ChatBubbleBottomCenterTextIcon,
-                              },
-                              {
-                                label: "Notifications",
-                                href: `/admin/${adminSlug}/notifications`,
-                                icon: BellIcon,
-                                minTier: "Ghuba Basic",
-                              },
-                              {
-                                label: "Settings",
-                                href: `/admin/${adminSlug}/settings`,
-                                icon: Cog6ToothIcon,
-                              },
-                            ]),
+    "School Head": filterTiers([
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      {
+        label: "Academics & Classes",
+        icon: AcademicCapIcon,
+        subItems: [
+          { label: "Classrooms", href: `/admin/${adminSlug}/classrooms` },
+          {
+            label: "Academic Levels",
+            href: `/admin/${adminSlug}/academic-levels`,
+          },
+          {
+            label: "Academic Years",
+            href: `/admin/${adminSlug}/academic-years`,
+          },
+          {
+            label: "Academic Terms",
+            href: `/admin/${adminSlug}/academic-terms`,
+          },
+          { label: "Courses", href: `/admin/${adminSlug}/courses` },
+          {
+            label: "Timetable / Schedule",
+            href: `/admin/${adminSlug}/lessons`,
+          },
+        ],
+      },
+      {
+        label: "Faculty & Students",
+        icon: UsersIcon,
+        subItems: [
+          { label: "Teachers", href: `/admin/${adminSlug}/teachers` },
+          { label: "Students", href: `/admin/${adminSlug}/students` },
+          { label: "Parents", href: `/admin/${adminSlug}/parents` },
+          { label: "Staff Members", href: `/admin/${adminSlug}/staff-members` },
+        ],
+      },
+      {
+        label: "Exams & Grading",
+        icon: ClipboardDocumentListIcon,
+        subItems: [
+          { label: "Exams", href: `/admin/${adminSlug}/exams` },
+          {
+            label: "Report Cards & Transcripts",
+            href: `/admin/${adminSlug}/grading-report-card`,
+          },
+          { label: "Assignments", href: `/admin/${adminSlug}/assignments` },
+        ],
+      },
+      {
+        label: "School Finance & Fees",
+        icon: BanknotesIcon,
+        subItems: [
+          { label: "Fee Ledger & Balances", href: `/admin/${adminSlug}/fee` },
+          {
+            label: "Student Invoices",
+            href: `/admin/${adminSlug}/fee-invoices`,
+          },
+          {
+            label: "Payment Transactions",
+            href: `/admin/${adminSlug}/fee-transactions`,
+          },
+          {
+            label: "Fee Structures",
+            href: `/admin/${adminSlug}/fee-structure`,
+          },
+          { label: "Fee Items & Setup", href: `/admin/${adminSlug}/fee-items` },
+          {
+            label: "School Expenses",
+            href: `/admin/${adminSlug}/fee-expenses`,
+          },
+          {
+            label: "Profit & Loss Reports",
+            href: `/admin/${adminSlug}/fee-profit-loss`,
+          },
+        ],
+      },
+      {
+        label: "School Operations",
+        icon: ClipboardDocumentCheckIcon,
+        subItems: [
+          {
+            label: "Attendance Register",
+            href: `/admin/${adminSlug}/attendance`,
+          },
+          { label: "School Events", href: `/admin/${adminSlug}/school-events` },
+          {
+            label: "Announcements & Notices",
+            href: `/admin/${adminSlug}/schoolAnnouncements`,
+          },
+        ],
+      },
+      {
+        label: "Library Management",
+        icon: BookOpenIcon,
+        subItems: [
+          { label: "Book Catalog", href: `/admin/${adminSlug}/library-books` },
+          {
+            label: "Member Directory",
+            href: `/admin/${adminSlug}/library-members`,
+          },
+          {
+            label: "Book Issuance & Returns",
+            href: `/admin/${adminSlug}/library-issuance-records`,
+          },
+          { label: "Overdue Fines", href: `/admin/${adminSlug}/library-fines` },
+          {
+            label: "Library Reports",
+            href: `/admin/${adminSlug}/library-reports`,
+          },
+        ],
+      },
+      {
+        label: "Transport & Fleet",
+        icon: TruckIcon,
+        subItems: [
+          {
+            label: "School Vehicles",
+            href: `/admin/${adminSlug}/transport-vehicles`,
+          },
+          {
+            label: "Drivers Directory",
+            href: `/admin/${adminSlug}/transport-drivers`,
+          },
+          {
+            label: "Transport Routes",
+            href: `/admin/${adminSlug}/transport-routes`,
+          },
+          {
+            label: "Trip Schedules",
+            href: `/admin/${adminSlug}/transport-schedules`,
+          },
+          {
+            label: "Transport Reports",
+            href: `/admin/${adminSlug}/transport-reports`,
+          },
+        ],
+      },
+      {
+        label: "Hostel & Boarding",
+        icon: BuildingOfficeIcon,
+        subItems: [
+          { label: "Hostel Blocks", href: `/admin/${adminSlug}/hostel-blocks` },
+          { label: "Rooms & Suites", href: `/admin/${adminSlug}/hostel-rooms` },
+          {
+            label: "Boarding Residents",
+            href: `/admin/${adminSlug}/hostel-residents`,
+          },
+          {
+            label: "Room Allocations",
+            href: `/admin/${adminSlug}/hostel-room-assignments`,
+          },
+          {
+            label: "Hostel Reports",
+            href: `/admin/${adminSlug}/hostel-reports`,
+          },
+        ],
+      },
+      {
+        label: "Staff & Human Resources",
+        icon: BriefcaseIcon,
+        subItems: [
+          {
+            label: "Staff Directory",
+            href: `/admin/${adminSlug}/staff-members`,
+          },
+          {
+            label: "Staff Departments",
+            href: `/admin/${adminSlug}/staff-departments`,
+          },
+          {
+            label: "Staff Attendance",
+            href: `/admin/${adminSlug}/staff-attendance`,
+          },
+          {
+            label: "Leave Management",
+            href: `/admin/${adminSlug}/staff-leave-management`,
+          },
+          { label: "Staff Payroll", href: `/admin/${adminSlug}/staff-payroll` },
+          { label: "Staff Reports", href: `/admin/${adminSlug}/staff-reports` },
+        ],
+      },
+      {
+        label: "Inventory & Assets",
+        icon: CubeIcon,
+        subItems: [
+          {
+            label: "Inventory Dashboard",
+            href: `/admin/${adminSlug}/inventory-dashboard`,
+          },
+          { label: "Stock Items", href: `/admin/${adminSlug}/inventory-items` },
+          {
+            label: "Fixed Assets Register",
+            href: `/admin/${adminSlug}/inventory-assets-list`,
+          },
+          {
+            label: "Inventory Reports",
+            href: `/admin/${adminSlug}/inventory-reports`,
+          },
+        ],
+      },
+      {
+        label: "School AI Studio",
+        href: `/admin/${adminSlug}/ai-studio`,
+        icon: SparklesIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "WhatsApp Engine",
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          { label: "WhatsApp Dashboard", href: `/admin/${adminSlug}/whatsapp` },
+          {
+            label: "School Notice Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          { label: "Live Inbox", href: `/admin/${adminSlug}/whatsapp-inbox`, minTier: "Ghuba Pro" },
+        ],
+      },
+      {
+        label: "Reports",
+        href: `/admin/${adminSlug}/school-reports`,
+        icon: ChartBarIcon,
+      },
+      {
+        label: "Messages & Circulars",
+        icon: ChatBubbleBottomCenterTextIcon,
+        subItems: [
+          {
+            label: "Communication Center",
+            href: `/admin/${adminSlug}/messages`,
+          },
+          {
+            label: "Parent Messages",
+            href: `/admin/${adminSlug}/parentmessages`,
+          },
+        ],
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+      },
+    ]),
 
-                              Lecturer: filterTiers([
-                                { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                {
-                                  label: "Assigned Classes",
-                                  href: `/admin/${adminSlug}/teacherclasslist`,
-                                  icon: UsersIcon,
-                                },
-                                {
-                                  label: "Assigned Subjects",
-                                  href: `/admin/${adminSlug}/teachersubjectlist`,
-                                  icon: ClipboardDocumentListIcon,
-                                },
-                                {
-                                  label: "Schedule",
-                                  href: `/admin/${adminSlug}/teacherschedule`,
-                                  icon: CalendarIcon,
-                                },
-                                {
-                                  label: "Messages",
-                                  href: `/admin/${adminSlug}/messages`,
-                                  icon: ChatBubbleBottomCenterTextIcon,
-                                },
-                                {
-                                  label: "Notifications",
-                                  href: `/admin/${adminSlug}/notifications`,
-                                  icon: BellIcon,
-                                  minTier: "Ghuba Basic",
-                                },
-                                {
-                                  label: "Settings",
-                                  href: `/admin/${adminSlug}/settings`,
-                                  icon: Cog6ToothIcon,
-                                },
-                                // {
-                                //   label: "My Classes",
-                                //   icon: ClipboardDocumentListIcon,
-                                //   subItems: [
-                                //     { label: "Class List", href: `/admin/${adminSlug}/teacherclasseslist` },
-                                //     { label: "Assignments", href: `/admin/${adminSlug}/teacherassignments` },
-                                //     { label: "Materials", href: `/admin/${adminSlug}/teachermaterials` },
-                                //   ],
-                                // },
-                                // {
-                                //   label: "Students",
-                                //   icon: UsersIcon,
-                                //   subItems: [
-                                //     { label: "Student List", href: `/admin/${adminSlug}/students` },
-                                //     { label: "Grades & Feedback", href: `/admin/${adminSlug}/grades` },
-                                //     { label: "Attendance", href: `/admin/${adminSlug}/attendance` },
-                                //   ],
-                                // },
-                                // { label: "Schedule", href: `/admin/${adminSlug}/schedule`, icon: CalendarIcon },
-                                // { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
-                                // { label: "Settings", href: `/admin/${adminSlug}/settings`, icon: Cog6ToothIcon },
-                              ]),
+    "Head Teacher": filterTiers([
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      {
+        label: "Academics & Classes",
+        icon: AcademicCapIcon,
+        subItems: [
+          { label: "Classrooms", href: `/admin/${adminSlug}/classrooms` },
+          {
+            label: "Academic Levels",
+            href: `/admin/${adminSlug}/academic-levels`,
+          },
+          {
+            label: "Academic Years",
+            href: `/admin/${adminSlug}/academic-years`,
+          },
+          {
+            label: "Academic Terms",
+            href: `/admin/${adminSlug}/academic-terms`,
+          },
+          { label: "Courses", href: `/admin/${adminSlug}/courses` },
+          {
+            label: "Course Materials",
+            href: `/admin/${adminSlug}/course-materials`,
+          },
 
-                                Teacher: filterTiers([
-                                  { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                  {
-                                    label: "My Classes & Students",
-                                    icon: UsersIcon,
-                                    subItems: [
-                                      {
-                                        label: "Assigned Classes",
-                                        href: `/admin/${adminSlug}/teacherclasslist`,
-                                      },
-                                      {
-                                        label: "Assigned Subjects",
-                                        href: `/admin/${adminSlug}/teachersubjectlist`,
-                                      },
-                                      {
-                                        label: "Student Roster",
-                                        href: `/admin/${adminSlug}/teacherstudents`,
-                                      },
-                                      {
-                                        label: "Course Materials",
-                                        href: `/admin/${adminSlug}/teachermaterials`,
-                                      },
-                                    ],
-                                  },
-                                  {
-                                    label: "Academic Work",
-                                    icon: ClipboardDocumentListIcon,
-                                    subItems: [
-                                      {
-                                        label: "Assignments & Submissions",
-                                        href: `/admin/${adminSlug}/teacherassignments`,
-                                      },
-                                      {
-                                        label: "Grades & Grading",
-                                        href: `/admin/${adminSlug}/teachergrades`,
-                                      },
-                                      {
-                                        label: "Attendance Register",
-                                        href: `/admin/${adminSlug}/teacherattendance`,
-                                      },
-                                    ],
-                                  },
-                                  {
-                                    label: "Schedule",
-                                    href: `/admin/${adminSlug}/teacherschedule`,
-                                    icon: CalendarIcon,
-                                  },
-                                  {
-                                    label: "Messages",
-                                    href: `/admin/${adminSlug}/messages`,
-                                    icon: ChatBubbleBottomCenterTextIcon,
-                                  },
-                                  {
-                                    label: "Notifications",
-                                    href: `/admin/${adminSlug}/notifications`,
-                                    icon: BellIcon,
-                                    minTier: "Ghuba Basic",
-                                  },
-                                  {
-                                    label: "Settings",
-                                    href: `/admin/${adminSlug}/settings`,
-                                    icon: Cog6ToothIcon,
-                                  },
-                                ]),
-
-                                  Educator: filterTiers([
-                                    { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                    {
-                                      label: "My Classes & Students",
-                                      icon: UsersIcon,
-                                      subItems: [
-                                        {
-                                          label: "Assigned Classes",
-                                          href: `/admin/${adminSlug}/teacherclasslist`,
-                                        },
-                                        {
-                                          label: "Assigned Subjects",
-                                          href: `/admin/${adminSlug}/teachersubjectlist`,
-                                        },
-                                        {
-                                          label: "Student Roster",
-                                          href: `/admin/${adminSlug}/teacherstudents`,
-                                        },
-                                        {
-                                          label: "Course Materials",
-                                          href: `/admin/${adminSlug}/teachermaterials`,
-                                        },
-                                      ],
-                                    },
-                                    {
-                                      label: "Academic Work",
-                                      icon: ClipboardDocumentListIcon,
-                                      subItems: [
-                                        {
-                                          label: "Assignments & Submissions",
-                                          href: `/admin/${adminSlug}/teacherassignments`,
-                                        },
-                                        {
-                                          label: "Grades & Grading",
-                                          href: `/admin/${adminSlug}/teachergrades`,
-                                        },
-                                        {
-                                          label: "Attendance Register",
-                                          href: `/admin/${adminSlug}/teacherattendance`,
-                                        },
-                                      ],
-                                    },
-                                    {
-                                      label: "Schedule",
-                                      href: `/admin/${adminSlug}/teacherschedule`,
-                                      icon: CalendarIcon,
-                                    },
-                                    {
-                                      label: "Messages",
-                                      href: `/admin/${adminSlug}/messages`,
-                                      icon: ChatBubbleBottomCenterTextIcon,
-                                    },
-                                    {
-                                      label: "Notifications",
-                                      href: `/admin/${adminSlug}/notifications`,
-                                      icon: BellIcon,
-                                      minTier: "Ghuba Basic",
-                                    },
-                                    {
-                                      label: "Settings",
-                                      href: `/admin/${adminSlug}/settings`,
-                                      icon: Cog6ToothIcon,
-                                    },
-                                  ]),
-
-                                    Student: filterTiers([
-                                      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                      { label: "AI Study Coach", href: `/admin/${adminSlug}?tab=coach`, icon: AcademicCapIcon },
-                                      {
-                                        label: "My Classes",
-                                        href: `/admin/${adminSlug}/studentclasses`,
-                                        icon: ClipboardDocumentListIcon,
-                                      },
-                                      {
-                                        label: "Assignments",
-                                        href: `/admin/${adminSlug}/studentassignments`,
-                                        icon: DocumentTextIcon,
-                                      },
-                                      {
-                                        label: "Exams",
-                                        href: `/admin/${adminSlug}/student-exams`,
-                                        icon: AcademicCapIcon,
-                                      },
-                                      {
-                                        label: "Grades",
-                                        href: `/admin/${adminSlug}/studentgrades`,
-                                        icon: ChartBarIcon,
-                                      },
-                                      {
-                                        label: "Schedule",
-                                        href: `/admin/${adminSlug}/studentschedule`,
-                                        icon: CalendarIcon,
-                                      },
-                                      {
-                                        label: "Messages",
-                                        href: `/admin/${adminSlug}/studentmessages`,
-                                        icon: ChatBubbleBottomCenterTextIcon,
-                                      },
-                                      {
-                                        label: "Resources",
-                                        href: `/admin/${adminSlug}/studentresources`,
-                                        icon: PresentationChartBarIcon,
-                                      },
-                                      {
-                                        label: "Notifications",
-                                        href: `/admin/${adminSlug}/notifications`,
-                                        icon: BellIcon,
-                                        minTier: "Ghuba Basic",
-                                      },
-                                    ]),
-
-                                      OnlineLearner: filterTiers([
-                                        { label: "My Learning Home", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                        { label: "Live Sessions & Paths", href: `/admin/${adminSlug}/learning-paths`, icon: CalendarIcon },
-                                        { label: "Certificates", href: `/admin/${adminSlug}/certificates`, icon: AcademicCapIcon },
-                                        { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
-                                        {
-                                          label: "Notifications",
-                                          href: `/admin/${adminSlug}/notifications`,
-                                          icon: BellIcon,
-                                          minTier: "Ghuba Basic",
-                                        },
-                                        { label: "Settings", href: `/admin/${adminSlug}/settings`, icon: Cog6ToothIcon },
-                                      ]),
-
-                                        OnlineInstructor: filterTiers([
-                                          { label: "Instructor Studio", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                          { label: "Course Builder", href: `/admin/${adminSlug}/course-builder`, icon: AcademicCapIcon },
-                                          { label: "Course Catalog", href: `/admin/${adminSlug}/courses`, icon: ClipboardDocumentListIcon },
-                                          { label: "Course Materials", href: `/admin/${adminSlug}/course-materials`, icon: DocumentTextIcon },
-                                          { label: "Quizzes & Assignments", href: `/admin/${adminSlug}/course-assignments`, icon: ChartBarIcon },
-                                          { label: "Live Sessions & Paths", href: `/admin/${adminSlug}/learning-paths`, icon: CalendarIcon },
-                                          { label: "Certificates", href: `/admin/${adminSlug}/certificates`, icon: PresentationChartBarIcon },
-                                          { label: "Messages", href: `/admin/${adminSlug}/messages`, icon: ChatBubbleBottomCenterTextIcon },
-                                          {
-                                            label: "Notifications",
-                                            href: `/admin/${adminSlug}/notifications`,
-                                            icon: BellIcon,
-                                            minTier: "Ghuba Basic",
-                                          },
-                                          { label: "Settings", href: `/admin/${adminSlug}/settings`, icon: Cog6ToothIcon },
-                                        ]),
-
-                                          Pupil: filterTiers([
-                                            { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                            { label: "Learning Portal", href: `/admin/${adminSlug}/student-portal`, icon: AcademicCapIcon },
-                                            {
-                                              label: "Play & Activities",
-                                              icon: PuzzlePieceIcon,
-                                              subItems: [
-                                                { label: "Play Hub", href: `/admin/${adminSlug}/play` },
-                                                { label: "Drawing & Art", href: `/admin/${adminSlug}/play/drawing` },
-                                                { label: "Story Time", href: `/admin/${adminSlug}/play/story-time` },
-                                                { label: "Puzzles", href: `/admin/${adminSlug}/play/puzzle-play` },
-                                                { label: "Sing-Along", href: `/admin/${adminSlug}/play/sing-along` },
-                                                {
-                                                  label: "Make Friends",
-                                                  href: `/admin/${adminSlug}/play/make-friends`,
-                                                },
-                                              ],
-                                            },
-                                            {
-                                              label: "My Classes",
-                                              href: `/admin/${adminSlug}/studentclasses`,
-                                              icon: ClipboardDocumentListIcon,
-                                            },
-                                            {
-                                              label: "Assignments",
-                                              href: `/admin/${adminSlug}/studentassignments`,
-                                              icon: DocumentTextIcon,
-                                            },
-                                            {
-                                              label: "Exams",
-                                              href: `/admin/${adminSlug}/student-exams`,
-                                              icon: AcademicCapIcon,
-                                            },
-                                            {
-                                              label: "Grades",
-                                              href: `/admin/${adminSlug}/studentgrades`,
-                                              icon: ChartBarIcon,
-                                            },
-                                            {
-                                              label: "Schedule",
-                                              href: `/admin/${adminSlug}/studentschedule`,
-                                              icon: CalendarIcon,
-                                            },
-                                            {
-                                              label: "Messages",
-                                              href: `/admin/${adminSlug}/studentmessages`,
-                                              icon: ChatBubbleBottomCenterTextIcon,
-                                            },
-                                            {
-                                              label: "Resources",
-                                              href: `/admin/${adminSlug}/studentresources`,
-                                              icon: PresentationChartBarIcon,
-                                            },
-                                            {
-                                              label: "Notifications",
-                                              href: `/admin/${adminSlug}/notifications`,
-                                              icon: BellIcon,
-                                              minTier: "Ghuba Basic",
-                                            },
-                                          ]),
-
-                                            Parent: filterTiers([
-                                              { label: "Family Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                              { label: "Fees, M-Pesa Pay & Parent Portal", href: `/admin/${adminSlug}/parent-portal`, icon: BanknotesIcon },
-                                              { label: "Children & Academics", href: `/admin/${adminSlug}/parentchildren`, icon: UsersIcon },
-                                              // { label: "Child Assignments", href: `/admin/${adminSlug}/parentassignments`, icon: DocumentTextIcon },
-                                              // { label: "Child Grades", href: `/admin/${adminSlug}/parentgrades`, icon: ChartBarIcon },
-                                              // { label: "Schedule", href: `/admin/${adminSlug}/parentschedule`, icon: CalendarIcon },
-                                              {
-                                                label: "Messages",
-                                                href: `/admin/${adminSlug}/parentmessages`,
-                                                icon: ChatBubbleBottomCenterTextIcon,
-                                              },
-                                              {
-                                                label: "Resources",
-                                                href: `/admin/${adminSlug}/parentresources`,
-                                                icon: PresentationChartBarIcon,
-                                              },
-                                              {
-                                                label: "Notifications",
-                                                href: `/admin/${adminSlug}/notifications`,
-                                                icon: BellIcon,
-                                                minTier: "Ghuba Basic",
-                                              },
-                                            ]),
-
-                                              "School Head": filterTiers([
-                                                { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                                {
-                                                  label: "Academics & Classes",
-                                                  icon: AcademicCapIcon,
-                                                  subItems: [
-                                                    { label: "Classrooms", href: `/admin/${adminSlug}/classrooms` },
-                                                    {
-                                                      label: "Academic Levels",
-                                                      href: `/admin/${adminSlug}/academic-levels`,
-                                                    },
-                                                    {
-                                                      label: "Academic Years",
-                                                      href: `/admin/${adminSlug}/academic-years`,
-                                                    },
-                                                    {
-                                                      label: "Academic Terms",
-                                                      href: `/admin/${adminSlug}/academic-terms`,
-                                                    },
-                                                    { label: "Courses", href: `/admin/${adminSlug}/courses` },
-                                                    {
-                                                      label: "Timetable / Schedule",
-                                                      href: `/admin/${adminSlug}/lessons`,
-                                                    },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "Faculty & Students",
-                                                  icon: UsersIcon,
-                                                  subItems: [
-                                                    { label: "Teachers", href: `/admin/${adminSlug}/teachers` },
-                                                    { label: "Students", href: `/admin/${adminSlug}/students` },
-                                                    { label: "Parents", href: `/admin/${adminSlug}/parents` },
-                                                    { label: "Staff Members", href: `/admin/${adminSlug}/staff-members` },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "Exams & Grading",
-                                                  icon: ClipboardDocumentListIcon,
-                                                  subItems: [
-                                                    { label: "Exams", href: `/admin/${adminSlug}/exams` },
-                                                    {
-                                                      label: "Report Cards & Transcripts",
-                                                      href: `/admin/${adminSlug}/grading-report-card`,
-                                                    },
-                                                    { label: "Assignments", href: `/admin/${adminSlug}/assignments` },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "School Finance & Fees",
-                                                  icon: BanknotesIcon,
-                                                  subItems: [
-                                                    { label: "Fee Ledger & Balances", href: `/admin/${adminSlug}/fee` },
-                                                    {
-                                                      label: "Student Invoices",
-                                                      href: `/admin/${adminSlug}/fee-invoices`,
-                                                    },
-                                                    {
-                                                      label: "Payment Transactions",
-                                                      href: `/admin/${adminSlug}/fee-transactions`,
-                                                    },
-                                                    {
-                                                      label: "Fee Structures",
-                                                      href: `/admin/${adminSlug}/fee-structure`,
-                                                    },
-                                                    { label: "Fee Items & Setup", href: `/admin/${adminSlug}/fee-items` },
-                                                    {
-                                                      label: "School Expenses",
-                                                      href: `/admin/${adminSlug}/fee-expenses`,
-                                                    },
-                                                    {
-                                                      label: "Profit & Loss Reports",
-                                                      href: `/admin/${adminSlug}/fee-profit-loss`,
-                                                    },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "School Operations",
-                                                  icon: ClipboardDocumentCheckIcon,
-                                                  subItems: [
-                                                    {
-                                                      label: "Attendance Register",
-                                                      href: `/admin/${adminSlug}/attendance`,
-                                                    },
-                                                    { label: "School Events", href: `/admin/${adminSlug}/school-events` },
-                                                    {
-                                                      label: "Announcements & Notices",
-                                                      href: `/admin/${adminSlug}/schoolAnnouncements`,
-                                                    },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "Library Management",
-                                                  icon: BookOpenIcon,
-                                                  subItems: [
-                                                    { label: "Book Catalog", href: `/admin/${adminSlug}/library-books` },
-                                                    {
-                                                      label: "Member Directory",
-                                                      href: `/admin/${adminSlug}/library-members`,
-                                                    },
-                                                    {
-                                                      label: "Book Issuance & Returns",
-                                                      href: `/admin/${adminSlug}/library-issuance-records`,
-                                                    },
-                                                    { label: "Overdue Fines", href: `/admin/${adminSlug}/library-fines` },
-                                                    {
-                                                      label: "Library Reports",
-                                                      href: `/admin/${adminSlug}/library-reports`,
-                                                    },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "Transport & Fleet",
-                                                  icon: TruckIcon,
-                                                  subItems: [
-                                                    {
-                                                      label: "School Vehicles",
-                                                      href: `/admin/${adminSlug}/transport-vehicles`,
-                                                    },
-                                                    {
-                                                      label: "Drivers Directory",
-                                                      href: `/admin/${adminSlug}/transport-drivers`,
-                                                    },
-                                                    {
-                                                      label: "Transport Routes",
-                                                      href: `/admin/${adminSlug}/transport-routes`,
-                                                    },
-                                                    {
-                                                      label: "Trip Schedules",
-                                                      href: `/admin/${adminSlug}/transport-schedules`,
-                                                    },
-                                                    {
-                                                      label: "Transport Reports",
-                                                      href: `/admin/${adminSlug}/transport-reports`,
-                                                    },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "Hostel & Boarding",
-                                                  icon: BuildingOfficeIcon,
-                                                  subItems: [
-                                                    { label: "Hostel Blocks", href: `/admin/${adminSlug}/hostel-blocks` },
-                                                    { label: "Rooms & Suites", href: `/admin/${adminSlug}/hostel-rooms` },
-                                                    {
-                                                      label: "Boarding Residents",
-                                                      href: `/admin/${adminSlug}/hostel-residents`,
-                                                    },
-                                                    {
-                                                      label: "Room Allocations",
-                                                      href: `/admin/${adminSlug}/hostel-room-assignments`,
-                                                    },
-                                                    {
-                                                      label: "Hostel Reports",
-                                                      href: `/admin/${adminSlug}/hostel-reports`,
-                                                    },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "Staff & Human Resources",
-                                                  icon: BriefcaseIcon,
-                                                  subItems: [
-                                                    {
-                                                      label: "Staff Directory",
-                                                      href: `/admin/${adminSlug}/staff-members`,
-                                                    },
-                                                    {
-                                                      label: "Staff Departments",
-                                                      href: `/admin/${adminSlug}/staff-departments`,
-                                                    },
-                                                    {
-                                                      label: "Staff Attendance",
-                                                      href: `/admin/${adminSlug}/staff-attendance`,
-                                                    },
-                                                    {
-                                                      label: "Leave Management",
-                                                      href: `/admin/${adminSlug}/staff-leave-management`,
-                                                    },
-                                                    { label: "Staff Payroll", href: `/admin/${adminSlug}/staff-payroll` },
-                                                    { label: "Staff Reports", href: `/admin/${adminSlug}/staff-reports` },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "Inventory & Assets",
-                                                  icon: CubeIcon,
-                                                  subItems: [
-                                                    {
-                                                      label: "Inventory Dashboard",
-                                                      href: `/admin/${adminSlug}/inventory-dashboard`,
-                                                    },
-                                                    { label: "Stock Items", href: `/admin/${adminSlug}/inventory-items` },
-                                                    {
-                                                      label: "Fixed Assets Register",
-                                                      href: `/admin/${adminSlug}/inventory-assets-list`,
-                                                    },
-                                                    {
-                                                      label: "Inventory Reports",
-                                                      href: `/admin/${adminSlug}/inventory-reports`,
-                                                    },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "School AI Studio",
-                                                  href: `/admin/${adminSlug}/ai-studio`,
-                                                  icon: SparklesIcon,
-                                                  minTier: "Ghuba Starter",
-                                                },
-                                                {
-                                                  label: "WhatsApp Engine",
-                                                  icon: ChatBubbleLeftRightIcon,
-                                                  minTier: "Ghuba Pro",
-                                                  subItems: [
-                                                    { label: "WhatsApp Dashboard", href: `/admin/${adminSlug}/whatsapp` },
-                                                    {
-                                                      label: "School Notice Broadcasts",
-                                                      href: `/admin/${adminSlug}/whatsapp-templates`,
-                                                      minTier: "Ghuba Pro",
-                                                    },
-                                                    { label: "Live Inbox", href: `/admin/${adminSlug}/whatsapp-inbox`, minTier: "Ghuba Pro" },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "Reports",
-                                                  href: `/admin/${adminSlug}/school-reports`,
-                                                  icon: ChartBarIcon,
-                                                },
-                                                {
-                                                  label: "Messages & Circulars",
-                                                  icon: ChatBubbleBottomCenterTextIcon,
-                                                  subItems: [
-                                                    {
-                                                      label: "Communication Center",
-                                                      href: `/admin/${adminSlug}/messages`,
-                                                    },
-                                                    {
-                                                      label: "Parent Messages",
-                                                      href: `/admin/${adminSlug}/parentmessages`,
-                                                    },
-                                                  ],
-                                                },
-                                                {
-                                                  label: "Notifications",
-                                                  href: `/admin/${adminSlug}/notifications`,
-                                                  icon: BellIcon,
-                                                  minTier: "Ghuba Basic",
-                                                },
-                                                {
-                                                  label: "Settings",
-                                                  href: `/admin/${adminSlug}/settings`,
-                                                  icon: Cog6ToothIcon,
-                                                },
-                                              ]),
-
-                                                "Head Teacher": filterTiers([
-                                                  { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                                  {
-                                                    label: "Academics & Classes",
-                                                    icon: AcademicCapIcon,
-                                                    subItems: [
-                                                      { label: "Classrooms", href: `/admin/${adminSlug}/classrooms` },
-                                                      {
-                                                        label: "Academic Levels",
-                                                        href: `/admin/${adminSlug}/academic-levels`,
-                                                      },
-                                                      {
-                                                        label: "Academic Years",
-                                                        href: `/admin/${adminSlug}/academic-years`,
-                                                      },
-                                                      {
-                                                        label: "Academic Terms",
-                                                        href: `/admin/${adminSlug}/academic-terms`,
-                                                      },
-                                                      { label: "Courses", href: `/admin/${adminSlug}/courses` },
-                                                      {
-                                                        label: "Course Materials",
-                                                        href: `/admin/${adminSlug}/course-materials`,
-                                                      },
-
-                                                      { label: "Timetable / Lessons", href: `/admin/${adminSlug}/lessons` },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "Faculty & Students",
-                                                    icon: UsersIcon,
-                                                    subItems: [
-                                                      { label: "Teachers", href: `/admin/${adminSlug}/teachers` },
-                                                      { label: "Students", href: `/admin/${adminSlug}/students` },
-                                                      { label: "Parents", href: `/admin/${adminSlug}/parents` },
-                                                      { label: "Staff Members", href: `/admin/${adminSlug}/staff-members` },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "Exams & Grading",
-                                                    icon: ClipboardDocumentListIcon,
-                                                    subItems: [
-                                                      { label: "Exams", href: `/admin/${adminSlug}/exams` },
-                                                      { label: "Exam Categories", href: `/admin/${adminSlug}/exam-categories` },
-                                                      { label: "Review Grades & Results", href: `/admin/${adminSlug}/results` },
-                                                      {
-                                                        label: "Report Cards & Transcripts",
-                                                        href: `/admin/${adminSlug}/grading-report-card`,
-                                                      },
-                                                      { label: "Assignments", href: `/admin/${adminSlug}/assignments` },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "School Finance & Fees",
-                                                    icon: BanknotesIcon,
-                                                    subItems: [
-                                                      { label: "Fee Ledger & Balances", href: `/admin/${adminSlug}/fee` },
-                                                      {
-                                                        label: "Student Invoices",
-                                                        href: `/admin/${adminSlug}/fee-invoices`,
-                                                      },
-                                                      {
-                                                        label: "Payment Transactions",
-                                                        href: `/admin/${adminSlug}/fee-transactions`,
-                                                      },
-                                                      {
-                                                        label: "Fee Structures",
-                                                        href: `/admin/${adminSlug}/fee-structure`,
-                                                      },
-                                                      { label: "Fee Items & Setup", href: `/admin/${adminSlug}/fee-items` },
-                                                      {
-                                                        label: "School Expenses",
-                                                        href: `/admin/${adminSlug}/fee-expenses`,
-                                                      },
-                                                      {
-                                                        label: "Profit & Loss Reports",
-                                                        href: `/admin/${adminSlug}/fee-profit-loss`,
-                                                      },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "School Operations",
-                                                    icon: ClipboardDocumentCheckIcon,
-                                                    subItems: [
-                                                      {
-                                                        label: "Attendance Register",
-                                                        href: `/admin/${adminSlug}/attendance`,
-                                                      },
-                                                      { label: "School Events", href: `/admin/${adminSlug}/school-events` },
-                                                      {
-                                                        label: "Announcements & Notices",
-                                                        href: `/admin/${adminSlug}/schoolAnnouncements`,
-                                                      },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "Library Management",
-                                                    icon: BookOpenIcon,
-                                                    subItems: [
-                                                      { label: "Book Catalog", href: `/admin/${adminSlug}/library-books` },
-                                                      {
-                                                        label: "Member Directory",
-                                                        href: `/admin/${adminSlug}/library-members`,
-                                                      },
-                                                      {
-                                                        label: "Book Issuance & Returns",
-                                                        href: `/admin/${adminSlug}/library-issuance-records`,
-                                                      },
-                                                      { label: "Overdue Fines", href: `/admin/${adminSlug}/library-fines` },
-                                                      {
-                                                        label: "Library Reports",
-                                                        href: `/admin/${adminSlug}/library-reports`,
-                                                      },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "Transport & Fleet",
-                                                    icon: TruckIcon,
-                                                    subItems: [
-                                                      {
-                                                        label: "School Vehicles",
-                                                        href: `/admin/${adminSlug}/transport-vehicles`,
-                                                      },
-                                                      {
-                                                        label: "Drivers Directory",
-                                                        href: `/admin/${adminSlug}/transport-drivers`,
-                                                      },
-                                                      {
-                                                        label: "Transport Routes",
-                                                        href: `/admin/${adminSlug}/transport-routes`,
-                                                      },
-                                                      {
-                                                        label: "Trip Schedules",
-                                                        href: `/admin/${adminSlug}/transport-schedules`,
-                                                      },
-                                                      {
-                                                        label: "Transport Reports",
-                                                        href: `/admin/${adminSlug}/transport-reports`,
-                                                      },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "Hostel & Boarding",
-                                                    icon: BuildingOfficeIcon,
-                                                    subItems: [
-                                                      { label: "Hostel Blocks", href: `/admin/${adminSlug}/hostel-blocks` },
-                                                      { label: "Rooms & Suites", href: `/admin/${adminSlug}/hostel-rooms` },
-                                                      {
-                                                        label: "Boarding Residents",
-                                                        href: `/admin/${adminSlug}/hostel-residents`,
-                                                      },
-                                                      {
-                                                        label: "Room Allocations",
-                                                        href: `/admin/${adminSlug}/hostel-room-assignments`,
-                                                      },
-                                                      {
-                                                        label: "Hostel Reports",
-                                                        href: `/admin/${adminSlug}/hostel-reports`,
-                                                      },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "Staff & Human Resources",
-                                                    icon: BriefcaseIcon,
-                                                    subItems: [
-                                                      {
-                                                        label: "Staff Directory",
-                                                        href: `/admin/${adminSlug}/staff-members`,
-                                                      },
-                                                      {
-                                                        label: "Staff Departments",
-                                                        href: `/admin/${adminSlug}/staff-departments`,
-                                                      },
-                                                      {
-                                                        label: "Staff Attendance",
-                                                        href: `/admin/${adminSlug}/staff-attendance`,
-                                                      },
-                                                      {
-                                                        label: "Leave Management",
-                                                        href: `/admin/${adminSlug}/staff-leave-management`,
-                                                      },
-                                                      { label: "Staff Payroll", href: `/admin/${adminSlug}/staff-payroll` },
-                                                      { label: "Staff Reports", href: `/admin/${adminSlug}/staff-reports` },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "Inventory & Assets",
-                                                    icon: CubeIcon,
-                                                    subItems: [
-                                                      {
-                                                        label: "Inventory Dashboard",
-                                                        href: `/admin/${adminSlug}/inventory-dashboard`,
-                                                      },
-                                                      { label: "Stock Items", href: `/admin/${adminSlug}/inventory-items` },
-                                                      {
-                                                        label: "Fixed Assets Register",
-                                                        href: `/admin/${adminSlug}/inventory-assets-list`,
-                                                      },
-                                                      {
-                                                        label: "Inventory Reports",
-                                                        href: `/admin/${adminSlug}/inventory-reports`,
-                                                      },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "School AI Studio",
-                                                    href: `/admin/${adminSlug}/ai-studio`,
-                                                    icon: SparklesIcon,
-                                                    minTier: "Ghuba Starter",
-                                                  },
-                                                  {
-                                                    label: "WhatsApp Engine",
-                                                    icon: ChatBubbleLeftRightIcon,
-                                                    minTier: "Ghuba Pro",
-                                                    subItems: [
-                                                      { label: "WhatsApp Dashboard", href: `/admin/${adminSlug}/whatsapp` },
-                                                      {
-                                                        label: "School Notice Broadcasts",
-                                                        href: `/admin/${adminSlug}/whatsapp-templates`,
-                                                        minTier: "Ghuba Pro",
-                                                      },
-                                                      { label: "Live Inbox", href: `/admin/${adminSlug}/whatsapp-inbox`, minTier: "Ghuba Pro" },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "Reports",
-                                                    href: `/admin/${adminSlug}/school-reports`,
-                                                    icon: ChartBarIcon,
-                                                  },
-                                                  {
-                                                    label: "Messages & Circulars",
-                                                    icon: ChatBubbleBottomCenterTextIcon,
-                                                    subItems: [
-                                                      {
-                                                        label: "Communication Center",
-                                                        href: `/admin/${adminSlug}/messages`,
-                                                      },
-                                                      {
-                                                        label: "Parent Messages",
-                                                        href: `/admin/${adminSlug}/parentmessages`,
-                                                      },
-                                                    ],
-                                                  },
-                                                  {
-                                                    label: "Notifications",
-                                                    href: `/admin/${adminSlug}/notifications`,
-                                                    icon: BellIcon,
-                                                    minTier: "Ghuba Basic",
-                                                  },
-                                                  {
-                                                    label: "Settings",
-                                                    href: `/admin/${adminSlug}/settings`,
-                                                    icon: Cog6ToothIcon,
-                                                  },
-                                                ]),
+          { label: "Timetable / Lessons", href: `/admin/${adminSlug}/lessons` },
+        ],
+      },
+      {
+        label: "Faculty & Students",
+        icon: UsersIcon,
+        subItems: [
+          { label: "Teachers", href: `/admin/${adminSlug}/teachers` },
+          { label: "Students", href: `/admin/${adminSlug}/students` },
+          { label: "Parents", href: `/admin/${adminSlug}/parents` },
+          { label: "Staff Members", href: `/admin/${adminSlug}/staff-members` },
+        ],
+      },
+      {
+        label: "Exams & Grading",
+        icon: ClipboardDocumentListIcon,
+        subItems: [
+          { label: "Exams", href: `/admin/${adminSlug}/exams` },
+          { label: "Exam Categories", href: `/admin/${adminSlug}/exam-categories` },
+          { label: "Review Grades & Results", href: `/admin/${adminSlug}/results` },
+          {
+            label: "Report Cards & Transcripts",
+            href: `/admin/${adminSlug}/grading-report-card`,
+          },
+          { label: "Assignments", href: `/admin/${adminSlug}/assignments` },
+        ],
+      },
+      {
+        label: "School Finance & Fees",
+        icon: BanknotesIcon,
+        subItems: [
+          { label: "Fee Ledger & Balances", href: `/admin/${adminSlug}/fee` },
+          {
+            label: "Student Invoices",
+            href: `/admin/${adminSlug}/fee-invoices`,
+          },
+          {
+            label: "Payment Transactions",
+            href: `/admin/${adminSlug}/fee-transactions`,
+          },
+          {
+            label: "Fee Structures",
+            href: `/admin/${adminSlug}/fee-structure`,
+          },
+          { label: "Fee Items & Setup", href: `/admin/${adminSlug}/fee-items` },
+          {
+            label: "School Expenses",
+            href: `/admin/${adminSlug}/fee-expenses`,
+          },
+          {
+            label: "Profit & Loss Reports",
+            href: `/admin/${adminSlug}/fee-profit-loss`,
+          },
+        ],
+      },
+      {
+        label: "School Operations",
+        icon: ClipboardDocumentCheckIcon,
+        subItems: [
+          {
+            label: "Attendance Register",
+            href: `/admin/${adminSlug}/attendance`,
+          },
+          { label: "School Events", href: `/admin/${adminSlug}/school-events` },
+          {
+            label: "Announcements & Notices",
+            href: `/admin/${adminSlug}/schoolAnnouncements`,
+          },
+        ],
+      },
+      {
+        label: "Library Management",
+        icon: BookOpenIcon,
+        subItems: [
+          { label: "Book Catalog", href: `/admin/${adminSlug}/library-books` },
+          {
+            label: "Member Directory",
+            href: `/admin/${adminSlug}/library-members`,
+          },
+          {
+            label: "Book Issuance & Returns",
+            href: `/admin/${adminSlug}/library-issuance-records`,
+          },
+          { label: "Overdue Fines", href: `/admin/${adminSlug}/library-fines` },
+          {
+            label: "Library Reports",
+            href: `/admin/${adminSlug}/library-reports`,
+          },
+        ],
+      },
+      {
+        label: "Transport & Fleet",
+        icon: TruckIcon,
+        subItems: [
+          {
+            label: "School Vehicles",
+            href: `/admin/${adminSlug}/transport-vehicles`,
+          },
+          {
+            label: "Drivers Directory",
+            href: `/admin/${adminSlug}/transport-drivers`,
+          },
+          {
+            label: "Transport Routes",
+            href: `/admin/${adminSlug}/transport-routes`,
+          },
+          {
+            label: "Trip Schedules",
+            href: `/admin/${adminSlug}/transport-schedules`,
+          },
+          {
+            label: "Transport Reports",
+            href: `/admin/${adminSlug}/transport-reports`,
+          },
+        ],
+      },
+      {
+        label: "Hostel & Boarding",
+        icon: BuildingOfficeIcon,
+        subItems: [
+          { label: "Hostel Blocks", href: `/admin/${adminSlug}/hostel-blocks` },
+          { label: "Rooms & Suites", href: `/admin/${adminSlug}/hostel-rooms` },
+          {
+            label: "Boarding Residents",
+            href: `/admin/${adminSlug}/hostel-residents`,
+          },
+          {
+            label: "Room Allocations",
+            href: `/admin/${adminSlug}/hostel-room-assignments`,
+          },
+          {
+            label: "Hostel Reports",
+            href: `/admin/${adminSlug}/hostel-reports`,
+          },
+        ],
+      },
+      {
+        label: "Staff & Human Resources",
+        icon: BriefcaseIcon,
+        subItems: [
+          {
+            label: "Staff Directory",
+            href: `/admin/${adminSlug}/staff-members`,
+          },
+          {
+            label: "Staff Departments",
+            href: `/admin/${adminSlug}/staff-departments`,
+          },
+          {
+            label: "Staff Attendance",
+            href: `/admin/${adminSlug}/staff-attendance`,
+          },
+          {
+            label: "Leave Management",
+            href: `/admin/${adminSlug}/staff-leave-management`,
+          },
+          { label: "Staff Payroll", href: `/admin/${adminSlug}/staff-payroll` },
+          { label: "Staff Reports", href: `/admin/${adminSlug}/staff-reports` },
+        ],
+      },
+      {
+        label: "Inventory & Assets",
+        icon: CubeIcon,
+        subItems: [
+          {
+            label: "Inventory Dashboard",
+            href: `/admin/${adminSlug}/inventory-dashboard`,
+          },
+          { label: "Stock Items", href: `/admin/${adminSlug}/inventory-items` },
+          {
+            label: "Fixed Assets Register",
+            href: `/admin/${adminSlug}/inventory-assets-list`,
+          },
+          {
+            label: "Inventory Reports",
+            href: `/admin/${adminSlug}/inventory-reports`,
+          },
+        ],
+      },
+      {
+        label: "School AI Studio",
+        href: `/admin/${adminSlug}/ai-studio`,
+        icon: SparklesIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "WhatsApp Engine",
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          { label: "WhatsApp Dashboard", href: `/admin/${adminSlug}/whatsapp` },
+          {
+            label: "School Notice Broadcasts",
+            href: `/admin/${adminSlug}/whatsapp-templates`,
+            minTier: "Ghuba Pro",
+          },
+          { label: "Live Inbox", href: `/admin/${adminSlug}/whatsapp-inbox`, minTier: "Ghuba Pro" },
+        ],
+      },
+      {
+        label: "Reports",
+        href: `/admin/${adminSlug}/school-reports`,
+        icon: ChartBarIcon,
+      },
+      {
+        label: "Messages & Circulars",
+        icon: ChatBubbleBottomCenterTextIcon,
+        subItems: [
+          {
+            label: "Communication Center",
+            href: `/admin/${adminSlug}/messages`,
+          },
+          {
+            label: "Parent Messages",
+            href: `/admin/${adminSlug}/parentmessages`,
+          },
+        ],
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+      },
+    ]),
 
 
-                                                  "Security Services": filterTiers([
-                                                    {
-                                                      label: "Dashboard",
-                                                      href: `/admin/${adminSlug}`,
-                                                      icon: HomeIcon,
-                                                      // minTier removed: dashboard always accessible
-                                                    },
-                                                    {
-                                                      label: "POS",
-                                                      icon: ClipboardDocumentListIcon,
-                                                      minTier: "Ghuba Basic",
-                                                      subItems: [
-                                                        {
-                                                          label: "Store POS Register",
-                                                          href: `/admin/${adminSlug}/service-pos`,
-                                                          minTier: "Ghuba Basic",
-                                                        },
-                                                        {
-                                                          label: "Customer Display (CFD)",
-                                                          href: `/pos/cfd`,
-                                                          minTier: "Ghuba Basic",
-                                                        },
-                                                        {
-                                                          label: "Hardware Settings",
-                                                          href: `/admin/${adminSlug}/settings/pos-hardware`,
-                                                          minTier: "Ghuba Basic",
-                                                        },
-                                                        {
-                                                          label: "Kitchen Display (KDS)",
-                                                          href: `/admin/${adminSlug}/pos/kds`,
-                                                          minTier: "Ghuba Basic",
-                                                        },
-                                                        {
-                                                          label: "Loyalty Programme",
-                                                          href: `/admin/${adminSlug}/loyalty`,
-                                                          minTier: "Ghuba Basic",
-                                                        },
-                                                        {
-                                                          label: "Customer Credit Accounts",
-                                                          href: `/admin/${adminSlug}/credit-accounts`,
-                                                          minTier: "Ghuba Basic",
-                                                        },
-                                                        {
-                                                          label: "Devices & Sync",
-                                                          href: `/admin/${adminSlug}/settings/devices-sync`,
-                                                          minTier: "Ghuba Basic",
-                                                        },
-                                                      ],
-                                                    },
-                                                    {
-                                                      label: "Categories",
-                                                      href: `/admin/${adminSlug}/categories`,
-                                                      icon: ClipboardDocumentListIcon,
-                                                      minTier: "Ghuba Starter",
-                                                    },
-                                                    {
-                                                      label: "Website Builder",
-                                                      href: `/admin/${adminSlug}/website-builder`,
-                                                      icon: GlobeAltIcon,
-                                                      minTier: "Ghuba Starter",
-                                                    },
-                                                    {
-                                                      label: "Media Library",
-                                                      href: `/admin/${adminSlug}/media-library`,
-                                                      icon: PhotoIcon,
-                                                      minTier: "Ghuba Starter",
-                                                    },
-                                                    {
-                                                      label: "Security Services",
-                                                      href: `/admin/${adminSlug}/services`,
-                                                      icon: ShieldCheckIcon,
-                                                      minTier: "Ghuba Starter",
-                                                    },
-                                                    {
-                                                      label: "Security Personnel",
-                                                      icon: UsersIcon,
-                                                      minTier: "Ghuba Growth",
-                                                      subItems: [
-                                                        {
-                                                          label: "Guard Roster & Staff",
-                                                          href: `/admin/${adminSlug}/staff-members`,
-                                                          minTier: "Ghuba Growth",
-                                                        },
-                                                        {
-                                                          label: "Shift Attendance",
-                                                          href: `/admin/${adminSlug}/staff-attendance`,
-                                                          minTier: "Ghuba Growth",
-                                                        },
-                                                        {
-                                                          label: "Roles & Assignments",
-                                                          href: `/admin/${adminSlug}/staff-roles`,
-                                                          minTier: "Ghuba Growth",
-                                                        },
-                                                      ],
-                                                    },
-                                                    {
-                                                      label: "Clients & Properties",
-                                                      href: `/admin/${adminSlug}/consumers`,
-                                                      icon: UserGroupIcon,
-                                                      minTier: "Ghuba Basic",
-                                                    },
-                                                    {
-                                                      label: "Inquiries & Quotes",
-                                                      icon: DocumentTextIcon,
-                                                      minTier: "Ghuba Growth",
-                                                      subItems: [
-                                                        {
-                                                          label: "Service Inquiries",
-                                                          href: `/admin/${adminSlug}/inquiries`,
-                                                          minTier: "Ghuba Starter",
-                                                        },
-                                                        {
-                                                          label: "Quotations",
-                                                          href: `/admin/${adminSlug}/quotations`,
-                                                          minTier: "Ghuba Growth",
-                                                        },
-                                                        {
-                                                          label: "Invoices",
-                                                          href: `/admin/${adminSlug}/invoices`,
-                                                          minTier: "Ghuba Starter",
-                                                        },
-                                                      ],
-                                                    },
-                                                    {
-                                                      label: "Incident Logs & Reports",
-                                                      icon: ExclamationTriangleIcon,
-                                                      minTier: "Ghuba Growth",
-                                                      subItems: [
-                                                        {
-                                                          label: "Incident Logbook",
-                                                          href: `/admin/${adminSlug}/transport-incidents`,
-                                                          minTier: "Ghuba Growth",
-                                                        },
-                                                        {
-                                                          label: "Security Reports",
-                                                          href: `/admin/${adminSlug}/reports`,
-                                                          minTier: "Ghuba Growth",
-                                                        },
-                                                      ],
-                                                    },
-                                                    {
-                                                      label: "Patrol Fleet",
-                                                      icon: TruckIcon,
-                                                      minTier: "Ghuba Pro",
-                                                      subItems: [
-                                                        {
-                                                          label: "Vehicles",
-                                                          href: `/admin/${adminSlug}/transport-vehicles`,
-                                                          minTier: "Ghuba Pro",
-                                                        },
-                                                        {
-                                                          label: "Patrol Routes",
-                                                          href: `/admin/${adminSlug}/transport-routes`,
-                                                          minTier: "Ghuba Pro",
-                                                        },
-                                                        {
-                                                          label: "Drivers & Officers",
-                                                          href: `/admin/${adminSlug}/transport-drivers`,
-                                                          minTier: "Ghuba Pro",
-                                                        },
-                                                      ],
-                                                    },
-                                                    {
-                                                      label: "Payments",
-                                                      href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-                                                      icon: CreditCardIcon,
-                                                      // minTier removed: payments dashboard always accessible
-                                                    },
-                                                    {
-                                                      label: "Notifications",
-                                                      href: `/admin/${adminSlug}/notifications`,
-                                                      icon: BellIcon,
-                                                      minTier: "Ghuba Basic",
-                                                    },
-                                                    {
-                                                      label: "Settings",
-                                                      href: `/admin/${adminSlug}/settings`,
-                                                      icon: Cog6ToothIcon,
-                                                    },
-                                                  ]),
+    "Security Services": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      },
+      {
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Security Services",
+        href: `/admin/${adminSlug}/services`,
+        icon: ShieldCheckIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Security Personnel",
+        icon: UsersIcon,
+        minTier: "Ghuba Growth",
+        subItems: [
+          {
+            label: "Guard Roster & Staff",
+            href: `/admin/${adminSlug}/staff-members`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Shift Attendance",
+            href: `/admin/${adminSlug}/staff-attendance`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Roles & Assignments",
+            href: `/admin/${adminSlug}/staff-roles`,
+            minTier: "Ghuba Growth",
+          },
+        ],
+      },
+      {
+        label: "Clients & Properties",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UserGroupIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Inquiries & Quotes",
+        icon: DocumentTextIcon,
+        minTier: "Ghuba Growth",
+        subItems: [
+          {
+            label: "Service Inquiries",
+            href: `/admin/${adminSlug}/inquiries`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Quotations",
+            href: `/admin/${adminSlug}/quotations`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Invoices",
+            href: `/admin/${adminSlug}/invoices`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
+      {
+        label: "Incident Logs & Reports",
+        icon: ExclamationTriangleIcon,
+        minTier: "Ghuba Growth",
+        subItems: [
+          {
+            label: "Incident Logbook",
+            href: `/admin/${adminSlug}/transport-incidents`,
+            minTier: "Ghuba Growth",
+          },
+          {
+            label: "Security Reports",
+            href: `/admin/${adminSlug}/reports`,
+            minTier: "Ghuba Growth",
+          },
+        ],
+      },
+      {
+        label: "Patrol Fleet",
+        icon: TruckIcon,
+        minTier: "Ghuba Pro",
+        subItems: [
+          {
+            label: "Vehicles",
+            href: `/admin/${adminSlug}/transport-vehicles`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Patrol Routes",
+            href: `/admin/${adminSlug}/transport-routes`,
+            minTier: "Ghuba Pro",
+          },
+          {
+            label: "Drivers & Officers",
+            href: `/admin/${adminSlug}/transport-drivers`,
+            minTier: "Ghuba Pro",
+          },
+        ],
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: CreditCardIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+      },
+    ]),
 
 
-                                                    "Barbershop Store": filterTiers([
-                                                      {
-                                                        label: "Dashboard",
-                                                        href: `/admin/${adminSlug}`,
-                                                        icon: HomeIcon,
-                                                        // minTier removed: dashboard always accessible
-                                                      },
-                                                      {
-                                                        label: "POS",
-                                                        icon: ClipboardDocumentListIcon,
-                                                        minTier: "Ghuba Basic",
-                                                        subItems: [
-                                                          {
-                                                            label: "Store POS Register",
-                                                            href: `/admin/${adminSlug}/service-pos`,
-                                                            minTier: "Ghuba Basic",
-                                                          },
-                                                          {
-                                                            label: "Customer Display (CFD)",
-                                                            href: `/pos/cfd`,
-                                                            minTier: "Ghuba Basic",
-                                                          },
-                                                          {
-                                                            label: "Hardware Settings",
-                                                            href: `/admin/${adminSlug}/settings/pos-hardware`,
-                                                            minTier: "Ghuba Basic",
-                                                          },
-                                                          {
-                                                            label: "Kitchen Display (KDS)",
-                                                            href: `/admin/${adminSlug}/pos/kds`,
-                                                            minTier: "Ghuba Basic",
-                                                          },
-                                                          {
-                                                            label: "Loyalty Programme",
-                                                            href: `/admin/${adminSlug}/loyalty`,
-                                                            minTier: "Ghuba Basic",
-                                                          },
-                                                          {
-                                                            label: "Customer Credit Accounts",
-                                                            href: `/admin/${adminSlug}/credit-accounts`,
-                                                            minTier: "Ghuba Basic",
-                                                          },
-                                                          {
-                                                            label: "Devices & Sync",
-                                                            href: `/admin/${adminSlug}/settings/devices-sync`,
-                                                            minTier: "Ghuba Basic",
-                                                          },
-                                                        ],
-                                                      },
-                                                      {
-                                                        label: "Categories",
-                                                        href: `/admin/${adminSlug}/categories`,
-                                                        icon: ClipboardDocumentListIcon,
-                                                        minTier: "Ghuba Starter",
-                                                      },
-                                                      {
-                                                        label: "Website Builder",
-                                                        href: `/admin/${adminSlug}/website-builder`,
-                                                        icon: GlobeAltIcon,
-                                                        minTier: "Ghuba Starter",
-                                                      },
-                                                      {
-                                                        label: "Media Library",
-                                                        href: `/admin/${adminSlug}/media-library`,
-                                                        icon: PhotoIcon,
-                                                        minTier: "Ghuba Starter",
-                                                      },
-                                                      {
-                                                        label: "Appointments & Bookings",
-                                                        href: `/admin/${adminSlug}/appointments`,
-                                                        icon: CalendarIcon,
-                                                        minTier: "Ghuba Starter",
-                                                      },
-                                                      {
-                                                        label: "Calendar Schedule",
-                                                        href: `/admin/${adminSlug}/calendar`,
-                                                        icon: CalendarDaysIcon,
-                                                        minTier: "Ghuba Starter",
-                                                      },
-                                                      {
-                                                        label: "Services & Cuts",
-                                                        href: `/admin/${adminSlug}/services`,
-                                                        icon: WrenchScrewdriverIcon,
-                                                        minTier: "Ghuba Starter",
-                                                      },
-                                                      {
-                                                        label: "Barbers & Staff",
-                                                        href: `/admin/${adminSlug}/staff-members`,
-                                                        icon: UsersIcon,
-                                                        minTier: "Ghuba Growth",
-                                                      },
-                                                      {
-                                                        label: "Clients",
-                                                        href: `/admin/${adminSlug}/consumers`,
-                                                        icon: UserGroupIcon,
-                                                        // minTier removed: payments dashboard always accessible
-                                                      },
-                                                      {
-                                                        label: "Payments",
-                                                        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-                                                        icon: CreditCardIcon,
-                                                        // minTier removed: payments dashboard always accessible
-                                                      },
-                                                      {
-                                                        label: "Notifications",
-                                                        href: `/admin/${adminSlug}/notifications`,
-                                                        icon: BellIcon,
-                                                        minTier: "Ghuba Basic",
-                                                      },
-                                                      {
-                                                        label: "Settings",
-                                                        href: `/admin/${adminSlug}/settings`,
-                                                        icon: Cog6ToothIcon,
-                                                      },
-                                                    ]),
+    "Barbershop Store": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      },
+      {
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Appointments & Bookings",
+        href: `/admin/${adminSlug}/appointments`,
+        icon: CalendarIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Calendar Schedule",
+        href: `/admin/${adminSlug}/calendar`,
+        icon: CalendarDaysIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Services & Cuts",
+        href: `/admin/${adminSlug}/services`,
+        icon: WrenchScrewdriverIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Barbers & Staff",
+        href: `/admin/${adminSlug}/staff-members`,
+        icon: UsersIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UserGroupIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: CreditCardIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+      },
+    ]),
 
 
 
-                                                      "Dry Cleaning": filterTiers([
-                                                        {
-                                                          label: "Dashboard",
-                                                          href: `/admin/${adminSlug}`,
-                                                          icon: HomeIcon,
-                                                          // minTier removed: dashboard always accessible
-                                                        },
-                                                        {
-                                                          label: "POS",
-                                                          icon: ClipboardDocumentListIcon,
-                                                          minTier: "Ghuba Basic",
-                                                          subItems: [
-                                                            {
-                                                              label: "Store POS Register",
-                                                              href: `/admin/${adminSlug}/service-pos`,
-                                                              minTier: "Ghuba Basic",
-                                                            },
-                                                            {
-                                                              label: "Customer Display (CFD)",
-                                                              href: `/pos/cfd`,
-                                                              minTier: "Ghuba Basic",
-                                                            },
-                                                            {
-                                                              label: "Hardware Settings",
-                                                              href: `/admin/${adminSlug}/settings/pos-hardware`,
-                                                              minTier: "Ghuba Basic",
-                                                            },
-                                                            {
-                                                              label: "Kitchen Display (KDS)",
-                                                              href: `/admin/${adminSlug}/pos/kds`,
-                                                              minTier: "Ghuba Basic",
-                                                            },
-                                                            {
-                                                              label: "Loyalty Programme",
-                                                              href: `/admin/${adminSlug}/loyalty`,
-                                                              minTier: "Ghuba Basic",
-                                                            },
-                                                            {
-                                                              label: "Customer Credit Accounts",
-                                                              href: `/admin/${adminSlug}/credit-accounts`,
-                                                              minTier: "Ghuba Basic",
-                                                            },
-                                                            {
-                                                              label: "Devices & Sync",
-                                                              href: `/admin/${adminSlug}/settings/devices-sync`,
-                                                              minTier: "Ghuba Basic",
-                                                            },
-                                                          ],
-                                                        },
-                                                        {
-                                                          label: "Categories",
-                                                          href: `/admin/${adminSlug}/categories`,
-                                                          icon: ClipboardDocumentListIcon,
-                                                          minTier: "Ghuba Starter",
-                                                        },
-                                                        {
-                                                          label: "Website Builder",
-                                                          href: `/admin/${adminSlug}/website-builder`,
-                                                          icon: GlobeAltIcon,
-                                                          minTier: "Ghuba Starter",
-                                                        },
-                                                        {
-                                                          label: "Media Library",
-                                                          href: `/admin/${adminSlug}/media-library`,
-                                                          icon: PhotoIcon,
-                                                          minTier: "Ghuba Starter",
-                                                        },
-                                                        {
-                                                          label: "Garment Orders",
-                                                          href: `/admin/${adminSlug}/orders`,
-                                                          icon: ClipboardDocumentListIcon,
-                                                          minTier: "Ghuba Starter",
-                                                        },
-                                                        {
-                                                          label: "Cleaning Services & Prices",
-                                                          href: `/admin/${adminSlug}/services`,
-                                                          icon: WrenchScrewdriverIcon,
-                                                          minTier: "Ghuba Starter",
-                                                        },
-                                                        {
-                                                          label: "Pickups & Drop-offs",
-                                                          href: `/admin/${adminSlug}/appointments`,
-                                                          icon: CalendarIcon,
-                                                          minTier: "Ghuba Starter",
-                                                        },
-                                                        {
-                                                          label: "Deliveries & Dispatch",
-                                                          href: `/admin/${adminSlug}/deliveries`,
-                                                          icon: GlobeAltIcon,
-                                                          minTier: "Ghuba Growth",
-                                                        },
-                                                        {
-                                                          label: "Couriers & Drivers",
-                                                          href: `/admin/${adminSlug}/riders`,
-                                                          icon: TruckIcon,
-                                                          minTier: "Ghuba Growth",
-                                                        },
-                                                        {
-                                                          label: "Clients",
-                                                          href: `/admin/${adminSlug}/consumers`,
-                                                          icon: UserGroupIcon,
-                                                          // minTier removed: payments dashboard always accessible
-                                                        },
-                                                        {
-                                                          label: "Payments",
-                                                          href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-                                                          icon: CreditCardIcon,
-                                                          // minTier removed: payments dashboard always accessible
-                                                        },
-                                                        {
-                                                          label: "Notifications",
-                                                          href: `/admin/${adminSlug}/notifications`,
-                                                          icon: BellIcon,
-                                                          minTier: "Ghuba Basic",
-                                                        },
-                                                        {
-                                                          label: "Settings",
-                                                          href: `/admin/${adminSlug}/settings`,
-                                                          icon: Cog6ToothIcon,
-                                                        },
-                                                      ]),
+    "Dry Cleaning": filterTiers([
+      {
+        label: "Dashboard",
+        href: `/admin/${adminSlug}`,
+        icon: HomeIcon,
+        // minTier removed: dashboard always accessible
+      },
+      {
+        label: "POS",
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Basic",
+        subItems: [
+          {
+            label: "Store POS Register",
+            href: `/admin/${adminSlug}/service-pos`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Display (CFD)",
+            href: `/pos/cfd`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Hardware Settings",
+            href: `/admin/${adminSlug}/settings/pos-hardware`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Loyalty Programme",
+            href: `/admin/${adminSlug}/loyalty`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Customer Credit Accounts",
+            href: `/admin/${adminSlug}/credit-accounts`,
+            minTier: "Ghuba Basic",
+          },
+          {
+            label: "Devices & Sync",
+            href: `/admin/${adminSlug}/settings/devices-sync`,
+            minTier: "Ghuba Basic",
+          },
+        ],
+      },
+      {
+        label: "Categories",
+        href: `/admin/${adminSlug}/categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Website Builder",
+        href: `/admin/${adminSlug}/website-builder`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Media Library",
+        href: `/admin/${adminSlug}/media-library`,
+        icon: PhotoIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Garment Orders",
+        href: `/admin/${adminSlug}/orders`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Cleaning Services & Prices",
+        href: `/admin/${adminSlug}/services`,
+        icon: WrenchScrewdriverIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Pickups & Drop-offs",
+        href: `/admin/${adminSlug}/appointments`,
+        icon: CalendarIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Deliveries & Dispatch",
+        href: `/admin/${adminSlug}/deliveries`,
+        icon: GlobeAltIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Couriers & Drivers",
+        href: `/admin/${adminSlug}/riders`,
+        icon: TruckIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Clients",
+        href: `/admin/${adminSlug}/consumers`,
+        icon: UserGroupIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Payments",
+        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+        icon: CreditCardIcon,
+        // minTier removed: payments dashboard always accessible
+      },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        minTier: "Ghuba Basic",
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+      },
+    ]),
 
-                                                        Other: filterTiers([
-                                                          { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-                                                          {
-                                                            label: "Notifications",
-                                                            href: `/admin/${adminSlug}/notifications`,
-                                                            icon: BellIcon,
-                                                            // minTier removed: dashboard always accessible
-                                                          },
-                                                          {
-                                                            label: "Settings",
-                                                            href: `/admin/${adminSlug}/settings`,
-                                                            icon: Cog6ToothIcon,
-                                                          },
-                                                        ]),
+    Other: filterTiers([
+      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
+      {
+        label: "Notifications",
+        href: `/admin/${adminSlug}/notifications`,
+        icon: BellIcon,
+        // minTier removed: dashboard always accessible
+      },
+      {
+        label: "Settings",
+        href: `/admin/${adminSlug}/settings`,
+        icon: Cog6ToothIcon,
+      },
+    ]),
   };
 
-// Dedicated School Management key & Hybrid Education composition (non-duplicated)
-menus["School Management"] = menus["Educational & Online Courses"];
-menus["Hybrid Education"] = [
-  ...(menus["School Management"] || []).slice(0, 2),
-  {
-    label: "Online Academy (LMS)",
-    icon: AcademicCapIcon,
-    subItems: [
-      { label: "Course Builder", href: `/admin/${adminSlug}/course-builder` },
-      { label: "Course Catalog", href: `/admin/${adminSlug}/courses` },
-      { label: "Course Materials", href: `/admin/${adminSlug}/course-materials` },
-      { label: "Certificates & Grades", href: `/admin/${adminSlug}/grading-report-card` },
-    ],
-  },
-  ...(menus["School Management"] || []).slice(2),
-];
+  // Dedicated School Management key & Hybrid Education composition (non-duplicated)
+  menus["School Management"] = menus["Educational & Online Courses"];
+  menus["Hybrid Education"] = [
+    ...(menus["School Management"] || []).slice(0, 2),
+    {
+      label: "Online Academy (LMS)",
+      icon: AcademicCapIcon,
+      subItems: [
+        { label: "Course Builder", href: `/admin/${adminSlug}/course-builder` },
+        { label: "Course Catalog", href: `/admin/${adminSlug}/courses` },
+        { label: "Course Materials", href: `/admin/${adminSlug}/course-materials` },
+        { label: "Certificates & Grades", href: `/admin/${adminSlug}/grading-report-card` },
+      ],
+    },
+    ...(menus["School Management"] || []).slice(2),
+  ];
 
-return menus;
+  return menus;
 };

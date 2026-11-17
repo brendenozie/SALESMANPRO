@@ -1,0 +1,99 @@
+import { cacheDel } from "@/lib/cache";
+import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
+import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
+
+export const POST = withApiHandler(
+  async (
+    request: Request,
+    { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+  ) => {
+    const { id } = params;
+    const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
+    const body = await request.json().catch(() => ({}));
+    const { inventoryItemId, quantity = 1, generateInvoice = false, amount = 0 } = body;
+
+    const prescription = await prisma.prescription.findUnique({
+      where: { id },
+      include: {
+        patient: { select: { id: true, userId: true } },
+      },
+    });
+
+    if (!prescription) {
+      return formatResponse(false, null, "Prescription not found", 404);
+    }
+    if (!isSuperAdmin && companyId && prescription.companyId !== companyId) {
+      return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+    }
+    if (prescription.status === "DISPENSED") {
+      return formatResponse(false, null, "Prescription is already dispensed", 409);
+    }
+    if (prescription.status === "CANCELED" || prescription.status === "EXPIRED") {
+      return formatResponse(
+        false,
+        null,
+        `Cannot dispense prescription with status ${prescription.status}`,
+        400,
+      );
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      let updatedInventory = null;
+      if (inventoryItemId) {
+        const inv = await tx.inventoryItem.findUnique({
+          where: { id: inventoryItemId },
+          select: { id: true, companyId: true, quantity: true },
+        });
+        if (!inv || inv.companyId !== prescription.companyId) {
+          throw new Error("FORBIDDEN_INVENTORY");
+        }
+        const qtyToDeduct = Math.max(1, Number(quantity) || 1);
+        if ((inv.quantity ?? 0) < qtyToDeduct) {
+          throw new Error("INSUFFICIENT_STOCK");
+        }
+        updatedInventory = await tx.inventoryItem.update({
+          where: { id: inv.id },
+          data: { quantity: { decrement: qtyToDeduct } },
+        });
+      }
+
+      const updatedRx = await tx.prescription.update({
+        where: { id },
+        data: { status: "DISPENSED" },
+      });
+
+      let createdInvoice = null;
+      if (generateInvoice && Number(amount) > 0 && prescription.patient?.userId) {
+        createdInvoice = await tx.patientInvoices.create({
+          data: {
+            patientId: prescription.patient.userId,
+            companyId: prescription.companyId,
+            amount: Number(amount),
+            status: "PENDING",
+            items: [
+              {
+                description: `Medication: ${prescription.medication} (${prescription.dosage})`,
+                quantity: Math.max(1, Number(quantity) || 1),
+                amount: Number(amount),
+              },
+            ],
+            notes: `Auto-generated from Rx ${prescription.id}`,
+          },
+        });
+      }
+
+      return { updatedRx, updatedInventory, createdInvoice };
+    });
+
+    try {
+      await cacheDel(`tenant:${prescription.companyId}:prescriptions:*`);
+      await cacheDel(`tenant:${prescription.companyId}:health-inventory:*`);
+      await cacheDel(`tenant:${prescription.companyId}:health-billing:*`);
+    } catch (e) {}
+
+    return formatResponse(true, result, "Prescription dispensed successfully", 200);
+  },
+  { allowedRoles: HEALTHCARE_STAFF_ROLES },
+);

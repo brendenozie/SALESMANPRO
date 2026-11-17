@@ -4,11 +4,11 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
-import { 
-  HeartIcon, 
-  ClipboardDocumentListIcon, 
-  AcademicCapIcon, 
-  BanknotesIcon, 
+import {
+  HeartIcon,
+  ClipboardDocumentListIcon,
+  AcademicCapIcon,
+  BanknotesIcon,
   PlayCircleIcon,
   ShieldCheckIcon,
   UserGroupIcon
@@ -27,10 +27,10 @@ const containerVariants = {
 
 const itemVariants = {
   hidden: { opacity: 0, y: 20 },
-  visible: { 
-    opacity: 1, 
+  visible: {
+    opacity: 1,
     y: 0,
-    transition: { type: "spring", damping: 25, stiffness: 70 } 
+    transition: { type: "spring", damping: 25, stiffness: 70 }
   },
 };
 
@@ -47,7 +47,7 @@ const floatAnimation = {
 
 const backgroundVariants = {
   initial: { scale: 1.02 },
-  animate: { 
+  animate: {
     scale: 1.08,
     transition: { duration: 24, ease: "linear", repeat: Infinity, repeatType: "reverse" as const }
   }
@@ -67,7 +67,7 @@ interface HealthcareHeroProps {
 export default function HealthcareHero({ heroSlides, slug, themeSettings }: HealthcareHeroProps) {
   const { isEditorMode, isPreviewMode } = useEditableContent();
   const [activeSlideIndex, setActiveSlideIndex] = React.useState(0);
-  
+
   const defaultSlide = {
     id: "default-slide",
     headline: "Your Health, Our Sacred Mission",
@@ -75,7 +75,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
     imageUrl: "https://images.unsplash.com/photo-1576091160550-fd419dba48e0?q=80&w=2070&auto=format&fit=crop",
     productImageUrl: "https://images.unsplash.com/photo-1576091160550-fd419dba48e0?q=80&w=2070&auto=format&fit=crop",
     ctaText: "Schedule Consultation",
-    ctaLink: `/${slug || 'unbite-healthcare'}/book`,
+    ctaLink: `/${slug || 'unbite-healthcare'}/booking`,
     badgeText: "✨ Telehealth Appointments Open",
   };
 
@@ -83,7 +83,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
   const primarySlide = slides[activeSlideIndex] || slides[0] || defaultSlide;
 
   const { headline, subline, imageUrl, productImageUrl, ctaText, ctaLink, badgeText } = primarySlide;
-  const primaryColor = themeSettings?.primaryColor || "#0d9488"; 
+  const primaryColor = themeSettings?.primaryColor || "#0d9488";
 
   return (
     <section className="relative min-h-screen w-full overflow-hidden bg-slate-50 flex items-center selection:bg-teal-500/20 selection:text-teal-900">
@@ -94,21 +94,20 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
             <button
               key={idx}
               onClick={() => setActiveSlideIndex(idx)}
-              className={`px-2.5 py-1 rounded-full font-bold transition-all ${
-                activeSlideIndex === idx
+              className={`px-2.5 py-1 rounded-full font-bold transition-all ${activeSlideIndex === idx
                   ? 'bg-teal-600 text-white shadow-sm'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
-              }`}
+                }`}
             >
               #{idx + 1}
             </button>
           ))}
         </div>
       )}
-      
+
       {/* --- BACKGROUND LAYER --- */}
       <div className="absolute inset-0 z-0">
-        <motion.div 
+        <motion.div
           className="relative w-full h-full"
           variants={backgroundVariants}
           initial="initial"
@@ -138,9 +137,9 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
         {/* Premium Soft White Overlays for maximum Light Mode readability */}
         <div className="absolute inset-0 bg-gradient-to-r from-white via-white/25 to-transparent z-10 hidden lg:block" />
         <div className="absolute inset-0 bg-gradient-to-t from-white via-white/20 to-transparent z-10 lg:hidden" />
-        
+
         {/* Dynamic Light Ambient Glow Blobs */}
-        <div 
+        <div
           className="absolute top-1/4 right-1/4 w-[600px] h-[600px] rounded-full blur-[160px] opacity-20 pointer-events-none mix-blend-multiply animate-pulse"
           style={{ backgroundColor: primaryColor, animationDuration: '10s' }}
         />
@@ -149,9 +148,9 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
 
       {/* --- CONTENT CONTAINER --- */}
       <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-32 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-        
+
         {/* LEFT COLUMN: INFORMATION & ACTIONS */}
-        <motion.div 
+        <motion.div
           className="lg:col-span-7 space-y-8"
           variants={containerVariants}
           initial="hidden"
@@ -190,7 +189,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
             {(val) => {
               const text = (typeof val === 'string' ? val : headline) || "Compassionate Care, Tailored to You";
               return (
-                <motion.h1 
+                <motion.h1
                   variants={itemVariants}
                   className="text-4xl sm:text-5xl md:text-6xl font-black text-slate-900 tracking-tight leading-[1.12]"
                 >
@@ -213,7 +212,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
             defaultValue={subline}
           >
             {(val) => (
-              <motion.p 
+              <motion.p
                 variants={itemVariants}
                 className="text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed font-normal"
               >
@@ -263,7 +262,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
           </motion.div>
 
           {/* Grid Feature Cards */}
-          <motion.div 
+          <motion.div
             variants={itemVariants}
             className="pt-4 grid grid-cols-3 gap-3 md:gap-4 max-w-lg"
           >
@@ -272,8 +271,8 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
               { icon: BanknotesIcon, title: "Clear Pricing", desc: "No hidden fees" },
               { icon: HeartIcon, title: "Patient-First", desc: "Empathetic care" }
             ].map((item, idx) => (
-              <div 
-                key={idx} 
+              <div
+                key={idx}
                 className="flex flex-col p-4 rounded-2xl bg-white border border-slate-100 shadow-sm transition-all duration-300 hover:border-slate-200"
               >
                 <div className="p-2 w-fit rounded-xl bg-slate-50 border border-slate-100 mb-3 text-slate-700">
@@ -302,7 +301,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
           </motion.div>
         </motion.div>
 
-      
+
 
       </div>
     </section>

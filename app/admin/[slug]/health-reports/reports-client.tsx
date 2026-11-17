@@ -203,7 +203,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
         const data = await response.json();
         setPatients(data.map((p: any) => ({ id: p.id, name: p.name, userId: p.userId })));
       }
-    } catch (e) {}
+    } catch (e) { }
   }, [companyId]);
 
   const fetchDoctorsList = useCallback(async () => {
@@ -213,7 +213,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
         const data = await response.json();
         setDoctors(data);
       }
-    } catch (e) {}
+    } catch (e) { }
   }, [companyId]);
 
   const fetchProductsList = useCallback(async () => {
@@ -225,7 +225,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
         const categories = Array.from(new Set(data.map((p: any) => p.category).filter(Boolean)));
         setProductCategories(['All', ...(categories as string[])]);
       }
-    } catch (e) {}
+    } catch (e) { }
   }, [companyId]);
 
   const fetchServiceNames = useCallback(async () => {
@@ -236,7 +236,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
         const names = Array.from(new Set(data.map((s: any) => s.name).filter(Boolean)));
         setServiceNames(['All', ...(names as string[])]);
       }
-    } catch (e) {}
+    } catch (e) { }
   }, [companyId]);
 
   useEffect(() => {
@@ -868,18 +868,15 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
                 <select id="staffPerfStaffId" value={staffPerfStaffId} onChange={(e) => setStaffPerfStaffId(e.target.value)} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-600 dark:border-gray-500 dark:text-white">
                   <option value="">All</option>
                   {staffPerfRole === 'DOCTOR' && doctors.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
-                  {staffPerfRole === 'STAFF' && patients.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  {staffPerfRole === 'STAFF' && doctors.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                   {staffPerfRole === 'ALL' && (
                     <>
-                      <optgroup label="Doctors">
-                        {doctors.map(d => <option key={`doc-${d.id}`} value={d.id}>{d.name}</option>)}
-                      </optgroup>
-                      <optgroup label="Staff">
-                        {patients.map(p => <option key={`pat-${p.id}`} value={p.id}>{p.name}</option>)}
-                      </optgroup>
-                    </>
+                        <optgroup label="Doctors & Clinical Staff">
+                          {doctors.map(d => <option key={`doc-${d.id}`} value={d.id}>{d.name}</option>)}
+                        </optgroup>
+                      </>
                   )}
-                </select>
+                    </select>
               </div>
               <div className="flex items-end justify-end">
                 <button onClick={fetchStaffPerformanceReport} className="px-6 py-2 bg-blue-600 text-white rounded-full font-bold shadow-md hover:bg-blue-700 transition-colors">Apply Filters</button>
