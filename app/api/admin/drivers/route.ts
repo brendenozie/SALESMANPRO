@@ -1,47 +1,30 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthSession } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: NextRequest) {
-  try {
-    const session = await getAuthSession();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    export const GET = withApiHandler(
+      async (_req: NextRequest, context) => {
+        try {
+          const targetCompanyId = context.companyId!;
 
-    const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
-
-    let targetCompanyId = companyId;
-    if (!targetCompanyId) {
-      const user = await prisma.user.findUnique({
-        where: { id: session.user.id },
-        select: { companyId: true, role: true },
-      });
-      targetCompanyId = user?.companyId || null;
-    }
-
-    if (!targetCompanyId) {
-      return NextResponse.json({ error: "Company context required" }, { status: 400 });
-    }
-
-    // Fetch both TransportDriver profiles and Rider/Driver users
-    const [transportDrivers, riderUsers] = await Promise.all([
-      prisma.transportDriver.findMany({
-        where: { companyId: targetCompanyId },
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              phone: true,
-              image: true,
-            },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-      }),
+                    // Fetch both TransportDriver profiles and Rider/Driver users
+                    const [transportDrivers, riderUsers] = await Promise.all([
+                      prisma.transportDriver.findMany({
+                        where: { companyId: targetCompanyId },
+                        include: {
+                          user: {
+                            select: {
+                              id: true,
+                              name: true,
+                              email: true,
+                              phone: true,
+                              image: true,
+                            },
+                          },
+                        },
+          orderBy: { createdAt: "desc" },
+          take: 200,
+        }),
       prisma.user.findMany({
         where: {
           companyId: targetCompanyId,
@@ -55,8 +38,9 @@ export async function GET(req: NextRequest) {
           image: true,
           role: true,
         },
+        take: 200,
       }),
-    ]);
+      ]);
 
     // Format consolidated driver list
     const drivers = transportDrivers.map((td) => ({
@@ -74,30 +58,32 @@ export async function GET(req: NextRequest) {
       source: "transportDriver",
     }));
 
-    // Add any riders who don't have a TransportDriver profile yet
-    const existingUserIds = new Set(transportDrivers.map((td) => td.userId).filter(Boolean));
-    for (const rider of riderUsers) {
-      if (!existingUserIds.has(rider.id)) {
-        drivers.push({
-          id: rider.id,
-          userId: rider.id,
-          name: rider.name || "Driver",
-          email: rider.email,
-          phone: rider.phone,
-          licenseNumber: "N/A",
-          status: "AVAILABLE",
-          vehicleId: null,
-          vehicle: null,
-          rating: 5.0,
-          totalTrips: 0,
-          source: "userRider",
-        });
-      }
-    }
+        // Add any riders who don't have a TransportDriver profile yet
+        const existingUserIds = new Set(transportDrivers.map((td) => td.userId).filter(Boolean));
+        for (const rider of riderUsers) {
+          if (!existingUserIds.has(rider.id)) {
+            drivers.push({
+              id: rider.id,
+              userId: rider.id,
+              name: rider.name || "Driver",
+              email: rider.email,
+              phone: rider.phone,
+              licenseNumber: "N/A",
+              status: "AVAILABLE",
+              vehicleId: null,
+              vehicle: null,
+              rating: 5.0,
+              totalTrips: 0,
+              source: "userRider",
+            });
+          }
+        }
 
-    return NextResponse.json({ drivers });
-  } catch (error: any) {
-    console.error("Error fetching drivers:", error);
-    return NextResponse.json({ error: error.message || "Failed to fetch drivers" }, { status: 500 });
-  }
-}
+        return NextResponse.json({ drivers });
+      } catch (error: any) {
+        console.error("Error fetching drivers:", error);
+        return NextResponse.json({ error: "Failed to fetch drivers" }, { status: 500 });
+      }
+  },
+{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

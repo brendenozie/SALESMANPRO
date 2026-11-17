@@ -1,31 +1,50 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { addMonths } from "date-fns";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-export async function POST(
-  request: Request,
-  { params }: { params: { id: string } },
-) {
-  try {
-    const { id: companyId } = params;
-    const body = await request.json();
-    const { planId, durationMonths, customRenewalDate, adminUserId } = body;
+    const updateSubSchema = z.object({
+      planId: objectIdSchema,
+      durationMonths: z.coerce.number().int().min(1).max(120).optional(),
+      customRenewalDate: z.string().optional().nullable(),
+      adminUserId: objectIdSchema.optional(),
+      subscriptionId: objectIdSchema.optional().nullable(),
+    });
 
-    let renewalDate: Date;
+    export const POST = withApiHandler(
+      async (request: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
+        try {
+          const { id: companyId } = await routeContext.params;
+          if (!isValidObjectId(companyId)) {
+            return NextResponse.json({ success: false, error: "Invalid company ID" }, { status: 400 });
+          }
 
-    // Logic: Use custom date if provided, else calculate based on months
-    if (customRenewalDate) {
-      renewalDate = new Date(customRenewalDate);
-    } else {
-      renewalDate = addMonths(new Date(), Number(durationMonths || 1));
-    }
+          const parsed = await parseJsonBody(request, updateSubSchema);
+          if ("error" in parsed) {
+            return parsed.error;
+          }
 
-    const subscriptionId = body.subscriptionId;
+          const { planId, durationMonths, customRenewalDate, adminUserId, subscriptionId } = parsed.data;
 
-    let subscription;
+          let renewalDate: Date;
+          if (customRenewalDate) {
+            renewalDate = new Date(customRenewalDate);
+            if (isNaN(renewalDate.getTime())) {
+              return NextResponse.json({ success: false, error: "Invalid customRenewalDate" }, { status: 400 });
+            }
+          } else {
+            renewalDate = addMonths(new Date(), Number(durationMonths || 1));
+          }
 
+          const months = Number(durationMonths || 1);
+          const billingCycle = customRenewalDate ? "CUSTOM" : months >= 12 ? "ANNUALLY" : "MONTHLY";
+          const resolvedUserId = adminUserId || context.user!.id;
+
+      let subscription;
     if (subscriptionId) {
-      // Upsert when we have an existing subscription id
       subscription = await prisma.subscriptionCompany.upsert({
         where: { id: subscriptionId },
         update: {
@@ -36,84 +55,36 @@ export async function POST(
         create: {
           id: subscriptionId,
           companyId,
-          userId: adminUserId,
+          userId: resolvedUserId,
           planId,
           status: "ACTIVE",
           renewalDate,
           startedAt: new Date(),
-          billingCycle: customRenewalDate
-            ? "CUSTOM"
-            : Number(durationMonths) >= 12
-              ? "ANNUALLY"
-              : "MONTHLY",
+          billingCycle,
         },
       });
     } else {
-      // Create new subscription when no id provided
       subscription = await prisma.subscriptionCompany.create({
         data: {
           companyId,
-          userId: adminUserId,
+          userId: resolvedUserId,
           planId,
           status: "ACTIVE",
           renewalDate,
           startedAt: new Date(),
-          billingCycle: customRenewalDate
-            ? "CUSTOM"
-            : Number(durationMonths) >= 12
-              ? "ANNUALLY"
-              : "MONTHLY",
+          billingCycle,
         },
       });
     }
 
     return NextResponse.json({ success: true, data: subscription });
   } catch (error: any) {
+    console.error("[COMPANIES_FULL_LIST_SUBSCRIPTION_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message },
-      { status: 500 },
+      { success: false, error: "Failed to update company subscription" },
+      { status: 500 }
     );
   }
-}
-
-// import { NextResponse } from "next/server";
-// import prisma from "@/server/db/prismadb";
-// import { addMonths } from "date-fns";
-
-// export async function POST(request: Request, { params }: { params: { id: string } }) {
-//   try {
-//     const { id: companyId } = params;
-//     const body = await request.json();
-//     const { planId, durationMonths, status = "ACTIVE" } = body;
-
-//     const now = new Date();
-//     const renewalDate = addMonths(now, Number(durationMonths));
-
-//     // We find the existing subscription or create a new one
-//     const subscription = await prisma.subscriptionCompany.upsert({
-//       where: {
-//         // Logic depends on your business rule, usually one active per company
-//         id: body.subscriptionId || 'new-id'
-//       },
-//       update: {
-//         planId,
-//         status,
-//         renewalDate,
-//         updatedAt: now,
-//       },
-//       create: {
-//         companyId,
-//         userId: body.adminUserId, // The company owner
-//         planId,
-//         status,
-//         renewalDate,
-//         startedAt: now,
-//         billingCycle: durationMonths >= 12 ? "ANNUALLY" : "MONTHLY",
-//       },
-//     });
-
-//     return NextResponse.json({ success: true, data: subscription });
-//   } catch (error: any) {
-//     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
-//   }
-// }
+},
+{ requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+);

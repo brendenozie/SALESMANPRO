@@ -1,18 +1,18 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 974,
+    "withApiHandlerCount": 988,
     "withApiHandlerAuthDisabledCount": 21,
-    "withApiHandlerTenantDisabledCount": 82,
-    "unauthenticatedAdminOrSuperAdminCount": 43,
+    "withApiHandlerTenantDisabledCount": 84,
+    "unauthenticatedAdminOrSuperAdminCount": 39,
     "unauthenticatedFinancialOrOrdersCount": 22,
-    "bodyCompanyIdTrustRiskCount": 265,
-    "errorMessageLeakageCount": 398,
-    "unboundedFindManyCount": 273,
+    "bodyCompanyIdTrustRiskCount": 266,
+    "errorMessageLeakageCount": 390,
+    "unboundedFindManyCount": 271,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 1026,
-    "noRateLimitFiles": 397
+    "wildcardCorsFiles": 1040,
+    "noRateLimitFiles": 383
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -105,16 +105,6 @@
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
       {
-        "routeFile": "app/api/admin/companies-full-list/[id]/subscriptions/route.ts",
-        "endpoint": "/api/admin/companies-full-list/[id]/subscriptions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
         "routeFile": "app/api/admin/consumers/[consumerId]/route.ts",
         "endpoint": "/api/admin/consumers/[consumerId]",
         "category": "admin",
@@ -199,16 +189,6 @@
         "priorityTier": "P0",
         "methods": [
           "PATCH"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/messages-users/search/route.ts",
-        "endpoint": "/api/admin/messages-users/search",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -334,17 +314,6 @@
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
       {
-        "routeFile": "app/api/admin/riders/[agentId]/route.ts",
-        "endpoint": "/api/admin/riders/[agentId]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PUT",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
         "routeFile": "app/api/admin/school-staff/route.ts",
         "endpoint": "/api/admin/school-staff",
         "category": "admin",
@@ -408,16 +377,6 @@
           "PATCH",
           "PUT",
           "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/users/search/route.ts",
-        "endpoint": "/api/admin/users/search",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -1033,6 +992,16 @@
           "DELETE"
         ],
         "line": 125,
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
+        "routeFile": "app/api/admin/companies-full-list/[id]/subscriptions/route.ts",
+        "endpoint": "/api/admin/companies-full-list/[id]/subscriptions",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -3846,17 +3815,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/admin/companies-full-list/[id]/subscriptions/route.ts",
-        "endpoint": "/api/admin/companies-full-list/[id]/subscriptions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 117,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/company-admin-dashboard-summary/route.ts",
         "endpoint": "/api/admin/company-admin-dashboard-summary",
         "category": "admin",
@@ -3884,17 +3842,6 @@
         "category": "admin",
         "priorityTier": "P0",
         "methods": [
-          "POST"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/contacts/search/route.ts",
-        "endpoint": "/api/admin/contacts/search",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
           "POST"
         ],
         "detail": "Returns raw exception .message to client"
@@ -4050,17 +3997,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/admin/drivers/route.ts",
-        "endpoint": "/api/admin/drivers",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 101,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/exam-categories/route.ts",
         "endpoint": "/api/admin/exam-categories",
         "category": "admin",
@@ -4196,16 +4132,6 @@
           "PATCH"
         ],
         "line": 41,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/marketplace-gh/payments/route.ts",
-        "endpoint": "/api/admin/marketplace-gh/payments",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4425,28 +4351,6 @@
         "methods": [
           "GET"
         ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/rider-payouts/route.ts",
-        "endpoint": "/api/admin/rider-payouts",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/routes/route.ts",
-        "endpoint": "/api/admin/routes",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 46,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4762,19 +4666,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/admin/suppliers/route.ts",
-        "endpoint": "/api/admin/suppliers",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "DELETE"
-        ],
-        "line": 60,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/trainers/route.ts",
         "endpoint": "/api/admin/trainers",
         "category": "admin",
@@ -4904,17 +4795,6 @@
           "DELETE"
         ],
         "line": 98,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/vehicles/route.ts",
-        "endpoint": "/api/admin/vehicles",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 68,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -8489,17 +8369,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/drivers/route.ts",
-        "endpoint": "/api/admin/drivers",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 30,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/educators/route.ts",
         "endpoint": "/api/admin/educators",
         "category": "admin",
@@ -9986,19 +9855,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/suppliers/route.ts",
-        "endpoint": "/api/admin/suppliers",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "DELETE"
-        ],
-        "line": 31,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/target/route.ts",
         "endpoint": "/api/admin/target",
         "category": "admin",
@@ -11428,9 +11284,9 @@
       }
     ],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 1026,
-    "noRateLimitFiles": 397,
-    "withApiHandlerCount": 974,
+    "wildcardCorsFiles": 1040,
+    "noRateLimitFiles": 383,
+    "withApiHandlerCount": 988,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",
@@ -11786,6 +11642,16 @@
         "detail": "withApiHandler with requireTenant: false"
       },
       {
+        "routeFile": "app/api/admin/companies-full-list/[id]/subscriptions/route.ts",
+        "endpoint": "/api/admin/companies-full-list/[id]/subscriptions",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
         "routeFile": "app/api/admin/companies/[id]/clone/route.ts",
         "endpoint": "/api/admin/companies/[id]/clone",
         "category": "admin",
@@ -11926,6 +11792,16 @@
         "priorityTier": "P0",
         "methods": [
           "POST",
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/marketplace-gh/payments/route.ts",
+        "endpoint": "/api/admin/marketplace-gh/payments",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
           "GET"
         ],
         "detail": "withApiHandler with requireTenant: false"
