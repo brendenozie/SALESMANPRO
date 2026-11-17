@@ -53,7 +53,7 @@ export const GET = withApiHandler(
       }),
       prisma.beneficiary.count({ where: { companyId } }),
       prisma.assistanceRecord.count({ where: { companyId } }),
-      prisma.impactIndicator.findMany({ where: { companyId, isVerified: true } }),
+      prisma.impactIndicator.findMany({ where: { companyId, isVerified: true }, take: 200 }),
     ]);
 
     return formatResponse(true, {

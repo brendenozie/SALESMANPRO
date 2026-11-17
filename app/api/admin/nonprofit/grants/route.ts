@@ -26,8 +26,8 @@ export const GET = withApiHandler(
     }
 
     const [grants, sponsors] = await Promise.all([
-      prisma.grant.findMany({ where: { companyId }, orderBy: { createdAt: "desc" } }),
-      prisma.sponsor.findMany({ where: { companyId }, orderBy: { createdAt: "desc" } }),
+      prisma.grant.findMany({ where: { companyId }, orderBy: { createdAt: "desc" }, take: 200 }),
+      prisma.sponsor.findMany({ where: { companyId }, orderBy: { createdAt: "desc" }, take: 200 }),
     ]);
 
     return formatResponse(true, { grants, sponsors }, null, 200);

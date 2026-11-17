@@ -45,10 +45,11 @@ export const GET = withApiHandler(
     const groups = await prisma.communityGroup.findMany({
       where: { companyId },
       include: {
-        members: { orderBy: { createdAt: "desc" } },
+        members: { orderBy: { createdAt: "desc" }, take: 100 },
         posts: { orderBy: { createdAt: "desc" }, take: 20 },
       },
       orderBy: { createdAt: "desc" },
+      take: 100,
     });
 
     return formatResponse(true, { data: groups }, null, 200);

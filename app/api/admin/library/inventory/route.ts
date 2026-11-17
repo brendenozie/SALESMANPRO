@@ -1,66 +1,76 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+const getInventory = async (_request: Request, context: { companyId?: string }) => {
+  const companyId = context.companyId!;
+  const cacheKey = buildTenantCacheKey(companyId, "inventory", {});
 
-const getInventory = async (request: Request) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) { }
 
-  if (!companyId) return formatResponse(false, null, "Company ID required", 400);
-
-    const cacheKey = buildTenantCacheKey(companyId, "inventory", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-
-  const books = await prisma.libraryBook.findMany({
-    where: { companyId },
-    select: {
-      id: true,
-      title: true,
-      category: true,
-      shelfLocation: true,
-      condition: true,
-      integrity: true,
-      lastAudit: true,
-      status: true,
-    }
+    const books = await prisma.libraryBook.findMany({
+      where: { companyId },
+      select: {
+        id: true,
+        title: true,
+        category: true,
+        shelfLocation: true,
+        condition: true,
+        integrity: true,
+        lastAudit: true,
+        status: true,
+    },
+      take: 500,
   });
 
   try {
     if (books) {
       await cacheSet(cacheKey, books, 60);
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return formatResponse(true, books, "Inventory data synced", 200);
 };
 
+export const PATCH = withApiHandler(
+  async (request: Request, context) => {
+    const companyId = context.companyId!;
+    const { bookId, integrity, condition } = await request.json();
 
-export const PATCH = withApiHandler(async (request: Request) => {
-  const { bookId, integrity, condition } = await request.json();
+      if (!bookId || !isValidObjectId(bookId)) {
+        return formatResponse(false, null, "Valid bookId is required", 400);
+      }
 
-  const updatedBook = await prisma.libraryBook.update({
-    where: { id: bookId },
-    data: {
-      lastAudit: new Date(),
-      integrity: integrity ?? undefined,
-      condition: condition ?? undefined,
-    }
-  });
+          const existing = await prisma.libraryBook.findFirst({
+            where: { id: bookId, companyId },
+            select: { id: true },
+          });
+          if(!existing) {
+            return formatResponse(false, null, "Book not found", 404);
+          }
 
-  // Invalidate relevant caches
-  try {
-    await cacheDel(`tenant:${updatedBook.companyId}:inventory:*`);
-    await cacheDel(`admin:inventory:*`);
-  } catch (e) {}
-  
-  return formatResponse(true, updatedBook, "Audit log updated", 200);
-}, { requireAuth: true });
+    const updatedBook = await prisma.libraryBook.update({
+      where: { id: bookId },
+      data: {
+        lastAudit: new Date(),
+        integrity: integrity ?? undefined,
+        condition: condition ?? undefined,
+      },
+    });
 
-export const GET = withApiHandler(getInventory, { requireAuth: true });
+    try {
+      await cacheDel(`tenant:${companyId}:inventory:*`);
+      await cacheDel(`admin:inventory:*`);
+    } catch (e) { }
+
+    return formatResponse(true, updatedBook, "Audit log updated", 200);
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);
+
+export const GET = withApiHandler(getInventory, { requireAuth: true, requireTenant: true, requireRateLimit: true });

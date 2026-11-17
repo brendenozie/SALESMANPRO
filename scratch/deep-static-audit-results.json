@@ -6,9 +6,9 @@
     "withApiHandlerTenantDisabledCount": 87,
     "unauthenticatedAdminOrSuperAdminCount": 29,
     "unauthenticatedFinancialOrOrdersCount": 19,
-    "bodyCompanyIdTrustRiskCount": 266,
+    "bodyCompanyIdTrustRiskCount": 256,
     "errorMessageLeakageCount": 383,
-    "unboundedFindManyCount": 261,
+    "unboundedFindManyCount": 246,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
@@ -1924,18 +1924,6 @@
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
-        "routeFile": "app/api/admin/library/acquisitions/route.ts",
-        "endpoint": "/api/admin/library/acquisitions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PATCH"
-        ],
-        "line": 34,
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
         "routeFile": "app/api/admin/library/acquisitions/[id]/route.ts",
         "endpoint": "/api/admin/library/acquisitions/[id]",
         "category": "admin",
@@ -1943,17 +1931,6 @@
         "methods": [
           "PUT",
           "DELETE"
-        ],
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
-        "routeFile": "app/api/admin/library/books/route.ts",
-        "endpoint": "/api/admin/library/books",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
         ],
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
@@ -1969,18 +1946,6 @@
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
-        "routeFile": "app/api/admin/library/categories/route.ts",
-        "endpoint": "/api/admin/library/categories",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 49,
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
         "routeFile": "app/api/admin/library/categories/[id]/route.ts",
         "endpoint": "/api/admin/library/categories/[id]",
         "category": "admin",
@@ -1988,17 +1953,6 @@
         "methods": [
           "PUT",
           "DELETE"
-        ],
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
-        "routeFile": "app/api/admin/library/fines/route.ts",
-        "endpoint": "/api/admin/library/fines",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PATCH"
         ],
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
@@ -2020,17 +1974,6 @@
         "priorityTier": "P0",
         "methods": [
           "PATCH"
-        ],
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
-        "routeFile": "app/api/admin/library/inventory/route.ts",
-        "endpoint": "/api/admin/library/inventory",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH",
-          "GET"
         ],
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
@@ -2057,17 +2000,6 @@
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
-        "routeFile": "app/api/admin/library/issuance/return-scan/route.ts",
-        "endpoint": "/api/admin/library/issuance/return-scan",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
         "routeFile": "app/api/admin/library/maintenance/route.ts",
         "endpoint": "/api/admin/library/maintenance",
         "category": "admin",
@@ -2087,18 +2019,6 @@
           "PUT",
           "DELETE"
         ],
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
-        "routeFile": "app/api/admin/library/members/route.ts",
-        "endpoint": "/api/admin/library/members",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 66,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -2124,29 +2044,6 @@
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
-        "routeFile": "app/api/admin/library/reservations/route.ts",
-        "endpoint": "/api/admin/library/reservations",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 48,
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
-        "routeFile": "app/api/admin/library/returns/route.ts",
-        "endpoint": "/api/admin/library/returns",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
         "routeFile": "app/api/admin/library/returns/[id]/route.ts",
         "endpoint": "/api/admin/library/returns/[id]",
         "category": "admin",
@@ -2155,18 +2052,6 @@
           "PUT",
           "DELETE"
         ],
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
-        "routeFile": "app/api/admin/library/suppliers/route.ts",
-        "endpoint": "/api/admin/library/suppliers",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 40,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -2316,7 +2201,7 @@
           "GET",
           "POST"
         ],
-        "line": 91,
+        "line": 92,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -2328,7 +2213,7 @@
           "GET",
           "POST"
         ],
-        "line": 54,
+        "line": 55,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -2364,7 +2249,7 @@
           "GET",
           "POST"
         ],
-        "line": 85,
+        "line": 86,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -8716,126 +8601,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/library/acquisitions/route.ts",
-        "endpoint": "/api/admin/library/acquisitions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PATCH"
-        ],
-        "line": 19,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/library/books/route.ts",
-        "endpoint": "/api/admin/library/books",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 23,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/library/categories/route.ts",
-        "endpoint": "/api/admin/library/categories",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 24,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/library/fines/route.ts",
-        "endpoint": "/api/admin/library/fines",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PATCH"
-        ],
-        "line": 24,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/library/inventory/route.ts",
-        "endpoint": "/api/admin/library/inventory",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH",
-          "GET"
-        ],
-        "line": 21,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/library/issuance/return-scan/route.ts",
-        "endpoint": "/api/admin/library/issuance/return-scan",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 22,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/library/members/route.ts",
-        "endpoint": "/api/admin/library/members",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 23,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/library/reservations/route.ts",
-        "endpoint": "/api/admin/library/reservations",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 21,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/library/returns/route.ts",
-        "endpoint": "/api/admin/library/returns",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 23,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/library/suppliers/route.ts",
-        "endpoint": "/api/admin/library/suppliers",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 23,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/locations/route.ts",
         "endpoint": "/api/admin/locations",
         "category": "admin",
@@ -8906,65 +8671,6 @@
           "POST"
         ],
         "line": 80,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/nonprofit/governance/route.ts",
-        "endpoint": "/api/admin/nonprofit/governance",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 26,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/nonprofit/grants/route.ts",
-        "endpoint": "/api/admin/nonprofit/grants",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 29,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/nonprofit/impact/route.ts",
-        "endpoint": "/api/admin/nonprofit/impact",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 24,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/nonprofit/reports/route.ts",
-        "endpoint": "/api/admin/nonprofit/reports",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 56,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/nonprofit/volunteers/route.ts",
-        "endpoint": "/api/admin/nonprofit/volunteers",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 52,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {

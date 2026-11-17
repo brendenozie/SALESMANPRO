@@ -26,6 +26,7 @@ export const GET = withApiHandler(
     const meetings = await prisma.governanceMeeting.findMany({
       where: { companyId },
       orderBy: { meetingDate: "desc" },
+      take: 200,
     });
 
     return formatResponse(true, { data: meetings }, null, 200);

@@ -1,67 +1,76 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
-const getOrders = async (request: Request) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
-  if (!companyId) return formatResponse(false, null, "Company ID required", 400);
+  const getOrders = async (_request: Request, context: { companyId?: string }) => {
+    const companyId = context.companyId!;
+    const cacheKey = buildTenantCacheKey(companyId, "libraryAcquisitions", {});
 
-  const cacheKey = buildTenantCacheKey(companyId, "libraryAcquisitions", {});
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) { }
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-
-  const orders = await prisma.libraryAcquisition.findMany({
-    where: { companyId },
-    orderBy: { createdAt: 'desc' }
-  });
-
-  try {
-    if (orders) {
-      await cacheSet(cacheKey, orders, 60);
-    }
-  } catch (e) {}
-
-  return formatResponse(true, orders, "Orders synced", 200);
-};
-
-const updateStatus = async (request: Request) => {
-  const { orderId, status, companyId } = await request.json();
-
-  const result = await prisma.$transaction(async (tx) => {
-    const order = await tx.libraryAcquisition.update({
-      where: { id: orderId },
-      data: { status }
+    const orders = await prisma.libraryAcquisition.findMany({
+      where: { companyId },
+    orderBy: { createdAt: "desc" },
+      take: 200,
     });
 
-    // Logic: If received, automatically add books to inventory
-    if (status === 'Received') {
-      const bookData = Array.from({ length: order.qty }).map(() => ({
-        title: order.title,
-        companyId: companyId,
-        status: "AVAILABLE",
-        category: order.category || "General",
-        isbn: "PENDING-ASSET", // Placeholder for librarian to update later
-      }));
+    try {
+      if (orders) {
+        await cacheSet(cacheKey, orders, 60);
+      }
+    } catch (e) { }
 
-      await tx.libraryBook.createMany({ data: bookData });
-    }
-    return order;
-  });
+    return formatResponse(true, orders, "Orders synced", 200);
+  };
 
-  // Invalidate relevant caches
-  try {
-    await cacheDel(`tenant:${companyId}:libraryAcquisitions:*`);
-    await cacheDel(`admin:libraryAcquisitions:*`);
-  } catch (e) {}
+    const updateStatus = async (request: Request, context: { companyId?: string }) => {
+      const companyId = context.companyId!;
+      const { orderId, status } = await request.json();
 
-  return formatResponse(true, result, "Inventory updated", 200);
-};
+      if (!orderId || !isValidObjectId(orderId)) {
+        return formatResponse(false, null, "Valid orderId is required", 400);
+      }
 
-export const GET = withApiHandler(getOrders, { requireAuth: true });
-export const PATCH = withApiHandler(updateStatus, { requireAuth: true });
+      const existing = await prisma.libraryAcquisition.findFirst({
+        where: { id: orderId, companyId },
+        select: { id: true },
+      });
+      if (!existing) {
+        return formatResponse(false, null, "Acquisition order not found", 404);
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
+        const order = await tx.libraryAcquisition.update({
+          where: { id: orderId },
+      data: { status },
+        });
+
+          if (status === "Received") {
+            const bookData = Array.from({ length: order.qty }).map(() => ({
+              title: order.title,
+              companyId,
+              status: "AVAILABLE",
+              category: order.category || "General",
+              isbn: "PENDING-ASSET",
+            }));
+
+            await tx.libraryBook.createMany({ data: bookData });
+          }
+          return order;
+        });
+
+      try {
+        await cacheDel(`tenant:${companyId}:libraryAcquisitions:*`);
+        await cacheDel(`admin:libraryAcquisitions:*`);
+      } catch (e) { }
+
+      return formatResponse(true, result, "Inventory updated", 200);
+    };
+
+    export const GET = withApiHandler(getOrders, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+    export const PATCH = withApiHandler(updateStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true });

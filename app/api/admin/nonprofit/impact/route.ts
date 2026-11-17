@@ -25,6 +25,7 @@ export const GET = withApiHandler(
       where: { companyId },
       include: { project: { select: { id: true, name: true } } },
       orderBy: { createdAt: "desc" },
+      take: 200,
     });
 
     return formatResponse(true, { data: indicators }, null, 200);

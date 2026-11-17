@@ -49,8 +49,8 @@ export const GET = withApiHandler(
     }
 
     const [volunteers, opportunities, assignments] = await Promise.all([
-      prisma.volunteerProfile.findMany({ where: { companyId }, orderBy: { createdAt: "desc" } }),
-      prisma.volunteerOpportunity.findMany({ where: { companyId }, orderBy: { createdAt: "desc" } }),
+      prisma.volunteerProfile.findMany({ where: { companyId }, orderBy: { createdAt: "desc" }, take: 200 }),
+      prisma.volunteerOpportunity.findMany({ where: { companyId }, orderBy: { createdAt: "desc" }, take: 200 }),
       prisma.volunteerAssignment.findMany({
         where: { companyId },
         include: {
@@ -58,6 +58,7 @@ export const GET = withApiHandler(
           opportunity: { select: { id: true, title: true, location: true } },
         },
         orderBy: { createdAt: "desc" },
+        take: 200,
       }),
     ]);
 

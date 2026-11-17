@@ -1,162 +1,118 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+  const getMembersLogic = async (_request: Request, context: { companyId?: string }) => {
+    const companyId = context.companyId!;
+    const cacheKey = buildTenantCacheKey(companyId, "libraryMembers", {});
 
-const getMembersLogic = async (request: Request) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) { }
 
-  if (!companyId) {
-    return formatResponse(false, null, "Company ID is required.", 400);
-  }
-
-  const cacheKey = buildTenantCacheKey(companyId, "libraryMembers", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-
-  const members = await prisma.libraryMember.findMany({
-    where: { companyId },
-    include: {
-      student: {
-        select: {
-          firstName: true,
-          lastName: true,
-          contactEmail: true,
-          admissionNumber: true,
-          profilePicture: true,
+    const members = await prisma.libraryMember.findMany({
+      where: { companyId },
+      include: {
+        student: {
+          select: {
+            firstName: true,
+            lastName: true,
+            contactEmail: true,
+            admissionNumber: true,
+            profilePicture: true,
+          },
         },
-      },
-      educator: {
-        include: {
-          user: {
-            select: { name: true, email: true, image: true },
+        educator: {
+          include: {
+            user: {
+              select: { name: true, email: true, image: true },
+            },
+          },
+        },
+        libraryIssuances: {
+          include: {
+            fines: {
+              where: { status: "PENDING" },
+            },
           },
         },
       },
-      // Include issuances and their pending fines for the Member Card debt alert
-      libraryIssuances: {
-        include: {
-          fines: {
-            where: { status: "PENDING" },
-          },
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-  });
+      orderBy: { createdAt: "desc" },
+      take: 200,
+    });
 
-  try {
-    if (members) {
-      await cacheSet(cacheKey, members, 60);
-    }
-  } catch (e) {}
+    try {
+      if (members) {
+        await cacheSet(cacheKey, members, 60);
+      }
+    } catch (e) { }
 
-  return formatResponse(true, members, "Library directory retrieved", 200);
-};
-
-
-const postMemberLogic = async (request: Request) => {
-  const body = await request.json();
-  const { profileId, type, memberId, companyId } = body;
-
-  if (!profileId || !type || !memberId || !companyId) {
-    return formatResponse(false, null, "Missing required fields", 400);
-  }
-
-  const cacheKey = buildTenantCacheKey(companyId, "libraryMembers", { type });
-
-  // Check if this profile is already onboarded to prevent duplicates
-  const existingMember = await prisma.libraryMember.findFirst({
-    where: {
-      OR: [
-        { studentId: type === "STUDENT" ? profileId : undefined },
-        { educatorId: type === "EDUCATOR" ? profileId : undefined },
-      ],
-    },
-  });
-
-  if (existingMember) {
-    return formatResponse(false, null, "This profile is already a library member", 400);
-  }
-
-  // Check if the Library Member ID is already taken
-  const duplicateId = await prisma.libraryMember.findUnique({
-    where: { memberId },
-  });
-
-  if (duplicateId) {
-    return formatResponse(false, null, "Library ID already assigned to another member", 400);
-  }
-
-  const data: any = {
-    memberId,
-    companyId,
-    status: "ACTIVE",
+    return formatResponse(true, members, "Library directory retrieved", 200);
   };
 
-  if (type === "STUDENT") {
-    data.studentId = profileId;
-  } else {
-    data.educatorId = profileId;
-  }
+    const postMemberLogic = async (request: Request, context: { companyId?: string }) => {
+      const companyId = context.companyId!;
+      const body = await request.json();
+      const { profileId, type, memberId } = body;
 
-  const newMember = await prisma.libraryMember.create({
-    data,
-    include: {
-      student: true,
-      educator: { include: { user: true } },
-      libraryIssuances: { include: { fines: true } } // Return empty arrays to match frontend structure
-    },
-  });
+        if (!profileId || !isValidObjectId(profileId) || !type || !memberId) {
+          return formatResponse(false, null, "Missing or invalid required fields", 400);
+        }
 
-  // Invalidate cache for members list
-  try { await cacheDel(cacheKey); } catch (e) {}
+        const cacheKey = buildTenantCacheKey(companyId, "libraryMembers", { type });
 
-  return formatResponse(true, newMember, "Member successfully onboarded", 201);
-};
+        const existingMember = await prisma.libraryMember.findFirst({
+          where: {
+            companyId,
+            OR: [
+              { studentId: type === "STUDENT" ? profileId : undefined },
+              { educatorId: type === "EDUCATOR" ? profileId : undefined },
+            ],
+          },
+        });
 
-export const GET = withApiHandler(getMembersLogic, { requireAuth: true });
-export const POST = withApiHandler(postMemberLogic, { requireAuth: true, requireRateLimit: true });
-// import { NextResponse } from "next/server";
+        if (existingMember) {
+          return formatResponse(false, null, "This profile is already a library member", 400);
+        }
 
+        const duplicateId = await prisma.libraryMember.findUnique({
+          where: { memberId },
+        });
 
-//   return formatResponse(true, books, "Archive retrieved successfully", 200);
-// };
+        if (duplicateId) {
+          return formatResponse(false, null, "Library ID already assigned to another member", 400);
+        }
 
-// export const GET = withApiHandler(getBooksLogic, { requireAuth: true, requireRateLimit: true });
+        const data: any = {
+          memberId,
+          companyId,
+          status: "ACTIVE",
+        };
 
-// // POST /api/admin/library/books
-// // api/admin/library/members/route.ts
-// const postMemberLogic = async (request: Request) => {
-//   const body = await request.json();
-//   const { profileId, type, memberId, companyId } = body; 
-//   // type is either 'STUDENT' or 'EDUCATOR'
+        if (type === "STUDENT") {
+          data.studentId = profileId;
+        } else {
+          data.educatorId = profileId;
+        }
 
-//   const data: any = {
-//     memberId,
-//     companyId,
-//     status: "ACTIVE"
-//   };
+        const newMember = await prisma.libraryMember.create({
+          data,
+          include: {
+            student: true,
+            educator: { include: { user: true } },
+      libraryIssuances: { include: { fines: true } },
+          },
+        });
 
-//   if (type === 'STUDENT') data.studentId = profileId;
-//   else data.educatorId = profileId;
+        try {
+          await cacheDel(cacheKey);
+        } catch (e) { }
 
-//   const newMember = await prisma.libraryMember.create({
-//     data,
-//     include: {
-//       student: true,
-//       educator: { include: { user: true } }
-//     }
-//   });
+        return formatResponse(true, newMember, "Member successfully onboarded", 201);
+      };
 
-//   return formatResponse(true, newMember, "Member onboarded", 201);
-// };
-
-
-// export const POST = withApiHandler(postMemberLogic, { requireAuth: true, requireRateLimit: true });
+      export const GET = withApiHandler(getMembersLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+      export const POST = withApiHandler(postMemberLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
