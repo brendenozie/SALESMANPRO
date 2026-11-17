@@ -8,7 +8,7 @@
     "unauthenticatedFinancialOrOrdersCount": 19,
     "bodyCompanyIdTrustRiskCount": 256,
     "errorMessageLeakageCount": 383,
-    "unboundedFindManyCount": 232,
+    "unboundedFindManyCount": 212,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
@@ -1150,7 +1150,7 @@
           "GET",
           "POST"
         ],
-        "line": 103,
+        "line": 104,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1185,7 +1185,7 @@
           "GET",
           "POST"
         ],
-        "line": 79,
+        "line": 80,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1580,7 +1580,7 @@
           "GET",
           "POST"
         ],
-        "line": 99,
+        "line": 100,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -2663,7 +2663,7 @@
           "POST",
           "DELETE"
         ],
-        "line": 77,
+        "line": 78,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -4139,7 +4139,7 @@
           "POST",
           "DELETE"
         ],
-        "line": 68,
+        "line": 69,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4254,7 +4254,7 @@
         "methods": [
           "POST"
         ],
-        "line": 50,
+        "line": 51,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -7903,18 +7903,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/courses/route.ts",
-        "endpoint": "/api/admin/courses",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 84,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/courses/[id]/route.ts",
         "endpoint": "/api/admin/courses/[id]",
         "category": "admin",
@@ -7925,51 +7913,6 @@
           "DELETE"
         ],
         "line": 222,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/db/backup/s3up/restu/route.ts",
-        "endpoint": "/api/admin/db/backup/s3up/restu",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 87,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/db/backup/s3up/restuS3/route.ts",
-        "endpoint": "/api/admin/db/backup/s3up/restuS3",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 87,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/departments/route.ts",
-        "endpoint": "/api/admin/departments",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 32,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/departments/roster/route.ts",
-        "endpoint": "/api/admin/departments/roster",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 25,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -8030,30 +7973,6 @@
           "POST"
         ],
         "line": 55,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/events/route.ts",
-        "endpoint": "/api/admin/events",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 150,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/events/[id]/tickets/route.ts",
-        "endpoint": "/api/admin/events/[id]/tickets",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 131,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -8236,18 +8155,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/fitness-curriculum/route.ts",
-        "endpoint": "/api/admin/fitness-curriculum",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 80,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/fitness-curriculum/[id]/route.ts",
         "endpoint": "/api/admin/fitness-curriculum/[id]",
         "category": "admin",
@@ -8353,29 +8260,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/grades/route.ts",
-        "endpoint": "/api/admin/grades",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 35,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/grades/bulk/route.ts",
-        "endpoint": "/api/admin/grades/bulk",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 32,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/health-appointemnts/[id]/route.ts",
         "endpoint": "/api/admin/health-appointemnts/[id]",
         "category": "admin",
@@ -8473,72 +8357,6 @@
           "PATCH"
         ],
         "line": 26,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/health-reports/appointment-trends/route.ts",
-        "endpoint": "/api/admin/health-reports/appointment-trends",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 70,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/health-reports/appointments/route.ts",
-        "endpoint": "/api/admin/health-reports/appointments",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 56,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/health-reports/inventory/route.ts",
-        "endpoint": "/api/admin/health-reports/inventory",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 39,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/health-reports/patient-demographics/route.ts",
-        "endpoint": "/api/admin/health-reports/patient-demographics",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 54,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/health-reports/sales/route.ts",
-        "endpoint": "/api/admin/health-reports/sales",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 53,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/health-reports/staff-performance/route.ts",
-        "endpoint": "/api/admin/health-reports/staff-performance",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 42,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -9006,32 +8824,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/store-categories/route.ts",
-        "endpoint": "/api/admin/store-categories",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "DELETE"
-        ],
-        "line": 31,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/store-categories/[id]/route.ts",
-        "endpoint": "/api/admin/store-categories/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "DELETE"
-        ],
-        "line": 32,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/stores/route.ts",
         "endpoint": "/api/admin/stores",
         "category": "admin",
@@ -9041,28 +8833,6 @@
           "POST"
         ],
         "line": 63,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/students/[id]/report-card/route.ts",
-        "endpoint": "/api/admin/students/[id]/report-card",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 14,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/students/promote-bulk/route.ts",
-        "endpoint": "/api/admin/students/promote-bulk",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 22,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {

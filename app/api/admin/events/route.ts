@@ -161,6 +161,7 @@ async function getEvents(request: Request, context: any) {
     orderBy: {
       startDateTime: "asc",
     },
+    take: 200,
   });
 
   const response = events.map(transformEventResponse);

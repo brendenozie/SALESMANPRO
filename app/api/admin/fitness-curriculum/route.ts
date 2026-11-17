@@ -80,6 +80,7 @@ export const GET = withApiHandler(async (request: Request) => {
   const courses = await prisma.course.findMany({
     where: { companyId },
     select: COURSE_SELECT,
+    take: 200,
     orderBy: { title: "asc" },
   });
 

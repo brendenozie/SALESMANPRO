@@ -51,6 +51,7 @@ async function getSalesReport(request: Request) {
   } catch (e) {}
   
   const orderItems = await prisma.orderItem.findMany({
+    take: 1000,
     where: whereClause,
     include: {
       product: {

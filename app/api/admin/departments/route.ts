@@ -40,6 +40,7 @@ async function getDepartments(request: Request) {
       },
     },
     orderBy: { name: "asc" },
+    take: 200,
   });
 
   const response = departments.map((d) => ({

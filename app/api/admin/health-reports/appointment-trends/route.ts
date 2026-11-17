@@ -72,6 +72,7 @@ async function getAppointmentTrends(
         OR: [{ companyId }, { Company: { some: { id: companyId } } }],
       },
       select: { id: true },
+      take: 1000,
     })
   ).map((u) => u.id);
 
@@ -87,6 +88,7 @@ async function getAppointmentTrends(
       },
     },
     orderBy: { date: "asc" },
+    take: 1000,
     select: {
       date: true,
       status: true,

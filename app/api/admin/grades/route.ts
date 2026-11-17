@@ -36,11 +36,13 @@ export const GET = withApiHandler(
           where: { companyId },
           select: { id: true, title: true, code: true },
           orderBy: { title: "asc" },
+          take: 200,
         }),
         prisma.classroom.findMany({
           where: { companyId },
           select: { id: true, name: true, academicLevelId: true },
           orderBy: { name: "asc" },
+          take: 200,
         }),
       ]);
 

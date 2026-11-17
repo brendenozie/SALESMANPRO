@@ -20,6 +20,7 @@ async function promoteStudent(req: Request, { params }: { params: { id: string }
     }
 
     const students = await prisma.studentAcademicLevel.findMany({
+      take: 1000,
       where: {
         academicLevelId: fromAcademicLevelId,
         year: year,

@@ -36,6 +36,7 @@ export const POST = withApiHandler(async (request, context) => {
       examId: grades[0].examId ?? undefined,
       courseAssignmentId: grades[0].assignmentId ?? undefined,
     },
+    take: 500,
   });
 
   const existingMap = new Map(

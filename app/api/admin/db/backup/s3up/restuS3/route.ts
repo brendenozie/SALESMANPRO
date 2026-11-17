@@ -89,6 +89,7 @@ async function restoreModel({
           id: { in: batch.map((r: any) => r.id) },
         },
         select: { id: true },
+        take: batchSize,
       });
 
       const existingSet = new Set(existing.map((e: any) => e.id));

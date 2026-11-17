@@ -14,15 +14,15 @@ export async function GET(request: Request) {
   }
 
   try {
-    
+
     const cacheKey = buildTenantCacheKey(companyId, "roster", {});
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) { }
 
-  const roster = await prisma.staffProfile.findMany({
+    const roster = await prisma.staffProfile.findMany({
       where: {
         companyId,
         department: department,
@@ -36,14 +36,15 @@ export async function GET(request: Request) {
           }
         }
       },
-      orderBy: { jobTitle: 'asc' }
+      orderBy: { jobTitle: 'asc' },
+      take: 200,
     });
 
-  try {
-    if (roster) {
-      await cacheSet(cacheKey, { data: roster }, 60);
-    }
-  } catch (e) {}
+    try {
+      if (roster) {
+        await cacheSet(cacheKey, { data: roster }, 60);
+      }
+    } catch (e) { }
 
     return NextResponse.json({ data: roster });
   } catch (error) {

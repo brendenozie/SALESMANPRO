@@ -63,6 +63,7 @@ async function getPatientDemographicsReport(
       dateOfBirth: true,
       createdAt: true,
     },
+    take: 1000,
   });
 
   const totalPatients = patients.length;

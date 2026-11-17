@@ -40,6 +40,7 @@ async function getStaffPerformanceReport(request: Request) {
   } catch (e) {}
 
   const doctors = await prisma.doctor.findMany({
+      take: 200,
       where: doctorWhereClause,
       include: {
         User: { select: { id: true, name: true, email: true } },

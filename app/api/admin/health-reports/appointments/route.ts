@@ -68,6 +68,7 @@ async function getAppointmentReport(request: Request) {
       },
     },
     orderBy: { date: 'desc' },
+    take: 500,
   });
 
   // 2. Format Appointment Summary

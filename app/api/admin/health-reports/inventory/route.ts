@@ -54,6 +54,7 @@ async function getInventoryReport(request: Request) {
       }
     },
     orderBy: { product: { name: 'asc' } },
+    take: 500,
   });
 
   // 3. Process and Filter Report Data in memory (after fetching relevant items)

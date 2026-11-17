@@ -144,6 +144,7 @@ async function getTickets(request: Request, { params }: Params) {
     orderBy: {
       createdAt: "desc",
     },
+    take: 500,
   });
 
   const response = tickets.map(transformTicket);

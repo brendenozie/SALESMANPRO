@@ -13,6 +13,7 @@ export const GET = withApiHandler(async (request, { params }) => {
   // 1. Fetch all grades for the student in this term
   const grades = await prisma.grade.findMany({
     where: { studentId, ...(term && { comments: { contains: term } }) }, // Use a proper term field if added
+    take: 500,
     include: {
       course: true,
       exam: true,
