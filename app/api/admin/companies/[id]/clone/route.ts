@@ -1,6 +1,10 @@
 // app/api/admin/companies/[id]/clone/route.ts
 import prisma from "@/server/db/prismadb";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 // 1. Convert to an array so `pick()` can use `.reduce()` over the keys.
 const CLONABLE_FIELDS = [
@@ -180,24 +184,37 @@ async function cloneCompanyTx({
   });
 }
 
-export async function POST(
-  req: Request,
-  { params }: { params: Promise<{ id: string }> }, // 1. Update the type to be a Promise
-) {
-  try {
-    const body = await req.json();
-
-    // 2. Await the params object before using it
-    const resolvedParams = await params;
-
-    const company = await cloneCompanyTx({
-      sourceCompanyId: resolvedParams.id,
-      newName: body.newName,
-      newSlug: body.newSlug,
-      assignUserId: body.assignUserId ?? null,
+    const cloneCompanySchema = z.object({
+      newName: z.string().trim().min(1, "newName is required"),
+      newSlug: z.string().trim().min(1, "newSlug is required"),
+      assignUserId: objectIdSchema.optional().nullable(),
     });
 
-    return NextResponse.json({ success: true, data: company });
+    export const POST = withApiHandler(
+      async (
+        req: NextRequest,
+        _context,
+        routeContext: { params: Promise<{ id: string }> }
+      ) => {
+        try {
+          const resolvedParams = await routeContext.params;
+          if (!isValidObjectId(resolvedParams.id)) {
+            return NextResponse.json({ success: false, error: "Invalid company ID" }, { status: 400 });
+          }
+
+          const parsed = await parseJsonBody(req, cloneCompanySchema);
+          if ("error" in parsed) {
+            return parsed.error;
+          }
+
+          const company = await cloneCompanyTx({
+            sourceCompanyId: resolvedParams.id,
+            newName: parsed.data.newName,
+            newSlug: parsed.data.newSlug,
+            assignUserId: parsed.data.assignUserId ?? null,
+          });
+
+      return NextResponse.json({ success: true, data: company });
   } catch (error: any) {
     const message =
       error.message === "SLUG_ALREADY_EXISTS"
@@ -206,7 +223,9 @@ export async function POST(
 
     return NextResponse.json(
       { success: false, error: message },
-      { status: 400 },
+      { status: 400 }
     );
   }
-}
+},
+{ requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+);

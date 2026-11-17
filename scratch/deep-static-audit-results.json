@@ -1,18 +1,18 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 936,
+    "withApiHandlerCount": 950,
     "withApiHandlerAuthDisabledCount": 21,
-    "withApiHandlerTenantDisabledCount": 67,
-    "unauthenticatedAdminOrSuperAdminCount": 57,
+    "withApiHandlerTenantDisabledCount": 75,
+    "unauthenticatedAdminOrSuperAdminCount": 49,
     "unauthenticatedFinancialOrOrdersCount": 22,
-    "bodyCompanyIdTrustRiskCount": 261,
-    "errorMessageLeakageCount": 414,
+    "bodyCompanyIdTrustRiskCount": 263,
+    "errorMessageLeakageCount": 409,
     "unboundedFindManyCount": 281,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 988,
-    "noRateLimitFiles": 435
+    "wildcardCorsFiles": 1002,
+    "noRateLimitFiles": 421
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -115,26 +115,6 @@
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
       {
-        "routeFile": "app/api/admin/companies/[id]/clone/route.ts",
-        "endpoint": "/api/admin/companies/[id]/clone",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/companies/[id]/subscriptions/route.ts",
-        "endpoint": "/api/admin/companies/[id]/subscriptions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
         "routeFile": "app/api/admin/consumers/[consumerId]/route.ts",
         "endpoint": "/api/admin/consumers/[consumerId]",
         "category": "admin",
@@ -152,26 +132,6 @@
         "priorityTier": "P0",
         "methods": [
           "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/dashboard/educator/[slug]/route.ts",
-        "endpoint": "/api/admin/dashboard/educator/[slug]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/dashboard/student/[slug]/route.ts",
-        "endpoint": "/api/admin/dashboard/student/[slug]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
       },
@@ -252,29 +212,6 @@
         "priorityTier": "P0",
         "methods": [
           "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/kra-config/route.ts",
-        "endpoint": "/api/admin/kra-config",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "PATCH",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/kra-config/initialize/route.ts",
-        "endpoint": "/api/admin/kra-config/initialize",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
           "POST"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
@@ -616,27 +553,6 @@
         "priorityTier": "P0",
         "methods": [
           "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/super-admin/notifications/route.ts",
-        "endpoint": "/api/super-admin/notifications",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/super-admin/notifications/retry/route.ts",
-        "endpoint": "/api/super-admin/notifications/retry",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
           "POST"
         ],
         "detail": "Admin/Super-Admin route with no detected auth mechanism"
@@ -1200,6 +1116,16 @@
           "DELETE"
         ],
         "line": 125,
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
+        "routeFile": "app/api/admin/companies/[id]/subscriptions/route.ts",
+        "endpoint": "/api/admin/companies/[id]/subscriptions",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -3389,6 +3315,17 @@
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
+        "routeFile": "app/api/super-admin/notifications/route.ts",
+        "endpoint": "/api/super-admin/notifications",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
         "routeFile": "app/api/super-admin/withdrawals/[id]/approve/route.ts",
         "endpoint": "/api/super-admin/withdrawals/[id]/approve",
         "category": "super-admin",
@@ -3974,17 +3911,6 @@
           "POST"
         ],
         "line": 117,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/companies/[id]/subscriptions/route.ts",
-        "endpoint": "/api/admin/companies/[id]/subscriptions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 43,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4666,26 +4592,6 @@
           "POST"
         ],
         "line": 56,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/school-finance/carry-forward-arrears/route.ts",
-        "endpoint": "/api/admin/school-finance/carry-forward-arrears",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/admin/school-finance/send-reminder/route.ts",
-        "endpoint": "/api/admin/school-finance/send-reminder",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5623,27 +5529,6 @@
           "POST"
         ],
         "line": 89,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/super-admin/notifications/route.ts",
-        "endpoint": "/api/super-admin/notifications",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/super-admin/notifications/retry/route.ts",
-        "endpoint": "/api/super-admin/notifications/retry",
-        "category": "super-admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -11808,9 +11693,9 @@
       }
     ],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 988,
-    "noRateLimitFiles": 435,
-    "withApiHandlerCount": 936,
+    "wildcardCorsFiles": 1002,
+    "noRateLimitFiles": 421,
+    "withApiHandlerCount": 950,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",
@@ -12166,6 +12051,46 @@
         "detail": "withApiHandler with requireTenant: false"
       },
       {
+        "routeFile": "app/api/admin/companies/[id]/clone/route.ts",
+        "endpoint": "/api/admin/companies/[id]/clone",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/companies/[id]/subscriptions/route.ts",
+        "endpoint": "/api/admin/companies/[id]/subscriptions",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/dashboard/educator/[slug]/route.ts",
+        "endpoint": "/api/admin/dashboard/educator/[slug]",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/admin/dashboard/student/[slug]/route.ts",
+        "endpoint": "/api/admin/dashboard/student/[slug]",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
         "routeFile": "app/api/admin/db/backups/cron/route.ts",
         "endpoint": "/api/admin/db/backups/cron",
         "category": "admin",
@@ -12515,6 +12440,27 @@
         "detail": "withApiHandler with requireTenant: false"
       },
       {
+        "routeFile": "app/api/super-admin/notifications/route.ts",
+        "endpoint": "/api/super-admin/notifications",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET",
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/notifications/retry/route.ts",
+        "endpoint": "/api/super-admin/notifications/retry",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
         "routeFile": "app/api/super-admin/observability/alerts/route.ts",
         "endpoint": "/api/super-admin/observability/alerts",
         "category": "super-admin",
@@ -12685,6 +12631,26 @@
         "priorityTier": "P0",
         "methods": [
           "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/riders/route.ts",
+        "endpoint": "/api/super-admin/riders",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/super-admin/riders/[id]/review/route.ts",
+        "endpoint": "/api/super-admin/riders/[id]/review",
+        "category": "super-admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
         ],
         "detail": "withApiHandler with requireTenant: false"
       },
