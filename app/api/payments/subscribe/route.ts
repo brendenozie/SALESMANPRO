@@ -1,5 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 
 // ---------------------------
@@ -33,160 +36,87 @@ export function OPTIONS() {
   });
 }
 
+const subscribeSchema = z.object({
+  planId: objectIdSchema,
+  amount: z.coerce.number().positive("Amount must be positive").optional(),
+  currency: z.string().trim().default("KES"),
+  billingPeriod: z.string().trim().optional(),
+  monthsPaidFor: z.coerce.number().int().min(1).max(120).optional(),
+  yearsPaidFor: z.coerce.number().int().min(0).max(10).optional(),
+});
 
-export async function POST(req: Request) {
-  try {
-    const { companyId, planId, amount, currency, billingPeriod, monthsPaidFor, yearsPaidFor } = await req.json();
+    export const POST = withApiHandler(
+      async (req: NextRequest, context) => {
+        try {
+          const companyId = context.companyId!;
+          const parsed = await parseJsonBody(req, subscribeSchema);
+          if ("error" in parsed) {
+            return parsed.error;
+          }
 
-    let company = null;
+          const { planId, amount, currency, billingPeriod, monthsPaidFor, yearsPaidFor } = parsed.data;
 
-    company = await prisma.company.findUnique({
-      where: { id: companyId },
-      include: { user: true }
-    });
+      const company = await prisma.company.findUnique({
+                where: { id: companyId },
+                include: { user: true },
+              });
 
-    if (!company) {
-      company = await prisma.company.findUnique({
-        where: { slug: companyId },
-        include: { user: true }
-      });
-    }
+            if (!company) return withCors({ error: "Company not found" }, 404);
 
-    if (!company) return withCors({ error: "Company not found" }, 404);
+            const plan = await prisma.plan.findUnique({ where: { id: planId } });
+            if (!plan) return withCors({ error: "Plan not found" }, 404);
 
-    const plan = await prisma.plan.findUnique({ where: { id: planId } });
-    if (!plan) return withCors({ error: "Plan not found" }, 404);
+            const paystackCreds = getPlatformPaystackCredentials();
+            const PAYSTACK_SECRET = paystackCreds.secretKey;
 
-    const paystackCreds = getPlatformPaystackCredentials();
-    const PAYSTACK_SECRET = paystackCreds.secretKey;
-    
-    if (!PAYSTACK_SECRET) {
-      return withCors({ error: "Missing Paystack secret key on server" }, 500);
-    }
+            if (!PAYSTACK_SECRET) {
+              return withCors({ error: "Missing Paystack secret key on server" }, 500);
+            }
 
-    const email = company.user?.email;
-    if (!email) return withCors({ error: "Email missing" }, 400);
+            const email = company.user?.email || context.user?.email;
+            if (!email) return withCors({ error: "Email missing" }, 400);
 
-    // 1. Create customer
-    await fetch("https://api.paystack.co/customer", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${PAYSTACK_SECRET}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email })
-    });
+            const authoritativeAmount = amount || Number((plan as any).price || 0) * 100;
+            if (!Number.isFinite(authoritativeAmount) || authoritativeAmount <= 0) {
+              return withCors({ error: "Invalid subscription amount" }, 400);
+            }
 
-    // 2. Initialize Transaction
-    const paymentRes = await fetch("https://api.paystack.co/transaction/initialize", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${PAYSTACK_SECRET}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        email,
-        amount,
-        currency,
-        metadata: { companyId, planId, billingPeriod, monthsPaidFor, yearsPaidFor }
-      })
-    });
+            // 1. Create customer
+            await fetch("https://api.paystack.co/customer", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${PAYSTACK_SECRET}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ email }),
+            });
 
-    const data = await paymentRes.json();
+            // 2. Initialize Transaction
+            const paymentRes = await fetch("https://api.paystack.co/transaction/initialize", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${PAYSTACK_SECRET}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                email,
+                amount: authoritativeAmount,
+                currency,
+                metadata: { companyId, planId, billingPeriod, monthsPaidFor, yearsPaidFor },
+              }),
+            });
 
-    if (!paymentRes.ok) {
-      return withCors({ error: "Payment initialization failed", details: data }, 400);
-    }
+      const data = await paymentRes.json();
 
-    return withCors({ data });
-  } catch (error) {
-    return withCors({ error: "Server Error", details: error }, 500);
-  }
-}
+        if (!paymentRes.ok) {
+          return withCors({ error: "Payment initialization failed" }, 400);
+        }
 
-
-// import { NextResponse } from "next/server";
-// import prisma from "@/server/db/prismadb";
-
-// export async function POST(req: Request) {
-//   try {
-//     const { companyId, planId } = await req.json();
-
-//     const company = await prisma.company.findUnique({
-//       where: { id: companyId },
-//       include: { user: true }
-//     });
-
-//     if (!company) {
-//       return NextResponse.json({ error: "Company not found" }, { status: 404 });
-//     }
-
-//     const plan = await prisma.plan.findUnique({ where: { id: planId } });
-
-//     if (!plan) {
-//       return NextResponse.json({ error: "Plan not found" }, { status: 404 });
-//     }
-
-//     // MUST USE SERVER SECRET KEY
-//     const PAYSTACK_SECRET = process.env.PAYSTACK_SECRET_KEY;
-
-//     if (!PAYSTACK_SECRET) {
-//       return NextResponse.json({ error: "Missing PAYSTACK_TEST_SECRET_KEY on server" }, { status: 500 });
-//     }
-
-//     // 1. Create Paystack Customer
-//     const customerRes = await fetch("https://api.paystack.co/customer", {
-//       method: "POST",
-//       headers: {
-//         Authorization: `Bearer ${PAYSTACK_SECRET}`,
-//         "Content-Type": "application/json",
-//       },
-//       body: JSON.stringify({
-//         email: company.user?.email
-//       })
-//     });
-
-//     const customerData = await customerRes.json();
-
-//     if (!customerRes.ok) {
-//       return NextResponse.json(
-//         { error: "Paystack customer creation failed", details: customerData },
-//         { status: 400 }
-//       );
-//     }
-
-//     // 2. Initialize Transaction
-//     const paymentRes = await fetch("https://api.paystack.co/transaction/initialize", {
-//       method: "POST",
-//       headers: {
-//         Authorization: `Bearer ${PAYSTACK_SECRET}`,
-//         "Content-Type": "application/json",
-//       },
-//       body: JSON.stringify({
-//         email: company.user?.email,
-//         amount: Number(plan.price) * 100,
-//         callback_url: `${process.env.NEXT_PUBLIC_API_URL}/payments/paystack/verify-subscription`,
-//         metadata: {
-//           companyId,
-//           planId,
-//         }
-//       })
-//     });
-
-//     const paymentData = await paymentRes.json();
-
-//     if (!paymentRes.ok) {
-//       return NextResponse.json(
-//         { error: "Paystack transaction init failed", details: paymentData },
-//         { status: 400 }
-//       );
-//     }
-
-//     // SUCCESS
-//     return NextResponse.json(paymentData);
-
-//   } catch (e) {
-//     console.error("Paystack error:", e);
-//     return NextResponse.json({ error: "Server error" }, { status: 500 });
-//   }
-// }
+        return withCors({ data });
+      } catch (error) {
+        console.error("[PAYMENTS_SUBSCRIBE_ERROR]", error);
+        return withCors({ error: "Server Error" }, 500);
+      }
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+);

@@ -1,18 +1,18 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 1002,
-    "withApiHandlerAuthDisabledCount": 21,
-    "withApiHandlerTenantDisabledCount": 84,
+    "withApiHandlerCount": 1006,
+    "withApiHandlerAuthDisabledCount": 22,
+    "withApiHandlerTenantDisabledCount": 87,
     "unauthenticatedAdminOrSuperAdminCount": 29,
-    "unauthenticatedFinancialOrOrdersCount": 22,
+    "unauthenticatedFinancialOrOrdersCount": 19,
     "bodyCompanyIdTrustRiskCount": 266,
     "errorMessageLeakageCount": 383,
     "unboundedFindManyCount": 269,
     "nPlusOneLoopsCount": 7,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
-    "noRateLimitFiles": 369
+    "noRateLimitFiles": 366
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -441,26 +441,6 @@
         "detail": "Financial/Order/POS route with no detected auth mechanism"
       },
       {
-        "routeFile": "app/api/payments/mpesa/stkpush/route.ts",
-        "endpoint": "/api/payments/mpesa/stkpush",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/payments/mpesatill/stkpush/route.ts",
-        "endpoint": "/api/payments/mpesatill/stkpush",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
         "routeFile": "app/api/payments/paypal/route.ts",
         "endpoint": "/api/payments/paypal",
         "category": "payments",
@@ -487,17 +467,6 @@
         "priorityTier": "P0",
         "methods": [
           "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/payments/subscribe/route.ts",
-        "endpoint": "/api/payments/subscribe",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "OPTIONS",
-          "POST"
         ],
         "detail": "Financial/Order/POS route with no detected auth mechanism"
       },
@@ -11072,8 +11041,8 @@
     ],
     "hardcodedAuthSecret": [],
     "wildcardCorsFiles": 1054,
-    "noRateLimitFiles": 369,
-    "withApiHandlerCount": 1002,
+    "noRateLimitFiles": 366,
+    "withApiHandlerCount": 1006,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/activities/route.ts",
@@ -11180,6 +11149,17 @@
         "methods": [
           "GET",
           "POST"
+        ],
+        "detail": "withApiHandler with requireAuth: false"
+      },
+      {
+        "routeFile": "app/api/orders/track/route.ts",
+        "endpoint": "/api/orders/track",
+        "category": "orders",
+        "priorityTier": "P0",
+        "methods": [
+          "OPTIONS",
+          "GET"
         ],
         "detail": "withApiHandler with requireAuth: false"
       },
@@ -11600,6 +11580,37 @@
         "priorityTier": "P0",
         "methods": [
           "GET",
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/orders/track/route.ts",
+        "endpoint": "/api/orders/track",
+        "category": "orders",
+        "priorityTier": "P0",
+        "methods": [
+          "OPTIONS",
+          "GET"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/payments/mpesa/stkpush/route.ts",
+        "endpoint": "/api/payments/mpesa/stkpush",
+        "category": "payments",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/payments/mpesatill/stkpush/route.ts",
+        "endpoint": "/api/payments/mpesatill/stkpush",
+        "category": "payments",
+        "priorityTier": "P0",
+        "methods": [
           "POST"
         ],
         "detail": "withApiHandler with requireTenant: false"
