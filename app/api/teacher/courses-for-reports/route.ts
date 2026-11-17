@@ -30,6 +30,7 @@ export const GET = withApiHandler(async (request: Request) => {
     }
 
     const courses = await prisma.course.findMany({
+      take: 200,
       where: {
         CourseEducatorAssignment: { some: { educatorId: educator.id } },
       },

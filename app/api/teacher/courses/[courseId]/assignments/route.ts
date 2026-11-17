@@ -48,6 +48,7 @@ async function getAssignments(request: Request, { params }: { params: { courseId
     }
 
     const assignments = await prisma.courseAssignment.findMany({
+      take: 200,
       where: {
         courseId,
         companyId: educator.companyId,

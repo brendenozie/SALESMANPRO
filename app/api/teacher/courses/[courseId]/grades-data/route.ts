@@ -48,6 +48,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     // 2. FETCH STUDENTS FROM CLASSROOM (StudentAcademicLevel)
     // Instead of courseEnrollment, we query based on the physical/logical classroom
     const classroomStudents = await prisma.studentAcademicLevel.findMany({
+      take: 500,
       where: { 
         classRoomId: classroomId,
         student: { 
@@ -78,6 +79,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     // 3. Fetch Assessments (Exams & Assignments)
     const [exams, courseAssignments] = await Promise.all([
       prisma.exam.findMany({
+        take: 200,
         where: { courseId },
         select: { id: true, title: true, type: true, totalPoints: true, date: true },
         orderBy: { date: "asc" },

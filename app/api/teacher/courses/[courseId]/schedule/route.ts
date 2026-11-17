@@ -36,6 +36,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
 
     // Fetch class schedules
     const classSchedules = await prisma.classSchedule.findMany({
+      take: 200,
       where: { courseId },
       select: {
         id: true,
@@ -62,6 +63,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
 
     // Fetch events
     const events = await prisma.event.findMany({
+      take: 200,
       where: { targetCourseIds: { has: courseId } },
       select: {
         id: true,

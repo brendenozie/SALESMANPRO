@@ -29,6 +29,7 @@ async function getClassTeacherAcademicLevelsv1(req: Request) {
     // REMOVED the deep include here because you fetch students inside the loop anyway.
     // This prevents the "Inconsistent query result" crash during the initial fetch.
     const academicLevelAssignments = await prisma.educatorAcademicLevelAssignment.findMany({
+      take: 200,
       where: { educatorId: educator.id },
       include: {
         academicLevel: true,
@@ -44,6 +45,7 @@ async function getClassTeacherAcademicLevelsv1(req: Request) {
 
         // Fetch students for this specific level/classroom
         const students = await prisma.studentAcademicLevel.findMany({
+          take: 500,
           where: {
             academicLevelId: assignment.academicLevelId,
             ...(assignment.classRoomId && { classRoomId: assignment.classRoomId }),
@@ -134,6 +136,7 @@ async function getClassTeacherAcademicLevels(req: Request) {
     }
 
     const academicLevelAssignments = await prisma.educatorAcademicLevelAssignment.findMany({
+      take: 200,
       where: { educatorId: educator.id },
       include: {
         academicLevel: true,

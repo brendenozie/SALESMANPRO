@@ -38,6 +38,7 @@ async function getGrades(req: Request, { params }: { params: { academicLevelId: 
   if (examId) whereClause.examId = examId;
 
   const grades = await prisma.grade.findMany({
+    take: 500,
     where: whereClause,
     include: {
       student: { select: { id: true, user: { select: { name: true, email: true } } } },

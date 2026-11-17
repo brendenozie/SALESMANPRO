@@ -34,6 +34,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
       : { id: 'N/A', name: 'No Academic Level' };
 
     const events = await prisma.event.findMany({
+      take: 200,
       where: { targetCourseIds: { has: courseId } },
       orderBy: { startDateTime: 'asc' },
     });

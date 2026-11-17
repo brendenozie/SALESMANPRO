@@ -25,6 +25,7 @@ async function getCourses(req: Request, { params }: { params: { academicLevelId:
   const companyId = educator.companyId;
 
   const courses = await prisma.course.findMany({
+    take: 200,
     where: {
       companyId,
       academicLevels: {

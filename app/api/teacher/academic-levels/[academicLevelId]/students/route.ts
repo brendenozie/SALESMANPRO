@@ -31,6 +31,7 @@ async function getStudents(req: Request, { params }: { params: { academicLevelId
     // 3. PREVENT CRASH: Fetch Mapping records separately 
     // We don't use 'include' here because if a student was deleted, Prisma will crash.
     const studentMappings = await prisma.studentAcademicLevel.findMany({
+      take: 500,
       where: {
         academicLevelId,
         // Using classroomId (lowercase 'r') to match your DB sample
@@ -44,6 +45,7 @@ async function getStudents(req: Request, { params }: { params: { academicLevelId
     // 4. Fetch the actual Student records
     // This effectively filters out any orphaned records automatically
     const students = await prisma.student.findMany({
+      take: 500,
       where: {
         id: { in: studentIds },
         companyId: companyId,

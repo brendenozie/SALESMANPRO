@@ -30,6 +30,7 @@ async function getExams(request: Request, { params }: { params: { courseId: stri
 
     // 2. Fetch exams scoped to this course, educator, and (optionally) classroom
     const exams = await prisma.exam.findMany({
+      take: 200,
       where: {
         courseId,
         // companyId: educator.companyId,

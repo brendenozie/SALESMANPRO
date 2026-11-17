@@ -8,7 +8,7 @@
     "unauthenticatedFinancialOrOrdersCount": 19,
     "bodyCompanyIdTrustRiskCount": 256,
     "errorMessageLeakageCount": 383,
-    "unboundedFindManyCount": 149,
+    "unboundedFindManyCount": 133,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
@@ -3189,7 +3189,7 @@
           "GET",
           "POST"
         ],
-        "line": 296,
+        "line": 298,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -3212,7 +3212,7 @@
           "GET",
           "POST"
         ],
-        "line": 59,
+        "line": 60,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -3235,7 +3235,7 @@
         "methods": [
           "GET"
         ],
-        "line": 333,
+        "line": 335,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -5528,7 +5528,7 @@
         "methods": [
           "GET"
         ],
-        "line": 104,
+        "line": 106,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5551,7 +5551,7 @@
         "methods": [
           "GET"
         ],
-        "line": 76,
+        "line": 78,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5631,7 +5631,7 @@
         "methods": [
           "GET"
         ],
-        "line": 118,
+        "line": 119,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5642,7 +5642,7 @@
         "methods": [
           "GET"
         ],
-        "line": 60,
+        "line": 61,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5653,7 +5653,7 @@
         "methods": [
           "GET"
         ],
-        "line": 106,
+        "line": 107,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5666,7 +5666,7 @@
           "POST",
           "DELETE"
         ],
-        "line": 95,
+        "line": 96,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5678,7 +5678,7 @@
           "GET",
           "POST"
         ],
-        "line": 96,
+        "line": 98,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5690,7 +5690,7 @@
           "GET",
           "POST"
         ],
-        "line": 98,
+        "line": 100,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5702,7 +5702,7 @@
           "GET",
           "POST"
         ],
-        "line": 50,
+        "line": 51,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5726,7 +5726,7 @@
           "POST",
           "DELETE"
         ],
-        "line": 76,
+        "line": 77,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5737,7 +5737,7 @@
         "methods": [
           "GET"
         ],
-        "line": 121,
+        "line": 123,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5748,7 +5748,7 @@
         "methods": [
           "GET"
         ],
-        "line": 119,
+        "line": 123,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5759,7 +5759,7 @@
         "methods": [
           "GET"
         ],
-        "line": 103,
+        "line": 105,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -8719,61 +8719,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/teacher/academic-levels/route.ts",
-        "endpoint": "/api/teacher/academic-levels",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 31,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/academic-levels/[academicLevelId]/courses/route.ts",
-        "endpoint": "/api/teacher/academic-levels/[academicLevelId]/courses",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 27,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/academic-levels/[academicLevelId]/exams/route.ts",
-        "endpoint": "/api/teacher/academic-levels/[academicLevelId]/exams",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 26,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/academic-levels/[academicLevelId]/grades/route.ts",
-        "endpoint": "/api/teacher/academic-levels/[academicLevelId]/grades",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 40,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/academic-levels/[academicLevelId]/students/route.ts",
-        "endpoint": "/api/teacher/academic-levels/[academicLevelId]/students",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 33,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/teacher/class-departments/route.ts",
         "endpoint": "/api/teacher/class-departments",
         "category": "teacher",
@@ -8827,134 +8772,6 @@
           "GET"
         ],
         "line": 29,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses/route.ts",
-        "endpoint": "/api/teacher/courses",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 51,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses-for-reports/route.ts",
-        "endpoint": "/api/teacher/courses-for-reports",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 32,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses/[courseId]/route.ts",
-        "endpoint": "/api/teacher/courses/[courseId]",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 47,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses/[courseId]/assignments/route.ts",
-        "endpoint": "/api/teacher/courses/[courseId]/assignments",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST",
-          "DELETE"
-        ],
-        "line": 50,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses/[courseId]/attendance-data/route.ts",
-        "endpoint": "/api/teacher/courses/[courseId]/attendance-data",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 42,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses/[courseId]/enrolled-students/route.ts",
-        "endpoint": "/api/teacher/courses/[courseId]/enrolled-students",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 43,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses/[courseId]/events/route.ts",
-        "endpoint": "/api/teacher/courses/[courseId]/events",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 36,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses/[courseId]/exams/route.ts",
-        "endpoint": "/api/teacher/courses/[courseId]/exams",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST",
-          "DELETE"
-        ],
-        "line": 32,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses/[courseId]/grades-data/route.ts",
-        "endpoint": "/api/teacher/courses/[courseId]/grades-data",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 50,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses/[courseId]/reports/route.ts",
-        "endpoint": "/api/teacher/courses/[courseId]/reports",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 34,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/teacher/courses/[courseId]/schedule/route.ts",
-        "endpoint": "/api/teacher/courses/[courseId]/schedule",
-        "category": "teacher",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 38,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {

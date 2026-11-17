@@ -32,6 +32,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     // 2. Identify the Roster via ClassSchedules
     // We look for classrooms where this course is taught by this educator
     const schedules = await prisma.classSchedule.findMany({
+      take: 200,
       where: {
         courseId,
         educator: { userId: educatorId },
@@ -44,6 +45,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     
     // 3. Fetch Students associated with these Classrooms
     const studentAssignments = await prisma.studentAcademicLevel.findMany({
+      take: 500,
       where: { classRoomId: { in: classroomIds as string[] } },
       include: {
         student: {
@@ -60,9 +62,11 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     // 4. Fetch Performance Data for these specific students in this course
     const [assignmentSubs, examSubs, attendance] = await Promise.all([
       prisma.assignmentSubmission.findMany({
+        take: 1000,
         where: { courseId, studentId: { in: studentIds } }
       }),
       prisma.examSubmission.findMany({
+        take: 1000,
         where: { examId: { in: course.Exam.map(e => e.id) }, studentId: { in: studentIds } }
       }),
       prisma.attendanceRecord.findMany({

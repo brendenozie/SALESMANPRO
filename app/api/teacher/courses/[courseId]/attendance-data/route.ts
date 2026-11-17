@@ -40,6 +40,7 @@ async function getAttendanceData(request: Request, { params }: { params: { cours
     // 3. Get Students assigned to this CURRENT CLASSROOM
     // Based on StudentAcademicLevel model
     const classroomAssignments = await prisma.studentAcademicLevel.findMany({
+      take: 500,
       where: {
         classRoomId: schedule.classroomId,
         // Optional: Ensure they belong to the same company
@@ -60,6 +61,7 @@ async function getAttendanceData(request: Request, { params }: { params: { cours
     targetDate.setUTCHours(0, 0, 0, 0);
 
     const existingRecords = await prisma.attendanceRecord.findMany({
+      take: 500,
       where: {
         classScheduleId: scheduleId,
         date: targetDate,
