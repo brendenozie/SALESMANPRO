@@ -110,6 +110,7 @@ async function getExams(request: Request) {
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
   const exams = await prisma.exam.findMany({
+    take: 200,
     where: {
       ...whereClause,
     //   OR: [

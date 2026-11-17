@@ -25,6 +25,7 @@ const getExamCategories = async (_request: Request, _context: { user?: any }) =>
   }
 
   const categories = await prisma.examCategory.findMany({
+    take: 200,
     where: {
       companyId: schoolId,
     },

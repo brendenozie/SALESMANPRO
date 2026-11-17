@@ -31,6 +31,7 @@ export const GET = withApiHandler(
     if (activeOnly) where.isActive = true;
 
     const assignments = await prisma.activityAssignment.findMany({
+      take: 500,
       where,
       include: {
         activity: {

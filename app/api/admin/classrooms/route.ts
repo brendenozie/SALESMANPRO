@@ -36,6 +36,7 @@ export const GET = withApiHandler(async (request, context) => {
   } catch (e) {}
 
   const classrooms = await prisma.classroom.findMany({
+    take: 200,
     where: { companyId },
     select: CLASSROOM_LIST_SELECT,
     orderBy: { name: "asc" },

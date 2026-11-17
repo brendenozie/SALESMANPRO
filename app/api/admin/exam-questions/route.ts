@@ -54,6 +54,7 @@ async function getExamQuestions(request: Request) {
   } catch (e) {}
   
   const examQuestions = await prisma.examQuestion.findMany({
+    take: 500,
     where: whereClause,
     include: {
       exam: {

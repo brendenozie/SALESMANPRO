@@ -50,6 +50,7 @@ export const GET = withApiHandler(async (req: Request) => {
   } catch (e) {}
 
   const materials = await prisma.courseMaterial.findMany({
+    take: 200,
     where: {
       ...(courseId && { courseId }),
       ...(companyId && {

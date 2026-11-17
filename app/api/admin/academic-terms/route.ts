@@ -35,6 +35,7 @@ export const GET = withApiHandler(
     } catch (e) {}
 
     const terms = await prisma.term.findMany({
+      take: 200,
       where: {
         companyId,
         ...(academicYearId ? { academicYearId } : {}),

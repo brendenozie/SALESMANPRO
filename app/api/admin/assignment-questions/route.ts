@@ -72,6 +72,7 @@ async function getAssignmentQuestions(request: Request) {
 
   // 2. Database Fetch (Cache Miss)
   const questions = await prisma.courseAssignmentQuestion.findMany({
+    take: 500,
     where: { assignmentId },
     select: QUESTION_SELECT,
     orderBy: { order: 'asc' },

@@ -125,6 +125,7 @@ export const DELETE = withApiHandler(
 
     // Delete assignments & preserve historical student attempts associated with this activity
     const assignments = await prisma.activityAssignment.findMany({
+      take: 500,
       where: { activityId },
       select: { id: true },
     });

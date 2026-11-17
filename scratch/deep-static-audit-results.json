@@ -8,7 +8,7 @@
     "unauthenticatedFinancialOrOrdersCount": 19,
     "bodyCompanyIdTrustRiskCount": 256,
     "errorMessageLeakageCount": 383,
-    "unboundedFindManyCount": 179,
+    "unboundedFindManyCount": 165,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
@@ -649,7 +649,7 @@
           "GET",
           "POST"
         ],
-        "line": 83,
+        "line": 84,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -741,7 +741,7 @@
           "GET",
           "POST"
         ],
-        "line": 187,
+        "line": 188,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -765,7 +765,7 @@
           "GET",
           "POST"
         ],
-        "line": 56,
+        "line": 57,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1125,7 +1125,7 @@
           "GET",
           "POST"
         ],
-        "line": 41,
+        "line": 42,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -1359,7 +1359,7 @@
           "GET",
           "POST"
         ],
-        "line": 52,
+        "line": 53,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -3613,7 +3613,7 @@
           "GET",
           "POST"
         ],
-        "line": 91,
+        "line": 92,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -7660,43 +7660,6 @@
     ],
     "unboundedFindMany": [
       {
-        "routeFile": "app/api/admin/academic-terms/route.ts",
-        "endpoint": "/api/admin/academic-terms",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 37,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/activities/[id]/route.ts",
-        "endpoint": "/api/admin/activities/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PATCH",
-          "DELETE"
-        ],
-        "line": 127,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/activity-assignments/route.ts",
-        "endpoint": "/api/admin/activity-assignments",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 33,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/announcements/route.ts",
         "endpoint": "/api/admin/announcements",
         "category": "admin",
@@ -7718,54 +7681,6 @@
           "POST"
         ],
         "line": 23,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/assignment-questions/route.ts",
-        "endpoint": "/api/admin/assignment-questions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 74,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/assignment-submissions/route.ts",
-        "endpoint": "/api/admin/assignment-submissions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 52,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/class-schedules/route.ts",
-        "endpoint": "/api/admin/class-schedules",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 49,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/classrooms/route.ts",
-        "endpoint": "/api/admin/classrooms",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 38,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
@@ -7856,30 +7771,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/course-materials/route.ts",
-        "endpoint": "/api/admin/course-materials",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 52,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/course-modules/route.ts",
-        "endpoint": "/api/admin/course-modules",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 23,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/courses/[id]/route.ts",
         "endpoint": "/api/admin/courses/[id]",
         "category": "admin",
@@ -7917,18 +7808,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/admin/educators/route.ts",
-        "endpoint": "/api/admin/educators",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 113,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/admin/event-registrations/route.ts",
         "endpoint": "/api/admin/event-registrations",
         "category": "admin",
@@ -7938,53 +7817,6 @@
           "POST"
         ],
         "line": 55,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/exam-categories/route.ts",
-        "endpoint": "/api/admin/exam-categories",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 27,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/exam-questions/route.ts",
-        "endpoint": "/api/admin/exam-questions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 56,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/exam-submissions/route.ts",
-        "endpoint": "/api/admin/exam-submissions",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "line": 86,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/admin/exams/route.ts",
-        "endpoint": "/api/admin/exams",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 112,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {

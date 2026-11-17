@@ -21,6 +21,7 @@ export const GET = withApiHandler(async (request: Request) => {
   }
 
   const modules = await prisma.module.findMany({
+    take: 200,
     where: {
       ...(courseId ? { courseId } : {}),
       ...(companyId ? { companyId } : {}),

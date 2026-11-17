@@ -111,6 +111,7 @@ async function getEducators(request: Request) {
 
   // 2. Query Primary Database Node
   const educators = await prisma.educator.findMany({
+    take: 200,
     where: companyId ? { companyId } : {},
     include: educatorIncludeConfig,
     orderBy: { user: { name: "asc" } },

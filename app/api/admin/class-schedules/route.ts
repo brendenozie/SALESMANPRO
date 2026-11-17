@@ -47,6 +47,7 @@ export const GET = withApiHandler(async (request: Request, context) => {
   } catch (e) {}
 
   const schedules = await prisma.classSchedule.findMany({
+    take: 500,
     where: filters,
     select: SCHEDULE_SELECT,
     orderBy: { startTime: "asc" },

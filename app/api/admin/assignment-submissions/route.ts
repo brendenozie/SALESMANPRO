@@ -50,6 +50,7 @@ async function getSubmissions(request: Request) {
     cacheKey,
     async () => {
       const submissions = await prisma.assignmentSubmission.findMany({
+        take: 500,
         where: { 
           companyId,
           ...(assignmentId && { assignmentId }),
