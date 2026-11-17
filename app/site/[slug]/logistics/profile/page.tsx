@@ -204,9 +204,8 @@ export default function CustomerLogisticsProfilePage() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`pb-4 text-xs font-black uppercase tracking-wider relative transition-colors ${
-                activeTab === tab.id ? "text-cyan-400" : "text-slate-400 hover:text-white"
-              }`}
+              className={`pb-4 text-xs font-black uppercase tracking-wider relative transition-colors ${activeTab === tab.id ? "text-cyan-400" : "text-slate-400 hover:text-white"
+                }`}
             >
               {tab.label}
               {activeTab === tab.id && (

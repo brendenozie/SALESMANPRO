@@ -249,11 +249,10 @@ export default function LogisticsCheckoutPage() {
                       key={m.id}
                       type="button"
                       onClick={() => setPaymentMethod(m.id as any)}
-                      className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all ${
-                        paymentMethod === m.id
-                          ? "bg-cyan-500/20 border-cyan-500 text-white"
-                          : "bg-slate-900 border-white/10 text-slate-400 hover:text-white"
-                      }`}
+                      className={`p-3 rounded-xl border text-xs font-bold flex items-center gap-2 transition-all ${paymentMethod === m.id
+                        ? "bg-cyan-500/20 border-cyan-500 text-white"
+                        : "bg-slate-900 border-white/10 text-slate-400 hover:text-white"
+                        }`}
                     >
                       <m.icon className="w-4 h-4 shrink-0" />
                       {m.label}
@@ -290,8 +289,8 @@ export default function LogisticsCheckoutPage() {
                     {processingPayment
                       ? "Processing..."
                       : paymentMethod === "CASH_ON_DELIVERY"
-                      ? "Confirm Cash on Delivery"
-                      : "Pay Now & Confirm Booking"}
+                        ? "Confirm Cash on Delivery"
+                        : "Pay Now & Confirm Booking"}
                   </button>
                 )}
               </div>
