@@ -2030,7 +2030,6 @@ export const getCategoryMenus = (
         minTier: "Ghuba Basic",
       },
       {
-        label: "Inventory",
         label: "Inventory & Pharmacy",
         icon: ClipboardDocumentListIcon,
         minTier: "Ghuba Growth",
