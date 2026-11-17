@@ -17,7 +17,11 @@ export const GET = withApiHandler(
           { slug: rawCompanyIdentifier },
         ],
       },
-      select: { id: true, currency: true },
+      select: {
+        id: true,
+        currency: true,
+        nonprofitOrgProfile: { select: { organizationType: true, enabledModules: true } },
+      },
     });
 
     if (!companyRecord) {
@@ -123,6 +127,8 @@ export const GET = withApiHandler(
 
       const responseData = {
         currency: companyRecord.currency || "KES",
+        organizationType: companyRecord.nonprofitOrgProfile?.organizationType || "NGO",
+        enabledModules: companyRecord.nonprofitOrgProfile?.enabledModules || null,
         metrics: {
           totalDonations: donationAggregate._sum.amount || 0,
           activeCampaigns,

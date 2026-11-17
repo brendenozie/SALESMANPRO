@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { BuildingOfficeIcon, ShieldCheckIcon, CheckCircleIcon } from "@heroicons/react/24/outline";
+import { BuildingOfficeIcon, ShieldCheckIcon, CheckCircleIcon, AdjustmentsHorizontalIcon } from "@heroicons/react/24/outline";
+import { DEFAULT_ENABLED_MODULES, EnabledModulesMap, ORGANIZATION_PRESETS, NonprofitModuleKey } from "@/lib/nonprofit/presets";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -46,6 +47,7 @@ export default function NonprofitSettingsPage() {
     membershipCurrency: "KES",
     autoApproveMembers: false,
   });
+  const [enabledModules, setEnabledModules] = useState<EnabledModulesMap>(DEFAULT_ENABLED_MODULES);
 
   useEffect(() => {
     (async () => {
@@ -75,6 +77,9 @@ export default function NonprofitSettingsPage() {
               membershipCurrency: p.membershipCurrency || c?.currency || "KES",
               autoApproveMembers: Boolean(p.autoApproveMembers),
             });
+            if (p.enabledModules && typeof p.enabledModules === "object") {
+              setEnabledModules({ ...DEFAULT_ENABLED_MODULES, ...(p.enabledModules as any) });
+            }
           } else if (c) {
             setForm((prev) => ({
               ...prev,
@@ -115,6 +120,7 @@ export default function NonprofitSettingsPage() {
         membershipFeeAmount: Number(form.membershipFeeAmount) || 0,
         membershipCurrency: form.membershipCurrency || "KES",
         autoApproveMembers: form.autoApproveMembers,
+        enabledModules,
       };
 
       const res = await fetch(`${apiBaseUrl}/admin/nonprofit/profile`, {
@@ -315,6 +321,44 @@ export default function NonprofitSettingsPage() {
               />
               Auto-approve new membership applications
             </label>
+          </div>
+
+          <div className="pt-4 border-t border-gray-100">
+            <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2 mb-2">
+              <AdjustmentsHorizontalIcon className="w-5 h-5 text-emerald-600" />
+              Configurable Organizational Model & Active Modules
+            </h2>
+            <p className="text-xs text-gray-500 mb-4">
+              Choose a preset tailored to your organization or toggle individual modules on/off.
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+              {Object.entries(ORGANIZATION_PRESETS).map(([key, preset]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => {
+                    setForm((prev) => ({ ...prev, organizationType: preset.organizationType }));
+                    setEnabledModules({ ...preset.modules });
+                  }}
+                  className="text-left p-3.5 rounded-xl border border-gray-200 hover:border-emerald-500 hover:bg-emerald-50/40 transition"
+                >
+                  <p className="font-semibold text-sm text-gray-900">{preset.label}</p>
+                  <p className="text-xs text-gray-500 mt-0.5">{preset.description}</p>
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
+              {(Object.keys(DEFAULT_ENABLED_MODULES) as NonprofitModuleKey[]).map((mod) => (
+                <label key={mod} className="flex items-center gap-2 text-xs font-medium text-gray-700 bg-gray-50 px-3 py-2 rounded-lg">
+                  <input
+                    type="checkbox"
+                    checked={enabledModules[mod]}
+                    onChange={(e) => setEnabledModules({ ...enabledModules, [mod]: e.target.checked })}
+                  />
+                  <span className="capitalize">{mod.replace(/([A-Z])/g, " $1")}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
           <div className="flex justify-end">

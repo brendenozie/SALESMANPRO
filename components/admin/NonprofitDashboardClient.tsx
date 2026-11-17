@@ -38,6 +38,8 @@ interface VolunteerGrowth {
 
 interface NonprofitDashboardData {
   currency?: string;
+  organizationType?: string;
+  enabledModules?: Record<string, boolean> | null;
   metrics: {
     totalDonations: number;
     activeCampaigns: number;
@@ -123,6 +125,8 @@ type Props = NonprofitDashboardData & {
 
 export default function NonprofitDashboardClient({
   currency = "KES",
+  organizationType,
+  enabledModules,
   metrics,
   tasks = [],
   charts = { monthlyDonations: [], volunteerGrowth: [] },
@@ -142,8 +146,11 @@ export default function NonprofitDashboardClient({
     ...(metrics || {}),
   };
 
+  const isEnabled = (key: string) => !enabledModules || enabledModules[key] !== false;
+
   const cards = [
     {
+      moduleKey: "donations",
       title: "YTD Confirmed Donations",
       value: `${currency} ${(safeMetrics.totalDonations ?? 0).toLocaleString()}`,
       icon: GiftIcon,
@@ -152,6 +159,7 @@ export default function NonprofitDashboardClient({
       href: `/admin/${routeSlug}/donations`,
     },
     {
+      moduleKey: "campaigns",
       title: "Active Campaigns",
       value: safeMetrics.activeCampaigns ?? 0,
       icon: MegaphoneIcon,
@@ -160,6 +168,7 @@ export default function NonprofitDashboardClient({
       href: `/admin/${routeSlug}/campaigns`,
     },
     {
+      moduleKey: "members",
       title: "Active Members",
       value: `${safeMetrics.activeMembers ?? 0} (${safeMetrics.pendingMembers ?? 0} pending)`,
       icon: UsersIcon,
@@ -168,6 +177,7 @@ export default function NonprofitDashboardClient({
       href: `/admin/${routeSlug}/members`,
     },
     {
+      moduleKey: "volunteers",
       title: "Approved Volunteers",
       value: safeMetrics.totalVolunteers ?? 0,
       icon: ClipboardDocumentCheckIcon,
@@ -176,6 +186,7 @@ export default function NonprofitDashboardClient({
       href: `/admin/${routeSlug}/volunteers`,
     },
     {
+      moduleKey: "communityGroups",
       title: "Active Community Groups",
       value: safeMetrics.activeGroups ?? 0,
       icon: UserGroupIcon,
@@ -184,6 +195,7 @@ export default function NonprofitDashboardClient({
       href: `/admin/${routeSlug}/community-groups`,
     },
     {
+      moduleKey: "beneficiaries",
       title: "Open Beneficiary Cases",
       value: safeMetrics.openBeneficiaries ?? 0,
       icon: ShieldCheckIcon,
@@ -192,6 +204,7 @@ export default function NonprofitDashboardClient({
       href: `/admin/${routeSlug}/beneficiaries`,
     },
     {
+      moduleKey: "events",
       title: "Upcoming Events",
       value: safeMetrics.upcomingEvents ?? 0,
       icon: CalendarDaysIcon,
@@ -200,14 +213,15 @@ export default function NonprofitDashboardClient({
       href: `/admin/${routeSlug}/manage-events`,
     },
     {
+      moduleKey: "impact",
       title: "Impact & Reports",
-      value: "M&E",
+      value: organizationType || "M&E",
       icon: ChartBarIcon,
       color: "text-amber-600 border-amber-400 bg-amber-50",
       description: "Indicators, governance & exports",
       href: `/admin/${routeSlug}/impact`,
     },
-  ];
+  ].filter((c) => isEnabled(c.moduleKey));
 
   return (
     <div className="min-h-screen bg-gray-50 pb-12">
