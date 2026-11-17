@@ -15,21 +15,28 @@
  * deployments never execute duplicate runs, and sleeps between ticks to keep
  * CPU and memory overhead minimal.
  */
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 require("./resolve-alias");
 const lifecycle_1 = require("../lib/blog/lifecycle");
 const bookingReminderNotifier_1 = require("../lib/services/bookingReminderNotifier");
 const weeklyDigestDeliveryService_1 = require("../lib/learning-engine/weeklyDigestDeliveryService");
+const fitnessService_1 = require("../server/services/fitnessService");
+const prismadb_1 = __importDefault(require("../server/db/prismadb"));
 const distributed_lock_1 = require("../lib/lock/distributed-lock");
 const TICK_INTERVAL_MS = 60_000; // 1 minute lightweight wake-up check
 const BLOG_PUBLISH_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
 const BOOKING_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
+const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
 const BOOKING_REMINDER_HOURS_AHEAD = Math.max(1, Math.min(168, parseInt(process.env.BOOKING_REMINDER_HOURS_AHEAD || "24", 10) || 24));
 let isRunning = true;
 let lastBlogPublishAt = 0;
 let lastBookingReminderAt = 0;
 let lastWeeklyDigestAt = 0;
+let lastFitnessExpiryAt = 0;
 async function runWithLock(lockKey, leaseSeconds, label, fn) {
     const lock = await (0, distributed_lock_1.acquireLock)(lockKey, leaseSeconds);
     if (!lock) {
@@ -78,10 +85,32 @@ async function runTick() {
             }
         });
     }
+    if (!isRunning)
+        return;
+    if (now - lastFitnessExpiryAt >= FITNESS_EXPIRY_INTERVAL_MS) {
+        lastFitnessExpiryAt = now;
+        await runWithLock("cron:fitness_expiry_reminders", 1800, "FitnessExpiryReminders", async () => {
+            const companies = await prismadb_1.default.fitnessMembership.findMany({
+                where: { status: "ACTIVE" },
+                select: { companyId: true },
+                distinct: ["companyId"],
+            });
+            let totalChecked = 0;
+            let totalSent = 0;
+            for (const row of companies) {
+                const res = await (0, fitnessService_1.dispatchExpiringMembershipReminders)(row.companyId, 7);
+                totalChecked += res.checked;
+                totalSent += res.sentCount;
+            }
+            if (totalChecked > 0 || totalSent > 0) {
+                console.log(`[CronWorker] FitnessExpiryReminders: tenants=${companies.length}, checked=${totalChecked}, sent=${totalSent}`);
+            }
+        });
+    }
 }
 async function startWorker() {
     console.log("🚀 Starting SalesmanPro Lightweight Cron Worker...");
-    console.log(`   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | WeeklyLearningDigest=6h (ISO-week idempotent)`);
+    console.log(`   Schedules: BlogPublish=5m | BookingReminders=30m (${BOOKING_REMINDER_HOURS_AHEAD}h ahead) | WeeklyLearningDigest=6h | FitnessExpiryReminders=6h`);
     await runTick();
     while (isRunning) {
         await new Promise((resolve) => setTimeout(resolve, TICK_INTERVAL_MS));

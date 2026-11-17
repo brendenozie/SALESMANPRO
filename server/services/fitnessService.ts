@@ -371,7 +371,7 @@ export async function updateMembershipStatus(
   const mappedClientStatus =
     remainingActive || effectiveStatus === FitnessMembershipStatus.ACTIVE
       ? "ACTIVE"
-      : effectiveStatus === FitnessMembershipStatus.FROZEN
+      : effectiveStatus === FitnessMembershipStatus.SUSPENDED
       ? "FROZEN"
       : effectiveStatus === FitnessMembershipStatus.PENDING
       ? "PENDING"

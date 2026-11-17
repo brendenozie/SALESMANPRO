@@ -65,6 +65,7 @@ async function transitionDeliveryStatus(payload) {
     const { deliveryId, actorId, actorName, note, lat, lng, locationName, failureReason, } = payload;
     const signatureUrl = payload.signatureUrl || payload.proof?.signatureUrl;
     const imageUrl = payload.imageUrl || payload.proof?.imageUrl;
+    const otpCode = payload.otpCode || payload.proof?.otpCode;
     const recipientName = payload.recipientName || payload.proof?.recipientName;
     const recipientPhone = payload.recipientPhone || payload.proof?.recipientPhone;
     const currentDelivery = await prismadb_1.default.delivery.findUnique({
@@ -72,14 +73,28 @@ async function transitionDeliveryStatus(payload) {
         include: {
             CustomerOrders: true,
             stops: true,
+            proofs: { take: 1 },
         },
     });
     if (!currentDelivery) {
         throw new Error(`Delivery not found: ${deliveryId}`);
     }
-    // Validate state machine (allow override if admin, but check)
-    if (!isValidTransition(currentDelivery.status, nextStatus)) {
-        console.warn(`[LIFECYCLE WARNING] Transition from ${currentDelivery.status} to ${nextStatus} is non-standard.`);
+    // Enforce state machine transitions (allow explicit admin override only when flagged)
+    if (!payload.forceOverride && !isValidTransition(currentDelivery.status, nextStatus)) {
+        throw new Error(`Invalid delivery status transition from ${currentDelivery.status} to ${nextStatus}`);
+    }
+    // Enforce Proof of Delivery on completion/delivery (unless returning or already has proof)
+    const isCompletionTransition = nextStatus === "DELIVERED" || nextStatus === "COMPLETED";
+    const isFromReturn = currentDelivery.status === "RETURNED" || currentDelivery.status === "DELIVERED";
+    if (isCompletionTransition &&
+        !isFromReturn &&
+        !payload.skipProofCheck &&
+        !payload.forceOverride) {
+        const hasIncomingProof = Boolean(signatureUrl || imageUrl || otpCode || recipientName);
+        const hasExistingProof = currentDelivery.proofs.length > 0;
+        if (!hasIncomingProof && !hasExistingProof) {
+            throw new Error(`Proof of delivery (signature, photo, OTP, or recipient name) is required to mark delivery as ${nextStatus}`);
+        }
     }
     // Execute in Prisma Transaction for absolute data integrity
     return await prismadb_1.default.$transaction(async (tx) => {
@@ -89,12 +104,15 @@ async function transitionDeliveryStatus(payload) {
         };
         if (note)
             updateData.notes = note;
-        if (nextStatus === 'COMPLETED' || nextStatus === 'DELIVERED') {
-            // mark any stops delivered
+        if (nextStatus === "COMPLETED" || nextStatus === "DELIVERED") {
+            // Only mark PENDING or ARRIVED stops as DELIVERED; preserve FAILED/SKIPPED stops
             await tx.deliveryStop.updateMany({
-                where: { deliveryId },
+                where: {
+                    deliveryId,
+                    status: { in: ["PENDING", "ARRIVED"] },
+                },
                 data: {
-                    status: 'DELIVERED',
+                    status: "DELIVERED",
                     deliveredAt: new Date(),
                 },
             });
@@ -160,13 +178,14 @@ async function transitionDeliveryStatus(payload) {
             },
         });
         // 4. Record Proof of Delivery if provided
-        if (signatureUrl || imageUrl || recipientName) {
+        if (signatureUrl || imageUrl || otpCode || recipientName) {
             await tx.deliveryProof.create({
                 data: {
                     deliveryId,
                     type: signatureUrl ? 'SIGNATURE' : imageUrl ? 'PHOTO' : 'OTP',
                     signatureUrl: signatureUrl || null,
                     imageUrl: imageUrl || null,
+                    otpCode: otpCode || null,
                     recipientName: recipientName || currentDelivery.customerName || 'Authorized Recipient',
                     recipientPhone: recipientPhone || currentDelivery.customerContact || null,
                     notes: note || null,

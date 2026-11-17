@@ -11,6 +11,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.createSupportRequest = exports.escalateToHuman = void 0;
 const repository_1 = require("../../repository");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
+const supportService_1 = require("@/lib/support/supportService");
 async function escalateToHuman(args, context) {
     // Update conversation mode to HUMAN
     await repository_1.whatsappRepository.escalateConversation(context.conversationId, args.reason);
@@ -49,21 +50,25 @@ async function escalateToHuman(args, context) {
 }
 exports.escalateToHuman = escalateToHuman;
 async function createSupportRequest(args, context) {
-    // Create an inquiry or notification for store support
-    await prismadb_1.default.inquiry.create({
-        data: {
-            clientName: context.customerName ?? context.phoneNumber,
-            clientPhone: context.phoneNumber,
-            clientEmail: context.customerEmail ?? `wa-${context.waId}@support.local`,
-            message: `[${args.priority ?? "MEDIUM"}] ${args.subject}: ${args.description}`,
-            companyId: context.companyId,
-        },
-    }).catch(() => undefined);
+    const ticket = await (0, supportService_1.createTicket)({
+        subject: args.subject,
+        message: args.description,
+        customerName: context.customerName ?? context.phoneNumber,
+        customerEmail: context.customerEmail ?? `wa-${context.waId}@support.local`,
+        customerPhone: context.phoneNumber,
+        priority: args.priority ?? "MEDIUM",
+        channel: "WHATSAPP",
+        environment: "SALESMANPRO_PLATFORM",
+        companyId: context.companyId,
+        productModule: "whatsapp-support",
+    }).catch(() => null);
     return {
         success: true,
         action: "create_support_request",
-        message: `Your support request ("${args.subject}") has been logged with reference to your phone number. Our team will review it and reply soon.`,
-        data: { created: true },
+        message: ticket
+            ? `Your support ticket **${ticket.ticketNumber}** ("${args.subject}") has been created. Our team will review it and reply soon.`
+            : `Your support request ("${args.subject}") has been logged with reference to your phone number. Our team will review it and reply soon.`,
+        data: { created: true, ticketId: ticket?.id, ticketNumber: ticket?.ticketNumber },
     };
 }
 exports.createSupportRequest = createSupportRequest;

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getAdaptiveRecommendations = exports.recordActivityOutcome = exports.getLearnerEngagementState = void 0;
+exports.updateLearnerWeeklyGoal = exports.getAdaptiveRecommendations = exports.recordActivityOutcome = exports.getLearnerEngagementState = void 0;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const activityEngine_1 = require("./activityEngine");
 const DEFAULT_MISSIONS = [
@@ -41,6 +41,7 @@ async function getLearnerEngagementState(companyId, userId, contextType) {
     return {
         xp,
         level: Math.max(1, Math.floor(xp / 100) + 1),
+        weeklyGoalLessons: typeof raw.weeklyGoalLessons === "number" ? raw.weeklyGoalLessons : 5,
         badges: Array.isArray(raw.badges) ? raw.badges : [],
         missions: Array.isArray(raw.missions) && raw.missions.length > 0 ? raw.missions : DEFAULT_MISSIONS,
         topicMastery: raw.topicMastery && typeof raw.topicMastery === "object" ? raw.topicMastery : {},
@@ -165,6 +166,7 @@ async function getAdaptiveRecommendations(companyId, userId, contextType) {
     return {
         xp: state.xp,
         level: state.level,
+        weeklyGoalLessons: state.weeklyGoalLessons ?? 5,
         badges: state.badges,
         missions: state.missions,
         needsPractice,
@@ -172,3 +174,32 @@ async function getAdaptiveRecommendations(companyId, userId, contextType) {
     };
 }
 exports.getAdaptiveRecommendations = getAdaptiveRecommendations;
+async function updateLearnerWeeklyGoal(companyId, userId, contextType, weeklyGoalLessons) {
+    const clamped = Math.min(50, Math.max(1, Math.round(Number(weeklyGoalLessons) || 5)));
+    const state = await getLearnerEngagementState(companyId, userId, contextType);
+    state.weeklyGoalLessons = clamped;
+    const memoryKey = getContextKey(contextType, userId);
+    const existing = await prismadb_1.default.aIAgentMemory.findFirst({
+        where: { companyId, scope: "CONVERSATION", key: memoryKey },
+        select: { id: true },
+    });
+    if (existing) {
+        await prismadb_1.default.aIAgentMemory.update({
+            where: { id: existing.id },
+            data: { metadata: state },
+        });
+    }
+    else {
+        await prismadb_1.default.aIAgentMemory.create({
+            data: {
+                companyId,
+                scope: "CONVERSATION",
+                key: memoryKey,
+                content: `Learning Engine (${contextType}) — Goal ${clamped} lessons/week`,
+                metadata: state,
+            },
+        });
+    }
+    return state;
+}
+exports.updateLearnerWeeklyGoal = updateLearnerWeeklyGoal;
