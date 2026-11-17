@@ -25,6 +25,7 @@ export async function GET(
     }
 
     const ownerProfiles = await prisma.propertyOwner.findMany({
+      take: 100,
       where: {
         companyId: company.id,
         userId: session.user.id,

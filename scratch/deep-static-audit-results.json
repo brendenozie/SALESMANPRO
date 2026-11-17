@@ -8,7 +8,7 @@
     "unauthenticatedFinancialOrOrdersCount": 19,
     "bodyCompanyIdTrustRiskCount": 256,
     "errorMessageLeakageCount": 383,
-    "unboundedFindManyCount": 165,
+    "unboundedFindManyCount": 149,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
@@ -5097,7 +5097,7 @@
         "methods": [
           "GET"
         ],
-        "line": 70,
+        "line": 71,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5109,7 +5109,7 @@
           "GET",
           "POST"
         ],
-        "line": 72,
+        "line": 73,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5131,7 +5131,7 @@
         "methods": [
           "GET"
         ],
-        "line": 119,
+        "line": 120,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -6951,7 +6951,7 @@
           "GET",
           "POST"
         ],
-        "line": 89,
+        "line": 92,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -8497,63 +8497,6 @@
         "detail": "prisma.*.findMany() without take: limit"
       },
       {
-        "routeFile": "app/api/doctor/profile/appointments/route.ts",
-        "endpoint": "/api/doctor/profile/appointments",
-        "category": "doctor",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 48,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/doctor/profile/diagnoses/route.ts",
-        "endpoint": "/api/doctor/profile/diagnoses",
-        "category": "doctor",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 21,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/doctor/profile/patients/route.ts",
-        "endpoint": "/api/doctor/profile/patients",
-        "category": "doctor",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 24,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/doctor/profile/prescriptions/route.ts",
-        "endpoint": "/api/doctor/profile/prescriptions",
-        "category": "doctor",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 27,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/doctor/profile/products-used/route.ts",
-        "endpoint": "/api/doctor/profile/products-used",
-        "category": "doctor",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 38,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
         "routeFile": "app/api/ghuba/listings/[id]/save/route.ts",
         "endpoint": "/api/ghuba/listings/[id]/save",
         "category": "ghuba",
@@ -9212,135 +9155,6 @@
           "POST"
         ],
         "line": 321,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/automotive/rental-booking/route.ts",
-        "endpoint": "/api/site/[slug]/automotive/rental-booking",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "POST"
-        ],
-        "line": 59,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/blog/[id]/comments/route.ts",
-        "endpoint": "/api/site/[slug]/blog/[id]/comments",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "POST",
-          "PATCH"
-        ],
-        "line": 45,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/blog/[id]/engage/route.ts",
-        "endpoint": "/api/site/[slug]/blog/[id]/engage",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 103,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/fitness/bookings/route.ts",
-        "endpoint": "/api/site/[slug]/fitness/bookings",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "POST",
-          "DELETE"
-        ],
-        "line": 19,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/healthcare/booking/route.ts",
-        "endpoint": "/api/site/[slug]/healthcare/booking",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 36,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/me/owner-portfolio/route.ts",
-        "endpoint": "/api/site/[slug]/me/owner-portfolio",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
-        ],
-        "line": 27,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/me/properties-dashboard/route.ts",
-        "endpoint": "/api/site/[slug]/me/properties-dashboard",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
-        ],
-        "line": 65,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/me/purchases/route.ts",
-        "endpoint": "/api/site/[slug]/me/purchases",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
-        ],
-        "line": 36,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/media/subscriptions/route.ts",
-        "endpoint": "/api/site/[slug]/media/subscriptions",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 29,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/travel/packages/route.ts",
-        "endpoint": "/api/site/[slug]/travel/packages",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
-        ],
-        "line": 50,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/site/[slug]/travel/reviews/route.ts",
-        "endpoint": "/api/site/[slug]/travel/reviews",
-        "category": "site",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 36,
         "detail": "prisma.*.findMany() without take: limit"
       },
       {

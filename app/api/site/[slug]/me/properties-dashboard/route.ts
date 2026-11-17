@@ -63,6 +63,7 @@ export async function GET(
 
     // 2. Fetch Saved Properties (Wishlist)
     const wishlists = await prisma.wishlist.findMany({
+      take: 200,
       where: { userId: activeUserId },
       include: {
         WishlistItem: {

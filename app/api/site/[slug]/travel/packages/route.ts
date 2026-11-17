@@ -48,6 +48,7 @@ export async function GET(
 
     const now = new Date();
     const packages = await prisma.tourPackage.findMany({
+      take: 200,
       where,
       include: {
         destinations: {

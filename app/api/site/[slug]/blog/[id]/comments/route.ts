@@ -43,6 +43,7 @@ export async function GET(
     if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
     const comments = await prisma.comment.findMany({
+      take: 500,
       where: {
         blogId: id,
         blog: { companyId: company.id, status: "PUBLISHED", isDeleted: false },

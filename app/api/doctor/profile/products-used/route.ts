@@ -36,6 +36,7 @@ async function getHandler(request: Request) {
 
     // Fetch OrderItems associated with this doctor's appointments
     let orderItems = await prisma.orderItem.findMany({
+      take: 500,
       where: whereClause,
       include: {
         product: {

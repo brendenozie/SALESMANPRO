@@ -19,6 +19,7 @@ async function getHandler(request: Request) {
   };
 
   const diagnoses = await prisma.diagnosis.findMany({
+    take: 500,
     where: whereClause,
     include: {
       patient: { include: { user: { select: { id: true, name: true } } } },

@@ -22,6 +22,7 @@ async function getDoctorPatients(request: Request) {
   try {
     // 3. Fetch distinct patients linked to this doctor
     const appointments = await prisma.appointment.findMany({
+      take: 500,
       where: { doctorId },
       select: {
         userId: true,

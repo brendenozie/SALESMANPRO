@@ -34,6 +34,7 @@ export async function GET(
 
     // 1. Fetch digital content access records (Media / Videos / Articles)
     const accessRecords = await prisma.contentAccess.findMany({
+      take: 200,
       where: {
         OR: [
           ...(userId ? [{ userId }, { consumerId: userId }] : []),
@@ -46,6 +47,7 @@ export async function GET(
 
     // 2. Fetch customer order records
     const orders = await prisma.customerOrder.findMany({
+      take: 200,
       where: {
         OR: [
           ...(userId ? [{ consumerId: userId }] : []),

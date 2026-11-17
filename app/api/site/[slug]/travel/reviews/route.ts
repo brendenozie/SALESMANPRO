@@ -34,6 +34,7 @@ export async function GET(
     }
 
     const reviews = await prisma.tourReview.findMany({
+      take: 200,
       where: { companyId: company.id, tourPackageId, status: "PUBLISHED" },
       orderBy: { createdAt: "desc" },
     });

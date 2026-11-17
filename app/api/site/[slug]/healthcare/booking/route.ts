@@ -34,11 +34,13 @@ export async function GET(
 
     const [services, doctors] = await Promise.all([
       prisma.service.findMany({
+        take: 200,
         where: { companyId: company.id, status: "ACTIVE" },
         orderBy: { name: "asc" },
         select: { id: true, name: true, description: true, price: true, duration: true },
       }),
       prisma.doctor.findMany({
+        take: 200,
         where: { companyId: company.id, status: "ACTIVE" },
         include: { User: { select: { name: true, profilePicture: true } } },
         orderBy: { createdAt: "asc" },
@@ -51,6 +53,7 @@ export async function GET(
       const dayEnd = new Date(`${dateParam}T23:59:59.999Z`);
       if (!Number.isNaN(dayStart.getTime())) {
         const existingAppointments = await prisma.appointment.findMany({
+          take: 200,
           where: {
             companyId: company.id,
             ...(doctorId ? { doctorId } : {}),

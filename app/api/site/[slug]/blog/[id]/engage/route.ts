@@ -101,6 +101,7 @@ export async function POST(
         update: { optionId: body.optionId },
       });
       const votes = await prisma.blogPollVote.findMany({
+        take: 1000,
         where: { pollId: body.pollId },
         select: { optionId: true },
       });

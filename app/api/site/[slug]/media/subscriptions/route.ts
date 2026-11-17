@@ -27,6 +27,7 @@ export async function GET(
     }
 
     const plans = await prisma.membershipPlan.findMany({
+      take: 100,
       where: { companyId: company.id, hasDigitalAccess: true, isActive: true },
       orderBy: { price: "asc" },
       select: {

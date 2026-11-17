@@ -17,11 +17,13 @@ export async function GET(
 
     const [trainers, locations] = await Promise.all([
       prisma.educator.findMany({
+        take: 200,
         where: { companyId: company.id, status: "ACTIVE" },
         include: { user: { select: { id: true, name: true, email: true, image: true } } },
         orderBy: { createdAt: "desc" },
       }),
       prisma.location.findMany({
+        take: 200,
         where: { companyId: company.id },
         select: { id: true, name: true },
         orderBy: { name: "asc" },

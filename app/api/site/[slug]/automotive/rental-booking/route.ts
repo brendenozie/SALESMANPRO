@@ -57,6 +57,7 @@ export async function POST(
 
     // Check existing non-cancelled bookings for overlapping date ranges on this vehicle
     const existingBookings = await prisma.serviceBooking.findMany({
+      take: 500,
       where: {
         companyId: company.id,
         marketplaceListingId: vehicle.id,

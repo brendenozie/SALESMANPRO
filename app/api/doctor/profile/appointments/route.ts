@@ -46,6 +46,7 @@ async function getDoctorAppointments(request: Request) {
 
     // 3. Fetch Appointments
     const appointments = await prisma.appointment.findMany({
+      take: 500,
       where: whereClause,
       include: {
         user: { select: { name: true, email: true, phone: true } },

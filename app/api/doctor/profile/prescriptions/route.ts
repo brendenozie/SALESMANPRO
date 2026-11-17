@@ -25,6 +25,7 @@ async function getHandler(request: Request) {
     }
 
     let prescriptions = await prisma.prescription.findMany({
+      take: 500,
       where: whereClause,
       include: {
         patient: { include: { user: { select: { name: true } } } },
