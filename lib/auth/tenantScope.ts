@@ -107,25 +107,27 @@ export async function resolveAuthorizedCompany(
   }
 
   // If targetCompanyId was specified and differs from user's primary companyId,
-  // we verify explicit company ownership or staff profile relationship in database.
+  // we first validate format to prevent Prisma P2023 crashes or unnecessary queries.
   if (targetCompanyId) {
+    if (!isValidObjectId(targetCompanyId)) {
+      return {
+        authorized: false,
+        error: "Invalid company identifier or format",
+        status: 400,
+      };
+    }
+
     try {
-      const isObjId = isValidObjectId(targetCompanyId);
-      const company = isObjId
-        ? await prisma.company.findUnique({
-            where: { id: targetCompanyId },
-            select: { id: true, userId: true, slug: true },
-          })
-        : await prisma.company.findFirst({
-            where: { slug: targetCompanyId },
-            select: { id: true, userId: true, slug: true },
-          });
+      const company = await prisma.company.findUnique({
+        where: { id: targetCompanyId },
+        select: { id: true, userId: true, slug: true },
+      });
 
       if (!company) {
         return {
           authorized: false,
-          error: isObjId ? "Company tenant not found" : "Invalid company identifier or format",
-          status: isObjId ? 404 : 400,
+          error: "Company tenant not found",
+          status: 404,
         };
       }
 
@@ -177,6 +179,14 @@ export async function resolveAuthorizedCompany(
         status: 403,
       };
     } catch (err) {
+      // If user's primary companyId is already bound to another tenant, reject cross-tenant access with 403
+      if (user.companyId && user.companyId !== targetCompanyId) {
+        return {
+          authorized: false,
+          error: "Forbidden: You do not have access to this tenant company",
+          status: 403,
+        };
+      }
       return {
         authorized: false,
         error: "Failed to verify tenant company credentials",
@@ -205,7 +215,7 @@ export async function resolveAuthorizedCompany(
     if (staffProfile?.companyId) {
       return { authorized: true, companyId: staffProfile.companyId, status: 200 };
     }
-  } catch {}
+  } catch { }
 
   return {
     authorized: false,
