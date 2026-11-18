@@ -153,6 +153,8 @@ async function handlePost(req: Request, context: HandlerContext) {
     return NextResponse.json({ message: "Company not found" }, { status: 404 });
   }
 
+  const companyId = company.id;
+
   if (!organizer || !organizer.role ||!["ADMIN", "EDUCATOR"].includes(organizer.role)) {
     return NextResponse.json(
       { message: "Invalid organizer or insufficient permissions" },
