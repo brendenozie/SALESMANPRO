@@ -132,13 +132,13 @@ export async function isAllowedReturnUrl(raw: string | null | undefined): Promis
   }
 
   try {
-    const { fetchWithCache } = await import("../cache");
+    const { fetchWithCache } = await import(/* webpackIgnore: true */ "../cache");
     const cacheKey = `allowed_return_host:${host}`;
 
     return await fetchWithCache(
       cacheKey,
       async () => {
-        const prisma = (await import("../../server/db/prismadb")).default;
+        const prisma = (await import(/* webpackIgnore: true */ "../../server/db/prismadb")).default;
         const classified = classifyHost(host);
         const company = await prisma.company.findFirst({
           where: {

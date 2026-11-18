@@ -209,3 +209,9 @@ function formatPhone(phone: string): string {
   }
   throw new Error(`Invalid phone number format for M-Pesa: ${phone}. Expected 2547XXXXXXXX or 2541XXXXXXXX`);
 }
+
+/**
+ * Backward compatibility alias for executeStkPush.
+ */
+export const initiateStkPush = executeStkPush;
+

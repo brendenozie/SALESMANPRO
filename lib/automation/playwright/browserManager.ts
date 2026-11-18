@@ -71,6 +71,20 @@ export interface PageChallengeInfo {
   details: string;
 }
 
+declare const __non_webpack_require__: any;
+
+function safeDynamicRequire(pkgName: string): any {
+  try {
+    if (typeof __non_webpack_require__ !== 'undefined') {
+      return __non_webpack_require__(pkgName);
+    }
+    // eslint-disable-next-line no-eval
+    return eval('require')(pkgName);
+  } catch {
+    return null;
+  }
+}
+
 export class BrowserManager {
   private static instance: BrowserManager;
   private activeSessions: Map<string, BrowserSession> = new Map();
@@ -99,15 +113,11 @@ export class BrowserManager {
   }
 
   private getPlaywright(): any {
-    try {
-      return require('playwright');
-    } catch {
-      try {
-        return require('playwright-core');
-      } catch {
-        throw new Error('Playwright is not installed. Please install playwright or playwright-core.');
-      }
+    const pw = safeDynamicRequire('playwright') || safeDynamicRequire('playwright-core');
+    if (!pw) {
+      throw new Error('Playwright is not installed. Please install playwright or playwright-core.');
     }
+    return pw;
   }
 
   /**

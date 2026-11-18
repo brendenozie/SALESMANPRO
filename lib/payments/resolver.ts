@@ -888,3 +888,9 @@ export async function getAvailableStorePaymentMethods(options: {
     currency,
   };
 }
+
+/**
+ * Backward compatibility alias for resolvePaymentConfiguration.
+ */
+export const resolvePaymentCredentials = resolvePaymentConfiguration;
+

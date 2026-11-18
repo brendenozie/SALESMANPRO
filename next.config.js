@@ -56,6 +56,9 @@ const nextConfig = {
     'micro',
     'pdfjs-dist',
     '@pdf-lib/fontkit',
+    'playwright',
+    'playwright-core',
+    'ffmpeg-static',
   ],
 
   experimental: {

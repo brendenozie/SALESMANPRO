@@ -46,6 +46,8 @@ const s3 = new S3Client({
 const BUCKET_NAME =
   process.env.ABUCKET_NAME || process.env.AWS_BUCKET_NAME || "salesmanpro";
 
+declare const __non_webpack_require__: any;
+
 /**
  * Detect available FFmpeg binary on host/container.
  */
@@ -54,7 +56,8 @@ export function getFfmpegBinary(): string | null {
     return process.env.FFMPEG_PATH;
   }
   try {
-    const ffmpegStatic = require("ffmpeg-static");
+    const dynamicRequire = typeof __non_webpack_require__ !== "undefined" ? __non_webpack_require__ : eval("require");
+    const ffmpegStatic = dynamicRequire("ffmpeg-static");
     if (ffmpegStatic && fs.existsSync(ffmpegStatic)) {
       return ffmpegStatic;
     }

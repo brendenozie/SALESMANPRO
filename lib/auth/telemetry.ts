@@ -1,5 +1,4 @@
 // lib/auth/telemetry.ts
-import { randomUUID } from "crypto";
 
 export type AuthTelemetryStage =
   | "button_click"
@@ -20,10 +19,11 @@ export type AuthTelemetryStage =
 
 export function generateCorrelationId(): string {
   try {
-    return randomUUID().replace(/-/g, "").slice(0, 12);
-  } catch {
-    return Math.random().toString(36).substring(2, 14);
-  }
+    if (typeof globalThis !== "undefined" && globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
+      return globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 12);
+    }
+  } catch {}
+  return Math.random().toString(36).substring(2, 14);
 }
 
 export function maskEmail(email?: string | null): string {

@@ -12,6 +12,8 @@ import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { AdCampaignStatus, AdvertiserType, AdBiddingStrategy, AdObjective } from "@/lib/ads/types";
 import { AdBudgetService } from "@/lib/ads/adBudgetService";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req: NextRequest) {
   try {
     const auth = await resolveAIAuth(req);
