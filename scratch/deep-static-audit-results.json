@@ -11,7 +11,7 @@
     "unboundedFindManyCount": 0,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 1074,
+    "wildcardCorsFiles": 75,
     "noRateLimitFiles": 0
   },
   "results": {
@@ -23,7 +23,7 @@
     "unboundedFindMany": [],
     "nPlusOneLoops": [],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 1074,
+    "wildcardCorsFiles": 75,
     "noRateLimitFiles": 0,
     "withApiHandlerCount": 1026,
     "withApiHandlerAuthDisabled": [

@@ -11,6 +11,7 @@ import {
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { trackRequest } from "@/lib/observability/tracker";
+import { resolveCorsHeaders } from "@/lib/cors";
 
 export type HandlerContext = {
   params: any;
@@ -35,17 +36,7 @@ export interface ApiHandlerOptions {
 }
 
 /* -----------------------------------------
-   GLOBAL CORS HEADERS (APPLIED TO ALL ROUTES)
------------------------------------------- */
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, PATCH, OPTIONS",
-  "Access-Control-Allow-Headers":
-    "Content-Type, Authorization, cache-control, x-api-key, X-Requested-With, x-request-id, idempotency-key, x-idempotency-key",
-};
-
-/* -----------------------------------------
-   Attach CORS headers, Correlation ID & Server-Timing
+   Attach Correlation ID, Server-Timing & Headers
 ------------------------------------------ */
 function applyHeadersAndTiming(
   response: Response,
@@ -53,9 +44,6 @@ function applyHeadersAndTiming(
   requestId: string,
   extraHeaders: Record<string, string> = {},
 ) {
-  Object.entries(CORS_HEADERS).forEach(([key, value]) => {
-    response.headers.set(key, value);
-  });
   Object.entries(extraHeaders).forEach(([key, value]) => {
     response.headers.set(key, value);
   });
@@ -96,41 +84,50 @@ export function withApiHandler(
     let lockAcquired = false;
     let lockTenantScope = "global";
 
-    const sendResponse = (
+    const sendResponse = async (
       response: Response,
       durationMs: number,
       reqId: string = requestId,
       extraHeaders: Record<string, string> = {},
       errorObj?: any,
     ) => {
-      if (request.method !== "OPTIONS" && !requestPath.startsWith("/api/super-admin/observability")) {
-        try {
-          trackRequest({
-            requestId: reqId,
-            method: request.method,
-            route: requestPath,
-            statusCode: response.status,
-            durationMs,
-            hostname: url.hostname,
-            tenantId: context.companyId,
-            userRole: context.user?.role,
-            ip: request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || undefined,
-            userAgent: request.headers.get("user-agent") || undefined,
-            errorMessage: errorObj?.message,
-            errorStack: errorObj?.stack,
-          });
-        } catch {}
-      }
-      return applyHeadersAndTiming(response, durationMs, reqId, extraHeaders);
-    };
+        if (request.method !== "OPTIONS" && !requestPath.startsWith("/api/super-admin/observability")) {
+          try {
+            trackRequest({
+              requestId: reqId,
+              method: request.method,
+              route: requestPath,
+              statusCode: response.status,
+              durationMs,
+              hostname: url.hostname,
+              tenantId: context.companyId,
+              userRole: context.user?.role,
+              ip: request.headers.get("x-forwarded-for") || request.headers.get("x-real-ip") || undefined,
+              userAgent: request.headers.get("user-agent") || undefined,
+              errorMessage: errorObj?.message,
+              errorStack: errorObj?.stack,
+            });
+          } catch { }
+        }
+        const corsHeaders = await resolveCorsHeaders(request);
+        return applyHeadersAndTiming(response, durationMs, reqId, {
+          ...corsHeaders,
+          ...extraHeaders,
+        });
+      };
 
     try {
       // --- OPTIONS (preflight) ---
       if (request.method === "OPTIONS") {
+        const corsHeaders = await resolveCorsHeaders(request);
+        const origin = request.headers.get("origin");
+        // Preflight fails closed with 403 if an untrusted Origin attempts cross-origin preflight
+        const status = origin && !corsHeaders["Access-Control-Allow-Origin"] ? 403 : 204;
         return applyHeadersAndTiming(
-          new Response(null, { status: 204 }),
+          new Response(null, { status }),
           0,
           requestId,
+          corsHeaders,
         );
       }
 
@@ -415,7 +412,7 @@ export function withApiHandler(
             response.status,
             responseBody,
           );
-        } catch {}
+        } catch { }
       }
 
       const duration = Date.now() - startTime;
