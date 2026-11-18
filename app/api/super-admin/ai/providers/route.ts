@@ -22,7 +22,7 @@ const upsertProviderSchema = z.object({
           const status = error instanceof AIPlatformError ? error.statusCode : 500;
           console.error("[SUPER_ADMIN_AI_PROVIDERS_GET_ERROR]", error);
           return NextResponse.json(
-            { success: false, error: status < 500 ? error.message : "Failed to fetch providers" },
+            { success: false, error: "Failed to fetch providers" },
             { status }
           );
         }
@@ -44,7 +44,7 @@ const upsertProviderSchema = z.object({
             const status = error instanceof AIPlatformError ? error.statusCode : 500;
             console.error("[SUPER_ADMIN_AI_PROVIDERS_POST_ERROR]", error);
             return NextResponse.json(
-              { success: false, error: status < 500 ? error.message : "Failed to save provider" },
+              { success: false, error: "Failed to save provider" },
               { status }
             );
           }

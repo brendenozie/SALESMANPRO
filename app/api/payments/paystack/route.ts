@@ -339,7 +339,7 @@ export async function GET(req: Request) {
 //     return NextResponse.json({ success: true, data: result });
 //   } catch (error: any) {
 //     console.error("Payment verification error:", error);
-//     return NextResponse.json({ success: false, message: error.message }, { status: 500 });
+// return NextResponse.json({ success: false, message: "Payment verification failed" }, { status: 500 });
 //   }
 // }
 

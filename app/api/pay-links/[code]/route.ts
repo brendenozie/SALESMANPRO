@@ -53,7 +53,7 @@ export async function GET(
   } catch (error: any) {
     console.error("[PayLink Code GET Error]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to resolve pay link." },
+      { success: false, error: "Failed to resolve pay link." },
       { status: 500, headers: CORS_HEADERS },
     );
   }
@@ -81,8 +81,9 @@ export async function POST(
       { status: 200, headers: CORS_HEADERS },
     );
   } catch (error: any) {
+    console.error("[PayLink Error]", error);
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Failed to process pay link request." },
       { status: 500, headers: CORS_HEADERS },
     );
   }
@@ -123,8 +124,9 @@ export async function PATCH(
       { status: 400, headers: CORS_HEADERS },
     );
   } catch (error: any) {
+    console.error("[PayLink Error]", error);
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Failed to process pay link request." },
       { status: 500, headers: CORS_HEADERS },
     );
   }

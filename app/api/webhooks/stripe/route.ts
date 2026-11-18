@@ -40,7 +40,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     console.error("[STRIPE_SIGNATURE_VERIFY_ERROR]:", err.message);
     return NextResponse.json(
-      { error: `Invalid webhook signature: ${err.message}` },
+      { error: "Invalid webhook signature" },
       { status: 400 },
     );
   }

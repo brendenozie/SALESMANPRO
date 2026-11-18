@@ -81,7 +81,7 @@ export const dynamic = "force-dynamic";
         const status = error instanceof AIPlatformError ? error.statusCode : 500;
         console.error("[SUPER_ADMIN_GROWTH_SETTINGS_GET_ERROR]", error);
         return NextResponse.json(
-          { success: false, error: status < 500 ? error.message : "Failed to load growth settings" },
+          { success: false, error: "Failed to load growth settings" },
           { status }
         );
       }
@@ -118,7 +118,7 @@ export const dynamic = "force-dynamic";
     const status = error instanceof AIPlatformError ? error.statusCode : 500;
     console.error("[SUPER_ADMIN_GROWTH_SETTINGS_POST_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: status < 500 ? error.message : "Failed to save growth settings" },
+      { success: false, error: "Failed to save growth settings" },
       { status }
     );
   }

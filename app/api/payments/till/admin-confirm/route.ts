@@ -35,7 +35,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     console.error("[TILL_ADMIN_CONFIRM_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to confirm Till payment" },
+      { success: false, error: "Failed to confirm Till payment" },
       { status: 400 },
     );
   }

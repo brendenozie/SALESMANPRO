@@ -175,7 +175,7 @@ export async function POST(req: Request) {
     Sentry.captureException(err);
     console.error("[PAYPAL_WEBHOOK_ERROR]:", err.message);
     return NextResponse.json(
-      { ok: false, error: err.message },
+      { ok: false, error: "Webhook processing failed" },
       { status: 400 },
     );
   }

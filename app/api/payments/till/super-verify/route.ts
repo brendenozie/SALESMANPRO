@@ -36,7 +36,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     console.error("[TILL_SUPER_VERIFY_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to verify Till payment" },
+      { success: false, error: "Failed to verify Till payment" },
       { status: 400 },
     );
   }

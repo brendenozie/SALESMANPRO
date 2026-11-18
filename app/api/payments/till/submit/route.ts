@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     console.error("[TILL_SUBMIT_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to submit Till payment code" },
+      { success: false, error: "Failed to submit Till payment code" },
       { status: 400 },
     );
   }

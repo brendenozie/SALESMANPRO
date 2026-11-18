@@ -161,7 +161,7 @@ export async function POST(req: Request) {
     console.error("Till subscribe error:", err);
 
     return NextResponse.json(
-      { message: err.message || "Server error" },
+      { message: "Server error" },
       { status: 500 }
     );
   }

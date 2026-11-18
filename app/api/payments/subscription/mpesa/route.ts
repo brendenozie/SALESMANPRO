@@ -189,7 +189,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     console.error("[SUBSCRIPTION_MPESA_STK_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to initiate M-Pesa subscription payment" },
+      { success: false, error: "Failed to initiate M-Pesa subscription payment" },
       { status: 500 },
     );
   }
@@ -244,7 +244,7 @@ export async function GET(req: Request) {
       checkoutRequestId: payment.gatewayRef,
     });
   } catch (err: any) {
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Failed to query subscription payment status" }, { status: 500 });
   }
 }
 

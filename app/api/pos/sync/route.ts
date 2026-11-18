@@ -141,7 +141,7 @@ export const POST = withApiHandler(async (req, context) => {
   } catch (err: any) {
     console.error("[POS_SYNC_ENDPOINT_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Internal sync error" },
+      { success: false, error: "Internal sync error" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -29,7 +29,7 @@ const upsertModelSchema = z.object({
             const status = error instanceof AIPlatformError ? error.statusCode : 500;
             console.error("[SUPER_ADMIN_AI_MODELS_GET_ERROR]", error);
             return NextResponse.json(
-              { success: false, error: status < 500 ? error.message : "Failed to fetch AI models" },
+              { success: false, error: "Failed to fetch AI models" },
               { status }
             );
           }
@@ -51,7 +51,7 @@ export const POST = withApiHandler(
               const status = error instanceof AIPlatformError ? error.statusCode : 500;
               console.error("[SUPER_ADMIN_AI_MODELS_POST_ERROR]", error);
               return NextResponse.json(
-                { success: false, error: status < 500 ? error.message : "Failed to save AI model" },
+                { success: false, error: "Failed to save AI model" },
                 { status }
               );
             }
@@ -73,7 +73,7 @@ export const PATCH = withApiHandler(
       const status = error instanceof AIPlatformError ? error.statusCode : 500;
       console.error("[SUPER_ADMIN_AI_MODELS_PATCH_ERROR]", error);
       return NextResponse.json(
-        { success: false, error: status < 500 ? error.message : "Failed to toggle AI model" },
+        { success: false, error: "Failed to toggle AI model" },
         { status }
       );
     }

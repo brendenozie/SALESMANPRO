@@ -210,12 +210,7 @@ export async function POST(request: NextRequest) {
     }
   } catch (error: any) {
     console.error("[STK_PUSH_FEE_ERROR]", error);
-    return formatResponse(
-      false,
-      null,
-      error.message || "Failed to initiate M-Pesa payment. Please try again.",
-      500,
-    );
+    return formatResponse(false, null, "Failed to initiate M-Pesa payment. Please try again.", 500);
   }
 }
 

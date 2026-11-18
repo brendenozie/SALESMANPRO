@@ -16,7 +16,7 @@ export const GET = withApiHandler(
       const status = error instanceof AIPlatformError ? error.statusCode : 500;
       console.error("[SUPER_ADMIN_AI_ANALYTICS_ERROR]", error);
       return NextResponse.json(
-        { success: false, error: status < 500 ? error.message : "Failed to fetch AI analytics" },
+        { success: false, error: "Failed to fetch AI analytics" },
         { status }
       );
     }

@@ -32,7 +32,7 @@ export async function GET(req: Request) {
   } catch (err: any) {
     console.error("[TILL_PENDING_GET_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to fetch pending Till payments" },
+      { success: false, error: "Failed to fetch pending Till payments" },
       { status: 500 },
     );
   }

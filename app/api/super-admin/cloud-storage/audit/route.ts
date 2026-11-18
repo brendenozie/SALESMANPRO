@@ -78,8 +78,9 @@ export const dynamic = "force-dynamic";
           });
   } catch (err: any) {
     if (err instanceof CloudStorageAuthError) {
-      return NextResponse.json(
-        { success: false, error: err.message, code: err.code },
+    const authErrorMsg = err.message || "Unauthorized";
+    return NextResponse.json(
+      { success: false, error: authErrorMsg, code: err.code },
         { status: err.statusCode }
       );
     }

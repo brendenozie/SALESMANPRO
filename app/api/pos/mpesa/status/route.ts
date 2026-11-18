@@ -34,7 +34,7 @@ export const GET = withApiHandler(
     } catch (error: any) {
       console.error('[API pos/mpesa/status] error:', error);
       return NextResponse.json(
-        { success: false, error: error.message || 'Internal server error' },
+        { success: false, error: 'Internal server error' },
         { status: 500 }
       );
     }

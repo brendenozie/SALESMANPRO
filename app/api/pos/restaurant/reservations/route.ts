@@ -68,7 +68,7 @@ async function handlePostReservation(req: Request, context: HandlerContext) {
     });
     return formatResponse(true, created, "Reservation created", 201);
   } catch (err: any) {
-    return formatResponse(false, null, err.message || "Failed to create reservation", 409);
+    return formatResponse(false, null, "Failed to create reservation", 409);
   }
 }
 
@@ -93,7 +93,7 @@ async function handlePatchReservation(req: Request, context: HandlerContext) {
     });
     return formatResponse(true, updated, "Reservation updated", 200);
   } catch (err: any) {
-    return formatResponse(false, null, err.message || "Failed to update reservation", 409);
+    return formatResponse(false, null, "Failed to update reservation", 409);
   }
 }
 

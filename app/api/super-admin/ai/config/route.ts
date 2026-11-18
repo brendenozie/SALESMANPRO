@@ -30,7 +30,7 @@ export const dynamic = "force-dynamic";
           const status = error instanceof AIPlatformError ? error.statusCode : 500;
           console.error("[SUPER_ADMIN_AI_CONFIG_GET_ERROR]", error);
           return NextResponse.json(
-            { success: false, error: status < 500 ? error.message : "Failed to load AI configuration" },
+            { success: false, error: "Failed to load AI configuration" },
             { status }
           );
         }
@@ -110,7 +110,7 @@ export const dynamic = "force-dynamic";
               const status = error instanceof AIPlatformError ? error.statusCode : 500;
               console.error("[SUPER_ADMIN_AI_CONFIG_POST_ERROR]", error);
               return NextResponse.json(
-                { success: false, error: status < 500 ? error.message : "Failed to update AI configuration" },
+                { success: false, error: "Failed to update AI configuration" },
                 { status }
               );
             }

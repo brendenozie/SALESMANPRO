@@ -374,7 +374,7 @@ export async function POST(req: NextRequest) {
       error: error.message,
     });
     return NextResponse.json(
-      { success: false, message: error.message || "Handover exchange failed", error: error.message },
+      { success: false, message: "Handover exchange failed", error: "Handover exchange failed" },
       { status: 500 },
     );
   }

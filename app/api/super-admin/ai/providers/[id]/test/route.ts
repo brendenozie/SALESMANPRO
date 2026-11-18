@@ -21,7 +21,7 @@ export const POST = withApiHandler(
       const status = error instanceof AIPlatformError ? error.statusCode : 500;
       console.error("[SUPER_ADMIN_AI_PROVIDER_TEST_ERROR]", error);
       return NextResponse.json(
-        { success: false, error: status < 500 ? error.message : "Provider test failed" },
+        { success: false, error: "Provider test failed" },
         { status }
       );
     }

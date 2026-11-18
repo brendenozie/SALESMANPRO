@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     return formatResponse(true, session, "Active session retrieved", 200);
   } catch (error: any) {
     console.error("[POS_SESSION_GET_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to get POS session", 500);
+    return formatResponse(false, null, "Failed to get POS session", 500);
   }
 }
 
@@ -215,7 +215,7 @@ export async function POST(req: Request) {
     );
   } catch (error: any) {
     console.error("[POS_SESSION_POST_ERROR]", error);
-    return formatResponse(false, null, error.message || "Failed to start POS session", 500);
+    return formatResponse(false, null, "Failed to start POS session", 500);
   }
 }
 

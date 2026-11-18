@@ -99,7 +99,7 @@ export const dynamic = "force-dynamic";
     const status = error instanceof AIPlatformError ? error.statusCode : 500;
     console.error("[REGISTER_META_TEMPLATE_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: status < 500 ? error.message : "Failed to register Meta template" },
+      { success: false, error: "Failed to register Meta template" },
       { status }
     );
   }

@@ -33,7 +33,7 @@ export const dynamic = "force-dynamic";
             const status = error instanceof AIPlatformError ? error.statusCode : 500;
             console.error("[SUPER_ADMIN_AI_PROVIDER_PATCH_ERROR]", error);
             return NextResponse.json(
-              { success: false, error: status < 500 ? error.message : "Failed to update provider" },
+              { success: false, error: "Failed to update provider" },
               { status }
             );
           }
@@ -58,7 +58,7 @@ export const dynamic = "force-dynamic";
     const status = error instanceof AIPlatformError ? error.statusCode : 500;
     console.error("[SUPER_ADMIN_AI_PROVIDER_DELETE_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: status < 500 ? error.message : "Failed to delete provider" },
+      { success: false, error: "Failed to delete provider" },
       { status }
     );
   }

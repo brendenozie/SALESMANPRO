@@ -124,7 +124,7 @@ export const dynamic = "force-dynamic";
   const status = error instanceof AIPlatformError ? error.statusCode : 500;
   console.error("[GROWTH_TEST_SEARCH_ERROR]", error);
   return NextResponse.json(
-    { success: false, error: status < 500 ? error.message : "Search test failed" },
+    { success: false, error: "Search test failed" },
     { status }
   );
 }

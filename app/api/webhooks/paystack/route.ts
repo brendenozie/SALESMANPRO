@@ -398,6 +398,6 @@ export async function POST(req: Request) {
           } catch (err: any) {
             Sentry.captureException(err);
             console.error("[PAYSTACK_WEBHOOK_ERROR]", err);
-            return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
+            return NextResponse.json({ ok: false, error: "Webhook processing failed" }, { status: 500 });
           }
         }

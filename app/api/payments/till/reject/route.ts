@@ -33,7 +33,7 @@ export async function POST(req: Request) {
   } catch (err: any) {
     console.error("[TILL_REJECT_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to reject payment" },
+      { success: false, error: "Failed to reject payment" },
       { status: 400 },
     );
   }

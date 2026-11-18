@@ -217,7 +217,7 @@ export const dynamic = "force-dynamic";
           const status = error instanceof AIPlatformError ? error.statusCode : 500;
           console.error("[SUPER_ADMIN_AI_QUALITY_ERROR]", error);
           return NextResponse.json(
-            { success: false, error: status < 500 ? error.message : "Failed to load AI Quality Telemetry" },
+            { success: false, error: "Failed to load AI Quality Telemetry" },
             { status }
           );
         }
