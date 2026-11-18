@@ -24,8 +24,8 @@ const SCHEDULE_SELECT = {
 
 // --- GET: Single Schedule
 const getClassSchedule = async (_req: Request, context: { params: { id: string, companyId: string }; user?: any }) => {
-  const { id, companyId } = context.params;
-  // const companyId = context.user?.companyId;
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId || context.params?.companyId;
 
   const cacheKey = `admin:classSchedule:${companyId}`;
 
@@ -51,8 +51,8 @@ const getClassSchedule = async (_req: Request, context: { params: { id: string, 
 
 // --- PATCH: Update Schedule
 const updateClassSchedule = async (req: Request, context: { params: { id: string, companyId: string }; user?: any }) => {
-  const { id, companyId } = context.params;
-  // const companyId = context.user?.companyId;
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId || context.params?.companyId;
   const body = await req.json();
 
   if (body.dayOfWeek && !VALID_DAYS.has(body.dayOfWeek)) {
@@ -97,8 +97,8 @@ const updateClassSchedule = async (req: Request, context: { params: { id: string
 
 // --- DELETE: Remove Schedule
 const deleteClassSchedule = async (_req: Request, context: { params: { id: string, companyId: string }; user?: any }) => {
-  const { id, companyId } = context.params;
-  // const companyId = context.user?.companyId;
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId || context.params?.companyId;
 
   try {
     await prisma.classSchedule.delete({ where: { id, companyId } });

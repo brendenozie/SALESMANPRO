@@ -97,11 +97,11 @@ const getCases = async (req: Request) => {
   return NextResponse.json(payload, { status: 200 });
 };
 
-const createCase = async (req: Request) => {
+const createCase = async (req: Request, context: any) => {
   const body = await req.json();
   const auth = await authorizeFinanceTenant(req, body?.companyId || null);
   if (!auth.authorized) return auth.response;
-  const companyId = auth.companyId;
+  const companyId = context.companyId || auth.companyId;
 
   const { title, description, clientId, assignedToUserId, caseType, status, notes } = body;
 

@@ -76,7 +76,8 @@ const baseSelect = {
 
 export const GET = withApiHandler(async (request, context) => {
   
-  const { user, companyId: authorizedCompanyId } = context;
+  const authorizedCompanyId = context.companyId || context.user?.companyId;
+  const user = context.user;
 
   if (!user)
     return formatResponse(false, null, "Unauthorized access parameters", 401);
@@ -172,7 +173,8 @@ export const GET = withApiHandler(async (request, context) => {
 
 export const PUT = withApiHandler(async (request, context) => {
   
-  const { user, companyId: authorizedCompanyId } = context;
+  const authorizedCompanyId = context.companyId || context.user?.companyId;
+  const user = context.user;
   if (!user)
     return formatResponse(false, null, "Unauthorized access parameters", 401);
 
@@ -305,7 +307,8 @@ export const PUT = withApiHandler(async (request, context) => {
 });
 
 export const DELETE = withApiHandler(async (request, context) => {
-  const { user, companyId: authorizedCompanyId } = context;
+  const authorizedCompanyId = context.companyId || context.user?.companyId;
+  const user = context.user;
   if (!user)
     return formatResponse(false, null, "Unauthorized access parameters", 401);
 

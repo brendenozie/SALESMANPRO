@@ -6,13 +6,13 @@ import { formatResponse } from "@/lib/formatResponse";
 
 import { NextResponse } from "next/server";
 
-export async function POST(req: Request) {
+export const POST = withApiHandler(async (req: Request, context) => {
   try {
     const body = await req.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
     const {
       id,
       name,
-      companyId,
       productId,
       commissionType,
       rate,
@@ -86,9 +86,9 @@ export async function POST(req: Request) {
   }
 }
 
-export async function GET(req: Request) {
+export const GET = withApiHandler(async (req: Request, context) => {
   const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
 
   if (!companyId) {
     return NextResponse.json({ error: "Company ID required" }, { status: 400 });

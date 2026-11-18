@@ -7,10 +7,10 @@ import { AssetTrackingAction } from "@prisma/client";
 // =======================================================================
 // GET /api/admin/asset-tracking?assetId=...&companyId=...
 // =======================================================================
-async function handleGetAssetTracking(request: Request) {
+async function handleGetAssetTracking(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
   const assetId = searchParams.get("assetId");
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
 
   const whereClause: any = {};
   if (assetId) {
@@ -36,7 +36,8 @@ async function handleGetAssetTracking(request: Request) {
 // =======================================================================
 // POST /api/admin/asset-tracking
 // =======================================================================
-async function handlePostAssetTracking(request: Request) {
+async function handlePostAssetTracking(request: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { assetId, action = "ASSIGNED", performedBy, date, notes } = body;
 

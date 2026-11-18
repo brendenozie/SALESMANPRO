@@ -54,7 +54,8 @@ export const GET = withApiHandler(async (request, context) => {
 // POST /api/classrooms
 export const POST = withApiHandler(async (request, context) => {
   const body = await request.json();
-  const { name, description, academicLevelId, capacity, companyId } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { name, description, academicLevelId, capacity } = body;
   
   // OPTIMIZATION: Securely inject companyId from auth context
   // const companyId = context.user?.companyId;

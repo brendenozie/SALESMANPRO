@@ -8,6 +8,7 @@ import { DeliveryStatus, Prisma } from "@prisma/client";
 
 export const PUT = withApiHandler(async (request, context) => {
   const { deliveryId } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
   // const userCompanyId = context.user?.companyId;
   const body = await request.json();
 
@@ -33,7 +34,7 @@ export const PUT = withApiHandler(async (request, context) => {
     const updated = await prisma.delivery.update({
       where: { 
         id: deliveryId,
-        companyId: body.companyId // Security constraint
+        companyId: companyId // Security constraint
       },
       data,
       select: {

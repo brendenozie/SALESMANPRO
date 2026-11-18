@@ -121,18 +121,19 @@ export const GET = withApiHandler(async (req, { user }) => {
   );
 });
 
-export const POST = withApiHandler(async (req, { user }) => {
+export const POST = withApiHandler(async (req, context) => {
+  const user = context.user;
   if (!user) {
     return formatResponse(false, "Unauthorized", "error", 401);
   }
 
   const body = await req.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     patientId,
     amount,
     invoiceDate,
     dueDate,
-    companyId,
     items,
     notes,
     status,

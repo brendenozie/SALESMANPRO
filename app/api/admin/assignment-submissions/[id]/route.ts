@@ -10,7 +10,9 @@ interface Params {
 // =======================
 // PATCH — Update submission & grade
 // =======================
-async function updateSubmission(request: Request, { params }: Params) {
+async function updateSubmission(request: Request, context: any) {
+  const params = context.params;
+  const companyId = context.companyId || context.user?.companyId;
   const { id } = params;
   const body = await request.json();
 

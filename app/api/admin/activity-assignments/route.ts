@@ -57,8 +57,8 @@ export const GET = withApiHandler(
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
     const body = await request.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
     const {
-      companyId,
       activityId,
       studentId,    // optional — if assigning to individual
       classroomId,  // optional — if assigning to whole class

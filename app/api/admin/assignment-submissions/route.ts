@@ -33,9 +33,9 @@ const flattenSubmission = (s: any) => ({
   reviewedBy: undefined,
 });
 
-async function getSubmissions(request: Request) {
+async function getSubmissions(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get('companyId');
+  const companyId = context.companyId || context.user?.companyId || searchParams.get('companyId');
   const assignmentId = searchParams.get('assignmentId');
   const studentId = searchParams.get('studentId');
 
@@ -79,9 +79,10 @@ async function getSubmissions(request: Request) {
   return formatResponse(true, responseData, null, 200);
 }
 
-async function createSubmission(request: Request) {
+async function createSubmission(request: Request, context: any) {
   const body = await request.json();
   let { assignmentId, studentId, courseId, companyId, submissionContent, submissionUrl, responses } = body;
+  companyId = context.companyId || context.user?.companyId || companyId;
 
   if (!assignmentId || !studentId) {
     return formatResponse(false, null, "Missing assignmentId or studentId.", 400);

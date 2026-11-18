@@ -87,10 +87,11 @@ export const GET = withApiHandler(async (request) => {
   }
 });
 
-export const POST = withApiHandler(async (request) => {
+export const POST = withApiHandler(async (request, context) => {
   try {
     const body = await request.json();
-    const { companyId, title, publishedAt, authorId } = body;
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const { title, publishedAt, authorId } = body;
 
     if (!companyId || !title || !publishedAt || !authorId) {
       return formatResponse(false, null, "Required fields missing", 400);

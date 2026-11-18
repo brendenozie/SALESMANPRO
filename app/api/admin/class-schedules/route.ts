@@ -65,11 +65,13 @@ export const GET = withApiHandler(async (request: Request, context) => {
 }, { requireAuth: true });
 
 export const POST = withApiHandler(async (request: Request, context) => {
-  // const companyId = context.user?.companyId;
   const body = await request.json();
-  const { 
-    courseId, educatorId, classroomId, academicLevelId, 
-    dayOfWeek, startTime, endTime, topic, meetingLink, companyId 
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    courseId,
+    classroomId,
+    educatorId,
+    dayOfWeek, startTime, endTime, topic, meetingLink 
   } = body;
 
   // 1. Basic Validation

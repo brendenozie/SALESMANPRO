@@ -172,15 +172,15 @@ export const GET = withApiHandler(async (request, context) => {
 // =====================
 // POST /api/sales-agents
 // =====================
-export const POST = withAuthAndRateLimit(async (request) => {
+export const POST = withApiHandler(async (request, context) => {
   try {
     const body = await request.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
     let {
       name,
       email,
       phoneNumber,
       password,
-      companyId,
       specialties,
       regions,
       profileImageUrl,

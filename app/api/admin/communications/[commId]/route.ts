@@ -8,7 +8,8 @@ import { formatResponse } from '@/lib/formatResponse';
 import { Prisma } from '@prisma/client';
 
 
-async function handlePut(request: Request, context: { params: { adminSlug: string; commId: string }; user?: any }) {
+async function handlePut(request: Request, context: { params: { adminSlug: string; commId: string }; user?: any; companyId?: string }) {
+  const companyId = context.companyId || context.user?.companyId;
   const { adminSlug, commId } = context.params;
   const body = await request.json();
   const { subject, content, communicationType, status, recipients, scheduledDate } = body;
@@ -82,94 +83,3 @@ async function handleDelete(request: Request, context: { params: { adminSlug: st
 
 export const PUT = withApiHandler(handlePut);
 export const DELETE = withApiHandler(handleDelete);
-// import { NextResponse } from 'next/server';
-
-
-//   if (!company) {
-//     return NextResponse.json({ message: 'Company not found.' }, { status: 404 });
-//   }
-
-//   const existingCommunication = await prisma.communication.findUnique({
-//     where: { id: commId },
-//     select: { companyId: true },
-//   });
-
-//   if (!existingCommunication || existingCommunication.companyId !== company.id) {
-//     return NextResponse.json({ message: 'Communication not found or does not belong to this company.' }, { status: 404 });
-//   }
-
-//   let updateData: any = { // Use 'any' or a derived type for Prisma update data
-//     subject,
-//     content,
-//     communicationType,
-//     status,
-//     recipients,
-//     sentDate: null,
-//     scheduledDate: null,
-//   };
-
-//   if (status === 'SENT') {
-//     updateData.sentDate = scheduledDate ? new Date(scheduledDate) : new Date();
-//   } else if (status === 'SCHEDULED') {
-//     if (!scheduledDate) {
-//       return NextResponse.json({ message: 'Scheduled date is required for scheduled communications.' }, { status: 400 });
-//     }
-//     updateData.scheduledDate = new Date(scheduledDate);
-//   }
-
-//   const updatedCommunication = await prisma.communication.update({
-//     where: { id: commId },
-//     data: updateData,
-//   });
-
-//   // Formatting response structure
-//   const formattedUpdatedCommunication = {
-//     id: updatedCommunication.id,
-//     subject: updatedCommunication.subject,
-//     content: updatedCommunication.content,
-//     communicationType: updatedCommunication.communicationType,
-//     status: updatedCommunication.status,
-//     recipients: updatedCommunication.recipients,
-//     sentDate: updatedCommunication.sentDate ? updatedCommunication.sentDate.toISOString().split('T')[0] : null,
-//     scheduledDate: updatedCommunication.scheduledDate ? updatedCommunication.scheduledDate.toISOString().slice(0, 16) : null,
-//   };
-
-//   return NextResponse.json(formattedUpdatedCommunication);
-// }
-
-// 
-// async function handleDelete(request: Request, context: HandlerContext): Promise<Response> {
-//   const { adminSlug, commId } = context.params;
-
-//   const company = await prisma.company.findUnique({
-//     where: { slug: adminSlug },
-//     select: { id: true },
-//   });
-
-//   if (!company) {
-//     return NextResponse.json({ message: 'Company not found.' }, { status: 404 });
-//   }
-
-//   const communicationToDelete = await prisma.communication.findUnique({
-//     where: { id: commId },
-//     select: { companyId: true },
-//   });
-
-//   if (!communicationToDelete || communicationToDelete.companyId !== company.id) {
-//     return NextResponse.json({ message: 'Communication not found or does not belong to this company.' }, { status: 404 });
-//   }
-
-//   await prisma.communication.delete({
-//     where: { id: commId },
-//   });
-
-//   return NextResponse.json({ message: 'Communication deleted successfully.' }, { status: 200 });
-// }
-
-// // --- Exported Route Handlers (Wrapped) ---
-
-// 
-// export const PUT = withApiHandler(handlePut); // Uses defaults (requireAuth: true, requireRateLimit: true)
-
-// 
-// export const DELETE = withApiHandler(handleDelete); // Uses defaults

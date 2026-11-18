@@ -77,7 +77,8 @@ const baseSelect = {
 };
 
 export const GET = withApiHandler(async (request, context) => {
-  const { user, companyId: authorizedCompanyId } = context;
+  const authorizedCompanyId = context.companyId || context.user?.companyId;
+  const user = context.user;
   if (!user) return formatResponse(false, null, "Unauthorized access", 401);
 
   const { searchParams } = new URL(request.url);

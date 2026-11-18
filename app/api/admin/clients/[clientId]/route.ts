@@ -71,7 +71,8 @@ const updateClient = async (
     return formatResponse(false, null, "Missing client id", 400);
   }
 
-  const { name, email, phoneNumber, companyId } = await req.json();
+  const { name, email, phoneNumber } = await req.json();
+  const companyId = context.companyId || context.user?.companyId;
 
   const client = await prisma.client.findFirst({
     where: {

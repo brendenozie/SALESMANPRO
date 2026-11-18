@@ -25,7 +25,8 @@ const updateCampaign = async (
   context: { params: { id: string }; user?: any; companyId?: string }
 ) => {
   const { id } = context.params;
-  const { user, companyId } = context;
+  const companyId = context.companyId || context.user?.companyId;
+  const user = context.user;
 
   if (!companyId || !user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -88,7 +89,8 @@ const deleteCampaign = async (
   context: { params: { id: string }; user?: any; companyId?: string }
 ) => {
   const { id } = context.params;
-  const { user, companyId } = context;
+  const companyId = context.companyId || context.user?.companyId;
+  const user = context.user;
 
   if (!companyId || !user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

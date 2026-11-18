@@ -38,7 +38,8 @@ async function checkSubscriptionAccess(subscriptionId: string, context: any) {
   }
 
   // Tenant or user matching
-  const hasCompanyMatch = authUser?.companyId && subscription.companyId === authUser.companyId;
+  const companyId = context.companyId || authUser?.companyId;
+  const hasCompanyMatch = companyId && subscription.companyId === companyId;
   const hasUserMatch = authUser?.id && subscription.userId === authUser.id;
 
   if (hasCompanyMatch || hasUserMatch) {

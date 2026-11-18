@@ -18,7 +18,7 @@ const CLASSROOM_SELECT = {
 export const GET = withApiHandler(async (req, context: { params: { id: string }, user?: any }) => {
   const { id } = context.params;
   const searchParams = new URL(req.url).searchParams;
-  const companyId = searchParams.get("companyId") || context.user?.companyId; // Allow companyId override for flexibility, default to user's company
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId"); // Allow companyId override for flexibility, default to user's company
   
   const cacheKey = buildTenantCacheKey(companyId, "classrooms", {});
 

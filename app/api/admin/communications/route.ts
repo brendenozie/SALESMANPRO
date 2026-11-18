@@ -20,7 +20,7 @@ const COMM_SELECT = {
 
 async function handleGet(request: Request, context: { user?: any }) {
   // OPTIMIZATION: Securely get companyId from the authenticated user context
-  const companyId = context.user?.companyId;
+  const companyId = context.companyId || context.user?.companyId;
   if (!companyId) return formatResponse(false, null, 'Unauthorized', 401);
 
   
@@ -47,7 +47,7 @@ async function handleGet(request: Request, context: { user?: any }) {
 }
 
 async function handlePost(request: Request, context: { user?: any }) {
-  const companyId = context.user?.companyId;
+  const companyId = context.companyId || context.user?.companyId;
   if (!companyId) return formatResponse(false, null, 'Unauthorized', 401);
 
   const body = await request.json();

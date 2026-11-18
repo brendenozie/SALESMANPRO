@@ -16,7 +16,7 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
     export const POST = withApiHandler(
       async (request: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
         try {
-          const { id: companyId } = await routeContext.params;
+          const companyId = (await routeContext.params)?.id || context.companyId;
           if (!isValidObjectId(companyId)) {
             return NextResponse.json({ success: false, error: "Invalid company ID" }, { status: 400 });
           }

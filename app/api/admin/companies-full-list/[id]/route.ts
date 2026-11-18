@@ -89,7 +89,7 @@ async function handlePatch(request: Request, context: { params: { id: string } }
 
 async function handleDelete(_req: Request, context: { params: { id: string } }) {
   const searchParams = new URL(_req.url).searchParams;
-    const companyId = searchParams.get('companyId');
+    const companyId = context.companyId || searchParams.get('companyId');
   const cacheKey = `admin:company-locations:${companyId || 'global'}:*`;
   try {
     await prisma.companyLocation.delete({ where: { id: context.params.id } });

@@ -31,9 +31,7 @@ export const GET = withApiHandler(
       if (comp) companyId = comp.id;
     }
 
-    if (!companyId && context.user?.companyId) {
-      companyId = context.user.companyId;
-    }
+    companyId = context.companyId || context.user?.companyId || companyId;
 
     if (!companyId) {
       return formatResponse(false, null, "companyId or companySlug is required", 400);
