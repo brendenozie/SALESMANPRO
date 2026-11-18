@@ -28,10 +28,10 @@ const CourseMaterialSchema = z
     message: "Provide either fileUrl or linkUrl, not both.",
   });
 
-export const GET = withApiHandler(async (req: Request) => {
+export const GET = withApiHandler(async (req: Request, context: any) => {
   const { searchParams } = new URL(req.url);
   const courseId = searchParams.get("courseId");
-  const companyId = searchParams.get("companyId");
+  const companyId = searchParams.get("companyId") || context?.companyId || context?.user?.companyId;
 
   if (!courseId && !companyId) {
     return formatResponse(
@@ -54,7 +54,7 @@ export const GET = withApiHandler(async (req: Request) => {
     where: {
       ...(courseId && { courseId }),
       ...(companyId && {
-        course: { companyId }, // ✅ relational filter (no extra query)
+        course: { companyId },
       }),
     },
     orderBy: { createdAt: "asc" },
@@ -70,11 +70,6 @@ export const GET = withApiHandler(async (req: Request) => {
       updatedAt: true,
       course: { select: { title: true } },
       uploadedById: true,
-      // uploadedBy: {
-      //   select: {
-      //     user: { select: { name: true, email: true } },
-      //   },
-      // },
     },
   });
 
@@ -88,14 +83,14 @@ export const GET = withApiHandler(async (req: Request) => {
     linkUrl: m.linkUrl,
     type: m.type,
     uploadedById: m.uploadedById,
-    uploadedByName: "N/A",// m.uploadedBy?.user?.name ?? "N/A",
-    uploadedByEmail: "N/A",//m.uploadedBy?.user?.email ?? "N/A",
+    uploadedByName: "N/A",
+    uploadedByEmail: "N/A",
     createdAt: m.createdAt?.toISOString(),
     updatedAt: m.updatedAt?.toISOString(),
   }));
 
   try {
-      await cacheSet(cacheKey, response, 60);
+    await cacheSet(cacheKey, response, 60);
   } catch (e) {}
 
   return formatResponse(true, response, null, 200);
@@ -132,30 +127,54 @@ export const POST = withApiHandler(async (req: Request, context: any) => {
   if (!educator)
     return formatResponse(false, null, "Invalid uploadedById.", 400);
 
-    const created = await prisma.courseMaterial.create({
-      data: {
-        courseId,
-        title,
-        description,
-        fileUrl,
-        linkUrl,
-        type,
-        uploadedById,
-      },
-      select: {
-        id: true,
-        courseId: true,
-        title: true,
-        description: true,
-        fileUrl: true,
-        linkUrl: true,
-        type: true,
-        createdAt: true,
-        updatedAt: true,
-        course: { select: { title: true } },
-        uploadedById: true,
-        // uploadedBy: {
-        //   select: {
-        //     user: { select: { name: true, email: true } },
-        //   },
-        // },
+  const created = await prisma.courseMaterial.create({
+    data: {
+      courseId,
+      title,
+      description,
+      fileUrl,
+      linkUrl,
+      type,
+      uploadedById,
+    },
+    select: {
+      id: true,
+      courseId: true,
+      title: true,
+      description: true,
+      fileUrl: true,
+      linkUrl: true,
+      type: true,
+      createdAt: true,
+      updatedAt: true,
+      course: { select: { title: true } },
+      uploadedById: true,
+    },
+  });
+
+  try {
+    await cacheDel(`tenant:${companyId || created.id}:course-materials:*`);
+    await cacheDel(`admin:course-materials:*`);
+  } catch (e) {}
+
+  return formatResponse(
+    true,
+    {
+      id: created.id,
+      courseId: created.courseId,
+      courseTitle: created.course?.title ?? "N/A",
+      title: created.title,
+      description: created.description,
+      fileUrl: created.fileUrl,
+      linkUrl: created.linkUrl,
+      type: created.type,
+      uploadedById: created.uploadedById,
+      uploadedByName: "N/A",
+      uploadedByEmail: "N/A",
+      createdAt: created.createdAt?.toISOString(),
+      updatedAt: created.updatedAt?.toISOString(),
+    },
+    "Created successfully",
+    201
+  );
+});

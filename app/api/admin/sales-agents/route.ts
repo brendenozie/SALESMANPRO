@@ -41,8 +41,7 @@ async function getAgents(req: Request) {
   } catch (e) {}
 
   try {
-    
-  const salesAgents = await prisma.salesAgent.findMany({
+    const salesAgents = await prisma.salesAgent.findMany({
       where: { companyId },
       take: 200,
       include: { user: {
@@ -79,16 +78,20 @@ async function getAgents(req: Request) {
 
 // --- POST: Create a new agent ---
 async function createAgent(req: Request, context: any) {
-  const body = await req.json();
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-  const {
-    name,
-    email,
-    password,
-    phone,
-    bio,
-    profileImageUrl,
-  } = body;
+  try {
+    const body = await req.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const {
+      name,
+      email,
+      password,
+      phone,
+      bio,
+      profileImageUrl,
+      isActive = true,
+      specialties = [],
+      regions = [],
+    } = body;
 
     if (!name || !email || !phone || !bio || !companyId)
       return formatResponse(
@@ -156,11 +159,8 @@ async function createAgent(req: Request, context: any) {
       totalListings: 0,
       closedDeals: 0,
       joinedAt: newSalesAgent.createdAt?.toISOString() || new Date().toISOString(),
-      // jobTitle: newSalesAgent.staffProfile?.jobTitle || "Sales Agent",
-      // department: newSalesAgent.staffProfile?.department || "Sales",
     };
 
-    
     try {
       await cacheDel(`tenant:${companyId}:sales-agents:*`);
       await cacheDel(`admin:sales-agents:*`);

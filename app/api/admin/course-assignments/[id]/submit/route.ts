@@ -1,15 +1,15 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// // // app/api/course-assignments/[id]/route.ts
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
 
-
 // Scoped to context.companyId
-export const POST = withApiHandler(async (req: Request, { params }) => {
-  const assignmentId = params.id;
-  const { studentId, courseId, companyId, responses } = await req.json();
+export const POST = withApiHandler(async (req: Request, context: any) => {
+  const assignmentId = context.params?.id;
+  const body = await req.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { studentId, courseId, responses = [] } = body;
 
   // 1. Fetch assignment + questions
   const assignment = await prisma.courseAssignment.findUnique({
@@ -63,25 +63,24 @@ export const POST = withApiHandler(async (req: Request, { params }) => {
     select: { id: true, grade: true }
   });
 
-  
-    try {
-      await cacheDel(`tenant:${params.id}:submit:*`);
-      await cacheDel(`admin:submit:*`);
-    } catch (e) {}
-    return formatResponse(true, { submissionId: submission.id, score: submission.grade }, "Submitted", 201);
+  try {
+    await cacheDel(`tenant:${context.params?.id}:submit:*`);
+    await cacheDel(`admin:submit:*`);
+  } catch (e) {}
+  return formatResponse(true, { submissionId: submission.id, score: submission.grade }, "Submitted", 201);
 });
 
-
-export const GET = withApiHandler(async (_req: Request, { params }) => {
-  
-    const cacheKey = buildTenantCacheKey(params.id, "submit", {});
+export const GET = withApiHandler(async (_req: Request, context: any) => {
+  const assignmentId = context.params?.id;
+  const cacheKey = buildTenantCacheKey(assignmentId, "submit", {});
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
+
   const assignment = await prisma.courseAssignment.findUnique({
-    where: { id: params.id },
+    where: { id: assignmentId },
     select: {
       id: true,
       title: true,
@@ -107,15 +106,36 @@ export const GET = withApiHandler(async (_req: Request, { params }) => {
 
   if (!assignment) return formatResponse(false, null, "Not found", 404);
 
-  
   try {      
     await cacheSet(cacheKey, {
       ...assignment,
       courseInstructorName: assignment.course?.CourseEducatorAssignment?.[0]?.educator?.user?.name || "N/A",
       totalSubmissions: assignment._count.submissions
     }, 60);
-  
   } catch (e) {}
 
   // Formatting logic remains but is faster due to smaller DB payload
   return formatResponse(true, {
+    ...assignment,
+    courseInstructorName: assignment.course?.CourseEducatorAssignment?.[0]?.educator?.user?.name || "N/A",
+    totalSubmissions: assignment._count.submissions
+  });
+});
+
+export const DELETE = withApiHandler(async (_req, context: any) => {
+  const assignmentId = context.params?.id;
+  try {
+    await prisma.courseAssignment.delete({ where: { id: assignmentId } });
+    
+    try {
+      await cacheDel(`tenant:${assignmentId}:submit:*`);
+      await cacheDel(`admin:submit:*`);
+    } catch (e) {}
+    return formatResponse(true, null, "Deleted", 200);
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+      return formatResponse(false, null, "Cannot delete: Submissions exist.", 409);
+    }
+    return formatResponse(false, null, "Error deleting", 500);
+  }
+});

@@ -15,7 +15,6 @@ type SubcategoryJson = {
 
 // GET - Fetch all store categories, optionally filtered by companyId
 async function getStoreCategories(req: Request) {
-  
   const { searchParams } = new URL(req.url);
   const companyId = searchParams.get("companyId");
 
@@ -24,12 +23,12 @@ async function getStoreCategories(req: Request) {
     
     const cacheKey = buildTenantCacheKey(companyId, "store-categories", {});
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
-  const storeCategories = await prisma.storeCategory.findMany({
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) {}
+    
+    const storeCategories = await prisma.storeCategory.findMany({
       take: 200,
       where: whereClause,
       include: {
@@ -72,10 +71,11 @@ async function getStoreCategories(req: Request) {
 
 // POST - Create a new store category
 async function postStoreCategory(req: Request, context: any) {
-  const body = await req.json();
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-  const {
-    categoryId, displayName, icon, sortOrder, visible } = body;
+  try {
+    const body = await req.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const {
+      categoryId, displayName, icon, sortOrder, visible } = body;
 
     if (!companyId || !categoryId || !displayName) {
       return formatResponse(false, null, "Company ID, Category ID, and Display Name are required", 400);
@@ -117,7 +117,6 @@ async function postStoreCategory(req: Request, context: any) {
       categorySlug: newStoreCategory.category?.slug,
     };
 
-    
     try {
       await cacheDel(`tenant:${companyId}:store-categories:*`);
       await cacheDel(`admin:store-categories:*`);
@@ -134,7 +133,6 @@ async function postStoreCategory(req: Request, context: any) {
 
 // DELETE - Delete a store category by ID
 async function deleteStoreCategory(req: Request) {
-  
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");

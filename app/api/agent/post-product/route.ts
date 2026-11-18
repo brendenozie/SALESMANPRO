@@ -15,7 +15,7 @@ async function createProduct(req: Request, context: any) {
     tags,
     price,
     productCategoryId,
-  } = body; productCategoryId } = body;
+  } = body;
 
   // Validate required fields
   if (!name || !price || !companyId) {

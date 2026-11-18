@@ -9,14 +9,13 @@ import { saveLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivi
 const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
 
 export const POST = withApiHandler(async (request: Request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
   const auth = await verifyAuth(request);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const body = await request.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     moduleId,
-    companyId,
     title,
     description,
     content,

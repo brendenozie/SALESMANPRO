@@ -5,11 +5,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-
-export const GET = withApiHandler(async (req: Request) => {
+export const GET = withApiHandler(async (req: Request, context: any) => {
   const { searchParams } = new URL(req.url);
   const courseId = searchParams.get("courseId");
-  const companyId = searchParams.get("companyId");
+  const companyId = searchParams.get("companyId") || context?.companyId || context?.user?.companyId;
   
   // Pagination params
   const limit = Math.min(parseInt(searchParams.get("limit") || "20"), 100);
@@ -83,12 +82,10 @@ export const GET = withApiHandler(async (req: Request) => {
   }));
 
   try {
-    
-      await cacheSet(cacheKey, { 
-        assignments: responseData, 
-        meta: { totalCount, page, limit } 
-      }, 60);
-  
+    await cacheSet(cacheKey, { 
+      assignments: responseData, 
+      meta: { totalCount, page, limit } 
+    }, 60);
   } catch (e) {}
 
   return formatResponse(true, { 
@@ -97,12 +94,11 @@ export const GET = withApiHandler(async (req: Request) => {
   }, null, 200);
 });
 
-
 export const POST = withApiHandler(async (req: Request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
   const body = await req.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { 
-    courseId, companyId, title, description, dueDate, maxGrade, createdById, type, status, isOnline, classroomId,
+    courseId, title, description, dueDate, maxGrade, createdById, type, status, isOnline, classroomId,
     durationMinutes, autoGrade, academicYearId, termId
   } = body;
 
@@ -115,8 +111,6 @@ export const POST = withApiHandler(async (req: Request, context: any) => {
         status: status || "Draft",
         dueDate: dueDate ? new Date(dueDate) : new Date(),
         maxGrade: maxGrade ? parseFloat(maxGrade) : 0,
-        // academicYearId: academicYearId || null,
-        // termId: termId || null,
         academicYear: academicYearId ? { connect: { id: academicYearId } } : undefined,
         term: termId ? { connect: { id: termId } } : undefined,
         isOnline: !!isOnline,
@@ -131,7 +125,6 @@ export const POST = withApiHandler(async (req: Request, context: any) => {
       select: { id: true, title: true, createdAt: true }
     });
 
-    
     try {
       await cacheDel(`tenant:${companyId}:course-assignments:*`);
       await cacheDel(`admin:course-assignments:*`);
@@ -141,21 +134,3 @@ export const POST = withApiHandler(async (req: Request, context: any) => {
     return formatResponse(false, null, "Failed to create assignment. Verify IDs.", 400);
   }
 });
-
-// ) || [],
-  
-//   date: assignment.date || null,
-//   startTime: assignment.startTime || null,
-//   endTime: assignment.endTime || null,
-  
-//   notes: assignment.notes || null,
-    
-//   isPublished: assignment.isPublished,
-//   createdById: assignment.createdById,
-//   createdByName: assignment.createdBy?.user?.name || null,
-//   createdByEmail: assignment.createdBy?.user?.email || null,
-//   companyId: assignment.companyId,
-  
-//   totalQuestions: assignment._count?.courseAssignmentQuestions || 0,
-      
-// });

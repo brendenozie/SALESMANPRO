@@ -6,7 +6,6 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
 // GET /api/testimonials
 async function handleGET(request: Request) {
-  
   try {
     const { searchParams } = new URL(request.url);
     const companyId = searchParams.get('companyId');
@@ -16,25 +15,23 @@ async function handleGET(request: Request) {
     if (companyId) where.companyId = companyId;
     if (status) where.status = String(status);
 
-    
     const cacheKey = buildTenantCacheKey(companyId, "testimonials", { status });
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) {}
 
-  const testimonials = await prisma.testimonial.findMany({
+    const testimonials = await prisma.testimonial.findMany({
       take: 100,
       where,
-      // orderBy: { createdAt: 'desc' },
     });
 
-  try {
-    if (testimonials) {
-      await cacheSet(cacheKey, testimonials, 60);
-    }
-  } catch (e) {}
+    try {
+      if (testimonials) {
+        await cacheSet(cacheKey, testimonials, 60);
+      }
+    } catch (e) {}
 
     return formatResponse(true, { testimonials, cached: false });
   } catch (error: any) {
@@ -45,21 +42,21 @@ async function handleGET(request: Request) {
 
 // POST /api/testimonials
 async function handlePOST(request: Request, context: any) {
-  const body = await request.json();
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-  const {
-    quote,
-    authorId,
-    authorName,
-    authorTitle,
-    status,
-  } = body;
+  try {
+    const body = await request.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const {
+      quote,
+      authorId,
+      authorName,
+      authorTitle,
+      status,
+    } = body;
 
     const newTestimonial = await prisma.testimonial.create({
       data: { quote, authorId, authorName, authorTitle, status, companyId },
     });
 
-    
     try {
       await cacheDel(`tenant:${companyId}:testimonials:*`);
       await cacheDel(`admin:testimonials:*`);

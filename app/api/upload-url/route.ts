@@ -11,8 +11,8 @@
 
 import { NextResponse, NextRequest } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
-import {
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import {
   createUploadSession,
   sanitizeMediaFilename,
   MEDIA_RULES,

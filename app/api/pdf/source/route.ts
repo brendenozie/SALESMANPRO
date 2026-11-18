@@ -11,8 +11,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { DocumentType } from "@/lib/documents/types";
 import { getPDFSessionIdentity, ownsPDFProject } from "@/lib/pdf-editor/storage/access";
 import { pdfProjectStorage } from "@/lib/pdf-editor/storage/project-storage";
-import {
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import {
   DOCUMENT_INTEGRATION_REGISTRY,
   getFeatureIntegration,
   openOrCreateSourcePDFProject,

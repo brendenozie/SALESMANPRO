@@ -36,7 +36,7 @@ async function getStoreCategories(req: Request) {
 
     const whereClause = companyId ? { companyId } : {};
 
-  const storeCategories = await prisma.storeCategory.findMany({
+    const storeCategories = await prisma.storeCategory.findMany({
       where: whereClause,
       take: 200,
       include: {
@@ -81,10 +81,11 @@ async function getStoreCategories(req: Request) {
 
 // --- POST: Create a new store category ---
 async function createStoreCategory(req: Request, context: any) {
-  const body = await req.json();
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-  const {
-    categoryId, displayName, icon, sortOrder, visible } = body;
+  try {
+    const body = await req.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const {
+      categoryId, displayName, icon, sortOrder, visible } = body;
 
     if (!companyId || !categoryId || !displayName) {
       return formatResponse(false, null, "Company ID, Category ID, and Display Name are required", 400);

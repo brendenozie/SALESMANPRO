@@ -48,15 +48,14 @@ async function handleGET(request: Request) {
     if (filterRole) where.role = filterRole;
 
     // Fetch total count for pagination
-    
     const cacheKey = buildTenantCacheKey(companyId, "users", { page });
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) {}
 
-  const totalItems = await prisma.user.count({ where });
+    const totalItems = await prisma.user.count({ where });
 
     // Fetch users
     const users = await prisma.user.findMany({
@@ -99,8 +98,9 @@ async function handleGET(request: Request) {
 // POST /api/users
 // Handles creating a new user
 async function handlePOST(request: Request, context: any) {
-  const { companyId: bodyCompanyId, ...userData } = await request.json();
-  const companyId = context.companyId || context.user?.companyId || bodyCompanyId;
+  try {
+    const { companyId: bodyCompanyId, ...userData } = await request.json();
+    const companyId = context.companyId || context.user?.companyId || bodyCompanyId;
 
     if (!userData || !userData.email || !companyId) {
       return formatResponse(false, null, "Invalid request body or missing companyId", 400);
@@ -110,11 +110,12 @@ async function handlePOST(request: Request, context: any) {
       data: {
         ...userData,
         company: { connect: { id: companyId } },
-        // staffProfile: { create: { companyId }  // Create associated staff profile
       },
     });
 
-    try{ await cacheDel(`admin:users:${companyId || 'global'}:*`); } catch (e) {
+    try {
+      await cacheDel(`admin:users:${companyId || 'global'}:*`);
+    } catch (e) {
       console.error("Error deleting cached users:", e);
     }
     return formatResponse(true, newUser, "User created successfully", 201);
