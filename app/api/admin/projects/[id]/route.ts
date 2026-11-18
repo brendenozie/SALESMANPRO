@@ -35,7 +35,7 @@ export const GET = withApiHandler(
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch (e) {}
+    } catch (e) { }
 
     const project = await prisma.project.findUnique({
       where: { id },
@@ -57,7 +57,7 @@ export const GET = withApiHandler(
       if (project) {
         await cacheSet(cacheKey, project, 60);
       }
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, project, "Project fetched successfully", 200);
   },
@@ -107,7 +107,7 @@ export const PUT = withApiHandler(
       try {
         await cacheDel(`tenant:${id}:projects:*`);
         await cacheDel(`admin:projects:*`);
-      } catch (e) {}
+      } catch (e) { }
 
       return formatResponse(
         true,
@@ -151,7 +151,7 @@ export const DELETE = withApiHandler(
       try {
         await cacheDel(`tenant:${id}:projects:*`);
         await cacheDel(`admin:projects:*`);
-      } catch (e) {}
+      } catch (e) { }
       return formatResponse(true, null, "Project deleted successfully", 200);
     } catch (error: any) {
       if (error.code === "P2025") {

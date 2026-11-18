@@ -77,7 +77,7 @@ async function getAssignments(request: Request, { params }: { params: { courseId
       endTime: a.endTime,
       classroomId: a.classroomId,
       classroomName: a.classroom ? a.classroom.name : null,
-      durationMinutes: a.durationMinutes, 
+      durationMinutes: a.durationMinutes,
       autoGrade: a.autoGrade,
       status: a.type,
       submissionCount: a._count.submissions,
@@ -103,7 +103,7 @@ async function postAssignment(request: Request, context: any) {
   const body = await request.json();
   const { id, title, description, dueDate, maxGrade, status, courseId, educatorId,
     isOnline, durationMinutes, location, instructions, startTime, endTime, classroomId, autoGrade, isPublished
-   } = body;
+  } = body;
 
   // Validation
   if (!title || !dueDate || !status || !courseId || !educatorId) {
@@ -116,18 +116,18 @@ async function postAssignment(request: Request, context: any) {
   }
 
   // Combine date and time if startTime is provided
-    let finalDueDate = new Date(dueDate);
-    if (startTime) {
-      const [hours, minutes] = startTime.split(':');
-      finalDueDate.setHours(parseInt(hours), parseInt(minutes));
-    }
+  let finalDueDate = new Date(dueDate);
+  if (startTime) {
+    const [hours, minutes] = startTime.split(':');
+    finalDueDate.setHours(parseInt(hours), parseInt(minutes));
+  }
 
   const parsedDueDate = new Date(finalDueDate);
   if (isNaN(parsedDueDate.getTime())) return formatResponse(false, null, 'Invalid due date format', 400);
 
   try {
 
-     const educator = await prisma.educator.findUnique({
+    const educator = await prisma.educator.findUnique({
       where: { userId: educatorId },
       select: { id: true, companyId: true, user: { select: { name: true, email: true, role: true } } },
     });
@@ -145,7 +145,7 @@ async function postAssignment(request: Request, context: any) {
       courseId,
       createdById: educator.id,
       companyId: educator.companyId,
-      isOnline: isOnline || status === 'QUIZ', 
+      isOnline: isOnline || status === 'QUIZ',
       durationMinutes: durationMinutes ? parseInt(durationMinutes) : null,
       location: location || null,
       instructions: instructions || null,

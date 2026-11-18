@@ -65,10 +65,10 @@ async function getAttendance(req: Request, { params }: { params: { academicLevel
       include: {
         user: { select: { id: true, name: true, image: true } },
         AttendanceRecord: {
-          where: { 
-            date: attendanceDate, 
-            academicLevelId, 
-            classroomId: classId 
+          where: {
+            date: attendanceDate,
+            academicLevelId,
+            classroomId: classId
           },
           select: { status: true },
           orderBy: { createdAt: "desc" },
@@ -115,13 +115,13 @@ async function getAttendance(req: Request, { params }: { params: { academicLevel
 async function postAttendance(req: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
   const { academicLevelId } = context.params;
-  
+
   try {
     const body = await req.json();
     const { date: dateStr, educatorId, attendanceRecords, classId } = body;
 
     if (!academicLevelId || academicLevelId.length !== 24 || !educatorId || educatorId.length !== 24) {
-        return formatResponse(false, {}, "Invalid ID format", 400);
+      return formatResponse(false, {}, "Invalid ID format", 400);
     }
 
     const attendanceDate = new Date(dateStr);
@@ -177,25 +177,25 @@ async function postAttendance(req: Request, context: any) {
               companyId: companyIdToSet,
             },
           }).catch(async () => {
-             // Fallback for if your schema doesn't have the unique index for upsert
-             const existing = await tx.attendanceRecord.findFirst({
-                where: { studentId, date: attendanceDate, academicLevelId, classroomId: classId }
-             });
-             if (existing) {
-                return tx.attendanceRecord.update({
-                    where: { id: existing.id },
-                    data: { status: (recordData as any).status, recordedById: educator.id, classroomId: classId }
-                });
-             } else {
-                return tx.attendanceRecord.create({
-                    data: { 
-                        studentId, date: attendanceDate, academicLevelId, 
-                        status: (recordData as any).status, recordedById: educator.id,
-                        companyId: companyIdToSet,
-                        classroomId: classId
-                    }
-                });
-             }
+            // Fallback for if your schema doesn't have the unique index for upsert
+            const existing = await tx.attendanceRecord.findFirst({
+              where: { studentId, date: attendanceDate, academicLevelId, classroomId: classId }
+            });
+            if (existing) {
+              return tx.attendanceRecord.update({
+                where: { id: existing.id },
+                data: { status: (recordData as any).status, recordedById: educator.id, classroomId: classId }
+              });
+            } else {
+              return tx.attendanceRecord.create({
+                data: {
+                  studentId, date: attendanceDate, academicLevelId,
+                  status: (recordData as any).status, recordedById: educator.id,
+                  companyId: companyIdToSet,
+                  classroomId: classId
+                }
+              });
+            }
           })
         );
       }
