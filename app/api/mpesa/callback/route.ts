@@ -29,8 +29,10 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error("[MPESA_DARAJA_CALLBACK_ERROR]", error);
-    return new NextResponse(JSON.stringify({ error: "Server error" }), {
-      status: 500,
+    // Safaricom Daraja callback contract: Always acknowledge with HTTP 200 { ResultCode: 0, ResultDesc: "Accepted" }
+    // to acknowledge callback receipt and prevent Safaricom retry storms even if processing encounters an error.
+    return new NextResponse(JSON.stringify({ ResultCode: 0, ResultDesc: "Accepted" }), {
+      status: 200,
       headers: {
         "Content-Type": "application/json",
         ...CORS_HEADERS,

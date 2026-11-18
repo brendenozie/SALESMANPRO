@@ -44,11 +44,12 @@ export async function POST(req: Request) {
 
     // Fallback: If not verified with platform secret, check merchant-specific secret
     if (!isVerified) {
-      const ref = String(event?.data?.reference || "");
-      const storeIdFromMeta = event?.data?.metadata?.storeId || event?.data?.metadata?.companyId;
+      try {
+        const ref = String(event?.data?.reference || "");
+        const storeIdFromMeta = event?.data?.metadata?.storeId || event?.data?.metadata?.companyId;
 
-      const order = ref
-        ? await prisma.customerOrder.findFirst({
+        const order = ref
+          ? await prisma.customerOrder.findFirst({
             where: {
               OR: [
                 { trackingNumber: ref },
@@ -58,342 +59,345 @@ export async function POST(req: Request) {
             },
             select: { companyId: true },
           })
-        : null;
+          : null;
 
-      const targetCompanyId = order?.companyId || storeIdFromMeta;
+        const targetCompanyId = order?.companyId || storeIdFromMeta;
 
-      if (targetCompanyId) {
-        const companyWithSettings = await prisma.company.findUnique({
-          where: { id: targetCompanyId },
-          select: { PaymentSettings: true },
-        });
-        const storeSettings = companyWithSettings?.PaymentSettings;
+          if (targetCompanyId) {
+            const companyWithSettings = await prisma.company.findUnique({
+              where: { id: targetCompanyId },
+              select: { PaymentSettings: true },
+            });
+            const storeSettings = companyWithSettings?.PaymentSettings;
 
-        if (storeSettings?.isPaystackEnabled) {
-          const merchantSecret = storeSettings.paystackSecret_encrypted
-            ? decryptSecret(storeSettings.paystackSecret_encrypted, storeSettings.paystackSecret_iv, storeSettings.paystackSecret_tag)
-            : storeSettings.paystackSecretKey;
+              if (storeSettings?.isPaystackEnabled) {
+                const merchantSecret = storeSettings.paystackSecret_encrypted
+                  ? decryptSecret(storeSettings.paystackSecret_encrypted, storeSettings.paystackSecret_iv, storeSettings.paystackSecret_tag)
+                  : storeSettings.paystackSecretKey;
 
-          if (merchantSecret) {
-            const computedMerchant = crypto
-              .createHmac("sha512", merchantSecret)
-              .update(rawBody)
-              .digest("hex");
+                  if (merchantSecret) {
+                    const computedMerchant = crypto
+                      .createHmac("sha512", merchantSecret)
+                      .update(rawBody)
+                      .digest("hex");
 
-            if (computedMerchant === signature) {
-              isVerified = true;
-              console.log(`✅ [PAYSTACK_WEBHOOK] Verified using merchant-configured secret for store ${targetCompanyId}`);
+                      if (computedMerchant === signature) {
+                        isVerified = true;
+                        console.log(`✅ [PAYSTACK_WEBHOOK] Verified using merchant-configured secret for store ${targetCompanyId}`);
+                      }
+                    }
+                  }
+                }
+              } catch (err: any) {
+                console.warn("⚠️ [PAYSTACK_WEBHOOK] Could not verify merchant secret (falling through to signature rejection):", err?.message);
+              }
             }
-          }
-        }
-      }
-    }
 
-    if (!isVerified) {
-      console.warn("❌ [PAYSTACK_WEBHOOK_REJECTED] Invalid signature for platform and merchant credentials");
-      return new NextResponse("Invalid signature", { status: 400 });
-    }
+            if (!isVerified) {
+              console.warn("❌ [PAYSTACK_WEBHOOK_REJECTED] Invalid signature for platform and merchant credentials");
+              return new NextResponse("Invalid signature", { status: 400 });
+            }
 
-    // Helper to guard MongoDB ObjectID format
-    const isMongoId = (str?: string | null): boolean => Boolean(str && /^[0-9a-fA-F]{24}$/.test(str));
+            // Helper to guard MongoDB ObjectID format
+            const isMongoId = (str?: string | null): boolean => Boolean(str && /^[0-9a-fA-F]{24}$/.test(str));
 
-    if (event.event === "charge.success") {
-      const data = event.data;
-      const reference = String(data.reference || "");
-      const amountInUnits = Number(data.amount) / 100;
-      const feeInUnits = data.fees ? Number(data.fees) / 100 : 0;
-      const purpose = data.metadata?.purpose;
+            if (event.event === "charge.success") {
+              const data = event.data;
+              const reference = String(data.reference || "");
+              const amountInUnits = Number(data.amount) / 100;
+              const feeInUnits = data.fees ? Number(data.fees) / 100 : 0;
+              const purpose = data.metadata?.purpose;
 
-      // =========================================================================
-      // 1. AI CREDIT TOP-UP RECONCILIATION
-      // =========================================================================
-      if (purpose === "AI_CREDIT_TOPUP" || reference.startsWith("AICRED-")) {
-        const aiTx = await prisma.aICreditTransaction.findFirst({
-          where: {
-            OR: [
-              { referenceId: reference },
-              { idempotencyKey: reference },
-              ...(data.metadata?.transactionId && isMongoId(data.metadata.transactionId)
-                ? [{ id: data.metadata.transactionId }]
-                : []),
-            ],
-          },
-        });
+              // =========================================================================
+              // 1. AI CREDIT TOP-UP RECONCILIATION
+              // =========================================================================
+              if (purpose === "AI_CREDIT_TOPUP" || reference.startsWith("AICRED-")) {
+                const aiTx = await prisma.aICreditTransaction.findFirst({
+                  where: {
+                    OR: [
+                      { referenceId: reference },
+                      { idempotencyKey: reference },
+                      ...(data.metadata?.transactionId && isMongoId(data.metadata.transactionId)
+                        ? [{ id: data.metadata.transactionId }]
+                        : []),
+                    ],
+                  },
+                });
 
-        if (aiTx) {
-          if (aiTx.status === "COMPLETED") {
-            return NextResponse.json({ ok: true, message: "AI credits already allocated" });
-          }
+                if (aiTx) {
+                  if (aiTx.status === "COMPLETED") {
+                    return NextResponse.json({ ok: true, message: "AI credits already allocated" });
+                  }
 
-          const creditsToAdd = Number(data.metadata?.creditsToAdd || aiTx.amount);
+                  const creditsToAdd = Number(data.metadata?.creditsToAdd || aiTx.amount);
 
-          await prisma.$transaction(async (tx) => {
-            const updated = await tx.company.update({
-              where: { id: aiTx.companyId },
-              data: {
-                aiCreditBalance: { increment: creditsToAdd },
-              },
-              select: { aiCreditBalance: true },
-            });
+                  await prisma.$transaction(async (tx) => {
+                    const updated = await tx.company.update({
+                      where: { id: aiTx.companyId },
+                      data: {
+                        aiCreditBalance: { increment: creditsToAdd },
+                      },
+                      select: { aiCreditBalance: true },
+                    });
 
-            await tx.aICreditTransaction.update({
-              where: { id: aiTx.id },
-              data: {
-                status: "COMPLETED",
-                balanceAfter: updated.aiCreditBalance,
-                metadata: {
-                  ...(aiTx.metadata as any || {}),
-                  paystackId: data.id,
-                  paystackReference: reference,
+                    await tx.aICreditTransaction.update({
+                      where: { id: aiTx.id },
+                      data: {
+                        status: "COMPLETED",
+                        balanceAfter: updated.aiCreditBalance,
+                        metadata: {
+                          ...(aiTx.metadata as any || {}),
+                          paystackId: data.id,
+                          paystackReference: reference,
+                          amountPaid: amountInUnits,
+                          paidAt: data.paid_at || new Date().toISOString(),
+                        },
+                      },
+                    });
+
+                    await tx.whatsAppAIConfig.upsert({
+                      where: { companyId: aiTx.companyId },
+                      update: { enabled: true },
+                      create: { companyId: aiTx.companyId, enabled: true },
+                    });
+                  });
+
+                  console.log(`✅ [PAYSTACK_WEBHOOK] Allocated ${creditsToAdd} AI credits to company ${aiTx.companyId} via Paystack.`);
+                  return NextResponse.json({ ok: true, type: "AI_CREDIT_TOPUP" });
+                }
+              }
+
+              // =========================================================================
+              // 1B. GHUBA MARKETPLACE LISTING CAPACITY UPGRADES
+              // =========================================================================
+              if (purpose === "LISTING_CAPACITY" || reference.startsWith("GHUBA-CAP-") || data.metadata?.type === "LISTING_CAPACITY") {
+                const companyId = data.metadata?.companyId;
+                const slotsGranted = Number(data.metadata?.slotsGranted || 0);
+                const packageId = data.metadata?.packageId;
+                const userId = data.metadata?.userId;
+
+                if (companyId && slotsGranted > 0) {
+                  const { completeCapacityPurchase } = await import("@/lib/marketplace/listingCapacityService");
+                  await completeCapacityPurchase({
+                    companyId,
+                    reference,
+                    amountPaid: amountInUnits,
+                    currency: data.currency || "KES",
+                    packageId,
+                    slotsGranted,
+                    gateway: "PAYSTACK",
+                    userId,
+                    receiptNumber: `PAYSTACK-${data.id}`,
+                    metadata: {
+                      paystackId: data.id,
+                      paidAt: data.paid_at,
+                      customerEmail: data.customer?.email,
+                    },
+                  });
+
+                  console.log(`✅ [PAYSTACK_WEBHOOK] Allocated ${slotsGranted} marketplace listing slots to company ${companyId}`);
+                  return NextResponse.json({ ok: true, type: "LISTING_CAPACITY" });
+                }
+              }
+
+              // =========================================================================
+              // 2. SUBSCRIPTION RECONCILIATION
+              // =========================================================================
+              if (purpose === "SUBSCRIPTION" || data.metadata?.planId) {
+                const subId = data.metadata?.subscriptionId;
+                const companyId = data.metadata?.companyId;
+
+                const sub = subId
+                  ? await prisma.subscriptionCompany.findUnique({ where: { id: subId } })
+                  : await prisma.subscriptionCompany.findFirst({
+                    where: { companyId, status: "AWAITING_CONFIRMATION" },
+                  });
+
+                if (sub) {
+                  const billingPeriod = data.metadata?.billingPeriod || sub.billingCycle || "MONTHLY";
+                  const renewalDate = new Date();
+                  if (billingPeriod === "ANNUALLY") {
+                    renewalDate.setFullYear(renewalDate.getFullYear() + 1);
+                  } else {
+                    renewalDate.setMonth(renewalDate.getMonth() + 1);
+                  }
+
+                  await prisma.$transaction(async (tx) => {
+                    await tx.subscriptionCompany.update({
+                      where: { id: sub.id },
+                      data: {
+                        status: "ACTIVE",
+                        gateway: "PAYSTACK",
+                        renewalDate,
+                      },
+                    });
+
+                    await tx.subscriptionPayment.create({
+                      data: {
+                        subscriptionId: sub.id,
+                        amount: amountInUnits,
+                        currency: data.currency || "KES",
+                        gateway: "PAYSTACK",
+                        gatewayRef: reference,
+                        status: "SUCCESS",
+                        type: "RENEWAL",
+                        paidAt: data.paid_at ? new Date(data.paid_at) : new Date(),
+                      },
+                    });
+
+                    await tx.company.update({
+                      where: { id: sub.companyId },
+                      data: { hasWebsite: true },
+                    });
+                  });
+
+                  await revalidateCompanyCache(sub.companyId);
+                  console.log(`✅ [PAYSTACK_WEBHOOK] Subscription activated for company ${sub.companyId}.`);
+                  return NextResponse.json({ ok: true, type: "SUBSCRIPTION" });
+                }
+              }
+
+              // =========================================================================
+              // 2B. NONPROFIT DONATION RECONCILIATION
+              // =========================================================================
+              if (purpose === "NONPROFIT_DONATION" || reference.startsWith("DON-")) {
+                const { reconcileNonprofitDonation } = await import("@/lib/nonprofit/donationSettlement");
+                const settled = await reconcileNonprofitDonation({
+                  reference,
+                  donationId: data.metadata?.donationId,
+                  gateway: "PAYSTACK",
+                  isSuccess: true,
                   amountPaid: amountInUnits,
-                  paidAt: data.paid_at || new Date().toISOString(),
+                  receiptNumber: `PAYSTACK-${data.id}`,
+                });
+
+                if (settled.matched) {
+                  console.log(`✅ [PAYSTACK_WEBHOOK] Nonprofit donation ${reference} settled.`);
+                  return NextResponse.json({
+                    ok: true,
+                    type: "NONPROFIT_DONATION",
+                    alreadyProcessed: settled.alreadyProcessed,
+                  });
+                }
+              }
+
+              // =========================================================================
+              // 3. CUSTOMER ORDER RECONCILIATION
+              // =========================================================================
+              const order = await prisma.customerOrder.findFirst({
+                where: {
+                  OR: [
+                    { trackingNumber: reference },
+                    { transactionReference: reference },
+                    ...(data.metadata?.orderId && isMongoId(data.metadata.orderId)
+                      ? [{ id: data.metadata.orderId }]
+                      : []),
+                  ],
                 },
-              },
-            });
+              });
 
-            await tx.whatsAppAIConfig.upsert({
-              where: { companyId: aiTx.companyId },
-              update: { enabled: true },
-              create: { companyId: aiTx.companyId, enabled: true },
-            });
-          });
+              if (order) {
+                const expected = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
+                if (expected > 0 && amountInUnits < expected - 1) {
+                  await prisma.customerOrder.update({
+                    where: { id: order.id },
+                    data: {
+                      paymentStatus: PaymentStatus.PENDING,
+                      notes: `${order.notes || ""} [Paystack Underpayment: Received KES ${amountInUnits}, Expected KES ${expected}]`.trim(),
+                    },
+                  });
 
-          console.log(`✅ [PAYSTACK_WEBHOOK] Allocated ${creditsToAdd} AI credits to company ${aiTx.companyId} via Paystack.`);
-          return NextResponse.json({ ok: true, type: "AI_CREDIT_TOPUP" });
-        }
-      }
+                  if (order.companyId) {
+                    NotificationService.publishEvent({
+                      title: "Paystack Underpayment",
+                      message: `Paystack underpayment detected for Order #${order.trackingNumber || order.id.slice(-6)}. Received KES ${amountInUnits}, Expected KES ${expected}.`,
+                      eventType: "PAYMENT_FAILED",
+                      severity: "WARNING",
+                      companyId: order.companyId,
+                      actionUrl: `/admin/orders?orderId=${order.id}`,
+                      resourceType: "payment",
+                      resourceId: reference,
+                      recipientPolicy: {
+                        type: "STORE_STAFF",
+                      },
+                      channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
+                      idempotencyKey: `pay_${reference}_underpayment`,
+                    }).catch((notifErr) => {
+                      console.warn("[paystackWebhook] Underpayment notification error:", notifErr?.message || notifErr);
+                    });
+                  }
 
-      // =========================================================================
-      // 1B. GHUBA MARKETPLACE LISTING CAPACITY UPGRADES
-      // =========================================================================
-      if (purpose === "LISTING_CAPACITY" || reference.startsWith("GHUBA-CAP-") || data.metadata?.type === "LISTING_CAPACITY") {
-        const companyId = data.metadata?.companyId;
-        const slotsGranted = Number(data.metadata?.slotsGranted || 0);
-        const packageId = data.metadata?.packageId;
-        const userId = data.metadata?.userId;
+                  return NextResponse.json({ ok: false, error: "Underpayment detected" }, { status: 400 });
+                }
 
-        if (companyId && slotsGranted > 0) {
-          const { completeCapacityPurchase } = await import("@/lib/marketplace/listingCapacityService");
-          await completeCapacityPurchase({
-            companyId,
-            reference,
-            amountPaid: amountInUnits,
-            currency: data.currency || "KES",
-            packageId,
-            slotsGranted,
-            gateway: "PAYSTACK",
-            userId,
-            receiptNumber: `PAYSTACK-${data.id}`,
-            metadata: {
-              paystackId: data.id,
-              paidAt: data.paid_at,
-              customerEmail: data.customer?.email,
-            },
-          });
+                await syncAuthoritativePayment({
+                  orderId: order.id,
+                  transactionId: String(data.id || reference),
+                  providerTransactionId: String(data.id),
+                  internalReference: reference,
+                  amount: amountInUnits,
+                  feeAmount: feeInUnits,
+                  currency: data.currency || "KES",
+                  provider: PaymentMethodType.PAYSTACK,
+                  channel: order.channel || OrderChannel.WEBSITE,
+                  status: PaymentStatus.COMPLETED,
+                  companyId: order.companyId,
+                  metadata: data,
+                  paidAt: data.paid_at ? new Date(data.paid_at) : new Date(),
+                });
 
-          console.log(`✅ [PAYSTACK_WEBHOOK] Allocated ${slotsGranted} marketplace listing slots to company ${companyId}`);
-          return NextResponse.json({ ok: true, type: "LISTING_CAPACITY" });
-        }
-      }
+                console.log(`✅ [PAYSTACK_WEBHOOK] Order ${order.trackingNumber || order.id} marked as PAID.`);
+                return NextResponse.json({ ok: true, type: "ORDER" });
+              }
 
-      // =========================================================================
-      // 2. SUBSCRIPTION RECONCILIATION
-      // =========================================================================
-      if (purpose === "SUBSCRIPTION" || data.metadata?.planId) {
-        const subId = data.metadata?.subscriptionId;
-        const companyId = data.metadata?.companyId;
+              console.warn(`⚠️ [PAYSTACK_WEBHOOK] No match found for Paystack reference: ${reference}`);
+            } else if (event.event === "charge.failed") {
+              const data = event.data;
+              const reference = String(data?.reference || "");
+              const order = await prisma.customerOrder.findFirst({
+                where: {
+                  OR: [
+                    { trackingNumber: reference },
+                    { transactionReference: reference },
+                    ...(data?.metadata?.orderId && isMongoId(data.metadata.orderId)
+                      ? [{ id: data.metadata.orderId }]
+                      : []),
+                  ],
+                },
+              });
 
-        const sub = subId
-          ? await prisma.subscriptionCompany.findUnique({ where: { id: subId } })
-          : await prisma.subscriptionCompany.findFirst({
-              where: { companyId, status: "AWAITING_CONFIRMATION" },
-            });
+              if (order && order.paymentStatus !== PaymentStatus.COMPLETED && order.status !== "PAID") {
+                await syncAuthoritativePayment({
+                  orderId: order.id,
+                  transactionId: String(data?.id || `PSTK-FAIL-${reference}`),
+                  providerTransactionId: String(data?.id || reference),
+                  internalReference: reference,
+                  amount: Number(data?.amount || 0) / 100,
+                  currency: data?.currency || "KES",
+                  provider: PaymentMethodType.PAYSTACK,
+                  channel: order.channel || OrderChannel.WEBSITE,
+                  status: PaymentStatus.FAILED,
+                  companyId: order.companyId,
+                  metadata: data,
+                });
 
-        if (sub) {
-          const billingPeriod = data.metadata?.billingPeriod || sub.billingCycle || "MONTHLY";
-          const renewalDate = new Date();
-          if (billingPeriod === "ANNUALLY") {
-            renewalDate.setFullYear(renewalDate.getFullYear() + 1);
-          } else {
-            renewalDate.setMonth(renewalDate.getMonth() + 1);
+                await prisma.customerOrder.update({
+                  where: { id: order.id },
+                  data: {
+                    paymentStatus: PaymentStatus.FAILED,
+                    deliveryStatus: "Payment Incomplete / Failed",
+                    notes: `${order.notes || ""} [Paystack Charge Failed: ${data?.gateway_response || "Declined"}]`.trim(),
+                  },
+                });
+                console.log(`⚠️ [PAYSTACK_WEBHOOK] Order ${order.trackingNumber || order.id} marked as FAILED (Paystack charge failed).`);
+              }
+              return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
+            }
+
+            return NextResponse.json({ ok: true });
+          } catch (err: any) {
+            Sentry.captureException(err);
+            console.error("[PAYSTACK_WEBHOOK_ERROR]", err);
+            return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
           }
-
-          await prisma.$transaction(async (tx) => {
-            await tx.subscriptionCompany.update({
-              where: { id: sub.id },
-              data: {
-                status: "ACTIVE",
-                gateway: "PAYSTACK",
-                renewalDate,
-              },
-            });
-
-            await tx.subscriptionPayment.create({
-              data: {
-                subscriptionId: sub.id,
-                amount: amountInUnits,
-                currency: data.currency || "KES",
-                gateway: "PAYSTACK",
-                gatewayRef: reference,
-                status: "SUCCESS",
-                type: "RENEWAL",
-                paidAt: data.paid_at ? new Date(data.paid_at) : new Date(),
-              },
-            });
-
-            await tx.company.update({
-              where: { id: sub.companyId },
-              data: { hasWebsite: true },
-            });
-          });
-
-          await revalidateCompanyCache(sub.companyId);
-          console.log(`✅ [PAYSTACK_WEBHOOK] Subscription activated for company ${sub.companyId}.`);
-          return NextResponse.json({ ok: true, type: "SUBSCRIPTION" });
         }
-      }
-
-      // =========================================================================
-      // 2B. NONPROFIT DONATION RECONCILIATION
-      // =========================================================================
-      if (purpose === "NONPROFIT_DONATION" || reference.startsWith("DON-")) {
-        const { reconcileNonprofitDonation } = await import("@/lib/nonprofit/donationSettlement");
-        const settled = await reconcileNonprofitDonation({
-          reference,
-          donationId: data.metadata?.donationId,
-          gateway: "PAYSTACK",
-          isSuccess: true,
-          amountPaid: amountInUnits,
-          receiptNumber: `PAYSTACK-${data.id}`,
-        });
-
-        if (settled.matched) {
-          console.log(`✅ [PAYSTACK_WEBHOOK] Nonprofit donation ${reference} settled.`);
-          return NextResponse.json({
-            ok: true,
-            type: "NONPROFIT_DONATION",
-            alreadyProcessed: settled.alreadyProcessed,
-          });
-        }
-      }
-
-      // =========================================================================
-      // 3. CUSTOMER ORDER RECONCILIATION
-      // =========================================================================
-      const order = await prisma.customerOrder.findFirst({
-        where: {
-          OR: [
-            { trackingNumber: reference },
-            { transactionReference: reference },
-            ...(data.metadata?.orderId && isMongoId(data.metadata.orderId)
-              ? [{ id: data.metadata.orderId }]
-              : []),
-          ],
-        },
-      });
-
-      if (order) {
-        const expected = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
-        if (expected > 0 && amountInUnits < expected - 1) {
-          await prisma.customerOrder.update({
-            where: { id: order.id },
-            data: {
-              paymentStatus: PaymentStatus.PENDING,
-              notes: `${order.notes || ""} [Paystack Underpayment: Received KES ${amountInUnits}, Expected KES ${expected}]`.trim(),
-            },
-          });
-
-          if (order.companyId) {
-            NotificationService.publishEvent({
-              title: "Paystack Underpayment",
-              message: `Paystack underpayment detected for Order #${order.trackingNumber || order.id.slice(-6)}. Received KES ${amountInUnits}, Expected KES ${expected}.`,
-              eventType: "PAYMENT_FAILED",
-              severity: "WARNING",
-              companyId: order.companyId,
-              actionUrl: `/admin/orders?orderId=${order.id}`,
-              resourceType: "payment",
-              resourceId: reference,
-              recipientPolicy: {
-                type: "STORE_STAFF",
-              },
-              channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
-              idempotencyKey: `pay_${reference}_underpayment`,
-            }).catch((notifErr) => {
-              console.warn("[paystackWebhook] Underpayment notification error:", notifErr?.message || notifErr);
-            });
-          }
-
-          return NextResponse.json({ ok: false, error: "Underpayment detected" }, { status: 400 });
-        }
-
-        await syncAuthoritativePayment({
-          orderId: order.id,
-          transactionId: String(data.id || reference),
-          providerTransactionId: String(data.id),
-          internalReference: reference,
-          amount: amountInUnits,
-          feeAmount: feeInUnits,
-          currency: data.currency || "KES",
-          provider: PaymentMethodType.PAYSTACK,
-          channel: order.channel || OrderChannel.WEBSITE,
-          status: PaymentStatus.COMPLETED,
-          companyId: order.companyId,
-          metadata: data,
-          paidAt: data.paid_at ? new Date(data.paid_at) : new Date(),
-        });
-
-        console.log(`✅ [PAYSTACK_WEBHOOK] Order ${order.trackingNumber || order.id} marked as PAID.`);
-        return NextResponse.json({ ok: true, type: "ORDER" });
-      }
-
-      console.warn(`⚠️ [PAYSTACK_WEBHOOK] No match found for Paystack reference: ${reference}`);
-    } else if (event.event === "charge.failed") {
-      const data = event.data;
-      const reference = String(data?.reference || "");
-      const order = await prisma.customerOrder.findFirst({
-        where: {
-          OR: [
-            { trackingNumber: reference },
-            { transactionReference: reference },
-            ...(data?.metadata?.orderId && isMongoId(data.metadata.orderId)
-              ? [{ id: data.metadata.orderId }]
-              : []),
-          ],
-        },
-      });
-
-      if (order && order.paymentStatus !== PaymentStatus.COMPLETED && order.status !== "PAID") {
-        await syncAuthoritativePayment({
-          orderId: order.id,
-          transactionId: String(data?.id || `PSTK-FAIL-${reference}`),
-          providerTransactionId: String(data?.id || reference),
-          internalReference: reference,
-          amount: Number(data?.amount || 0) / 100,
-          currency: data?.currency || "KES",
-          provider: PaymentMethodType.PAYSTACK,
-          channel: order.channel || OrderChannel.WEBSITE,
-          status: PaymentStatus.FAILED,
-          companyId: order.companyId,
-          metadata: data,
-        });
-
-        await prisma.customerOrder.update({
-          where: { id: order.id },
-          data: {
-            paymentStatus: PaymentStatus.FAILED,
-            deliveryStatus: "Payment Incomplete / Failed",
-            notes: `${order.notes || ""} [Paystack Charge Failed: ${data?.gateway_response || "Declined"}]`.trim(),
-          },
-        });
-        console.log(`⚠️ [PAYSTACK_WEBHOOK] Order ${order.trackingNumber || order.id} marked as FAILED (Paystack charge failed).`);
-      }
-      return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
-    }
-
-    return NextResponse.json({ ok: true });
-  } catch (err: any) {
-    Sentry.captureException(err);
-    console.error("[PAYSTACK_WEBHOOK_ERROR]", err);
-    return NextResponse.json({ ok: false, error: err.message }, { status: 500 });
-  }
-}

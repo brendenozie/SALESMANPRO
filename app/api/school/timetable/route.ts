@@ -85,29 +85,29 @@ export async function GET(req: Request) {
 
     const formattedSchedules = rawSchedules.length > 0
       ? rawSchedules.map((s) => ({
-          id: s.id,
-          dayOfWeek: s.dayOfWeek,
-          startTime: s.startTime ? new Date(s.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "08:00",
-          endTime: s.endTime ? new Date(s.endTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "08:45",
-          subject: s.course?.title || s.topic || "Core Subject",
-          subjectCode: s.course?.code || "CBC",
-          classroom: s.classroom?.name || currentClass || "Classroom",
-          teacher: s.educator?.user?.name || "Assigned Teacher",
-          topic: s.topic || null,
-        }))
+        id: s.id,
+        dayOfWeek: s.dayOfWeek,
+        startTime: s.startTime ? new Date(s.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "08:00",
+        endTime: s.endTime ? new Date(s.endTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "08:45",
+        subject: s.course?.title || s.topic || "Core Subject",
+        subjectCode: s.course?.code || "CBC",
+        classroom: s.classroom?.name || currentClass || "Classroom",
+        teacher: s.educator?.user?.name || "Assigned Teacher",
+        topic: s.topic || null,
+      }))
       : DAYS.flatMap((day) =>
-          standardBellSchedule.map((slot, idx) => ({
-            id: `template-${day}-${idx}`,
-            dayOfWeek: day,
-            startTime: slot.startTime,
-            endTime: slot.endTime,
-            subject: slot.course,
-            subjectCode: `P${idx + 1}`,
-            classroom: slot.room,
-            teacher: slot.teacher,
-            topic: slot.period,
-          }))
-        );
+        standardBellSchedule.map((slot, idx) => ({
+          id: `template-${day}-${idx}`,
+          dayOfWeek: day,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+          subject: slot.course,
+          subjectCode: `P${idx + 1}`,
+          classroom: slot.room,
+          teacher: slot.teacher,
+          topic: slot.period,
+        }))
+      );
 
     return NextResponse.json({
       success: true,

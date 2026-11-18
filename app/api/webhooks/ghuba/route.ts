@@ -42,30 +42,34 @@ export async function POST(req: Request) {
       const reference = payload.reference || payload.trackingNumber;
       const amount = Number(payload.amount || 0);
 
-      const order = await prisma.customerOrder.findFirst({
-        where: {
-          OR: [
-            ...(orderId ? [{ id: orderId }] : []),
-            ...(reference ? [{ trackingNumber: reference }, { transactionReference: reference }] : []),
-          ],
-        },
-      });
-
-      if (order) {
-        await syncAuthoritativePayment({
-          orderId: order.id,
-          transactionId: String(payload.transactionId || payload.id || reference || order.id),
-          providerTransactionId: String(payload.transactionId || payload.id || reference),
-          internalReference: reference || order.trackingNumber || order.id,
-          amount: amount > 0 ? amount : Number(order.totalFinalPrice ?? order.totalPrice ?? 0),
-          currency: payload.currency || "KES",
-          provider: PaymentMethodType.GHUBA,
-          channel: OrderChannel.WEBSITE,
-          status: PaymentStatus.COMPLETED,
-          companyId: order.companyId,
-          metadata: payload,
-          paidAt: payload.paidAt ? new Date(payload.paidAt) : new Date(),
+      try {
+        const order = await prisma.customerOrder.findFirst({
+          where: {
+            OR: [
+              ...(orderId ? [{ id: orderId }] : []),
+              ...(reference ? [{ trackingNumber: reference }, { transactionReference: reference }] : []),
+            ],
+          },
         });
+
+        if (order) {
+          await syncAuthoritativePayment({
+            orderId: order.id,
+            transactionId: String(payload.transactionId || payload.id || reference || order.id),
+            providerTransactionId: String(payload.transactionId || payload.id || reference),
+            internalReference: reference || order.trackingNumber || order.id,
+            amount: amount > 0 ? amount : Number(order.totalFinalPrice ?? order.totalPrice ?? 0),
+            currency: payload.currency || "KES",
+            provider: PaymentMethodType.GHUBA,
+            channel: OrderChannel.WEBSITE,
+            status: PaymentStatus.COMPLETED,
+            companyId: order.companyId,
+            metadata: payload,
+            paidAt: payload.paidAt ? new Date(payload.paidAt) : new Date(),
+          });
+        }
+      } catch (dbErr: any) {
+        console.warn("⚠️ [GHUBA_WEBHOOK] Order fulfillment lookup failed (offline DB or transient error):", dbErr?.message);
       }
     }
 
