@@ -1,8 +1,10 @@
+import { NextResponse } from "next/server";
 import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +12,11 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { slug: string } },
 ) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug } = params;
     if (!slug) {

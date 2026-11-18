@@ -8,11 +8,17 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { IntegrationOAuthService } from "@/lib/integrations/oauth";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ provider: string }> }
 ) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { provider } = await params;
     const { searchParams } = new URL(req.url);

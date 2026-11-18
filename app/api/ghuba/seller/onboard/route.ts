@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import prisma from "@/server/db/prismadb";
@@ -21,6 +22,11 @@ function slugify(text: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const auth = await verifyAuth(req);
     if (!auth.success || !auth.user) {

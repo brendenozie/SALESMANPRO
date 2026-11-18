@@ -1,7 +1,13 @@
 import prisma from "@/server/db/prismadb";
 import { NextResponse } from "next/server";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function GET(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get("companyId");
@@ -71,6 +77,11 @@ export async function GET(req: Request) {
 
 // Inline Check-In Status Action
 export async function PATCH(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const body = await req.json();
     const { attendeeId, checkInStatus } = body;

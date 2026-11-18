@@ -16,10 +16,16 @@ import { getDatabaseHealth } from "@/lib/observability/dbMonitor";
 import { getRedisHealth } from "@/lib/observability/redisMonitor";
 import { collectServerMetrics } from "@/lib/observability/serverCollector";
 import { probeExternalServices } from "@/lib/observability/serviceMonitor";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   const { searchParams } = new URL(req.url);
   const type = searchParams.get("type");
   const serverId = process.env.SERVER_ID || "server-01";

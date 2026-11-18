@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/server/db/prismadb';
 import { unstable_cache } from 'next/cache';
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -47,6 +48,11 @@ const getCachedCategories = (companyId: string) =>
 // GET HANDLER
 // ---------------------------
 export async function GET(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get('companyId');
@@ -105,6 +111,11 @@ export async function GET(req: Request) {
 // }
 
 // export async function GET(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
 //   const { searchParams } = new URL(req.url);
 //   const companyId = searchParams.get('companyId');
 //   if (!companyId) return withCors({ error: 'Missing companyId' }, 400);

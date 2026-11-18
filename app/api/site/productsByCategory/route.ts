@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { unstable_cache } from 'next/cache';
 import { cacheGet, cacheSet, fetchWithCache, buildTenantCacheKey } from "@/lib/cache";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -69,6 +70,11 @@ const getListingsByCategory = (agentId: string | null, categoryId: string | null
 // GET HANDLER
 // ---------------------------
 export async function GET(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { searchParams } = new URL(req.url);
     const agentId = searchParams.get("agentId");
@@ -136,6 +142,11 @@ export async function GET(req: Request) {
 
 // // GET /api/marketplace-by-category?agentId=&categoryId=&page=&limit=
 // export async function GET(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
 //   try {
   
 //     const { searchParams } = new URL(req.url);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { unstable_cache } from "next/cache";
 import { cacheGet, cacheSet, fetchWithCache, buildTenantCacheKey } from "@/lib/cache";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 /* ---------------------------------------------
    CORS
@@ -203,6 +204,11 @@ const getProductsByFlag = unstable_cache(
    GET Handler
 ---------------------------------------------- */
 export async function GET(request: Request) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { searchParams } = new URL(request.url);
 

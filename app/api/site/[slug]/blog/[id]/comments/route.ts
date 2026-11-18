@@ -10,6 +10,7 @@ import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { EmailService } from "@/lib/email/emailService";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 const commentRateLimit = new Map<string, { count: number; resetAt: number }>();
 
@@ -37,6 +38,11 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ slug: string; id: string }> }
 ) {
+  const _ip = (_request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug, id } = await params;
     const company = await findCompanyCached(slug, "lean");
@@ -85,6 +91,11 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string; id: string }> }
 ) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug, id } = await params;
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -224,6 +235,11 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string; id: string }> }
 ) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug, id } = await params;
     const company = await findCompanyCached(slug, "lean");

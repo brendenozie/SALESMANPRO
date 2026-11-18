@@ -11,8 +11,14 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { shareDocuments, ShareDocumentOptions } from "@/lib/documents/sharing";
 import { DocumentType } from "@/lib/documents/types";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const session: any = await getServerSession(authOptions);
     const userId = session?.user?.id;

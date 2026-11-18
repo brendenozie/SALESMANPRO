@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 // ─── GET /api/loyalty?companyId=... ─────────────────────────────────────────
 // Returns the loyalty programme config + aggregate stats
 export async function GET(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   const companyId = req.nextUrl.searchParams.get("companyId");
   if (!companyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
 
@@ -34,6 +40,11 @@ export async function GET(req: NextRequest) {
 // ─── PUT /api/loyalty ────────────────────────────────────────────────────────
 // Create or update the loyalty programme config for a company
 export async function PUT(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const body = await req.json();
     const { companyId, ...data } = body;
@@ -53,6 +64,11 @@ export async function PUT(req: NextRequest) {
 // ─── POST /api/loyalty ───────────────────────────────────────────────────────
 // Earn or redeem points on an order
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const body = await req.json();
     const { companyId, consumerId, orderId, action, points: rawPoints, orderTotal, amount } = body;

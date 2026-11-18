@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { resolveAuthorizedCompany } from "@/lib/auth/companyAccess";
 import {
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
   ensureInventoryItemTx,
   syncMarketplaceListingsTx,
   formatLedgerDetails,
@@ -126,6 +127,11 @@ function enrichTransferForClient(transfer: any) {
  * Lists all stock transfers for a company, plus available destination locations, agents, sister stores, and store products.
  */
 export async function GET(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const session = await getAuthSession();
     if (!session?.user) {
@@ -321,6 +327,11 @@ export async function GET(req: NextRequest) {
  * Creates a new StockTransfer with source stock validation.
  */
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const session = await getAuthSession();
     if (!session?.user) {
@@ -542,6 +553,11 @@ export async function POST(req: NextRequest) {
  * - CANCEL (from DRAFT / REQUESTED / APPROVED / IN_TRANSIT -> CANCELLED, restoring IN_TRANSIT stock!)
  */
 export async function PATCH(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const session = await getAuthSession();
     if (!session?.user) {

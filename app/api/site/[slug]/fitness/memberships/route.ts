@@ -5,11 +5,17 @@ import prisma from "@/server/db/prismadb";
 import { resolveCompany, listMembershipPlans, createConsumerMembership } from "@/server/services/fitnessService";
 import { createOrder } from "@/lib/orders/centralizedCreateOrder";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const _ip = (_request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug } = await params;
     const company = await resolveCompany(slug);
@@ -28,6 +34,11 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user) {

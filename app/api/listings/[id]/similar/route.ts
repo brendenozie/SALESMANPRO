@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractListingId } from "@/lib/ghuba-slug";
 import { RecommendationService } from "@/lib/recommendations/recommendationService";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const revalidate = 120; // 2 minutes
 
@@ -14,6 +15,11 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { id } = await params;
     const listingId = extractListingId(id);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { z } from "zod";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 // Simple CORS configurations identical to your payment gateway setup
 const CORS_HEADERS = {
@@ -14,6 +15,11 @@ export function OPTIONS() {
 }
 
 export async function GET(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { searchParams } = new URL(req.url);
     const consumerId = searchParams.get("consumerId");

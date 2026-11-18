@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 function getOrderRevenue(o: { totalFinalPrice?: number | null; totalPrice?: number | null }): number {
   if (typeof o.totalFinalPrice === "number" && o.totalFinalPrice > 0) {
@@ -13,6 +14,11 @@ function getOrderRevenue(o: { totalFinalPrice?: number | null; totalPrice?: numb
 
 // GET /api/analytics/revenue?companyId=&period=7|30|90|365
 export async function GET(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   const companyId = req.nextUrl.searchParams.get("companyId");
   const period = parseInt(req.nextUrl.searchParams.get("period") ?? "30");
   if (!companyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });

@@ -13,12 +13,18 @@ import {
 import { saveWebsiteDraft, getOrCreateWebsite } from "@/lib/website-builder/website-service";
 import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
 import { aiService } from "@/lib/ai/aiService";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 interface RouteParams {
   params: Promise<{ slug: string }>;
 }
 
 export async function POST(req: Request, { params }: RouteParams) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   const CREDIT_COST = 1.0;
   let reservedCompanyId: string | undefined;
   let reservedUserId: string | undefined;

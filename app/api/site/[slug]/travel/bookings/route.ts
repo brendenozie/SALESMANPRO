@@ -10,6 +10,7 @@ import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
 import { z } from "zod";
 import crypto from "crypto";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 const travelBookingSchema = z.object({
   tourPackageId: z.string().min(1, "tourPackageId is required"),
@@ -45,6 +46,11 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug } = await params;
     const body = await request.json().catch(() => null);

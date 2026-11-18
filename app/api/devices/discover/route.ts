@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import net from "net";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -59,7 +60,12 @@ function probeSocket(host: string, port: number, timeoutMs: number = 2000): Prom
  * GET /api/devices/discover
  * Discovery capabilities, supported protocols, standard ports
  */
-export async function GET() {
+export async function GET(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   return NextResponse.json({
     success: true,
     supportedProtocols: [
@@ -80,6 +86,11 @@ export async function GET() {
  * Active validation and network device probing
  */
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const body = await req.json();
     const { action, host, port = 9100, subnet, timeoutMs = 2500, paperWidth = "80mm" } = body;

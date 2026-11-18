@@ -1,13 +1,20 @@
+import { NextResponse } from "next/server";
 import { NextRequest } from "next/server";
 import crypto from "node:crypto";
 import { formatResponse } from "@/lib/formatResponse";
 import { analyzePDF } from "@/lib/pdf-editor/engine/analyzer";
 import { pdfProjectStorage, PDFProjectRecord } from "@/lib/pdf-editor/storage/project-storage";
 import { getPDFSessionIdentity } from "@/lib/pdf-editor/storage/access";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const maxDuration = 60; // 60 seconds max timeout for large uploads
 
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     let pdfBytes: Uint8Array;
     let name = "Untitled Document.pdf";

@@ -6,6 +6,7 @@ import { S3Client, GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { evaluateMediaRights } from "@/lib/media/rights";
 import { hasActiveMediaSubscription } from "@/lib/media/subscriptions";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 const s3 = new S3Client({
   region: process.env.AREGION || process.env.AWS_REGION || "eu-north-1",
@@ -22,6 +23,11 @@ const bucket = process.env.AS3_BUCKET_NAME || process.env.S3_BUCKET_NAME || "tul
  * Authoritative, access-controlled media delivery endpoint.
  */
 export async function GET(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { searchParams } = new URL(req.url);
     const contentId = searchParams.get("contentId");

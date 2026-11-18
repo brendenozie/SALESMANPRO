@@ -9,10 +9,16 @@ import {
   getDefaultLandingForRole,
 } from "@/lib/features/featureRegistry";
 import { hashPOSCode } from "@/lib/pos/posStaffService";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const body = await req.json().catch(() => ({}));
     const { loginCode, companySlug } = body;

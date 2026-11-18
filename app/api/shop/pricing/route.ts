@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 // app/api/pricing/route.ts
 
 import { NextResponse } from "next/server";
@@ -63,6 +64,11 @@ export async function OPTIONS() {
 }
 
 export async function POST(request: Request) {
+  const _clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const body = await request.json();
 

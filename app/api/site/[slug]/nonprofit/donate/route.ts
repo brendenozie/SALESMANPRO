@@ -9,6 +9,7 @@ import { initializePaystackTransaction, verifyPaystackTransaction } from "@/lib/
 import { reconcileNonprofitDonation } from "@/lib/nonprofit/donationSettlement";
 import { z } from "zod";
 import crypto from "crypto";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 const initiateDonationSchema = z.object({
   donorName: z.string().min(2),
@@ -33,6 +34,11 @@ export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug } = await params;
     const reference = request.nextUrl.searchParams.get("reference");
@@ -118,6 +124,11 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug } = await params;
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(slug);

@@ -5,6 +5,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 function escapeXml(str: string): string {
   return (str || "")
@@ -19,6 +20,11 @@ export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const _ip = (_request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return new NextResponse("Too Many Requests", { status: 429 });
+  }
+
   const { slug } = await params;
   const company = await findCompanyCached(slug, "lean");
   if (!company) {

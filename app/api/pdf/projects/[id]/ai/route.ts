@@ -21,6 +21,7 @@ import { aiService } from "@/lib/ai/aiService";
 import { creditLedger } from "@/lib/ai/creditLedger";
 import { AIPlatformError } from "@/lib/ai/types";
 import type { PDFTextElement } from "@/lib/pdf-editor/model/types";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export interface AIPreviewProposal {
   id: string;
@@ -77,6 +78,11 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const identity = await getPDFSessionIdentity();
     if (!identity) {

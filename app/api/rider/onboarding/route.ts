@@ -2,13 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { RiderVerificationStatus } from "@prisma/client";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
 }
 
 // GET /api/rider/onboarding: Fetch current user's rider application status
-export async function GET() {
+export async function GET(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const session = await getAuthSession();
     if (!session?.user?.id) {
@@ -36,6 +42,11 @@ export async function GET() {
 
 // POST /api/rider/onboarding: Submit or update rider onboarding application
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const session = await getAuthSession();
     if (!session?.user?.id) {

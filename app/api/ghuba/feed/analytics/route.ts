@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 /**
  * app/api/ghuba/feed/analytics/route.ts
  *
@@ -42,6 +43,11 @@ interface FeedEvent {
 }
 
 export async function POST(request: NextRequest) {
+  const _clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const session = await getServerSession(authOptions).catch(() => null);
     const userId = (session?.user as any)?.id || null;

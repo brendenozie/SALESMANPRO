@@ -19,6 +19,7 @@ import { decryptWhatsAppAppSecret } from "@/lib/whatsapp/credentials";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import prisma from "@/server/db/prismadb";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 function createCorrelationId() {
   return crypto.randomUUID();
@@ -29,6 +30,11 @@ function allowUnsignedWebhooks() {
 }
 
 export async function GET(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   const mode = req.nextUrl.searchParams.get("hub.mode");
   const token = req.nextUrl.searchParams.get("hub.verify_token");
   const challenge = req.nextUrl.searchParams.get("hub.challenge");
@@ -62,6 +68,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   const correlationId = createCorrelationId();
   const rawBody = await req.text();
   const signature = req.headers.get("x-hub-signature-256");

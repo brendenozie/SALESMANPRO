@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { ensureDefaultCapacityPackages } from "@/lib/marketplace/listingCapacityService";
@@ -5,6 +6,11 @@ import { ensureDefaultCapacityPackages } from "@/lib/marketplace/listingCapacity
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     let packages = await (prisma as any).listingCapacityPackage.findMany({
       where: { isActive: true },

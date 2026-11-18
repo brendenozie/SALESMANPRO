@@ -21,6 +21,7 @@ import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { sanitizeMediaFilename as sanitizeFilename } from "@/lib/media/centralMediaService";
 import crypto from "crypto";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 const s3 = new S3Client({
   region: process.env.AREGION || process.env.AWS_REGION || "eu-north-1",
@@ -34,6 +35,11 @@ const bucket = process.env.AS3_BUCKET_NAME || process.env.S3_BUCKET_NAME || "tul
 const cdnDomain = process.env.NEXT_PUBLIC_CDN_URL || `${bucket}.s3.${process.env.AREGION || "eu-north-1"}.amazonaws.com`;
 
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const auth = await verifyAuth(req);
     const body = await req.json().catch(() => ({}));

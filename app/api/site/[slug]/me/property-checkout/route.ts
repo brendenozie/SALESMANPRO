@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 async function resolveCompany(slug: string) {
   const isObjId = isValidObjectId(slug);
@@ -41,6 +42,11 @@ export async function GET(
   req: Request,
   context: { params: Promise<{ slug: string }> | { slug: string } }
 ) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug } = await context.params;
     const company = await resolveCompany(slug);
@@ -153,6 +159,11 @@ export async function POST(
   req: Request,
   context: { params: Promise<{ slug: string }> | { slug: string } }
 ) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug } = await context.params;
     const company = await resolveCompany(slug);
@@ -337,6 +348,11 @@ export async function PATCH(
   req: Request,
   context: { params: Promise<{ slug: string }> | { slug: string } }
 ) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug } = await context.params;
     const company = await resolveCompany(slug);

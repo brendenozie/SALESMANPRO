@@ -10,6 +10,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { enqueueTelemetryBatch } from "@/lib/analytics/queue/analyticsQueue";
 import { TelemetryBatchRequest, TelemetryEventPayload } from "@/lib/analytics/types";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 // Maximum allowable batch payload size (64KB)
 const MAX_PAYLOAD_BYTES = 64 * 1024;
@@ -35,6 +36,11 @@ function checkRateLimit(clientKey: string, batchSize: number): boolean {
 }
 
 export async function POST(request: NextRequest) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const contentLength = parseInt(request.headers.get("content-length") || "0", 10);
     if (contentLength > MAX_PAYLOAD_BYTES) {

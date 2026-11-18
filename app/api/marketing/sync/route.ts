@@ -9,8 +9,14 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { MarketingIntelligenceService } from "@/lib/marketing/marketingIntelligenceService";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const auth = await resolveAIAuth(req);
     const body = await req.json();

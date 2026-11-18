@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 // GET /api/site/[slug]/travel/packages
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ slug: string }> },
 ) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug } = await params;
     const company = await prisma.company.findUnique({

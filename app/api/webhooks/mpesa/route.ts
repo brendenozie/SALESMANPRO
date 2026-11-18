@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import {
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
   processMpesaCallback,
   processMpesaC2bCallback,
 } from "@/lib/whatsapp/payments/mpesaCallbackHandler";
@@ -8,6 +9,11 @@ import {
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     // 1. Webhook Shared Secret / Passkey validation (timing-safe; fail-closed in production)
     const expectedSecret = process.env.MPESA_WEBHOOK_SECRET;

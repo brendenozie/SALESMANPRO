@@ -12,6 +12,7 @@
 import { NextResponse, NextRequest } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import {
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
   createUploadSession,
   sanitizeMediaFilename,
   MEDIA_RULES,
@@ -23,6 +24,11 @@ export const sanitizeFilename = sanitizeMediaFilename;
 export { MEDIA_RULES };
 
 export async function POST(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   console.warn(
     "[DEPRECATION_WARNING] Request to legacy /api/upload-url forwarded to centralMediaService.createUploadSession."
   );
@@ -124,6 +130,11 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   console.warn(
     "[DEPRECATION_WARNING] GET request to legacy /api/upload-url forwarded to centralMediaService.createUploadSession."
   );

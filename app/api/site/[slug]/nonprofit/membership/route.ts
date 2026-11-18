@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { generateReferenceCode } from "@/lib/nonprofit/audit";
 import { z } from "zod";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 const applySchema = z.object({
   fullName: z.string().min(2),
@@ -27,6 +28,11 @@ export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const { slug } = await params;
     const company = await resolveCompany(slug);

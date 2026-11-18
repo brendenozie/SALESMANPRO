@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 /**
  * app/api/ghuba/recommendations/route.ts
  *
@@ -12,6 +13,11 @@ import { RecommendationService } from "@/lib/recommendations/recommendationServi
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const _clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const session = await getServerSession(authOptions);
     const userId = (session?.user as any)?.id;

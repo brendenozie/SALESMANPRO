@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 // app/api/service/orders/route.ts
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -88,6 +89,11 @@ function generateTrackingNumber() {
 // POST: CREATE SERVICE ORDER
 // ---------------------------
 export async function POST(req: Request) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     
     const incoming = await req.json();

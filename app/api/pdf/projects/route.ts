@@ -1,7 +1,9 @@
+import { NextResponse } from "next/server";
 import { NextRequest } from "next/server";
 import { formatResponse } from "@/lib/formatResponse";
 import { pdfProjectStorage } from "@/lib/pdf-editor/storage/project-storage";
 import { getPDFSessionIdentity } from "@/lib/pdf-editor/storage/access";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +12,11 @@ export const dynamic = "force-dynamic";
  * Lists all uploaded PDF document projects for the current authenticated store/company.
  */
 export async function GET(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const requestedCompanyId =
       req.headers.get("x-company-id") ||

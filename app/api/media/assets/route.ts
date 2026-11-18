@@ -10,8 +10,14 @@ import { NextResponse, NextRequest } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { getStoreMediaLibrary, deleteMediaAsset } from "@/lib/media/centralMediaService";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function GET(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const auth = await verifyAuth(req);
     if (!auth.success || !auth.user) {
@@ -62,6 +68,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const auth = await verifyAuth(req);
     if (!auth.success || !auth.user) {

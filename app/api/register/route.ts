@@ -5,6 +5,7 @@ import { readAuthContextFromCookieHeader, resolveReturnContext, contextFromHostF
 import { isBusinessAdminSignupKind, normalizeHost } from "@/lib/auth/domain";
 import { ensureConsumerForCompany, initialRoleForSignup } from "@/lib/auth/provision";
 import { createEmailVerificationToken, sendVerificationEmail } from "@/lib/auth/verification";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -42,6 +43,11 @@ function originHost(req: Request): string {
 }
 
 export async function POST(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const body = await req.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";

@@ -8,8 +8,14 @@ import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 import { decryptSecret } from "@/lib/payments/decrypt";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const rawBody = await req.text();
     const signature = req.headers.get("x-paystack-signature");

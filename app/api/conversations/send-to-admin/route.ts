@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import prisma from "@/server/db/prismadb";
 import { authOptions, getAuthSession } from "@/lib/auth";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -33,6 +34,11 @@ export function OPTIONS() {
 }
 
 export async function POST(request: Request) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const session = await getAuthSession();
     const body = await request.json();
@@ -204,6 +210,11 @@ export async function POST(request: Request) {
 // }
 
 // export async function POST(request: Request) {
+  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
 //   try {
 //     const session = await getServerSession(authOptions);
 //     if (!session?.user?.id) {

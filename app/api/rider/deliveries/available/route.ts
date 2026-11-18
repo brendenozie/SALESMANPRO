@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { calculateDistance } from "@/lib/geofencing";
 import { DeliveryRequestStatus } from "@prisma/client";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
@@ -10,6 +11,11 @@ function json(data: any, status = 200) {
 
 // GET /api/rider/deliveries/available: Discover open delivery requests & offers
 export async function GET(req: NextRequest) {
+  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
   try {
     const session = await getAuthSession();
     if (!session?.user?.id) {
