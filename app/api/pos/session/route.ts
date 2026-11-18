@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import { getCurrentPOSSession, endPOSSession } from "@/lib/pos/posSessionService";
 import { formatResponse } from "@/lib/formatResponse";
@@ -10,6 +11,11 @@ export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
   try {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get("companyId");
     const terminalId = searchParams.get("terminalId") || "T01";
@@ -28,6 +34,11 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
     const session = await getAuthSession();
     const body = await req.json().catch(() => ({}));
     const {

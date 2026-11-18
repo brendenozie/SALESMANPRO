@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
@@ -42,6 +43,11 @@ export function OPTIONS() {
  *  - /api/payments/verify?provider=mpesa&checkoutRequestId=xyz456
  */
 export async function GET(req: Request) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   const session = await getAuthSession().catch(() => null);
   const hostHeader = req.headers.get("x-forwarded-host") || req.headers.get("host");
   const protoHeader = req.headers.get("x-forwarded-proto") || "https";
@@ -386,6 +392,11 @@ export async function GET(req: Request) {
 //  */
 
 // export async function GET(req: Request) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
 //   try {
 //     const { searchParams } = new URL(req.url);
 //     const provider = searchParams.get("provider");

@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { ZKTecoAdmsAdapter } from "@/lib/access/adapters/zktecoAdmsAdapter";
@@ -6,6 +7,11 @@ import { processAccessEvents } from "@/lib/access/accessEventService";
 const zktecoAdapter = new ZKTecoAdmsAdapter();
 
 export async function GET(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   const { searchParams } = new URL(req.url);
   const sn = searchParams.get("SN") || searchParams.get("sn") || "UNKNOWN";
 
@@ -44,6 +50,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   const { searchParams } = new URL(req.url);
   const sn = searchParams.get("SN") || searchParams.get("sn") || "";
   const table = searchParams.get("table") || "ATTLOG";

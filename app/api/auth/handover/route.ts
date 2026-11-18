@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
 import { getToken, encode, decode } from "next-auth/jwt";
@@ -16,6 +17,11 @@ function sessionCookieName(): string {
 }
 
 export async function GET(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   const cId = generateCorrelationId();
   const start = Date.now();
   const rawTarget = req.nextUrl.searchParams.get("target") || `${HUB_URL}/dashboards`;
@@ -258,6 +264,11 @@ export async function GET(req: NextRequest) {
  * Direct programmatic exchange of handover token for desktop and native mobile clients.
  */
 export async function POST(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   const cId = generateCorrelationId();
   const start = Date.now();
   const host = normalizeHost(req.headers.get("host") || "");

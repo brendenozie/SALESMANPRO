@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 /**
  * app/api/payments/subscription/mpesa/route.ts
  *
@@ -19,6 +20,11 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
     const session = await getAuthSession();
     const userId = session?.user?.id;
 
@@ -197,6 +203,11 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   try {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
     const { searchParams } = new URL(req.url);
     const checkoutRequestId = searchParams.get("checkoutRequestId");
     const paymentId = searchParams.get("paymentId");

@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import NextAuth from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { headers } from "next/headers";
@@ -5,6 +6,11 @@ import { NextRequest } from "next/server";
 
 // 1. Add the context parameter here
 async function createHandler(request: NextRequest, context: { params: any }) {
+  const _clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   // Gather the headers available in the App Router environment so we can
   // pass the dynamic context into authOptions (host, cookie header, request URL).
   const headerList = await headers();

@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
@@ -9,6 +10,11 @@ import { getAuthSession } from "@/lib/auth";
  *  - /api/payments/verify?provider=mpesa&checkoutRequestId=xyz456
  */
 export async function GET(req: Request) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   const session = await getAuthSession().catch(() => null);
   try {
     const { searchParams } = new URL(req.url);
@@ -223,6 +229,11 @@ export async function GET(req: Request) {
 //  */
 
 // export async function GET(req: Request) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
 //   try {
 //     const { searchParams } = new URL(req.url);
 //     const provider = searchParams.get("provider");
