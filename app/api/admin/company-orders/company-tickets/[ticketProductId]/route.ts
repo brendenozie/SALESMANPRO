@@ -1,7 +1,4 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// // // app/api/admin/[adminSlug]/tickets/[ticketProductId]/route.ts
-
-// app/api/admin/[adminSlug]/tickets/[ticketProductId]/route.ts
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -12,7 +9,6 @@ import { formatResponse } from "@/lib/formatResponse";
 // --------------------
 
 async function getCompanyId(adminSlug: string): Promise<string | null> {
-
   const cacheKey = `companyId:${adminSlug}`;
 
   const cachedCompanyId = await cacheGet(cacheKey);
@@ -43,10 +39,11 @@ const toInt = (value: unknown) =>
 // GET
 // --------------------
 
-export const GET = withApiHandler(async (_, { params }) => {
+export const GET = withApiHandler(async (_, context: any) => {
+  const params = context?.params || {};
   const { adminSlug, ticketProductId } = params;
 
-  const companyId = await getCompanyId(adminSlug);
+  const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
     return formatResponse(false, null, "Company not found", 404);
   }
@@ -101,7 +98,6 @@ export const GET = withApiHandler(async (_, { params }) => {
     eventName: "Associated Event Name (Needs lookup)",
     ...ticket,
   });
-
 });
 
 // --------------------
@@ -109,13 +105,13 @@ export const GET = withApiHandler(async (_, { params }) => {
 // --------------------
 
 export const PUT = withApiHandler(async (request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
+  const params = context?.params || {};
   const { adminSlug, ticketProductId } = params;
   const body = await request.json();
 
   const { type, description, price, quantity, isAvailable } = body;
 
-  const companyId = await getCompanyId(adminSlug);
+  const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
     return formatResponse(false, null, "Company not found", 404);
   }
@@ -147,25 +143,41 @@ export const PUT = withApiHandler(async (request, context: any) => {
     return formatResponse(false, null, "Ticket type not found", 404);
   }
 
-  
-    try {
-      await cacheDel(`tenant:${companyId}:company-tickets:*`);
-      await cacheDel(`admin:company-tickets:*`);
-    } catch (e) {}
-    return formatResponse(true, null, "Ticket type updated successfully");
+  try {
+    await cacheDel(`tenant:${companyId}:company-tickets:*`);
+    await cacheDel(`admin:company-tickets:*`);
+  } catch (e) { }
+  return formatResponse(true, null, "Ticket type updated successfully");
 });
 
 // --------------------
 // DELETE
 // --------------------
 
-export const DELETE = withApiHandler(async (_, { params }) => {
+export const DELETE = withApiHandler(async (_, context: any) => {
+  const params = context?.params || {};
   const { adminSlug, ticketProductId } = params;
 
-  const companyId = await getCompanyId(adminSlug);
+  const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
     return formatResponse(false, null, "Company not found", 404);
   }
 
   const deleted = await prisma.marketplaceListings.deleteMany({
     where: {
+      id: ticketProductId,
+      companyId,
+    },
+  });
+
+  if (deleted.count === 0) {
+    return formatResponse(false, null, "Ticket type not found", 404);
+  }
+
+  try {
+    await cacheDel(`tenant:${companyId}:company-tickets:*`);
+    await cacheDel(`admin:company-tickets:*`);
+  } catch (e) { }
+
+  return formatResponse(true, null, "Ticket type deleted successfully");
+});

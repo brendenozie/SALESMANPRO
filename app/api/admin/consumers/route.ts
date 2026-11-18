@@ -40,14 +40,13 @@ export const GET = withApiHandler(async (request, context) => {
    Handles safe atomic creation with related nested user records
 ====================================================== */
 export const POST = withApiHandler(async (request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     name,
     email,
     phone,
     password,
-    companyId,
     bio,
     type = "lead",
     stage = "new",

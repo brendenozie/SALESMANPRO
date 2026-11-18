@@ -221,3 +221,4 @@ export const GET = withApiHandler(handleGet, {
 export const POST = withApiHandler(handlePost, {
   requireAuth: true,
   requireRateLimit: true,
+});

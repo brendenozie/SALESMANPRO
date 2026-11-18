@@ -1,6 +1,4 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// // // app/api/admin/[adminSlug]/tickets/route.ts
-// app/api/admin/[adminSlug]/tickets/route.ts
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -24,7 +22,6 @@ const toFloat = (v: unknown, fallback?: number) => {
 };
 
 async function getCompanyId(slug: string): Promise<string | null> {
-
   const cacheKey = `companyId:${slug}`;
 
   try {
@@ -37,11 +34,11 @@ async function getCompanyId(slug: string): Promise<string | null> {
     select: { id: true },
   });
 
-    try {
-      if (company?.id) {
-        await cacheSet(cacheKey, company.id, 300); // cache for 5 minutes
-      }
-    } catch (e) {}
+  try {
+    if (company?.id) {
+      await cacheSet(cacheKey, company.id, 300); // cache for 5 minutes
+    }
+  } catch (e) {}
 
   return company?.id ?? null;
 }
@@ -50,7 +47,8 @@ async function getCompanyId(slug: string): Promise<string | null> {
 // GET
 // --------------------
 
-export const GET = withApiHandler(async (request, { params }) => {
+export const GET = withApiHandler(async (request, context: any) => {
+  const params = context?.params || {};
   const { adminSlug } = params;
   const { searchParams } = new URL(request.url);
 
@@ -68,7 +66,7 @@ export const GET = withApiHandler(async (request, { params }) => {
     return formatResponse(false, null, "Invalid sortOrder parameter", 400);
   }
 
-  const companyId = await getCompanyId(adminSlug);
+  const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
     return formatResponse(false, null, "Company not found", 404);
   }
@@ -84,8 +82,8 @@ export const GET = withApiHandler(async (request, { params }) => {
       { description: { contains: search, mode: "insensitive" } },
     ];
   }
-  
-    const cacheKey = buildTenantCacheKey(companyId, "company-tickets", { limit, page, search, sortBy, sortOrder });
+
+  const cacheKey = buildTenantCacheKey(companyId, "company-tickets", { limit, page, search, sortBy, sortOrder });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -138,7 +136,7 @@ export const GET = withApiHandler(async (request, { params }) => {
 // --------------------
 
 export const POST = withApiHandler(async (request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
+  const params = context?.params || {};
   const { adminSlug } = params;
   const body = await request.json();
 
@@ -162,7 +160,7 @@ export const POST = withApiHandler(async (request, context: any) => {
     return formatResponse(false, null, "Invalid price or quantity", 400);
   }
 
-  const companyId = await getCompanyId(adminSlug);
+  const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
     return formatResponse(false, null, "Company not found", 404);
   }
@@ -199,3 +197,39 @@ export const POST = withApiHandler(async (request, context: any) => {
           companyId: companyId,
         },
         select: { id: true, name: true },
+      }));
+
+    const product = await tx.marketplaceListings.create({
+      data: {
+        companyId,
+        name: type,
+        description: description || `Ticket for ${type}`,
+        sellingPrice: parsedPrice,
+        buyingPrice: parsedPrice,
+        finalPrice: parsedPrice,
+        quantity: parsedQty,
+        isAvailable,
+        productCategoryId: category.id,
+        category: category.name,
+        sellerType: "COMPANY",
+        images: [],
+        tags: [],
+        subCategory: {},
+      },
+    });
+
+    await tx.productCategory.update({
+      where: { id: category.id },
+      data: { productCount: { increment: 1 } },
+    });
+
+    try {
+      await cacheDel(`tenant:${companyId}:company-tickets:*`);
+      await cacheDel(`admin:company-tickets:*`);
+    } catch (e) {}
+
+    return product;
+  });
+
+  return formatResponse(true, ticket, "Ticket type created successfully", 201);
+});

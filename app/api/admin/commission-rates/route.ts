@@ -84,7 +84,7 @@ export const POST = withApiHandler(async (req: Request, context) => {
 
     return NextResponse.json({ error: "Failed to create commission rate" }, { status: 500 });
   }
-}
+});
 
 export const GET = withApiHandler(async (req: Request, context) => {
   const { searchParams } = new URL(req.url);
@@ -110,4 +110,4 @@ export const GET = withApiHandler(async (req: Request, context) => {
     console.error("[GET /api/admin/commission-rates] Error:", error);
     return NextResponse.json({ error: "Failed to fetch commission rates" }, { status: 500 });
   }
-}
+});
