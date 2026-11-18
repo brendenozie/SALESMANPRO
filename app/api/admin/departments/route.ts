@@ -62,8 +62,9 @@ async function getDepartments(request: Request) {
 
 // --- POST /api/departments ---
 // Create a new department
-async function createDepartment(request: Request) {
+async function createDepartment(request: Request, context: any) {
   const body = await request.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
 
   const parsed = createDepartmentSchema.safeParse(body);
 

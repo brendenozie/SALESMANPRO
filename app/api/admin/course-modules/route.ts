@@ -37,9 +37,10 @@ export const GET = withApiHandler(async (request: Request) => {
   return formatResponse(true, modules, "Modules fetched", 200);
 });
 
-export const POST = withAuthAndRateLimit(async (request) => {
+export const POST = withApiHandler(async (request, context: any) => {
   const body = await request.json();
-  const { title, description, order, courseId, companyId, isPublished, lessons } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { title, description, order, courseId, isPublished, lessons } = body;
 
   if (!title || !courseId || !companyId) {
     return formatResponse(false, null, "Missing required Module fields (title, courseId, companyId)", 400);

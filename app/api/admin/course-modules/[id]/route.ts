@@ -30,7 +30,9 @@ export const PATCH = withApiHandler(async (req, context: { params: Promise<{ id:
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = await context.params;
-  const { title, description, order, isPublished, companyId } = await req.json();
+  const body = await req.json();
+  const companyId = context.companyId || (context as any)?.user?.companyId || body.companyId;
+  const { title, description, order, isPublished } = body;
 
   try {
     const existing = await prisma.module.findUnique({ where: { id } });

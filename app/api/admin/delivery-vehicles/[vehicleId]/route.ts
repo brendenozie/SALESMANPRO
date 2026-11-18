@@ -32,7 +32,7 @@ const mapStatusToPrisma = (status: VehicleData['status']): ListingStatus => {
 
 export const PUT = withApiHandler(async (request, context) => {
   const vehicleId = context.params.vehicleId;
-  const userCompanyId = context.user?.companyId;
+  const userCompanyId = context.companyId || context.user?.companyId;
   const body: Partial<VehicleData> = await request.json();
 
   const vehicleToUpdate = await prisma.product.findUnique({
@@ -77,7 +77,7 @@ export const PUT = withApiHandler(async (request, context) => {
 
 export const DELETE = withApiHandler(async (request, context) => {
   const vehicleId = context.params.vehicleId;
-  const userCompanyId = context.user?.companyId;
+  const userCompanyId = context.companyId || context.user?.companyId;
 
   const vehicleToDelete = await prisma.product.findUnique({
     where: { id: vehicleId },

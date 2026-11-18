@@ -175,6 +175,7 @@ export const POST = withApiHandler(
     },
   ) => {
     const { conversationId } = await context.params;
+    const companyId = context.companyId || context.user?.companyId;
     const body = await request.json();
     const {
       senderId: rawSenderId,

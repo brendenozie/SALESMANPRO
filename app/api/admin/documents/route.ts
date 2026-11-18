@@ -59,11 +59,11 @@ async function getDocuments(request: Request) {
   return formatResponse(true, { data: mapped }, null, 200);
 }
 
-async function createDocument(request: Request) {
+async function createDocument(request: Request, context: any) {
   const body = await request.json();
   const auth = await authorizeFinanceTenant(request, body?.companyId || null);
   if (!auth.authorized) return auth.response;
-  const companyId = auth.companyId;
+  const companyId = context.companyId || auth.companyId;
 
   const { name, fileUrl, mimeType, fileSize, mediaAssetId } = body;
 

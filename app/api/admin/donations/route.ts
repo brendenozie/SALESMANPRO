@@ -93,7 +93,9 @@ async function getDonations(request: Request, { companyId, user }: { companyId?:
   return formatResponse(true, payload, null, 200);
 }
 
-async function createDonation(request: Request, { companyId, user }: { companyId?: string; user?: any }) {
+async function createDonation(request: Request, context: { companyId?: string; user?: any }) {
+  const companyId = context.companyId || context.user?.companyId;
+  const user = context.user;
   if (!companyId || !user?.id) {
     return formatResponse(false, null, "Unauthorized or missing tenant context", 401);
   }

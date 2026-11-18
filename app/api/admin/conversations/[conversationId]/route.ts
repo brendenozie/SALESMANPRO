@@ -33,6 +33,7 @@ async function handleGet(
   },
 ) {
   const { conversationId } = await context.params;
+  const companyId = context.companyId || (context as any)?.user?.companyId;
 
   const conversation = await prisma.conversation.findUnique({
     where: { id: conversationId },

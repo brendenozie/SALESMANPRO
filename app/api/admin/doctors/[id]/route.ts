@@ -42,10 +42,11 @@ async function formatDoctorData(doctor: any) {
 // =======================================================================
 async function getDoctor(
   _req: Request,
-  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+  context: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
+  const companyId = context.companyId || context.user?.companyId;
   const tenantId = companyId || "global";
 
   const cacheKey = buildTenantCacheKey(tenantId, "doctors", { id });
@@ -82,7 +83,7 @@ async function getDoctor(
 // =======================================================================
 async function updateDoctor(
   req: Request,
-  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+  context: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
@@ -162,7 +163,7 @@ async function updateDoctor(
 // =======================================================================
 async function deleteDoctor(
   _req: Request,
-  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+  context: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";

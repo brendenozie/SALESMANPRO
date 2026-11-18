@@ -14,6 +14,7 @@ export const PATCH = withApiHandler(
     if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
     const { id } = await context.params;
+    const companyId = context.companyId || (context as any)?.user?.companyId;
     const body = await request.json();
     const {
       companyId,

@@ -10,8 +10,10 @@ const DOCTOR_ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
 // =======================================================================
 async function regenerateLoginCode(
   _req: Request,
-  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+  context: { params: { id: string }; companyId?: string; user?: any },
 ) {
+  const { params, user } = context;
+  const companyId = context.companyId || context.user?.companyId;
   const doctorId = params.id;
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 

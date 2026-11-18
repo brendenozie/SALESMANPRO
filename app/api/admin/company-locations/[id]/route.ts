@@ -89,7 +89,7 @@ async function handlePatch(request: Request, context: { params: { id: string } }
 
 async function handleDelete(_req: Request, context: { params: { id: string } }) {
   const searchParams = new URL(_req.url).searchParams;
-    const companyId = searchParams.get('companyId');
+    const companyId = context.companyId || searchParams.get('companyId');
   const cacheKey = `admin:company-locations:${companyId || 'global'}:*`;
   try {
     await prisma.companyLocation.delete({ where: { id: context.params.id } });
@@ -108,80 +108,3 @@ export const GET = withApiHandler(handleGet);
 export const PATCH = withApiHandler(handlePatch);
 export const DELETE = withApiHandler(handleDelete);
 // import { NextResponse } from 'next/server';
-
-
-//   if (!companyLocation) {
-//     return NextResponse.json({ message: 'Company location association not found.' }, { status: 404 });
-//   }
-
-//   return NextResponse.json(companyLocation, { status: 200 });
-// }
-
-// // --- Core Logic for PATCH request ---
-// async function handlePatch(request: Request, context: HandlerContext): Promise<NextResponse> {
-//   const { id } = context.params;
-//   const body = await request.json();
-
-//   if (body.id || body.companyId || body.locationId) {
-//     return NextResponse.json({ message: 'Cannot update ID, companyId, or locationId via PATCH.' }, { status: 400 });
-//   }
-
-//   try {
-//     const updatedCompanyLocation = await prisma.companyLocation.update({
-//       where: { id },
-//       data: {
-//         displayName: body.displayName,
-//         addressLine1Override: body.addressLine1Override,
-//         addressLine2Override: body.addressLine2Override,
-//         cityOverride: body.cityOverride,
-//         stateOverride: body.stateOverride,
-//         postalCodeOverride: body.postalCodeOverride,
-//         countryOverride: body.countryOverride,
-//         latitudeOverride: body.latitudeOverride ? parseFloat(body.latitudeOverride) : null,
-//         longitudeOverride: body.longitudeOverride ? parseFloat(body.longitudeOverride) : null,
-//         sortOrder: body.sortOrder,
-//         visible: body.visible,
-//         updatedAt: new Date(),
-//       },
-//       include: {
-//         location: true,
-//       },
-//     });
-
-//     return NextResponse.json(updatedCompanyLocation, { status: 200 });
-//   } catch (error) {
-//     if (error instanceof Error && error.message.includes('RecordNotFound')) {
-//       return NextResponse.json({ message: 'Company location association not found.' }, { status: 404 });
-//     }
-//     throw error;
-//   }
-// }
-
-// // --- Core Logic for DELETE request ---
-// async function handleDelete(request: Request, context: HandlerContext): Promise<NextResponse> {
-//   const { id } = context.params;
-
-//   try {
-//     await prisma.companyLocation.delete({
-//       where: { id },
-//     });
-
-//     return new NextResponse(null, { status: 204 });
-//   } catch (error) {
-//     if (error instanceof Error && error.message.includes('RecordNotFound')) {
-//       return NextResponse.json({ message: 'Company location association not found.' }, { status: 404 });
-//     }
-//     throw error;
-//   }
-// }
-
-// // --- Exported Route Handlers (Wrapped) ---
-
-// 
-// export const GET = withApiHandler(handleGet);
-
-// 
-// export const PATCH = withApiHandler(handlePatch);
-
-// 
-// export const DELETE = withApiHandler(handleDelete);

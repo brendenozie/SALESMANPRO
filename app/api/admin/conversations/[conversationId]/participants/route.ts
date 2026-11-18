@@ -93,6 +93,7 @@ export const PATCH = withApiHandler(
     },
   ) => {
     const { conversationId } = await context.params;
+    const companyId = (context as any)?.companyId || context.companyId;
     const body = await request.json();
     const { userId, isArchived, isDeleted, unreadCount } = body;
 
@@ -176,6 +177,7 @@ export const POST = withApiHandler(
     },
   ) => {
     const { conversationId } = await context.params;
+    const companyId = (context as any)?.companyId || context.companyId;
     const body = await request.json();
     const { newParticipantIds } = body;
 
