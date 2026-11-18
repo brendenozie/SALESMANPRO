@@ -56,6 +56,7 @@ export async function GET(req: Request) {
         },
       },
       orderBy: { createdAt: "desc" },
+      take: 200,
     });
 
     return NextResponse.json({ success: true, data: attendees });
@@ -91,8 +92,9 @@ export async function PATCH(req: Request) {
 
     return NextResponse.json({ success: true, data: updatedAttendee });
   } catch (error: any) {
+    console.error("[ATTENDEES_PATCH_ERROR]:", error);
     return NextResponse.json(
-      { error: error.message || "Status swap failure" },
+      { error: "Status swap failure" },
       { status: 500 },
     );
   }

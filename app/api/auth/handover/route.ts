@@ -471,6 +471,7 @@ async function resolveCompanyStores(companyId: string) {
         location: true,
       },
       orderBy: { sortOrder: "asc" },
+      take: 100,
     });
 
     if (companyLocations.length > 0) {

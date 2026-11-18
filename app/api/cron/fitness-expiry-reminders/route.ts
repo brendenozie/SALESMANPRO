@@ -37,6 +37,7 @@ async function handleFitnessExpiryCron(req: Request) {
       where: { status: "ACTIVE" },
       select: { companyId: true },
       distinct: ["companyId"],
+      take: 500,
     });
 
     let totalChecked = 0;
@@ -58,7 +59,7 @@ async function handleFitnessExpiryCron(req: Request) {
   } catch (err: any) {
     console.error("[CRON_FITNESS_EXPIRY_REMINDERS_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err?.message || "Failed to process fitness expiry reminders" },
+      { success: false, error: "Failed to process fitness expiry reminders" },
       { status: 500 }
     );
   }

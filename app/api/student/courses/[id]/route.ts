@@ -58,6 +58,7 @@ const putHandler = async (request: Request, { params }: { params: { id: string }
       const existingAcademicLevels = await prisma.courseAcademicLevel.findMany({
         where: { courseId: id },
         select: { academicLevelId: true },
+        take: 100,
       });
 
       const existingLevelIds = new Set(existingAcademicLevels.map((al) => al.academicLevelId));
@@ -106,7 +107,7 @@ const putHandler = async (request: Request, { params }: { params: { id: string }
     if (error.code === "P2002" && error.meta?.target?.includes("code")) {
       return formatResponse(false, null, "Course with this code already exists", 409);
     }
-    return formatResponse(false, null, error.message || "Failed to update course", 500);
+    return formatResponse(false, null, "Failed to update course", 500);
   }
 };
 

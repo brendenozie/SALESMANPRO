@@ -35,6 +35,7 @@ export async function GET(req: NextRequest) {
 
     const tickets = await prisma.supportTicket.findMany({
       where,
+      take: 5000,
       select: {
         id: true,
         status: true,
@@ -151,7 +152,7 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error("GET /api/support/analytics error:", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to load support analytics" },
+      { success: false, error: "Failed to load support analytics" },
       { status: 500 }
     );
   }

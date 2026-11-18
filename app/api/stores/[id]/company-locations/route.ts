@@ -74,6 +74,7 @@ async function getHandler(
         },
       },
       orderBy: { sortOrder: "asc" },
+      take: 200,
     });
 
     try {
@@ -85,7 +86,7 @@ async function getHandler(
     return formatResponse(true, companyLocations, "Company locations retrieved", 200);
   } catch (error: any) {
     console.error("Error retrieving company locations:", error);
-    return formatResponse(false, null, error.message || "Internal Server Error", 500);
+    return formatResponse(false, null, "Failed to retrieve company locations", 500);
   }
 }
 
@@ -177,7 +178,8 @@ async function postHandler(
     }
     return formatResponse(true, newCompanyLocation, "Company location created", 201);
   } catch (error: any) {
-    return formatResponse(false, null, error.message || "Internal Server Error", 500);
+    console.error("Error creating company location:", error);
+    return formatResponse(false, null, "Failed to create company location", 500);
   }
 }
 

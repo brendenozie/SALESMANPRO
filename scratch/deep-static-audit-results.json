@@ -7,8 +7,8 @@
     "unauthenticatedAdminOrSuperAdminCount": 29,
     "unauthenticatedFinancialOrOrdersCount": 19,
     "bodyCompanyIdTrustRiskCount": 256,
-    "errorMessageLeakageCount": 365,
-    "unboundedFindManyCount": 19,
+    "errorMessageLeakageCount": 356,
+    "unboundedFindManyCount": 0,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1054,
@@ -3290,7 +3290,7 @@
           "GET",
           "POST"
         ],
-        "line": 46,
+        "line": 47,
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
       {
@@ -4747,18 +4747,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/stores/[id]/company-locations/route.ts",
-        "endpoint": "/api/stores/[id]/company-locations",
-        "category": "stores",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 88,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/stores/[id]/company-locations/[companyLocationId]/route.ts",
         "endpoint": "/api/stores/[id]/company-locations/[companyLocationId]",
         "category": "stores",
@@ -5432,16 +5420,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/school/timetable/route.ts",
-        "endpoint": "/api/school/timetable",
-        "category": "school",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/school/welfare/route.ts",
         "endpoint": "/api/school/welfare",
         "category": "school",
@@ -5475,19 +5453,6 @@
           "POST",
           "PATCH"
         ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/student/courses/[id]/route.ts",
-        "endpoint": "/api/student/courses/[id]",
-        "category": "student",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "PUT",
-          "DELETE"
-        ],
-        "line": 109,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -5745,17 +5710,6 @@
       {
         "routeFile": "app/api/ai/admin/tasks/route.ts",
         "endpoint": "/api/ai/admin/tasks",
-        "category": "ai",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/ai/admin/tasks/[id]/route.ts",
-        "endpoint": "/api/ai/admin/tasks/[id]",
         "category": "ai",
         "priorityTier": "P2",
         "methods": [
@@ -6301,17 +6255,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/analytics/revenue/route.ts",
-        "endpoint": "/api/analytics/revenue",
-        "category": "analytics",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
-        ],
-        "line": 229,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/attendance/clock-in/route.ts",
         "endpoint": "/api/attendance/clock-in",
         "category": "attendance",
@@ -6396,17 +6339,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/events-attendees/route.ts",
-        "endpoint": "/api/events-attendees",
-        "category": "events-attendees",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "PATCH"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/lms/ai/route.ts",
         "endpoint": "/api/lms/ai",
         "category": "lms",
@@ -6426,7 +6358,7 @@
           "GET",
           "POST"
         ],
-        "line": 65,
+        "line": 66,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -6621,19 +6553,6 @@
           "OPTIONS",
           "POST",
           "PATCH"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/notifications/devices/route.ts",
-        "endpoint": "/api/notifications/devices",
-        "category": "notifications",
-        "priorityTier": "P2",
-        "methods": [
-          "OPTIONS",
-          "GET",
-          "POST",
-          "DELETE"
         ],
         "detail": "Returns raw exception .message to client"
       },
@@ -7031,16 +6950,6 @@
         "priorityTier": "P2",
         "methods": [
           "POST"
-        ],
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/support/analytics/route.ts",
-        "endpoint": "/api/support/analytics",
-        "category": "support",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
         ],
         "detail": "Returns raw exception .message to client"
       },
@@ -7452,252 +7361,9 @@
           "POST"
         ],
         "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/sync/status/route.ts",
-        "endpoint": "/api/sync/status",
-        "category": "sync",
-        "priorityTier": "P3",
-        "methods": [
-          "OPTIONS",
-          "GET",
-          "PATCH"
-        ],
-        "detail": "Returns raw exception .message to client"
       }
     ],
-    "unboundedFindMany": [
-      {
-        "routeFile": "app/api/auth/app-login/route.ts",
-        "endpoint": "/api/auth/app-login",
-        "category": "auth",
-        "priorityTier": "P0",
-        "methods": [
-          "OPTIONS",
-          "GET",
-          "POST"
-        ],
-        "line": 765,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/auth/handover/route.ts",
-        "endpoint": "/api/auth/handover",
-        "category": "auth",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 468,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/stores/[id]/company-locations/route.ts",
-        "endpoint": "/api/stores/[id]/company-locations",
-        "category": "stores",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 43,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/webhooks/sms/route.ts",
-        "endpoint": "/api/webhooks/sms",
-        "category": "webhooks",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 148,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/ghuba/listings/[id]/save/route.ts",
-        "endpoint": "/api/ghuba/listings/[id]/save",
-        "category": "ghuba",
-        "priorityTier": "P1",
-        "methods": [
-          "POST",
-          "DELETE"
-        ],
-        "line": 136,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/me/wishlist/route.ts",
-        "endpoint": "/api/me/wishlist",
-        "category": "me",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST",
-          "DELETE"
-        ],
-        "line": 23,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/rider/payouts/route.ts",
-        "endpoint": "/api/rider/payouts",
-        "category": "rider",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 27,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/school/timetable/route.ts",
-        "endpoint": "/api/school/timetable",
-        "category": "school",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
-        ],
-        "line": 56,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/student/courses/[id]/route.ts",
-        "endpoint": "/api/student/courses/[id]",
-        "category": "student",
-        "priorityTier": "P1",
-        "methods": [
-          "GET",
-          "PUT",
-          "DELETE"
-        ],
-        "line": 58,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/ai/admin/tasks/[id]/route.ts",
-        "endpoint": "/api/ai/admin/tasks/[id]",
-        "category": "ai",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 32,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/analytics/revenue/route.ts",
-        "endpoint": "/api/analytics/revenue",
-        "category": "analytics",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
-        ],
-        "line": 30,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/events/checkout/route.ts",
-        "endpoint": "/api/events/checkout",
-        "category": "events",
-        "priorityTier": "P2",
-        "methods": [
-          "POST"
-        ],
-        "line": 65,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/events-attendees/route.ts",
-        "endpoint": "/api/events-attendees",
-        "category": "events-attendees",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "PATCH"
-        ],
-        "line": 34,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/lms/certificates/route.ts",
-        "endpoint": "/api/lms/certificates",
-        "category": "lms",
-        "priorityTier": "P2",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 29,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/notifications/devices/route.ts",
-        "endpoint": "/api/notifications/devices",
-        "category": "notifications",
-        "priorityTier": "P2",
-        "methods": [
-          "OPTIONS",
-          "GET",
-          "POST",
-          "DELETE"
-        ],
-        "line": 34,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/shop/serviceOrders/route.ts",
-        "endpoint": "/api/shop/serviceOrders",
-        "category": "shop",
-        "priorityTier": "P2",
-        "methods": [
-          "OPTIONS",
-          "POST"
-        ],
-        "line": 321,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/support/analytics/route.ts",
-        "endpoint": "/api/support/analytics",
-        "category": "support",
-        "priorityTier": "P2",
-        "methods": [
-          "GET"
-        ],
-        "line": 36,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/cron/fitness-expiry-reminders/route.ts",
-        "endpoint": "/api/cron/fitness-expiry-reminders",
-        "category": "cron",
-        "priorityTier": "P3",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "line": 36,
-        "detail": "prisma.*.findMany() without take: limit"
-      },
-      {
-        "routeFile": "app/api/sync/status/route.ts",
-        "endpoint": "/api/sync/status",
-        "category": "sync",
-        "priorityTier": "P3",
-        "methods": [
-          "OPTIONS",
-          "GET",
-          "PATCH"
-        ],
-        "line": 56,
-        "detail": "prisma.*.findMany() without take: limit"
-      }
-    ],
+    "unboundedFindMany": [],
     "nPlusOneLoops": [],
     "hardcodedAuthSecret": [],
     "wildcardCorsFiles": 1054,

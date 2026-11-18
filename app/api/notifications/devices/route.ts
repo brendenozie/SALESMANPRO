@@ -33,6 +33,7 @@ export async function GET(req: NextRequest) {
 
     const devices = await (prisma as any).notificationDevice.findMany({
       where: { userId: user.id },
+      take: 50,
       select: {
         id: true,
         platform: true,
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[API_GET_DEVICES_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to fetch devices" },
+      { success: false, message: "Failed to fetch devices" },
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -116,7 +117,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[API_REGISTER_DEVICE_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to register device" },
+      { success: false, message: "Failed to register device" },
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -158,7 +159,7 @@ export async function DELETE(req: NextRequest) {
   } catch (error: any) {
     console.error("[API_REVOKE_DEVICE_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to revoke device" },
+      { success: false, message: "Failed to revoke device" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

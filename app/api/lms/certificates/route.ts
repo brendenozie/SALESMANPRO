@@ -33,6 +33,7 @@ export const GET = withApiHandler(async (request: Request) => {
       revokedAt: null,
     },
     orderBy: { issuedAt: "desc" },
+    take: 100,
   });
 
   return formatResponse(true, certs, "Certificates fetched", 200);
@@ -117,6 +118,7 @@ export const POST = withApiHandler(async (request: Request) => {
   const requiredQuizzes = await prisma.courseAssignment.findMany({
     where: { courseId, type: "QUIZ", status: "Published" },
     select: { id: true, title: true, maxGrade: true },
+    take: 100,
   });
 
   if (requiredQuizzes.length > 0 && targetUserId) {
@@ -132,6 +134,7 @@ export const POST = withApiHandler(async (request: Request) => {
             assignmentId: { in: requiredQuizzes.map((q) => q.id) },
           },
           select: { assignmentId: true, grade: true },
+          take: 200,
         })
       : [];
 

@@ -153,6 +153,7 @@ async function processSmsPayload(params: Record<string, any>) {
           { phone: { endsWith: phone.slice(-9) } },
         ],
       },
+      take: 50,
     });
 
     const companyId = matchingLeads[0]?.companyId;

@@ -100,7 +100,7 @@ export async function POST(
   } catch (error: any) {
     console.error("[SAVE_LISTING_ERROR]", error);
     return NextResponse.json(
-      { error: "Failed to save listing", details: error?.message },
+      { error: "Failed to save listing" },
       { status: 500 }
     );
   }
@@ -136,6 +136,7 @@ export async function DELETE(
     const userWishlists = await prisma.wishlist.findMany({
       where: { userId },
       select: { id: true },
+      take: 50,
     });
 
     const wishlistIds = userWishlists.map((w) => w.id);
@@ -175,7 +176,7 @@ export async function DELETE(
   } catch (error: any) {
     console.error("[UNSAVE_LISTING_ERROR]", error);
     return NextResponse.json(
-      { error: "Failed to unsave listing", details: error?.message },
+      { error: "Failed to unsave listing" },
       { status: 500 }
     );
   }

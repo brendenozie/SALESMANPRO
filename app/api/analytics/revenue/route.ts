@@ -58,6 +58,7 @@ export async function GET(req: NextRequest) {
           orderSource: true,
         },
         orderBy: { createdAt: "asc" },
+        take: 5000,
       }),
       // Previous period for growth comparison
       prisma.customerOrder.findMany({
@@ -87,6 +88,7 @@ export async function GET(req: NextRequest) {
           totalPrice: true,
           totalFinalPrice: true,
         },
+        take: 5000,
       }),
     ]);
 
@@ -108,6 +110,7 @@ export async function GET(req: NextRequest) {
             select: { id: true, name: true },
           },
         },
+        take: 10000,
       });
 
       const productAggMap = new Map<
@@ -226,6 +229,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (e: any) {
     console.error("[ANALYTICS_REVENUE_ERROR]", e);
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to generate revenue analytics" }, { status: 500 });
   }
 }

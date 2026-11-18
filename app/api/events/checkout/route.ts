@@ -64,6 +64,7 @@ async function handlePost(req: Request) {
   const ticketIds = tickets.map((t) => t.ticketId);
   const dbTickets = await prisma.eventTicket.findMany({
     where: { id: { in: ticketIds } },
+    take: 100,
   });
 
   const ticketMap = new Map(dbTickets.map((t) => [t.id, t]));
@@ -310,7 +311,7 @@ async function handlePost(req: Request) {
     return formatResponse(
       false,
       null,
-      outMessage || "An unexpected exception halted your checkout processing.",
+      "An unexpected error occurred during checkout processing.",
       400,
     );
   }

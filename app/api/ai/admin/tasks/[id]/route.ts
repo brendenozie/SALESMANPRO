@@ -32,6 +32,7 @@ export async function GET(
     const executions = await prisma.aIAgentExecution.findMany({
       where: { taskId: canonicalTask.id },
       orderBy: { stepNumber: "asc" },
+      take: 200,
     });
 
     return NextResponse.json({
@@ -44,7 +45,7 @@ export async function GET(
   } catch (error: any) {
     console.error("[ADMIN_SINGLE_TASK_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to retrieve task" },
+      { success: false, error: "Failed to retrieve task" },
       { status: error.statusCode || 500 }
     );
   }
@@ -155,7 +156,7 @@ export async function POST(
   } catch (error: any) {
     console.error("[ADMIN_SINGLE_TASK_ACTION_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to execute administrative task action" },
+      { success: false, error: "Failed to execute administrative task action" },
       { status: error.statusCode || 500 }
     );
   }

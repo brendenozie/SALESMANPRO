@@ -27,12 +27,13 @@ export async function GET() {
     const payouts = await prisma.riderPayout.findMany({
       where: { riderProfileId: rider.id },
       orderBy: { requestedAt: "desc" },
+      take: 100,
     });
 
     return json({ success: true, payouts });
   } catch (error: any) {
     console.error("[RIDER_PAYOUTS_GET_ERROR]", error);
-    return json({ success: false, message: error.message || "Failed to load payouts" }, 500);
+    return json({ success: false, message: "Failed to load payouts" }, 500);
   }
 }
 
@@ -74,6 +75,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error("[RIDER_PAYOUT_REQUEST_ERROR]", error);
-    return json({ success: false, message: error.message || "Failed to submit payout request" }, 400);
+    return json({ success: false, message: "Failed to submit payout request" }, 400);
   }
 }

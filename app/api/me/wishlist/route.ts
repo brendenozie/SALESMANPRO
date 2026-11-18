@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
 
     const wishlists = await prisma.wishlist.findMany({
       where: { userId },
+      take: 50,
       include: {
         WishlistItem: {
           include: {
@@ -72,7 +73,7 @@ export async function GET(request: NextRequest) {
   } catch (error: any) {
     console.error("[GET_MY_WISHLIST_ERROR]", error);
     return NextResponse.json(
-      { error: "Failed to fetch wishlist", details: error?.message },
+      { error: "Failed to fetch wishlist" },
       { status: 500 }
     );
   }
@@ -154,7 +155,7 @@ export async function POST(request: NextRequest) {
   } catch (error: any) {
     console.error("[POST_MY_WISHLIST_ERROR]", error);
     return NextResponse.json(
-      { error: "Failed to save property", details: error?.message },
+      { error: "Failed to save property" },
       { status: 500 }
     );
   }
@@ -186,7 +187,8 @@ export async function DELETE(request: NextRequest) {
     // Find user's wishlists
     const userWishlists = await prisma.wishlist.findMany({
       where: { userId },
-      select: { id: true }
+      select: { id: true },
+      take: 50,
     });
     const wishlistIds = userWishlists.map(w => w.id);
 
@@ -213,7 +215,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error: any) {
     console.error("[DELETE_MY_WISHLIST_ERROR]", error);
     return NextResponse.json(
-      { error: "Failed to remove property", details: error?.message },
+      { error: "Failed to remove property" },
       { status: 500 }
     );
   }

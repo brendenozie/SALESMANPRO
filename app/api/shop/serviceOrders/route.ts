@@ -321,6 +321,7 @@ export const POST = withApiHandler(
               const matchedPlans = await prisma.membershipPlan.findMany({
                 where: { companyId: data.companyId, id: { in: candidateIds } },
                 select: { id: true },
+                take: 100,
               });
               if (matchedPlans.length > 0) {
                 const { createConsumerMembership } = await import("@/server/services/fitnessService");
@@ -528,7 +529,7 @@ export const POST = withApiHandler(
       return response(
         {
           success: false,
-          error: error?.message ?? "Failed to create service order.",
+          error: "Failed to create service order.",
         },
         500,
       );

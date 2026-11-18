@@ -65,6 +65,7 @@ export async function GET(req: Request) {
         classroom: { select: { id: true, name: true } },
       },
       orderBy: [{ dayOfWeek: "asc" }, { startTime: "asc" }],
+      take: 200,
     });
 
     // If no explicit schedules yet in the DB for this company/class, provide standard CBC bell schedule default template
@@ -116,7 +117,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("[TIMETABLE_API_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to fetch class timetable" },
+      { success: false, message: "Failed to fetch class timetable" },
       { status: 500 }
     );
   }

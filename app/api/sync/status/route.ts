@@ -59,6 +59,7 @@ export const GET = withApiHandler(async (req, context) => {
             ...(storeId ? { storeId } : {}),
           },
           orderBy: { updatedAt: "desc" },
+          take: 100,
         }),
         getHeadSequence(companyId),
         prisma.syncConflictRecord.count({
@@ -88,8 +89,8 @@ export const GET = withApiHandler(async (req, context) => {
           d.status === "REVOKED"
             ? "REVOKED"
             : isOnline
-            ? "ONLINE"
-            : "OFFLINE",
+              ? "ONLINE"
+              : "OFFLINE",
         grantExpired,
         sequenceLag: Math.max(
           0,
@@ -122,7 +123,7 @@ export const GET = withApiHandler(async (req, context) => {
   } catch (err: any) {
     console.error("[SYNC_STATUS_GET_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to fetch sync status" },
+      { success: false, error: "Failed to fetch sync status" },
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -253,7 +254,7 @@ export const PATCH = withApiHandler(async (req, context) => {
   } catch (err: any) {
     console.error("[SYNC_STATUS_PATCH_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to update sync status" },
+      { success: false, error: "Failed to update sync status" },
       { status: 500, headers: CORS_HEADERS }
     );
   }
