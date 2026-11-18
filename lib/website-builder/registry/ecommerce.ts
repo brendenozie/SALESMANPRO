@@ -3466,9 +3466,9 @@ const ECOMMERCE_ACCESSORIES_SECTIONS: AuthenticSectionDefinition[] = [
     category: "hero",
     editableProps: ["headline", "subline", "buttonText", "buttonLink", "imageUrl"],
     defaultContent: {
-      headline: "Premium Fashion Accessories",
-      subline: "Authentic quality, curated selections, and reliable service tailored for you.",
-      buttonText: "Explore Collection",
+      headline: "Auto Accessories & Motor Parts",
+      subline: "Genuine OEM replacement parts, performance upgrades, and motor accessories.",
+      buttonText: "Shop Products",
       buttonLink: "/products",
     },
   },
@@ -3480,10 +3480,10 @@ const ECOMMERCE_ACCESSORIES_SECTIONS: AuthenticSectionDefinition[] = [
     category: "content",
     editableProps: ["title", "subtitle", "description"],
     defaultContent: {
-    title: "Trust & Guarantees Bar",
-    subtitle: "Built with passion and dedication to excellence.",
-    description: "Discover how our Fashion Accessories experience delivers the highest standards of quality.",
-  },
+      title: "Trust & Guarantees Bar",
+      subtitle: "Certified quality and fast nationwide dispatch.",
+      description: "Discover verified automotive spares and accessories engineered to factory standards.",
+    },
   },
   {
     id: "accessories-categorysection",

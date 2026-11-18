@@ -144,7 +144,8 @@ export const SITE_CATEGORIES: Category[] = [
     name: "Automotive",
     icon: "🚗",
     variants: [
-      { name: "Car Dealership", link: "https://automotive.salesmanpro.store", description: "Showcase your vehicles and services.", tag: 'Standard' }
+      { name: "Car Dealership", link: "https://automotive.salesmanpro.store", description: "Showcase your vehicles and services.", tag: 'Standard' },
+      { name: "Automotive Store", link: "https://automotive-store.salesmanpro.store", description: "E-commerce store for auto parts, spares, and motor accessories.", tag: 'Popular' }
     ]
   },
   {

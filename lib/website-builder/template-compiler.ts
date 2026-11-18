@@ -147,12 +147,12 @@ export function compileNavigation(company: any): NavigationConfig {
     templateNavItems && templateNavItems.length > 0
       ? templateNavItems.map((item) => ({ ...item }))
       : [
-          { id: "nav-home", label: "Home", url: "/" },
-          { id: "nav-shop", label: "Shop", url: "/shop" },
-          { id: "nav-categories", label: "Categories", url: "/categories" },
-          { id: "nav-about", label: "Our Story", url: "/about" },
-          { id: "nav-contact", label: "Contact", url: "/contact" },
-        ];
+        { id: "nav-home", label: "Home", url: "/" },
+        { id: "nav-shop", label: "Shop", url: "/shop" },
+        { id: "nav-categories", label: "Categories", url: "/categories" },
+        { id: "nav-about", label: "Our Story", url: "/about" },
+        { id: "nav-contact", label: "Contact", url: "/contact" },
+      ];
 
   return {
     headerItems,
@@ -220,10 +220,55 @@ export function resolveCategorySeedSlides(company: any, canonicalTemplate: any):
   const tId = (canonicalTemplate?.id || "").toLowerCase();
   const brandName = company.name || canonicalTemplate?.name || "Official Store";
 
-  // 1. AUTOMOTIVE
-  const isAutoVariant = variant === "car" || variant.startsWith("car-") || variant.endsWith("-car") || variant.includes("auto") || variant.includes("dealership");
-  const isAutoCat = cat === "car" || cat.startsWith("car-") || cat.endsWith("-car") || cat.includes("auto");
-  if (isAutoCat || isAutoVariant || tId.includes("automotive")) {
+  // 1A. AUTOMOTIVE STORE (PARTS & ACCESSORIES STORE)
+  const isAutoStore =
+    tId === "ecommerce-accessories@v1" ||
+    cat.includes("store") ||
+    cat.includes("part") ||
+    cat.includes("accessori") ||
+    variant.includes("store") ||
+    variant.includes("part") ||
+    variant.includes("accessori");
+
+  if (isAutoStore && (cat.includes("auto") || variant.includes("auto") || tId.includes("accessories") || tId.includes("store"))) {
+    return [
+      {
+        id: "slide-1",
+        imageUrl: "https://images.unsplash.com/photo-1486006920555-c77dce18193b?q=80&w=2670",
+        headline: company.name ? `Welcome to ${company.name}` : "Performance Auto Parts & Accessories",
+        title: company.name ? `Welcome to ${company.name}` : "Performance Auto Parts & Accessories",
+        subline: "Explore our comprehensive catalog of genuine OEM replacement parts, performance upgrades, and motor accessories.",
+        eyebrow: "Explore our comprehensive catalog of genuine OEM replacement parts, performance upgrades, and motor accessories.",
+        badgeText: "Genuine Spares & Accessories",
+        ctaText: "Shop Products",
+        primaryButtonText: "Shop Products",
+        ctaLink: "/products",
+        primaryButtonUrl: "/products",
+        secondaryButtonText: "Browse Categories",
+        secondaryButtonUrl: "/categories",
+      },
+      {
+        id: "slide-2",
+        imageUrl: "https://images.unsplash.com/photo-1517524008697-84bbe3c3fd98?q=80&w=2670",
+        headline: "Engineered for Reliability",
+        title: "Engineered for Reliability",
+        subline: "Certified automotive components, expert technical support, and expedited nationwide delivery.",
+        eyebrow: "Certified automotive components, expert technical support, and expedited nationwide delivery.",
+        badgeText: "Verified Quality Guarantee",
+        ctaText: "View Best Sellers",
+        primaryButtonText: "View Best Sellers",
+        ctaLink: "/products",
+        primaryButtonUrl: "/products",
+        secondaryButtonText: "Special Offers",
+        secondaryButtonUrl: "/products",
+      },
+    ];
+  }
+
+  // 1B. AUTOMOTIVE (CAR DEALERSHIP & VEHICLES)
+  const isAutoVariant = variant === "car" || variant.startsWith("car-") || variant.endsWith("-car") || (variant.includes("auto") && !variant.includes("store")) || variant.includes("dealership");
+  const isAutoCat = cat === "car" || cat.startsWith("car-") || cat.endsWith("-car") || (cat.includes("auto") && !cat.includes("store"));
+  if (isAutoCat || isAutoVariant || (tId.includes("automotive") && !tId.includes("accessories"))) {
     return [
       {
         id: "slide-1",
@@ -820,11 +865,11 @@ export function compileHomepageSections(company: any): WebsiteSectionConfig[] {
     content: {
       badges: coreValues
         ? coreValues.slice(0, 4).map((cv: any, idx: number) => ({
-            id: cv.id || `badge-${idx}`,
-            icon: "shield",
-            title: cv.title || "Guaranteed Quality",
-            description: cv.description || "Inspected and certified before dispatch.",
-          }))
+          id: cv.id || `badge-${idx}`,
+          icon: "shield",
+          title: cv.title || "Guaranteed Quality",
+          description: cv.description || "Inspected and certified before dispatch.",
+        }))
         : SECTION_REGISTRY.featuresBadges.defaultContent.badges,
     },
     styles: {
@@ -1034,13 +1079,13 @@ export function compileHomepageSections(company: any): WebsiteSectionConfig[] {
       layout: "grid",
       testimonials: testimonials
         ? testimonials.slice(0, 3).map((t: any, idx: number) => ({
-            id: t.id || `t-${idx}`,
-            author: t.author?.name || t.authorName || "Verified Buyer",
-            role: "Customer",
-            avatarUrl: t.author?.avatarUrl || t.avatarUrl || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop",
-            rating: t.rating || 5,
-            quote: t.quote || t.content || "Fast delivery and exceptional item quality. Exceeded my expectations!",
-          }))
+          id: t.id || `t-${idx}`,
+          author: t.author?.name || t.authorName || "Verified Buyer",
+          role: "Customer",
+          avatarUrl: t.author?.avatarUrl || t.avatarUrl || "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop",
+          rating: t.rating || 5,
+          quote: t.quote || t.content || "Fast delivery and exceptional item quality. Exceeded my expectations!",
+        }))
         : SECTION_REGISTRY.testimonials.defaultContent.testimonials,
     },
     styles: {
@@ -1072,10 +1117,10 @@ export function compileHomepageSections(company: any): WebsiteSectionConfig[] {
       subtitle: "Got queries? Find instant answers below",
       faqs: faqs
         ? faqs.slice(0, 5).map((f: any, idx: number) => ({
-            id: f.id || `faq-${idx}`,
-            question: f.question,
-            answer: f.answer,
-          }))
+          id: f.id || `faq-${idx}`,
+          question: f.question,
+          answer: f.answer,
+        }))
         : SECTION_REGISTRY.faq.defaultContent.faqs,
     },
     styles: {

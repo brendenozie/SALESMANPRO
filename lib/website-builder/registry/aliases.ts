@@ -95,6 +95,12 @@ export const ALIAS_TO_CANONICAL_ID: Record<string, string> = {
   "accessories": "ecommerce-accessories@v1",
   "automotive-store": "ecommerce-accessories@v1",
   "automotive-motor-accessories": "ecommerce-accessories@v1",
+  "auto-parts": "ecommerce-accessories@v1",
+  "auto-accessories": "ecommerce-accessories@v1",
+  "auto-store": "ecommerce-accessories@v1",
+  "auto-parts-store": "ecommerce-accessories@v1",
+  "automotive-parts": "ecommerce-accessories@v1",
+  "automotive-accessories": "ecommerce-accessories@v1",
 
   // Electronics & Gadgets (General E-Commerce default; earphones for audio)
   "electronics-store": "ecommerce-default@v1",
