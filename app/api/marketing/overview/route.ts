@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
       MarketingIntelligenceService.computeHealthScore(effectiveCompanyId),
       prisma.marketingConnection.findMany({
         where: effectiveCompanyId ? { companyId: effectiveCompanyId } : undefined,
+        take: 100,
         select: {
           id: true,
           provider: true,
@@ -73,7 +74,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[MARKETING_OVERVIEW_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch marketing overview" },
+      { success: false, error: "Failed to fetch marketing overview" },
       { status: error.statusCode || 500 }
     );
   }

@@ -22,6 +22,7 @@ export const GET = withApiHandler(
 
     const rules = await (prisma as any).serviceRecurrenceRule.findMany({
       where: { companyId },
+      take: 100,
       orderBy: { nextRunDate: "asc" },
     });
 

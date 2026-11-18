@@ -35,6 +35,7 @@ const getCachedPublishedBlogs = (companyId: string) =>
           visibility: "PUBLIC",
           OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
         },
+        take: 100,
         orderBy: [{ isFeature: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
         select: {
           id: true,

@@ -38,6 +38,7 @@ export async function GET(req: NextRequest) {
 
     const assignments = await (prisma as any).storePrinterAssignment.findMany({
       where: whereClause,
+      take: 100,
       include: {
         printer: true,
       },
@@ -46,6 +47,7 @@ export async function GET(req: NextRequest) {
     // Also get all available printers for easy frontend selection
     const printers = await (prisma as any).storePrinter.findMany({
       where: whereClause,
+      take: 100,
       orderBy: { createdAt: "desc" },
     });
 
@@ -89,7 +91,7 @@ export async function GET(req: NextRequest) {
     return formatResponse(true, { assignments, routingMap, printers }, "Assignments retrieved", 200);
   } catch (error: any) {
     console.error("[Devices/Assignments GET] Error:", error);
-    return formatResponse(false, null, error?.message || "Failed to fetch assignments", 500);
+    return formatResponse(false, null, "Failed to fetch assignments", 500);
   }
 }
 

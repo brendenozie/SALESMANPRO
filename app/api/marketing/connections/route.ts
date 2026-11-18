@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
 
     const connections = await prisma.marketingConnection.findMany({
       where: effectiveCompanyId ? { companyId: effectiveCompanyId } : undefined,
+      take: 100,
       orderBy: { createdAt: "desc" },
     });
 
@@ -59,7 +60,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[MARKETING_CONNECTIONS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch marketing connections" },
+      { success: false, error: "Failed to fetch marketing connections" },
       { status: error.statusCode || 500 }
     );
   }

@@ -17,6 +17,7 @@ export async function GET(req: Request) {
 
     const campaigns = await prisma.socialCampaign.findMany({
       where: { companyId: auth.companyId },
+      take: 100,
       include: {
         product: { select: { id: true, name: true, category: true, images: true } },
         _count: { select: { posts: true } },
@@ -28,7 +29,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("[GET /api/social/campaigns] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch campaigns" },
+      { success: false, error: "Failed to fetch campaigns" },
       { status: error.statusCode || 500 }
     );
   }
@@ -96,7 +97,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[POST /api/social/campaigns] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to create campaign" },
+      { success: false, error: "Failed to create campaign" },
       { status: error.statusCode || 500 }
     );
   }

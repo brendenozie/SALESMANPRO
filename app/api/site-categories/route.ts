@@ -25,6 +25,7 @@ export const GET = withApiHandler(async (request) => {
       status: "active", // Only show active industries
       ...(nameQuery && { name: { contains: nameQuery, mode: 'insensitive' } })
     },
+    take: 100,
     include: {
       variants: {
         orderBy: { createdAt: 'asc' },

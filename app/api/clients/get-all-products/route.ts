@@ -84,6 +84,7 @@ export const POST = withApiHandler(async (request: Request) => {
       // If the model is used for earned records, consider renaming the table for rates (e.g., ProductCommissionRate).
       const commissionRates = await tx.commission.findMany({
         where: { productId: product.id },
+        take: 50,
       });
 
       const recordedCommissions: any[] = [];

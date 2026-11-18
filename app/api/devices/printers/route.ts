@@ -37,6 +37,7 @@ export async function GET(req: NextRequest) {
 
     const printers = await (prisma as any).storePrinter.findMany({
       where: whereClause,
+      take: 100,
       include: {
         assignments: true,
       },
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
     return formatResponse(true, printers, "Printers retrieved successfully", 200);
   } catch (error: any) {
     console.error("[Devices/Printers GET] Error:", error);
-    return formatResponse(false, null, error?.message || "Failed to fetch printers", 500);
+    return formatResponse(false, null, "Failed to fetch printers", 500);
   }
 }
 

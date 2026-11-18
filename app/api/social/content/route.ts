@@ -35,7 +35,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("[GET /api/social/content] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch social posts" },
+      { success: false, error: "Failed to fetch social posts" },
       { status: error.statusCode || 500 }
     );
   }
@@ -92,6 +92,7 @@ export async function POST(req: Request) {
         platform: { in: targetPlatforms },
         status: "CONNECTED",
       },
+      take: 50,
     });
 
     const publicationRows = targetPlatforms

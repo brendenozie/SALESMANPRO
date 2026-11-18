@@ -71,6 +71,7 @@ async function GETHandler(req: Request) {
 
       case "monthly-revenue":
         const ordersForMonthly = await prisma.customerOrder.findMany({
+          take: 5000,
           select: { createdAt: true, totalPrice: true },
           orderBy: { createdAt: "asc" },
         });

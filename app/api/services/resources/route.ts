@@ -12,10 +12,12 @@ export const GET = withApiHandler(
     const [resources, addons] = await Promise.all([
       (prisma as any).serviceResource.findMany({
         where: { companyId, isActive: true },
+        take: 100,
         orderBy: { name: "asc" },
       }),
       (prisma as any).serviceAddon.findMany({
         where: { companyId, isActive: true },
+        take: 100,
         orderBy: { name: "asc" },
       }),
     ]);

@@ -31,6 +31,7 @@ const getCachedCategories = (companyId: string) =>
     async () => {
       return await prisma.storeCategory.findMany({
         where: { companyId },
+        take: 100,
         orderBy: { displayName: 'asc' },
         select: { id: true, displayName: true },
       });

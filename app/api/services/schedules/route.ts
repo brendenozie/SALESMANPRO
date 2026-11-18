@@ -27,6 +27,7 @@ export const GET = withApiHandler(
           employmentStatus: "ACTIVE",
           ...(staffId && /^[0-9a-fA-F]{24}$/.test(staffId) ? { id: staffId } : {}),
         },
+        take: 100,
         select: {
           id: true,
           jobTitle: true,
@@ -39,6 +40,7 @@ export const GET = withApiHandler(
           companyId,
           ...(staffId && /^[0-9a-fA-F]{24}$/.test(staffId) ? { staffId } : {}),
         },
+        take: 500,
         orderBy: { dayOfWeek: "asc" },
       }),
     ]);

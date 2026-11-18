@@ -11,6 +11,7 @@ async function GETHandler(req: Request, context : any) {
 
   const addresses = await prisma.address.findMany({
     where: { userId: userId },
+    take: 50,
     orderBy: { createdAt: "desc" },
   });
   return NextResponse.json(addresses);
