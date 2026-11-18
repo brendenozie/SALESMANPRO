@@ -1,341 +1,22 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 1006,
-    "withApiHandlerAuthDisabledCount": 22,
+    "withApiHandlerCount": 1026,
+    "withApiHandlerAuthDisabledCount": 17,
     "withApiHandlerTenantDisabledCount": 87,
-    "unauthenticatedAdminOrSuperAdminCount": 29,
+    "unauthenticatedAdminOrSuperAdminCount": 0,
     "unauthenticatedFinancialOrOrdersCount": 19,
-    "bodyCompanyIdTrustRiskCount": 256,
-    "errorMessageLeakageCount": 356,
+    "bodyCompanyIdTrustRiskCount": 257,
+    "errorMessageLeakageCount": 355,
     "unboundedFindManyCount": 0,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
-    "wildcardCorsFiles": 1054,
-    "noRateLimitFiles": 366
+    "wildcardCorsFiles": 1074,
+    "noRateLimitFiles": 346
   },
   "results": {
     "totalFilesScanned": 1383,
-    "unauthenticatedAdminOrSuperAdmin": [
-      {
-        "routeFile": "app/api/admin/activities/route.ts",
-        "endpoint": "/api/admin/activities",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/activity-attempts/route.ts",
-        "endpoint": "/api/admin/activity-attempts",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/activity-types/route.ts",
-        "endpoint": "/api/admin/activity-types",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/assignments/route.ts",
-        "endpoint": "/api/admin/assignments",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/assignments/[id]/route.ts",
-        "endpoint": "/api/admin/assignments/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PATCH",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/attendance/biometric/route.ts",
-        "endpoint": "/api/admin/attendance/biometric",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/contact/route.ts",
-        "endpoint": "/api/admin/contact",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/inquiries/route.ts",
-        "endpoint": "/api/admin/inquiries",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/library/issuance/[id]/return/route.tsx",
-        "endpoint": "/api/admin/library/issuance/[id]/return",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/my-market-place/delete/[id]/route.ts",
-        "endpoint": "/api/admin/my-market-place/delete/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/my-market-place/update/[id]/route.ts",
-        "endpoint": "/api/admin/my-market-place/update/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH",
-          "PUT",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/offers/route.ts",
-        "endpoint": "/api/admin/offers",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/performance/route.ts",
-        "endpoint": "/api/admin/performance",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/photo-albums/route.ts",
-        "endpoint": "/api/admin/photo-albums",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/photo-albums/[id]/route.ts",
-        "endpoint": "/api/admin/photo-albums/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PUT",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/plan/route.ts",
-        "endpoint": "/api/admin/plan",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/recruitment/route.ts",
-        "endpoint": "/api/admin/recruitment",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "PATCH",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/recruitment/create/route.ts",
-        "endpoint": "/api/admin/recruitment/create",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/reports/route.ts",
-        "endpoint": "/api/admin/reports",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/restore/progress/route.ts",
-        "endpoint": "/api/admin/restore/progress",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/showings/route.ts",
-        "endpoint": "/api/admin/showings",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/staff/vacancies/route.ts",
-        "endpoint": "/api/admin/staff/vacancies",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST",
-          "PATCH",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/terms/route.ts",
-        "endpoint": "/api/admin/terms",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/terms/[id]/route.ts",
-        "endpoint": "/api/admin/terms/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH",
-          "PUT",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/video-albums/route.ts",
-        "endpoint": "/api/admin/video-albums",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/video-albums/[id]/route.ts",
-        "endpoint": "/api/admin/video-albums/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PUT",
-          "DELETE"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/whatsapp/conversations/[id]/handoff/route.ts",
-        "endpoint": "/api/admin/whatsapp/conversations/[id]/handoff",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/whatsapp/conversations/[id]/status/route.ts",
-        "endpoint": "/api/admin/whatsapp/conversations/[id]/status",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/admin/whatsapp/messages/send/route.ts",
-        "endpoint": "/api/admin/whatsapp/messages/send",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Admin/Super-Admin route with no detected auth mechanism"
-      }
-    ],
+    "unauthenticatedAdminOrSuperAdmin": [],
     "unauthenticatedFinancialOrOrders": [
       {
         "routeFile": "app/api/mpesa/callback/route.ts",
@@ -1996,6 +1677,16 @@
         "methods": [
           "PUT",
           "DELETE"
+        ],
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
+        "routeFile": "app/api/admin/library/issuance/[id]/return/route.tsx",
+        "endpoint": "/api/admin/library/issuance/[id]/return",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "PATCH"
         ],
         "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
       },
@@ -3797,17 +3488,6 @@
         "detail": "Returns raw exception .message to client"
       },
       {
-        "routeFile": "app/api/admin/library/issuance/[id]/return/route.tsx",
-        "endpoint": "/api/admin/library/issuance/[id]/return",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH"
-        ],
-        "line": 61,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
         "routeFile": "app/api/admin/marketplace-gh/[id]/route.ts",
         "endpoint": "/api/admin/marketplace-gh/[id]",
         "category": "admin",
@@ -4925,7 +4605,7 @@
         "methods": [
           "POST"
         ],
-        "line": 76,
+        "line": 80,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4946,7 +4626,7 @@
         "methods": [
           "POST"
         ],
-        "line": 397,
+        "line": 401,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -7366,56 +7046,13 @@
     "unboundedFindMany": [],
     "nPlusOneLoops": [],
     "hardcodedAuthSecret": [],
-    "wildcardCorsFiles": 1054,
-    "noRateLimitFiles": 366,
-    "withApiHandlerCount": 1006,
+    "wildcardCorsFiles": 1074,
+    "noRateLimitFiles": 346,
+    "withApiHandlerCount": 1026,
     "withApiHandlerAuthDisabled": [
-      {
-        "routeFile": "app/api/admin/activities/route.ts",
-        "endpoint": "/api/admin/activities",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "withApiHandler with requireAuth: false"
-      },
-      {
-        "routeFile": "app/api/admin/activity-attempts/route.ts",
-        "endpoint": "/api/admin/activity-attempts",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "withApiHandler with requireAuth: false"
-      },
-      {
-        "routeFile": "app/api/admin/activity-types/route.ts",
-        "endpoint": "/api/admin/activity-types",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "withApiHandler with requireAuth: false"
-      },
       {
         "routeFile": "app/api/admin/attendance/biometric/route.ts",
         "endpoint": "/api/admin/attendance/biometric",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "withApiHandler with requireAuth: false"
-      },
-      {
-        "routeFile": "app/api/admin/contact/route.ts",
-        "endpoint": "/api/admin/contact",
         "category": "admin",
         "priorityTier": "P0",
         "methods": [
@@ -7448,17 +7085,6 @@
       {
         "routeFile": "app/api/admin/offers/route.ts",
         "endpoint": "/api/admin/offers",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "withApiHandler with requireAuth: false"
-      },
-      {
-        "routeFile": "app/api/admin/plan/route.ts",
-        "endpoint": "/api/admin/plan",
         "category": "admin",
         "priorityTier": "P0",
         "methods": [

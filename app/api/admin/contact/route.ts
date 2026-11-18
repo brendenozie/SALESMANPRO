@@ -49,5 +49,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Internal server error.", 500);
     }
   },
-  { requireAuth: false, requireRateLimit: true }
+  { requireAuth: true, requireRateLimit: true }
 );

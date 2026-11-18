@@ -91,7 +91,7 @@ export const GET = withApiHandler(
       200
     );
   },
-  { requireAuth: false, requireRateLimit: true }
+  { requireAuth: true, requireRateLimit: true }
 );
 
 // ── POST ─────────────────────────────────────────────────────────────────────

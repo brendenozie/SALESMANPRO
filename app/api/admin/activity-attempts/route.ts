@@ -108,7 +108,7 @@ export const GET = withApiHandler(
       200
     );
   },
-  { requireAuth: false, requireRateLimit: true }
+  { requireAuth: true, requireRateLimit: true }
 );
 
 // ── POST ─────────────────────────────────────────────────────────────────────
@@ -315,5 +315,5 @@ export const POST = withApiHandler(
       existingAttempt ? 200 : 201
     );
   },
-  { requireAuth: false, requireRateLimit: true }
+  { requireAuth: true, requireRateLimit: true }
 );

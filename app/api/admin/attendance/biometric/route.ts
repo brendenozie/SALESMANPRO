@@ -2,6 +2,7 @@ import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { verifyAuth } from "@/lib/verifyAuth";
 
 const biometricSchema = z.object({
   staffHardwareId: z.string().trim().min(1, "staffHardwareId is required"),
@@ -13,7 +14,10 @@ export const POST = withApiHandler(
     try {
       const apiKey = req.headers.get("x-device-key");
       if (!apiKey) {
-        return Response.json({ error: "Missing Device API Key" }, { status: 401 });
+        const auth = await verifyAuth(req);
+        if (!auth.success) {
+          return Response.json({ error: "Missing Device API Key or User Authorization" }, { status: 401 });
+        }
       }
 
       const parsed = await parseJsonBody(req, biometricSchema);

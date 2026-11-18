@@ -1,12 +1,12 @@
 import { cacheDel } from "@/lib/cache";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
-import { NextResponse } from "next/server";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function PATCH(
+const patchHandler = async (
   req: Request,
   { params }: { params: { id: string } }
-) {
+) => {
   const { id } = params;
 
   try {
@@ -19,7 +19,7 @@ export async function PATCH(
       if (!issuance) throw new Error("Record not found");
 
       const today = new Date();
-      
+
       // 2. Update Issuance to RETURNED
       const updatedIssuance = await tx.libraryIssuance.update({
         where: { id },
@@ -39,7 +39,7 @@ export async function PATCH(
       if (today > issuance.dueDate) {
         const diffTime = Math.abs(today.getTime() - issuance.dueDate.getTime());
         const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        
+
         await tx.libraryFine.create({
           data: {
             issuanceId: id,
@@ -54,10 +54,13 @@ export async function PATCH(
     });
 
     // Invalidate relevant caches
-    try { await cacheDel(`admin:issuance:${result.companyId || 'global'}:*`); } catch (e) {}
+    try { await cacheDel(`admin:issuance:${result.companyId || 'global'}:*`); } catch (e) { }
 
     return formatResponse(true, result, "Book returned successfully", 200);
   } catch (error: any) {
-    return formatResponse(false, null, error.message, 500);
+    console.error("[LIBRARY_RETURN_ERROR]", error);
+    return formatResponse(false, null, "Failed to process book return", 500);
   }
-}
+};
+
+export const PATCH = withApiHandler(patchHandler);

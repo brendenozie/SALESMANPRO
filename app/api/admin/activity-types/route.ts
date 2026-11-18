@@ -38,7 +38,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, types, "Activity types retrieved", 200);
   },
-  { requireAuth: false, requireRateLimit: true }
+  { requireAuth: true, requireRateLimit: true }
 );
 
 export const POST = withApiHandler(

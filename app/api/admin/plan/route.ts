@@ -142,5 +142,5 @@ const postHandler = async (request: Request) => {
   return NextResponse.json(newPlan, { status: 201 });
 };
 
-export const GET = withApiHandler(getHandler, { requireAuth: false, requireRateLimit: true });
+export const GET = withApiHandler(getHandler, { requireAuth: true, requireRateLimit: true });
 export const POST = withApiHandler(postHandler, { requireAuth: true, requireRateLimit: true });
