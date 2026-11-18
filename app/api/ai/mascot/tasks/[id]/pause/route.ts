@@ -38,7 +38,7 @@ export async function POST(
   } catch (error: any) {
     console.error("[MASCOT_TASK_PAUSE_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to pause task" },
+      { success: false, error: "Failed to pause task" },
       { status: 400 }
     );
   }

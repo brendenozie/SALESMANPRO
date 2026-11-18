@@ -32,7 +32,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("[GET_CREDIT_TRANSACTIONS_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch transactions" },
+      { success: false, error: "Failed to fetch transactions" },
       { status: error.statusCode || 500 },
     );
   }

@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: err.message || "Failed to generate live session token",
+        error: "Failed to generate live session token",
       },
       { status }
     );

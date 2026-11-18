@@ -98,7 +98,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_METRICS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to retrieve workforce metrics" },
+      { success: false, error: "Failed to retrieve workforce metrics" },
       { status: error.statusCode || 500 },
     );
   }

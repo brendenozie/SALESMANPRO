@@ -31,7 +31,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[MASCOT_SETTINGS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch settings." },
+      { success: false, error: "Failed to fetch settings." },
       { status: 400 },
     );
   }
@@ -68,7 +68,7 @@ export async function PUT(req: NextRequest) {
   } catch (error: any) {
     console.error("[MASCOT_SETTINGS_PUT_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to update settings." },
+      { success: false, error: "Failed to update settings." },
       { status: 400 },
     );
   }

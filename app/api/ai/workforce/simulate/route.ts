@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[SIMULATE_AGENT_ERROR]", error);
     return NextResponse.json(
-      { error: error.message || "Simulation failed" },
+      { error: "Simulation failed" },
       { status: 500 }
     );
   }

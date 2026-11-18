@@ -38,7 +38,7 @@ export async function POST(
   } catch (error: any) {
     console.error("[MASCOT_TASK_ABORT_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to abort task" },
+      { success: false, error: "Failed to abort task" },
       { status: 400 }
     );
   }

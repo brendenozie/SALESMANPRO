@@ -42,7 +42,7 @@ export async function GET(
   } catch (error: any) {
     console.error("[MASCOT_TASK_GET_DETAIL_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch task" },
+      { success: false, error: "Failed to fetch task" },
       { status: 400 }
     );
   }

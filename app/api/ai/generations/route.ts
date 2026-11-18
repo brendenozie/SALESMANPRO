@@ -32,7 +32,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("[GET_AI_GENERATIONS_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch generation jobs" },
+      { success: false, error: "Failed to fetch generation jobs" },
       { status: error.statusCode || 500 },
     );
   }

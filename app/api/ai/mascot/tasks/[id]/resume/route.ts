@@ -37,7 +37,7 @@ export async function POST(
   } catch (error: any) {
     console.error("[MASCOT_TASK_RESUME_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to resume task" },
+      { success: false, error: "Failed to resume task" },
       { status: 400 }
     );
   }

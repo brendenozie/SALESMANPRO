@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_AGENTS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to retrieve agents" },
+      { success: false, error: "Failed to retrieve agents" },
       { status: error.statusCode || 500 },
     );
   }
@@ -166,7 +166,7 @@ export async function PATCH(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_AGENTS_PATCH_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to configure agent" },
+      { success: false, error: "Failed to configure agent" },
       { status: error.statusCode || 500 },
     );
   }

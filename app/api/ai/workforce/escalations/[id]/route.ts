@@ -64,7 +64,7 @@ export async function PATCH(
   } catch (error: any) {
     console.error("[WORKFORCE_ESCALATION_PATCH_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to update escalation" },
+      { success: false, error: "Failed to update escalation" },
       { status: error.statusCode || 500 },
     );
   }

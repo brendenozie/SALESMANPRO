@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_MARKETPLACE_GAPS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to query marketplace gaps" },
+      { success: false, error: "Failed to query marketplace gaps" },
       { status: error.statusCode || 500 },
     );
   }
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_MARKETPLACE_GAPS_POST_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to record marketplace gap" },
+      { success: false, error: "Failed to record marketplace gap" },
       { status: error.statusCode || 500 },
     );
   }

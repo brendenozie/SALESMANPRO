@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_TASKS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to query tasks" },
+      { success: false, error: "Failed to query tasks" },
       { status: error.statusCode || 500 },
     );
   }

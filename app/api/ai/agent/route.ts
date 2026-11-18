@@ -57,7 +57,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Agent execution failed",
+        error: "Agent execution failed",
         code: error.code || "AGENT_EXECUTION_FAILED",
       },
       { status: error.statusCode || 500 },

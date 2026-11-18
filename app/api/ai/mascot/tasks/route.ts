@@ -44,8 +44,8 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[MASCOT_TASKS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch tasks" },
-      { status: error.message?.includes("Authentication") ? 401 : 400 }
+      { success: false, error: "Failed to fetch tasks" },
+      { status: 400 }
     );
   }
 }
@@ -101,8 +101,8 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[MASCOT_TASKS_POST_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to create task" },
-      { status: error.message?.includes("Authentication") ? 401 : 400 }
+      { success: false, error: "Failed to create task" },
+      { status: 400 }
     );
   }
 }

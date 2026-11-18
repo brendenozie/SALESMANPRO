@@ -198,7 +198,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[MASCOT_APPROVE_API_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to process approval." },
+      { success: false, error: "Failed to process approval." },
       { status: 400 },
     );
   }

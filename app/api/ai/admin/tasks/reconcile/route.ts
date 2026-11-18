@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[WATCHDOG_RECONCILE_API_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to execute watchdog sweep" },
+      { success: false, error: "Failed to execute watchdog sweep" },
       { status: error.statusCode || 500 }
     );
   }
@@ -49,7 +49,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[WATCHDOG_GET_TELEMETRY_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch telemetry" },
+      { success: false, error: "Failed to fetch telemetry" },
       { status: error.statusCode || 500 }
     );
   }

@@ -230,7 +230,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[AI_PUBLISH_PRODUCT_ERROR]", error);
     return NextResponse.json(
-      { error: "Failed to publish AI deliverable as product", details: error.message },
+      { error: "Failed to publish AI deliverable as product" },
       { status: 500 }
     );
   }

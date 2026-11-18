@@ -46,7 +46,7 @@ export async function GET(
   } catch (error: any) {
     console.error("[WORKFORCE_TASK_GET_BY_ID_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to retrieve task details" },
+      { success: false, error: "Failed to retrieve task details" },
       { status: error.statusCode || 500 },
     );
   }
@@ -80,7 +80,7 @@ export async function DELETE(
   } catch (error: any) {
     console.error("[WORKFORCE_TASK_CANCEL_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to cancel task" },
+      { success: false, error: "Failed to cancel task" },
       { status: error.statusCode || 500 },
     );
   }
@@ -157,7 +157,7 @@ export async function PATCH(
   } catch (error: any) {
     console.error("[WORKFORCE_TASK_PATCH_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to modify task state" },
+      { success: false, error: "Failed to modify task state" },
       { status: error.statusCode || 500 },
     );
   }

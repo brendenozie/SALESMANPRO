@@ -217,8 +217,8 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to process document" },
-      { status: error.message?.includes("Authentication") ? 401 : 400 }
+      { success: false, error: "Failed to process document" },
+      { status: 400 }
     );
   }
 }

@@ -23,7 +23,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   } catch (error: any) {
     console.error("[GET_GENERATION_JOB_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch job" },
+      { success: false, error: "Failed to fetch job" },
       { status: error.statusCode || 500 },
     );
   }
@@ -69,7 +69,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   } catch (error: any) {
     console.error("[POST_GENERATION_JOB_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Operation failed" },
+      { success: false, error: "Operation failed" },
       { status: error.statusCode || 500 },
     );
   }

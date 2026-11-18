@@ -239,14 +239,15 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error("[MASCOT_CHAT_API_ERROR]", error);
+    const status = error?.message?.includes("Authentication") ? 401 : 400;
     return NextResponse.json(
       {
         success: false,
-        reply: error.message || "An error occurred while processing your request.",
-        error: error.message,
+        reply: "An error occurred while processing your request.",
+        error: "Mascot chat processing failed",
         state: "error",
       },
-      { status: error.message?.includes("Authentication") ? 401 : 400 },
+      { status },
     );
   }
 }

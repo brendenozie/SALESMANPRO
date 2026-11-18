@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("[GET_BRAND_MEMORY_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to retrieve brand profile" },
+      { success: false, error: "Failed to retrieve brand profile" },
       { status: error.statusCode || 500 }
     );
   }
@@ -42,7 +42,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[POST_BRAND_MEMORY_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to update brand profile" },
+      { success: false, error: "Failed to update brand profile" },
       { status: error.statusCode || 500 }
     );
   }

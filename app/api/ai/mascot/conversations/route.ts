@@ -63,9 +63,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to load mascot conversations.",
+        error: "Failed to load mascot conversations.",
       },
-      { status: error.message?.includes("Authentication") ? 401 : 400 },
+      { status: 400 },
     );
   }
 }
@@ -180,9 +180,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to update mascot conversation.",
+        error: "Failed to update mascot conversation.",
       },
-      { status: error.message?.includes("Authentication") ? 401 : 400 },
+      { status: 400 },
     );
   }
 }

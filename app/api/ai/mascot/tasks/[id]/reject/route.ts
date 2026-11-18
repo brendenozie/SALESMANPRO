@@ -37,7 +37,7 @@ export async function POST(
   } catch (error: any) {
     console.error("[MASCOT_TASK_REJECT_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to reject task" },
+      { success: false, error: "Failed to reject task" },
       { status: 400 }
     );
   }

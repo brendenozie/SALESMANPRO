@@ -88,7 +88,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[PRODUCTION_PACKAGE_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to produce creative package" },
+      { success: false, error: "Failed to produce creative package" },
       { status: error.statusCode || 500 }
     );
   }

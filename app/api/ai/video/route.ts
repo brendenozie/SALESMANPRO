@@ -104,7 +104,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Video generation job dispatch failed",
+        error: "Video generation job dispatch failed",
         code: error.code || "GENERATION_FAILED",
       },
       { status: error.statusCode || 500 },

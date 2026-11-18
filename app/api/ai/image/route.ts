@@ -81,7 +81,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Image generation failed",
+        error: "Image generation failed",
         code: error.code || "GENERATION_FAILED",
       },
       { status: error.statusCode || 500 },

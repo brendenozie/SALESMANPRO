@@ -65,7 +65,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("[GET_AI_CREDITS_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch credit balance" },
+      { success: false, error: "Failed to fetch credit balance" },
       { status: error.statusCode || 500 },
     );
   }
@@ -273,7 +273,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[POST_AI_CREDITS_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to initiate AI credit purchase" },
+      { success: false, error: "Failed to initiate AI credit purchase" },
       { status: error.statusCode || 500 },
     );
   }

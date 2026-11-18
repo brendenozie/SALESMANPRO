@@ -76,9 +76,9 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to resolve mascot context",
+        error: "Failed to resolve mascot context",
       },
-      { status: error.message?.includes("Authentication") ? 401 : 403 },
+      { status: 400 },
     );
   }
 }

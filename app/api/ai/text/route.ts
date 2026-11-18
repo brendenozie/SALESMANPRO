@@ -73,7 +73,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Text generation failed",
+        error: "Text generation failed",
         code: error.code || "GENERATION_FAILED",
       },
       { status: error.statusCode || 500 },

@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[MASCOT_DOCUMENT_EXECUTE_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to execute document action" },
+      { success: false, error: "Failed to execute document action" },
       { status: 400 }
     );
   }

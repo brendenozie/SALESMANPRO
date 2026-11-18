@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[MASCOT_ACTIONS_API_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to execute mascot action." },
+      { success: false, error: "Failed to execute mascot action." },
       { status: 400 },
     );
   }

@@ -299,7 +299,7 @@ export async function POST(
   } catch (error: any) {
     console.error("[WORKFORCE_APPROVAL_RESOLVE_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to resolve approval" },
+      { success: false, error: "Failed to resolve approval" },
       { status: error.statusCode || 500 },
     );
   }

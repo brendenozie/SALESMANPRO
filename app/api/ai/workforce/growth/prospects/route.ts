@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_PROSPECTS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to query prospects" },
+      { success: false, error: "Failed to query prospects" },
       { status: error.statusCode || 500 },
     );
   }
@@ -139,7 +139,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_PROSPECTS_POST_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to create prospect" },
+      { success: false, error: "Failed to create prospect" },
       { status: error.statusCode || 500 },
     );
   }
@@ -174,7 +174,7 @@ export async function PATCH(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_PROSPECTS_PATCH_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to update prospect" },
+      { success: false, error: "Failed to update prospect" },
       { status: error.statusCode || 500 },
     );
   }

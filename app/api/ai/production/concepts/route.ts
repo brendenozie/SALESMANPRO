@@ -68,7 +68,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[PRODUCTION_CONCEPTS_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to generate creative concepts" },
+      { success: false, error: "Failed to generate creative concepts" },
       { status: error.statusCode || 500 }
     );
   }

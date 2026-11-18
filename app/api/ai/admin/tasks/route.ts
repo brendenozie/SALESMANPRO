@@ -97,7 +97,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[ADMIN_TASKS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to load admin tasks" },
+      { success: false, error: "Failed to load admin tasks" },
       { status: error.statusCode || 500 }
     );
   }
@@ -175,7 +175,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[ADMIN_TASKS_BULK_POST_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Bulk operation failed" },
+      { success: false, error: "Bulk operation failed" },
       { status: error.statusCode || 500 }
     );
   }

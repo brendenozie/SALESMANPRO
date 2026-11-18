@@ -57,7 +57,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[QA_AUDIT_ROUTE_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Quality assurance audit failed" },
+      { success: false, error: "Quality assurance audit failed" },
       { status: error.statusCode || 500 }
     );
   }

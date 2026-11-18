@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_ESCALATIONS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch escalations" },
+      { success: false, error: "Failed to fetch escalations" },
       { status: error.statusCode || 500 },
     );
   }

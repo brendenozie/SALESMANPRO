@@ -49,7 +49,7 @@ async function handleCron(req: NextRequest) {
   } catch (error: any) {
     console.error("[CRON_BRIEFING_ENDPOINT_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to run daily briefings cron" },
+      { success: false, error: "Failed to run daily briefings cron" },
       { status: 500 },
     );
   }

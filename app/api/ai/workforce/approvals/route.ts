@@ -69,7 +69,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_APPROVALS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to query approvals" },
+      { success: false, error: "Failed to query approvals" },
       { status: error.statusCode || 500 },
     );
   }

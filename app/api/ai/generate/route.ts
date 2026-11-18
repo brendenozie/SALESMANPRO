@@ -161,7 +161,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "AI generation failed",
+        error: "AI generation failed",
         code: error.code || "GENERATION_FAILED",
       },
       { status: error.statusCode || 500 },

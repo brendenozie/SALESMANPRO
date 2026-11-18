@@ -369,6 +369,6 @@ Return ONLY clean valid JSON.`;
   } catch (error: any) {
     console.error("[STORE_SETUP_API_ERROR]", error);
     const status = error instanceof AIPlatformError ? error.statusCode : 500;
-    return NextResponse.json({ success: false, error: error.message }, { status });
+    return NextResponse.json({ success: false, error: "Store setup blueprint generation failed" }, { status });
   }
 }
