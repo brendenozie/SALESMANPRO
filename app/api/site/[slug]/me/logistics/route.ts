@@ -163,7 +163,7 @@ export async function GET(
   } catch (error: any) {
     console.error("Error fetching customer logistics data:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to load customer profile" },
+      { error: "Failed to load customer profile" },
       { status: 500 }
     );
   }

@@ -41,7 +41,7 @@ async function postHandler(request: Request, context: any) {
     return formatResponse(true, { notificationId: result.notificationId, recipientCount: result.recipientCount }, "Notification created and queued", 201);
   } catch (err: any) {
     console.error("POST /api/post-notification error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 

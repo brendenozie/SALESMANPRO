@@ -290,7 +290,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[ContentCheckout] Error processing payment:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to process checkout" },
+      { error: "Failed to process checkout" },
       { status: 500 }
     );
   }

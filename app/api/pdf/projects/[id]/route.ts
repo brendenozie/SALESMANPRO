@@ -70,7 +70,7 @@ export async function GET(
 
     return formatResponse(true, { ...project, baselineDocument }, "Project retrieved successfully", 200);
   } catch (err: any) {
-    return formatResponse(false, null, err.message, 500);
+    return formatResponse(false, null, "PDF project operation failed", 500);
   }
 }
 
@@ -128,12 +128,12 @@ export async function POST(
           code: "REVISION_CONFLICT",
           currentRevision: error.currentProject.revision,
           currentProject: error.currentProject,
-        }, error.message, 409);
+        }, "Revision conflict", 409);
       }
       throw error;
     }
   } catch (err: any) {
-    return formatResponse(false, null, err.message, 500);
+    return formatResponse(false, null, "PDF project operation failed", 500);
   }
 }
 
@@ -159,6 +159,6 @@ export async function DELETE(
     const deleted = await pdfProjectStorage.deleteProject(id);
     return formatResponse(true, { deleted }, "PDF project deleted successfully", 200);
   } catch (err: any) {
-    return formatResponse(false, null, err.message, 500);
+    return formatResponse(false, null, "PDF project operation failed", 500);
   }
 }

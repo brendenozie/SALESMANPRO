@@ -171,6 +171,6 @@ Additional Notes: ${customInstructions || "None"}`;
     );
   } catch (err: any) {
     console.error("[AIMarketing Generate] POST error:", err);
-    return formatResponse(false, null, err.message || "Failed to generate campaign copy", 500);
+    return formatResponse(false, null, "Failed to generate campaign copy", 500);
   }
 }

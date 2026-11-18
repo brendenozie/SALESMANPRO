@@ -128,7 +128,7 @@ export async function POST(
             code: "REVISION_CONFLICT",
             currentRevision: error.currentProject.revision,
             currentProject: error.currentProject,
-          }, error.message, 409);
+          }, "Revision conflict", 409);
         }
         throw error;
       }
@@ -145,6 +145,6 @@ export async function POST(
       200
     );
   } catch (err: any) {
-    return formatResponse(false, null, err.message, 500);
+    return formatResponse(false, null, "PDF project operation failed", 500);
   }
 }

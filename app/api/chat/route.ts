@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     return result.toTextStreamResponse();
   } catch (error: any) {
     return NextResponse.json(
-      { error: error.message || "Unauthorized" },
+      { error: "Unauthorized" },
       { status: error.statusCode || 401 }
     );
   }

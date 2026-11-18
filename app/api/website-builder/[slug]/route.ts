@@ -64,7 +64,7 @@ export async function GET(req: Request, { params }: RouteParams) {
     });
   } catch (error: any) {
     console.error("Error in website-builder GET:", error);
-    return formatResponse(false, null, error.message || "Failed to load website configuration", 500);
+    return formatResponse(false, null, "Failed to load website configuration", 500);
   }
 }
 
@@ -147,6 +147,6 @@ export async function POST(req: Request, { params }: RouteParams) {
     return formatResponse(false, null, `Invalid action: ${action}`, 400);
   } catch (error: any) {
     console.error("Error in website-builder POST:", error);
-    return formatResponse(false, null, error.message || "Failed to process website builder request", 500);
+    return formatResponse(false, null, "Failed to process website builder request", 500);
   }
 }

@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("Error calculating delivery quote:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to calculate quote" },
+      { error: "Failed to calculate quote" },
       { status: 500 }
     );
   }

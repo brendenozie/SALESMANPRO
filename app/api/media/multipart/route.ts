@@ -148,6 +148,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: `Invalid action: ${action}` }, { status: 400 });
   } catch (err: any) {
     console.error("[MULTIPART_UPLOAD_ERROR]", err);
-    return NextResponse.json({ success: false, error: err.message || "Multipart operation failed" }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Multipart operation failed" }, { status: 500 });
   }
 }

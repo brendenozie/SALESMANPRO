@@ -38,7 +38,7 @@ async function handler(req: Request, res: any) {
     } catch (error: any) {
       return res
         .status(500)
-        .json(formatResponse(false, null, error.message || "Internal server error"));
+        .json(formatResponse(false, null, "Internal server error"));
     }
   }
 

@@ -83,6 +83,6 @@ export async function POST(req: Request) {
 
   } catch (error: any) {
     console.error("Attendance Error:", error);
-    return formatResponse(false, null, error.message || "Internal Server Error", 500);
+    return formatResponse(false, null, "Internal Server Error", 500);
   }
 }

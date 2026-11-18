@@ -59,7 +59,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[ADS_CAMPAIGNS_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch ad campaigns" },
+      { success: false, error: "Failed to fetch ad campaigns" },
       { status: error.statusCode || 500 },
     );
   }
@@ -178,7 +178,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[ADS_CAMPAIGNS_POST_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to create ad campaign" },
+      { success: false, error: "Failed to create ad campaign" },
       { status: error.statusCode || 500 },
     );
   }

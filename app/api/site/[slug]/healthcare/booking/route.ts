@@ -89,7 +89,7 @@ export async function GET(
     );
   } catch (err: any) {
     console.error("GET /api/site/[slug]/healthcare/booking error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
@@ -201,6 +201,6 @@ export async function POST(
     );
   } catch (err: any) {
     console.error("POST /api/site/[slug]/healthcare/booking error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }

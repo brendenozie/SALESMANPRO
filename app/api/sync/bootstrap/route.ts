@@ -303,7 +303,7 @@ export const POST = withApiHandler(async (req, context) => {
   } catch (err: any) {
     console.error("[SYNC_BOOTSTRAP_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Bootstrap provisioning failed" },
+      { success: false, error: "Bootstrap provisioning failed" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

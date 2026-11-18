@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[API_MARK_ALL_READ_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to mark all as read" },
+      { success: false, message: "Failed to mark all as read" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

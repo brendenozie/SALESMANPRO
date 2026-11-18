@@ -109,7 +109,7 @@ export async function POST(
   } catch (error: any) {
     console.error("Error cancelling booking:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to cancel booking" },
+      { success: false, message: "Failed to cancel booking" },
       { status: 500 },
     );
   }

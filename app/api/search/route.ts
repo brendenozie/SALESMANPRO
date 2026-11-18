@@ -96,21 +96,19 @@ export async function GET(req: Request) {
         ram: ram.length > 0 ? ram : undefined,
         size: size.length > 0 ? size : undefined,
         color: color.length > 0 ? color : undefined,
-        gender: gender.length > 0 ? gender : undefined,
-      },
+        gender: gender.length > 0 ? gender : undefined },
     });
 
     return NextResponse.json(result, {
       status: 200,
       headers: {
         ...CORS_HEADERS,
-        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
-      },
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" },
     });
   } catch (error: any) {
     console.error("[API/search] Error:", error);
     return NextResponse.json(
-      { error: "Search execution failed", details: error.message },
+      { error: "Search execution failed" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

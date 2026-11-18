@@ -310,7 +310,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[STOCK_TRANSFER_GET_ERROR]", error);
     return NextResponse.json(
-      { error: error.message || "Failed to load stock transfers" },
+      { error: "Failed to load stock transfers" },
       { status: 500 },
     );
   }
@@ -527,7 +527,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[STOCK_TRANSFER_POST_ERROR]", error);
     return NextResponse.json(
-      { error: error.message || "Failed to create stock transfer" },
+      { error: "Failed to create stock transfer" },
       { status: 500 },
     );
   }
@@ -1204,7 +1204,7 @@ export async function PATCH(req: NextRequest) {
   } catch (error: any) {
     console.error("[STOCK_TRANSFER_PATCH_ERROR]", error);
     return NextResponse.json(
-      { error: error.message || "Failed to update transfer" },
+      { error: "Failed to update transfer" },
       { status: 400 },
     );
   }

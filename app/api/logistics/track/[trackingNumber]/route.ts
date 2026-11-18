@@ -156,7 +156,7 @@ export async function GET(
   } catch (error: any) {
     console.error("Error fetching tracking details:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to retrieve tracking info" },
+      { error: "Failed to retrieve tracking info" },
       { status: 500 }
     );
   }

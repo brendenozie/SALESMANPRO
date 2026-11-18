@@ -62,7 +62,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("[MEDIA_VERIFY_UPLOAD_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to verify media upload" },
+      { success: false, error: "Failed to verify media upload" },
       { status: 400 }
     );
   }

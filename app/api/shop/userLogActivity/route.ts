@@ -41,7 +41,7 @@ async function handler(req: Request) {
     return formatResponse(true, activity, "User activity logged successfully", 200);
   } catch (error: any) {
     console.error("Error logging user activity:", error);
-    return formatResponse(false, null, error.message || "Server error logging activity", 500);
+    return formatResponse(false, null, "Server error logging activity", 500);
   }
 }
 

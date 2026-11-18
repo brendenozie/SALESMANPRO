@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[ADS_WALLET_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch ad wallet" },
+      { success: false, error: "Failed to fetch ad wallet" },
       { status: error.statusCode || 500 },
     );
   }
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[ADS_WALLET_POST_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to top up ad wallet" },
+      { success: false, error: "Failed to top up ad wallet" },
       { status: error.statusCode || 500 },
     );
   }

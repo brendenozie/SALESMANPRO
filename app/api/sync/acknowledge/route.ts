@@ -108,7 +108,7 @@ export const POST = withApiHandler(async (req, context) => {
   } catch (err: any) {
     console.error("[SYNC_ACK_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to acknowledge sync" },
+      { success: false, error: "Failed to acknowledge sync" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -45,6 +45,6 @@ export async function GET(req: NextRequest) {
       program,
     });
   } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to process loyalty request" }, { status: 500 });
   }
 }

@@ -47,7 +47,7 @@ export async function POST(
   } catch (error: any) {
     console.error("[API_MARK_READ_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to mark as read" },
+      { success: false, message: "Failed to mark as read" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

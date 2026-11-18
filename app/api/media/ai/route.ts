@@ -78,7 +78,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Media AI processing failed",
+        error: "Media AI processing failed",
         code: error.code || "GENERATION_FAILED",
       },
       { status: error.statusCode || 500 },

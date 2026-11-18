@@ -20,7 +20,7 @@ async function deleteUser(request: Request, { params }: { params: { id: string }
     return formatResponse(true, { id: deletedUser.id }, "User deleted successfully");
   } catch (error: any) {
     console.error("DELETE /api/users/[id] error:", error);
-    return formatResponse(false, null, error.message || "Error deleting user", 500);
+    return formatResponse(false, null, "Error deleting user", 500);
   }
 }
 
@@ -50,7 +50,7 @@ async function updateUser(request: Request, { params }: { params: { id: string }
     return formatResponse(true, updatedBooking, "User updated successfully");
   } catch (error: any) {
     console.error("PUT /api/users/[id] error:", error);
-    return formatResponse(false, null, error.message || "Error updating user", 500);
+    return formatResponse(false, null, "Error updating user", 500);
   }
 }
 

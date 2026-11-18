@@ -243,7 +243,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[LOGISTICS_PAY_ERROR]", error);
     return NextResponse.json(
-      { error: error.message || "Failed to initiate payment" },
+      { error: "Failed to initiate payment" },
       { status: 500 }
     );
   }

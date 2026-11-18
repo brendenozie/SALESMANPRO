@@ -155,7 +155,7 @@ export const POST = withApiHandler(async (req, context) => {
   } catch (err: any) {
     console.error("[SYNC_PUSH_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Push synchronization failed" },
+      { success: false, error: "Push synchronization failed" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

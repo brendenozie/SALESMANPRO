@@ -147,7 +147,7 @@ export async function POST(
   } catch (error: any) {
     console.error("Error in driver delivery action:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to process driver action" },
+      { error: "Failed to process driver action" },
       { status: 500 }
     );
   }

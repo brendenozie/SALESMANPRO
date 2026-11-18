@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[API_GET_PREFERENCES_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to fetch preferences" },
+      { success: false, message: "Failed to fetch preferences" },
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -99,7 +99,7 @@ export async function PUT(req: NextRequest) {
   } catch (error: any) {
     console.error("[API_UPDATE_PREFERENCES_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to update preferences" },
+      { success: false, message: "Failed to update preferences" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

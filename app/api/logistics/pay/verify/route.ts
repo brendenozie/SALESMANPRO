@@ -103,6 +103,6 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Invalid verification parameters" }, { status: 400 });
   } catch (error: any) {
     console.error("[LOGISTICS_PAY_VERIFY_ERROR]", error);
-    return NextResponse.json({ error: error.message || "Verification failed" }, { status: 500 });
+    return NextResponse.json({ error: "Verification failed" }, { status: 500 });
   }
 }

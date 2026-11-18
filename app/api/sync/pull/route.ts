@@ -95,7 +95,7 @@ export const GET = withApiHandler(async (req, context) => {
   } catch (err: any) {
     console.error("[SYNC_PULL_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Pull synchronization failed" },
+      { success: false, error: "Pull synchronization failed" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

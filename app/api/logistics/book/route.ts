@@ -274,7 +274,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("Error booking delivery:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to process delivery booking" },
+      { error: "Failed to process delivery booking" },
       { status: 500 }
     );
   }

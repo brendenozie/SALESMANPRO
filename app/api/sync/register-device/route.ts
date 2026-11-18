@@ -101,7 +101,7 @@ export const POST = withApiHandler(async (req, context) => {
       {
         success: false,
         code: isRevoked ? "DEVICE_REVOKED" : "REGISTRATION_FAILED",
-        error: err.message || "Failed to register device",
+        error: "Failed to register device",
       },
       { status: isRevoked ? 403 : 500, headers: CORS_HEADERS }
     );

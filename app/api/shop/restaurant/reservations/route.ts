@@ -65,7 +65,7 @@ export async function POST(req: Request) {
     );
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to submit reservation" },
+      { success: false, error: "Failed to submit reservation" },
       { status: 409 }
     );
   }

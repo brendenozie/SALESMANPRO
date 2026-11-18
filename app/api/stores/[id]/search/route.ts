@@ -72,21 +72,19 @@ export async function GET(
         condition: condition.length > 0 ? condition : undefined,
         minPrice,
         maxPrice,
-        isAvailable,
-      },
+        isAvailable },
     });
 
     return NextResponse.json(result, {
       status: 200,
       headers: {
         ...CORS_HEADERS,
-        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
-      },
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" },
     });
   } catch (error: any) {
     console.error("[API/stores/[id]/search] Error:", error);
     return NextResponse.json(
-      { error: "Store search failed", details: error.message },
+      { error: "Store search failed" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

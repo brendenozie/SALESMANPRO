@@ -100,7 +100,7 @@ export async function POST(
   } catch (error: any) {
     console.error("Error verifying travel booking payment:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Verification failed" },
+      { success: false, message: "Verification failed" },
       { status: 500 },
     );
   }

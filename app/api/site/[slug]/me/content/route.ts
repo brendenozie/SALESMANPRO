@@ -34,8 +34,7 @@ export async function GET(
     // Resolve company from slug
     const company = await prisma.company.findFirst({
       where: {
-        OR: [{ slug }, { id: slug.length === 24 ? slug : undefined }],
-      },
+        OR: [{ slug }, { id: slug.length === 24 ? slug : undefined }] },
       select: { id: true, name: true, slug: true },
     });
 
@@ -49,8 +48,7 @@ export async function GET(
           ...(email ? [{ customerId: email }] : []),
         ],
         paymentStatus: "COMPLETED",
-        ...(companyId ? { companyId } : {}),
-      },
+        ...(companyId ? { companyId } : {}) },
       orderBy: { createdAt: "desc" },
     });
 
@@ -90,10 +88,8 @@ export async function GET(
             "PODCAST_SHARE",
             "PODCAST_BOOKMARK",
             "PODCAST_PLAY_COMPLETE",
-          ],
-        },
-        ...(companyId ? { companyId } : {}),
-      },
+          ] },
+        ...(companyId ? { companyId } : {}) },
       orderBy: { createdAt: "desc" },
       take: 200,
     });
@@ -155,8 +151,7 @@ export async function GET(
             price: true,
             currency: true,
             media: true,
-            author: { select: { name: true, profileImage: true } },
-          },
+            author: { select: { name: true, profileImage: true } } },
         })
       : [];
 
@@ -181,8 +176,7 @@ export async function GET(
             price: true,
             currency: true,
             previewDuration: true,
-            media: true,
-          },
+            media: true },
         })
       : [];
 
@@ -485,13 +479,12 @@ export async function GET(
         likedCount: liked.length,
         sharedCount: shared.length,
         bookmarkedCount: bookmarked.length,
-        articlesReadCount: Math.max(readArticlesCount, Math.floor(userEvents.length * 0.4)),
-      },
+        articlesReadCount: Math.max(readArticlesCount, Math.floor(userEvents.length * 0.4)) },
     });
   } catch (error: any) {
     console.error("[GET_USER_CONTENT_ERROR]", error);
     return NextResponse.json(
-      { error: "Internal server error", details: error.message },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }
@@ -538,8 +531,7 @@ export async function POST(
           companyId: companyId || null,
           userId: userId || null,
           customerId: email || null,
-          channel: "STORE",
-        },
+          channel: "STORE" },
       });
       return NextResponse.json({ success: true, bookmarked: true });
     }
@@ -554,8 +546,7 @@ export async function POST(
           OR: [
             ...(userId ? [{ userId }, { consumerId: userId }] : []),
             ...(email ? [{ customerId: email }] : []),
-          ],
-        },
+          ] },
       });
       return NextResponse.json({ success: true, bookmarked: false });
     }
@@ -570,8 +561,7 @@ export async function POST(
           companyId: companyId || null,
           userId: userId || null,
           customerId: email || null,
-          channel: "STORE",
-        },
+          channel: "STORE" },
       });
       return NextResponse.json({ success: true, liked: true });
     }
@@ -586,8 +576,7 @@ export async function POST(
           companyId: companyId || null,
           userId: userId || null,
           customerId: email || null,
-          channel: "STORE",
-        },
+          channel: "STORE" },
       });
       return NextResponse.json({ success: true, shared: true });
     }
@@ -596,7 +585,7 @@ export async function POST(
   } catch (error: any) {
     console.error("[POST_USER_CONTENT_ERROR]", error);
     return NextResponse.json(
-      { error: "Internal server error", details: error.message },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }

@@ -55,7 +55,7 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error("[MEDIA_ASSETS_GET_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to retrieve store media" },
+      { success: false, error: "Failed to retrieve store media" },
       { status: 500 }
     );
   }
@@ -101,7 +101,7 @@ export async function DELETE(req: NextRequest) {
   } catch (err: any) {
     console.error("[MEDIA_ASSETS_DELETE_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to delete media asset" },
+      { success: false, error: "Failed to delete media asset" },
       { status: 400 }
     );
   }

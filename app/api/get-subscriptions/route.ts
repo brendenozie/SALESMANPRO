@@ -33,10 +33,7 @@ async function getSubscriptionPlans(request: Request) {
     });
   } catch (error: any) {
     console.error("GET /api/subscription-plans error:", error);
-    return formatResponse(
-      false,
-      null,
-      error.message || "Error fetching subscription plans",
+    return formatResponse(false, null, "Error fetching subscription plans",
       500
     );
   }

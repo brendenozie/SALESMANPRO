@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[ADS_TRACK_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to process tracking event" },
+      { success: false, error: "Failed to process tracking event" },
       { status: 500 },
     );
   }

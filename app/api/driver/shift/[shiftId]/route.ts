@@ -27,6 +27,6 @@ export async function PATCH(
 
     return formatResponse(true, updatedShift, `Shift marked as ${status}`, 200);
   } catch (error: any) {
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to update driver shift", 500);
   }
 }

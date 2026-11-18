@@ -69,7 +69,7 @@ export const GET = withApiHandler(async (req, context) => {
   } catch (err: any) {
     console.error("[SYNC_CONFLICTS_GET_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to fetch conflicts" },
+      { success: false, error: "Failed to fetch conflicts" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

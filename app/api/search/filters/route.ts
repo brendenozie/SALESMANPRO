@@ -34,13 +34,12 @@ export async function GET(req: Request) {
       status: 200,
       headers: {
         ...CORS_HEADERS,
-        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600",
-      },
+        "Cache-Control": "public, s-maxage=120, stale-while-revalidate=600" },
     });
   } catch (error: any) {
     console.error("[API/search/filters] Error:", error);
     return NextResponse.json(
-      { error: "Failed to fetch filters", details: error.message },
+      { error: "Failed to fetch filters" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

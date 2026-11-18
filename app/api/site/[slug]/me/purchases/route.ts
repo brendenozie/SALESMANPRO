@@ -40,8 +40,7 @@ export async function GET(
           ...(userId ? [{ userId }, { consumerId: userId }] : []),
           ...(email ? [{ customerId: email }] : []),
         ],
-        ...(companyId ? { companyId } : {}),
-      },
+        ...(companyId ? { companyId } : {}) },
       orderBy: { createdAt: "desc" },
     });
 
@@ -53,12 +52,10 @@ export async function GET(
           ...(userId ? [{ consumerId: userId }] : []),
           ...(email ? [{ customerEmail: email }] : []),
         ],
-        ...(companyId ? { companyId } : {}),
-      },
+        ...(companyId ? { companyId } : {}) },
       orderBy: { createdAt: "desc" },
       include: {
-        items: true,
-      },
+        items: true },
     });
 
     // Map into unified purchase items
@@ -95,7 +92,7 @@ export async function GET(
   } catch (error: any) {
     console.error("[GET_USER_PURCHASES_ERROR]", error);
     return NextResponse.json(
-      { error: "Internal server error", details: error.message },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }

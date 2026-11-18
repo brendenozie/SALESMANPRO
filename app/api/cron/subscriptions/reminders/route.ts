@@ -41,7 +41,7 @@ async function handleReminderTrigger(req: Request) {
   } catch (err: any) {
     console.error("[CRON_SUBSCRIPTION_REMINDERS_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to process renewal reminders" },
+      { success: false, error: "Failed to process renewal reminders" },
       { status: 500 }
     );
   }

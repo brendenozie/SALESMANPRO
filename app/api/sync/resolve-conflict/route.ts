@@ -136,7 +136,7 @@ export const POST = withApiHandler(async (req, context) => {
   } catch (err: any) {
     console.error("[SYNC_RESOLVE_CONFLICT_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to resolve conflict" },
+      { success: false, error: "Failed to resolve conflict" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("[MEDIA_UPLOAD_SESSION_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to initialize upload session" },
+      { success: false, error: "Failed to initialize upload session" },
       { status: 400 }
     );
   }
@@ -141,7 +141,7 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error("[MEDIA_UPLOAD_SESSION_GET_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to initialize upload session" },
+      { success: false, error: "Failed to initialize upload session" },
       { status: 400 }
     );
   }

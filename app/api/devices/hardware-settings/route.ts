@@ -100,7 +100,7 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('[API hardware-settings GET] Error:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Internal error' }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Internal error" }, { status: 500 });
   }
 }
 
@@ -151,6 +151,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (error: any) {
     console.error('[API hardware-settings POST] Error:', error);
-    return NextResponse.json({ success: false, error: error.message || 'Internal error' }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Internal error" }, { status: 500 });
   }
 }

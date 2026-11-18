@@ -55,10 +55,7 @@ async function getHandler(request: Request) {
     return formatResponse(true, formattedProfile);
   } catch (err: any) {
     console.error("GET /api/patient/profile error:", err);
-    return formatResponse(
-      false,
-      null,
-      err.message || "Internal server error",
+    return formatResponse(false, null, "Internal server error",
       500
     );
   }
@@ -106,10 +103,7 @@ async function putHandler(request: Request) {
       );
     }
 
-    return formatResponse(
-      false,
-      null,
-      err.message || "Internal server error",
+    return formatResponse(false, null, "Internal server error",
       500
     );
   }

@@ -206,6 +206,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (error: any) {
     console.error("[MediaStream] Error serving stream:", error);
-    return NextResponse.json({ error: error.message || "Failed to serve media stream" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to serve media stream" }, { status: 500 });
   }
 }

@@ -26,14 +26,13 @@ export async function GET(req: Request) {
         status: 200,
         headers: {
           ...CORS_HEADERS,
-          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=1800",
-        },
+          "Cache-Control": "public, s-maxage=300, stale-while-revalidate=1800" },
       }
     );
   } catch (error: any) {
     console.error("[API/search/categories] Error:", error);
     return NextResponse.json(
-      { error: "Failed to fetch categories", details: error.message },
+      { error: "Failed to fetch categories" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

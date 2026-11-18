@@ -84,7 +84,7 @@ export async function POST(
           code: "REVISION_CONFLICT",
           currentRevision: error.currentProject.revision,
           currentProject: error.currentProject,
-        }, error.message, 409);
+        }, "Revision conflict", 409);
       }
       throw error;
     }
@@ -112,6 +112,6 @@ export async function POST(
     return new Response(Buffer.from(exportedBytes) as any, { status: 200, headers });
   } catch (err: any) {
     console.error("Export error:", err);
-    return formatResponse(false, null, err.message || "Failed to export PDF", 500);
+    return formatResponse(false, null, "Failed to export PDF", 500);
   }
 }

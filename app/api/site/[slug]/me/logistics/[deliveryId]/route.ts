@@ -149,7 +149,7 @@ export async function PATCH(
   } catch (error: any) {
     console.error("[CUSTOMER_LOGISTICS_ACTION_ERROR]", error);
     return NextResponse.json(
-      { error: error.message || "Failed to update booking" },
+      { error: "Failed to update booking" },
       { status: 500 }
     );
   }

@@ -328,7 +328,7 @@ export async function POST(
     return NextResponse.json({ success: false, message: "Unsupported payment provider" }, { status: 400 });
   } catch (error: any) {
     console.error("[PROPERTY_CHECKOUT_POST]", error);
-    return NextResponse.json({ success: false, message: error.message || "Payment initiation failed" }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Payment initiation failed" }, { status: 500 });
   }
 }
 
@@ -437,6 +437,6 @@ export async function PATCH(
     return NextResponse.json({ success: false, message: "Unsupported checkout kind" }, { status: 400 });
   } catch (error: any) {
     console.error("[PROPERTY_CHECKOUT_VERIFY]", error);
-    return NextResponse.json({ success: false, message: error.message || "Verification failed" }, { status: 500 });
+    return NextResponse.json({ success: false, message: "Verification failed" }, { status: 500 });
   }
 }

@@ -326,7 +326,7 @@ export async function POST(
     console.error("Error creating travel booking:", error);
     const status = error.message?.includes("Insufficient seats") ? 409 : 500;
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to create booking" },
+      { success: false, message: "Failed to create booking" },
       { status },
     );
   }

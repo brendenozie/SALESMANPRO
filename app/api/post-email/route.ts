@@ -32,10 +32,7 @@ async function postHandler(request: Request) {
     return formatResponse(true, { delivered: true }, "Message sent successfully");
   } catch (err: any) {
     console.error("POST /api/post-email error:", err);
-    return formatResponse(
-      false,
-      null,
-      err.message || "Internal server error",
+    return formatResponse(false, null, "Internal server error",
       500
     );
   }

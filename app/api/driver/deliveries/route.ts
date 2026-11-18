@@ -164,7 +164,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("Error fetching driver deliveries:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to fetch driver deliveries" },
+      { error: "Failed to fetch driver deliveries" },
       { status: 500 }
     );
   }

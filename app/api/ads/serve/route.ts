@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[ADS_SERVE_GET_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to serve ads" },
+      { success: false, error: "Failed to serve ads" },
       { status: 500 },
     );
   }
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[ADS_SERVE_POST_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to serve ads" },
+      { success: false, error: "Failed to serve ads" },
       { status: 500 },
     );
   }

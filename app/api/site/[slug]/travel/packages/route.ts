@@ -78,7 +78,7 @@ export async function GET(
   } catch (error: any) {
     console.error("Error fetching public travel packages:", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to fetch travel packages" },
+      { success: false, message: "Failed to fetch travel packages" },
       { status: 500 },
     );
   }

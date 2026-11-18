@@ -75,7 +75,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[DOCUMENT_SHARE_API_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to share documents" },
+      { success: false, error: "Failed to share documents" },
       { status: 500 }
     );
   }

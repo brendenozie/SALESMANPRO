@@ -176,10 +176,11 @@ export const POST = withApiHandler(
       );
     } catch (error: any) {
       if (error instanceof SlotConflictError) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 409 });
+        const conflictMsg = error?.message || "Time slot is unavailable";
+        return NextResponse.json({ success: false, error: conflictMsg }, { status: 409 });
       }
       return NextResponse.json(
-        { success: false, error: error?.message || "Failed to create service booking" },
+        { success: false, error: "Failed to create service booking" },
         { status: 400 }
       );
     }
@@ -256,10 +257,11 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ success: true, data: updated }, { status: 200 });
     } catch (error: any) {
       if (error instanceof StateTransitionError) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 400 });
+        const transMsg = error?.message || "Invalid state transition";
+        return NextResponse.json({ success: false, error: transMsg }, { status: 400 });
       }
       return NextResponse.json(
-        { success: false, error: error?.message || "Failed to update booking" },
+        { success: false, error: "Failed to update booking" },
         { status: 404 }
       );
     }

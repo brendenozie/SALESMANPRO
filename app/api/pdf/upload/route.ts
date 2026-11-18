@@ -224,6 +224,6 @@ export async function POST(req: NextRequest) {
     );
   } catch (err: any) {
     console.error("PDF upload/analysis error:", err);
-    return formatResponse(false, null, err.message || "Failed to analyze PDF", 500);
+    return formatResponse(false, null, "Failed to analyze PDF", 500);
   }
 }

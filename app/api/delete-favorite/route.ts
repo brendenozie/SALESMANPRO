@@ -57,10 +57,7 @@ async function deleteHotelBookmark(req: Request) {
     }
 
     console.error("Error deleting hotel bookmark:", error);
-    return formatResponse(
-      false,
-      null,
-      error.message || "An error occurred while deleting the bookmark.",
+    return formatResponse(false, null, "An error occurred while deleting the bookmark.",
       500
     );
   }

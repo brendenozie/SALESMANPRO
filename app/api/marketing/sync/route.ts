@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[MARKETING_SYNC_POST_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Marketing sync failed" },
+      { success: false, error: "Marketing sync failed" },
       { status: error.statusCode || 500 }
     );
   }

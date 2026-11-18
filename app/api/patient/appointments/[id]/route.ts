@@ -98,7 +98,7 @@ async function putHandler(request: Request, { params }: { params: { id: string }
       return formatResponse(true, formattedUpdatedAppointment);
     } catch (err: any) {
       console.error(`PUT /api/patient/appointments/${id} error:`, err);
-      return formatResponse(false, null, err.message || "Internal server error", 500);
+      return formatResponse(false, null, "Internal server error", 500);
     }
   }
 

@@ -70,7 +70,7 @@ export async function GET(req: Request) {
     });
   } catch (error: any) {
     console.error("Failed to fetch member profile:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Member profile operation failed" }, { status: 500 });
   }
 }
 
@@ -97,6 +97,6 @@ export async function PUT(req: Request) {
     return NextResponse.json({ success: true, user: updatedUser });
   } catch (error: any) {
     console.error("Failed to update member profile:", error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Member profile operation failed" }, { status: 500 });
   }
 }

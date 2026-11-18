@@ -32,6 +32,6 @@ export async function GET(req: NextRequest) {
     );
   } catch (err: any) {
     console.error("List PDF projects error:", err);
-    return formatResponse(false, null, err.message || "Failed to list documents", 500);
+    return formatResponse(false, null, "Failed to list documents", 500);
   }
 }

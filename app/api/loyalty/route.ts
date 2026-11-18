@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ program, stats: { totalMembers, totalPointsIssued, totalRedeemed } });
   } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to process loyalty request" }, { status: 500 });
   }
 }
 
@@ -46,7 +46,7 @@ export async function PUT(req: NextRequest) {
     });
     return NextResponse.json({ program });
   } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to process loyalty request" }, { status: 500 });
   }
 }
 
@@ -154,7 +154,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: "Invalid action. Use EARN or REDEEM." }, { status: 400 });
   } catch (e: any) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to process loyalty request" }, { status: 500 });
   }
 }
 

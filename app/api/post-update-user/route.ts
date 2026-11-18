@@ -62,7 +62,7 @@ async function putHandler(request: Request) {
     return formatResponse(true, updatedUser, "User updated successfully", 200);
   } catch (err: any) {
     console.error("PUT /api/users/update error:", err);
-    return formatResponse(false, null, err.message || "Failed to update user", 500);
+    return formatResponse(false, null, "Failed to update user", 500);
   } finally {
     await prisma.$disconnect();
   }

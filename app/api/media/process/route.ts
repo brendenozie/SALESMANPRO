@@ -70,6 +70,6 @@ export async function POST(req: NextRequest) {
     });
   } catch (err: any) {
     console.error("[MEDIA_PROCESS_ERROR]", err);
-    return NextResponse.json({ success: false, error: err.message || "Media processing failed" }, { status: 500 });
+    return NextResponse.json({ success: false, error: "Media processing failed" }, { status: 500 });
   }
 }

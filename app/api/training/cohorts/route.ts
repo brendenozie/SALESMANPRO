@@ -24,7 +24,7 @@ export const GET = withApiHandler(async (request: Request) => {
     );
   } catch (err: any) {
     if (err instanceof EducationModelError) {
-      return formatResponse(false, null, err.message, err.statusCode);
+      return formatResponse(false, null, "Training cohort operation failed", err.statusCode || 500);
     }
     throw err;
   }
@@ -62,7 +62,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     );
   } catch (err: any) {
     if (err instanceof EducationModelError) {
-      return formatResponse(false, null, err.message, err.statusCode);
+      return formatResponse(false, null, "Training cohort operation failed", err.statusCode || 500);
     }
     throw err;
   }

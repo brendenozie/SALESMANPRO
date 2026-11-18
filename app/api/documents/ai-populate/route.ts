@@ -223,7 +223,7 @@ Always return a valid JSON object matching this schema:
   } catch (error: any) {
     console.error("AI populate error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to synthesize document details" },
+      { success: false, error: "Failed to synthesize document details" },
       { status: 500 }
     );
   }

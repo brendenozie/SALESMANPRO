@@ -72,21 +72,19 @@ export async function GET(req: Request) {
         propertyType: propertyType.length > 0 ? propertyType : undefined,
         bedrooms: bedrooms.length > 0 ? bedrooms : undefined,
         bathrooms: bathrooms.length > 0 ? bathrooms : undefined,
-        rentOrSale,
-      },
+        rentOrSale },
     });
 
     return NextResponse.json(result, {
       status: 200,
       headers: {
         ...CORS_HEADERS,
-        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120",
-      },
+        "Cache-Control": "public, s-maxage=30, stale-while-revalidate=120" },
     });
   } catch (error: any) {
     console.error("[API/ghuba/search] Error:", error);
     return NextResponse.json(
-      { error: "Ghuba search failed", details: error.message },
+      { error: "Ghuba search failed" },
       { status: 500, headers: CORS_HEADERS }
     );
   }

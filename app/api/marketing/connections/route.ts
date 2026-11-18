@@ -144,7 +144,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[MARKETING_CONNECTIONS_POST_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to save marketing connection" },
+      { success: false, error: "Failed to save marketing connection" },
       { status: error.statusCode || 500 }
     );
   }
@@ -199,7 +199,7 @@ export async function DELETE(req: NextRequest) {
   } catch (error: any) {
     console.error("[MARKETING_CONNECTIONS_DELETE_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to disconnect marketing account" },
+      { success: false, error: "Failed to disconnect marketing account" },
       { status: error.statusCode || 500 }
     );
   }

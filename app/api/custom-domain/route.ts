@@ -60,8 +60,10 @@ export const POST = withApiHandler(async (req: Request) => {
     const result = await registerCustomDomain({ companyId, domain });
     return NextResponse.json(result, { status: 200 });
   } catch (err: any) {
-    const status = err.message.includes("already registered") ? 409 : 400;
-    return NextResponse.json({ error: err.message }, { status });
+    const isConflict = err?.message?.includes("already registered");
+    const status = isConflict ? 409 : 400;
+    const clientMsg = isConflict ? "Domain already registered" : "Failed to register custom domain";
+    return NextResponse.json({ error: clientMsg }, { status });
   }
 });
 

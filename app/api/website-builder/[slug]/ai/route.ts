@@ -453,6 +453,6 @@ SAFETY RULES:
     }
     console.error("Error in AI Website Assistant endpoint:", error);
     const statusCode = typeof error?.statusCode === "number" ? error.statusCode : 500;
-    return formatResponse(false, null, error.message || "Failed to process AI design request", statusCode);
+    return formatResponse(false, null, "Failed to process AI design request", statusCode);
   }
 }

@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[API_GET_NOTIFICATIONS_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to fetch notifications" },
+      { success: false, message: "Failed to fetch notifications" },
       { status: 500, headers: CORS_HEADERS }
     );
   }
@@ -130,7 +130,7 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[API_POST_NOTIFICATION_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to create notification" },
+      { success: false, message: "Failed to create notification" },
       { status: 500, headers: CORS_HEADERS }
     );
   }
