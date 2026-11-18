@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { getAuthSession } from "@/lib/auth";
 
 const MPESA_BASE_URL = process.env.MPESA_BASE_URL!;
 const MPESA_SHORTCODE = process.env.MPESA_SHORTCODE!;
@@ -67,6 +68,8 @@ export async function POST(req: Request) {
     if (!bodyJson) {
       return withCors({ message: "Invalid JSON payload" }, 400);
     }
+
+    const session = await getAuthSession().catch(() => null);
 
     const { orderId, phoneNumber } = bodyJson;
 

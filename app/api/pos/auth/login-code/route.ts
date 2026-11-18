@@ -1,11 +1,13 @@
 import { NextResponse } from "next/server";
 import { authenticatePOSOperator } from "@/lib/pos/posSessionService";
 import { formatResponse } from "@/lib/formatResponse";
+import { getAuthSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
+    const session = await getAuthSession().catch(() => null);
     const body = await req.json().catch(() => ({}));
     const {
       companyId,
@@ -44,9 +46,9 @@ export async function POST(req: Request) {
     const status = error.message?.includes("denied") || error.message?.includes("authorized")
       ? 403
       : error.message?.includes("Invalid")
-      ? 401
-      : 400;
+        ? 401
+        : 400;
 
-    return formatResponse(false, null, error.message || "Authentication failed", status);
+    return formatResponse(false, null, "Authentication failed", status);
   }
 }

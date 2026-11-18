@@ -4,11 +4,13 @@ import { formatResponse } from "@/lib/formatResponse";
 import { executeStkPush } from "@/lib/payments/mpesa";
 import { resolvePaymentConfiguration } from "@/lib/payments/resolver";
 import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
+import { getAuthSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await getAuthSession().catch(() => null);
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     const allowed = await rateLimitAsync(
       `fee_stk:${ip}`,

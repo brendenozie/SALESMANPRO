@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 import { PlanStatus } from "@prisma/client";
+import { getAuthSession } from "@/lib/auth";
 import {
   AUTHORITATIVE_PLANS,
   getAuthoritativePlanByName,
@@ -22,6 +23,7 @@ const DEFAULT_PLATFORM_COMPANY_ID =
  * Fetch subscription plans with support for pagination, category tailoring, and platform fallback.
  */
 const getHandler = async (request: Request) => {
+  const session = await getAuthSession().catch(() => null);
   const { searchParams } = new URL(request.url);
 
   // Pagination params
@@ -196,7 +198,7 @@ const getHandler = async (request: Request) => {
 
 export const GET = withApiHandler(getHandler, {
   requireAuth: false,
-  requireRateLimit: false,
+  requireRateLimit: true,
 });
 
 const postHandler = async (request: Request) => {
@@ -239,7 +241,7 @@ const postHandler = async (request: Request) => {
   try {
     await cacheDel(`plans:*`);
     await cacheDel(`admin:plan:${companyId || "global"}:*`);
-  } catch (e) {}
+  } catch (e) { }
 
   return NextResponse.json(newPlan, { status: 201 });
 };

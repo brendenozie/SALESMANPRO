@@ -7,8 +7,10 @@ import { initiateStripePaymentIntent } from "@/lib/paymentsv2/stripe";
 import { createPaypalOrder } from "@/lib/paymentsv2/paypal";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
+import { getAuthSession } from "@/lib/auth";
 
 export async function POST(req: Request, { params }: { params: { gateway: string } }) {
+  const session = await getAuthSession().catch(() => null);
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   const allowed = await rateLimitAsync(
     `pay_initiate:${ip}`,

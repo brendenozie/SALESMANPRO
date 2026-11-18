@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveOrderTracking } from "@/lib/tracking/orderTrackingService";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { getAuthSession } from "@/lib/auth";
 
 function withCors(data: any, status = 200) {
   return NextResponse.json(data, {
@@ -21,6 +22,7 @@ export async function OPTIONS() {
     export const GET = withApiHandler(
       async (req: NextRequest) => {
         try {
+          const session = await getAuthSession().catch(() => null);
           const { searchParams } = new URL(req.url);
           const query =
             searchParams.get("query") ||

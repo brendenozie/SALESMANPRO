@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
+import { getAuthSession } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -9,6 +10,7 @@ export async function GET(
   request: NextRequest,
   { params }: { params: { code: string } },
 ) {
+  const session = await getAuthSession().catch(() => null);
   const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   const allowed = await rateLimitAsync(
     `fee_link_get:${ip}`,

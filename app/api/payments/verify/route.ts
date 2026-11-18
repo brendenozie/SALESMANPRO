@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
+import { getAuthSession } from "@/lib/auth";
 
 // ---------------------------
 // GLOBAL CORS HEADERS
@@ -41,6 +42,7 @@ export function OPTIONS() {
  *  - /api/payments/verify?provider=mpesa&checkoutRequestId=xyz456
  */
 export async function GET(req: Request) {
+  const session = await getAuthSession().catch(() => null);
   const hostHeader = req.headers.get("x-forwarded-host") || req.headers.get("host");
   const protoHeader = req.headers.get("x-forwarded-proto") || "https";
   const resolvedBaseUrl = hostHeader && !hostHeader.includes("localhost") && !hostHeader.includes("127.0.0.1")

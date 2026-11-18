@@ -5,9 +5,9 @@
     "withApiHandlerAuthDisabledCount": 17,
     "withApiHandlerTenantDisabledCount": 87,
     "unauthenticatedAdminOrSuperAdminCount": 0,
-    "unauthenticatedFinancialOrOrdersCount": 19,
+    "unauthenticatedFinancialOrOrdersCount": 0,
     "bodyCompanyIdTrustRiskCount": 257,
-    "errorMessageLeakageCount": 355,
+    "errorMessageLeakageCount": 354,
     "unboundedFindManyCount": 0,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
@@ -17,205 +17,7 @@
   "results": {
     "totalFilesScanned": 1383,
     "unauthenticatedAdminOrSuperAdmin": [],
-    "unauthenticatedFinancialOrOrders": [
-      {
-        "routeFile": "app/api/mpesa/callback/route.ts",
-        "endpoint": "/api/mpesa/callback",
-        "category": "mpesa",
-        "priorityTier": "P0",
-        "methods": [
-          "OPTIONS",
-          "POST"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/mpesa/initiate/route.ts",
-        "endpoint": "/api/mpesa/initiate",
-        "category": "mpesa",
-        "priorityTier": "P0",
-        "methods": [
-          "OPTIONS",
-          "POST"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/orders/track/route.ts",
-        "endpoint": "/api/orders/track",
-        "category": "orders",
-        "priorityTier": "P0",
-        "methods": [
-          "OPTIONS",
-          "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/pay/fee/[code]/route.ts",
-        "endpoint": "/api/pay/fee/[code]",
-        "category": "pay",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/pay/fee/status/route.ts",
-        "endpoint": "/api/pay/fee/status",
-        "category": "pay",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/pay/fee/stk-push/route.ts",
-        "endpoint": "/api/pay/fee/stk-push",
-        "category": "pay",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/payments/[gateway]/route.ts",
-        "endpoint": "/api/payments/[gateway]",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/payments/[gateway]/initiate/route.ts",
-        "endpoint": "/api/payments/[gateway]/initiate",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/payments/ghuba/route.ts",
-        "endpoint": "/api/payments/ghuba",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/payments/mpesa/route.ts",
-        "endpoint": "/api/payments/mpesa",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/payments/paypal/route.ts",
-        "endpoint": "/api/payments/paypal",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/payments/paystack/route.ts",
-        "endpoint": "/api/payments/paystack",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/payments/stripe/route.ts",
-        "endpoint": "/api/payments/stripe",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/payments/verify/route.ts",
-        "endpoint": "/api/payments/verify",
-        "category": "payments",
-        "priorityTier": "P0",
-        "methods": [
-          "OPTIONS",
-          "GET"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/plans/route.ts",
-        "endpoint": "/api/plans",
-        "category": "plans",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/pos/auth/login-code/route.ts",
-        "endpoint": "/api/pos/auth/login-code",
-        "category": "pos",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/pos/health/route.ts",
-        "endpoint": "/api/pos/health",
-        "category": "pos",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "OPTIONS"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/pos/mpesa/callback/route.ts",
-        "endpoint": "/api/pos/mpesa/callback",
-        "category": "pos",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      },
-      {
-        "routeFile": "app/api/subscriptions/mpesa/callback/route.ts",
-        "endpoint": "/api/subscriptions/mpesa/callback",
-        "category": "subscriptions",
-        "priorityTier": "P0",
-        "methods": [
-          "OPTIONS",
-          "POST"
-        ],
-        "detail": "Financial/Order/POS route with no detected auth mechanism"
-      }
-    ],
+    "unauthenticatedFinancialOrOrders": [],
     "bodyCompanyIdTrustRisk": [
       {
         "routeFile": "app/api/admin/activities/route.ts",
@@ -4207,7 +4009,7 @@
         "methods": [
           "GET"
         ],
-        "line": 325,
+        "line": 327,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4218,7 +4020,7 @@
         "methods": [
           "GET"
         ],
-        "line": 338,
+        "line": 340,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4229,7 +4031,7 @@
         "methods": [
           "GET"
         ],
-        "line": 338,
+        "line": 340,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4260,7 +4062,7 @@
         "methods": [
           "GET"
         ],
-        "line": 338,
+        "line": 340,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4271,7 +4073,7 @@
         "methods": [
           "GET"
         ],
-        "line": 340,
+        "line": 342,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4282,7 +4084,7 @@
         "methods": [
           "GET"
         ],
-        "line": 338,
+        "line": 340,
         "detail": "Returns raw exception .message to client"
       },
       {
@@ -4356,18 +4158,7 @@
           "OPTIONS",
           "GET"
         ],
-        "line": 501,
-        "detail": "Returns raw exception .message to client"
-      },
-      {
-        "routeFile": "app/api/pos/auth/login-code/route.ts",
-        "endpoint": "/api/pos/auth/login-code",
-        "category": "pos",
-        "priorityTier": "P0",
-        "methods": [
-          "POST"
-        ],
-        "line": 50,
+        "line": 503,
         "detail": "Returns raw exception .message to client"
       },
       {

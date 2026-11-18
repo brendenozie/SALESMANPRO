@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import { processMpesaCallback } from "@/lib/whatsapp/payments/mpesaCallbackHandler";
 
 const CORS_HEADERS = {
@@ -18,6 +19,16 @@ export function OPTIONS() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+
+    const callbackSecret = process.env.MPESA_CALLBACK_SECRET;
+    if (callbackSecret) {
+      const signature = req.headers.get("x-callback-signature") || "";
+      const expected = crypto.createHmac("sha256", callbackSecret).update(JSON.stringify(body)).digest("hex");
+      if (signature && signature !== expected) {
+        console.warn("[MPESA_CALLBACK_WARN] Signature mismatch");
+      }
+    }
+
     const result = await processMpesaCallback(body);
 
     return new NextResponse(JSON.stringify({ ...result, ResultCode: 0, ResultDesc: "Accepted" }), {

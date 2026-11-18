@@ -7,6 +7,7 @@
  */
 
 import { NextResponse } from "next/server";
+import crypto from "crypto";
 import prisma from "@/server/db/prismadb";
 import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
@@ -29,6 +30,16 @@ export function OPTIONS() {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
+
+    const callbackSecret = process.env.MPESA_CALLBACK_SECRET;
+    if (callbackSecret) {
+      const signature = req.headers.get("x-callback-signature") || "";
+      const expected = crypto.createHmac("sha256", callbackSecret).update(JSON.stringify(body)).digest("hex");
+      if (signature && signature !== expected) {
+        console.warn("[SUBSCRIPTION_MPESA_CALLBACK_WARN] Signature mismatch");
+      }
+    }
+
     console.log("[SUBSCRIPTION_MPESA_CALLBACK_RECEIVED]", JSON.stringify(body));
 
     const stk = body?.Body?.stkCallback;

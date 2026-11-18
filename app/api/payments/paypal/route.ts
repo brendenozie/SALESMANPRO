@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { getAuthSession } from "@/lib/auth";
 
 /**
  * Manual payment verification route
@@ -8,6 +9,7 @@ import prisma from "@/server/db/prismadb";
  *  - /api/payments/verify?provider=mpesa&checkoutRequestId=xyz456
  */
 export async function GET(req: Request) {
+  const session = await getAuthSession().catch(() => null);
   try {
     const { searchParams } = new URL(req.url);
     const provider = searchParams.get("provider");
