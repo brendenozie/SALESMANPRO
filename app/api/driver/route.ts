@@ -13,7 +13,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
  * Fetch all plans with support for pagination and filtering by companyId.
  */
 const getHandler = async (request: Request) => {
-  
+
   const { searchParams } = new URL(request.url);
 
   // Pagination params
@@ -48,4 +48,9 @@ const getHandler = async (request: Request) => {
   );
 };
 
-export const GET = withApiHandler(getHandler, {requireAuth: false, requireRateLimit: false });
+export const GET = withApiHandler(getHandler, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+  allowedRoles: ["ADMIN", "SUPER_ADMIN", "STAFF", "DRIVER"],
+});

@@ -2,7 +2,7 @@
   "summary": {
     "totalFilesScanned": 1383,
     "withApiHandlerCount": 1026,
-    "withApiHandlerAuthDisabledCount": 17,
+    "withApiHandlerAuthDisabledCount": 16,
     "withApiHandlerTenantDisabledCount": 87,
     "unauthenticatedAdminOrSuperAdminCount": 0,
     "unauthenticatedFinancialOrOrdersCount": 0,
@@ -100,16 +100,6 @@
         "methods": [
           "GET",
           "POST"
-        ],
-        "detail": "withApiHandler with requireAuth: false"
-      },
-      {
-        "routeFile": "app/api/driver/route.ts",
-        "endpoint": "/api/driver",
-        "category": "driver",
-        "priorityTier": "P1",
-        "methods": [
-          "GET"
         ],
         "detail": "withApiHandler with requireAuth: false"
       },
