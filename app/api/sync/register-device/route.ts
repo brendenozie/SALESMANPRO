@@ -6,11 +6,12 @@ import {
   getProvisionedStaffPinDigests,
 } from "@/lib/sync/offlineGrantService";
 import { getHeadSequence } from "@/lib/sync/changeLogService";
+import { getCorsHeaders } from "@/lib/cors";
 
 export const dynamic = "force-dynamic";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers":
     "Content-Type, Authorization, X-POS-Device-Id, X-POS-Company-Id, X-POS-Store-Id",

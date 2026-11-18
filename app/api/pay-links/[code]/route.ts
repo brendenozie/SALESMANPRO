@@ -1,14 +1,15 @@
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
+import { getCorsHeaders } from "@/lib/cors";
 import {
-  resolveDirectPayLink,
+resolveDirectPayLink,
   revokeDirectPayLink,
   trackDirectPayLinkCheckoutStart,
 } from "@/lib/pay-links/service";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
   "Access-Control-Allow-Headers":
     "Content-Type, Authorization, cache-control, x-api-key, X-Requested-With",
@@ -30,10 +31,10 @@ export async function GET(
   { params }: { params: Promise<{ code: string }> | { code: string } },
 ) {
   try {
-  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
-  }
+    const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+      return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+    }
 
     const resolvedParams = await Promise.resolve(params);
     const code = resolvedParams.code;
@@ -74,10 +75,10 @@ export async function POST(
   { params }: { params: Promise<{ code: string }> | { code: string } },
 ) {
   try {
-  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
-  }
+    const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+      return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+    }
 
     const resolvedParams = await Promise.resolve(params);
     const code = resolvedParams.code;
@@ -109,10 +110,10 @@ export async function PATCH(
   { params }: { params: Promise<{ code: string }> | { code: string } },
 ) {
   try {
-  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
-  }
+    const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+      return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+    }
 
     const session = await getAuthSession();
     const resolvedParams = await Promise.resolve(params);

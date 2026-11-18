@@ -14,9 +14,10 @@ import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { sendWhatsApp } from "@/lib/whatsapp";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { getCorsHeaders } from "@/lib/cors";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Requested-With",
 };

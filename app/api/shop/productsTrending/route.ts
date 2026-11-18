@@ -4,7 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { cacheGet, cacheSet } from "@/lib/cache";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, cache-control",
 };
@@ -97,12 +97,13 @@ export function OPTIONS() {
 // import { NextResponse } from "next/server";
 // import prisma from "@/server/db/prismadb";
 // import { cacheGet, cacheSet } from "@/lib/cache";
+import { getCorsHeaders } from "@/lib/cors";
 
 // // ---------------------------
 // // GLOBAL CORS HEADERS
 // // ---------------------------
 // const CORS_HEADERS = {
-//   "Access-Control-Allow-Origin": "*",
+
 //   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
 //   "Access-Control-Allow-Headers":
 //     "Content-Type, Authorization, cache-control, x-api-key, X-Requested-With",

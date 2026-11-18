@@ -12,9 +12,10 @@ import { SearchService } from "@/lib/search/searchService";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { ProductSortOption } from "@/lib/search/types";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { getCorsHeaders } from "@/lib/cors";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, cache-control",
 };

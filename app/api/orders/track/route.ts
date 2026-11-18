@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveOrderTracking } from "@/lib/tracking/orderTrackingService";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { getAuthSession } from "@/lib/auth";
+import { getCorsHeaders } from "@/lib/cors";
 
 function withCors(data: any, status = 200) {
   return NextResponse.json(data, {
     status,
     headers: {
-      "Access-Control-Allow-Origin": "*",
+      ...getCorsHeaders(),
       "Access-Control-Allow-Methods": "GET, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Cache-Control": "no-store, max-age=0",

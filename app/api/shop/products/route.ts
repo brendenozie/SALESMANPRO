@@ -3,9 +3,10 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import type { ListingStatus, Prisma } from "@prisma/client";
 import { cacheGet, cacheSet } from "@/lib/cache";
+import { getCorsHeaders } from "@/lib/cors";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, cache-control",
 };

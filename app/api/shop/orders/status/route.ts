@@ -1,9 +1,10 @@
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { getCorsHeaders } from "@/lib/cors";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, cache-control",
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",

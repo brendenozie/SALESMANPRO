@@ -9,11 +9,12 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getAuthenticatedUser } from "@/lib/notifications/authHelper";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { getCorsHeaders } from "@/lib/cors";
 
 export const dynamic = "force-dynamic";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, x-device-id, x-client-platform",
 };

@@ -8,9 +8,10 @@ import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecyc
 import { calculateServiceAvailability } from "@/lib/services/availabilityEngine";
 import { getVerticalProfile } from "@/lib/services/verticalProfiles";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
+import { getCorsHeaders } from "@/lib/cors";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers": [
     "Content-Type",

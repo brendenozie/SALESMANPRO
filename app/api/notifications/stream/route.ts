@@ -14,11 +14,12 @@ import { NextRequest } from "next/server";
 import { getAuthenticatedUser } from "@/lib/notifications/authHelper";
 import { createRedisSubscriber, isRedisAvailable } from "@/lib/redis";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { getCorsHeaders } from "@/lib/cors";
 
 export const dynamic = "force-dynamic";
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization, cache-control",
 };

@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { z } from "zod";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { getCorsHeaders } from "@/lib/cors";
 
 // Simple CORS configurations identical to your payment gateway setup
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
 };

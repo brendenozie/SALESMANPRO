@@ -135,3 +135,73 @@ export async function resolveCorsHeaders(
     ...extraHeaders,
   };
 }
+
+/**
+ * Synchronous origin check against in-memory cache and native platform rules.
+ */
+export function isAllowedOriginSync(origin: string | null | undefined): boolean {
+  if (!origin) return false;
+
+  let hostname = "";
+  try {
+    const url = new URL(origin);
+    if (url.protocol === "capacitor:" || url.protocol === "ionic:" || url.protocol === "app:") {
+      return true;
+    }
+    hostname = url.hostname;
+  } catch {
+    return false;
+  }
+
+  const cleanHost = normalizeHost(hostname);
+  if (!cleanHost) return false;
+
+  const cached = originCache.get(cleanHost);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.allowed;
+  }
+
+  if (isLocalNetworkHost(cleanHost)) {
+    cacheOrigin(cleanHost, true);
+    return true;
+  }
+
+  const classification = classifyHost(cleanHost);
+  if (
+    classification.kind === "hub" ||
+    classification.kind === "auth" ||
+    classification.kind === "ghuba" ||
+    classification.kind === "store_subdomain"
+  ) {
+    cacheOrigin(cleanHost, true);
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Fast synchronous CORS header builder for standalone route handlers.
+ */
+export function getCorsHeaders(
+  req?: Request | null,
+  extraHeaders: Record<string, string> = {},
+  allowedMethods: string = CORS_ALLOWED_METHODS,
+): Record<string, string> {
+  const origin = req?.headers?.get?.("origin");
+  const headers: Record<string, string> = {
+    "Access-Control-Allow-Methods": allowedMethods,
+    "Access-Control-Allow-Headers": CORS_ALLOWED_HEADERS,
+    "Access-Control-Max-Age": CORS_MAX_AGE,
+    ...extraHeaders,
+  };
+
+  if (origin && isAllowedOriginSync(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Credentials"] = "true";
+    headers["Vary"] = "Origin";
+  }
+
+  return headers;
+}
+

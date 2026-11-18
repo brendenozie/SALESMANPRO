@@ -11,12 +11,13 @@ import { initiatePaystackPayment } from "@/lib/paymentsv2/paystack";
 import { initiatePaystackPayment as initiateGhubaPayment } from "@/lib/payments/paystack";
 import { initiateStripePaymentIntent } from "@/lib/paymentsv2/stripe";
 import { createPaypalOrder } from "@/lib/paymentsv2/paypal";
+import { getCorsHeaders } from "@/lib/cors";
 
 // ---------------------------
 // GLOBAL CORS HEADERS
 // ---------------------------
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
     "Content-Type, Authorization, cache-control, x-api-key, X-Requested-With",

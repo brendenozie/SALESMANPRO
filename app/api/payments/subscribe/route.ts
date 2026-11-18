@@ -4,12 +4,13 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
+import { getCorsHeaders } from "@/lib/cors";
 
 // ---------------------------
 // GLOBAL CORS HEADERS
 // ---------------------------
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
     "Content-Type, Authorization, cache-control, x-api-key, X-Requested-With",

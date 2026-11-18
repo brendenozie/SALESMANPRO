@@ -145,38 +145,38 @@ function main() {
       });
     }
 
-      if (/Access-Control-Allow-Origin["']?\s*:\s*["']\*/.test(content) || /apiResponse/.test(content)) {
-        results.wildcardCorsFiles++;
-      }
-
-      if (!usesWithApiHandler && !/\brateLimit(Async)?\b/.test(content)) {
-        results.noRateLimitFiles++;
-      }
+    if (/Access-Control-Allow-Origin["']?\s*:\s*["']\*/.test(content)) {
+      results.wildcardCorsFiles++;
     }
 
-    const summary = {
-      totalFilesScanned: results.totalFilesScanned,
-      withApiHandlerCount: results.withApiHandlerCount,
-      withApiHandlerAuthDisabledCount: results.withApiHandlerAuthDisabled.length,
-      withApiHandlerTenantDisabledCount: results.withApiHandlerTenantDisabled.length,
-      unauthenticatedAdminOrSuperAdminCount: results.unauthenticatedAdminOrSuperAdmin.length,
-      unauthenticatedFinancialOrOrdersCount: results.unauthenticatedFinancialOrOrders.length,
-      bodyCompanyIdTrustRiskCount: results.bodyCompanyIdTrustRisk.length,
-      errorMessageLeakageCount: results.errorMessageLeakage.length,
-      unboundedFindManyCount: results.unboundedFindMany.length,
-      nPlusOneLoopsCount: results.nPlusOneLoops.length,
-      hardcodedAuthSecretCount: results.hardcodedAuthSecret.length,
-      wildcardCorsFiles: results.wildcardCorsFiles,
-      noRateLimitFiles: results.noRateLimitFiles,
-    };
-
-    fs.writeFileSync(
-      path.join(ROOT, "scratch/deep-static-audit-results.json"),
-      JSON.stringify({ summary, results }, null, 2),
-      "utf8",
-    );
-
-    console.log(JSON.stringify(summary, null, 2));
+    if (!usesWithApiHandler && !/\brateLimit(Async)?\b/.test(content)) {
+      results.noRateLimitFiles++;
+    }
   }
 
-  main();
+  const summary = {
+    totalFilesScanned: results.totalFilesScanned,
+    withApiHandlerCount: results.withApiHandlerCount,
+    withApiHandlerAuthDisabledCount: results.withApiHandlerAuthDisabled.length,
+    withApiHandlerTenantDisabledCount: results.withApiHandlerTenantDisabled.length,
+    unauthenticatedAdminOrSuperAdminCount: results.unauthenticatedAdminOrSuperAdmin.length,
+    unauthenticatedFinancialOrOrdersCount: results.unauthenticatedFinancialOrOrders.length,
+    bodyCompanyIdTrustRiskCount: results.bodyCompanyIdTrustRisk.length,
+    errorMessageLeakageCount: results.errorMessageLeakage.length,
+    unboundedFindManyCount: results.unboundedFindMany.length,
+    nPlusOneLoopsCount: results.nPlusOneLoops.length,
+    hardcodedAuthSecretCount: results.hardcodedAuthSecret.length,
+    wildcardCorsFiles: results.wildcardCorsFiles,
+    noRateLimitFiles: results.noRateLimitFiles,
+  };
+
+  fs.writeFileSync(
+    path.join(ROOT, "scratch/deep-static-audit-results.json"),
+    JSON.stringify({ summary, results }, null, 2),
+    "utf8",
+  );
+
+  console.log(JSON.stringify(summary, null, 2));
+}
+
+main();

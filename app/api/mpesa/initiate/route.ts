@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
+import { getCorsHeaders } from "@/lib/cors";
 
 const MPESA_BASE_URL = process.env.MPESA_BASE_URL!;
 const MPESA_SHORTCODE = process.env.MPESA_SHORTCODE!;
@@ -10,7 +11,7 @@ const MPESA_PASSKEY = process.env.MPESA_PASSKEY!;
 const CALLBACK_URL = process.env.MPESA_CALLBACK_URL!;
 
 const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
+  ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
     "Content-Type, Authorization, cache-control, x-api-key, X-Requested-With",
