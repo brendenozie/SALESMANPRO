@@ -163,6 +163,6 @@ export async function POST(req: Request) {
     );
   } catch (error: any) {
     console.error("[AGENT_LOGIN_CODE_ERROR]", error);
-    return formatResponse(false, null, error.message || "Staff login failed", 500);
+    return formatResponse(false, null, "Staff login failed", 500);
   }
 }

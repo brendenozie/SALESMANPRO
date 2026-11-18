@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("POST /api/support/automation/run error:", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Automation sweep failed" },
+      { success: false, error: "Automation sweep failed" },
       { status: 500 }
     );
   }

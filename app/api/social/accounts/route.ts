@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     return NextResponse.json(
       {
         success: false,
-        error: error.message || "Failed to fetch connected social accounts",
+        error: "Failed to fetch connected social accounts",
       },
       { status: error.statusCode || 500 }
     );

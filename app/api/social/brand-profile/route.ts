@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("[GET /api/social/brand-profile] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch brand profile" },
+      { success: false, error: "Failed to fetch brand profile" },
       { status: error.statusCode || 500 }
     );
   }
@@ -42,7 +42,7 @@ export async function PUT(req: Request) {
   } catch (error: any) {
     console.error("[PUT /api/social/brand-profile] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to update brand profile" },
+      { success: false, error: "Failed to update brand profile" },
       { status: error.statusCode || 500 }
     );
   }

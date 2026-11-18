@@ -67,7 +67,7 @@ export const POST = withApiHandler(async (req: Request) => {
     return formatResponse(
       false,
       null,
-      error.message || "An error occurred while processing the return.",
+      "An error occurred while processing the return.",
       500
     );
   }

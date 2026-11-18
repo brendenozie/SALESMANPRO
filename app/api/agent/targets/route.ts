@@ -33,7 +33,7 @@ export const GET = withApiHandler(async (req: Request) => {
     return formatResponse(true, targets);
   } catch (error: any) {
     console.error("Error fetching targets:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch targets", 500);
+    return formatResponse(false, null, "Failed to fetch targets", 500);
   }
 });
 

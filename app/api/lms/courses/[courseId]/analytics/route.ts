@@ -32,8 +32,9 @@ export const GET = withApiHandler(
       );
     } catch (err: any) {
       if (err instanceof EducationModelError) {
-        return formatResponse(false, null, err.message, err.statusCode);
-      }
+      const modelErrorMsg = err.message || "Education model restriction";
+      return formatResponse(false, null, modelErrorMsg, err.statusCode);
+    }
       throw err;
     }
 

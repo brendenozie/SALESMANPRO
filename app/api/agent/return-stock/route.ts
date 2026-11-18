@@ -51,7 +51,7 @@ export const POST = withApiHandler(async (req: Request) => {
     return formatResponse(
       false,
       null,
-      error.message || "Internal server error",
+      "Internal server error",
       500
     );
   }

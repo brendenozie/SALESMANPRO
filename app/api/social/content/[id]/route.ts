@@ -42,7 +42,7 @@ export async function GET(req: Request, { params }: RouteParams) {
   } catch (error: any) {
     console.error("[GET /api/social/content/[id]] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch post" },
+      { success: false, error: "Failed to fetch post" },
       { status: error.statusCode || 500 }
     );
   }
@@ -79,7 +79,7 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   } catch (error: any) {
     console.error("[PATCH /api/social/content/[id]] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to update post" },
+      { success: false, error: "Failed to update post" },
       { status: error.statusCode || 500 }
     );
   }
@@ -104,7 +104,7 @@ export async function DELETE(req: Request, { params }: RouteParams) {
   } catch (error: any) {
     console.error("[DELETE /api/social/content/[id]] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to delete post" },
+      { success: false, error: "Failed to delete post" },
       { status: error.statusCode || 500 }
     );
   }

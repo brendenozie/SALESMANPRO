@@ -28,7 +28,7 @@ export async function POST(req: Request, { params }: RouteParams) {
   } catch (error: any) {
     console.error("[POST /api/social/publish/[id]/retry] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to retry publication" },
+      { success: false, error: "Failed to retry publication" },
       { status: error.statusCode || 500 }
     );
   }

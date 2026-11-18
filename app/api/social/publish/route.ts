@@ -100,7 +100,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[POST /api/social/publish] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to execute publish action" },
+      { success: false, error: "Failed to execute publish action" },
       { status: error.statusCode || 500 }
     );
   }

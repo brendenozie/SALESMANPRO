@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("POST /api/support/ai-chat error:", err);
     return NextResponse.json(
-      { success: false, error: err.message || "AI Support error" },
+      { success: false, error: "AI Support error" },
       { status: 500 }
     );
   }

@@ -60,7 +60,7 @@ export const GET = withApiHandler(async (req: Request) => {
     });
   } catch (error: any) {
     console.error("Error calculating revenue:", error);
-    return formatResponse(false, null, error.message || "Failed to calculate revenue.", 500);
+    return formatResponse(false, null, "Failed to calculate revenue.", 500);
   }
 });
 

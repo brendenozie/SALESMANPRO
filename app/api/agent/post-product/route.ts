@@ -53,7 +53,7 @@ async function createProduct(req: Request, context: any) {
   } catch (error: any) {
     console.error("Error creating product:", error);
     return NextResponse.json(
-      { message: "Internal server error", error: error.message || "Unknown error" },
+      { message: "Internal server error", error: "Internal server error" },
       { status: 500 }
     );
   }

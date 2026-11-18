@@ -138,6 +138,6 @@ return formatResponse(true, response, "Agent dashboard data fetched successfully
 
 } catch (error: any) {
 console.error("Error fetching agent dashboard data:", error);
-return formatResponse(false, null, error.message || "Internal server error", 500);
+return formatResponse(false, null, "Internal server error", 500);
 }
 });

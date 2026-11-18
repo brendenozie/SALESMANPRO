@@ -121,7 +121,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[POST /api/social/content] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to create post" },
+      { success: false, error: "Failed to create post" },
       { status: error.statusCode || 500 }
     );
   }

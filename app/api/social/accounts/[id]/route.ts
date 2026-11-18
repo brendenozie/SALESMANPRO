@@ -25,7 +25,7 @@ export async function DELETE(req: Request, { params }: RouteParams) {
   } catch (error: any) {
     console.error("[DELETE /api/social/accounts/[id]] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to disconnect account" },
+      { success: false, error: "Failed to disconnect account" },
       { status: error.statusCode || 500 }
     );
   }

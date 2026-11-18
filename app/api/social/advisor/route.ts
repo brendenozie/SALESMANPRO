@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[POST /api/social/advisor] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to query AI Marketing Advisor" },
+      { success: false, error: "Failed to query AI Marketing Advisor" },
       { status: error.statusCode || 500 }
     );
   }

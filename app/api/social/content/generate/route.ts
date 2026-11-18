@@ -77,7 +77,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[POST /api/social/content/generate] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to generate social media content" },
+      { success: false, error: "Failed to generate social media content" },
       { status: error.statusCode || 500 }
     );
   }

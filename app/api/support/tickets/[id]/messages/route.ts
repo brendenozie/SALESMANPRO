@@ -64,7 +64,7 @@ export async function POST(
   } catch (err: any) {
     console.error(`POST /api/support/tickets/${params.id}/messages error:`, err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to post message" },
+      { success: false, error: "Failed to post message" },
       { status: 500 }
     );
   }

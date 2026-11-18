@@ -61,6 +61,6 @@ return formatResponse(true, processedClients, "Clients fetched successfully", 20
 
 } catch (error: any) {
 console.error("Error fetching clients:", error);
-return formatResponse(false, null, error.message || "Internal server error", 500);
+return formatResponse(false, null, "Internal server error", 500);
 }
 });

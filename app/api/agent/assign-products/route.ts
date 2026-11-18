@@ -117,7 +117,7 @@ console.error("Error:", error.message || error);
 return formatResponse(
 false,
 null,
-error.message || "An error occurred.",
+"An error occurred.",
 500
 );
 }

@@ -61,7 +61,7 @@ console.error("Error fetching product requests:", error);
 return formatResponse(
 false,
 null,
-error.message || "An error occurred while fetching product requests.",
+"An error occurred while fetching product requests.",
 500
 );
 }

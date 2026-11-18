@@ -63,7 +63,7 @@ export const GET = withApiHandler(async (req: Request) => {
 //     return formatResponse(true, formattedSales);
 //   } catch (error: any) {
 //     console.error("Error fetching sales data:", error);
-    return formatResponse(false, null, "error.message || Internal Server Error", 500);
+    return formatResponse(false, null, "Internal Server Error", 500);
 //   }
 });
 

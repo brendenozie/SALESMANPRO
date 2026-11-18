@@ -37,7 +37,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("[GET /api/social/products] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch store products" },
+      { success: false, error: "Failed to fetch store products" },
       { status: error.statusCode || 500 }
     );
   }

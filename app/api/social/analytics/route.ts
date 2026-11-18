@@ -22,7 +22,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("[GET /api/social/analytics] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message || "Failed to fetch social analytics" },
+      { success: false, error: "Failed to fetch social analytics" },
       { status: error.statusCode || 500 }
     );
   }

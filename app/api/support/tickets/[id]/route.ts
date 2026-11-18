@@ -52,7 +52,7 @@ export async function GET(
   } catch (err: any) {
     console.error(`GET /api/support/tickets/${params.id} error:`, err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to fetch ticket" },
+      { success: false, error: "Failed to fetch ticket" },
       { status: 500 }
     );
   }
@@ -170,7 +170,7 @@ export async function PATCH(
   } catch (err: any) {
     console.error(`PATCH /api/support/tickets/${params.id} error:`, err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to update ticket" },
+      { success: false, error: "Failed to update ticket" },
       { status: 500 }
     );
   }

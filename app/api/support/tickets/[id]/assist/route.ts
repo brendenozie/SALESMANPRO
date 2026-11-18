@@ -32,7 +32,7 @@ export async function POST(
   } catch (err: any) {
     console.error(`POST /api/support/tickets/${params.id}/assist error:`, err);
     return NextResponse.json(
-      { success: false, error: err.message || "AI Assist failed" },
+      { success: false, error: "AI Assist failed" },
       { status: 500 }
     );
   }

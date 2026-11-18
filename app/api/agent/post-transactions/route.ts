@@ -82,7 +82,7 @@ async function handleTransaction(req: Request) {
   } catch (error: any) {
     console.error("Transaction Error:", error);
     return NextResponse.json(
-      { error: "Internal server error", details: error.message },
+      { error: "Internal server error" },
       { status: 500 }
     );
   }

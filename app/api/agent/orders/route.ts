@@ -118,7 +118,7 @@ async function getOrders(req: Request, { params }: { params: { id: string } }) {
   } catch (error: any) {
     console.error("Error fetching orders:", error);
     return NextResponse.json(
-      { message: "Failed to fetch orders", error: error.message || "Unknown error" },
+      { message: "Failed to fetch orders", error: "Failed to fetch orders" },
       { status: 500 }
     );
   }

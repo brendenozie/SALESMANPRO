@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   } catch (err: any) {
     console.error("GET /api/support/articles error:", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to search articles" },
+      { success: false, error: "Failed to search articles" },
       { status: 500 }
     );
   }
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error("POST /api/support/articles error:", err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to create article" },
+      { success: false, error: "Failed to create article" },
       { status: 500 }
     );
   }

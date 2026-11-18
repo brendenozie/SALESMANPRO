@@ -49,7 +49,7 @@ export const POST = withApiHandler(async (req: Request) => {
     return formatResponse(
       false,
       null,
-      error.message || "An error occurred while creating the product request.",
+      "An error occurred while creating the product request.",
       500
     );
   }

@@ -46,7 +46,7 @@ export const GET = withApiHandler(async (req: Request, { params }: { params: { a
     return formatResponse(true, { agentId, requests: formattedRequests }, "Requests fetched successfully", 200);
   } catch (error: any) {
     console.error("Error fetching product requests:", error);
-    return formatResponse(false, null, error.message || "Error fetching product requests", 500);
+    return formatResponse(false, null, "Error fetching product requests", 500);
   }
 });
 

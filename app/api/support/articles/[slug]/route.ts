@@ -25,7 +25,7 @@ export async function GET(
   } catch (err: any) {
     console.error(`GET /api/support/articles/${params.slug} error:`, err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to fetch article" },
+      { success: false, error: "Failed to fetch article" },
       { status: 500 }
     );
   }
@@ -45,7 +45,7 @@ export async function POST(
   } catch (err: any) {
     console.error(`POST /api/support/articles/${params.slug} error:`, err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to vote on article" },
+      { success: false, error: "Failed to vote on article" },
       { status: 500 }
     );
   }
@@ -84,7 +84,7 @@ export async function PATCH(
   } catch (err: any) {
     console.error(`PATCH /api/support/articles/${params.slug} error:`, err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to update article" },
+      { success: false, error: "Failed to update article" },
       { status: 500 }
     );
   }
@@ -109,7 +109,7 @@ export async function DELETE(
   } catch (err: any) {
     console.error(`DELETE /api/support/articles/${params.slug} error:`, err);
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to delete article" },
+      { success: false, error: "Failed to delete article" },
       { status: 500 }
     );
   }
