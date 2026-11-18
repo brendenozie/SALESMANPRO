@@ -22,7 +22,7 @@ export const GET = withApiHandler(async (req: Request) => {
     return formatResponse(true, { newClients });
   } catch (error: any) {
     console.error("Error fetching today's new clients:", error);
-    return formatResponse(false, null, error.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 });
 

@@ -164,7 +164,7 @@ export async function GET(req: NextRequest) {
   } catch (error: any) {
     console.error("[BULK_SCHOOL_ZIP_EXPORT_ERROR]", error);
     return NextResponse.json(
-      { error: error.message || "Failed to generate bulk report cards archive" },
+      { error: "Failed to generate bulk report cards archive" },
       { status: 500 }
     );
   }

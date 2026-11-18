@@ -69,7 +69,7 @@ export async function GET(
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, error: err.message || "Failed to load Student Learning Companion." },
+      { success: false, error: "Failed to load Student Learning Companion." },
       { status: err.statusCode || 500 },
     );
   }
@@ -173,7 +173,7 @@ export async function POST(
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, error: err.message || "Student AI Learning Companion error." },
+      { success: false, error: "Student AI Learning Companion error." },
       { status: err.statusCode || 500 },
     );
   }

@@ -103,7 +103,7 @@ async function getClassTeacherAcademicLevelsv1(req: Request) {
   } catch (error: any) {
     console.error("Error fetching class teacher academic levels:", error);
     // Ensure we send a string message to avoid the "payload must be object" error
-    return formatResponse(false, null, error.message || "Internal Server Error", 500);
+    return formatResponse(false, null, "Internal Server Error", 500);
   }
 }
 // app/api/class-teacher-academic-levels/route.ts
@@ -213,7 +213,7 @@ async function getClassTeacherAcademicLevels(req: Request) {
   } catch (error: any) {
     console.error("Error fetching class teacher academic levels:", error);
     // FIX: Passing an empty object {} instead of null to prevent the payload error
-    return formatResponse(false, {}, error.message || "Internal Server Error", 500);
+    return formatResponse(false, {}, "Internal Server Error", 500);
   }
 }
 export const GET = withApiHandler(getClassTeacherAcademicLevels, { requireAuth: true });

@@ -134,7 +134,7 @@ export const POST = withApiHandler(async (request: Request) => {
     return formatResponse(
       false,
       null,
-      error.message || "An unexpected error occurred during assignment.",
+      "An unexpected error occurred during assignment.",
       500
     );
   }

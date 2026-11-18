@@ -104,7 +104,7 @@ async function getEvents(request: Request) {
     return formatResponse(true, responseData, "Events fetched successfully", 200);
   } catch (error: any) {
     console.error("Error fetching events:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch events", 500);
+    return formatResponse(false, null, "Failed to fetch events", 500);
   }
 }
 
@@ -185,7 +185,7 @@ async function createEvent(request: Request, context: any) {
     return formatResponse(true, responseData, "Event created successfully", 201);
   } catch (error: any) {
     console.error("Error creating event:", error);
-    return formatResponse(false, null, error.message || "Failed to create event", 500);
+    return formatResponse(false, null, "Failed to create event", 500);
   }
 }
 

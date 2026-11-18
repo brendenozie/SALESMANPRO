@@ -102,6 +102,6 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     });
   } catch (error: any) {
     console.error("Error fetching course schedule:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch course schedule", 500);
+    return formatResponse(false, null, "Failed to fetch course schedule", 500);
   }
 });

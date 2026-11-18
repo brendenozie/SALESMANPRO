@@ -59,7 +59,7 @@ async function getDoctorProfile(request: Request) {
     return formatResponse(true, formattedProfile, "Doctor profile fetched");
   } catch (err: any) {
     console.error("GET /api/doctor/profile error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
@@ -118,7 +118,7 @@ async function updateDoctorProfile(request: Request, context: any) {
     return formatResponse(true, formattedProfile, "Doctor profile updated");
   } catch (err: any) {
     console.error("PUT /api/doctor/profile error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 

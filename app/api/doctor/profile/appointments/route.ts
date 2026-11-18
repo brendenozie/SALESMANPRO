@@ -83,7 +83,7 @@ async function getDoctorAppointments(request: Request) {
     return formatResponse(
       false,
       null,
-      err.message || "Internal server error.",
+      "Internal server error.",
       500
     );
   }

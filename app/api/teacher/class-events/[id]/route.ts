@@ -63,7 +63,7 @@ async function getEvent(request: Request, { params }: { params: { id: string } }
     return formatResponse(true, responseData, "Event fetched successfully", 200);
   } catch (error: any) {
     console.error(`Error fetching event ${id}:`, error);
-    return formatResponse(false, null, error.message || "Failed to fetch event", 500);
+    return formatResponse(false, null, "Failed to fetch event", 500);
   }
 }
 
@@ -154,7 +154,7 @@ async function patchEvent(request: Request, context: any) {
     return formatResponse(true, updatedEvent, "Event updated successfully", 200);
   } catch (error: any) {
     console.error(`Error updating event ${id}:`, error);
-    return formatResponse(false, null, error.message || "Failed to update event", 500);
+    return formatResponse(false, null, "Failed to update event", 500);
   }
 }
 
@@ -168,7 +168,7 @@ async function deleteEvent(request: Request, { params }: { params: { id: string 
     return formatResponse(true, { deletedId: id }, "Event deleted successfully", 200);
   } catch (error: any) {
     console.error(`Error deleting event ${id}:`, error);
-    return formatResponse(false, null, error.message || "Failed to delete event", 500);
+    return formatResponse(false, null, "Failed to delete event", 500);
   }
 }
 

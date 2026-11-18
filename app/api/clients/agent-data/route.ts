@@ -26,7 +26,7 @@ export const GET = withApiHandler(async (req: Request) => {
     });
   } catch (error: any) {
     console.error("Error fetching top agent:", error);
-    return formatResponse(false, null, error.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 });
 

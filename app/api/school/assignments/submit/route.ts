@@ -86,7 +86,7 @@ export async function POST(req: Request) {
   } catch (error: any) {
     console.error("[HOMEWORK_SUBMISSION_ERROR]", error);
     return NextResponse.json(
-      { success: false, message: error.message || "Failed to submit assignment." },
+      { success: false, message: "Failed to submit assignment." },
       { status: 500 }
     );
   }

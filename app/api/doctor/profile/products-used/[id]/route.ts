@@ -77,7 +77,7 @@ async function putHandler(
     return formatResponse(
       false,
       null,
-      err.message || "Internal server error",
+      "Internal server error",
       500
     );
   }

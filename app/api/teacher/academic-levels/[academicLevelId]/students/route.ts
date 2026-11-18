@@ -75,7 +75,7 @@ async function getStudents(req: Request, { params }: { params: { academicLevelId
   } catch (error: any) {
     console.error("Error fetching students for academic level:", error);
     // FIX: Passing {} instead of null to prevent payload error
-    return formatResponse(false, {}, error.message || "Internal Server Error", 500);
+    return formatResponse(false, {}, "Internal Server Error", 500);
   }
 }
 

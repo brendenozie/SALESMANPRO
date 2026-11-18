@@ -79,7 +79,7 @@ async function handleGET(req: Request) {
     return formatResponse(
       false,
       null,
-      error.message || "An error occurred while fetching product requests.",
+      "An error occurred while fetching product requests.",
       500
     );
   }

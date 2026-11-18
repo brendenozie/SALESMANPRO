@@ -117,7 +117,7 @@ async function getHandler(request: Request) {
     );
   } catch (err: any) {
     console.error("GET /api/doctor/products-used error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 

@@ -141,8 +141,7 @@ async function GETHandler(req: Request) {
     return formatResponse(
       false,
       null,
-      error.message ||
-        `An error occurred while fetching the report for ${reportType}.`,
+      `An error occurred while fetching the report for ${reportType}.`,
       500
     );
   }

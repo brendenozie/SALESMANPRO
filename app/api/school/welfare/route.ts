@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, data: filtered });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err.message || "Failed to fetch welfare records" },
+      { success: false, message: "Failed to fetch welfare records" },
       { status: err.statusCode || 401 }
     );
   }
@@ -85,7 +85,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, data: created }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err.message || "Failed to create welfare record" },
+      { success: false, message: "Failed to create welfare record" },
       { status: err.statusCode || 401 }
     );
   }

@@ -70,7 +70,7 @@ async function getHandler(request: Request) {
     return formatResponse(true, formattedPrescriptions, "Prescriptions fetched successfully");
   } catch (err: any) {
     console.error("GET /api/doctor/prescriptions error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 

@@ -74,7 +74,7 @@ async function getExams(request: Request, { params }: { params: { courseId: stri
 
   } catch (error: any) {
     console.error('Error fetching exams:', error);
-    return formatResponse(false, null, error.message || 'Failed to fetch exams', 500);
+    return formatResponse(false, null, "Failed to fetch exams", 500);
   }
 }
 
@@ -145,7 +145,7 @@ async function postExam(request: Request, context: any) {
 
   } catch (error: any) {
     console.error('Error saving exam:', error);
-    return formatResponse(false, null, error.message || 'Failed to save exam', 500);
+    return formatResponse(false, null, "Failed to save exam", 500);
   }
 }
 
@@ -176,7 +176,7 @@ async function deleteExam(request: Request) {
 
   } catch (error: any) {
     console.error('Error deleting exam:', error);
-    return formatResponse(false, null, error.message || 'Failed to delete exam', 500);
+    return formatResponse(false, null, "Failed to delete exam", 500);
   }
 }
 

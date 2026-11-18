@@ -48,7 +48,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     return formatResponse(true, { course: { id: course.id, title: course.title, academicLevelId: academicLevel.id, academicLevelName: academicLevel.name }, events });
   } catch (error: any) {
     console.error('Error fetching course events:', error);
-    return formatResponse(false, null, error.message || 'Failed to fetch events', 500);
+    return formatResponse(false, null, "Failed to fetch events", 500);
   }
 });
 
@@ -82,6 +82,6 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     return formatResponse(true, { ...event, startDateTime: event.startDateTime.toISOString(), endDateTime: event.endDateTime?.toISOString() || null });
   } catch (error: any) {
     console.error('Error saving event:', error);
-    return formatResponse(false, null, error.message || 'Failed to save event', 500);
+    return formatResponse(false, null, "Failed to save event", 500);
   }
 });

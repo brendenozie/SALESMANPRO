@@ -93,7 +93,7 @@ async function getAssignments(request: Request, { params }: { params: { courseId
 
   } catch (error: any) {
     console.error('Error fetching course assignments:', error);
-    return formatResponse(false, null, error.message || 'Failed to fetch assignments', 500);
+    return formatResponse(false, null, "Failed to fetch assignments", 500);
   }
 }
 
@@ -180,7 +180,7 @@ async function postAssignment(request: Request, context: any) {
 
   } catch (error: any) {
     console.error('Error saving assignment:', error);
-    return formatResponse(false, null, error.message || 'Failed to save assignment', 500);
+    return formatResponse(false, null, "Failed to save assignment", 500);
   }
 }
 
@@ -210,7 +210,7 @@ async function deleteAssignment(request: Request, { params }: { params: { assign
     return formatResponse(true, null, 'Assignment deleted successfully', 200);
   } catch (error: any) {
     console.error('Error deleting assignment:', error);
-    return formatResponse(false, null, error.message || 'Failed to delete assignment', 500);
+    return formatResponse(false, null, "Failed to delete assignment", 500);
   }
 }
 

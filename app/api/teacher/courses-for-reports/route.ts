@@ -58,6 +58,6 @@ export const GET = withApiHandler(async (request: Request) => {
     });
   } catch (error: any) {
     console.error("Error fetching courses for reports:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch courses", 500);
+    return formatResponse(false, null, "Failed to fetch courses", 500);
   }
 });

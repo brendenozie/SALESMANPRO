@@ -114,7 +114,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: err.message || "Failed to load School AI Command Centre state.",
+        error: "Failed to load School AI Command Centre state.",
       },
       { status: err.statusCode || 500 },
     );
@@ -252,7 +252,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        error: err.message || "School AI operation failed.",
+        error: "School AI operation failed.",
         code: err.code,
       },
       { status: err.statusCode || 500 },

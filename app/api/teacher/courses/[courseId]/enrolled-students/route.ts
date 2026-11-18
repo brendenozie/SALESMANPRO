@@ -97,7 +97,7 @@ async function getAttendanceData(request: Request, { params }: { params: { cours
 
   } catch (error: any) {
     console.error("[ATTENDANCE_GET_ERROR]", error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to fetch enrolled students", 500);
   }
 }
 

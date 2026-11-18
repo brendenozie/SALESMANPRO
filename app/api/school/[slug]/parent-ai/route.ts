@@ -205,7 +205,7 @@ Total Fees Billed: KES ${totalFeeBilled} | Paid: KES ${totalFeePaid} | Balance: 
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, error: err.message || "Parent AI Assistant error." },
+      { success: false, error: "Parent AI Assistant error." },
       { status: err.statusCode || 500 },
     );
   }

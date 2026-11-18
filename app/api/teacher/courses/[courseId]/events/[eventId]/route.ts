@@ -26,6 +26,6 @@ export const DELETE = withApiHandler(async (request: Request, { params }: { para
     return formatResponse(true, null, 'Event deleted successfully');
   } catch (error: any) {
     console.error('Error deleting event:', error);
-    return formatResponse(false, null, error.message || 'Failed to delete event', 500);
+    return formatResponse(false, null, "Failed to delete event", 500);
   }
 });

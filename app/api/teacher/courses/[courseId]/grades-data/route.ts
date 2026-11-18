@@ -120,7 +120,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     });
 
   } catch (error: any) {
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to fetch grades data", 500);
   }
 });
 // import prisma from "@/server/db/prismadb";
@@ -264,7 +264,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
 //     });
 //   } catch (error: any) {
 //     console.error("Error fetching grades data:", error);
-//     return formatResponse(false, null, error.message || "Failed to fetch grades data", 500);
+// return formatResponse(false, null, "Failed to fetch grades data", 500);
 //   }
 // });
 

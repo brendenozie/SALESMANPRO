@@ -26,7 +26,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, data: plans });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err.message || "Failed to fetch lesson plans" },
+      { success: false, message: "Failed to fetch lesson plans" },
       { status: err.statusCode || 401 }
     );
   }
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: true, data: saved }, { status: 201 });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err.message || "Failed to save lesson plan" },
+      { success: false, message: "Failed to save lesson plan" },
       { status: err.statusCode || 401 }
     );
   }

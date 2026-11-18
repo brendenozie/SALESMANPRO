@@ -107,7 +107,7 @@ async function getAttendance(req: Request, { params }: { params: { academicLevel
     return formatResponse(true, responseData, "Attendance data fetched", 200);
   } catch (error: any) {
     console.error("Attendance GET Error:", error);
-    return formatResponse(false, {}, error.message || "Internal Server Error", 500);
+    return formatResponse(false, {}, "Internal Server Error", 500);
   }
 }
 
@@ -206,7 +206,7 @@ async function postAttendance(req: Request, context: any) {
     return formatResponse(true, { recordsProcessed: results.length }, "Attendance saved", 200);
   } catch (error: any) {
     console.error("Attendance POST Error:", error);
-    return formatResponse(false, {}, error.message || "Internal Server Error", 500);
+    return formatResponse(false, {}, "Internal Server Error", 500);
   }
 }
 

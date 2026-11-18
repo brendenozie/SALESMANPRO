@@ -68,7 +68,7 @@ async function getDoctorPatients(request: Request) {
     return formatResponse(true, patients, "Doctor patients fetched successfully.", 200);
   } catch (err: any) {
     console.error("GET /api/doctor/patients error:", err);
-    return formatResponse(false, null, err.message || "Internal server error.", 500);
+    return formatResponse(false, null, "Internal server error.", 500);
   }
 }
 

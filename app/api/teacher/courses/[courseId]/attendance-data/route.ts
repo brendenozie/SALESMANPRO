@@ -95,7 +95,7 @@ async function getAttendanceData(request: Request, { params }: { params: { cours
 
   } catch (error: any) {
     console.error(error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to fetch attendance data", 500);
   }
 }
 
@@ -289,7 +289,7 @@ export const POST = withApiHandler(postAttendanceData, { requireAuth: true });
 
 //   } catch (error: any) {
 //     console.error('Error fetching attendance data:', error);
-//     return formatResponse(false, null, error.message || 'Failed to fetch attendance data', 500);
+// return formatResponse(false, null, "Failed to fetch attendance data", 500);
 //   }
 // }
 
@@ -352,7 +352,7 @@ export const POST = withApiHandler(postAttendanceData, { requireAuth: true });
 
 //   } catch (error: any) {
 //     console.error('Error saving attendance:', error);
-//     return formatResponse(false, null, error.message || 'Failed to save attendance', 500);
+// return formatResponse(false, null, "Failed to save attendance", 500);
 //   }
 // }
 

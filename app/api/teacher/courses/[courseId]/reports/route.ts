@@ -120,7 +120,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     });
 
   } catch (error: any) {
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to generate course report", 500);
   }
 });
 
@@ -248,6 +248,6 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
 //     });
 //   } catch (error: any) {
 //     console.error("Error generating course report:", error);
-//     return formatResponse(false, null, error.message || "Failed to generate course report", 500);
+// return formatResponse(false, null, "Failed to generate course report", 500);
 //   }
 // });

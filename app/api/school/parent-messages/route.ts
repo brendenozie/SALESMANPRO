@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ success: true, data: thread });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err.message || "Failed to fetch messages" },
+      { success: false, message: "Failed to fetch messages" },
       { status: err.statusCode || 401 }
     );
   }
@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
     );
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, message: err.message || "Failed to send message" },
+      { success: false, message: "Failed to send message" },
       { status: err.statusCode || 401 }
     );
   }
