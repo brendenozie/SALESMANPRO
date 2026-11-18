@@ -21,32 +21,37 @@ export interface HeroSliderProps {
 
 export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }: HeroSliderProps) {
   const { isEditorMode, isPreviewMode } = useEditableContent();
-  
+
   // 1. Data Handling & Authentic DB Fallbacks
   const slides = useMemo(() => {
-    // A. Check if explicit valid heroSlides exist in DB
-    const validSlides = (heroSlides || []).filter(
-      (s) => s && (s.imageUrl || s.headline || s.subline)
-    );
-    if (validSlides.length > 0) {
-      return validSlides.map((s) => ({
-        ...s,
-        imageUrl: s.imageUrl || pagedata?.bannerUrl || pagedata?.logoUrl || '/fallback-logistics.jpg',
-        headline: s.headline || pagedata?.tagline || pagedata?.name || name || 'Corporate Excellence',
-        subline: s.subline || pagedata?.description || 'Delivering high-value strategic solutions and verified execution.',
-        badgeText: s.badgeText || pagedata?.name || 'Corporate Profile',
-        ctaText: s.ctaText || 'Review Portfolio',
-        ctaLink: s.ctaLink || '#corporate-profile',
-      }));
-    }
+    const isGenericTemplate = (s: any) =>
+      s?.headline === "Driving Sustainable Impact & Innovation" ||
+      s?.headline === "Corporate Hero Banner" ||
+      s?.subline === "Delivering world-class solutions across sectors.";
 
-    // B. Check if heroConfig was provided via website builder published config
-    const heroCfg = (pagedata as any)?.heroConfig;
-    if (heroCfg && (heroCfg.headline || heroCfg.title || heroCfg.imageUrl || heroCfg.subline || heroCfg.description)) {
+    // A. Check if explicit valid heroSlides exist in DB (excluding generic placeholder template text)
+    const validSlides = (heroSlides || []).filter(
+        (s) => s && (s.imageUrl || (s.headline && !isGenericTemplate(s)) || (s.subline && !isGenericTemplate(s)))
+    );
+  if (validSlides.length > 0) {
+    return validSlides.map((s) => ({
+      ...s,
+      imageUrl: s.imageUrl || pagedata?.bannerUrl || pagedata?.logoUrl || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564',
+      headline: s.headline || pagedata?.tagline || pagedata?.name || name || 'Corporate Excellence',
+      subline: s.subline || pagedata?.description || 'Delivering high-value strategic solutions and verified execution.',
+      badgeText: s.badgeText || pagedata?.name || 'Corporate Profile',
+      ctaText: s.ctaText || 'Review Portfolio',
+      ctaLink: s.ctaLink || '#corporate-profile',
+    }));
+  }
+
+  // B. Check if heroConfig was provided via website builder published config (excluding generic placeholder)
+  const heroCfg = (pagedata as any)?.heroConfig;
+    if (heroCfg && !isGenericTemplate(heroCfg) && (heroCfg.headline || heroCfg.title || heroCfg.imageUrl || heroCfg.subline || heroCfg.description)) {
       return [
         {
           id: 'hero-config-1',
-          imageUrl: heroCfg.imageUrl || pagedata?.bannerUrl || pagedata?.logoUrl || '/fallback-logistics.jpg',
+          imageUrl: heroCfg.imageUrl || pagedata?.bannerUrl || pagedata?.logoUrl || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564',
           headline: heroCfg.headline || heroCfg.title || pagedata?.tagline || pagedata?.name || name || 'Corporate Excellence',
           subline: heroCfg.subline || heroCfg.description || pagedata?.description || 'Delivering high-value strategic solutions and verified execution.',
           badgeText: heroCfg.badgeText || heroCfg.eyebrow || pagedata?.name || 'Corporate Profile',
@@ -63,7 +68,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
     const companyName = pagedata?.name || name || 'Corporate Profile';
     const companyHeadline = pagedata?.tagline || pagedata?.name || name || 'Corporate Excellence';
     const companySubline = pagedata?.description || 'Delivering high-value strategic solutions and verified execution.';
-    const companyImage = pagedata?.bannerUrl || pagedata?.logoUrl || '/fallback-logistics.jpg';
+    const companyImage = pagedata?.bannerUrl || pagedata?.logoUrl || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?q=80&w=2564';
 
     return [
       {
@@ -142,7 +147,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
         </div>
       )}
 
-      
+
       {/* BACKGROUND IMAGE WITH ADAPTIVE VIGNETTE */}
       <AnimatePresence initial={false} custom={direction}>
         <motion.div
@@ -156,7 +161,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
           {/* Targeted Left Vignette: Light & Dark Mode gradient protection */}
           <div className="absolute inset-0 bg-gradient-to-r from-white via-white/80 via-30% to-transparent dark:from-zinc-950 dark:via-zinc-950/20 z-10 transition-colors duration-300" />
           <div className="absolute inset-0 bg-gradient-to-t from-white via-transparent to-transparent dark:from-zinc-950 dark:via-transparent z-10 transition-colors duration-300" />
-          
+
           <EditableElement
             targetId={`company-portfolio-light.home.hero.slide${current}.imageUrl`}
             componentKey="HeroSlider"
@@ -186,12 +191,12 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
 
       <div className="max-w-7xl mx-auto px-6 lg:px-8 relative z-20 w-full py-20">
         <AnimatePresence mode="wait" custom={direction}>
-          <motion.div 
+          <motion.div
             key={`content-${current}`}
             className="max-w-5xl space-y-6 md:space-y-8"
           >
             {/* SUBHEADER / INSTITUTIONAL BADGE */}
-            <motion.div 
+            <motion.div
               initial={{ opacity: 0, x: -10 }}
               animate={{ opacity: 1, x: 0 }}
               className="flex items-center gap-3 text-zinc-900 dark:text-zinc-100"
@@ -227,7 +232,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
               inline
             >
               {(val) => (
-                <motion.h1 
+                <motion.h1
                   variants={fadeUp}
                   initial="initial"
                   animate="animate"
@@ -273,7 +278,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
               inline
             >
               {(val) => (
-                <motion.p 
+                <motion.p
                   variants={fadeUp}
                   initial="initial"
                   animate="animate"
@@ -285,7 +290,7 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
             </EditableElement>
 
             {/* INSTITUTIONAL CTAs */}
-            <motion.div 
+            <motion.div
               variants={fadeUp}
               initial="initial"
               animate="animate"
@@ -305,10 +310,10 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
                   inline
                 >
                   {(val) => <span>{val}</span>}
-                </EditableElement> 
+                </EditableElement>
                 <ArrowRightIcon className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" />
               </button>
-              
+
               {currentSlide.videoLink && (
                 <div className="flex items-center justify-center sm:justify-start gap-4 group cursor-pointer py-2 px-4 rounded-xl hover:bg-zinc-200/50 dark:hover:bg-zinc-900/30 transition-colors duration-300">
                   <div className="h-11 w-11 rounded-xl border border-zinc-300 dark:border-zinc-800 bg-zinc-100 dark:bg-zinc-900/50 flex items-center justify-center text-zinc-600 dark:text-zinc-400 group-hover:border-zinc-400 dark:group-hover:border-zinc-700 relative transition-all">
@@ -335,14 +340,14 @@ export default function HeroSlider({ heroSlides, themeSettings, name, pagedata }
           </div>
 
           <div className="flex gap-1.5 bg-white/70 dark:bg-zinc-950/60 p-1.5 rounded-xl border border-zinc-200 dark:border-zinc-900 backdrop-blur-md shadow-sm dark:shadow-none">
-            <button 
+            <button
               onClick={prevSlide}
               className="h-10 w-10 border border-zinc-200 dark:border-zinc-900 bg-zinc-100 dark:bg-zinc-900/30 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-200 dark:hover:bg-zinc-900 flex items-center justify-center transition-all rounded-lg"
               aria-label="Previous Slide"
             >
               <ArrowLeftIcon className="h-4 w-4" />
             </button>
-            <button 
+            <button
               onClick={nextSlide}
               className="h-10 w-10 bg-zinc-900 dark:bg-zinc-100 hover:bg-black dark:hover:bg-white text-zinc-100 dark:text-zinc-950 flex items-center justify-center transition-all rounded-lg shadow-md"
               aria-label="Next Slide"

@@ -62,16 +62,16 @@ export function ThemeSectionContainer({
       ? section.content
       : {};
 
-    const baseStore = childProps.storeFormData || childProps.store;
+    const baseStore = childProps.storeFormData || childProps.store || childProps.pagedata;
     const mergedStoreFormData = baseStore
       ? {
-          ...baseStore,
-          ...c,
-          ...(c.features || c.items ? { CoreValues: c.features || c.items, features: c.features || c.items } : {}),
-          ...(c.testimonials || c.items ? { testimonials: c.testimonials || c.items } : {}),
-          ...(c.faqs || c.items ? { faqs: c.faqs || c.items } : {}),
-          ...(c.heroSlides || c.slides ? { heroSlides: c.heroSlides || c.slides } : {}),
-        }
+        ...baseStore,
+        ...c,
+        ...(c.features || c.items ? { CoreValues: c.features || c.items, features: c.features || c.items } : {}),
+        ...(c.testimonials || c.items ? { testimonials: c.testimonials || c.items } : {}),
+        ...(c.faqs || c.items ? { faqs: c.faqs || c.items } : {}),
+        ...(c.heroSlides || c.slides ? { heroSlides: c.heroSlides || c.slides } : {}),
+      }
       : undefined;
 
     const injections: Record<string, any> = {
@@ -84,138 +84,144 @@ export function ThemeSectionContainer({
     if (mergedStoreFormData) {
       injections.storeFormData = mergedStoreFormData;
       if (childProps.store) injections.store = mergedStoreFormData;
+      if (childProps.pagedata) injections.pagedata = mergedStoreFormData;
     }
+    const isGenericHeroSample =
+      c.headline === "Driving Sustainable Impact & Innovation" ||
+      c.headline === "Corporate Hero Banner" ||
+      c.subline === "Delivering world-class solutions across sectors.";
+
     const hasAuthenticChildSlides =
       Array.isArray(childProps.heroSlides) && childProps.heroSlides.length > 0;
-    if ((c.heroSlides || c.slides) && !hasAuthenticChildSlides) {
-      injections.heroSlides = c.heroSlides || c.slides;
-    }
-    if (c.features || c.items) {
-      injections.features = c.features || c.items;
-      injections.CoreValues = c.features || c.items;
-    }
-    if (c.testimonials || c.items) {
-      injections.testimonials = c.testimonials || c.items;
-    }
-    if (c.faqs || c.items) {
-      injections.faqs = c.faqs || c.items;
-    }
-    if (c.promotions || c.items) {
-      injections.promotions = c.promotions || c.items;
-    }
-
-    const enhanced = React.cloneElement(content as React.ReactElement<any>, injections);
-
-    if (enhanced.props?.['data-editor-section']) {
-      return React.cloneElement(enhanced, {
-        key: section.id || index,
-      });
-    }
-
-    const domId = (section.id || '').startsWith('section-') ? section.id : `section-${section.id || index}`;
-
-    return (
-      <div
-        key={section.id || index}
-        id={domId}
-        data-editor-section={section.id}
-        data-editor-component={section.component || section.name || matchedKey || section.id}
-      >
-        {enhanced}
-      </div>
-    );
-  };
-
-  const renderedElements = sections
-    .map((section, index) => {
-      if (section.visible === false || section.isVisible === false) {
-        return null;
+      if ((c.heroSlides || c.slides) && !hasAuthenticChildSlides && !isGenericHeroSample) {
+        injections.heroSlides = c.heroSlides || c.slides;
       }
-      normalizeSectionContent(section);
-
-      if (renderSection) {
-        const content = renderSection(section, index);
-        if (!content) return null;
-        return enhanceElement(content, section, index);
+      if (c.features || c.items) {
+        injections.features = c.features || c.items;
+        injections.CoreValues = c.features || c.items;
       }
-      if (sectionMap) {
-        const secId = (section.id || '').toLowerCase();
-        const secType = (section.type || '').toLowerCase();
-        const secComp = (section.component || '').toLowerCase();
-        const secName = (section.name || '').toLowerCase();
+      if (c.testimonials || c.items) {
+        injections.testimonials = c.testimonials || c.items;
+      }
+      if (c.faqs || c.items) {
+        injections.faqs = c.faqs || c.items;
+      }
+      if (c.promotions || c.items) {
+        injections.promotions = c.promotions || c.items;
+      }
 
-        const cleanSecId = secId.replace(/^sec-/, '').replace(/^[a-z0-9]+-/, '');
+      const enhanced = React.cloneElement(content as React.ReactElement<any>, injections);
 
-        const normalizeStr = (s?: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const normId = normalizeStr(secId);
-        const normCleanId = normalizeStr(cleanSecId);
-        const normComp = normalizeStr(secComp);
-        const normType = normalizeStr(secType);
-        const normName = normalizeStr(secName);
-
-        // Stage 1: Direct case-insensitive match
-        let matchedKey = Object.keys(sectionMap).find((k) => {
-          const lk = k.toLowerCase();
-          return (
-            lk === secId ||
-            lk === cleanSecId ||
-            lk === secType ||
-            lk === secComp ||
-            secId.startsWith(lk) ||
-            cleanSecId.startsWith(lk) ||
-            lk.startsWith(cleanSecId)
-          );
+      if (enhanced.props?.['data-editor-section']) {
+        return React.cloneElement(enhanced, {
+          key: section.id || index,
         });
+      }
 
-        // Stage 2: Substring direct match
-        if (!matchedKey) {
-          matchedKey = Object.keys(sectionMap).find((k) => {
+      const domId = (section.id || '').startsWith('section-') ? section.id : `section-${section.id || index}`;
+
+      return (
+        <div
+          key={section.id || index}
+          id={domId}
+          data-editor-section={section.id}
+          data-editor-component={section.component || section.name || matchedKey || section.id}
+        >
+          {enhanced}
+        </div>
+      );
+    };
+
+    const renderedElements = sections
+      .map((section, index) => {
+        if (section.visible === false || section.isVisible === false) {
+          return null;
+        }
+        normalizeSectionContent(section);
+
+        if (renderSection) {
+          const content = renderSection(section, index);
+          if (!content) return null;
+          return enhanceElement(content, section, index);
+        }
+        if (sectionMap) {
+          const secId = (section.id || '').toLowerCase();
+          const secType = (section.type || '').toLowerCase();
+          const secComp = (section.component || '').toLowerCase();
+          const secName = (section.name || '').toLowerCase();
+
+          const cleanSecId = secId.replace(/^sec-/, '').replace(/^[a-z0-9]+-/, '');
+
+          const normalizeStr = (s?: string) => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+          const normId = normalizeStr(secId);
+          const normCleanId = normalizeStr(cleanSecId);
+          const normComp = normalizeStr(secComp);
+          const normType = normalizeStr(secType);
+          const normName = normalizeStr(secName);
+
+          // Stage 1: Direct case-insensitive match
+          let matchedKey = Object.keys(sectionMap).find((k) => {
             const lk = k.toLowerCase();
             return (
-              secId.includes(lk) ||
-              cleanSecId.includes(lk) ||
-              secComp.includes(lk) ||
-              lk.includes(secComp) ||
-              secName.includes(lk)
+              lk === secId ||
+              lk === cleanSecId ||
+              lk === secType ||
+              lk === secComp ||
+              secId.startsWith(lk) ||
+              cleanSecId.startsWith(lk) ||
+              lk.startsWith(cleanSecId)
             );
           });
+
+          // Stage 2: Substring direct match
+          if (!matchedKey) {
+            matchedKey = Object.keys(sectionMap).find((k) => {
+              const lk = k.toLowerCase();
+              return (
+                secId.includes(lk) ||
+                cleanSecId.includes(lk) ||
+                secComp.includes(lk) ||
+                lk.includes(secComp) ||
+                secName.includes(lk)
+              );
+            });
+          }
+
+          // Stage 3: Normalized alphanumeric match (ignores hyphens, casing, underscores)
+          if (!matchedKey) {
+            matchedKey = Object.keys(sectionMap).find((k) => {
+              const normKey = normalizeStr(k);
+              if (!normKey) return false;
+              return (
+                normKey === normId ||
+                normKey === normCleanId ||
+                normKey === normComp ||
+                normKey === normType ||
+                normKey === normName ||
+                normId.includes(normKey) ||
+                normKey.includes(normCleanId) ||
+                normComp.includes(normKey) ||
+                normKey.includes(normComp) ||
+                normName.includes(normKey)
+              );
+            });
+          }
+
+          const rawContent = matchedKey ? sectionMap[matchedKey] : null;
+          if (!rawContent) return null;
+
+          const content = typeof rawContent === 'function' ? (rawContent as any)(section, index) : rawContent;
+          if (!content) return null;
+
+          return enhanceElement(content, section, index, matchedKey);
         }
+        return null;
+      })
+      .filter(Boolean);
 
-        // Stage 3: Normalized alphanumeric match (ignores hyphens, casing, underscores)
-        if (!matchedKey) {
-          matchedKey = Object.keys(sectionMap).find((k) => {
-            const normKey = normalizeStr(k);
-            if (!normKey) return false;
-            return (
-              normKey === normId ||
-              normKey === normCleanId ||
-              normKey === normComp ||
-              normKey === normType ||
-              normKey === normName ||
-              normId.includes(normKey) ||
-              normKey.includes(normCleanId) ||
-              normComp.includes(normKey) ||
-              normKey.includes(normComp) ||
-              normName.includes(normKey)
-            );
-          });
-        }
+    if (renderedElements.length === 0 && actualFallback) {
+      return <>{actualFallback}</>;
+    }
 
-        const rawContent = matchedKey ? sectionMap[matchedKey] : null;
-        if (!rawContent) return null;
-
-        const content = typeof rawContent === 'function' ? (rawContent as any)(section, index) : rawContent;
-        if (!content) return null;
-
-        return enhanceElement(content, section, index, matchedKey);
-      }
-      return null;
-    })
-    .filter(Boolean);
-
-  if (renderedElements.length === 0 && actualFallback) {
-    return <>{actualFallback}</>;
+    return <>{renderedElements}</>;
   }
-
-  return <>{renderedElements}</>;
-}

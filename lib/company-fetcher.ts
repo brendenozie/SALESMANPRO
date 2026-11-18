@@ -85,7 +85,11 @@ async function findCompanyFn(cleanIdentifier: string, strategy: FetchStrategy) {
 
   const normalizedIdentifier = cleanIdentifier.trim().toLowerCase().replace(/\s+/g, "-");
   const isAutoStoreIntent = normalizedIdentifier === "automotive-store" || cleanIdentifier.startsWith("automotive-store.");
-  const isAurumIntent = normalizedIdentifier === "aurum-precious-metals-limitedl" || normalizedIdentifier === "aurum-precious-metals-limited";
+  const isAurumIntent =
+    normalizedIdentifier === "aurum-precious-metals-limitedl" ||
+    normalizedIdentifier === "aurum-precious-metals-limited" ||
+    normalizedIdentifier.includes("aurumpreciousmetals") ||
+    normalizedIdentifier.includes("aurum-precious-metals");
 
   // Single unified database query instead of sequential roundtrips
   const company = await prisma.company.findFirst({
@@ -117,20 +121,20 @@ async function findCompanyFn(cleanIdentifier: string, strategy: FetchStrategy) {
     ...company,
     subscription: latestSubscription
       ? {
-          isActive:
-            latestSubscription.status === "ACTIVE" ||
-            (!!latestSubscription.renewalDate && new Date(latestSubscription.renewalDate) > new Date()),
-          status: latestSubscription.status,
-          renewalDate: latestSubscription.renewalDate,
-          plan: latestSubscription.plan,
-          billingCycle: latestSubscription.billingCycle,
-        }
+        isActive:
+          latestSubscription.status === "ACTIVE" ||
+          (!!latestSubscription.renewalDate && new Date(latestSubscription.renewalDate) > new Date()),
+        status: latestSubscription.status,
+        renewalDate: latestSubscription.renewalDate,
+        plan: latestSubscription.plan,
+        billingCycle: latestSubscription.billingCycle,
+      }
       : {
-          isActive: false,
-          status: "INACTIVE",
-          renewalDate: null,
-          plan: null,
-        },
+        isActive: false,
+        status: "INACTIVE",
+        renewalDate: null,
+        plan: null,
+      },
   };
 }
 
@@ -193,11 +197,11 @@ export const findCompanyCached = requestCache(async (
       // If we loaded the rich 'page' or 'full' strategy, simultaneously warm the 'lean' cache key!
       if (data && (strategy === "page" || strategy === "full")) {
         const leanKey = buildTenantCacheKey(cleanIdentifier, "company_details", { strategy: "lean" });
-        cacheSet(leanKey, data, 600).catch(() => {});
+        cacheSet(leanKey, data, 600).catch(() => { });
         // Also cross-link under canonical company id if identifier was a slug/domain
         if (data.id && data.id !== cleanIdentifier) {
-          cacheSet(buildTenantCacheKey(data.id, "company_details", { strategy: "page" }), data, 600).catch(() => {});
-          cacheSet(buildTenantCacheKey(data.id, "company_details", { strategy: "lean" }), data, 600).catch(() => {});
+          cacheSet(buildTenantCacheKey(data.id, "company_details", { strategy: "page" }), data, 600).catch(() => { });
+          cacheSet(buildTenantCacheKey(data.id, "company_details", { strategy: "lean" }), data, 600).catch(() => { });
         }
       }
 
@@ -365,14 +369,14 @@ export async function revalidateCompanyCache(identifier: string) {
       revalidateTag(`company-details:${target}:lean`);
       revalidateTag(`company-details:${target}:page`);
       revalidateTag(`company-details:${target}:full`);
-    } catch (e) {}
+    } catch (e) { }
 
     try {
       await cacheDel(`tenant:${target}:company_details:*`);
       await cacheDel(`tenant:${target}:storefront:*`);
       await cacheDel(`tenant:${target}:config:*`);
       await cacheDel(`company-details:${target}:*`);
-    } catch (e) {}
+    } catch (e) { }
   };
 
   await purgeTarget(clean);
@@ -389,7 +393,7 @@ export async function revalidateCompanyCache(identifier: string) {
       if (company.slug && company.slug.toLowerCase() !== clean) await purgeTarget(company.slug.toLowerCase());
       if (company.domain && company.domain.toLowerCase() !== clean) await purgeTarget(company.domain.toLowerCase());
     }
-  } catch (e) {}
+  } catch (e) { }
 }
 
 // Invalidate specific storefront catalog subsets for a tenant
@@ -402,7 +406,7 @@ export async function revalidateStore(companyId: string) {
     revalidateTag(`blogs-${companyId}`);
     revalidateTag(`testimonials-${companyId}`);
     revalidateTag(`products-by-flag`);
-  } catch (e) {}
+  } catch (e) { }
 
   // Invalidate Redis / in-memory cache pipelines
   try {
@@ -411,6 +415,6 @@ export async function revalidateStore(companyId: string) {
     await cacheDel(`tenant:${companyId}:categories:*`);
     await cacheDel(`shop:products:${companyId}:*`);
     await cacheDel(`shop:productsByCategory:*${companyId}*`);
-  } catch (e) {}
+  } catch (e) { }
 }
 
