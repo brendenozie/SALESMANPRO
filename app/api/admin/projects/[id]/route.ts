@@ -75,6 +75,7 @@ export const PUT = withApiHandler(
         400,
       );
 
+    const body: ProjectUpdateData = await request.json();
     const {
       name,
       description,
@@ -82,9 +83,8 @@ export const PUT = withApiHandler(
       endDate,
       status,
       budget,
-      companyId,
       mediaUrls,
-    }: ProjectUpdateData = await request.json();
+    } = body;
 
     const dataToUpdate: Record<string, any> = {};
     if (name !== undefined) dataToUpdate.name = name;
@@ -95,7 +95,7 @@ export const PUT = withApiHandler(
       dataToUpdate.endDate = endDate ? new Date(endDate) : null;
     if (status !== undefined) dataToUpdate.status = status;
     if (budget !== undefined) dataToUpdate.budget = budget;
-    if (companyId !== undefined) dataToUpdate.companyId = companyId;
+    if ((body as any).companyId !== undefined) dataToUpdate.companyId = (body as any).companyId;
     if (mediaUrls != undefined) dataToUpdate.mediaUrls = mediaUrls;
 
     try {

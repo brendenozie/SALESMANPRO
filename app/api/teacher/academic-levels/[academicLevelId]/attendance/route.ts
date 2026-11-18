@@ -115,7 +115,6 @@ async function getAttendance(req: Request, { params }: { params: { academicLevel
 async function postAttendance(req: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
   const { academicLevelId } = context.params;
-  const { academicLevelId } = params;
   
   try {
     const body = await req.json();

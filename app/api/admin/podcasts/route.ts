@@ -23,8 +23,8 @@ const getPodcasts = async (request: Request) => {
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
+  } catch (e) { }
+
   const podcasts = await prisma.podcast.findMany({
     where: whereClause,
     take: 200,
@@ -42,7 +42,7 @@ const getPodcasts = async (request: Request) => {
     if (podcasts) {
       await cacheSet(cacheKey, podcasts, 60);
     }
-  } catch (e) {}
+  } catch (e) { }
 
   return formatResponse(true, podcasts, null, 200);
 };
@@ -64,7 +64,6 @@ const createPodcast = async (request: Request, context: any) => {
     isFeatured,
     creatorId,
     creatorType,
-    companyId,
     isPremium,
     price,
     currency,
@@ -131,8 +130,8 @@ const createPodcast = async (request: Request, context: any) => {
       },
       productCategory: categories?.[0]
         ? {
-            connect: { id: categories[0] },
-          }
+          connect: { id: categories[0] },
+        }
         : undefined,
       tags: {
         connect: tags ? tags.map((id: string) => ({ id })) : [],
@@ -147,7 +146,7 @@ const createPodcast = async (request: Request, context: any) => {
   try {
     await cacheDel(`tenant:${companyId}:podcasts:*`);
     await cacheDel(`admin:podcasts:*`);
-  } catch (e) {}
+  } catch (e) { }
   return formatResponse(true, newPodcast, null, 201);
 };
 

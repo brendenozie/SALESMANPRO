@@ -20,14 +20,14 @@ async function getStoreCategories(req: Request) {
 
   try {
     const whereClause = companyId ? { companyId } : {};
-    
+
     const cacheKey = buildTenantCacheKey(companyId, "store-categories", {});
 
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch (e) {}
-    
+    } catch (e) { }
+
     const storeCategories = await prisma.storeCategory.findMany({
       take: 200,
       where: whereClause,
@@ -60,7 +60,7 @@ async function getStoreCategories(req: Request) {
       categorySlug: sc.category?.slug,
     }));
 
-    try { await cacheSet(cacheKey, response, 60); } catch (e) {}
+    try { await cacheSet(cacheKey, response, 60); } catch (e) { }
 
     return formatResponse(true, response, "Store categories fetched successfully");
   } catch (err: any) {
@@ -120,7 +120,7 @@ async function postStoreCategory(req: Request, context: any) {
     try {
       await cacheDel(`tenant:${companyId}:store-categories:*`);
       await cacheDel(`admin:store-categories:*`);
-    } catch (e) {}
+    } catch (e) { }
     return formatResponse(true, responseData, "Store category created successfully", 201);
   } catch (err: any) {
     console.error("Error creating store category:", err);
@@ -142,11 +142,11 @@ async function deleteStoreCategory(req: Request) {
     if (!existingStoreCategory) return formatResponse(false, null, "Store category not found", 404);
 
     await prisma.storeCategory.delete({ where: { id } });
-    
+
     try {
       await cacheDel(`tenant:${existingStoreCategory.companyId}:store-categories:*`);
       await cacheDel(`admin:store-categories:*`);
-    } catch (e) {}
+    } catch (e) { }
     return formatResponse(true, null, "Store category deleted successfully");
   } catch (err: any) {
     console.error("Error deleting store category:", err);

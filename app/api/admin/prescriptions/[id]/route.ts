@@ -38,21 +38,21 @@ export const GET = withApiHandler(
     const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
     const tenantId = companyId || "global";
 
-      const cacheKey = buildTenantCacheKey(tenantId, "prescriptions", { id });
+    const cacheKey = buildTenantCacheKey(tenantId, "prescriptions", { id });
 
-      try {
-        const cached = await cacheGet(cacheKey);
-        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-      } catch (e) { }
+    try {
+      const cached = await cacheGet(cacheKey);
+      if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+    } catch (e) { }
 
-            const prescription = await prisma.prescription.findUnique({
-              where: { id },
-              include: {
-                patient: {
-                  select: { user: { select: { name: true } } },
-                },
-                doctor: { include: { User: { select: { name: true } } } },
-              },
+    const prescription = await prisma.prescription.findUnique({
+      where: { id },
+      include: {
+        patient: {
+          select: { user: { select: { name: true } } },
+        },
+        doctor: { include: { User: { select: { name: true } } } },
+      },
     });
 
     if (!prescription) {
@@ -62,43 +62,42 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
     }
 
-const formatted = await formatPrescriptionData(prescription);
-try {
-  await cacheSet(cacheKey, formatted, 60);
-} catch (e) { }
+    const formatted = await formatPrescriptionData(prescription);
+    try {
+      await cacheSet(cacheKey, formatted, 60);
+    } catch (e) { }
 
-return formatResponse(true, formatted, "Prescription fetched successfully");
+    return formatResponse(true, formatted, "Prescription fetched successfully");
   },
-{ allowedRoles: HEALTHCARE_STAFF_ROLES },
+  { allowedRoles: HEALTHCARE_STAFF_ROLES },
 );
 
-  export const PUT = withApiHandler(
+export const PUT = withApiHandler(
   async (_req, context: any) => {
     const { id } = context.params;
     const companyId = context.companyId || context.user?.companyId;
     const user = context.user;
-    const { id } = params;
     const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
-      const existing = await prisma.prescription.findUnique({
-        where: { id },
-        select: { id: true, companyId: true },
-      });
+    const existing = await prisma.prescription.findUnique({
+      where: { id },
+      select: { id: true, companyId: true },
+    });
 
-      if (!existing) {
-        return formatResponse(false, null, "Prescription not found", 404);
-      }
-      if (!isSuperAdmin && companyId && existing.companyId !== companyId) {
-        return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
-      }
+    if (!existing) {
+      return formatResponse(false, null, "Prescription not found", 404);
+    }
+    if (!isSuperAdmin && companyId && existing.companyId !== companyId) {
+      return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+    }
 
-      await prisma.prescription.delete({ where: { id } });
+    await prisma.prescription.delete({ where: { id } });
 
-      try {
-        const tenantId = existing.companyId || companyId || id;
-        await cacheDel(`tenant:${tenantId}:prescriptions:*`);
-        await cacheDel(`admin:prescriptions:*`);
-      } catch (e) { }
+    try {
+      const tenantId = existing.companyId || companyId || id;
+      await cacheDel(`tenant:${tenantId}:prescriptions:*`);
+      await cacheDel(`admin:prescriptions:*`);
+    } catch (e) { }
 
     return formatResponse(true, null, "Prescription deleted successfully", 200);
   },

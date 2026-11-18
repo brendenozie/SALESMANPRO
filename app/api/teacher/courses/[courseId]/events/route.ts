@@ -58,7 +58,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const body = await request.json();
-  const { id, title, startDateTime, endDateTime, eventType, eventStatus, organizerId, companyId, courseIdFromRoute } = body;
+  const { id, title, startDateTime, endDateTime, eventType, eventStatus, organizerId, courseIdFromRoute } = body;
 
   if (!title || !startDateTime || !eventType || !eventStatus || !organizerId || !companyId || !courseIdFromRoute) {
     return formatResponse(false, null, 'Missing required event data', 400);

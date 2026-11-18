@@ -206,7 +206,6 @@ const postHandler = async (request: Request, context: any) => {
   const companyId = context.companyId || context.user?.companyId || data.companyId;
 
   const {
-    companyId,
     name,
     description,
     priceMonthly,

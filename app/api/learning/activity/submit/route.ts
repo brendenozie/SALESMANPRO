@@ -28,15 +28,14 @@ export const GET = withApiHandler(async (request: Request) => {
 });
 
 export const POST = withApiHandler(async (request: Request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
   const auth = await verifyAuth(request);
   if (!auth.success || !auth.user?.id) {
     return formatResponse(false, null, auth.error || "Unauthorized", 401);
   }
 
   const body = await request.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
-    companyId,
     contextType = "ONLINE_COURSE",
     action,
     weeklyGoalLessons,

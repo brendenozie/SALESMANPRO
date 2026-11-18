@@ -105,7 +105,6 @@ async function postHandler(
     return formatResponse(false, null, "Unauthorized", 401);
   }
 
-  const { storeId } = params;
   const body = await req.json();
   const {
     locationId,

@@ -25,7 +25,7 @@ export const POST = withApiHandler(
       characters,
       setting,
       language,
-      companyId,
+      companyId: bodyCompanyId,
     } = body;
 
     if (!theme || !ageGroup || !pageCount) {
@@ -39,7 +39,7 @@ export const POST = withApiHandler(
 
     const actor = await resolveSchoolActorContext({
       req: request,
-      companyId,
+      companyId: bodyCompanyId,
       userId: context.user?.id,
       educatorId: body.educatorId,
       educatorLoginCode: body.educatorLoginCode,

@@ -45,7 +45,6 @@ const {
 name,
 email,
 role = 'WRITER',
-companyId,
 phone,
 bio,
 address,

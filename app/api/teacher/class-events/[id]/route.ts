@@ -70,7 +70,6 @@ async function getEvent(request: Request, { params }: { params: { id: string } }
 async function patchEvent(request: Request, context: any) {
   const { id } = context.params;
   const companyId = context.companyId || context.user?.companyId;
-  const { id } = params;
 
   try {
     const body = await request.json();

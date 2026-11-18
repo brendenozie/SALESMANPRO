@@ -12,7 +12,6 @@ export const POST = withApiHandler(
     const { id } = context.params;
     const companyId = context.companyId || context.user?.companyId;
     const user = context.user;
-    const { id } = params;
     const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
     const body = await request.json().catch(() => ({}));
     const { inventoryItemId, quantity = 1, generateInvoice = false, amount = 0 } = body;

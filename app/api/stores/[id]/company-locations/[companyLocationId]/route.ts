@@ -19,7 +19,6 @@ async function putHandler(
     return formatResponse(false, null, "Unauthorized", 401);
   }
 
-  const { storeId, companyLocationId } = params;
   const data = await req.json();
 
   // Check ownership

@@ -127,13 +127,13 @@ async function getEvent(request: Request, context: Params) {
 async function updateEvent(request: Request, context: any) {
   const resolvedParams = await (context.params as any);
   const id = resolvedParams?.id;
-  const companyId = context.companyId || context?.user?.companyId;
 
   if (!id) {
     return formatResponse(false, null, "Event ID parameter missing", 400);
   }
 
   const body = await request.json().catch(() => ({}));
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const {
     title,
     summary,
@@ -161,7 +161,6 @@ async function updateEvent(request: Request, context: any) {
     contactPerson,
     contactEmail,
     contactPhone,
-    companyId, // Read-only / company guard
   } = body;
 
   const existingEvent = await prisma.event.findUnique({

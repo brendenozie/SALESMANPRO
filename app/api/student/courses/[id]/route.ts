@@ -43,8 +43,6 @@ const putHandler = async (request: Request, context: any) => {
   const { id } = context.params;
   const companyId = context.companyId || context.user?.companyId;
 
-  const { id } = params;
-
   try {
     const body = await request.json();
     const { academicLevelIds, ...dataToUpdate } = body as { academicLevelIds?: string[]; [key: string]: any };

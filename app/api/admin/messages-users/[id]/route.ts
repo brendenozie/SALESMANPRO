@@ -13,8 +13,9 @@ async function handlePUT(
 ) {
   try {
     const { id } = context.params;
-    const companyId = context.companyId || context.user?.companyId;
-    const { companyId, ...userData } = await request.json();
+    const body = await request.json().catch(() => ({}));
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const { companyId: _bodyCompanyId, ...userData } = body;
 
     if (!id) {
       return formatResponse(false, null, "User ID is required", 400);
@@ -38,11 +39,11 @@ async function handlePUT(
       data: updateData,
     });
 
-    
+
     try {
       await cacheDel(`tenant:${companyId}:users:*`);
       await cacheDel(`admin:users:*`);
-    } catch (e) {}
+    } catch (e) { }
     return formatResponse(true, updatedUser, "User updated successfully", 200);
   } catch (error: any) {
     console.error("Error updating user:", error);
@@ -71,11 +72,11 @@ async function handleDELETE(
 
     await prisma.user.delete({ where: { id } });
 
-    
+
     try {
       await cacheDel(`tenant:${'global'}:users:*`);
       await cacheDel(`admin:users:*`);
-    } catch (e) {}
+    } catch (e) { }
     return formatResponse(true, null, "User deleted successfully", 204);
   } catch (error: any) {
     console.error("Error deleting user:", error);

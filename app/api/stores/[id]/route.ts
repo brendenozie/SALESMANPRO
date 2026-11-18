@@ -82,7 +82,6 @@ async function updateCompany(
     return formatResponse(false, null, "Unauthorized", 401);
   }
 
-  const { id } = params;
   if (!id) {
     return formatResponse(false, null, "Company ID is required", 400);
   }

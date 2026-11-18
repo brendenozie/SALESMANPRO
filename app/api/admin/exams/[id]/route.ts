@@ -133,12 +133,11 @@ async function getExam(request: Request, { params }: Params) {
 // =======================================================================
 async function updateExam(request: Request, context: any) {
   const { id } = context.params;
-  const companyId = context.companyId || context?.user?.companyId;
   const body = await request.json();
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const {
     title, description, courseId, date, startTime, endTime, location, notes, type,
     totalPoints, isPublished, createdByEducatorId, isOnline, durationMinutes, autoGrade, classroomId, examCategoryId,
-    companyId, // Ignored
     ...rest
   } = body;
 

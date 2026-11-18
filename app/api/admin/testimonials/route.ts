@@ -20,7 +20,7 @@ async function handleGET(request: Request) {
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch (e) {}
+    } catch (e) { }
 
     const testimonials = await prisma.testimonial.findMany({
       take: 100,
@@ -31,7 +31,7 @@ async function handleGET(request: Request) {
       if (testimonials) {
         await cacheSet(cacheKey, testimonials, 60);
       }
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, { testimonials, cached: false });
   } catch (error: any) {
@@ -60,7 +60,7 @@ async function handlePOST(request: Request, context: any) {
     try {
       await cacheDel(`tenant:${companyId}:testimonials:*`);
       await cacheDel(`admin:testimonials:*`);
-    } catch (e) {}
+    } catch (e) { }
     return formatResponse(true, { newTestimonial });
   } catch (error: any) {
     console.error('Failed to create testimonial:', error);
