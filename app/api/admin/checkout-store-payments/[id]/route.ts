@@ -69,7 +69,7 @@ async function handleGET(_: Request, context: any) {
     return formatResponse(true, subscription);
   } catch (error: any) {
     console.error("Error fetching subscription:", error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to retrieve subscription.", 500);
   }
 }
 
@@ -139,12 +139,12 @@ async function handlePUT(request: Request, context: any) {
     try {
       await cacheDel(`tenant:${subscription.companyId}:payments-companies:*`);
       await cacheDel(`admin:payments-companies:*`);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, updated, "Subscription updated.");
   } catch (error: any) {
     console.error("Error updating subscription:", error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to update subscription.", 500);
   }
 }
 
@@ -178,12 +178,12 @@ async function handleDELETE(_: Request, context: any) {
     try {
       await cacheDel(`tenant:${subscription.companyId}:payments-companies:*`);
       await cacheDel(`admin:payments-companies:*`);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, cancelled, "Subscription cancelled.");
   } catch (error: any) {
     console.error("Error deleting subscription:", error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to cancel subscription.", 500);
   }
 }
 

@@ -89,9 +89,10 @@ export const POST = withAuthAndRateLimit(async (request) => {
     return formatResponse(true, newModule, "Module created successfully", 201);
   } catch (error: any) {
     if (error instanceof EducationModelError) {
-      return formatResponse(false, null, error.message, error.statusCode);
+      const errMessage = error.message;
+      return formatResponse(false, null, errMessage, error.statusCode);
     }
     console.error("Module Creation Error:", error);
-    return formatResponse(false, null, error.message || "Failed to create module", 500);
+    return formatResponse(false, null, "Failed to create module", 500);
   }
 });

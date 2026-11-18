@@ -68,7 +68,7 @@ export const GET = withApiHandler(
       return formatResponse(
         false,
         null,
-        error.message || "Failed to generate report card",
+        "Failed to generate report card",
         500,
       );
     }

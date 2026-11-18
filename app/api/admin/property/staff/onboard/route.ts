@@ -46,7 +46,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
         return formatResponse(true, newStaff, "Staff onboarded successfully", 201);
       } catch (error: any) {
         console.error("ONBOARD_ERROR", error);
-        return formatResponse(false, null, error.message, 500);
+        return formatResponse(false, null, "Failed to onboard staff", 500);
       }
     }
 

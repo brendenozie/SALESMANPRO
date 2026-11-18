@@ -95,7 +95,7 @@ const createExamCategory = async (request: Request, _context: { user?: any }) =>
     return NextResponse.json(newCategory, { status: 201 });
   } catch (error: any) {
     return NextResponse.json(
-      { message: "Internal Server Error", error: error.message },
+      { message: "Internal Server Error" },
       { status: 500 }
     );
   }

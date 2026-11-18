@@ -58,7 +58,7 @@ async function postSubcategory(req: Request, { params }: { params: { id: string 
     return formatResponse(true, newSubcategory, "Subcategory added successfully", 201);
   } catch (err: any) {
     console.error(`Error adding subcategory to store category ${id}:`, err);
-    return formatResponse(false, null, err.message || "Failed to add subcategory", 500);
+    return formatResponse(false, null, "Failed to add subcategory", 500);
   }
 }
 

@@ -65,7 +65,7 @@ const postHandler = async (request: NextRequest, context: any) => {
     return formatResponse(
       false,
       null,
-      error.message || "Failed to sync ancillary billing.",
+      "Failed to sync ancillary billing.",
       500,
     );
   }

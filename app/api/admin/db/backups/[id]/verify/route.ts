@@ -22,7 +22,8 @@ export const POST = withApiHandler(
       const result = await backupService.verifyBackup(backupId);
       return formatResponse(true, result, "Backup verified successfully", 200);
     } catch (err: any) {
-      return formatResponse(false, null, `Verification failed: ${err.message}`, 400);
+      console.error("[DB_BACKUP_VERIFY_ERROR]", err);
+      return formatResponse(false, null, "Verification failed", 400);
     }
   },
   {

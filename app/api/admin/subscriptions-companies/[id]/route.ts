@@ -42,7 +42,7 @@ async function handleGET(_: Request, { params }: { params: { id: string } }) {
     return formatResponse(true, subscription);
   } catch (error: any) {
     console.error("Error fetching subscription:", error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to process subscription request", 500);
   }
 }
 
@@ -95,7 +95,7 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
     return formatResponse(true, updated, "Subscription updated.");
   } catch (error: any) {
     console.error("Error updating subscription:", error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to process subscription request", 500);
   }
 }
 
@@ -131,7 +131,7 @@ async function handleDELETE(_: Request, { params }: { params: { id: string } }) 
     return formatResponse(true, cancelled, "Subscription cancelled.");
   } catch (error: any) {
     console.error("Error deleting subscription:", error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to process subscription request", 500);
   }
 }
 

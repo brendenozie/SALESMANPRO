@@ -668,12 +668,7 @@ async function handlePostAudit(req: Request, context: any) {
     );
   } catch (err: any) {
     console.error("[STOCK_AUDIT_POST_ERROR]", err);
-    return formatResponse(
-      false,
-      null,
-      err.message || "Failed to process stocktake reconciliation",
-      500,
-    );
+    return formatResponse(false, null, "Failed to process stocktake reconciliation", 500);
   }
 }
 

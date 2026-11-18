@@ -94,7 +94,7 @@ async function getStaff(req: Request) {
     return formatResponse(true, enrichedStaff, "Staff fetched successfully");
   } catch (err: any) {
     console.error("GET /api/admin/staff error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
@@ -143,7 +143,7 @@ async function createStaff(req: Request) {
     return formatResponse(true, formattedNewStaff, "Staff created successfully", 201);
   } catch (err: any) {
     console.error("POST /api/admin/staff error:", err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 

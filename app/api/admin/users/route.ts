@@ -92,7 +92,7 @@ async function handleGET(request: Request) {
     });
   } catch (error: any) {
     console.error("Error fetching users:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch users", 500);
+    return formatResponse(false, null, "Failed to fetch users", 500);
   }
 }
 
@@ -130,7 +130,7 @@ async function handlePOST(request: Request) {
       );
     }
 
-    return formatResponse(false, null, error.message || "Failed to create user", 500);
+    return formatResponse(false, null, "Failed to create user", 500);
   }
 }
 

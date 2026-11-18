@@ -40,7 +40,7 @@ async function postPayment(req:Request, context: Context) {
     return formatResponse(true, updatedRecord, 'Payment added successfully');
   } catch (error: any) {
     console.error('Error adding payment to student fee record:', error);
-    return formatResponse(false, null, error.message || 'Failed to add payment', 500);
+    return formatResponse(false, null, 'Failed to add payment', 500);
   }
 }
 

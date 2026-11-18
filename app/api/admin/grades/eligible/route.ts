@@ -178,6 +178,6 @@ export const GET = withApiHandler(async (request: Request) => {
 
 //   } catch (error: any) {
 //     console.error("Eligible Students Fetch Error:", error);
-//     return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+//     return NextResponse.json({ success: false, error: "Failed to fetch eligible students" }, { status: 500 });
 //   }
 // }

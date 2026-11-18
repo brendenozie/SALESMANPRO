@@ -77,7 +77,8 @@ export const POST = withApiHandler(
         202
       );
     } catch (err: any) {
-      return formatResponse(false, null, `Failed to trigger restore: ${err.message}`, 400);
+      console.error("[DB_RESTORES_ERROR]", err);
+      return formatResponse(false, null, "Failed to trigger restore", 400);
     }
   },
   {

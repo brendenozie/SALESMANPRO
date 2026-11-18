@@ -41,7 +41,7 @@ async function getStore(req: Request, { params }: { params: { id: string } }) {
     return formatResponse(true, store, "Store fetched successfully");
   } catch (error: any) {
     console.error("Error fetching store:", error);
-    return formatResponse(false, null, error.message || "Internal Server Error", 500);
+    return formatResponse(false, null, "Internal Server Error", 500);
   }
 }
 

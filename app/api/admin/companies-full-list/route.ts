@@ -8,6 +8,7 @@ import { formatResponse } from "@/lib/formatResponse";
 export async function GET() {
   try {
     const companies = await prisma.company.findMany({
+      take: 200,
       include: {
         _count: {
           select: {
@@ -27,8 +28,9 @@ export async function GET() {
 
     return NextResponse.json({ success: true, data: companies });
   } catch (error: any) {
+    console.error("[GET /api/admin/companies-full-list] Error:", error);
     return NextResponse.json(
-      { success: false, error: error.message },
+      { success: false, error: "Failed to fetch companies" },
       { status: 500 },
     );
   }

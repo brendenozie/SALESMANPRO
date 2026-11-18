@@ -46,7 +46,8 @@ export const POST = withApiHandler(async (request: Request) => {
     await assertEducationModel(mod.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
   } catch (error: any) {
     if (error instanceof EducationModelError) {
-      return formatResponse(false, null, error.message, error.statusCode);
+      const errMessage = error.message;
+      return formatResponse(false, null, errMessage, error.statusCode);
     }
     throw error;
   }

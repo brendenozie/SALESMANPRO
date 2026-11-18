@@ -165,12 +165,7 @@ async function handleGET(request: Request) {
   } catch (error: any) {
     console.error("Error fetching merged users/consumers:", error);
     // FIX: Replaced `null` with `{}` so the payload stringifier doesn't crash
-    return formatResponse(
-      false,
-      {},
-      error.message || "Failed to fetch records",
-      500,
-    );
+    return formatResponse(false, {}, "Failed to fetch records", 500);
   }
 }
 
@@ -218,12 +213,7 @@ async function handlePOST(request: Request) {
       );
     }
 
-    return formatResponse(
-      false,
-      null,
-      error.message || "Failed to create user",
-      500,
-    );
+    return formatResponse(false, null, "Failed to create user", 500);
   }
 }
 

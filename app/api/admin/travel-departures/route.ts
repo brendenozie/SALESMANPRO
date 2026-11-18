@@ -26,7 +26,7 @@ async function handleGET(request: Request, context: HandlerContext) {
     return formatResponse(true, departures);
   } catch (error: any) {
     console.error("Error fetching travel departures:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch departures", 500);
+    return formatResponse(false, null, "Failed to fetch departures", 500);
   }
 }
 
@@ -104,7 +104,7 @@ async function handlePOST(request: Request, context: HandlerContext) {
     return formatResponse(true, departure, "Departure created successfully", 201);
   } catch (error: any) {
     console.error("Error creating departure:", error);
-    return formatResponse(false, null, error.message || "Failed to create departure", 500);
+    return formatResponse(false, null, "Failed to create departure", 500);
   }
 }
 

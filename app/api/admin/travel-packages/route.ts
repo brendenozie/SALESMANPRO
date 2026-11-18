@@ -45,7 +45,7 @@ const slugify = (text: string) =>
     return formatResponse(true, tourPackages);
       } catch (error: any) {
         console.error("Error fetching tour packages:", error);
-        return formatResponse(false, null, error.message || "Failed to fetch tour packages", 500);
+        return formatResponse(false, null, "Failed to fetch tour packages", 500);
       }
     }
 
@@ -160,7 +160,7 @@ const slugify = (text: string) =>
         return formatResponse(true, newTourPackage, "Tour package created successfully", 201);
       } catch (error: any) {
         console.error("Error creating tour package:", error);
-        return formatResponse(false, null, error.message || "Failed to create tour package", 500);
+        return formatResponse(false, null, "Failed to create tour package", 500);
       }
     }
 

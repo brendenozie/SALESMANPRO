@@ -109,7 +109,7 @@ const formatDate = (date?: Date | string | null) =>
       return formatResponse(true, formatted);
     } catch (error: any) {
       console.error("Error fetching travel bookings:", error);
-      return formatResponse(false, null, error.message || "Failed to fetch travel bookings", 500);
+      return formatResponse(false, null, "Failed to fetch travel bookings", 500);
     }
   }
 
@@ -227,7 +227,7 @@ const formatDate = (date?: Date | string | null) =>
       return formatResponse(true, formatBookingRecord(newBooking), "Booking created successfully", 201);
     } catch (error: any) {
       console.error("Error creating travel booking:", error);
-      return formatResponse(false, null, error.message || "Failed to create travel booking", 500);
+      return formatResponse(false, null, "Failed to create travel booking", 500);
     }
   }
 

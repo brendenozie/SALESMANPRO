@@ -450,7 +450,7 @@ async function handlePost(req: Request, context: any) {
       id ? 200 : 201,
     );
   } catch (err: any) {
-    return formatResponse(false, null, err.message || "Failed to process listing", 400);
+    return formatResponse(false, null, "Failed to process listing", 400);
   }
 }
 
@@ -520,7 +520,7 @@ async function handleDelete(
       200,
     );
   } catch (err: any) {
-    return formatResponse(false, null, err.message || "Failed to delete listing", 404);
+    return formatResponse(false, null, "Failed to delete listing", 404);
   }
 }
 

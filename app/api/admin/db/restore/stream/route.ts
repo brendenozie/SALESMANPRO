@@ -57,7 +57,8 @@ export const POST = withApiHandler(
         202
       );
     } catch (err: any) {
-      return formatResponse(false, null, `Failed to enqueue restore: ${err.message}`, 400);
+      console.error("[DB_RESTORE_STREAM_ERROR]", err);
+      return formatResponse(false, null, "Failed to enqueue restore", 400);
     }
   },
   {

@@ -66,7 +66,7 @@ async function getStoreCategories(req: Request) {
     return formatResponse(true, response, "Store categories fetched successfully");
   } catch (err: any) {
     console.error("Error fetching store categories:", err);
-    return formatResponse(false, null, err.message || "Failed to fetch store categories", 500);
+    return formatResponse(false, null, "Failed to fetch store categories", 500);
   }
 }
 
@@ -128,7 +128,7 @@ async function postStoreCategory(req: Request) {
     if (err.code === "P2002") {
       return formatResponse(false, null, "A category with similar properties might already exist", 409);
     }
-    return formatResponse(false, null, err.message || "Failed to create store category", 500);
+    return formatResponse(false, null, "Failed to create store category", 500);
   }
 }
 
@@ -152,7 +152,7 @@ async function deleteStoreCategory(req: Request) {
     return formatResponse(true, null, "Store category deleted successfully");
   } catch (err: any) {
     console.error("Error deleting store category:", err);
-    return formatResponse(false, null, err.message || "Failed to delete store category", 500);
+    return formatResponse(false, null, "Failed to delete store category", 500);
   }
 }
 

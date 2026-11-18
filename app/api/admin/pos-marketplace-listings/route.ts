@@ -86,7 +86,8 @@ const getMarketplaceListings = async (req: Request, context: any) => {
     return formatResponse(true, responseData, "Listings fetched successfully", 200);
   } catch (error: any) {
     console.error("[POS_LISTINGS_ERROR]", error);
-    return formatResponse(false, null, error.message, 500);
+    console.error("[GET /api/admin/pos-marketplace-listings] Error:", error);
+    return formatResponse(false, null, "Failed to fetch POS listings", 500);
   }
 };
 

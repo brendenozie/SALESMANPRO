@@ -222,7 +222,7 @@ const formatDate = (date?: Date | string | null) =>
       });
     } catch (error: any) {
       console.error(`Error updating travel booking ${bookingId}:`, error);
-      return formatResponse(false, null, error.message || "Failed to update travel booking", 500);
+      return formatResponse(false, null, "Failed to update travel booking", 500);
     }
   }
 
@@ -270,7 +270,7 @@ const formatDate = (date?: Date | string | null) =>
       return formatResponse(true, { message: "Booking deleted successfully." });
     } catch (error: any) {
       console.error(`Error deleting travel booking ${bookingId}:`, error);
-      return formatResponse(false, null, error.message || "Failed to delete travel booking", 500);
+      return formatResponse(false, null, "Failed to delete travel booking", 500);
     }
   }
 

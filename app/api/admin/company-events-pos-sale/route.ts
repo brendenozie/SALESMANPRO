@@ -268,12 +268,7 @@ async function handlePost(req: Request, context: any) {
     );
   } catch (err: any) {
     console.error("[POS_SALE_TRANSACTION_ERROR]", err);
-    return formatResponse(
-      false,
-      null,
-      err.message || "Failed to process POS sale transaction",
-      400,
-    );
+    return formatResponse(false, null, "Failed to process POS sale transaction", 500);
   }
 }
 

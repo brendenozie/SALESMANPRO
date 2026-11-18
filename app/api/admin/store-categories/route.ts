@@ -76,7 +76,7 @@ async function getStoreCategories(req: Request) {
     return formatResponse(
       false,
       null,
-      err.message || "Failed to fetch store categories",
+      "Failed to fetch store categories",
       500,
     );
   }
@@ -176,7 +176,7 @@ async function postStoreCategory(req: Request) {
     return formatResponse(
       false,
       null,
-      err.message || "Failed to create store category",
+      "Failed to create store category",
       500,
     );
   }
@@ -209,7 +209,7 @@ async function deleteStoreCategory(req: Request) {
     return formatResponse(
       false,
       null,
-      err.message || "Failed to delete store category",
+      "Failed to delete store category",
       500,
     );
   }

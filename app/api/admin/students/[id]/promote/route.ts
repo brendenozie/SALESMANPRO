@@ -88,7 +88,7 @@ async function promoteStudent(req: Request, { params }: { params: { id: string }
     
     return formatResponse(true, result, "Student promoted successfully", 201);
   } catch (error: any) {
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to promote student", 500);
   }
 }
 

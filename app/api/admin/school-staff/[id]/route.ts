@@ -60,7 +60,7 @@ async function getStaff(req: Request, { params }: { params: { id: string } }) {
     return formatResponse(true, formattedStaff, "Staff fetched successfully", 200);
   } catch (err: any) {
     console.error(`GET staff/${id} error:`, err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
@@ -99,7 +99,7 @@ async function updateStaff(req: Request, { params }: { params: { id: string } })
     return formatResponse(true, formattedUpdatedStaff, "Staff updated successfully", 200);
   } catch (err: any) {
     console.error(`PUT staff/${id} error:`, err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 
@@ -120,7 +120,7 @@ async function deleteStaff(req: Request, { params }: { params: { id: string } })
     return formatResponse(true, null, "Staff member deleted successfully", 200);
   } catch (err: any) {
     console.error(`DELETE staff/${id} error:`, err);
-    return formatResponse(false, null, err.message || "Internal server error", 500);
+    return formatResponse(false, null, "Internal server error", 500);
   }
 }
 

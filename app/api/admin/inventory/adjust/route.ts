@@ -294,12 +294,7 @@ async function handlePost(req: Request, context: any) {
     );
   } catch (err: any) {
     console.error("[INVENTORY_ADJUST_ERROR]", err);
-    return formatResponse(
-      false,
-      null,
-      err.message || "Failed to adjust stock",
-      400,
-    );
+    return formatResponse(false, null, "Failed to adjust stock", 400);
   }
 }
 

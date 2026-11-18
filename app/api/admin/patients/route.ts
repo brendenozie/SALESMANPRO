@@ -162,7 +162,8 @@ import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare
             if (err.code === "P2002" && err.meta?.target?.includes("email")) {
               return formatResponse(false, null, "Email already exists", 409);
             }
-            return formatResponse(false, null, err.message || "Internal server error", 500);
+            console.error("[GET /api/admin/patients] Error:", err);
+    return formatResponse(false, null, "Failed to fetch patients", 500);
           }
 },
   { allowedRoles: HEALTHCARE_STAFF_ROLES },

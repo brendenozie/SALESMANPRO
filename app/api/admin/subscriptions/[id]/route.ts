@@ -38,7 +38,7 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
       return formatResponse(false, null, 'Subscription not found', 404);
     }
 
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to process subscription request", 500);
   }
 }
 
@@ -65,7 +65,7 @@ async function handleDELETE(request: Request, { params }: { params: { id: string
       return formatResponse(false, null, 'Subscription not found', 404);
     }
 
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to process subscription request", 500);
   }
 }
 

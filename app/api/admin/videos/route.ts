@@ -52,7 +52,7 @@ async function handleGET(_request: Request, context: any) {
     return formatResponse(true, formatted, "Videos fetched successfully", 200);
   } catch (error: any) {
     console.error("Error fetching videos:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch videos", 500);
+    return formatResponse(false, null, "Failed to fetch videos", 500);
   }
 }
 
@@ -160,7 +160,7 @@ async function handlePOST(request: Request, context: any) {
     return formatResponse(true, formatted, "Video created successfully", 201);
   } catch (error: any) {
     console.error("Error creating video:", error);
-    return formatResponse(false, null, error.message || "Failed to create video", 500);
+    return formatResponse(false, null, "Failed to create video", 500);
   }
 }
 

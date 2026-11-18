@@ -38,7 +38,8 @@ async function handlePatch(
 
     return NextResponse.json(updatedListing);
   } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[GET /api/admin/marketplace-gh/[id]] Error:", error);
+    return NextResponse.json({ error: "Failed to fetch marketplace listing" }, { status: 500 });
   }
 }
 

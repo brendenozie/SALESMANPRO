@@ -46,7 +46,7 @@ async function handleGET(request: Request) {
   //   return formatResponse(true, {response: "subjects"}, "Subjects fetched successfully.");
   // } catch (error: any) {
   //   console.error("Error fetching subjects:", error);
-  //   return formatResponse(false, null, error.message, 500);
+  //   return formatResponse(false, null, "Failed to process subject", 500);
   // }
 }
 
@@ -77,7 +77,8 @@ async function handlePOST(request: Request) {
       return formatResponse(false, null, "A subject with this name already exists.", 409);
     }
 
-    return formatResponse(false, null, error.message, 500);
+    console.error("[POST /api/admin/subjects] Error:", error);
+    return formatResponse(false, null, "Failed to process subject", 500);
   }
 }
 

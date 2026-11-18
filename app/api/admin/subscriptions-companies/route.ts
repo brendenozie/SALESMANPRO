@@ -64,7 +64,7 @@ async function handleGETV1(request: Request) {
 
   } catch (error: any) {
     console.error('Error fetching subscriptions:', error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to process subscription request", 500);
   }
 }
 async function handleGET(request: Request) {
@@ -160,7 +160,7 @@ async function handleGET(request: Request) {
 
   } catch (error: any) {
     console.error('Error fetching subscriptions:', error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to process subscription request", 500);
   }
 }
 
@@ -237,7 +237,7 @@ async function handlePOST(request: Request) {
 
   } catch (error: any) {
     console.error('Error creating subscription:', error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to process subscription request", 500);
   }
 }
 

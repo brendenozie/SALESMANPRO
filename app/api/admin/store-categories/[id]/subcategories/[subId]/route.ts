@@ -53,7 +53,7 @@ async function patchSubcategory(req: Request, { params }: { params: { id: string
     return formatResponse(true, updatedSub, "Subcategory updated successfully", 200);
   } catch (err: any) {
     console.error(`Error updating subcategory ${subId} in store category ${id}:`, err);
-    return formatResponse(false, null, err.message || "Failed to update subcategory", 500);
+    return formatResponse(false, null, "Failed to update subcategory", 500);
   }
 }
 
@@ -84,7 +84,7 @@ async function deleteSubcategory(req: Request, { params }: { params: { id: strin
     return formatResponse(true, { deletedSubId: subId }, "Subcategory deleted successfully", 200);
   } catch (err: any) {
     console.error(`Error deleting subcategory ${subId} from store category ${id}:`, err);
-    return formatResponse(false, null, err.message || "Failed to delete subcategory", 500);
+    return formatResponse(false, null, "Failed to delete subcategory", 500);
   }
 }
 

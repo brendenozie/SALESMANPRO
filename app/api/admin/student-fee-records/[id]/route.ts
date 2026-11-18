@@ -26,7 +26,7 @@ async function getStudentFee(req: Request, context: Context) {
     return formatResponse(true, record);
   } catch (error: any) {
     console.error('Error fetching student fee record:', error);
-    return formatResponse(false, null, error.message || 'Failed to fetch student fee record', 500);
+    return formatResponse(false, null, 'Failed to fetch student fee record', 500);
   }
 }
 
@@ -53,7 +53,7 @@ async function updateStudentFee(req: Request, context: Context) {
     return formatResponse(true, updatedRecord, 'Student fee record updated successfully.');
   } catch (error: any) {
     console.error('Error updating student fee record:', error);
-    return formatResponse(false, null, error.message || 'Failed to update student fee record', 500);
+    return formatResponse(false, null, 'Failed to update student fee record', 500);
   }
 }
 
@@ -74,7 +74,7 @@ async function deleteStudentFee(req: Request, context: Context) {
     return formatResponse(true, null, 'Student fee record deleted successfully.', 204);
   } catch (error: any) {
     console.error('Error deleting student fee record:', error);
-    return formatResponse(false, null, error.message || 'Failed to delete student fee record', 500);
+    return formatResponse(false, null, 'Failed to delete student fee record', 500);
   }
 }
 

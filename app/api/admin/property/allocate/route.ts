@@ -178,7 +178,7 @@ try {
 return formatResponse(true, result, "Allocation created successfully", 201);
   } catch (error: any) {
   console.error("[ALLOCATE_POST_ERROR]", error);
-  return formatResponse(false, null, error.message || "Failed to create allocation", 400);
+  return formatResponse(false, null, "Failed to create allocation", 400);
 }
 }
 
@@ -226,7 +226,7 @@ return formatResponse(true, result, "Allocation created successfully", 201);
         return formatResponse(true, updatedAllocation, "Resident checked out successfully", 200);
       } catch (error: any) {
         console.error("[CHECKOUT_PATCH_ERROR]", error);
-        return formatResponse(false, null, error.message || "Internal Server Error", 400);
+        return formatResponse(false, null, "Internal Server Error", 400);
       }
     }
 

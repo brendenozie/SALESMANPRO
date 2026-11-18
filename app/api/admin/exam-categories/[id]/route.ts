@@ -57,7 +57,8 @@ const updateExamCategory = async (request: Request, context: HandlerContext) => 
 
     return NextResponse.json(updatedCategory, { status: 200 });
   } catch (error: any) {
-    return NextResponse.json({ message: "Update failed", error: error.message }, { status: 500 });
+    console.error("[PUT /api/admin/exam-categories/[id]] Error:", error);
+    return NextResponse.json({ message: "Update failed" }, { status: 500 });
   }
 };
 
@@ -99,7 +100,8 @@ const deleteExamCategory = async (request: Request, context: HandlerContext) => 
 
     return NextResponse.json({ message: "Category deleted successfully." }, { status: 200 });
   } catch (error: any) {
-    return NextResponse.json({ message: "Delete failed", error: error.message }, { status: 500 });
+    console.error("[DELETE /api/admin/exam-categories/[id]] Error:", error);
+    return NextResponse.json({ message: "Delete failed" }, { status: 500 });
   }
 };
 

@@ -75,7 +75,8 @@ async function handleGET(request: Request) {
     });
   } catch (error: any) {
     console.error("Error fetching payment history:", error);
-    return formatResponse(false, null, error.message, 500);
+    console.error("[GET /api/admin/payments-companies] Error:", error);
+    return formatResponse(false, null, "Failed to fetch company payments", 500);
   }
 }
 

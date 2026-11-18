@@ -43,7 +43,8 @@ export const PATCH = withApiHandler(
       await assertEducationModel(existing.module.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
     } catch (error: any) {
       if (error instanceof EducationModelError) {
-        return formatResponse(false, null, error.message, error.statusCode);
+        const errMessage = error.message;
+        return formatResponse(false, null, errMessage, error.statusCode);
       }
       throw error;
     }
@@ -99,7 +100,8 @@ export const DELETE = withApiHandler(
       await assertEducationModel(existing.module.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
     } catch (error: any) {
       if (error instanceof EducationModelError) {
-        return formatResponse(false, null, error.message, error.statusCode);
+        const errMessage = error.message;
+        return formatResponse(false, null, errMessage, error.statusCode);
       }
       throw error;
     }

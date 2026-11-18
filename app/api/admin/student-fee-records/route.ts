@@ -36,7 +36,7 @@ async function getAllStudentFees(req: Request, context: Context) {
     return formatResponse(true, records, 'Fetched student fee records successfully.');
   } catch (error: any) {
     console.error('Error fetching student fee records:', error);
-    return formatResponse(false, null, error.message || 'Failed to fetch student fee records', 500);
+    return formatResponse(false, null, 'Failed to fetch student fee records', 500);
   }
 }
 ``
@@ -70,7 +70,7 @@ async function createStudentFee(req: Request) {
       return formatResponse(false, null, 'A fee record for this student, academic year, and term already exists.', 409);
     }
 
-    return formatResponse(false, null, error.message || 'Failed to create student fee record', 500);
+    return formatResponse(false, null, 'Failed to create student fee record', 500);
   }
 }
 

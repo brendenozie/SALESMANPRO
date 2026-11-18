@@ -89,7 +89,7 @@ async function handleGET(request: Request) {
     return formatResponse(true, responsePayload, "Subscriptions fetched successfully", 200);
   } catch (error: any) {
     console.error("Error fetching subscriptions:", error);
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to fetch subscriptions", 500);
   }
 }
 

@@ -14,7 +14,7 @@ async function listClients(request: Request, context: { user?: any; companyId?: 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   try {
     // 1. Fetch clients and user data in one shot
@@ -71,11 +71,12 @@ async function listClients(request: Request, context: { user?: any; companyId?: 
 
     try {
       await cacheSet(cacheKey, enriched, 60);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, enriched, "Clients fetched successfully");
   } catch (err: any) {
-    return formatResponse(false, null, err.message, 500);
+    console.error("[ADMIN_CLIENTS_GET_ERROR]", err);
+    return formatResponse(false, null, "Failed to fetch clients", 500);
   }
 }
 
@@ -153,7 +154,8 @@ async function createClient(request: Request, context: { user?: any; companyId?:
       201,
     );
   } catch (err: any) {
-    return formatResponse(false, null, err.message, 500);
+    console.error("[ADMIN_CLIENTS_POST_ERROR]", err);
+    return formatResponse(false, null, "Failed to create client", 500);
   }
 }
 
@@ -205,7 +207,8 @@ async function updateClient(request: Request, context: { user?: any; companyId?:
       200,
     );
   } catch (err: any) {
-    return formatResponse(false, null, err.message, 500);
+    console.error("[ADMIN_CLIENTS_PUT_ERROR]", err);
+    return formatResponse(false, null, "Failed to update client", 500);
   }
 }
 
@@ -236,7 +239,8 @@ async function deleteClient(request: Request, context: { user?: any; companyId?:
 
     return formatResponse(true, { id: clientId }, "Client removed successfully", 200);
   } catch (err: any) {
-    return formatResponse(false, null, err.message, 500);
+    console.error("[ADMIN_CLIENTS_DELETE_ERROR]", err);
+    return formatResponse(false, null, "Failed to remove client", 500);
   }
 }
 

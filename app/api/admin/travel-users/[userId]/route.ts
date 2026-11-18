@@ -34,7 +34,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
       if (error.code === "P2025") {
         return formatResponse(false, null, "User not found", 404);
       }
-      return formatResponse(false, null, error.message || "Failed to delete user", 500);
+      return formatResponse(false, null, "Failed to delete user", 500);
     }
   }
 

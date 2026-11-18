@@ -51,7 +51,7 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 
     return formatResponse(false, null, "Unsupported entity type", 400);
   } catch (error: any) {
-    return formatResponse(false, null, error.message || "Internal Server Error", 500);
+    return formatResponse(false, null, "Internal Server Error", 500);
   }
 }
 
@@ -103,7 +103,7 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 
     return formatResponse(false, null, "Unsupported entity type", 400);
       } catch (error: any) {
-        return formatResponse(false, null, error.message || "Internal Server Error", 500);
+        return formatResponse(false, null, "Internal Server Error", 500);
       }
     }
 

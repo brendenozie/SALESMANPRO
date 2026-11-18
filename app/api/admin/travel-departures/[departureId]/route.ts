@@ -72,7 +72,7 @@ async function handlePUT(request: Request, context: HandlerContext) {
     return formatResponse(true, updated, "Departure updated successfully");
   } catch (error: any) {
     console.error("Error updating departure:", error);
-    return formatResponse(false, null, error.message || "Failed to update departure", 500);
+    return formatResponse(false, null, "Failed to update departure", 500);
   }
 }
 
@@ -104,7 +104,7 @@ async function handleDELETE(_request: Request, context: HandlerContext) {
     return formatResponse(true, null, "Departure deleted successfully");
   } catch (error: any) {
     console.error("Error deleting departure:", error);
-    return formatResponse(false, null, error.message || "Failed to delete departure", 500);
+    return formatResponse(false, null, "Failed to delete departure", 500);
   }
 }
 

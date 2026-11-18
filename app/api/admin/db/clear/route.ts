@@ -40,7 +40,8 @@ export const POST = withApiHandler(
         200
       );
     } catch (err: any) {
-      return formatResponse(false, null, `Wipe failed: ${err.message}`, 500);
+      console.error("[DB_CLEAR_ERROR]", err);
+      return formatResponse(false, null, "Database wipe failed", 500);
     }
   },
   {

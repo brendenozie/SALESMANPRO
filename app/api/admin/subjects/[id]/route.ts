@@ -47,7 +47,7 @@ async function handleGET(request: Request, { params }: { params: { id: string } 
   //   return formatResponse(true, response);
   // } catch (error: any) {
   //   console.error(`Error fetching subject with ID ${id}:`, error);
-  //   return formatResponse(false, null, error.message, 500);
+  //   return formatResponse(false, null, "Failed to process subject", 500);
   // }
 }
 
@@ -80,7 +80,8 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
       return formatResponse(false, null, "A subject with this name already exists.", 409);
     }
 
-    return formatResponse(false, null, error.message, 500);
+    console.error("[SUBJECTS_ID_ERROR]", error);
+    return formatResponse(false, null, "Failed to process subject request", 500);
   }
 }
 
@@ -104,7 +105,8 @@ async function handleDELETE(request: Request, { params }: { params: { id: string
       return formatResponse(false, null, "Cannot delete subject: It is linked to existing courses. Please reassign them first.", 409);
     }
 
-    return formatResponse(false, null, error.message, 500);
+    console.error("[SUBJECTS_ID_ERROR]", error);
+    return formatResponse(false, null, "Failed to process subject request", 500);
   }
 }
 

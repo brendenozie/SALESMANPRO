@@ -102,7 +102,8 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
     if (err.code === "P2025") {
       return formatResponse(false, null, "Photo not found", 404);
     }
-    return formatResponse(false, null, err.message || "Failed to update photo", 500);
+    console.error("[PUT /api/admin/photos/[id]] Error:", err);
+    return formatResponse(false, null, "Failed to update photo", 500);
   }
 });
 
@@ -141,6 +142,7 @@ export const DELETE = withApiHandler(async (request: Request, context: any) => {
     if (err.code === "P2025") {
       return formatResponse(false, null, "Photo not found", 404);
     }
-    return formatResponse(false, null, err.message || "Failed to delete photo", 500);
+    console.error("[DELETE /api/admin/photos/[id]] Error:", err);
+    return formatResponse(false, null, "Failed to delete photo", 500);
   }
 });

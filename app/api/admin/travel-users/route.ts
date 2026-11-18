@@ -61,7 +61,7 @@ async function handleGET(request: Request) {
     return formatResponse(true, formattedClients);
   } catch (error: any) {
     console.error("Error fetching clients:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch clients", 500);
+    return formatResponse(false, null, "Failed to fetch clients", 500);
   }
 }
 
@@ -147,7 +147,7 @@ async function handlePOST(request: Request) {
     return formatResponse(true, formattedNewClient, undefined, 201);
   } catch (error: any) {
     console.error("Error creating client:", error);
-    return formatResponse(false, null, error.message || "Failed to create client", 500);
+    return formatResponse(false, null, "Failed to create client", 500);
   }
 }
 

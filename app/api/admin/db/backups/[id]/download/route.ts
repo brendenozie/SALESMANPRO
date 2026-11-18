@@ -71,7 +71,8 @@ export const GET = withApiHandler(
         200
       );
     } catch (err: any) {
-      return formatResponse(false, null, `Failed to generate download URL: ${err.message}`, 500);
+      console.error("[DB_BACKUP_DOWNLOAD_ERROR]", err);
+      return formatResponse(false, null, "Failed to generate download URL", 500);
     }
   },
   {

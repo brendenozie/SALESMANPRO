@@ -73,7 +73,7 @@ async function updateSponsor(req: Request, context: any) {
     return formatResponse(true, updatedSponsor, "Sponsor updated successfully", 200);
   } catch (error: any) {
     console.error(`Error updating sponsor with ID ${id}:`, error);
-    return formatResponse(false, null, error.message || "Failed to update sponsor", 500);
+    return formatResponse(false, null, "Failed to update sponsor", 500);
   }
 }
 
@@ -106,7 +106,7 @@ async function deleteSponsor(req: Request, context: any) {
     return formatResponse(true, null, "Sponsor deleted successfully", 200);
   } catch (error: any) {
     console.error(`Error deleting sponsor with ID ${id}:`, error);
-    return formatResponse(false, null, error.message || "Failed to delete sponsor", 500);
+    return formatResponse(false, null, "Failed to delete sponsor", 500);
   }
 }
 

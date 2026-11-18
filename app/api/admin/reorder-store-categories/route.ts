@@ -40,6 +40,6 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     return formatResponse(true, { updated: categories.length }, "Categories reordered successfully", 200);
   } catch (error: any) {
     console.error("[reorder-store-categories] Error:", error);
-    return formatResponse(false, null, error.message || "Failed to reorder categories", 500);
+    return formatResponse(false, null, "Failed to reorder categories", 500);
   }
 });

@@ -49,7 +49,7 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
         return formatResponse(true, updatedAllocation, "Resident checked out successfully", 200);
       } catch (error: any) {
         console.error("[CHECKOUT_PATCH_ERROR]", error);
-        return formatResponse(false, null, error.message || "Internal Server Error", 400);
+        return formatResponse(false, null, "Internal Server Error", 400);
       }
     }
 

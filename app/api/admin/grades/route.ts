@@ -179,12 +179,7 @@ export const GET = withApiHandler(
       );
     } catch (err: any) {
       console.error("[GRADES_GET_ERROR]", err);
-      return formatResponse(
-        false,
-        null,
-        err.message || "Failed to fetch gradebook",
-        500,
-      );
+      return formatResponse(false, null, "Failed to fetch gradebook", 500);
     }
   },
   { requireAuth: true },

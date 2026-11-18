@@ -50,7 +50,7 @@ async function handleGET(request: Request, context: any) {
     return formatResponse(true, formatted, "Video fetched successfully", 200);
   } catch (error: any) {
     console.error("Error fetching video:", error);
-    return formatResponse(false, null, error.message || "Failed to fetch video", 500);
+    return formatResponse(false, null, "Failed to fetch video", 500);
   }
 }
 
@@ -120,7 +120,7 @@ async function handlePUT(request: Request, context: any) {
     return formatResponse(true, formatted, "Video updated successfully", 200);
   } catch (error: any) {
     console.error("Error updating video:", error);
-    return formatResponse(false, null, error.message || "Failed to update video", 500);
+    return formatResponse(false, null, "Failed to update video", 500);
   }
 }
 
@@ -162,7 +162,7 @@ async function handleDELETE(request: Request, context: any) {
     if ((error as any).code === "P2025") {
       return formatResponse(false, null, "Video not found", 404);
     }
-    return formatResponse(false, null, error.message || "Failed to delete video", 500);
+    return formatResponse(false, null, "Failed to delete video", 500);
   }
 }
 

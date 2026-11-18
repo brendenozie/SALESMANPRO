@@ -168,7 +168,8 @@ export const PUT = withApiHandler(async (request, context: any) => {
     return formatResponse(true, updatedContent, "Content updated successfully", 200);
   } catch (error: any) {
     console.error(`[content/PUT] Error updating content ${id}:`, error);
-    return formatResponse(false, null, error.message || "Failed to update content", 500);
+    console.error("[PUT /api/admin/content/[id]] Error:", error);
+    return formatResponse(false, null, "Failed to update content", 500);
   }
 });
 
@@ -205,6 +206,7 @@ export const DELETE = withApiHandler(async (_request, context: any) => {
     return formatResponse(true, null, "Content deleted successfully", 200);
   } catch (error: any) {
     console.error(`[content/DELETE] Error deleting content ${id}:`, error);
-    return formatResponse(false, null, error.message || "Failed to delete content", 500);
+    console.error("[DELETE /api/admin/content/[id]] Error:", error);
+    return formatResponse(false, null, "Failed to delete content", 500);
   }
 });

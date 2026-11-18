@@ -53,7 +53,8 @@ export const POST = withApiHandler(
       assertSchoolRole(actor, ["SCHOOL_ADMIN", "TEACHER"], "generate report card comments");
     } catch (err: any) {
       if (err instanceof SchoolAuthorizationError) {
-        return formatResponse(false, null, err.message, err.statusCode);
+        const clientErr = err.message;
+    return formatResponse(false, null, clientErr, err.statusCode);
       }
       throw err;
     }

@@ -22,7 +22,8 @@ export const POST = withApiHandler(
       const result = await backupService.testRestore(backupId);
       return formatResponse(true, result, "Restore test completed successfully", 200);
     } catch (err: any) {
-      return formatResponse(false, null, `Restore test failed: ${err.message}`, 500);
+      console.error("[DB_BACKUP_TEST_RESTORE_ERROR]", err);
+      return formatResponse(false, null, "Restore test failed", 500);
     }
   },
   {

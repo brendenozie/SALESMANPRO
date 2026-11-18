@@ -21,7 +21,8 @@ export const GET = withApiHandler(
       const summary = await backupService.getHealthSummary();
       return formatResponse(true, summary, "Backup health status retrieved", 200);
     } catch (err: any) {
-      return formatResponse(false, null, `Health evaluation failed: ${err.message}`, 500);
+      console.error("[DB_HEALTH_ERROR]", err);
+      return formatResponse(false, null, "Health evaluation failed", 500);
     }
   },
   {

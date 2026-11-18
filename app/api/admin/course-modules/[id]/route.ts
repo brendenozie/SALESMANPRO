@@ -58,7 +58,8 @@ export const PATCH = withApiHandler(async (req, context: { params: Promise<{ id:
     return formatResponse(true, updated, "Module updated", 200);
   } catch (error) {
     if (error instanceof EducationModelError) {
-      return formatResponse(false, null, error.message, error.statusCode);
+      const errMessage = error.message;
+      return formatResponse(false, null, errMessage, error.statusCode);
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       return formatResponse(false, null, "Module not found", 404);
@@ -92,7 +93,8 @@ export const DELETE = withApiHandler(async (req, context: { params: Promise<{ id
     return formatResponse(true, { deletedId: id }, "Module deleted successfully", 200);
   } catch (error) {
     if (error instanceof EducationModelError) {
-      return formatResponse(false, null, error.message, error.statusCode);
+      const errMessage = error.message;
+      return formatResponse(false, null, errMessage, error.statusCode);
     }
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
       return formatResponse(false, null, "Module not found", 404);

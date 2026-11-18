@@ -453,7 +453,7 @@ async function handlePost(req: Request, context: any) {
     return formatResponse(
       false,
       null,
-      err.message || "Failed to process inventory restock transaction",
+      "Failed to process inventory restock transaction",
       400,
     );
   }

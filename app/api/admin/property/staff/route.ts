@@ -110,7 +110,7 @@ async function createStaff(req: Request, context: HandlerContext) {
 
         return formatResponse(true, result, "Staff created successfully", 201);
       } catch (error: any) {
-        return formatResponse(false, null, error.message || "Failed to create staff", 400);
+        return formatResponse(false, null, "Failed to create staff", 400);
       }
     }
 

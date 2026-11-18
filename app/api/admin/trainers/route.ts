@@ -61,7 +61,7 @@ async function handleGET(request: Request) {
     return formatResponse(true, formatted, "Fetched (Cached)", 200);
   } catch (error: any) {
     console.error('Error fetching trainers:', error);
-    return formatResponse(false, null, error.message || 'Failed to fetch trainers', 500);
+    return formatResponse(false, null, 'Failed to fetch trainers', 500);
   }
 }
 
@@ -144,7 +144,7 @@ async function handlePOST(request: Request) {
     return formatResponse(true, formatted, "Trainer created successfully", 201);
   } catch (error: any) {
     console.error('Error creating trainer:', error);
-    return formatResponse(false, null, error.message || 'Failed to create trainer', 500);
+    return formatResponse(false, null, 'Failed to create trainer', 500);
   }
 }
 

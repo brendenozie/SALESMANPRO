@@ -95,7 +95,7 @@ async function handlePUT(request: Request, context: any) {
     return formatResponse(true, updatedUser, "User updated successfully", 200);
   } catch (error: any) {
     console.error("Error updating user:", error);
-    return formatResponse(false, null, error.message || "Failed to update user", 500);
+    return formatResponse(false, null, "Failed to update user", 500);
   }
 }
 
@@ -131,7 +131,7 @@ async function handleDELETE(_request: Request, context: any) {
     return formatResponse(true, null, "User deleted successfully", 200);
   } catch (error: any) {
     console.error("Error deleting user:", error);
-    return formatResponse(false, null, error.message || "Failed to delete user", 500);
+    return formatResponse(false, null, "Failed to delete user", 500);
   }
 }
 

@@ -24,7 +24,7 @@ async function getRequests(req: Request) {
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   try {
     // 2. Parallelize Data and Count queries
@@ -70,7 +70,7 @@ async function getRequests(req: Request) {
         },
         companyId,
       }, 60);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, {
       requests,
@@ -89,34 +89,3 @@ async function getRequests(req: Request) {
 }
 
 export const GET = withApiHandler(getRequests, { requireAuth: true });
-// import { NextResponse } from "next/server";
-
-
-//     const formattedRequests = productRequests.map((request) => ({
-//       requestId: request.id,
-//       productId: request.productId,
-//       productName: request.product?.name || "Unknown Product",
-//       quantityRequested: request.quantity,
-//       salesAgentId: request.requester?.id || "",
-//       salesAgentName: request.requester?.name || "Unassigned",
-//       status: request.status || "Pending",
-//       requestedAt: request.createdAt?.toISOString(),
-//     }));
-
-//     return NextResponse.json({
-//       agentId,
-//       requests: formattedRequests,
-//     });
-//   } catch (error: any) {
-//     console.error("Error fetching product requests:", error);
-//     return NextResponse.json(
-//       {
-//         message: "An error occurred while fetching product requests.",
-//         error: error.message || "Unknown error",
-//       },
-//       { status: 500 }
-//     );
-//   }
-// }
-
-// export const GET = withApiHandler(getRequests, { requireAuth: true });

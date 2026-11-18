@@ -231,7 +231,8 @@ const getInventoryLabelProducts = async (req: Request, context: any) => {
     );
   } catch (error: any) {
     console.error("[INVENTORY_LABEL_PRODUCTS_ERROR]", error);
-    return formatResponse(false, null, error.message, 500);
+    console.error("[POST /api/admin/inventory/label-products] Error:", error);
+    return formatResponse(false, null, "Failed to process product labels", 500);
   }
 };
 

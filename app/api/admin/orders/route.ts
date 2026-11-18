@@ -171,7 +171,8 @@ async function handleGetSellerOrders(req: Request, { params }: RouteParams) {
     return formatResponse(true, responseData, "Orders fetched successfully", 200);
   } catch (error: any) {
     console.error("[ORDERS_FETCH_ERROR]", error);
-    return formatResponse(false, null, error.message, 500);
+    console.error("[GET /api/admin/orders] Error:", error);
+    return formatResponse(false, null, "Failed to fetch orders", 500);
   }
 }
 

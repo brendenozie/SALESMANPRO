@@ -62,7 +62,7 @@ async function repeatStudent(
     } catch (e) {}
     return formatResponse(true, result, "Student retained successfully", 201);
   } catch (error: any) {
-    return formatResponse(false, null, error.message, 500);
+    return formatResponse(false, null, "Failed to process student repeat", 500);
   }
 }
 

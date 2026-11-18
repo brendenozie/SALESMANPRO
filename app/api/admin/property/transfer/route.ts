@@ -57,7 +57,7 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 
       return formatResponse(true, result, "Transfer completed successfully", 200);
     } catch (error: any) {
-      return formatResponse(false, null, error.message, 400);
+      return formatResponse(false, null, "Failed to transfer property", 400);
     }
   }
 

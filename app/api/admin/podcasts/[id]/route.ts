@@ -84,12 +84,7 @@ const putHandler = async (
     if (error.code === "P2025") {
       return formatResponse(false, null, "Podcast not found", 404);
     }
-    return formatResponse(
-      false,
-      null,
-      `Failed to update podcast: ${error.message}`,
-      500
-    );
+    return formatResponse(false, null, "Failed to update podcast", 500);
   }
 };
 
@@ -116,12 +111,7 @@ const deleteHandler = async (
     if (error.code === "P2025") {
       return formatResponse(false, null, "Podcast not found", 404);
     }
-    return formatResponse(
-      false,
-      null,
-      `Failed to delete podcast: ${error.message}`,
-      500
-    );
+    return formatResponse(false, null, "Failed to delete podcast", 500);
   }
 };
 

@@ -45,7 +45,7 @@ const slugify = (text: string) =>
         return formatResponse(true, tourPackage);
       } catch (error: any) {
         console.error("Error fetching tour package:", error);
-        return formatResponse(false, null, error.message || "Failed to fetch tour package", 500);
+        return formatResponse(false, null, "Failed to fetch tour package", 500);
       }
     }
 
@@ -159,7 +159,7 @@ const slugify = (text: string) =>
         return formatResponse(true, updatedPackage, "Tour package updated successfully");
       } catch (error: any) {
         console.error("Error updating tour package:", error);
-        return formatResponse(false, null, error.message || "Failed to update tour package", 500);
+        return formatResponse(false, null, "Failed to update tour package", 500);
       }
     }
 
@@ -195,7 +195,7 @@ const slugify = (text: string) =>
         return formatResponse(true, null, "Tour package deleted successfully");
       } catch (error: any) {
         console.error("Error deleting tour package:", error);
-        return formatResponse(false, null, error.message || "Failed to delete tour package", 500);
+        return formatResponse(false, null, "Failed to delete tour package", 500);
       }
     }
 
