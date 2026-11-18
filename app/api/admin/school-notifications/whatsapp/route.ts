@@ -21,7 +21,7 @@ export const POST = withApiHandler(
     const body = await request.json();
     const { action, studentId, studentIds, classroomId, status, date, termName, overallGrade, gpa } = body;
 
-    const companyId = context.user?.companyId;
+    const companyId = context.companyId || context.user?.companyId;
     if (!companyId) {
       return formatResponse(false, null, "Authentication with company context required", 401);
     }

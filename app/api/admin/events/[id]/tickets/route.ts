@@ -161,13 +161,11 @@ async function getTickets(request: Request, { params }: Params) {
 // POST /api/admin/events/[id]/tickets
 // =========================================================
 
-async function createTicket(request: Request, { params }: Params) {
-  const { id: eventId } = await params;
-
+async function createTicket(request: Request, context: any) {
+  const { id: eventId } = await context.params;
   const body = await request.json();
-
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const {
-    companyId,
 
     name,
     description,

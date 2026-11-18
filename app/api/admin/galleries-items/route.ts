@@ -3,7 +3,8 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheDel } from "@/lib/cache";
 
-export const POST = withApiHandler(async (request) => {
+export const POST = withApiHandler(async (request, context) => {
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { galleryId, images } = body;
 
@@ -48,7 +49,8 @@ export const POST = withApiHandler(async (request) => {
   return formatResponse(true, created, "Media items added", 201);
 });
 
-export const PATCH = withApiHandler(async (request) => {
+export const PATCH = withApiHandler(async (request, context) => {
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { id, caption, altText, featured } = body;
 

@@ -34,9 +34,10 @@ export const GET = withApiHandler(async (request) => {
   return formatResponse(true, galleries, "Fetched", 200);
 });
 
-export const POST = withApiHandler(async (request) => {
+export const POST = withApiHandler(async (request, context) => {
   const body = await request.json();
-  const { title, description, type, companyId } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { title, description, type } = body;
 
   if (!title || !companyId) {
     return formatResponse(false, null, "Required fields missing", 400);

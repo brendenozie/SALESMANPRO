@@ -8,10 +8,10 @@ interface RouteParams {
 }
 
 // PUT /api/admin/library/categories/[id]
-const updateCategoryLogic = async (request: Request, { params }: RouteParams) => {
-  const { id } = await params;
+const updateCategoryLogic = async (request: Request, context: any) => {
+  const { id } = await (context.params || context);
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
   const body = await request.json();
   const { name } = body;
 

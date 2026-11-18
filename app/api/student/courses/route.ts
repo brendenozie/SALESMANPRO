@@ -80,9 +80,10 @@ const getCourses = async (request: Request) => {
 // --------------------
 // POST /api/courses
 // --------------------
-const createCourse = async (request: Request) => {
+const createCourse = async (request: Request, context: any) => {
   const body = await request.json();
-  const { title, description, imageUrl, credits, code, companyId, academicLevelIds } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { title, description, imageUrl, credits, code, academicLevelIds } = body;
 
   if (!title || !companyId || !code) {
     return formatResponse(

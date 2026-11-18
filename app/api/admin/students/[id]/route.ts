@@ -136,6 +136,7 @@ async function getStudent(req: Request, context: RouteContext) {
 // --- PATCH /api/admin/students/[id] ---
 async function updateStudent(req: Request, context: RouteContext) {
   const { id: studentId } = await context.params;
+  const companyId = context.companyId || (context as any).user?.companyId;
   const body = await req.json();
 
   const {

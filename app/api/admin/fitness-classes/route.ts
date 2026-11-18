@@ -109,11 +109,8 @@ export const GET = withApiHandler(getProgramsLogic);
 
 // --- POST Handler Logic (Create New Program/Class) ---
 const postProgramsLogic = async (request: Request, context: RouteContext) => {
-  // Note: Original code pulls 'id' from searchParams and uses it as companyId.
-
   const { searchParams } = new URL(request.url);
-
-  const companyId = searchParams.get("id");
+  const companyId = context.companyId || (context as any)?.user?.companyId || searchParams.get("id");
 
   if (!companyId) {
     return formatResponse(

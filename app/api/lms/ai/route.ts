@@ -8,14 +8,11 @@ import {
   getAcademyAdminQualitySummary,
 } from "@/lib/lms/onlineCoursesAIService";
 
-export const POST = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success || !auth.user?.id) {
-    return formatResponse(false, null, auth.error || "Unauthorized", 401);
-  }
-
+export const POST = withApiHandler(async (request: Request, context: any) => {
   const body = await request.json();
-  const { companyId, action, courseId, lessonId, question, topic, targetAudience, moduleCount } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    action, courseId, lessonId, question, topic, targetAudience, moduleCount } = body;
 
   if (!companyId || !action) {
     return formatResponse(false, null, "companyId and action are required", 400);

@@ -80,8 +80,9 @@ export const GET = withApiHandler(async (_req, { params }) => {
 });
 
 
-export const PATCH = withApiHandler(async (req, { params }) => {
-  const { id } = params;
+export const PATCH = withApiHandler(async (req, context) => {
+  const { id } = context.params;
+  const companyId = context.companyId || context?.user?.companyId;
   const body = await req.json();
   const { academicLevelIds, educatorIds, ...data } = body;
 

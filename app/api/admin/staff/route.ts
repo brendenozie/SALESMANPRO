@@ -36,7 +36,7 @@ async function formatStaffData(staffMember: any) {
 // GET all staff
 async function getAllStaff(req: Request, context: any) {
   const { searchParams } = new URL(req.url);
-  const companyId = context?.companyId;
+  const companyId = context.companyId;
   const searchTerm = searchParams.get("searchTerm") || "";
   const filterStatus = searchParams.get("filterStatus");
 
@@ -91,7 +91,7 @@ async function getAllStaff(req: Request, context: any) {
 async function createStaff(req: Request, context: any) {
   const body = await req.json();
   const { name, email, phone, profilePicture, jobTitle, department, employmentStatus, startDate, loginCode } = body;
-  const companyId = context?.companyId;
+  const companyId = context.companyId;
 
   if (!name || !email || !jobTitle || !department || !companyId) {
     return formatResponse(false, null, "Missing required fields: name, email, jobTitle, department, companyId", 400);

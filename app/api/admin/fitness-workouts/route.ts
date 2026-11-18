@@ -32,7 +32,8 @@ export const GET = withApiHandler(
 );
 
 export const POST = withApiHandler(
-  async (req, { companyId }) => {
+  async (req, context) => {
+    const companyId = context.companyId;
     if (!companyId) {
       return formatResponse(false, null, "Authorized tenant companyId is required", 403);
     }

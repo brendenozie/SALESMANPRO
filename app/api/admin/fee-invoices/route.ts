@@ -109,9 +109,10 @@ export const GET = withApiHandler(async (request: NextRequest) => {
 });
 
 // POST /api/admin/fee-invoices
-export const POST = withApiHandler(async (request: NextRequest) => {
+export const POST = withApiHandler(async (request: NextRequest, context) => {
   const body = await request.json();
-  const { action, companyId, academicYear, term, dueDate, studentIds, classroomId, feeStructureId, customItems } = body;
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const { action, academicYear, term, dueDate, studentIds, classroomId, feeStructureId, customItems } = body;
 
   if (!companyId || !academicYear || !term) {
     return formatResponse(false, null, "companyId, academicYear, and term are required.", 400);

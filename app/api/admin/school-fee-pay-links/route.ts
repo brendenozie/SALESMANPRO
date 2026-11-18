@@ -81,8 +81,8 @@ export const GET = withApiHandler(
 export const POST = withApiHandler(
   async (request: NextRequest, context: any) => {
     const body = await request.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
     const {
-      companyId,
       studentFeeRecordId,
       allowPartial = true,
       minimumAmount = 100,

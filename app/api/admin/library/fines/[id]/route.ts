@@ -8,10 +8,10 @@ interface RouteParams {
 }
 
 // PUT /api/admin/library/fines/[id]
-const updateFineLogic = async (request: Request, { params }: RouteParams) => {
-  const { id } = await params;
+const updateFineLogic = async (request: Request, context: any) => {
+  const { id } = await (context.params || context);
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
   const body = await request.json();
 
   const existing = await prisma.libraryFine.findFirst({

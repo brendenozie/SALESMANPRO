@@ -47,7 +47,7 @@ async function handleGetFeeRecords(request: Request) {
   
 
 //   const body = await request.json();
-//   const { studentName, studentClass, term, academicYear, totalFeesDue, amountPaid, dueDate, companyId } = body;
+// legacy commented block
 
 //   // Basic validation
 //   if (!studentName || !studentClass || !term || !academicYear || totalFeesDue === undefined || amountPaid === undefined || !companyId) {
@@ -60,8 +60,9 @@ async function handleGetFeeRecords(request: Request) {
 //   return formatResponse(true, newRecord, null, 201);
 // }
 
-async function handlePostFeeRecord(request: Request) {
+async function handlePostFeeRecord(request: Request, context: any) {
   const body = await request.json();
+  const schoolId = context.companyId || context?.user?.companyId || body.schoolId || body.companyId;
 
   const {
     studentId,
@@ -71,7 +72,6 @@ async function handlePostFeeRecord(request: Request) {
     dueDate,
     invoiceNumber,
     feeItemIds,
-    schoolId,
   } = body;
 
   if (!academicYear || !term || !feeItemIds?.length || !schoolId) {

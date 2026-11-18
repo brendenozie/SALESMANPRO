@@ -46,14 +46,10 @@ export const GET = withApiHandler(async (request: Request) => {
   return formatResponse(true, posts, "Course Q&A fetched", 200);
 });
 
-export const POST = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success || !auth.user?.id) {
-    return formatResponse(false, null, auth.error || "Unauthorized", 401);
-  }
-
+export const POST = withApiHandler(async (request: Request, context: any) => {
   const body = await request.json();
-  const { companyId, courseId, content } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { courseId, content } = body;
 
   if (!companyId || !courseId || !content?.trim()) {
     return formatResponse(false, null, "companyId, courseId, and content are required", 400);

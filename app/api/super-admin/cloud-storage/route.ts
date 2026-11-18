@@ -251,7 +251,8 @@ function handleError(err: any) {
 );
 
       export const POST = withApiHandler(
-        async (req) => {
+        async (req, context: any) => {
+          const companyId = context.companyId || context.user?.companyId;
           try {
             const admin = await requireCloudStorageAdmin(req as any);
             const body = await req.json().catch(() => ({}));

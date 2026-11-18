@@ -22,7 +22,8 @@ export const POST = withApiHandler(
         return parsed.error;
       }
 
-      const { companyId, slug } = parsed.data;
+      const { slug } = parsed.data;
+      const companyId = context.companyId || parsed.data.companyId;
 
       const company = await prisma.company.findFirst({
         where: companyId ? { id: companyId } : { slug },

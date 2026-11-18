@@ -28,9 +28,10 @@ async function handleGetInventoryItem(
 // =======================================================================
 async function handlePutInventoryItem(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  context: any
 ) {
-  const { id } = await params;
+  const { id } = await (context.params || context);
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { quantity, reorderThreshold, price, name, category } = body;
 

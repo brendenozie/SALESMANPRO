@@ -102,9 +102,10 @@ async function getInventoryItem(
 
 async function updateInventoryItem(
   request: Request,
-  { params }: { params: { adminSlug: string; id: string } }
+  context: any
 ) {
-  const { adminSlug, id } = params;
+  const { adminSlug, id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { quantity, reorderThreshold, userId } = body; // userId of the admin for logging
 

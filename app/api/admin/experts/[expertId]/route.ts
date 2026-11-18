@@ -50,9 +50,9 @@ function formatExpertData(expertData : Expert) {
 
 // PUT /api/admin/[adminSlug]/experts/[expertId]
 // Updates an existing expert's details.
-async function updateExpert(request: Request, { params }: Params) {
-  
-  const { adminSlug, expertId } = params;
+async function updateExpert(request: Request, context: any) {
+  const { adminSlug, expertId } = context.params;
+  const companyId = context.companyId || context?.user?.companyId;
 
   const body = await request.json();
   const {

@@ -41,7 +41,8 @@ async function getAllStudentFees(req: Request, context: Context) {
 }
 ``
 // POST handler – create a new student fee record
-async function createStudentFee(req: Request) {
+async function createStudentFee(req: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   
   try {
     const body: { studentId: string; academicYear: string; term: string } = await req.json();

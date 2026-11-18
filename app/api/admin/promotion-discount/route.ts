@@ -69,9 +69,9 @@ export const GET = withApiHandler(async (request: Request) => {
 });
 
 // POST /api/admin/[adminSlug]/promotions
-export const POST = withApiHandler(async (request: Request) => {
+export const POST = withApiHandler(async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
 
   if (!companyId) {
     return formatResponse(false, null, "companyId is required", 400);

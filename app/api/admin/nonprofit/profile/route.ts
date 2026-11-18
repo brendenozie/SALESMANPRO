@@ -55,7 +55,9 @@ export const GET = withApiHandler(
 );
 
 export const PUT = withApiHandler(
-  async (request: Request, { companyId, user }) => {
+  async (request: Request, context: any) => {
+    const companyId = context.companyId;
+    const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
     if (!hasNonprofitCapability(user, "ORG_SETTINGS")) {
       return formatResponse(false, null, "Forbidden: Admin permissions required", 403);

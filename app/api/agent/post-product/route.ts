@@ -5,10 +5,17 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-async function createProduct(req: Request) {
-
+async function createProduct(req: Request, context: any) {
   const body = await req.json();
-  const { name, description, category, tags, price, companyId, productCategoryId } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    name,
+    description,
+    category,
+    tags,
+    price,
+    productCategoryId,
+  } = body; productCategoryId } = body;
 
   // Validate required fields
   if (!name || !price || !companyId) {

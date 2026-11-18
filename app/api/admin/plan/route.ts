@@ -98,11 +98,10 @@ const getHandler = async (request: Request) => {
   );
 };
 
-const postHandler = async (request: Request) => {
+const postHandler = async (request: Request, context: any) => {
   const data = await request.json();
-
+  const companyId = context.companyId || context.user?.companyId || data.companyId;
   const {
-    companyId,
     name,
     description,
     priceMonthly,

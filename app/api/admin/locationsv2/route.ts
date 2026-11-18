@@ -136,9 +136,9 @@ async function handleGetLocations(req: Request, { params }: RouteParams) {
 
 // --- POST Handler Core Logic ---
 
-async function handlePostLocation(request: Request, { params }: RouteParams) {
+async function handlePostLocation(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
 
   const body = await request.json();
   const {

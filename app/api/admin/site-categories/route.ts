@@ -37,8 +37,9 @@ export const GET = withApiHandler(async (request) => {
   return formatResponse(true, categories, "Fetched", 200);
 });
 
-export const POST = withApiHandler(async (request) => {
+export const POST = withApiHandler(async (request, context) => {
   const body = await request.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { name, icon, variants = [], status = "active" } = body;
 
   const category = await prisma.companyCategory.create({

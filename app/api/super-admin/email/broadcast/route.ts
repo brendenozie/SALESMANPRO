@@ -8,6 +8,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
     export const POST = withApiHandler(
       async (req, context) => {
+        const companyId = context.companyId || context.user?.companyId;
         try {
           const admin = context.user!;
           const body = await req.json();

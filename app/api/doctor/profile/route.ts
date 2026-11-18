@@ -64,7 +64,8 @@ async function getDoctorProfile(request: Request) {
 }
 
 // ================= PUT =================
-async function updateDoctorProfile(request: Request) {
+async function updateDoctorProfile(request: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   const authCtx = await authenticateDoctorRequest(request);
   if (authCtx.error) return authCtx.error;
   const doctorId = authCtx.doctor.id;

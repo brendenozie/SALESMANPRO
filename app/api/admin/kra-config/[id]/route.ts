@@ -93,8 +93,9 @@ async function handleGetInvoice(request: Request, { params }: RouteParams) {
 
 // --- PUT Handler ---
 
-async function handlePutInvoice(request: Request, { params }: RouteParams) {
-  const { adminSlug, id } = params;
+async function handlePutInvoice(request: Request, context: any) {
+  const { adminSlug, id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
 
   const { status, paymentMethod, amountPaid, notes } = body;

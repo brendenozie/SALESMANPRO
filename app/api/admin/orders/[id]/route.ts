@@ -8,12 +8,11 @@ import { restoreOrderInventoryOnCancellation } from "@/lib/inventory/inventory-s
 
 type RouteParams = { params: Promise<{ id: string }> };
 
-async function handleUpdateWholeOrder(req: Request, { params }: RouteParams) {
-  const { id: orderId } = await params;
+async function handleUpdateWholeOrder(req: Request, context: any) {
+  const { id: orderId } = await (context.params || context);
   const { searchParams } = new URL(req.url);
-
   const status = searchParams.get("status") as OrderStatus;
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
   const riderId = searchParams.get("riderId");
 
   if (!orderId || !status || !companyId) {

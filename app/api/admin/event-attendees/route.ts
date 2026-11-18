@@ -75,7 +75,8 @@ async function getAttendees(request: Request) {
   return formatResponse(true, attendees, "Attendees fetched successfully", 200);
 }
 
-async function updateAttendeeStatus(request: Request) {
+async function updateAttendeeStatus(request: Request, context: any) {
+  const companyId = context.companyId || context?.user?.companyId;
   const body = await request.json().catch(() => ({}));
   const { attendeeId, id, checkInStatus } = body;
   const targetId = attendeeId || id;

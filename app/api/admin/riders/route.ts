@@ -28,8 +28,8 @@ export const GET = withApiHandler(async (request, context) => {
     where: {
       companyId,
       user: { role: 'RIDER' },
-      take: 200,
     },
+    take: 200,
     include: {
       user: true,
       transactions: { orderBy: { date: "desc" } },
@@ -78,9 +78,10 @@ export const GET = withApiHandler(async (request, context) => {
 
 // POST /api/sales-agents
 // Creates a new sales agent (User + SalesAgent profile)
-export const POST = withAuthAndRateLimit(async (request) => {
+export const POST = withApiHandler(async (request, context) => {
   const body = await request.json();
-  const { name, email, phoneNumber, password, companyId, specialties, regions, profileImageUrl } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { name, email, phoneNumber, password, specialties, regions, profileImageUrl } = body;
 
   if (!name || !email || !phoneNumber || !companyId) {
     return formatResponse(false, null, "Missing required fields", 400);

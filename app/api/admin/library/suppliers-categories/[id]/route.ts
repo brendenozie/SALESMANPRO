@@ -7,10 +7,10 @@ interface RouteParams {
 }
 
 // PUT /api/admin/library/suppliers-categories/[id]
-const updateSupCatLogic = async (request: Request, { params }: RouteParams) => {
-  const { id } = await params;
+const updateSupCatLogic = async (request: Request, context: any) => {
+  const { id } = await (context.params || context);
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
   const body = await request.json();
 
   if (!companyId) return formatResponse(false, null, "Company ID required.", 400);

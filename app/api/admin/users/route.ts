@@ -98,9 +98,9 @@ async function handleGET(request: Request) {
 
 // POST /api/users
 // Handles creating a new user
-async function handlePOST(request: Request) {
-  try {
-    const { companyId, ...userData } = await request.json();
+async function handlePOST(request: Request, context: any) {
+  const { companyId: bodyCompanyId, ...userData } = await request.json();
+  const companyId = context.companyId || context.user?.companyId || bodyCompanyId;
 
     if (!userData || !userData.email || !companyId) {
       return formatResponse(false, null, "Invalid request body or missing companyId", 400);

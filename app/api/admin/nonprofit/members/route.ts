@@ -50,7 +50,9 @@ export const GET = withApiHandler(
 );
 
 export const POST = withApiHandler(
-  async (request: Request, { companyId, user }) => {
+  async (request: Request, context: any) => {
+    const companyId = context.companyId;
+    const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
     if (!hasNonprofitCapability(user, "MEMBERSHIP_ADMIN")) {
       return formatResponse(false, null, "Forbidden", 403);
@@ -106,7 +108,9 @@ export const POST = withApiHandler(
 );
 
 export const PATCH = withApiHandler(
-  async (request: Request, { companyId, user }) => {
+  async (request: Request, context: any) => {
+    const companyId = context.companyId;
+    const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
     if (!hasNonprofitCapability(user, "MEMBERSHIP_ADMIN")) {
       return formatResponse(false, null, "Forbidden", 403);

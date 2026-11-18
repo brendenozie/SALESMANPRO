@@ -5,7 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-async function handleInventory(req: Request) {
+async function handleInventory(req: Request, context: any) {
 
   const body = await req.json();
   const {
@@ -13,13 +13,14 @@ async function handleInventory(req: Request) {
     quantity,
     damaged,
     action,
-    companyId,
+    companyId: rawCompanyId,
     salesAgentId,
     reason,
     adminId,
     commissionRate,
     target,
   } = body;
+  const companyId = context.companyId || context.user?.companyId || rawCompanyId;
 
   // Validation
   if (!productId || !action || !quantity || quantity <= 0) {

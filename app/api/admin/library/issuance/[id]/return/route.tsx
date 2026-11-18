@@ -5,9 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 const patchHandler = async (
   req: Request,
-  { params }: { params: { id: string } }
+  context: any
 ) => {
-  const { id } = params;
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
 
   try {
     const result = await prisma.$transaction(async (tx) => {

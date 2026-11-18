@@ -73,9 +73,9 @@ async function getRegistration(request: Request, { params }: Params) {
 // PATCH /api/event-registrations/[id]
 // Updates an existing Event Registration by ID.
 // =======================================================================
-async function updateRegistration(request: Request, { params }: Params) {
-  
-  const { id } = params;
+async function updateRegistration(request: Request, context: any) {
+  const { id } = context.params;
+  const companyId = context.companyId || context?.user?.companyId;
   const body = await request.json();
   const { status, studentId, ...rest } = body;
 

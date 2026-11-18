@@ -42,7 +42,8 @@ async function getHandler(request: Request) {
   return formatResponse(true, formatted, "Diagnoses fetched successfully");
 }
 
-async function postHandler(request: Request) {
+async function postHandler(request: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   const authCtx = await authenticateDoctorRequest(request);
   if (authCtx.error) return authCtx.error;
   const doctorId = authCtx.doctor.id;

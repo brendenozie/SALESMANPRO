@@ -93,8 +93,10 @@ async function getHandler(
 // POST: Create a new CompanyLocation association for a store
 async function postHandler(
   req: Request,
-  { params }: { params: { storeId: string } }
+  context: any
 ) {
+  const storeId = context.params?.storeId || context.params?.id;
+  const companyId = context.companyId || context.user?.companyId || storeId;
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 

@@ -44,10 +44,9 @@ async function getCompanySettings(req: Request) {
 }
 
 // PUT update company settings
-async function updateCompanySettings(req: Request) {
-
+async function updateCompanySettings(req: Request, context: any) {
   const url = new URL(req.url);
-  const companyId = url.searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || url.searchParams.get("companyId");
 
   if (!companyId) return formatResponse(false, null, "Company ID is required", 400);
 

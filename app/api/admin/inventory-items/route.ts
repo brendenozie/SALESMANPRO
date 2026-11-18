@@ -27,9 +27,11 @@ async function handleGetInventoryItems(request: Request) {
 // =======================================================================
 // POST /api/admin/inventory-items
 // =======================================================================
-async function handlePostInventoryItem(request: Request) {
+async function handlePostInventoryItem(request: Request, context: any) {
   const body = await request.json();
-  const { companyId, name, price, category, quantity = 0, reorderThreshold = 5, sku, barcode } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    name, price, category, quantity = 0, reorderThreshold = 5, sku, barcode } = body;
 
   if (!companyId || !name) {
     return formatResponse(false, null, "companyId and name are required", 400);

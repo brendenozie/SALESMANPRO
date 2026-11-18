@@ -21,7 +21,9 @@ const authorizeAdmin = async (req: Request) => {
 };
 
 // --- PUT: Update an existing agent ---
-async function updateAgent(req: Request, { params }: { params: { id: string } }) {
+async function updateAgent(req: Request, context: any) {
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 

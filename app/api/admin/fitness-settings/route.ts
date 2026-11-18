@@ -28,10 +28,13 @@ const initializeSettings = async (companyId: string, companySlug: string, compan
 const getSettingsLogic = async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
   const companyIdentifier =
+    context.companyId ||
+    context?.user?.companyId ||
     searchParams.get("companyId") ||
     searchParams.get("id") ||
     searchParams.get("adminSlug") ||
     searchParams.get("slug") ||
+    body.companyId ||
     context?.params?.adminSlug;
 
   if (!companyIdentifier) {
@@ -69,6 +72,8 @@ const putSettingsLogic = async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
   const body = await request.json();
   const companyIdentifier =
+    context.companyId ||
+    context?.user?.companyId ||
     searchParams.get("companyId") ||
     searchParams.get("id") ||
     searchParams.get("adminSlug") ||

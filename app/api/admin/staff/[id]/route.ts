@@ -28,7 +28,7 @@ async function formatStaffData(staffMember: any) {
 
 async function getStaff(req: Request, context: any) {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
-  const companyId = context?.companyId;
+  const companyId = context.companyId;
   if (!id) return formatResponse(false, null, "Staff ID required", 400);
   if (!companyId) return formatResponse(false, null, "Unauthorized tenant scope", 403);
 
@@ -62,7 +62,7 @@ async function getStaff(req: Request, context: any) {
 
 async function updateStaff(req: Request, context: any) {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
-  const companyId = context?.companyId;
+  const companyId = context.companyId;
   if (!id) return formatResponse(false, null, "Staff ID required", 400);
   if (!companyId) return formatResponse(false, null, "Unauthorized tenant scope", 403);
 
@@ -112,7 +112,7 @@ async function updateStaff(req: Request, context: any) {
 
 async function deleteStaff(req: Request, context: any) {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
-  const companyId = context?.companyId;
+  const companyId = context.companyId;
   if (!id) return formatResponse(false, null, "Staff ID required", 400);
   if (!companyId) return formatResponse(false, null, "Unauthorized tenant scope", 403);
 

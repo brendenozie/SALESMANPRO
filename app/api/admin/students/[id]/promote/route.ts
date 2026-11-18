@@ -5,7 +5,9 @@ import { StudentLevelStatus } from "@prisma/client";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-async function promoteStudent(req: Request, { params }: { params: { id: string } }) {
+async function promoteStudent(req: Request, context: any) {
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
   try {
     const studentId = params.id;
     const body = await req.json();

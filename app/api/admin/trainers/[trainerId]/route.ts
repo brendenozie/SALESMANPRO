@@ -7,8 +7,9 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
 // PUT /api/admin/[adminSlug]/trainers/[trainerId]
 // Updates an existing trainer
-async function handlePUT(request: Request, { params }: { params: { adminSlug: string; trainerId: string } }) {
-  const { adminSlug, trainerId } = params;
+async function handlePUT(request: Request, context: any) {
+  const { adminSlug, trainerId } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
 
   try {
     const body = await request.json();

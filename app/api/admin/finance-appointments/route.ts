@@ -39,11 +39,11 @@ async function handleGetAppointments(request: Request) {
   return formatResponse(true, appointments, null, 200);
 }
 
-async function handlePostAppointment(request: Request) {
+async function handlePostAppointment(request: Request, context: any) {
   const body = await request.json();
   const auth = await authorizeFinanceTenant(request, body?.companyId || null);
   if (!auth.authorized) return auth.response;
-  const companyId = auth.companyId;
+  const companyId = context.companyId || auth.companyId;
 
   const { clientId, expertId, date, notes, status } = body;
 

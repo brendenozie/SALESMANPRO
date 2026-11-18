@@ -7,12 +7,11 @@ import { formatResponse } from "@/lib/formatResponse";
 
 type RouteParams = { params: Promise<{ id: string, itemId: string }> };
 
-async function handlePutOrderItem(req: Request, { params }: RouteParams) {
-  const { id: orderId, itemId: orderItemId } = await params;
+async function handlePutOrderItem(req: Request, context: any) {
+  const { id: orderId, itemId: orderItemId } = await (context.params || context);
   const { searchParams } = new URL(req.url);
-
   const riderId = searchParams.get("riderId");
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
   const status = searchParams.get("status") as OrderStatus;
 
   if (!orderItemId || !status) {

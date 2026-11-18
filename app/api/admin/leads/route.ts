@@ -77,11 +77,11 @@ async function getLeads(req: Request) {
 /**
  * POST: Create or update lead details dynamically
  */
-async function createLead(req: Request) {
+async function createLead(req: Request, context: any) {
   const body = await req.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     phone,
-    companyId,
     name,
     email,
     businessType,

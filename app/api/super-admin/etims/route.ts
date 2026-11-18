@@ -106,7 +106,8 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
  * Trigger bulk retry of failed queue.
  */
     export const POST = withApiHandler(
-      async () => {
+      async (_req, context: any) => {
+        const companyId = context.companyId || context.user?.companyId;
         try {
           const failedInvoices = await prisma.eTIMSInvoice.findMany({
             where: { submissionStatus: "FAILED" },

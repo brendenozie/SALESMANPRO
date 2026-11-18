@@ -53,9 +53,8 @@ export const GET = withApiHandler(getProgramDetailsLogic);
 
 // --- PUT Handler Logic (Update Existing Program/Class) ---
 const putProgramsLogic = async (request: Request, context: RouteContext) => {
-  const { programId } = context.params;
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("id");
+  const companyId = context.companyId || (context as any)?.user?.companyId || searchParams.get("id");
 
   if (!companyId) {
     return formatResponse(

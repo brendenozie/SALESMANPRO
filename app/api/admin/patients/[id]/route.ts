@@ -95,9 +95,11 @@ async function handleGetPatient(
 // --- PUT /api/admin/patients/[id] ---
 async function handlePutPatient(
   request: Request,
-  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+  context: any,
 ) {
-  const { id } = params;
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
+  const user = context.user;
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
   const body = await request.json();
   const { name, email, phone, dob, gender, profilePicture, address, contactInfo } = body;

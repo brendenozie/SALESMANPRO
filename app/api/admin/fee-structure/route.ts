@@ -43,9 +43,10 @@ export const GET = withApiHandler(getFeeStructuresLogic, { requireAuth: true, re
 
 // POST /api/admin/fee-structure
 // Creates a new fee structure
-const postFeeStructureLogic = async (request: Request) => {
+const postFeeStructureLogic = async (request: Request, context: any) => {
   const body = await request.json();
-  const { name, year, term, amount, companyId, items } = body;
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const { name, year, term, amount, items } = body;
 
   if (!name || !year || !amount || !companyId) {
     return formatResponse(

@@ -44,13 +44,16 @@ async function handleGET(request: Request) {
 }
 
 // POST /api/testimonials
-async function handlePOST(request: Request) {
-  
-
-
-  try {
-    const body = await request.json();
-    const { quote, authorId, authorName, authorTitle, status, companyId } = body;
+async function handlePOST(request: Request, context: any) {
+  const body = await request.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    quote,
+    authorId,
+    authorName,
+    authorTitle,
+    status,
+  } = body;
 
     const newTestimonial = await prisma.testimonial.create({
       data: { quote, authorId, authorName, authorTitle, status, companyId },

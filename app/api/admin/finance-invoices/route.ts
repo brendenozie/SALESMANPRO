@@ -43,7 +43,7 @@ const postInvoiceLogic = async (req: Request) => {
   const body = await req.json();
   const auth = await authorizeFinanceTenant(req, body?.companyId || null);
   if (!auth.authorized) return auth.response;
-  const companyId = auth.companyId;
+  const companyId = context.companyId || auth.companyId;
 
   const { clientId, invoiceNumber, amount, issueDate, dueDate, status, notes, currency, items } = body;
 

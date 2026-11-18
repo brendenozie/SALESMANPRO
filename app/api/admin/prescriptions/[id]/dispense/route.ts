@@ -7,8 +7,11 @@ import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
 export const POST = withApiHandler(
   async (
     request: Request,
-    { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+    context: any,
   ) => {
+    const { id } = context.params;
+    const companyId = context.companyId || context.user?.companyId;
+    const user = context.user;
     const { id } = params;
     const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
     const body = await request.json().catch(() => ({}));

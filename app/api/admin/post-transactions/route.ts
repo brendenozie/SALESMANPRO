@@ -20,6 +20,7 @@ const transactionCreateSchema = z.object({
 
 export const POST = withApiHandler(
   async (req: Request, context: any) => {
+    const companyId = context.companyId || context.user?.companyId;
     let body: any;
     try {
       body = await req.json();

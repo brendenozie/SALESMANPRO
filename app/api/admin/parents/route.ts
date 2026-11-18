@@ -88,9 +88,10 @@ async function handleGetParents(request: Request) {
 }
 
 // --- POST /api/parents ---
-async function handlePostParent(request: Request) {
+async function handlePostParent(request: Request, context: any) {
   const body = await request.json();
-  const { email, name, companyId, phone, bio, address, profilePicture } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { email, name, phone, bio, address, profilePicture } = body;
 
   if (!email || !name) {
     return formatResponse(false, null, "Email and Name are required", 400);

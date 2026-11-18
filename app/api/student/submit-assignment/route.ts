@@ -14,7 +14,8 @@ import { cacheDel } from "@/lib/cache";
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
     const body = await request.json();
-    let { assignmentId, studentId, courseId, companyId, submissionContent, submissionUrl, responses } = body;
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    let { assignmentId, studentId, courseId, submissionContent, submissionUrl, responses } = body;
 
     if (!studentId && context?.user?.id) {
       studentId = context.user.id;

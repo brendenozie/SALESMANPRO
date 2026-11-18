@@ -44,7 +44,8 @@ export const POST = withApiHandler(async (req: Request) => {
     );
   }
 
-  const { domain, companyId } = parsed.data;
+  const { domain } = parsed.data;
+      const companyId = context.companyId || context.user?.companyId || parsed.data.companyId;
 
   // --- Subscription Plan Enforcement: Custom Domain Gate ---
   const domainCheck = await enforceCustomDomain(companyId);

@@ -105,7 +105,8 @@ export const GET = withApiHandler(async (request: Request) => {
   return formatResponse(true, { items }, "School collaboration hub loaded", 200);
 });
 
-export const POST = withApiHandler(async (request: Request) => {
+export const POST = withApiHandler(async (request: Request, context: any) => {
+  const companyId = context.companyId || context.user?.companyId;
   const auth = await verifyAuth(request);
   if (!auth.success || !auth.user?.id) {
     return formatResponse(false, null, auth.error || "Unauthorized", 401);

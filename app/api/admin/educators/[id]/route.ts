@@ -132,6 +132,7 @@ async function getEducator(request: Request, context: RouteContext) {
 // =======================================================================
 async function updateEducator(request: Request, context: RouteContext) {
   await verifyAuth(request);
+  const companyId = context.companyId || (context as any)?.user?.companyId;
   const { id } = await context.params;
   const body = await request.json();
 

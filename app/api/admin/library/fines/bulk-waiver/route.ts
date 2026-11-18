@@ -4,10 +4,9 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-const bulkWaiverLogic = async (request: Request) => {
+const bulkWaiverLogic = async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
-  const memberId = searchParams.get("memberId"); // Internal DB ID of the LibraryMember
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
 
   if (!memberId || !companyId) {
     return formatResponse(false, null, "Member ID and Company ID are required.", 400);

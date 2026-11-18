@@ -23,8 +23,9 @@ const slugify = (text: string): string => {
 
 // --- PUT Handler Core Logic ---
 
-async function handlePutLocation(request: Request, { params }: RouteParams) {
-  const { adminSlug, locationId } = params;
+async function handlePutLocation(request: Request, context: any) {
+  const { adminSlug, locationId } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
 
   const {

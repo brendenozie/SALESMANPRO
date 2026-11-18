@@ -36,7 +36,8 @@ export function OPTIONS() {
 }
 
 export const POST = withApiHandler(
-  async (req) => {
+  async (req, context: any) => {
+    const companyId = context.companyId || context.user?.companyId;
     try {
       const incoming = await req.json();
 

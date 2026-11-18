@@ -112,7 +112,9 @@ async function getAttendance(req: Request, { params }: { params: { academicLevel
 }
 
 // ======================== POST ========================
-async function postAttendance(req: Request, { params }: { params: { academicLevelId: string } }) {
+async function postAttendance(req: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
+  const { academicLevelId } = context.params;
   const { academicLevelId } = params;
   
   try {

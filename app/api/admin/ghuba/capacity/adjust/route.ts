@@ -22,7 +22,8 @@ export const POST = withApiHandler(
         return parsed.error;
       }
 
-      const { companyId, slotsDelta, reason, notes } = parsed.data;
+      const { slotsDelta, reason, notes } = parsed.data;
+      const companyId = context.companyId || context.user?.companyId || parsed.data.companyId;
 
       const targetCompany = await prisma.company.findUnique({
         where: { id: companyId },

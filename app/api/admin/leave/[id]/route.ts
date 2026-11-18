@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 
 const updateLeaveRequest = async (request: Request, context: any) => {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { status, adminNote, type, reason, startDate, endDate } = body;
 

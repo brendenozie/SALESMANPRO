@@ -124,9 +124,10 @@ async function getEvent(request: Request, context: Params) {
 // PATCH / PUT /api/admin/events/[id]
 // Updates an existing Event by ID.
 // =======================================================================
-async function updateEvent(request: Request, context: Params) {
+async function updateEvent(request: Request, context: any) {
   const resolvedParams = await (context.params as any);
   const id = resolvedParams?.id;
+  const companyId = context.companyId || context?.user?.companyId;
 
   if (!id) {
     return formatResponse(false, null, "Event ID parameter missing", 400);

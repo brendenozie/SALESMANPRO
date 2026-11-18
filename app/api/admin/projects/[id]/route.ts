@@ -64,8 +64,9 @@ export const GET = withApiHandler(
 );
 
 export const PUT = withApiHandler(
-  async (request: Request, { params }: { params: { id: string } }) => {
-    const { id } = params;
+  async (request: Request, context: any) => {
+    const { id } = context.params;
+    const companyId = context.companyId || context.user?.companyId;
     if (!id)
       return formatResponse(
         false,

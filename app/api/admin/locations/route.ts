@@ -91,9 +91,8 @@ async function handleGetLocations(request: Request) {
 
 // --- POST Handler ---
 
-async function handlePostLocation(request: Request) {
-  // Fetch session data again to reliably get the userId for the 'createdBy' field,
-  // which is separate from the basic auth check performed by withApiHandler.
+async function handlePostLocation(request: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   const session = await getAuthSession();
   const userId = session?.user?.id;
 

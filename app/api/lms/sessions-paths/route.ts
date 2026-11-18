@@ -45,19 +45,10 @@ export const GET = withApiHandler(async (request: Request) => {
   return formatResponse(true, { sessions, paths }, "Sessions and learning paths retrieved", 200);
 });
 
-export const POST = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success || !auth.user?.id) {
-    return formatResponse(false, null, auth.error || "Unauthorized", 401);
-  }
-
-  const userRole = (auth.user.role || "").toUpperCase();
-  if (!["SUPER_ADMIN", "ADMIN", "EDUCATOR", "TEACHER", "TUTOR", "LECTURER"].includes(userRole)) {
-    return formatResponse(false, null, "Forbidden: Instructor or Admin role required", 403);
-  }
-
+export const POST = withApiHandler(async (request: Request, context: any) => {
   const body = await request.json();
-  const { companyId, action } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { action } = body;
 
   if (!companyId || !action) {
     return formatResponse(false, null, "companyId and action are required", 400);

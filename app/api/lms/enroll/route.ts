@@ -4,14 +4,10 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
-export const POST = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success || !auth.user?.id) {
-    return formatResponse(false, null, auth.error || "Unauthorized", 401);
-  }
-
+export const POST = withApiHandler(async (request: Request, context: any) => {
   const body = await request.json();
-  const { companyId, courseId } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { courseId } = body;
 
   if (!companyId || !courseId) {
     return formatResponse(false, null, "companyId and courseId are required", 400);

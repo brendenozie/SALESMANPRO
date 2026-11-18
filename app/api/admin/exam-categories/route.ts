@@ -48,10 +48,10 @@ const getExamCategories = async (_request: Request, _context: { user?: any }) =>
 };
 
 // ✅ POST a new Exam Category
-const createExamCategory = async (request: Request, _context: { user?: any }) => {
+const createExamCategory = async (request: Request, context: any) => {
   const body = await request.json();
   const { name, description, companyId: cId, schoolId } = body;
-  const companyId = cId || schoolId;
+  const companyId = context.companyId || context?.user?.companyId || cId || schoolId;
 
   // Basic validation
   if (!name || !companyId) {

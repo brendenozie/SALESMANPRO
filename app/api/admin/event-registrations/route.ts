@@ -119,9 +119,8 @@ async function getRegistrations(request: Request) {
 // POST /api/event-registrations
 // Creates a new Event Registration.
 // =======================================================================
-async function createRegistration(request: Request) {
-  // Authentication check
- 
+async function createRegistration(request: Request, context: any) {
+  const companyId = context.companyId || context?.user?.companyId;
   const body = await request.json();
   const {
     eventId,

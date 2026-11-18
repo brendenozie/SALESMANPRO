@@ -40,10 +40,10 @@ async function getFees(request: Request) {
 // POST /api/admin/fees
 // Handles POST requests for adding new fee records.
 // =======================================================================
-async function createFeeRecord(request: Request) {
-  
+async function createFeeRecord(request: Request, context: any) {
   const body = await request.json();
-  const { studentName, studentClass, term, academicYear, totalFeesDue, amountPaid, dueDate, schoolId } = body;
+  const schoolId = context.companyId || context?.user?.companyId || body.schoolId || body.companyId;
+  const { studentName, studentClass, term, academicYear, totalFeesDue, amountPaid, dueDate } = body;
 
   // Basic validation
   if (!studentName || !studentClass || !term || !academicYear || totalFeesDue === undefined || amountPaid === undefined || !schoolId) {

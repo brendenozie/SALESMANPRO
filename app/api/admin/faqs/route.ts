@@ -52,10 +52,10 @@ async function getFaqs(request: Request) {
 // POST /api/faqs
 // Creates a new FAQ item.
 // =======================================================================
-async function createFaq(request: Request) {
-  
+async function createFaq(request: Request, context: any) {
   const body = await request.json();
-  const { question, answer, companyId } = body;
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const { question, answer } = body;
 
   if (!question || !answer || !companyId) {
     return formatResponse(false, null, 'Question, Answer, and Company ID are required.', 400);

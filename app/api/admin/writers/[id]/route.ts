@@ -37,9 +37,9 @@ return NextResponse.json(writer, { status: 200 });
 });
 
 // PUT /api/admin/writers/[id] - Update a writer by ID
-export const PUT = withApiHandler(async (request: Request, { params }: { params: { id: string } }) => {
-
-const { id } = params;
+export const PUT = withApiHandler(async (request: Request, context: any) => {
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
 const body = await request.json();
 const {
 name,

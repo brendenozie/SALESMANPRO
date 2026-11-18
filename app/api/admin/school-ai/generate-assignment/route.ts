@@ -28,7 +28,7 @@ export const POST = withApiHandler(
     const difficulty = body.difficulty || "medium";
     const instructions = body.instructions;
     const rubric = body.rubric;
-    const companyId = body.companyId || context.user?.companyId;
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
 
     if (!subject || !topic || !companyId) {
       return formatResponse(

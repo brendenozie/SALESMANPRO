@@ -156,8 +156,10 @@ const getAssignments = async (req: Request) => {
 };
 
 // ✅ POST student submission
-const submitAssignment = async (req: Request) => {
-  const { studentId, assignmentId, submissionUrl, submissionContent, companyId } = await req.json();
+const submitAssignment = async (req: Request, context: any) => {
+  const body = await req.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { studentId, assignmentId, submissionUrl, submissionContent } = body;
 
   if (!studentId || !assignmentId || !companyId) {
     return formatResponse(false, null, "Missing required data", 400);

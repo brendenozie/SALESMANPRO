@@ -28,10 +28,10 @@ async function handleGetAssets(request: Request) {
 // =======================================================================
 // POST /api/admin/inventory-assets
 // =======================================================================
-async function handlePostAsset(request: Request) {
+async function handlePostAsset(request: Request, context: any) {
   const body = await request.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
-    companyId,
     name,
     category = "EQUIPMENT",
     purchaseDate,

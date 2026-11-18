@@ -29,9 +29,10 @@ async function handleGetAsset(
 // =======================================================================
 async function handlePutAsset(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  context: any
 ) {
-  const { id } = await params;
+  const { id } = await (context.params || context);
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
 
   const existing = await prisma.asset.findUnique({

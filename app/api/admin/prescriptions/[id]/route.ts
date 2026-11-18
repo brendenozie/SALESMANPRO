@@ -73,69 +73,10 @@ return formatResponse(true, formatted, "Prescription fetched successfully");
 );
 
   export const PUT = withApiHandler(
-    async (req, { params, companyId, user }) => {
-      const { id } = params;
-      const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
-      const body = await req.json();
-
-      const existing = await prisma.prescription.findUnique({
-        where: { id },
-        select: { id: true, companyId: true },
-      });
-
-          if(!existing) {
-            return formatResponse(false, null, "Prescription not found", 404);
-          }
-    if(!isSuperAdmin && companyId && existing.companyId !== companyId) {
-          return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
-    }
-
-    const {
-    medication,
-    dosage,
-    instructions,
-        issuedDate,
-        expiryDate,
-        notes,
-        status,
-patientId,
-  doctorId,
-    } = body;
-
-const updatedPrescription = await prisma.prescription.update({
-  where: { id },
-  data: {
-    patientId,
-    doctorId,
-    medication,
-    dosage,
-    instructions,
-    issuedDate: issuedDate ? new Date(issuedDate) : undefined,
-    expiryDate: expiryDate ? new Date(expiryDate) : undefined,
-    notes,
-    status,
-  },
-  include: {
-    patient: { select: { user: { select: { name: true } } } },
-    doctor: { include: { User: { select: { name: true } } } },
-  },
-});
-
-const formatted = await formatPrescriptionData(updatedPrescription);
-
-try {
-  const tenantId = existing.companyId || companyId || id;
-  await cacheDel(`tenant:${tenantId}:prescriptions:*`);
-  await cacheDel(`admin:prescriptions:*`);
-} catch (e) { }
-
-return formatResponse(true, formatted, "Prescription updated successfully", 200);
-  },
-{ allowedRoles: HEALTHCARE_CLINICAL_ROLES },
-);
-
-export const DELETE = withApiHandler(
-  async (_req, { params, companyId, user }) => {
+  async (_req, context: any) => {
+    const { id } = context.params;
+    const companyId = context.companyId || context.user?.companyId;
+    const user = context.user;
     const { id } = params;
     const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 

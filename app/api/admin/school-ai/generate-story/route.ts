@@ -46,7 +46,8 @@ export const POST = withApiHandler(
     });
     assertSchoolRole(actor, ["SCHOOL_ADMIN", "TEACHER"], "generate early-learning children's stories");
 
-    const aiCheck = await enforceAiStudioAccess(actor.companyId);
+    const companyId = context.companyId || actor.companyId;
+    const aiCheck = await enforceAiStudioAccess(companyId);
     if (!aiCheck.allowed) {
       return formatResponse(false, { upgradeRequired: aiCheck.upgradeRequired }, aiCheck.message, 403);
     }

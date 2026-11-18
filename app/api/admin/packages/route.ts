@@ -46,10 +46,10 @@ async function handleGetPackages(request: Request, { params }: RouteParams) {
 
 // --- POST Handler Core Logic ---
 
-async function handlePostPackage(request: Request, { params }: RouteParams) {
+async function handlePostPackage(request: Request, context: any) {
   const body = await request.json();
-
-  const { title, price, frequency, features, status, isFeatured, companyId } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { title, price, frequency, features, status, isFeatured } = body;
 
   if (!companyId || !title || price === undefined) {
     return formatResponse(false, null, 'Missing required fields: companyId, title, and price.', 400);

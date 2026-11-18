@@ -28,9 +28,11 @@ async function handleGetAudits(request: Request) {
 // =======================================================================
 // POST /api/admin/inventory-audits
 // =======================================================================
-async function handlePostAudit(request: Request) {
+async function handlePostAudit(request: Request, context: any) {
   const body = await request.json();
-  const { companyId, conductedBy, auditDate, status = "SCHEDULED", findings, notes } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    conductedBy, auditDate, status = "SCHEDULED", findings, notes } = body;
 
   if (!companyId || !conductedBy) {
     return formatResponse(false, null, "companyId and conductedBy are required", 400);

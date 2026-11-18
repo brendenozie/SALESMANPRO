@@ -148,9 +148,10 @@ async function getInventoryItems(
 
 async function createOrRestockItem(
   request: Request,
-  { params }: { params: { adminSlug: string } }
+  context: any
 ) {
-  const { adminSlug } = params;
+  const adminSlug = context.params?.adminSlug;
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
 
   const { productId, quantity, reorderThreshold, userId } = body; // userId of the admin for logging

@@ -89,10 +89,10 @@ export const GET = withApiHandler(async (request: NextRequest) => {
 });
 
 // POST /api/admin/fee-transactions
-export const POST = withApiHandler(async (request: NextRequest) => {
+export const POST = withApiHandler(async (request: NextRequest, context) => {
   const body = await request.json();
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const {
-    companyId,
     studentFeeRecordId,
     studentId,
     academicYear,

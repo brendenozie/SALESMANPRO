@@ -29,9 +29,10 @@ async function handleGetFeeStructure(
 // =======================================================================
 async function handlePutFeeStructure(
   request: Request,
-  { params }: { params: Promise<{ id: string }> }
+  context: any
 ) {
-  const { id } = await params;
+  const { id } = await (context.params || context);
+  const companyId = context.companyId || context?.user?.companyId;
   const body = await request.json();
   const { name, year, term, amount, items } = body;
 

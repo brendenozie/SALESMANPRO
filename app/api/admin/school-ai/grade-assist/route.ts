@@ -33,7 +33,7 @@ export const POST = withApiHandler(
     const rubric = body.rubric;
     const subject = body.subject || body.assignmentTitle || "General Studies";
     const gradeLevel = body.gradeLevel || "General";
-    const companyId = body.companyId || context.user?.companyId;
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
 
     if (!submissionText || !companyId) {
       return formatResponse(

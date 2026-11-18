@@ -140,7 +140,8 @@ const showcasePostSchema = z.object({
 // POST /api/super-admin/stores/showcase
 // Approve or revoke showcasing of a merchant store to Ghuba
     export const POST = withApiHandler(
-      async (req: NextRequest) => {
+      async (req: NextRequest, context: any) => {
+        const companyId = context.companyId || context.user?.companyId;
         try {
           const parsed = await parseJsonBody(req, showcasePostSchema);
           if ("error" in parsed) {

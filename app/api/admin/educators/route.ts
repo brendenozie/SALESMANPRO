@@ -135,14 +135,14 @@ async function getEducators(request: Request) {
 }
 
 // --- POST /api/admin/educators ---
-async function createEducator(request: Request) {
+async function createEducator(request: Request, context: any) {
   await verifyAuth(request);
 
   const body = await request.json();
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const {
     email,
     name,
-    companyId,
     phone,
     bio,
     address,

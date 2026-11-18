@@ -95,9 +95,10 @@ export const GET = withApiHandler(handleGetListings);
 // ============== POST — BULK UPSERT ENDPOINT ==========
 // =====================================================
 
-async function handleBulkCreate(req: Request) {
+async function handleBulkCreate(req: Request, context: any) {
   const body = await req.json();
-  const { companyId, listings, isUpdate } = body; // Added isUpdate flag
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { listings, isUpdate } = body; // Added isUpdate flag
 
   if (!companyId) return formatResponse(false, null, "companyId is required.", 400);
 

@@ -5,7 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
 export const POST = withApiHandler(
-  async (request: Request, context: { params: Promise<{ courseId: string }> | { courseId: string } }) => {
+  async (request: Request, context: any) => {
     const auth = await verifyAuth(request);
     if (!auth.success || !auth.user?.id) {
       return formatResponse(false, null, auth.error || "Unauthorized", 401);
@@ -13,7 +13,8 @@ export const POST = withApiHandler(
 
     const { courseId } = await Promise.resolve(context.params);
     const body = await request.json();
-    const { companyId, action, notes } = body;
+    const { action, notes } = body;
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
 
     if (!companyId || !courseId || !action) {
       return formatResponse(false, null, "companyId, courseId, and action are required", 400);

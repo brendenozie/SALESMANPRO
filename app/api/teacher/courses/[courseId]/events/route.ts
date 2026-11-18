@@ -52,7 +52,8 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
   }
 });
 
-export const POST = withApiHandler(async (request: Request) => {
+export const POST = withApiHandler(async (request: Request, context: any) => {
+  const companyId = context.companyId || context.user?.companyId;
   const auth = await verifyAuth(request);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 

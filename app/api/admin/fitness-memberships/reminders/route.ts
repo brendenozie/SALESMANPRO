@@ -3,7 +3,8 @@ import { formatResponse } from "@/lib/formatResponse";
 import { dispatchExpiringMembershipReminders } from "@/server/services/fitnessService";
 
 export const POST = withApiHandler(
-  async (request, { companyId }) => {
+  async (request, context) => {
+    const companyId = context.companyId;
     if (!companyId) {
       return formatResponse(false, null, "Authorized tenant companyId is required", 403);
     }

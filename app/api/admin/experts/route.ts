@@ -110,10 +110,9 @@ async function getExperts(request: Request) {
 // POST /api/admin/[adminSlug]/experts
 // Creates a new expert (including a new user with EXPERT role).
 // =======================================================================
-async function createExpert(request: Request) {
-  
+async function createExpert(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get('companyId');
+  const companyId = context.companyId || context?.user?.companyId || searchParams.get('companyId');
 
   const body = await request.json();
   const {

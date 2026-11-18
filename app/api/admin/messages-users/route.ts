@@ -170,9 +170,10 @@ async function handleGET(request: Request) {
 }
 
 // POST /api/users
-async function handlePOST(request: Request) {
+async function handlePOST(request: Request, context: any) {
   try {
-    const { companyId, ...userData } = await request.json();
+    const { companyId: bodyCompanyId, ...userData } = await request.json();
+    const companyId = context.companyId || context.user?.companyId || bodyCompanyId;
 
     if (!userData || !userData.email) {
       return formatResponse(

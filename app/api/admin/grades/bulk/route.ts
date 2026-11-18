@@ -24,7 +24,7 @@ export const POST = withApiHandler(async (request, context) => {
     return formatResponse(false, null, "No grades provided", 400);
   }
 
-  const companyId = grades[0]?.companyId;
+  const companyId = context.companyId || context.user?.companyId || grades[0]?.companyId;
 
   const studentIds = grades.map((g: any) => g.studentId);
 

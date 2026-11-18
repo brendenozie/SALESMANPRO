@@ -36,6 +36,7 @@ async function handleGetListing(req: Request, context: HandlerContext) {
 // PATCH/PUT /api/admin/my-market-place/[id]
 async function handleUpdateListing(req: Request, context: HandlerContext) {
   const id = await resolveParamId(context);
+  const companyId = context.companyId || (context as any).user?.companyId;
   if (!id) {
     return formatResponse(false, null, "Listing ID is required", 400);
   }

@@ -99,10 +99,19 @@ async function getStaff(req: Request) {
 }
 
 // POST /api/admin/staff
-async function createStaff(req: Request) {
-
+async function createStaff(req: Request, context: any) {
   const body = await req.json();
-  const { name, email, phone, profilePicture, jobTitle, department, employmentStatus, startDate, companyId } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    name,
+    email,
+    phone,
+    profilePicture,
+    jobTitle,
+    department,
+    employmentStatus,
+    startDate,
+  } = body;
 
   if (!name || !email || !jobTitle || !department || !companyId) {
     return formatResponse(false, null, "Missing required fields: name, email, jobTitle, department, companyId", 400);

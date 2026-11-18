@@ -131,9 +131,9 @@ async function getExam(request: Request, { params }: Params) {
 // PATCH /api/exams/[id]
 // Updates an existing Exam by ID.
 // =======================================================================
-async function updateExam(request: Request, { params }: Params) {
-  
-  const { id } = params;
+async function updateExam(request: Request, context: any) {
+  const { id } = context.params;
+  const companyId = context.companyId || context?.user?.companyId;
   const body = await request.json();
   const {
     title, description, courseId, date, startTime, endTime, location, notes, type,

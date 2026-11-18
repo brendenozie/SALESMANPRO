@@ -147,6 +147,7 @@ const broadcastSchema = z.object({
  */
     export const POST = withApiHandler(
       async (req: NextRequest, context) => {
+        const companyId = context.companyId || context.user?.companyId;
         try {
           const parsed = await parseJsonBody(req, broadcastSchema);
           if ("error" in parsed) {

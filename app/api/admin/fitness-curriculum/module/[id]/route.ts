@@ -7,8 +7,9 @@ const putModuleLogic = async (
   context: { params: { id: string } },
 ) => {
   const { id } = context.params;
+  const companyId = context.companyId || (context as any)?.user?.companyId || (await request.clone().json().catch(() => ({}))).companyId;
   const body = await request.json();
-  const { title, description, courseId, companyId, order, isPublished } = body;
+  const { title, description, courseId, order, isPublished } = body;
 
   if (!id) {
     return formatResponse(false, null, "Module ID is required", 400);

@@ -16,7 +16,7 @@ import { SchoolOperationsService } from "@/lib/school/schoolOperationsService";
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
     const body = await request.json();
-    const companyId = body.companyId || context.user?.companyId;
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
     const subject = body.subject || body.courseName || "Mathematics";
     const topic = body.topic || "Term Topics";
     const gradeLevel = body.gradeLevel || "Grade 6";

@@ -66,12 +66,9 @@ async function handleGET(request: Request) {
 }
 
 // POST /api/admin/[adminSlug]/clients
-async function handlePOST(request: Request) {
-
-
-
+async function handlePOST(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
   if (!companyId) return formatResponse(false, null, "Missing companyId", 400);
 
   try {

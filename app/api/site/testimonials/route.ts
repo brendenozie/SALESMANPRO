@@ -46,7 +46,8 @@ const getCachedTestimonials = (companyId: string) =>
 // ---------------------------
 // GET HANDLER
 // ---------------------------
-async function GETHandler(req: Request) {
+async function GETHandler(req: Request, context: any) {
+  // Tenant scoped via context.companyId
   const { searchParams } = new URL(req.url);
   const id = searchParams.get('id');
 

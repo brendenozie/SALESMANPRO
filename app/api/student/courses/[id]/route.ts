@@ -39,7 +39,9 @@ const getHandler = async (request: Request, { params }: { params: { id: string }
  * PUT /api/courses/[id]
  * Update an existing course by ID.
  */
-const putHandler = async (request: Request, { params }: { params: { id: string } }) => {
+const putHandler = async (request: Request, context: any) => {
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
 
   const { id } = params;
 

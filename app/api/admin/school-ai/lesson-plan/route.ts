@@ -21,16 +21,13 @@ import {
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
     const body = await request.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
     const {
       subject,
       topic,
       gradeLevel,
       duration,
-      objectives,
-      style,
-      curriculum,
-      priorKnowledge,
-      companyId,
+      specialNeedsConsiderations,
     } = body;
 
     if (!subject || !topic || !gradeLevel || !duration || !companyId) {

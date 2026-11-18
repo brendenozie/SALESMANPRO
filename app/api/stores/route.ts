@@ -329,9 +329,8 @@ async function getCompanies(req: Request, context: HandlerContext) {
 // POST a new company
 // =======================
 async function createCompany(req: Request, context: HandlerContext) {
-  const { user } = context;
-
   const body = await req.json();
+  const companyId = context.companyId || (context as any).user?.companyId || body.companyId;
   const parseResult = companySchema.safeParse(body);
 
   if (!parseResult.success) {

@@ -38,9 +38,9 @@ return formatResponse(true, writers, "Writers fetched successfully", 200);
 });
 
 // POST /api/admin/writers - Create a new writer
-export const POST = withApiHandler(async (request: Request) => {
-    
-const body = await request.json();
+export const POST = withApiHandler(async (request: Request, context: any) => {
+  const body = await request.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
 const {
 name,
 email,

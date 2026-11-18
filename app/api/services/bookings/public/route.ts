@@ -202,14 +202,17 @@ export const GET = withApiHandler(
 );
 
 export const PATCH = withApiHandler(
-  async (req: NextRequest) => {
+  async (req: NextRequest, context: any) => {
     const body = await req.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
     const {
       token,
       bookingReference,
       ref,
       phone,
-      companyId,
+      slug,
+      action,
+      newDate,
       slug,
       action,
       newDate,

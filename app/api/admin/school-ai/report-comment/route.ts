@@ -20,16 +20,16 @@ import {
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
     const body = await request.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
     const {
       studentName,
       subject,
       averageScore,
       letterGrade,
-      absences,
-      strengths,
-      areasForImprovement,
-      teacherName,
-      companyId,
+      attendancePercentage,
+      participationLevel,
+      extracurricularActivities,
+      targetImprovementAreas,
     } = body;
 
     if (!studentName || !subject || averageScore === undefined || !letterGrade || !companyId) {

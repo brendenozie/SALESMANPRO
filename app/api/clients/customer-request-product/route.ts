@@ -6,7 +6,8 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 
-async function handler(req: Request) {
+async function handler(req: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   const auth = await verifyAuth(req);
   if (!auth.success) {
     return formatResponse(false, null, auth.error, 401);

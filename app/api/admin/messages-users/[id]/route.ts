@@ -9,10 +9,11 @@ import { formatResponse } from "@/lib/formatResponse";
 // Handles updating an existing user
 async function handlePUT(
   request: Request,
-  { params }: { params: { id: string } }
+  context: any
 ) {
   try {
-    const { id } = params;
+    const { id } = context.params;
+    const companyId = context.companyId || context.user?.companyId;
     const { companyId, ...userData } = await request.json();
 
     if (!id) {

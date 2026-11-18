@@ -46,7 +46,7 @@ const eventCheckoutSchema = z.object({
   cashierName: z.string().optional().nullable(),
 });
 
-async function handlePost(req: Request) {
+async function handlePost(req: Request, context: any) {
   const body = await req.json().catch(() => null);
   if (!body) {
     return formatResponse(false, null, "Invalid JSON payload", 400);
@@ -57,8 +57,9 @@ async function handlePost(req: Request) {
     return formatResponse(false, null, parsed.error.errors, 400);
   }
 
-  const { eventId, buyer, tickets, paymentMethod, companyId, paymentData, posSessionId, operatorId, cashierName } =
+  const { eventId, buyer, tickets, paymentMethod, companyId: rawCompanyId, paymentData, posSessionId, operatorId, cashierName } =
     parsed.data;
+  const companyId = context.companyId || context.user?.companyId || rawCompanyId;
 
   // 1. Fetch all requested tickets in a single batch query
   const ticketIds = tickets.map((t) => t.ticketId);

@@ -48,8 +48,9 @@ const getPodcasts = async (request: Request) => {
 };
 
 // POST /api/admin/podcasts
-const createPodcast = async (request: Request) => {
+const createPodcast = async (request: Request, context: any) => {
   const body = await request.json();
+  const companyId = context.companyId || context.user?.companyId || body.creatorId || body.companyId;
   const {
     title,
     description,

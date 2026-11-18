@@ -6,9 +6,9 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
 // PUT /api/subscriptions/[id] - Update subscription
-async function handlePUT(request: Request, { params }: { params: { id: string } }) {
-
-  const { id } = params;
+async function handlePUT(request: Request, context: any) {
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
 
   try {
     const { planId, status, billingCycle, amount, endDate } = await request.json();

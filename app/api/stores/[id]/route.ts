@@ -73,8 +73,10 @@ async function getCompany(
 // =======================
 async function updateCompany(
   req: Request,
-  { params }: { params: { id: string } },
+  context: any,
 ) {
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
   const session = await getAuthSession();
   if (!session?.user?.id) {
     return formatResponse(false, null, "Unauthorized", 401);

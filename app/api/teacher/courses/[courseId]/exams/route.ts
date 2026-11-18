@@ -79,7 +79,8 @@ async function getExams(request: Request, { params }: { params: { courseId: stri
 }
 
 // POST /api/teacher/courses/[courseId]/exams
-async function postExam(request: Request) {
+async function postExam(request: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   try {
     const body = await request.json();
     const { 

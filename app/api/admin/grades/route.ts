@@ -191,8 +191,8 @@ export const GET = withApiHandler(
 export const POST = withApiHandler(
   async (request: Request, context: any) => {
     const body = await request.json();
+    const companyId = context.companyId || context.user?.companyId || body.companyId;
     const {
-      companyId,
       courseId,
       assessmentId,
       assessmentType, // "ASSIGNMENT" | "EXAM"

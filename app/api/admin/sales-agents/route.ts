@@ -78,27 +78,17 @@ async function getAgents(req: Request) {
 }
 
 // --- POST: Create a new agent ---
-async function createAgent(req: Request) {
-  const auth = await verifyAuth(req);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
-
-  const authResult = await authorizeAdmin(req);
-  if (!authResult.authorized)
-    return formatResponse(false, null, authResult.message, authResult.status);
-
-  try {
-    const {
-      name,
-      email,
-      password,
-      phone,
-      bio,
-      profileImageUrl,
-      isActive = true,
-      specialties = [],
-      regions = [],
-      companyId,
-    } = await req.json();
+async function createAgent(req: Request, context: any) {
+  const body = await req.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    name,
+    email,
+    password,
+    phone,
+    bio,
+    profileImageUrl,
+  } = body;
 
     if (!name || !email || !phone || !bio || !companyId)
       return formatResponse(

@@ -61,7 +61,9 @@ export const GET = withApiHandler(
 );
 
 export const POST = withApiHandler(
-  async (request: Request, { companyId, user }) => {
+  async (request: Request, context: any) => {
+    const companyId = context.companyId;
+    const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
     if (!hasNonprofitCapability(user, "BENEFICIARY_PII")) {
       return formatResponse(false, null, "Forbidden: Restricted beneficiary case access", 403);

@@ -41,8 +41,9 @@ async function handleGetFeeItems(request: Request) {
 // =======================================================================
 // POST /api/admin/fee-items
 // =======================================================================
-async function handlePostFeeItem(request: Request) {
+async function handlePostFeeItem(request: Request, context: any) {
   const body = await request.json();
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
 
   const {
     name,
@@ -53,7 +54,6 @@ async function handlePostFeeItem(request: Request) {
     academicLevelIds = [],
     classroomIds = [],
     isMandatory = true,
-    companyId,
     academicYear,
     term,
   } = body;

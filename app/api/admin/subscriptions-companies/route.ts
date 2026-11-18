@@ -168,7 +168,8 @@ async function handleGET(request: Request) {
 // POST /api/subscriptions
 // Create a new subscription + first payment record
 // ============================================================================
-async function handlePOST(request: Request) {
+async function handlePOST(request: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   try {
     const {
       userId,

@@ -24,7 +24,8 @@ const executeSchema = z.object({
 });
 
 export const POST = withApiHandler(
-  async (request, context) => {
+  async (request, context: any) => {
+    const companyId = context.companyId || context.user?.companyId;
     try {
       const resolvedParams = await context.params;
       const id = resolvedParams?.id;

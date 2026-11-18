@@ -7,8 +7,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 // PUT: Update a specific CompanyLocation record
 async function putHandler(
   req: Request,
-  { params }: { params: { storeId: string; companyLocationId: string } }
+  context: any
 ) {
+  const { storeId, companyLocationId } = context.params;
+  const companyId = context.companyId || context.user?.companyId || storeId;
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 

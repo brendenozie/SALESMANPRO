@@ -17,7 +17,7 @@ const postHandler = async (request: NextRequest, context: any) => {
   const body = await request.json().catch(() => ({}));
   const { studentId, bulk, academicYear = "2026", term = "Term 1" } = body;
 
-  const companyId = sessionUser.companyId || body.companyId;
+  const companyId = context.companyId || sessionUser.companyId || body.companyId;
   if (!companyId) {
     return formatResponse(false, null, "School companyId is required", 400);
   }

@@ -57,9 +57,11 @@ async function handleGetService(
 
 async function handleUpdateService(
   request: Request,
-  { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
+  context: any,
 ) {
-  const { id } = params;
+  const { id } = context.params;
+  const companyId = context.companyId || context.user?.companyId;
+  const user = context.user;
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
   const existing = await prisma.service.findUnique({

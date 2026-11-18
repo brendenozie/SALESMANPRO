@@ -3,7 +3,8 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheDel } from "@/lib/cache";
 
-export const PATCH = withApiHandler(async (request) => {
+export const PATCH = withApiHandler(async (request, context) => {
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { galleryId, orderedIds } = body;
 

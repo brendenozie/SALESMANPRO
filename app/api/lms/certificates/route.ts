@@ -39,12 +39,11 @@ export const GET = withApiHandler(async (request: Request) => {
   return formatResponse(true, certs, "Certificates fetched", 200);
 });
 
-export const POST = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
-
+export const POST = withApiHandler(async (request: Request, context: any) => {
   const body = await request.json();
-  const { companyId, courseId, enrollmentId, userId, studentId, recipientName, courseTitle } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    courseId, enrollmentId, userId, studentId, recipientName, courseTitle } = body;
 
   if (!companyId || !courseId || !recipientName || !courseTitle) {
     return formatResponse(

@@ -5,9 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 
-export const PATCH = withApiHandler(async (request: Request, { params }: any) => {
-  const { id } = params;
+export const PATCH = withApiHandler(async (request: Request, context: any) => {
+  const { id } = context.params;
   const body = await request.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
 
   const updatedVehicle = await prisma.transportVehicle.update({
     where: { id },

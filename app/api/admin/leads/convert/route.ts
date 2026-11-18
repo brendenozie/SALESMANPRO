@@ -4,9 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { buildTenantCacheKey, cacheDel } from "@/lib/cache";
 import bcrypt from "bcryptjs";
 
-async function convertLeadToConsumer(req: Request) {
+async function convertLeadToConsumer(req: Request, context: any) {
   const body = await req.json();
-  const { leadId, companyId, email, name, phone, password, notes, bio } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { leadId, email, name, phone, password, notes, bio } = body;
 
   if (!leadId || !companyId) {
     return formatResponse(

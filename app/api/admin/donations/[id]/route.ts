@@ -21,7 +21,9 @@ interface Context {
   user?: any;
 }
 
-async function updateDonation(request: Request, { params, companyId, user }: Context) {
+async function updateDonation(request: Request, context: Context) {
+  const { params, user } = context;
+  const companyId = context.companyId || context.user?.companyId;
   if (!companyId || !user?.id) {
     return formatResponse(false, null, "Unauthorized or missing tenant context", 401);
   }
@@ -101,7 +103,9 @@ async function updateDonation(request: Request, { params, companyId, user }: Con
   return formatResponse(true, { data: updatedDonation }, "Donation updated", 200);
 }
 
-async function deleteDonation(_request: Request, { params, companyId, user }: Context) {
+async function deleteDonation(_request: Request, context: Context) {
+  const { params, user } = context;
+  const companyId = context.companyId || context.user?.companyId;
   if (!companyId || !user?.id) {
     return formatResponse(false, null, "Unauthorized or missing tenant context", 401);
   }

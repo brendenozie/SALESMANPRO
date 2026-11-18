@@ -34,7 +34,9 @@ export const GET = withApiHandler(
 );
 
 export const POST = withApiHandler(
-  async (request: Request, { companyId, user }) => {
+  async (request: Request, context: any) => {
+    const companyId = context.companyId;
+    const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
     if (!hasNonprofitCapability(user, "IMPACT_VERIFY")) {
       return formatResponse(false, null, "Forbidden", 403);

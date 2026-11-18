@@ -56,7 +56,9 @@ async function getDonor(_request: Request, { params, companyId, user }: Context)
   return formatResponse(true, { data: donor }, null, 200);
 }
 
-async function updateDonor(request: Request, { params, companyId, user }: Context) {
+async function updateDonor(request: Request, context: Context) {
+  const { params, user } = context;
+  const companyId = context.companyId || context.user?.companyId;
   if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
   if (!hasNonprofitCapability(user, "DONATION_FINANCE")) {
     return formatResponse(false, null, "Forbidden", 403);
@@ -97,7 +99,9 @@ async function updateDonor(request: Request, { params, companyId, user }: Contex
   return formatResponse(true, { data: updatedDonor }, "Donor updated", 200);
 }
 
-async function deleteDonor(_request: Request, { params, companyId, user }: Context) {
+async function deleteDonor(_request: Request, context: Context) {
+  const { params, user } = context;
+  const companyId = context.companyId || context.user?.companyId;
   if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
   if (!hasNonprofitCapability(user, "DONATION_FINANCE")) {
     return formatResponse(false, null, "Forbidden", 403);

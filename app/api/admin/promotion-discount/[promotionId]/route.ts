@@ -16,7 +16,8 @@ const formatDiscount = (value: number, type: string) => {
 };
 
 // PUT /api/admin/[adminSlug]/promotions/[promotionId]
-export const PUT = withApiHandler(async (request, { params }) => {
+export const PUT = withApiHandler(async (request, context: any) => {
+  const companyId = context.companyId || context.user?.companyId;
   const { adminSlug, promotionId } = params;
 
   const body = await request.json();

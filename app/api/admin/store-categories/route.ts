@@ -83,10 +83,11 @@ async function getStoreCategories(req: Request) {
 }
 
 // POST - Create a new store category
-async function postStoreCategory(req: Request) {
-  try {
-    const body = await req.json();
-    const { companyId, categoryId, displayName, icon, sortOrder, visible } =
+async function postStoreCategory(req: Request, context: any) {
+  const body = await req.json();
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    categoryId, displayName, icon, sortOrder, visible } =
       body;
 
     if (!companyId || !categoryId || !displayName) {

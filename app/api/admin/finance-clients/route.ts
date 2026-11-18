@@ -50,7 +50,7 @@ const postClientLogic = async (req: Request) => {
   const body = await req.json();
   const auth = await authorizeFinanceTenant(req, body?.companyId || null);
   if (!auth.authorized) return auth.response;
-  const companyId = auth.companyId;
+  const companyId = context.companyId || auth.companyId;
 
   const { name, email, phone, status, companyId: _ignoredCompanyId, ...clientData } = body;
 

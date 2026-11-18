@@ -5,14 +5,12 @@ import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 import { recordActivityOutcome } from "@/lib/learning-engine/engagementAndMasteryService";
 
-export const POST = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success || !auth.user?.id) {
-    return formatResponse(false, null, auth.error || "Unauthorized", 401);
-  }
-
+export const POST = withApiHandler(async (request: Request, context: any) => {
   const body = await request.json();
-  const { lessonId, courseId, companyId, progressPercentage = 100 } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const {
+    lessonId,
+    courseId, progressPercentage = 100 } = body;
 
   if (!lessonId || !courseId || !companyId) {
     return formatResponse(false, null, "lessonId, courseId, and companyId are required", 400);

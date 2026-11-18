@@ -98,7 +98,8 @@ async function getAssignments(request: Request, { params }: { params: { courseId
 }
 
 // POST /api/teacher/courses/[courseId]/assignments
-async function postAssignment(request: Request) {
+async function postAssignment(request: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { id, title, description, dueDate, maxGrade, status, courseId, educatorId, companyId,
     isOnline, durationMinutes, location, instructions, startTime, endTime, classroomId, autoGrade, isPublished

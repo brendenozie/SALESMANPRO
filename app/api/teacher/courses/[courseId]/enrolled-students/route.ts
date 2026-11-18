@@ -101,7 +101,8 @@ async function getAttendanceData(request: Request, { params }: { params: { cours
   }
 }
 
-async function postAttendanceData(request: Request) {
+async function postAttendanceData(request: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   try {
     const body = await request.json();
     const { courseId, scheduleId, date, educatorId, attendance, classroomId, academicLevelId } = body;

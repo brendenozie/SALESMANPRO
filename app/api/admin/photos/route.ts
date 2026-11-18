@@ -32,9 +32,10 @@ export const GET = withApiHandler(async (request: Request) => {
 });
 
 // POST /api/photos - Create a new photo
-export const POST = withApiHandler(async (request: Request) => {
+export const POST = withApiHandler(async (request: Request, context: any) => {
   const body = await request.json();
-  const { title, description, imageUrl, tags, companyId, userId } = body;
+  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { title, description, imageUrl, tags, userId } = body;
 
   if (!title || !imageUrl) {
     return formatResponse(false, null, "Title and imageUrl are required", 400);

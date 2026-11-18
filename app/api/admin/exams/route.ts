@@ -157,11 +157,11 @@ async function getExams(request: Request) {
 // POST /api/exams
 // Creates a new Exam.
 // =======================================================================
-async function createExam(request: Request) {
-  
+async function createExam(request: Request, context: any) {
   const body = await request.json();
+  const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const {
-    companyId, title, description, courseId, date, startTime, endTime, location,
+    title, description, courseId, date, startTime, endTime, location,
     notes, type, totalPoints, isPublished, createdByEducatorId, isOnline,
     durationMinutes, autoGrade, classroomId,examCategoryId, academicYearId, termId
   } = body;

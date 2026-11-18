@@ -201,8 +201,9 @@ export const GET = withApiHandler(getHandler, {
   requireRateLimit: true,
 });
 
-const postHandler = async (request: Request) => {
+const postHandler = async (request: Request, context: any) => {
   const data = await request.json();
+  const companyId = context.companyId || context.user?.companyId || data.companyId;
 
   const {
     companyId,

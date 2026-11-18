@@ -26,6 +26,7 @@ const updateUserSchema = z.object({
 
 async function handlePut(req: Request, context: any) {
   const caller = context.user;
+  const companyId = context.companyId || context.user?.companyId;
   if (!caller) {
     return formatResponse(false, null, "Authentication required", 401);
   }

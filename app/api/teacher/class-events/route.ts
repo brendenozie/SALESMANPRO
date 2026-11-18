@@ -109,7 +109,8 @@ async function getEvents(request: Request) {
 }
 
 // POST /api/events
-async function createEvent(request: Request) {
+async function createEvent(request: Request, context: any) {
+  const companyId = context.companyId || context.user?.companyId;
   try {
    
     const body = await request.json();

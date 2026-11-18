@@ -47,7 +47,8 @@ function handleError(err: any) {
 }
 
     export const POST = withApiHandler(
-      async (req) => {
+      async (req, context: any) => {
+        const companyId = context.companyId || context.user?.companyId;
         try {
           const contentType = req.headers.get("content-type") || "";
 

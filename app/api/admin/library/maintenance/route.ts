@@ -45,7 +45,8 @@ const getMaintenanceList = async (request: Request) => {
 };
 
 // PATCH: Mark a book as repaired
-const repairBook = async (request: Request) => {
+const repairBook = async (request: Request, context: any) => {
+  const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { bookId } = body;
 
