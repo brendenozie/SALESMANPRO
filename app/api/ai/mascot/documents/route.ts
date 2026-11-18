@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 /**
  * app/api/ai/mascot/documents/route.ts
  *
@@ -17,6 +18,11 @@ const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "applicatio
 const DOCUMENT_PROCESSING_CREDITS = 2; // 1 OCR Vision + 1 Classification & Action Planning
 
 export async function POST(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   let reservationId: string | undefined;
   let activeCompanyId: string | undefined;
   let activeUserId: string | undefined;

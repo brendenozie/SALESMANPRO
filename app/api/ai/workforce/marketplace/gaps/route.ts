@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 /**
  * app/api/ai/workforce/marketplace/gaps/route.ts
  *
@@ -10,6 +11,11 @@ import prisma from "@/server/db/prismadb";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
 
 export async function GET(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const auth = await resolveAIAuth(req);
     if (auth.role !== "SUPER_ADMIN") {
@@ -52,6 +58,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const auth = await resolveAIAuth(req);
     if (auth.role !== "SUPER_ADMIN") {

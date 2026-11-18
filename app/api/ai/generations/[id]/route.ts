@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 /**
  * app/api/ai/generations/[id]/route.ts
  *
@@ -12,6 +13,11 @@ import { creditLedger } from "@/lib/ai/creditLedger";
 import prisma from "@/server/db/prismadb";
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const auth = await resolveAIAuth(req);
     const job = await aiService.getGenerationJob(params.id, auth.companyId);
@@ -30,6 +36,11 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 }
 
 export async function POST(req: Request, { params }: { params: { id: string } }) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const auth = await resolveAIAuth(req);
     const body = await req.json().catch(() => ({}));

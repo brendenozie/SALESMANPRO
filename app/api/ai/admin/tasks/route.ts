@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 /**
  * app/api/ai/admin/tasks/route.ts
  *
@@ -14,6 +15,11 @@ import { TaskControlService } from "@/lib/ai/lifecycle/taskControlService";
 import { TaskState } from "@/lib/ai/lifecycle/taskTypes";
 
 export async function GET(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const auth = await resolveAIAuth(req);
     const { searchParams } = new URL(req.url);
@@ -104,6 +110,11 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const auth = await resolveAIAuth(req);
     const body = await req.json().catch(() => ({}));

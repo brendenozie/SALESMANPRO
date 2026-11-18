@@ -12,7 +12,7 @@
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
     "wildcardCorsFiles": 1074,
-    "noRateLimitFiles": 318
+    "noRateLimitFiles": 263
   },
   "results": {
     "totalFilesScanned": 1383,
@@ -24,7 +24,7 @@
     "nPlusOneLoops": [],
     "hardcodedAuthSecret": [],
     "wildcardCorsFiles": 1074,
-    "noRateLimitFiles": 318,
+    "noRateLimitFiles": 263,
     "withApiHandlerCount": 1026,
     "withApiHandlerAuthDisabled": [
       {

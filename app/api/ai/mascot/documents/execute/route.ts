@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 /**
  * app/api/ai/mascot/documents/execute/route.ts
  *
@@ -10,6 +11,11 @@ import { MascotDocumentActionEngine } from "@/lib/ai/mascot/documentActionEngine
 import { DocumentActionType } from "@/lib/ai/mascot/documentTypes";
 
 export async function POST(req: NextRequest) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const body = await req.json();
     const { actionType, proposedRecord, companyId } = body;

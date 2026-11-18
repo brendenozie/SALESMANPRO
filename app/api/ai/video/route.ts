@@ -1,3 +1,4 @@
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 /**
  * app/api/ai/video/route.ts
  *
@@ -12,6 +13,11 @@ import { aiJobQueue } from "@/lib/ai/queue/aiQueue";
 import { enforceVideoGenerationAccess } from "@/lib/subscriptions/enforce-limits";
 
 export async function POST(req: Request) {
+  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+
   try {
     const auth = await resolveAIAuth(req);
 
