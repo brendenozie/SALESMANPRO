@@ -1,9 +1,16 @@
 package site.salesmanpro.android.ui.screens
 
+import android.Manifest
+import android.app.DownloadManager
+import android.content.Context
+import android.content.pm.PackageManager
 import android.net.*
 import android.net.http.SslError
 import android.os.Build
+import android.os.Environment
 import android.webkit.*
+import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.foundation.background
@@ -100,6 +107,10 @@ fun MainWebViewScreen(
     url: String? = null,
     directFallbackUrl: String? = null,
     webInterface: WebAppInterface,
+    microphoneEnabled: Boolean = true,
+    onToggleMicrophone: ((Boolean) -> Unit)? = null,
+    onRequestMicrophonePermission: (((Boolean) -> Unit) -> Unit)? = null,
+    onOpenAppSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onPickFiles: (
         mimeTypes: Array<String>,
@@ -118,6 +129,24 @@ fun MainWebViewScreen(
 
     var isLoading by remember { mutableStateOf(true) }
     var loadProgress by remember { mutableIntStateOf(0) }
+    var showMicSettings by remember { mutableStateOf(false) }
+    var micEnabledState by remember(microphoneEnabled) { mutableStateOf(microphoneEnabled) }
+    var systemMicGranted by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+
+    LaunchedEffect(webInterface) {
+        webInterface.onOpenMicrophoneSettings = {
+            systemMicGranted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            showMicSettings = true
+        }
+    }
 
     val pullState = rememberPullToRefreshState()
 
@@ -267,8 +296,45 @@ fun MainWebViewScreen(
                                     }
 
                                     override fun onPermissionRequest(request: PermissionRequest?) {
-                                        // Grant camera & media permissions requested by the web app (e.g. camera barcode scanning, photo uploads)
-                                        request?.grant(request.resources)
+                                        if (request == null) return
+                                        val resources = request.resources ?: emptyArray()
+                                        val wantsAudio = resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                                        if (wantsAudio) {
+                                            if (!micEnabledState) {
+                                                val nonAudio = resources.filter { it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray()
+                                                if (nonAudio.isNotEmpty()) {
+                                                    request.grant(nonAudio)
+                                                } else {
+                                                    request.deny()
+                                                }
+                                                return
+                                            }
+                                            val hasRecordAudio = ContextCompat.checkSelfPermission(
+                                                ctx,
+                                                Manifest.permission.RECORD_AUDIO
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (hasRecordAudio) {
+                                                request.grant(resources)
+                                            } else if (onRequestMicrophonePermission != null) {
+                                                onRequestMicrophonePermission { granted ->
+                                                    systemMicGranted = granted
+                                                    if (granted) {
+                                                        request.grant(resources)
+                                                    } else {
+                                                        val nonAudio = resources.filter { it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray()
+                                                        if (nonAudio.isNotEmpty()) {
+                                                            request.grant(nonAudio)
+                                                        } else {
+                                                            request.deny()
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                request.deny()
+                                            }
+                                        } else {
+                                            request.grant(resources)
+                                        }
                                     }
                                 }
 
@@ -406,6 +472,62 @@ fun MainWebViewScreen(
                                 )
                                 webInterface.webViewGetter = { this }
 
+                                setDownloadListener { downloadUrl, userAgent, contentDisposition, mimetype, _ ->
+                                    val resolvedMime = mimetype ?: "application/pdf"
+                                    var fileName = URLUtil.guessFileName(downloadUrl, contentDisposition, resolvedMime)
+                                    if (resolvedMime.contains("pdf", ignoreCase = true) && !fileName.endsWith(".pdf", ignoreCase = true)) {
+                                        fileName = "$fileName.pdf"
+                                    }
+
+                                    if (downloadUrl.startsWith("blob:", ignoreCase = true)) {
+                                        val safeFileName = fileName.replace("'", "\\'")
+                                        val safeMime = resolvedMime.replace("'", "\\'")
+                                        val js = """
+                                            (function() {
+                                                fetch('$downloadUrl')
+                                                    .then(function(res) { return res.blob(); })
+                                                    .then(function(blob) {
+                                                        var reader = new FileReader();
+                                                        reader.onloadend = function() {
+                                                            if (window.AndroidBridge && window.AndroidBridge.saveBase64File) {
+                                                                window.AndroidBridge.saveBase64File(reader.result, '$safeFileName', '$safeMime');
+                                                            }
+                                                        };
+                                                        reader.readAsDataURL(blob);
+                                                    })
+                                                    .catch(function(err) {
+                                                        console.error('Blob download failed:', err);
+                                                    });
+                                            })();
+                                        """.trimIndent()
+                                        evaluateJavascript(js, null)
+                                        Toast.makeText(ctx, "Downloading $fileName...", Toast.LENGTH_SHORT).show()
+                                    } else if (downloadUrl.startsWith("data:", ignoreCase = true)) {
+                                        webInterface.saveBase64File(downloadUrl, fileName, resolvedMime)
+                                    } else {
+                                        try {
+                                            val request = DownloadManager.Request(Uri.parse(downloadUrl))
+                                            val cookies = CookieManager.getInstance().getCookie(downloadUrl)
+                                            if (!cookies.isNullOrEmpty()) {
+                                                request.addRequestHeader("Cookie", cookies)
+                                            }
+                                            if (!userAgent.isNullOrEmpty()) {
+                                                request.addRequestHeader("User-Agent", userAgent)
+                                            }
+                                            request.setMimeType(resolvedMime)
+                                            request.setTitle(fileName)
+                                            request.setDescription("Downloading from SalesmanPro")
+                                            request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                            request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                                            val dm = ctx.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                                            dm.enqueue(request)
+                                            Toast.makeText(ctx, "Downloading $fileName...", Toast.LENGTH_SHORT).show()
+                                        } catch (e: Exception) {
+                                            Toast.makeText(ctx, "Download failed: ${e.message}", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                }
+
                                 post {
                                     // If launching offline, load the cached target workspace directly instead of /api/auth/handover
                                     val initialTarget = if (isOnline) entryUrl else offlineSafeUrl
@@ -463,6 +585,104 @@ fun MainWebViewScreen(
                             .background(Color(0xFFF4FF5E))
                     )
                 }
+            }
+            /* -------- Floating Microphone Settings Pill -------- */
+            if (!isLoading && errorMessage == null) {
+                SmallFloatingActionButton(
+                    onClick = {
+                        systemMicGranted = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                        showMicSettings = true
+                    },
+                    containerColor = if (micEnabledState && systemMicGranted) Color(0xFF0F172A) else Color(0xFF7F1D1D),
+                    contentColor = Color.White,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(12.dp)
+                ) {
+                    Text(
+                        text = if (micEnabledState && systemMicGranted) "🎙 Mic On" else "🎙 Mic Off",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp)
+                    )
+                }
+            }
+
+            if (showMicSettings) {
+                AlertDialog(
+                    onDismissRequest = { showMicSettings = false },
+                    title = { Text("Microphone Settings", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Allow Microphone in App", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                                    Text(
+                                        "Enable voice commands & wake word (\"Hey Selly\")",
+                                        fontSize = 12.sp,
+                                        color = Color.Gray
+                                    )
+                                }
+                                Switch(
+                                    checked = micEnabledState,
+                                    onCheckedChange = { enabled ->
+                                        micEnabledState = enabled
+                                        onToggleMicrophone?.invoke(enabled)
+                                    }
+                                )
+                            }
+
+                            HorizontalDivider()
+
+                            Text(
+                                text = "Android System Permission: " + if (systemMicGranted) "Granted" else "Not Granted",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (systemMicGranted) Color(0xFF10B981) else Color(0xFFEF4444)
+                            )
+
+                            if (!systemMicGranted) {
+                                Button(
+                                    onClick = {
+                                        onRequestMicrophonePermission?.invoke { granted ->
+                                            systemMicGranted = granted
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("Grant Microphone Permission")
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { onOpenAppSettings?.invoke() },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Open Android App Settings")
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showMicSettings = false
+                            webView?.reload()
+                        }) {
+                            Text("Done & Reload")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showMicSettings = false }) {
+                            Text("Close")
+                        }
+                    }
+                )
             }
         }
     }

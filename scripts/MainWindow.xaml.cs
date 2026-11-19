@@ -22,10 +22,12 @@ namespace SalesmanProDesktop.Views
         private readonly PrintQueueService _queueService;
         private readonly PrintManager _printManager;
         private readonly PrinterDiscoveryService _discoveryService;
+        private readonly SettingsService _settingsService = new SettingsService();
 
         private PrinterConnection? _selectedConfigPrinter;
         private bool _isStaffPinTab = false;
         private string? _lastAttemptedUrl;
+        private bool _microphoneEnabled = true;
 
         public MainWindow()
         {
@@ -45,6 +47,9 @@ namespace SalesmanProDesktop.Views
 
         private async void MainWindow_Loaded(object sender, RoutedEventArgs e)
         {
+            var appSettings = _settingsService.Load();
+            _microphoneEnabled = appSettings?.MicrophoneEnabled ?? true;
+            UpdateMicStatusBadge();
             UpdatePrinterStatusBadge();
             await InitializeWebViewAsync();
 
@@ -79,7 +84,107 @@ namespace SalesmanProDesktop.Views
 
                 webView.CoreWebView2.Settings.IsStatusBarEnabled = false;
                 webView.CoreWebView2.Settings.AreDevToolsEnabled = true;
-                webView.CoreWebView2.PermissionRequested += (sender, args) => { args.State = Microsoft.Web.WebView2.Core.CoreWebView2PermissionState.Allow; };
+                webView.CoreWebView2.PermissionRequested += (sender, args) =>
+                {
+                    if (args.PermissionKind == CoreWebView2PermissionKind.Microphone)
+                    {
+                        args.State = _microphoneEnabled
+                            ? CoreWebView2PermissionState.Allow
+                            : CoreWebView2PermissionState.Deny;
+                        args.SavesInProfile = false;
+                    }
+                    else
+                    {
+                        args.State = CoreWebView2PermissionState.Allow;
+                    }
+                };
+
+                webView.CoreWebView2.NewWindowRequested += (sender, args) =>
+                {
+                    if (!string.IsNullOrEmpty(args.Uri))
+                    {
+                        args.Handled = true;
+                        webView.CoreWebView2.Navigate(args.Uri);
+                    }
+                };
+
+                webView.CoreWebView2.DownloadStarting += (sender, args) =>
+                {
+                    try
+                    {
+                        var downloadsDir = Path.Combine(
+                            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                            "Downloads"
+                        );
+                        Directory.CreateDirectory(downloadsDir);
+
+                        var suggestedName = Path.GetFileName(args.ResultFilePath);
+                        if (string.IsNullOrWhiteSpace(suggestedName))
+                        {
+                            suggestedName = $"document_{DateTime.Now:yyyyMMdd_HHmmss}.pdf";
+                        }
+
+                        var targetPath = Path.Combine(downloadsDir, suggestedName);
+                        var nameWithoutExt = Path.GetFileNameWithoutExtension(suggestedName);
+                        var ext = Path.GetExtension(suggestedName);
+                        int counter = 1;
+                        while (File.Exists(targetPath))
+                        {
+                            targetPath = Path.Combine(downloadsDir, $"{nameWithoutExt} ({counter}){ext}");
+                            counter++;
+                        }
+
+                        args.ResultFilePath = targetPath;
+                        args.Handled = true;
+
+                        var op = args.DownloadOperation;
+                        op.StateChanged += (s, _) =>
+                        {
+                            if (op.State == CoreWebView2DownloadState.Completed)
+                            {
+                                Dispatcher.Invoke(() =>
+                                {
+                                    var result = MessageBox.Show(
+                                        $"Downloaded \"{Path.GetFileName(targetPath)}\" to your Downloads folder.\n\nWould you like to open it now?",
+                                        "Download Complete",
+                                        MessageBoxButton.YesNo,
+                                        MessageBoxImage.Information
+                                    );
+                                    if (result == MessageBoxResult.Yes)
+                                    {
+                                        try
+                                        {
+                                            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(targetPath)
+                                            {
+                                                UseShellExecute = true
+                                            });
+                                        }
+                                        catch (Exception openEx)
+                                        {
+                                            MessageBox.Show($"Saved to {targetPath}, but could not open automatically: {openEx.Message}");
+                                        }
+                                    }
+                                });
+                            }
+                            else if (op.State == CoreWebView2DownloadState.Interrupted)
+                            {
+                                Dispatcher.Invoke(() =>
+                                {
+                                    MessageBox.Show(
+                                        $"Download failed: {op.InterruptReason}",
+                                        "Download Error",
+                                        MessageBoxButton.OK,
+                                        MessageBoxImage.Warning
+                                    );
+                                });
+                            }
+                        };
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[WebView2] DownloadStarting error: {ex.Message}");
+                    }
+                };
 
                 webView.CoreWebView2.WebMessageReceived += CoreWebView2_WebMessageReceived;
 
@@ -756,6 +861,54 @@ namespace SalesmanProDesktop.Views
         {
             SettingsOverlay.Visibility = Visibility.Collapsed;
             UpdatePrinterStatusBadge();
+        }
+
+        private void UpdateMicStatusBadge()
+        {
+            if (MicStatusText != null && MicDot != null)
+            {
+                MicStatusText.Text = _microphoneEnabled ? "Mic: On" : "Mic: Off";
+                MicDot.Fill = _microphoneEnabled
+                    ? new SolidColorBrush(Color.FromRgb(16, 185, 129))
+                    : new SolidColorBrush(Color.FromRgb(239, 68, 68));
+            }
+        }
+
+        private void OpenMicSettings_Click(object sender, RoutedEventArgs e)
+        {
+            MicEnabledCheckbox.IsChecked = _microphoneEnabled;
+            MicSettingsOverlay.Visibility = Visibility.Visible;
+        }
+
+        private void CloseMicSettings_Click(object sender, RoutedEventArgs e)
+        {
+            MicSettingsOverlay.Visibility = Visibility.Collapsed;
+        }
+
+        private void OpenWindowsMicPrivacy_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:privacy-microphone")
+                {
+                    UseShellExecute = true
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Could not open Windows Settings: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private void SaveMicSettings_Click(object sender, RoutedEventArgs e)
+        {
+            _microphoneEnabled = MicEnabledCheckbox.IsChecked == true;
+            var settings = _settingsService.Load() ?? new AppSettings();
+            settings.MicrophoneEnabled = _microphoneEnabled;
+            _settingsService.Save(settings);
+            UpdateMicStatusBadge();
+            MicSettingsOverlay.Visibility = Visibility.Collapsed;
+            webView.CoreWebView2?.Reload();
         }
 
         private void RefreshPrintersList()

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.fragment.app.FragmentActivity
@@ -38,6 +39,7 @@ import site.salesmanpro.android.webbridge.WebAppInterface
 class MainActivity : FragmentActivity() {
     private var deepLinkUri by mutableStateOf<Uri?>(null)
     private var filePickerCallback: ((Array<Uri>) -> Unit)? = null
+    private var micPermissionCallback: ((Boolean) -> Unit)? = null
     private var nfcManager: NfcReaderManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -195,6 +197,9 @@ class MainActivity : FragmentActivity() {
 
             LaunchedEffect(Unit) {
                 val neededPermissions = mutableListOf(Manifest.permission.CAMERA)
+                if (sessionManager.isMicrophoneEnabled()) {
+                    neededPermissions.add(Manifest.permission.RECORD_AUDIO)
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     neededPermissions.add(Manifest.permission.BLUETOOTH_CONNECT)
                     neededPermissions.add(Manifest.permission.BLUETOOTH_SCAN)
@@ -202,6 +207,13 @@ class MainActivity : FragmentActivity() {
                     neededPermissions.add(Manifest.permission.ACCESS_FINE_LOCATION)
                 }
                 permissionLauncher.launch(neededPermissions.toTypedArray())
+            }
+
+            val micPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                micPermissionCallback?.invoke(granted)
+                micPermissionCallback = null
             }
 
             val filePickerLauncher = rememberLauncherForActivityResult(
@@ -264,6 +276,20 @@ class MainActivity : FragmentActivity() {
                         url = finalWebUrl,
                         directFallbackUrl = fullUrl,
                         webInterface = webAppInterface,
+                        microphoneEnabled = sessionManager.isMicrophoneEnabled(),
+                        onToggleMicrophone = { enabled ->
+                            sessionManager.setMicrophoneEnabled(enabled)
+                        },
+                        onRequestMicrophonePermission = { callback ->
+                            micPermissionCallback = callback
+                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        },
+                        onOpenAppSettings = {
+                            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                data = Uri.fromParts("package", packageName, null)
+                            }
+                            startActivity(intent)
+                        },
                         onPickFiles = { mimeTypes, callback ->
                             filePickerCallback = callback
                             filePickerLauncher.launch(mimeTypes)

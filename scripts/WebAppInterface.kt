@@ -1,7 +1,15 @@
 package site.salesmanpro.android.webbridge
 
+import android.content.ContentValues
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
 import android.util.Log
 import android.webkit.JavascriptInterface
+import android.widget.Toast
+import java.io.File
+import java.io.FileOutputStream
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +31,8 @@ class WebAppInterface(
     var onLogout: (() -> Unit)? = null,
     var onTriggerBiometric: ((title: String, subtitle: String) -> Unit)? = null,
     var onStartNfc: (() -> Unit)? = null,
-    var onStopNfc: (() -> Unit)? = null
+    var onStopNfc: (() -> Unit)? = null,
+    var onOpenMicrophoneSettings: (() -> Unit)? = null
 ) {
     private val gson = Gson()
     private val scope = CoroutineScope(Dispatchers.Main)
@@ -227,6 +236,59 @@ class WebAppInterface(
             val errVal = if (error != null) "'$error'" else "null"
             val js = "window.dispatchEvent(new CustomEvent('SalesmanProBiometricResult', { detail: { success: $success, error: $errVal } }));"
             webViewGetter?.invoke()?.evaluateJavascript(js, null)
+        }
+    }
+
+    @JavascriptInterface
+    fun openMicrophoneSettings() {
+        scope.launch {
+            onOpenMicrophoneSettings?.invoke()
+        }
+    }
+
+    @JavascriptInterface
+    fun saveBase64File(dataUrl: String, fileName: String, mimeType: String) {
+        val ctx = webViewGetter?.invoke()?.context ?: return
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val base64Part = if (dataUrl.contains(",")) dataUrl.substringAfter(",") else dataUrl
+                val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+                val safeName = fileName.ifBlank { "document_${System.currentTimeMillis()}.pdf" }
+                    .replace(Regex("[^a-zA-Z0-9._-]"), "_")
+                val resolvedMime = mimeType.ifBlank { "application/pdf" }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                        put(MediaStore.Downloads.MIME_TYPE, resolvedMime)
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                        put(MediaStore.Downloads.IS_PENDING, 1)
+                    }
+                    val resolver = ctx.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    if (uri != null) {
+                        resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                        values.clear()
+                        values.put(MediaStore.Downloads.IS_PENDING, 0)
+                        resolver.update(uri, values, null, null)
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                    if (!downloadsDir.exists()) downloadsDir.mkdirs()
+                    val outFile = File(downloadsDir, safeName)
+                    FileOutputStream(outFile).use { it.write(bytes) }
+                }
+
+                scope.launch {
+                    Toast.makeText(ctx, "Saved $safeName to Downloads", Toast.LENGTH_LONG).show()
+                }
+            } catch (e: Exception) {
+                Log.e("WebAppInterface", "Failed to save downloaded file", e)
+                scope.launch {
+                    Toast.makeText(ctx, "Download failed: ${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
         }
     }
 }

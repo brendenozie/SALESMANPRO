@@ -97,10 +97,19 @@ class SessionManager(private val context: Context) {
         prefs.edit().putString(KEY_PRINTER_TYPE, type).apply()
     }
 
+    fun isMicrophoneEnabled(): Boolean {
+        return prefs.getBoolean(KEY_MICROPHONE_ENABLED, true)
+    }
+
+    fun setMicrophoneEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_MICROPHONE_ENABLED, enabled).apply()
+    }
+
     companion object {
         private const val KEY_SESSION = "app_session"
         private const val KEY_DEVICE_ID = "device_id"
         private const val KEY_PRINTER_MAC = "printer_mac"
         private const val KEY_PRINTER_TYPE = "printer_type"
+        private const val KEY_MICROPHONE_ENABLED = "microphone_enabled"
     }
 }
