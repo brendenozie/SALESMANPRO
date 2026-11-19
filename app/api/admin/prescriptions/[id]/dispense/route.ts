@@ -93,7 +93,7 @@ export const POST = withApiHandler(
       await cacheDel(`tenant:${prescription.companyId}:prescriptions:*`);
       await cacheDel(`tenant:${prescription.companyId}:health-inventory:*`);
       await cacheDel(`tenant:${prescription.companyId}:health-billing:*`);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, result, "Prescription dispensed successfully", 200);
   },

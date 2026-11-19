@@ -157,6 +157,16 @@ async function seed() {
 
     if (existing) {
       console.log(`[ALREADY EXISTS] ${c.slug} (id: ${existing.id})`);
+      if (c.slug === 'automotive-store') {
+        const existingWebsite = await prisma.website.findUnique({ where: { companyId: existing.id } });
+        if (existingWebsite && existingWebsite.templateKey !== 'ecommerce-accessories@v1') {
+          await prisma.website.update({
+            where: { id: existingWebsite.id },
+            data: { templateKey: 'ecommerce-accessories@v1' },
+          });
+          console.log(`[UPDATED WEBSITE] ${c.slug} -> templateKey="ecommerce-accessories@v1"`);
+        }
+      }
     } else {
       const created = await prisma.company.create({
         data: {

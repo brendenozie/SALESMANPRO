@@ -23,6 +23,7 @@ export type HandlerContext = {
 export type HandlerFn = (
   request: any,
   context: HandlerContext,
+  routeContext?: any,
 ) => Promise<Response>;
 
 export interface ApiHandlerOptions {
@@ -396,7 +397,9 @@ export function withApiHandler(
         }, timeoutMs);
       });
 
-      const handlerPromise = handler(request, context);
+      const handlerPromise = handler(request, context, {
+        params: Promise.resolve(context.params),
+      });
 
       const response = await Promise.race([handlerPromise, timeoutPromise]);
       if (timeoutId) clearTimeout(timeoutId);

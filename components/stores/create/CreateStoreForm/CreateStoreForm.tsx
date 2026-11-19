@@ -382,6 +382,7 @@ export default function CreateStoreForm({
 
   const [hasSavedDraft, setHasSavedDraft] = useState(false);
   const prevCategoryRef = useRef<string | undefined>(undefined);
+  const prevVariantRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
     if (typeof window !== "undefined" && !initialData?.id) {
@@ -401,6 +402,7 @@ export default function CreateStoreForm({
     setHasSavedDraft(false);
     setStepIndex(0);
     prevCategoryRef.current = undefined;
+    prevVariantRef.current = undefined;
     toast.success("Draft discarded. Starting fresh!");
   };
 
@@ -504,17 +506,17 @@ export default function CreateStoreForm({
         : prev.whatsappSettings,
       paymentSettings: prev.paymentSettings
         ? {
-            ...prev.paymentSettings,
-            id: prev.paymentSettings.id || "",
-            isGhubaEnabled: true,
-          }
+          ...prev.paymentSettings,
+          id: prev.paymentSettings.id || "",
+          isGhubaEnabled: true,
+        }
         : defaultForm.paymentSettings
-        ? {
+          ? {
             ...defaultForm.paymentSettings,
             id: defaultForm.paymentSettings.id || "",
             isGhubaEnabled: true,
           }
-        : null,
+          : null,
     }));
 
     setStepIndex(1);
@@ -536,49 +538,61 @@ export default function CreateStoreForm({
     if (initialData?.id) return; // Editing mode → do nothing
 
     const prevCategory = prevCategoryRef.current;
+    const prevVariant = prevVariantRef.current;
+
+    const categoryChanged = prevCategory !== form.category && Boolean(form.category);
+    const variantChanged = prevVariant !== form.variant && Boolean(form.variant) && form.variant !== "Standard";
 
     // Run if:
     // 1. First mount (prevCategory is undefined)
-    // 2. Category actually changed
-    if (prevCategory !== form.category && form.category) {
+    // 2. Category or variant actually changed
+    if (categoryChanged || variantChanged) {
       prevCategoryRef.current = form.category;
+      prevVariantRef.current = form.variant;
 
-      const sampleData = getCategoryDefaultData(form.category);
+      const sampleData = getCategoryDefaultData(form.category, form.variant);
       const targetCatName = form.category.toLowerCase().trim();
       const matchedDbCat = availableCategories.find(c =>
         c.name.toLowerCase().trim() === targetCatName ||
         (STORE_CATEGORY_MAP[form.category] || []).some(m => m.toLowerCase().trim() === c.name.toLowerCase().trim())
       );
 
-      setForm(prevForm => ({
-        ...prevForm,
-        // Only adopt sample defaults for empty fields to avoid clobbering user inputs
-        name: prevForm.name || sampleData?.name || "",
-        slug: prevForm.slug || sampleData?.slug || "",
-        category: form.category,
-        companyCategoryId: prevForm.companyCategoryId || matchedDbCat?.id || "",
-        contactEmail: prevForm.contactEmail || sampleData?.contactEmail || "",
-        tagline: prevForm.tagline || sampleData?.tagline || "",
-        description: prevForm.description || sampleData?.description || "",
-        heroSlides: (prevForm.heroSlides && prevForm.heroSlides.length > 0)
-          ? prevForm.heroSlides
-          : (sampleData?.heroSlides || []),
-        promotions: (prevForm.promotions && prevForm.promotions.length > 0)
-          ? prevForm.promotions
-          : (sampleData?.promotions || []),
-        pricingTiers: (prevForm.pricingTiers && prevForm.pricingTiers.length > 0 && prevForm.pricingTiers[0]?.name !== "Basic")
-          ? prevForm.pricingTiers
-          : (sampleData?.pricingTiers || prevForm.pricingTiers),
-        themeSettings: (prevForm.themeSettings && Object.keys(prevForm.themeSettings).length > 2)
-          ? prevForm.themeSettings
-          : { ...sampleData?.themeSettings, ...prevForm.themeSettings },
-        seo: (prevForm.seo?.title || prevForm.seo?.description)
-          ? prevForm.seo
-          : (sampleData?.seo || prevForm.seo),
-      }));
+      setForm(prevForm => {
+        const isDefaultDealershipSlides = prevForm.heroSlides?.some((s: any) =>
+          s.headline?.includes("APR Financing") || s.ctaLink === "/inventory"
+        );
+        const shouldReplaceSlides = !prevForm.heroSlides?.length || (variantChanged && isDefaultDealershipSlides);
+        const shouldReplaceDesc = !prevForm.description || (variantChanged && prevForm.description.includes("car dealership"));
+        const shouldReplaceTagline = !prevForm.tagline || (variantChanged && prevForm.tagline.includes("Dream Car"));
+
+        return {
+          ...prevForm,
+          // Only adopt sample defaults for empty fields to avoid clobbering user inputs
+          name: prevForm.name || sampleData?.name || "",
+          slug: prevForm.slug || sampleData?.slug || "",
+          category: form.category,
+          companyCategoryId: prevForm.companyCategoryId || matchedDbCat?.id || "",
+          contactEmail: prevForm.contactEmail || sampleData?.contactEmail || "",
+          tagline: shouldReplaceTagline ? (sampleData?.tagline || prevForm.tagline || "") : prevForm.tagline,
+          description: shouldReplaceDesc ? (sampleData?.description || prevForm.description || "") : prevForm.description,
+          heroSlides: shouldReplaceSlides ? (sampleData?.heroSlides || prevForm.heroSlides || []) : prevForm.heroSlides,
+          promotions: (prevForm.promotions && prevForm.promotions.length > 0)
+            ? prevForm.promotions
+            : (sampleData?.promotions || []),
+          pricingTiers: (prevForm.pricingTiers && prevForm.pricingTiers.length > 0 && prevForm.pricingTiers[0]?.name !== "Basic")
+            ? prevForm.pricingTiers
+            : (sampleData?.pricingTiers || prevForm.pricingTiers),
+          themeSettings: (prevForm.themeSettings && Object.keys(prevForm.themeSettings).length > 2)
+            ? prevForm.themeSettings
+            : { ...sampleData?.themeSettings, ...prevForm.themeSettings },
+          seo: (prevForm.seo?.title || prevForm.seo?.description)
+            ? prevForm.seo
+            : (sampleData?.seo || prevForm.seo),
+        };
+      });
     }
 
-  }, [form.category, initialData?.id]);
+  }, [form.category, form.variant, initialData?.id]);
 
   // ─────────────────────────────────────────────────────────────────────
   // 1) File state (logo, banner, hero slides, promotion slides)

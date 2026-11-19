@@ -50,31 +50,31 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     response?: any;
   } = body;
 
-    if (!companyId) {
-      return formatResponse(false, null, "companyId is required", 400);
-    }
+  if (!companyId) {
+    return formatResponse(false, null, "companyId is required", 400);
+  }
 
-    if (action === "SET_WEEKLY_GOAL") {
-      const state = await updateLearnerWeeklyGoal(
-        companyId,
-        auth.user.id,
-        contextType,
-        Number(weeklyGoalLessons) || 5
-      );
-      return formatResponse(true, state, "Weekly learning goal saved", 200);
-    }
-
-    if (!activity || !activity.type) {
-      return formatResponse(false, null, "activity definition is required", 400);
-    }
-
-    const outcome = await recordActivityOutcome({
+  if (action === "SET_WEEKLY_GOAL") {
+    const state = await updateLearnerWeeklyGoal(
       companyId,
-      userId: auth.user.id,
+      auth.user.id,
       contextType,
-      activity,
-      response,
-    });
+      Number(weeklyGoalLessons) || 5
+    );
+    return formatResponse(true, state, "Weekly learning goal saved", 200);
+  }
 
-    return formatResponse(true, outcome, "Activity outcome recorded", 200);
+  if (!activity || !activity.type) {
+    return formatResponse(false, null, "activity definition is required", 400);
+  }
+
+  const outcome = await recordActivityOutcome({
+    companyId,
+    userId: auth.user.id,
+    contextType,
+    activity,
+    response,
   });
+
+  return formatResponse(true, outcome, "Activity outcome recorded", 200);
+});

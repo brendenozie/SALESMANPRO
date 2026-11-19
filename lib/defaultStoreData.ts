@@ -153,7 +153,7 @@ function withOverrides(overrides: Partial<StoreForm>): Partial<StoreForm> {
 }
 
 // 3) All your categories in one map:
-export function getCategoryDefaultData(category: string): Partial<StoreForm> {
+export function getCategoryDefaultData(category: string, variant?: string): Partial<StoreForm> {
   const samples: Record<string, Partial<StoreForm>> = {
     "E-commerce": withOverrides({
       tagline: "Shop the **Latest Trends** Online",
@@ -7686,6 +7686,14 @@ export function getCategoryDefaultData(category: string): Partial<StoreForm> {
       description: "The Head of School's message, strategic plan, and news.",
     }),
   };
+
+  if (variant) {
+    if (samples[variant]) return samples[variant];
+    const vMatch = Object.keys(samples).find(
+      (k) => k.toLowerCase().trim() === variant.toLowerCase().trim()
+    );
+    if (vMatch && samples[vMatch]) return samples[vMatch];
+  }
 
   return samples[category] || baseData;
 }

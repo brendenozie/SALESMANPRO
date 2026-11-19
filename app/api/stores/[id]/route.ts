@@ -7,6 +7,8 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { revalidateCompanyCache, revalidateStore } from "@/lib/company-fetcher"; // 👈 Imported revalidateStore
 import { encrypt } from "@/lib/crypto/aes";
 import { cacheDel, cacheGet, cacheSet, buildTenantCacheKey } from "@/lib/cache";
+import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
+import { compileWebsiteFromCompany } from "@/lib/website-builder/template-compiler";
 
 
 export const dynamic = "force-dynamic";
@@ -194,39 +196,39 @@ async function updateCompany(
       ...companyData,
       CompanyLocation: CompanyLocation
         ? {
-            deleteMany: {},
-            create: CompanyLocation.map((cl: any) => ({
-              locationId: cl.locationId,
-              visible: cl.visible ?? true,
-              sortOrder: cl.sortOrder ?? 0,
-              displayName: cl.displayName ?? null,
-              addressLine1Override: cl.addressLine1Override ?? null,
-              addressLine2Override: cl.addressLine2Override ?? null,
-              cityOverride: cl.cityOverride ?? null,
-              stateOverride: cl.stateOverride ?? null,
-              postalCodeOverride: cl.postalCodeOverride ?? null,
-              countryOverride: cl.countryOverride ?? null,
-              latitudeOverride: cl.latitudeOverride ?? null,
-              longitudeOverride: cl.longitudeOverride ?? null,
-            })),
-          }
+          deleteMany: {},
+          create: CompanyLocation.map((cl: any) => ({
+            locationId: cl.locationId,
+            visible: cl.visible ?? true,
+            sortOrder: cl.sortOrder ?? 0,
+            displayName: cl.displayName ?? null,
+            addressLine1Override: cl.addressLine1Override ?? null,
+            addressLine2Override: cl.addressLine2Override ?? null,
+            cityOverride: cl.cityOverride ?? null,
+            stateOverride: cl.stateOverride ?? null,
+            postalCodeOverride: cl.postalCodeOverride ?? null,
+            countryOverride: cl.countryOverride ?? null,
+            latitudeOverride: cl.latitudeOverride ?? null,
+            longitudeOverride: cl.longitudeOverride ?? null,
+          })),
+        }
         : undefined,
 
       CoreValues: body.CoreValues
         ? {
-            deleteMany: {},
-            create: body.CoreValues.map((cv: any) => ({
-              title: cv.title,
-              description: cv.description,
-              icon: cv.icon || "",
-            })),
-          }
+          deleteMany: {},
+          create: body.CoreValues.map((cv: any) => ({
+            title: cv.title,
+            description: cv.description,
+            icon: cv.icon || "",
+          })),
+        }
         : undefined,
 
       SEO: seo
         ? {
-            upsert: { create: seo, update: seo },
-          }
+          upsert: { create: seo, update: seo },
+        }
         : undefined,
 
       AnalyticsConfig: analyticsConfig
@@ -235,14 +237,14 @@ async function updateCompany(
 
       PaymentSettings: paymentSettings
         ? {
-            upsert: {
-              where: {
-                id: existingPaymentSettingsId || "non-existent-id",
-              },
-              update: encryptedPaymentSettings,
-              create: encryptedPaymentSettings,
+          upsert: {
+            where: {
+              id: existingPaymentSettingsId || "non-existent-id",
             },
-          }
+            update: encryptedPaymentSettings,
+            create: encryptedPaymentSettings,
+          },
+        }
         : undefined,
 
       ShippingSettings: shippingSettings
@@ -260,59 +262,59 @@ async function updateCompany(
 
       heroSlides: heroSlides
         ? {
-            deleteMany: {},
-            create: heroSlides.map((h) => {
-              const { id: _id, companyId: _cid, ...rest } = h as any;
-              let parsedEndsAt: Date | undefined = undefined;
-              if (h.endsAt) {
-                const d = new Date(h.endsAt);
-                if (!isNaN(d.getTime())) parsedEndsAt = d;
-              }
-              return {
-                ...rest,
-                endsAt: parsedEndsAt,
-              };
-            }),
-          }
+          deleteMany: {},
+          create: heroSlides.map((h) => {
+            const { id: _id, companyId: _cid, ...rest } = h as any;
+            let parsedEndsAt: Date | undefined = undefined;
+            if (h.endsAt) {
+              const d = new Date(h.endsAt);
+              if (!isNaN(d.getTime())) parsedEndsAt = d;
+            }
+            return {
+              ...rest,
+              endsAt: parsedEndsAt,
+            };
+          }),
+        }
         : undefined,
 
       promotions: promotions
         ? {
-            deleteMany: {},
-            create: promotions.map((p) => ({
-              ...p,
-              title: p.title || "Untitled",
-              perks: p.perks
-                ? p.perks.map((perk: any) => ({
-                    ...perk,
-                    id: perk.id || undefined,
-                  }))
-                : [],
-              trustLogos: p.trustLogos
-                ? p.trustLogos.map((logo: any) => ({
-                    ...logo,
-                    id: logo.id || undefined,
-                  }))
-                : [],
-              startsAt: p.startsAt ? new Date(p.startsAt) : undefined,
-              endsAt: p.endsAt ? new Date(p.endsAt) : undefined,
-            })),
-          }
+          deleteMany: {},
+          create: promotions.map((p) => ({
+            ...p,
+            title: p.title || "Untitled",
+            perks: p.perks
+              ? p.perks.map((perk: any) => ({
+                ...perk,
+                id: perk.id || undefined,
+              }))
+              : [],
+            trustLogos: p.trustLogos
+              ? p.trustLogos.map((logo: any) => ({
+                ...logo,
+                id: logo.id || undefined,
+              }))
+              : [],
+            startsAt: p.startsAt ? new Date(p.startsAt) : undefined,
+            endsAt: p.endsAt ? new Date(p.endsAt) : undefined,
+          })),
+        }
         : undefined,
 
       StoreCategory: StoreCategory
         ? {
-            deleteMany: {},
-            create: StoreCategory.map((sc: any) => ({
-              displayName: sc.displayName,
-              icon: sc.icon,
-              image: sc.image,
-              sortOrder: sc.sortOrder ?? 0,
-              categoryId: sc.categoryId,
-              subcategories: sc.subcategories,
-              allBrands: sc.allBrands,
-            })),
-          }
+          deleteMany: {},
+          create: StoreCategory.map((sc: any) => ({
+            displayName: sc.displayName,
+            icon: sc.icon,
+            image: sc.image,
+            sortOrder: sc.sortOrder ?? 0,
+            categoryId: sc.categoryId,
+            subcategories: sc.subcategories,
+            allBrands: sc.allBrands,
+          })),
+        }
         : undefined,
 
       addresses: {
@@ -384,6 +386,43 @@ async function updateCompany(
     } catch (e) {
       console.error("Failed to sync website hero slides config:", e);
     }
+  }
+
+  // 🔄 Sync website templateKey and recompile config if category or variant changed
+  try {
+    const newCanonical = resolveCanonicalTemplate(
+      updatedCompany.category,
+      updatedCompany.variant
+    );
+    const existingWebsite = await prisma.website.findUnique({
+      where: { companyId: id },
+    });
+    if (existingWebsite && existingWebsite.templateKey !== newCanonical.id) {
+      const fullCompany = await prisma.company.findUnique({
+        where: { id },
+        include: {
+          heroSlides: true,
+          socialLinks: true,
+          policies: true,
+          testimonials: true,
+          StoreCategory: { include: { category: true } },
+          CompanyLocation: { include: { location: true } },
+        },
+      });
+      if (fullCompany) {
+        const recompiled = compileWebsiteFromCompany(fullCompany);
+        await prisma.website.update({
+          where: { id: existingWebsite.id },
+          data: {
+            templateKey: newCanonical.id,
+            draftConfig: recompiled as any,
+            publishedConfig: recompiled as any,
+          },
+        });
+      }
+    }
+  } catch (e) {
+    console.error("Failed to sync website template on store update:", e);
   }
 
   // ==========================================
@@ -482,7 +521,7 @@ async function deleteCompany(
 
     await cacheDel(`user:${session.user.id}:companies`);
     await cacheDel(`company:${id}`);
-  } catch {}
+  } catch { }
 
   return formatResponse(true, null, "Company deleted successfully");
 }

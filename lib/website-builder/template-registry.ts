@@ -93,111 +93,125 @@ export function resolveCanonicalTemplate(
   variant?: string | null,
   explicitTemplateId?: string | null,
 ): TemplateDefinition {
+  // Pre-resolve tenant's explicit business variant if specified
+  const normVariant = variant && normalizeKey(variant) !== "default" && normalizeKey(variant) !== "other"
+    ? normalizeKey(variant)
+    : null;
+  const variantResolvedId = normVariant ? ALIAS_TO_CANONICAL_ID[normVariant] : null;
+
   // Stage 1: Explicit canonical template ID match (if specific)
   if (explicitTemplateId) {
     const directMatch = TEMPLATE_REGISTRY[explicitTemplateId];
     if (directMatch) {
-      // If it's default-site@v1 placeholder BUT the tenant has an explicit business variant, let the variant resolve
-      const isPlaceholder = directMatch.id === "default-site@v1";
-      const hasSpecificVariant = variant && normalizeKey(variant) !== "default" && normalizeKey(variant) !== "other";
-      if (!isPlaceholder || !hasSpecificVariant) {
-        return directMatch;
+      const isPlaceholder = directMatch.id === "default-site@v1" || directMatch.id === "ecommerce-default@v1";
+      const isAutoStoreOverride =
+        directMatch.id === "automotive@v1" && variantResolvedId === "ecommerce-accessories@v1";
+
+        // If explicit template is not a generic placeholder and not a dealership default overriding an automotive-store variant, honor it
+        if (!isPlaceholder && !isAutoStoreOverride) {
+          return directMatch;
+        }
+
+        // If the tenant specified an explicit business variant that maps to another valid template, honor the variant
+        if (variantResolvedId && TEMPLATE_REGISTRY[variantResolvedId]) {
+          return TEMPLATE_REGISTRY[variantResolvedId];
+        }
+
+        if (!isPlaceholder) {
+          return directMatch;
+        }
       }
     }
-  }
 
-  // Stage 2: Explicit tenant template variant (most specific business intent)
-  if (variant && normalizeKey(variant) !== "default" && normalizeKey(variant) !== "other") {
-    const normVariant = normalizeKey(variant);
-    const resolvedId = ALIAS_TO_CANONICAL_ID[normVariant];
-    if (resolvedId && TEMPLATE_REGISTRY[resolvedId]) {
-      return TEMPLATE_REGISTRY[resolvedId];
+    // Stage 2: Explicit tenant template variant (most specific business intent)
+    if (variantResolvedId && TEMPLATE_REGISTRY[variantResolvedId]) {
+      return TEMPLATE_REGISTRY[variantResolvedId];
     }
-  }
 
-  // Stage 3 & 4: Migrated legacy template identity & Registry alias normalization on explicitTemplateId
-  if (explicitTemplateId) {
-    const normExplicit = normalizeKey(explicitTemplateId);
-    const resolvedId = ALIAS_TO_CANONICAL_ID[normExplicit];
-    if (resolvedId && TEMPLATE_REGISTRY[resolvedId]) {
-      return TEMPLATE_REGISTRY[resolvedId];
+    // Stage 3 & 4: Migrated legacy template identity & Registry alias normalization on explicitTemplateId
+    if (explicitTemplateId) {
+      const normExplicit = normalizeKey(explicitTemplateId);
+      const resolvedId = ALIAS_TO_CANONICAL_ID[normExplicit];
+      if (resolvedId && TEMPLATE_REGISTRY[resolvedId]) {
+        return TEMPLATE_REGISTRY[resolvedId];
+      }
     }
-  }
 
-  // Stage 5: Category + variant combined resolution or category alone
-  if (category && variant) {
-    const combinedNorm = normalizeKey(`${category}-${variant}`);
-    const resolvedId = ALIAS_TO_CANONICAL_ID[combinedNorm];
-    if (resolvedId && TEMPLATE_REGISTRY[resolvedId]) {
-      return TEMPLATE_REGISTRY[resolvedId];
+    // Stage 5: Category + variant combined resolution or category alone
+    if (category && variant) {
+      const combinedNorm = normalizeKey(`${category}-${variant}`);
+      const resolvedId = ALIAS_TO_CANONICAL_ID[combinedNorm];
+      if (resolvedId && TEMPLATE_REGISTRY[resolvedId]) {
+        return TEMPLATE_REGISTRY[resolvedId];
+      }
     }
-  }
 
-  if (category) {
-    const normCat = normalizeKey(category);
-    const resolvedId = ALIAS_TO_CANONICAL_ID[normCat];
-    if (resolvedId && TEMPLATE_REGISTRY[resolvedId]) {
-      return TEMPLATE_REGISTRY[resolvedId];
+    if (category) {
+      const normCat = normalizeKey(category);
+      const resolvedId = ALIAS_TO_CANONICAL_ID[normCat];
+      if (resolvedId && TEMPLATE_REGISTRY[resolvedId]) {
+        return TEMPLATE_REGISTRY[resolvedId];
+      }
     }
+
+    // If explicitTemplateId was a generic default but nothing more specific resolved, return it
+    if (explicitTemplateId && TEMPLATE_REGISTRY[explicitTemplateId]) {
+      return TEMPLATE_REGISTRY[explicitTemplateId];
+    }
+
+    // Stage 6: Safe fallback to default template with non-silent warning log
+    if (process.env.NODE_ENV === "development") {
+      console.warn(
+        `[TemplateResolver] Unknown template identity (cat: '${category}', variant: '${variant}', id: '${explicitTemplateId}'). Falling back to 'default-site@v1'.`
+      );
+    }
+
+    return TEMPLATE_REGISTRY["default-site@v1"];
   }
 
-  // If explicitTemplateId was a generic default but nothing more specific resolved, return it
-  if (explicitTemplateId && TEMPLATE_REGISTRY[explicitTemplateId]) {
-    return TEMPLATE_REGISTRY[explicitTemplateId];
+  /**
+   * Gets a template definition directly by its canonical ID
+   */
+  export function getTemplateById(id: string): TemplateDefinition | undefined {
+    return TEMPLATE_REGISTRY[id];
   }
 
-  // Stage 6: Safe fallback to default template with non-silent warning log
-  if (process.env.NODE_ENV === "development") {
-    console.warn(
-      `[TemplateResolver] Unknown template identity (cat: '${category}', variant: '${variant}', id: '${explicitTemplateId}'). Falling back to 'default-site@v1'.`
-    );
+  /**
+   * Returns all 56 registered templates for admin catalog and palette selection
+   */
+  export function getAllTemplates(): TemplateDefinition[] {
+    return Object.values(TEMPLATE_REGISTRY);
   }
 
-  return TEMPLATE_REGISTRY["default-site@v1"];
-}
+  /**
+   * Resolves a company's canonical template
+   */
+  export function getTemplateForCompany(company: any): TemplateDefinition {
+    const explicitId = company?.website?.templateKey || company?.website?.templateId;
+    return resolveCanonicalTemplate(company?.category, company?.variant, explicitId);
+  }
 
-/**
- * Gets a template definition directly by its canonical ID
- */
-export function getTemplateById(id: string): TemplateDefinition | undefined {
-  return TEMPLATE_REGISTRY[id];
-}
+  /**
+   * Returns all templates that match a business category
+   */
+  export function getTemplatesForCategory(category: string): TemplateDefinition[] {
+    const norm = normalizeKey(category);
+    return getAllTemplates().filter((t) => {
+      const tCat = normalizeKey(t.category);
+      return (
+        tCat === norm ||
+        (norm === "ecommerce" && tCat.startsWith("ecommerce")) ||
+        (norm === "real-estate" && (tCat === "realestate" || tCat === "propertymanagement")) ||
+        (norm === "bookings" && tCat === "bookings") ||
+        (norm === "automotive" && (tCat === "automotive" || t.id === "ecommerce-accessories@v1"))
+      );
+    });
+  }
 
-/**
- * Returns all 56 registered templates for admin catalog and palette selection
- */
-export function getAllTemplates(): TemplateDefinition[] {
-  return Object.values(TEMPLATE_REGISTRY);
-}
-
-/**
- * Resolves a company's canonical template
- */
-export function getTemplateForCompany(company: any): TemplateDefinition {
-  const explicitId = company?.website?.templateKey || company?.website?.templateId;
-  return resolveCanonicalTemplate(company?.category, company?.variant, explicitId);
-}
-
-/**
- * Returns all templates that match a business category
- */
-export function getTemplatesForCategory(category: string): TemplateDefinition[] {
-  const norm = normalizeKey(category);
-  return getAllTemplates().filter((t) => {
-    const tCat = normalizeKey(t.category);
-    return (
-      tCat === norm ||
-      (norm === "ecommerce" && tCat.startsWith("ecommerce")) ||
-      (norm === "real-estate" && (tCat === "realestate" || tCat === "propertymanagement")) ||
-      (norm === "bookings" && tCat === "bookings")
-    );
-  });
-}
-
-export {
-  getBuilderCapabilities,
-  getAll56ThemeCapabilities,
-  type ThemeBuilderCapabilities,
-  type SectionBuilderMetadata,
-  type SectionCapabilityModel,
-} from "./builder-capability-registry";
+  export {
+    getBuilderCapabilities,
+    getAll56ThemeCapabilities,
+    type ThemeBuilderCapabilities,
+    type SectionBuilderMetadata,
+    type SectionCapabilityModel,
+  } from "./builder-capability-registry";

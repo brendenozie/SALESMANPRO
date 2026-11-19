@@ -3001,7 +3001,8 @@ export default function WebsiteBuilderStudio({
                       .filter((tpl) => {
                         const matchesCat =
                           templateCategoryFilter === "all" ||
-                          tpl.category === templateCategoryFilter;
+                          tpl.category === templateCategoryFilter ||
+                          (templateCategoryFilter === "automotive" && tpl.id === "ecommerce-accessories@v1");
                         const q = templateSearch.toLowerCase().trim();
                         const matchesSearch =
                           !q ||
