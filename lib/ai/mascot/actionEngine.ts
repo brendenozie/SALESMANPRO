@@ -1688,7 +1688,7 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
   private static async handleViewShipments(companyId: string, storeSlug: string): Promise<MascotExecutionResult> {
     const activeOrders = await prisma.customerOrder
       .findMany({
-        where: { companyId, status: { in: ["PENDING", "PROCESSING", "SHIPPED", "IN_TRANSIT"] } },
+        where: { companyId, status: { in: ["PENDING", "PROCESSING", "SHIPPED", "OUT_FOR_DELIVERY"] } },
         take: 8,
         orderBy: { createdAt: "desc" },
         select: { id: true, status: true, createdAt: true },
