@@ -10,6 +10,10 @@ import { findCompanyCached } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string; id: string }> }
@@ -77,7 +81,9 @@ export async function POST(
 
     const session = await getServerSession(authOptions);
     const userId = (session?.user as any)?.id || null;
-    const body = await request.json();
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const visitorId = String(body.visitorId || userId || "anon").slice(0, 100);
     const action = body.action as "react" | "bookmark" | "vote";
 

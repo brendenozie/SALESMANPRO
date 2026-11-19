@@ -5,6 +5,10 @@ import prisma from "@/server/db/prismadb";
 import { unpublishProductFromMarketplace, invalidatePublicCaches } from "@/lib/marketplace/publicationService";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function PATCH(
@@ -26,7 +30,9 @@ export async function PATCH(
     if (!isValidObjectId(id)) {
       return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
     }
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
 
     const listing = await prisma.marketplaceListings.findUnique({
       where: { id },

@@ -3,6 +3,10 @@ import { withIdempotency } from "@/lib/idempotency";
 import { NextResponse } from "next/server";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 // ---------------------------
 // GLOBAL CORS HEADERS
 // ---------------------------
@@ -41,7 +45,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
   }
 
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const idempotencyKey = req.headers.get("Idempotency-Key");
 
   if (!idempotencyKey)

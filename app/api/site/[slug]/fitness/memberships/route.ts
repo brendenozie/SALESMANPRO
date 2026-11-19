@@ -7,6 +7,10 @@ import { createOrder } from "@/lib/orders/centralizedCreateOrder";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
@@ -52,7 +56,9 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Gym not found" }, { status: 404 });
     }
 
-    const body = await request.json();
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { planId, paymentOption = "mpesa", mpesaPhone, phone } = body;
     if (!planId) {
       return NextResponse.json({ success: false, message: "planId is required" }, { status: 400 });

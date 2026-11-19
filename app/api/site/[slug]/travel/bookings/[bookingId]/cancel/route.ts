@@ -6,6 +6,10 @@ import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications"
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 // POST /api/site/[slug]/travel/bookings/[bookingId]/cancel
 export async function POST(
   request: Request,
@@ -63,7 +67,9 @@ export async function POST(
       );
     }
 
-    const body = await request.json().catch(() => ({}));
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const reason = body?.reason || "Cancelled by customer";
     const prevAudit = Array.isArray(booking.auditLog) ? (booking.auditLog as any[]) : [];
 

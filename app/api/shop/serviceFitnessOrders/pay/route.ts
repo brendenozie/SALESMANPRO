@@ -6,13 +6,19 @@ import { createConsumerMembership } from "@/server/services/fitnessService";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { canAccessDashboard, isConsumerOnlyAccount } from "@/lib/auth/authorization";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(
   async (req, { user }) => {
     if (!user) {
       return formatResponse(false, null, "Unauthorized", 401);
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { orderId, paymentOption, email, phone, mpesaPhone, paymentData, planId } = body;
 
     if (!orderId) {

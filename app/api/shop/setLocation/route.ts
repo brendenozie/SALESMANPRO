@@ -3,6 +3,10 @@ import { rateLimit } from "@/lib/rate-limit";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 // POST /api/location
 async function handler(req: Request) {
 
@@ -13,7 +17,9 @@ async function handler(req: Request) {
   }
 
   try {
-    const { userId, name, slug, latitude, longitude, address, description } = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { userId, name, slug, latitude, longitude, address, description } = parsedBody.data as any;
 
     if (!userId || !latitude || !longitude || !address) {
       return formatResponse(false, null, "User ID, coordinates, and address are required", 400);

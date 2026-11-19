@@ -12,6 +12,10 @@ import { getUserProfileForVertical, getUserStats } from "@/lib/db";
 import { mapToUserProfileDTO, UserProfileDTO } from "@/types/dto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
@@ -98,7 +102,9 @@ export async function PUT(
       );
     }
 
-    const body = await request.json();
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { name, phone, bio, address } = body;
 
     // Import prisma directly for update

@@ -2,6 +2,10 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getCorsHeaders } from "@/lib/cors";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 // import jwt from "jsonwebtoken";
 
 
@@ -74,7 +78,9 @@ export async function POST(req: Request) {
     loginAttempts[ip] = record;
 
     // Parse credentials
-    const { email, password } = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { email, password } = parsedBody.data as any;
     if (!email || !password) {
       return withCors(
         { status: 400, message: "Missing login details" },

@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { createReservation } from "@/lib/pos/restaurantReservationService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
@@ -12,7 +16,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const {
       companyId: rawCompanyId,
       slug,

@@ -13,6 +13,10 @@ import prisma from "@/server/db/prismadb";
 import { extractListingId } from "@/lib/ghuba-slug";
 import { enqueueTelemetryBatch } from "@/lib/analytics/queue/analyticsQueue";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -162,7 +166,9 @@ export async function POST(
       return NextResponse.json({ error: "Invalid listing ID" }, { status: 400 });
     }
 
-    const body = await request.json().catch(() => ({}));
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const content = typeof body?.content === "string" ? body.content.trim() : "";
     const parentId = typeof body?.parentId === "string" && /^[0-9a-fA-F]{24}$/.test(body.parentId)
       ? body.parentId

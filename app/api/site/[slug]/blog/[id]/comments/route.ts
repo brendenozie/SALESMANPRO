@@ -13,6 +13,10 @@ import { EmailService } from "@/lib/email/emailService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 const commentRateLimit = new Map<string, { count: number; resetAt: number }>();
 
 function checkRateLimit(key: string): boolean {
@@ -121,7 +125,9 @@ export async function POST(
 
     const session = await getServerSession(authOptions);
     const user = session?.user as any;
-    const body = await request.json();
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
 
     const cleanContent = sanitizeText(String(body.content || ""));
     if (cleanContent.length < 2) {
@@ -255,7 +261,9 @@ export async function PATCH(
     const company = await findCompanyCached(slug, "lean");
     if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
-    const { commentId, reason, visitorId } = await request.json();
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { commentId, reason, visitorId } = parsedBody.data as any;
     if (!commentId) return NextResponse.json({ error: "commentId is required" }, { status: 400 });
 
     const existing = await prisma.comment.findFirst({

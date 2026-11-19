@@ -5,6 +5,10 @@ import prisma from "@/server/db/prismadb";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 import { executeStkPush } from "@/lib/payments/mpesa";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 function formatSafaricomPhone(val: string): string {
@@ -32,7 +36,9 @@ export async function POST(req: NextRequest) {
     }
 
     const userId = auth.user.id;
-    const body = await req.json().catch(() => ({}));
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const {
       packageId,
       returnUrl,

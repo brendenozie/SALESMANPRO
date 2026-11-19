@@ -9,6 +9,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
 import { sendGhubaOrderMessage, getGhubaOrderMessages } from "@/lib/orders/ghubaCoordinationService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
@@ -55,7 +59,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { orderId, companyId, message, messageType, metadata } = body;
 
     if (!orderId || !message || !message.trim()) {

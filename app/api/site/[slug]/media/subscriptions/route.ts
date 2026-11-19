@@ -7,6 +7,10 @@ import { getCompanyPaymentConfig } from "@/lib/paymentsv2/index";
 import { initiateMpesaPayment } from "@/lib/paymentsv2/mpesa";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function GET(
@@ -103,7 +107,9 @@ export async function POST(
       return NextResponse.json({ success: false, error: "Store not found" }, { status: 404 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { planId, phoneNumber, paymentMethod = "MPESA", reference } = body;
 
     if (!planId) {

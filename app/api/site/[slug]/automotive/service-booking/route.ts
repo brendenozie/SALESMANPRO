@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 /**
  * POST /api/site/[slug]/automotive/service-booking
  * Creates a ServiceBooking + ServiceJobCard (AUTOMOTIVE_REPAIR) for workshop/dealership service bays.
@@ -23,7 +27,9 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Service centre not found" }, { status: 404 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const {
       customerName,
       customerPhone,

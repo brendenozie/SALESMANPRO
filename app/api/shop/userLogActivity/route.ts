@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 // Optional: Define allowed action types
 const VALID_ACTIONS = ["view", "purchase", "favorite"];
 
@@ -19,7 +23,9 @@ async function handler(req: Request) {
   }
 
   try {
-    const { userId, productId, action } = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { userId, productId, action } = parsedBody.data as any;
 
     if (!userId || !productId || !action) {
       return formatResponse(false, null, "Missing userId, productId, or action", 400);

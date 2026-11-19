@@ -6,6 +6,10 @@ import { sendCustomerDispatchNotification } from "@/lib/notifications/deliveryDi
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 const NON_RESCHEDULABLE = new Set([
   "PICKED_UP",
   "ORDER_COLLECTED",
@@ -37,7 +41,9 @@ export async function PATCH(
     if (!isValidObjectId(deliveryId)) {
       return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
     }
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { action, scheduledFor, reason } = body;
 
     const company = await prisma.company.findFirst({

@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 const DEFAULT_SLOTS = [
   "08:30",
   "09:00",
@@ -116,7 +120,9 @@ export async function POST(
       return formatResponse(false, null, "Clinic not found", 404);
     }
 
-    const body = await request.json();
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { name, email, phone, service, doctorId, date, timeSlot } = body;
 
     if (!name?.trim() || !email?.trim() || !date || !timeSlot || !service?.trim()) {

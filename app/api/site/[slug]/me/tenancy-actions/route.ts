@@ -5,6 +5,10 @@ import prisma from "@/server/db/prismadb";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export async function POST(
   req: Request,
   context: { params: Promise<{ slug: string }> | { slug: string } }
@@ -31,7 +35,9 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Company not found" }, { status: 404 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { action, leaseId, moveOutDate, reason } = body;
 
     if (action === "SUBMIT_NOTICE_TO_VACATE") {

@@ -27,6 +27,10 @@ import {
 } from "@/lib/orders/ghubaCoordinationService";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
@@ -91,7 +95,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { action, orderId, companyId, ...data } = body;
 
     if (!action || !orderId) {

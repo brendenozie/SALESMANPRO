@@ -4,6 +4,10 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 // POST /api/product-metrics
 async function handler(req: Request) {
   const auth = await verifyAuth(req);
@@ -11,7 +15,9 @@ async function handler(req: Request) {
     return formatResponse(false, null, auth.error, 401);
   }
 
-  const { productId, action } = await req.json();
+  const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { productId, action } = parsedBody.data as any;
 
   if (!productId || !action) {
     return formatResponse(false, null, "Missing required fields: productId and action", 400);

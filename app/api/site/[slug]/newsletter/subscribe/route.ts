@@ -7,6 +7,10 @@ import { findCompanyCached } from "@/lib/company-fetcher";
 import { subscribeToNewsletter } from "@/lib/blog/newsletterService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
@@ -21,7 +25,9 @@ export async function POST(
     const company = await findCompanyCached(slug, "lean");
     if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
-    const body = await request.json();
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const subscriber = await subscribeToNewsletter({
       companyId: company.id,
       email: String(body.email || ""),

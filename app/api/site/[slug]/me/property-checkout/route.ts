@@ -6,6 +6,10 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 async function resolveCompany(slug: string) {
   const isObjId = isValidObjectId(slug);
   return prisma.company.findFirst({
@@ -171,7 +175,9 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Company not found" }, { status: 404 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { kind, targetId, provider, phoneNumber, email, callbackUrl } = body;
 
     if (!kind || !isValidObjectId(targetId) || !provider) {
@@ -360,7 +366,9 @@ export async function PATCH(
       return NextResponse.json({ success: false, message: "Company not found" }, { status: 404 });
     }
 
-    const { kind, targetId, provider, reference } = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { kind, targetId, provider, reference } = parsedBody.data as any;
     if (!kind || !isValidObjectId(targetId) || !provider || !reference) {
       return NextResponse.json({ success: false, message: "kind, targetId, provider, and reference are required" }, { status: 400 });
     }

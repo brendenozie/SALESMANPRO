@@ -5,11 +5,17 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { authOptions } from "@/lib/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 async function POSTHandler(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
-  const { wishlistId } = await req.json();
+  const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { wishlistId } = parsedBody.data as any;
   const userId = (session.user as any).id;
 
   const wish = await prisma.wishlistItem.findFirst({ where: { id: wishlistId, }, include: { marketplaceListings: true } });

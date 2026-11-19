@@ -5,6 +5,10 @@ import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 // ---------------------------
 // GLOBAL CORS HEADERS
 // ---------------------------
@@ -47,7 +51,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = await req.json().catch(() => ({}));
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const headerIdempotency = req.headers.get("Idempotency-Key");
     const idempotencyKey = headerIdempotency || body.idempotencyKey;
 

@@ -7,6 +7,10 @@ import { resolveListingEntitlements } from "@/lib/marketplace/listingCapacitySer
 import { publishProductToMarketplace } from "@/lib/marketplace/publicationService";
 import { TaxonomyService } from "@/lib/taxonomy/taxonomyService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
@@ -102,7 +106,9 @@ export async function POST(req: NextRequest) {
     const userId = auth.user.id;
 
     // 1. Parse payload early to support companyId parameter
-    const body = await req.json().catch(() => ({}));
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const requestedCompanyId = body.companyId;
 
     // Resolve seller's company (via userId, session companyId, or authorized explicit companyId)

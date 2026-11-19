@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { resolveCompany } from "@/server/services/fitnessService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
@@ -19,7 +23,9 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Gym not found" }, { status: 404 });
     }
 
-    const body = await request.json();
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { name, email, phone, interest, notes } = body;
 
     if (!phone && !email) {

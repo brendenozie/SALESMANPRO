@@ -10,6 +10,10 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -28,7 +32,9 @@ export async function POST(
       return NextResponse.json({ error: "Invalid comment ID" }, { status: 400 });
     }
 
-    const body = await request.json().catch(() => ({}));
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const reason = typeof body?.reason === "string" ? body.reason.slice(0, 200) : "Inappropriate content";
 
     const comment = await prisma.marketplaceListingComment.findUnique({

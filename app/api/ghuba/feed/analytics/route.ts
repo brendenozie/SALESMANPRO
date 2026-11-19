@@ -15,6 +15,10 @@ import prisma from "@/server/db/prismadb";
 import { resolveKenyaTelco } from "@/lib/analytics/kenya-telco";
 import { getRedisClient, isRedisAvailable } from "@/lib/redis";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 interface FeedEvent {
   type:
     | "FEED_IMPRESSION"
@@ -57,7 +61,9 @@ export async function POST(request: NextRequest) {
     const realIp = request.headers.get("x-real-ip");
     const clientIp = forwardedFor ? forwardedFor.split(",")[0].trim() : realIp || null;
 
-    const body = await request.json().catch(() => ({}));
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const rawEvents: FeedEvent[] = Array.isArray(body?.events)
       ? body.events
       : body?.type && body?.listingId

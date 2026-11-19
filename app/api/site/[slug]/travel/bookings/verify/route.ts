@@ -5,6 +5,10 @@ import { verifyPaystackTransaction } from "@/lib/payments/paystack";
 import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 // POST /api/site/[slug]/travel/bookings/verify
 export async function POST(
   request: Request,
@@ -17,7 +21,9 @@ export async function POST(
 
   try {
     const { slug } = await params;
-    const body = await request.json().catch(() => null);
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { bookingId, reference } = body || {};
 
     if (!bookingId || !reference) {

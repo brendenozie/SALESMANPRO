@@ -7,6 +7,10 @@ import { cacheDel } from "@/lib/cache";
 import { resolveGhubaStoreVariant } from "@/lib/ghuba-store-mapper";
 import { getOrCreateWebsite } from "@/lib/website-builder/website-service";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 function slugify(text: string): string {
@@ -34,7 +38,9 @@ export async function POST(req: NextRequest) {
     }
 
     const userId = auth.user.id;
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
 
     const name = (body.name || "").trim();
     if (!name || name.length < 2) {

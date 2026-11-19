@@ -5,6 +5,10 @@ import prisma from "@/server/db/prismadb";
 import { resolveCompany } from "@/server/services/fitnessService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
@@ -83,7 +87,9 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Member profile not found" }, { status: 404 });
     }
 
-    const body = await request.json();
+    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     if (!body.workoutTitle) {
       return NextResponse.json({ success: false, message: "workoutTitle is required" }, { status: 400 });
     }

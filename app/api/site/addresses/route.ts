@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { authOptions } from "@/lib/auth";
 
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 async function GETHandler(req: Request, context : any) {
   const userId = context?.params?.userId;
 
@@ -21,7 +25,9 @@ async function POSTHandler(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const { label, street, city, postal, country, isDefault } = body;
 
   if (isDefault) {
@@ -49,7 +55,9 @@ export async function PUTHandler(req: Request) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const { id, label, street, city, postal, country, isDefault } = body;
 
   if (isDefault) {

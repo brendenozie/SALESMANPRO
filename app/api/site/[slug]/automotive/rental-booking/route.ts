@@ -4,6 +4,10 @@ import { findCompanyCached } from "@/lib/company-fetcher";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const storefrontPayloadSchema = z.object({}).passthrough();
 /**
  * POST /api/site/[slug]/automotive/rental-booking
  * Books a rental vehicle with date-range conflict detection.
@@ -24,7 +28,9 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Rental company not found" }, { status: 404 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const {
       vehicleId,
       customerName,
