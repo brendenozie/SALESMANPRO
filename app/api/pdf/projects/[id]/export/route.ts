@@ -25,7 +25,11 @@ export async function POST(
 
   try {
     const { id } = await params;
-    const identity = await getPDFSessionIdentity();
+    const requestedCompanyId =
+      req.headers.get("x-company-id") ||
+      req.nextUrl.searchParams.get("companyId") ||
+      null;
+    const identity = await getPDFSessionIdentity(requestedCompanyId);
     if (!identity) return formatResponse(false, null, "Authentication required", 401);
     const project = await pdfProjectStorage.getProject(id);
     if (!project) {

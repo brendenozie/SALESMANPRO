@@ -155,7 +155,7 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
 
   return (
     <div
-      className="p-4 sm:p-6 lg:p-12 bg-gray-50 min-h-screen font-sans"
+      className="bg-gray-50 min-h-screen font-sans"
       style={{
         '--primary-color': primaryColor,
         '--primary-color-hover': primaryColor + 'D0',
@@ -198,7 +198,7 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
         </nav>
 
         {/* Dynamic Display Target View Area */}
-        <div className="flex-grow p-8">
+        <div className="flex-grow">
           <AnimatePresence mode="wait">
             {statusMessage && (
               <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="p-4 mb-6 rounded-xl text-sm font-medium bg-gray-50 border">
@@ -213,7 +213,7 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
               {activeTab === 'security' && <SecurityTab {...{ handlePasswordChange, oldPassword, setOldPassword, newPassword, setNewPassword, confirmNewPassword, setConfirmNewPassword }} />}
               {activeTab === 'notifications' && <NotificationsTab {...{ emailAlerts, setEmailAlerts, smsAlerts, setSmsAlerts, inAppNotifications, setInAppNotifications }} />}
               {activeTab === 'domain' && <DomainTab {...{ handleDomainSubmit, customDomain, setCustomDomain, currentDomain, domainLoading, renderDomainStatusLine, loading, domainStatus, A_RECORD_IP, slug }} />}
-              {activeTab === 'documents' && <DocumentsPrintingClient />}
+              {activeTab === 'documents' && <DocumentsPrintingClient companyId={companyId} companyName={storeFormData?.name || 'Store'} currency={storeFormData?.currency || 'KES'} companySlug={storeFormData?.slug || ''} />}
               {activeTab === 'floorplan' && (
                 <div className="-m-8">
                   <FloorPlanManagementClient

@@ -30,7 +30,11 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const identity = await getPDFSessionIdentity();
+    const requestedCompanyId =
+      req.headers.get("x-company-id") ||
+      req.nextUrl.searchParams.get("companyId") ||
+      null;
+    const identity = await getPDFSessionIdentity(requestedCompanyId);
     if (!identity) {
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
@@ -88,18 +92,24 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const identity = await getPDFSessionIdentity();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
+
+    const requestedCompanyId =
+      req.headers.get("x-company-id") ||
+      req.nextUrl.searchParams.get("companyId") ||
+      (typeof body.companyId === "string" && body.companyId.trim() ? body.companyId.trim() : null);
+    const identity = await getPDFSessionIdentity(requestedCompanyId);
     if (!identity) {
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
 
-    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
-    if (!parsed_body.success) return parsed_body.response;
-    const body = parsed_body.data as any;
     const action = body.action || "open";
 
     if (action === "regenerate") {
-      const { projectId, editableFields, templateId } = body;
+      const { projectId, templateId } = body;
+      const editableFields = body.editableFields ?? body.updatedFields;
       if (!projectId) {
         return NextResponse.json({ error: "projectId is required for regeneration" }, { status: 400 });
       }

@@ -147,7 +147,7 @@ export default function PDFEditorClient({
             }),
           });
           const json = await res.json();
-          if (!res.ok) throw new Error(json.message || "Failed to load source document");
+          if (!res.ok) throw new Error(json.error || json.message || "Failed to load source document");
           const resolvedProjectId =
             json.projectId || json.data?.project?.id || json.project?.id;
           if (resolvedProjectId) {
@@ -308,16 +308,19 @@ export default function PDFEditorClient({
     const timer = setTimeout(async () => {
       try {
         setSaveStatus("saving");
-        const res = await fetch(`/api/pdf/projects/${projectId}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: projectName,
-            currentDocument: history.doc,
-            operations: history.done,
-            baseRevision: projectRevision,
-          }),
-        });
+        const res = await fetch(
+          `/api/pdf/projects/${projectId}?companyId=${encodeURIComponent(companyId)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              name: projectName,
+              currentDocument: history.doc,
+              operations: history.done,
+              baseRevision: projectRevision,
+            }),
+          }
+        );
         if (res.ok) {
           const payload = await res.json();
           if (requestSequence === saveSequence.current) {
@@ -525,10 +528,10 @@ export default function PDFEditorClient({
           annotationType === "note" || annotationType === "comment"
             ? { x: 80, y: 140, width: 170, height: 65 }
             : annotationType === "stamp"
-            ? { x: 100, y: 150, width: 130, height: 38 }
-            : annotationType === "signature"
-            ? { x: 100, y: 300, width: 180, height: 50 }
-            : { x: 80, y: 180, width: 180, height: 22 },
+              ? { x: 100, y: 150, width: 130, height: 38 }
+              : annotationType === "signature"
+                ? { x: 100, y: 300, width: 180, height: 50 }
+                : { x: 80, y: 180, width: 180, height: 22 },
         rotation: 0,
         origin: "added",
         zIndex: curPage.elements.length + 30,
@@ -538,8 +541,8 @@ export default function PDFEditorClient({
           annotationType === "highlight"
             ? { r: 253, g: 224, b: 71 }
             : annotationType === "stamp"
-            ? { r: 16, g: 185, b: 129 }
-            : { r: 245, g: 158, b: 11 },
+              ? { r: 16, g: 185, b: 129 }
+              : { r: 245, g: 158, b: 11 },
         opacity: annotationType === "highlight" ? 0.4 : 0.95,
         authorName: "Authorized User",
         createdAt: new Date().toISOString(),
@@ -850,7 +853,7 @@ export default function PDFEditorClient({
   // Source Regeneration
   const handleRegenerateFromSource = useCallback(
     async (updatedFields: Record<string, any>, templateId?: string) => {
-      if (!history?.doc.sourceFeature) return;
+      if (!history?.doc.sourceFeature || !projectId || projectId === "default") return;
       try {
         setIsAnalyzing(true);
         const sf = history.doc.sourceFeature;
@@ -859,28 +862,30 @@ export default function PDFEditorClient({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             action: "regenerate",
+            projectId,
             companyId,
             companySlug,
             documentType: sf.documentType,
             sourceId: sf.sourceId,
-            updatedFields,
+            editableFields: updatedFields,
             templateId: templateId || sf.templateId,
           }),
         });
         const json = await res.json();
-        if (!res.ok) throw new Error(json.message || "Source regeneration failed");
-        const proj = json.data?.project || json.project;
-        if (proj) {
-          await handleSelectProjectFromManager(proj.id);
-          toast.success("Source record updated & PDF regenerated from template!");
+          if (!res.ok) throw new Error(json.error || json.message || "Source regeneration failed");
+          const resolvedProjectId =
+            json.projectId || json.data?.project?.id || json.project?.id;
+          if (resolvedProjectId) {
+            await handleSelectProjectFromManager(resolvedProjectId);
+            toast.success("Source record updated & PDF regenerated from template!");
+          }
+        } catch (err: any) {
+          toast.error(err.message || "Failed to regenerate from source");
+        } finally {
+          setIsAnalyzing(false);
         }
-      } catch (err: any) {
-        toast.error(err.message || "Failed to regenerate from source");
-      } finally {
-        setIsAnalyzing(false);
-      }
-    },
-    [history?.doc.sourceFeature, companyId, companySlug, handleSelectProjectFromManager]
+      },
+      [history?.doc.sourceFeature, projectId, companyId, companySlug, handleSelectProjectFromManager]
   );
 
   // Version Snapshots & Copy
@@ -987,26 +992,34 @@ export default function PDFEditorClient({
     if (!history) return;
     try {
       setIsExporting(true);
-      const res = await fetch(`/api/pdf/projects/${projectId}/export`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          document: history.doc,
-          baseRevision: projectRevision,
-          validate: true,
-        }),
-      });
+      const res = await fetch(
+        `/api/pdf/projects/${projectId}/export?companyId=${encodeURIComponent(companyId)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            document: history.doc,
+            baseRevision: projectRevision,
+            validate: true,
+          }),
+        }
+      );
 
       if (!res.ok) {
         const errText = await res.text().catch(() => "Unknown error");
         throw new Error(errText || "Export failed");
       }
 
+      const nextRevHeader = res.headers.get("X-PDF-Revision");
+      if (nextRevHeader && !Number.isNaN(Number(nextRevHeader))) {
+        setProjectRevision(Number(nextRevHeader));
+      }
+
       const valHeader = res.headers.get("X-Validation-Report");
       if (valHeader) {
         try {
           setValidationResult(JSON.parse(valHeader));
-        } catch (_) {}
+        } catch (_) { }
       } else {
         const passed = res.headers.get("X-Validation-Pass");
         if (passed === "true") setValidationResult({ overallPass: true });
@@ -1037,16 +1050,23 @@ export default function PDFEditorClient({
       return;
     }
     try {
-      const res = await fetch(`/api/pdf/projects/${projectId}/export`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          document: history.doc,
-          baseRevision: projectRevision,
-          validate: false,
-        }),
-      });
+      const res = await fetch(
+        `/api/pdf/projects/${projectId}/export?companyId=${encodeURIComponent(companyId)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            document: history.doc,
+            baseRevision: projectRevision,
+            validate: false,
+          }),
+        }
+      );
       if (!res.ok) throw new Error("Failed to prepare PDF for printing");
+      const nextRevHeader = res.headers.get("X-PDF-Revision");
+      if (nextRevHeader && !Number.isNaN(Number(nextRevHeader))) {
+        setProjectRevision(Number(nextRevHeader));
+      }
       const blob = await res.blob();
       const blobUrl = URL.createObjectURL(blob);
       const printFrame = document.createElement("iframe");
@@ -1082,9 +1102,8 @@ export default function PDFEditorClient({
 
   return (
     <div
-      className={`flex flex-col bg-slate-950 text-slate-100 ${
-        isFullScreen ? "fixed inset-0 z-50 h-screen w-screen" : "h-[calc(100vh-4rem)]"
-      }`}
+      className={`flex flex-col bg-slate-950 text-slate-100 ${isFullScreen ? "fixed inset-0 z-50 h-screen w-screen" : "h-[calc(100vh-4rem)]"
+        }`}
     >
       {/* Hidden file input for document manager upload */}
       <input
