@@ -22,9 +22,9 @@ import { Prisma } from "@prisma/client";
             }
 
               const parsed = await parseJsonBody(request, updateAgentSchema);
-              if ("error" in parsed) {
-                return parsed.error;
-              }
+              if (!parsed.success) {
+      return parsed.response;
+    }
 
   const { name, email, phoneNumber } = parsed.data;
   const companyId = context.companyId!;

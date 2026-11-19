@@ -17,9 +17,9 @@ export const PATCH = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, residentCheckoutSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { userId } = parsed.data;
 

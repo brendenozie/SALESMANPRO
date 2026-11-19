@@ -133,9 +133,9 @@ const domainSchema = z.object({
         const companyId = context.companyId!;
 
         const parsed = await parseJsonBody(req, domainSchema);
-        if ("error" in parsed) {
-          return parsed.error;
-        }
+        if (!parsed.success) {
+      return parsed.response;
+    }
 
         const cleanDomain = parsed.data.domain.trim().toLowerCase();
 

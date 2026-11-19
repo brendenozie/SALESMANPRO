@@ -77,9 +77,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, createBlockSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { name, type } = parsed.data;
 
@@ -110,9 +110,9 @@ export const PUT = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, updateBlockSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { id, name, type } = parsed.data;
 

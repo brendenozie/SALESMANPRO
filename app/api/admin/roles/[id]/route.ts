@@ -25,9 +25,9 @@ export const PATCH = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, updateRoleSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { name, permissions } = parsed.data;
       const companyId = context.companyId!;

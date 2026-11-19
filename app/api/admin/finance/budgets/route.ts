@@ -100,9 +100,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, createBudgetSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { name, category, department, period, startDate, endDate, allocatedAmount, alertThresholdPct, notes } =
         parsed.data;
@@ -156,9 +156,9 @@ export const PATCH = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, patchBudgetSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { id, allocatedAmount, status, alertThresholdPct, notes } = parsed.data;
 

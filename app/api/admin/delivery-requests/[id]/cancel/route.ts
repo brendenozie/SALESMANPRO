@@ -30,9 +30,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, cancelSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const reason = parsed.data.reason || "Cancelled by store administrator";
 

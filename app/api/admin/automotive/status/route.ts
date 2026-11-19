@@ -21,9 +21,9 @@ const automotiveStatusSchema = z.object({
         try {
           const companyId = context.companyId!;
           const parsed = await parseJsonBody(req, automotiveStatusSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { listingId, targetStatus, handover } = parsed.data;
 

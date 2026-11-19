@@ -62,9 +62,9 @@ export const PATCH = withApiHandler(
   async (req, context) => {
     try {
       const parsed = await parseJsonBody(req, patchErrorSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { fingerprint, status, notes } = parsed.data;
 

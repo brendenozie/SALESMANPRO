@@ -28,9 +28,9 @@ export const PATCH = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, patchMaintenanceSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { status, priority, description, notes } = parsed.data;
 

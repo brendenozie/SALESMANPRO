@@ -18,9 +18,9 @@ export const POST = withApiHandler(
   async (req: NextRequest, context) => {
     try {
       const parsed = await parseJsonBody(req, impersonateSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { slug } = parsed.data;
       const companyId = context.companyId || parsed.data.companyId;

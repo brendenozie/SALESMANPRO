@@ -21,9 +21,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, maintenanceNewSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { roomId, category, priority, description } = parsed.data;
 

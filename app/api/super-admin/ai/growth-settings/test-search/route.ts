@@ -17,9 +17,9 @@ export const dynamic = "force-dynamic";
       async (req) => {
         try {
           const parsed = await parseJsonBody(req, testSearchSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
             const provider = parsed.data.provider || "SERPAPI";
             const category = parsed.data.category || "Hardware";

@@ -27,8 +27,8 @@ export const POST = withApiHandler(
     const companyId = context.companyId!;
 
     const parsed = await parseJsonBody(req, DomainSchema);
-    if ("error" in parsed) {
-      return parsed.error;
+    if (!parsed.success) {
+      return parsed.response;
     }
 
     // Normalize domain

@@ -18,9 +18,9 @@ import { cacheDel } from "@/lib/cache";
         try {
           const companyId = context.companyId!;
           const parsed = await parseJsonBody(req, updateStatusSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { leadId, scriptVersion, stage, automationStatus } = parsed.data;
 

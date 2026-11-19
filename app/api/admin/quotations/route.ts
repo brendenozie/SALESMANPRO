@@ -148,9 +148,9 @@ import { z } from "zod";
           try {
             const targetCompanyId = context.companyId!;
             const parsed = await parseJsonBody(req, createQuotationSchema);
-            if ("error" in parsed) {
-              return parsed.error;
-            }
+            if (!parsed.success) {
+      return parsed.response;
+    }
 
             const {
               customerName,

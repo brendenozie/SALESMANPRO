@@ -123,9 +123,9 @@ export const PUT = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, updateRoomSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { roomNumber, capacity, type, floor, rentPerMonth, isAvailable } = parsed.data;
 

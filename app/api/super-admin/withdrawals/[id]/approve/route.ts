@@ -28,9 +28,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(request, approveSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const updated = await approveWithdrawalRequest(id, context.user!.id, parsed.data.notes);
 

@@ -80,9 +80,9 @@ const kraPatchSchema = z.object({
         try {
           const companyId = context.companyId!;
           const parsed = await parseJsonBody(req, kraPostSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { etimsEnabled, environment, kraPin, branchId, deviceId, managerKey } = parsed.data;
           const formattedPin = kraPin.toUpperCase().trim();
@@ -129,9 +129,9 @@ const kraPatchSchema = z.object({
         try {
           const companyId = context.companyId!;
           const parsed = await parseJsonBody(req, kraPatchSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { etimsEnabled, environment } = parsed.data;
 

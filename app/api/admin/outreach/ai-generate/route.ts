@@ -32,9 +32,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, aiGenerateSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { prompt, channel, targetAudience, tone, businessName, customOffer } = parsed.data;
 

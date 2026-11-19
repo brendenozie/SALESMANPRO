@@ -15,9 +15,9 @@ import { carryForwardTermlyArrears } from "@/lib/school/ancillaryBillingService"
         try {
           const companyId = context.companyId!;
           const parsed = await parseJsonBody(req, carryForwardSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
             const { fromTerm, toTerm, academicYear } = parsed.data;
 

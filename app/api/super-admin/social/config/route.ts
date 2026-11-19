@@ -66,9 +66,9 @@ const ALL_PLATFORMS: SocialPlatform[] = ["FACEBOOK", "INSTAGRAM", "TIKTOK", "YOU
         try {
           const admin = context.user!;
           const parsed = await parseJsonBody(req, socialConfigSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { platform: rawPlatform, clientId, clientSecret, enabled, redirectUri, requiredScopes, rateLimitPerMinute } =
             parsed.data;

@@ -14,9 +14,9 @@ import { parseJsonBody } from "@/lib/api/parseBody";
       async (req, context) => {
         try {
           const parsed = await parseJsonBody(req, testEmailSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { tenantType, toEmail } = parsed.data;
           const recipient = toEmail || context.user?.email;

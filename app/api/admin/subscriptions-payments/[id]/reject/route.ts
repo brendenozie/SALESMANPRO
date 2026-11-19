@@ -22,9 +22,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(request, rejectSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { reason } = parsed.data;
 

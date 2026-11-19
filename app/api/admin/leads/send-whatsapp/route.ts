@@ -18,9 +18,9 @@ export const POST = withApiHandler(
     try {
       const companyId = context.companyId!;
       const parsed = await parseJsonBody(req, sendWhatsAppSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { leadId, scriptVersion, customMessage } = parsed.data;
 

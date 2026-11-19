@@ -15,9 +15,9 @@ import { EmailService } from "@/lib/email/emailService";
         try {
           const companyId = context.companyId!;
           const parsed = await parseJsonBody(req, testEmailSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const recipient = parsed.data.toEmail || context.user?.email;
 

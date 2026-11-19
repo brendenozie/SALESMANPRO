@@ -44,9 +44,9 @@ export const POST = withApiHandler(
     try {
       const companyId = context.companyId!;
       const parsed = await parseJsonBody(req, createRoleSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { name, permissions } = parsed.data;
 

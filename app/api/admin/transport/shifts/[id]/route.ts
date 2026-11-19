@@ -25,9 +25,9 @@ import { parseJsonBody } from "@/lib/api/parseBody";
             }
 
             const parsed = await parseJsonBody(req, patchShiftSchema);
-            if ("error" in parsed) {
-              return parsed.error;
-            }
+            if (!parsed.success) {
+      return parsed.response;
+    }
 
             const { status } = parsed.data;
 

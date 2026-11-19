@@ -77,9 +77,9 @@ const patchConfigSchema = z.object({
       async (req: NextRequest, context) => {
         try {
           const parsed = await parseJsonBody(req, patchConfigSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const {
             transactionFeePercent,

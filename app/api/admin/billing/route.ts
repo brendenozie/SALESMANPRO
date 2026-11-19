@@ -107,9 +107,9 @@ function mapInvoiceStatus(status: string, dueDate: Date): 'Paid' | 'Pending' | '
           try {
             const companyId = context.companyId!;
             const parsed = await parseJsonBody(req, createBillingInvoiceSchema);
-            if ("error" in parsed) {
-              return parsed.error;
-            }
+            if (!parsed.success) {
+      return parsed.response;
+    }
 
             const {
               customerName,

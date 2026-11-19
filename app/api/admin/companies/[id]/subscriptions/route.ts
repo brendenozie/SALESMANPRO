@@ -22,9 +22,9 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
           }
 
           const parsed = await parseJsonBody(request, updateSubSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { planId, durationMonths, customRenewalDate, adminUserId } = parsed.data;
 

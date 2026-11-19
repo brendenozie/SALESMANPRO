@@ -32,9 +32,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, topupSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { packageId, customCredits, phone, amountKes, credits } = parsed.data;
       const creditsToAdd = Number(credits || customCredits || 10000);

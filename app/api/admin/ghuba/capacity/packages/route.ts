@@ -73,9 +73,9 @@ export const POST = withApiHandler(
   async (req) => {
     try {
       const parsed = await parseJsonBody(req, createCapacityPackageSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const {
         name,
@@ -126,9 +126,9 @@ export const PATCH = withApiHandler(
   async (req) => {
     try {
       const parsed = await parseJsonBody(req, patchCapacityPackageSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const {
         id,

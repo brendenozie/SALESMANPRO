@@ -84,9 +84,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, createTemplateSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { name, category, language, headerText, bodyText, footerText, variables } = parsed.data;
 

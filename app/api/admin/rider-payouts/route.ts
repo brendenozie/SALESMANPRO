@@ -110,9 +110,9 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
             const user = context.user!;
 
             const parsed = await parseJsonBody(req, recordPayoutSchema);
-            if ("error" in parsed) {
-              return parsed.error;
-            }
+            if (!parsed.success) {
+      return parsed.response;
+    }
 
             const { orderId, amount: numAmount, method, riderPhone, riderName, reference, notes } = parsed.data;
 

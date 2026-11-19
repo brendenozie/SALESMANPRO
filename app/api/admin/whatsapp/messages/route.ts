@@ -77,9 +77,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, sendMessageSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const conversationId = parsed.data.conversationId;
       const text = parsed.data.text || parsed.data.message;

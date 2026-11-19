@@ -93,9 +93,9 @@ export const dynamic = "force-dynamic";
       async (req) => {
         try {
           const parsed = await parseJsonBody(req, growthSettingsSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { target, apiKey, enabled, metadata } = parsed.data;
 

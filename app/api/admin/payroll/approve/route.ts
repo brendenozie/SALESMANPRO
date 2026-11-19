@@ -17,9 +17,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(request, approvePayrollSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { isLocked } = parsed.data;
 

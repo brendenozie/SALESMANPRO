@@ -34,9 +34,9 @@ const upsertProviderSchema = z.object({
         async (req) => {
           try {
             const parsed = await parseJsonBody(req, upsertProviderSchema);
-            if ("error" in parsed) {
-              return parsed.error;
-            }
+            if (!parsed.success) {
+      return parsed.response;
+    }
 
             const provider = await superAdminAIService.upsertProvider(parsed.data as any);
             return NextResponse.json({ success: true, provider });

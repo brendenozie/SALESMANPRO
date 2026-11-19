@@ -25,9 +25,9 @@ import prisma from "@/server/db/prismadb";
           }
 
           const parsed = await parseJsonBody(request, mediaAiJobSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { mediaId, inputVersionId, action, config, tenantId } = parsed.data;
           const role = (context.user?.role || "").toUpperCase();

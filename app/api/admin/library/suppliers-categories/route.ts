@@ -53,9 +53,9 @@ const updateCategorySchema = z.object({
         try {
           const companyId = context.companyId!;
           const parsed = await parseJsonBody(req, createCategorySchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const category = await prisma.librarySupplierCategory.create({
             data: { name: parsed.data.name, companyId },
@@ -87,9 +87,9 @@ const updateCategorySchema = z.object({
             }
 
             const parsed = await parseJsonBody(req, updateCategorySchema);
-            if ("error" in parsed) {
-              return parsed.error;
-            }
+            if (!parsed.success) {
+      return parsed.response;
+    }
 
             const existing = await prisma.librarySupplierCategory.findFirst({
               where: { id: categoryId, companyId: context.companyId! },

@@ -57,9 +57,9 @@ export const POST = withApiHandler(
   async (req, context) => {
     try {
       const parsed = await parseJsonBody(req, alertUpdateSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { id, action, threshold, enabled } = parsed.data;
 

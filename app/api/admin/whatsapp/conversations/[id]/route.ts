@@ -82,9 +82,9 @@ export const PATCH = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, patchConversationSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const existing = await prisma.whatsAppConversation.findFirst({
         where: { id, companyId },

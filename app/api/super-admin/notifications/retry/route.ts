@@ -19,9 +19,9 @@ const retrySchema = z.object({
       async (req: NextRequest) => {
         try {
           const parsed = await parseJsonBody(req, retrySchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { attemptId } = parsed.data;
 

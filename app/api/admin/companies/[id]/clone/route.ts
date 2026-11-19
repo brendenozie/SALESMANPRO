@@ -203,9 +203,9 @@ async function cloneCompanyTx({
           }
 
           const parsed = await parseJsonBody(req, cloneCompanySchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const company = await cloneCompanyTx({
             sourceCompanyId: resolvedParams.id,

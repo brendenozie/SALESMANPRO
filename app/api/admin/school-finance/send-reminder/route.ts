@@ -15,9 +15,9 @@ import { sendStudentFeeReminder } from "@/lib/school/whatsappSchoolService";
         try {
           const companyId = context.companyId!;
           const parsed = await parseJsonBody(req, sendReminderSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { studentId, termName } = parsed.data;
 

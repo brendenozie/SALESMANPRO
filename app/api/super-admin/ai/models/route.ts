@@ -41,9 +41,9 @@ export const POST = withApiHandler(
     async (req) => {
       try {
         const parsed = await parseJsonBody(req, upsertModelSchema);
-        if ("error" in parsed) {
-          return parsed.error;
-        }
+        if (!parsed.success) {
+      return parsed.response;
+    }
 
               const model = await superAdminAIService.upsertModel(parsed.data as any);
               return NextResponse.json({ success: true, model });
@@ -63,9 +63,9 @@ export const PATCH = withApiHandler(
   async (req) => {
     try {
       const parsed = await parseJsonBody(req, toggleModelSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const model = await superAdminAIService.toggleModel(parsed.data.id, parsed.data.enabled);
       return NextResponse.json({ success: true, model });

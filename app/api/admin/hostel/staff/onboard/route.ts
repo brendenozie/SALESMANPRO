@@ -23,9 +23,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, onboardSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { name, role, phoneNumber, staffId, shiftLabel, userId } = parsed.data;
 

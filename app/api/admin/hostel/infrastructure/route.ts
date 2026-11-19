@@ -24,9 +24,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, postSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { entity, data } = parsed.data;
 
@@ -77,9 +77,9 @@ export const PUT = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, putSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { entity, id, data } = parsed.data;
 

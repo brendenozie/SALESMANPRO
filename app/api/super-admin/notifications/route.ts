@@ -150,9 +150,9 @@ const broadcastSchema = z.object({
         const companyId = context.companyId || context.user?.companyId;
         try {
           const parsed = await parseJsonBody(req, broadcastSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const {
             title,

@@ -78,9 +78,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, createContactSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const phoneNumber = normalizePhoneNumber(parsed.data.phoneNumber);
       const name = parsed.data.name;

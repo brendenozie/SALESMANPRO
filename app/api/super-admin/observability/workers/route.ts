@@ -38,9 +38,9 @@ export const POST = withApiHandler(
   async (req) => {
     try {
       const parsed = await parseJsonBody(req, workersPostSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { queueName, action } = parsed.data;
 

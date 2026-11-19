@@ -82,9 +82,9 @@ export const PATCH = withApiHandler(
       }
 
       const parsed = await parseJsonBody(request, moderateCommentSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { commentId, status } = parsed.data;
 

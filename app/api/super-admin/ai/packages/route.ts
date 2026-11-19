@@ -72,9 +72,9 @@ export const dynamic = "force-dynamic";
       async (req) => {
         try {
           const parsed = await parseJsonBody(req, createPackageSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
               const {
                 name,
@@ -115,9 +115,9 @@ export const dynamic = "force-dynamic";
       async (req) => {
         try {
           const parsed = await parseJsonBody(req, updatePackageSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { id, name, credits, price, currency, description, badge, isPopular, isActive, features } =
       parsed.data;

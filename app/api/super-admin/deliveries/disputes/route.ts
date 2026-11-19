@@ -53,9 +53,9 @@ return json({ success: true, disputes });
       async (req: NextRequest, context) => {
         try {
           const parsed = await parseJsonBody(req, resolveDisputeSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { disputeId, resolution, action } = parsed.data;
 

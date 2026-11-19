@@ -87,9 +87,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, allocatePostSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { roomId, studentId, educatorId, endDate } = parsed.data;
 
@@ -169,9 +169,9 @@ export const PATCH = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, allocatePatchSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { allocationId, status } = parsed.data;
 

@@ -89,9 +89,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, createAccountSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { code, name, type, category, description, openingBalance } = parsed.data;
 
@@ -136,9 +136,9 @@ export const PATCH = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, patchAccountSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { id, name, category, description, isActive } = parsed.data;
 

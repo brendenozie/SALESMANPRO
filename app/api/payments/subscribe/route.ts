@@ -51,9 +51,9 @@ const subscribeSchema = z.object({
         try {
           const companyId = context.companyId!;
           const parsed = await parseJsonBody(req, subscribeSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { planId, amount, currency, billingPeriod, monthsPaidFor, yearsPaidFor } = parsed.data;
 

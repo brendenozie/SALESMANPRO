@@ -19,9 +19,9 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
             }
 
               const parsed = await parseJsonBody(req, transferSchema);
-              if ("error" in parsed) {
-                return parsed.error;
-              }
+              if (!parsed.success) {
+      return parsed.response;
+    }
 
                   const { allocationId, targetRoomId } = parsed.data;
 

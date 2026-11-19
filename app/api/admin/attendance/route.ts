@@ -231,9 +231,9 @@ export const POST = withApiHandler(
       }
 
       const parsed = await parseJsonBody(req, attendancePostSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
       const { date, records } = parsed.data;
 

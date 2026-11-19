@@ -92,9 +92,9 @@ import { EmailConfigDTO } from "@/lib/email/types";
         try {
           const companyId = context.companyId!;
           const parsed = await parseJsonBody(req, emailSettingsSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
       const {
       provider,

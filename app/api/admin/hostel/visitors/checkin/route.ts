@@ -22,9 +22,9 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
   }
 
   const parsed = await parseJsonBody(req, checkinSchema);
-  if ("error" in parsed) {
-    return parsed.error;
-  }
+  if (!parsed.success) {
+      return parsed.response;
+    }
 
   const { name, relation, studentId, educatorId, idType } = parsed.data;
 

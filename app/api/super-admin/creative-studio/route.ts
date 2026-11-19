@@ -154,9 +154,9 @@ export const GET = withApiHandler(
     async (req: NextRequest) => {
       try {
         const parsed = await parseJsonBody(req, patchCampaignSchema);
-        if ("error" in parsed) {
-          return parsed.error;
-        }
+        if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { campaignId, creativeApprovalStatus, publishingStatus, revisionNote, author } = parsed.data;
 

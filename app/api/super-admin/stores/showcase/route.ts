@@ -144,9 +144,9 @@ const showcasePostSchema = z.object({
         const companyId = context.companyId || context.user?.companyId;
         try {
           const parsed = await parseJsonBody(req, showcasePostSchema);
-          if ("error" in parsed) {
-            return parsed.error;
-          }
+          if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { companyId, showOnGhuba } = parsed.data;
 

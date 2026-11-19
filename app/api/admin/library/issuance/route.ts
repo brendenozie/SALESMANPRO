@@ -53,9 +53,9 @@ export const POST = withApiHandler(
     try {
       const companyId = context.companyId!;
       const parsed = await parseJsonBody(req, createIssuanceSchema);
-      if ("error" in parsed) {
-        return parsed.error;
-      }
+      if (!parsed.success) {
+      return parsed.response;
+    }
 
           const { bookId, memberId, dueDate } = parsed.data;
           const parsedDueDate = new Date(dueDate);
