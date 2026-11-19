@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const VALID_STATUSES = ["Pending", "Accepted", "Rejected", "Closed"];
 
 async function resolvePublicCompany(idOrSlug: string): Promise<{ id: string; userId: string } | null> {
@@ -67,7 +71,9 @@ async function handleGetOffers(_request: Request, context: HandlerContext) {
 
 async function handlePostOffer(request: Request) {
   const session = await getAuthSession().catch(() => null);
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   let {
     companyId: rawCompanyId,
     propertyId,

@@ -2,6 +2,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 function calculateGrade(score: number) {
   if (score >= 80) return "A";
   if (score >= 70) return "B";
@@ -18,7 +22,9 @@ function getGradeStatus(score: number): "PASSED" | "FAILED" | "PENDING" {
 }
 
 export const POST = withApiHandler(async (request, context) => {
-  const { grades } = await request.json();
+  const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { grades } = parsedBody.data as any;
 
   if (!grades || grades.length === 0) {
     return formatResponse(false, null, "No grades provided", 400);

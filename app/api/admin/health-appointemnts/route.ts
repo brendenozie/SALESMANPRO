@@ -8,6 +8,10 @@ import {
 } from "@/lib/healthcare/auth";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function getCompanyAndUserIds(
   authorizedCompanyId: string | undefined,
   adminSlug: string | undefined,
@@ -189,7 +193,9 @@ async function createAppointment(
   context: { params: { adminSlug?: string }; companyId?: string; user?: any },
 ) {
   const { adminSlug } = context.params || {};
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   const { userId, date, time, serviceId, doctorId, status = "PENDING", companyId: bodyCompanyId } =
     body;

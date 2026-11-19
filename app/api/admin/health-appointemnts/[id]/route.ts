@@ -8,6 +8,10 @@ import {
 } from "@/lib/healthcare/auth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function authorizeAppointmentAccess(
   authorizedCompanyId: string | undefined,
   adminSlug: string | undefined,
@@ -152,7 +156,9 @@ async function updateAppointment(
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { date, time, status } = body;
 
   const authCheck = await authorizeAppointmentAccess(

@@ -3,6 +3,10 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 
 import prisma from "@/server/db/prismadb";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 import { withApiHandler } from "@/lib/hooks/withApiHandler"; // New import
 import { formatResponse } from "@/lib/formatResponse"; // New import
 import { verifyAuth } from "@/lib/verifyAuth"; // Existing import
@@ -89,7 +93,9 @@ async function updateQuestion(request: Request, { params }: Params) {
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     examId, // Typically not changed
     questionText,

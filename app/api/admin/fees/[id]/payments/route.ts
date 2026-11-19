@@ -2,6 +2,10 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 import { addPaymentToStudentFeeRecord } from '@/lib/data';
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
  import prisma from "@/server/db/prismadb";
 
 interface Context {
@@ -10,7 +14,9 @@ interface Context {
 
 async function handlePostPayment(request: Request, context: Context) {
   const { id } = context.params;
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { amount, date, method, receiptNumber } = body;
 
   if (!amount || amount <= 0 || !method) {

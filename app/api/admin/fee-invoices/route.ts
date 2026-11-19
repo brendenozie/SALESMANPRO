@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/fee-invoices?companyId=...&term=...&year=...&classId=...
 export const GET = withApiHandler(async (request: NextRequest) => {
   const { searchParams } = new URL(request.url);
@@ -110,7 +114,9 @@ export const GET = withApiHandler(async (request: NextRequest) => {
 
 // POST /api/admin/fee-invoices
 export const POST = withApiHandler(async (request: NextRequest, context) => {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const { action, academicYear, term, dueDate, studentIds, classroomId, feeStructureId, customItems } = body;
 

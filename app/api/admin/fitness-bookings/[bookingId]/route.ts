@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const formatDate = (date: Date | null) =>
   date ? new Date(date).toISOString().split("T")[0] : "N/A";
 const formatTime = (date: Date | null) =>
@@ -41,7 +45,9 @@ const putBookingLogic = async (request: Request, context: any) => {
       return formatResponse(false, null, "Booking not found.", 404);
     }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
     const {
       title,
       description,

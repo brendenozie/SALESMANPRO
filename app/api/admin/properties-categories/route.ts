@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const getCategories = async (_request: Request, context: HandlerContext) => {
   const companyId = context.companyId;
   if (!companyId) {
@@ -44,7 +48,9 @@ const getCategories = async (_request: Request, context: HandlerContext) => {
         return formatResponse(false, null, "Tenant context is required", 403);
       }
 
-      const { name, description, parentCategoryId } = await request.json();
+      const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+      if (!parsedBody.success) return parsedBody.response;
+      const { name, description, parentCategoryId } = parsedBody.data as any;
 
       if (!name || !String(name).trim()) {
         return formatResponse(false, null, "Category name is required", 400);

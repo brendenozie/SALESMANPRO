@@ -3,6 +3,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { evaluateMediaRights, MediaRightsMetadata } from "@/lib/media/rights";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (_request: Request, context: any) => {
   const companyId = context.companyId;
   if (!companyId) {
@@ -48,7 +52,9 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
     return formatResponse(false, null, "companyId is required", 400);
   }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { mediaAssetId, rights } = body as {
     mediaAssetId?: string;
     rights?: MediaRightsMetadata;

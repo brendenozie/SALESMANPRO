@@ -5,6 +5,10 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 import { CommunicationType } from '@prisma/client';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Standard selection to keep the payload lean
 const COMM_SELECT = {
   id: true,
@@ -50,7 +54,9 @@ async function handlePost(request: Request, context: { user?: any }) {
   const companyId = context.companyId || context.user?.companyId;
   if (!companyId) return formatResponse(false, null, 'Unauthorized', 401);
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { subject, content, communicationType, status, recipients, scheduledDate } = body;
 
   // 1. Consolidated Validation

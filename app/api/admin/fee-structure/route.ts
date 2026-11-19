@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/fee-structure
 // Fetches all fee structures filtered by companyId
 const getFeeStructuresLogic = async (request: Request) => {
@@ -44,7 +48,9 @@ export const GET = withApiHandler(getFeeStructuresLogic, { requireAuth: true, re
 // POST /api/admin/fee-structure
 // Creates a new fee structure
 const postFeeStructureLogic = async (request: Request, context: any) => {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const { name, year, term, amount, items } = body;
 

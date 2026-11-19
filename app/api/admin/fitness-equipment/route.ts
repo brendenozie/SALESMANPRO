@@ -3,6 +3,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { listEquipment, createEquipment } from "@/server/services/fitnessService";
 import { EquipmentCondition, EquipmentStatus } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   export const GET = withApiHandler(
     async (request, context) => {
       const companyId = context.companyId;
@@ -29,7 +33,9 @@ import { EquipmentCondition, EquipmentStatus } from "@prisma/client";
         return formatResponse(false, null, "Authorized tenant companyId is required", 403);
       }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   if (!body.name || !body.category) {
     return formatResponse(false, null, "Name and category are required", 400);
   }

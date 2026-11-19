@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { transitionServiceBookingStatus } from "@/lib/services/serviceLifecycle";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 function formatServiceBookingAsAppointment(sb: any) {
   const dateStr = sb.bookingDate
     ? new Date(sb.bookingDate).toISOString().split("T")[0]
@@ -189,7 +193,9 @@ export const PUT = withApiHandler(async (request, context) => {
   }
 
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { userId, doctorId, service, date, time, status, companyId: requestedCompanyId } = body;
     const companyId = authorizedCompanyId || requestedCompanyId;
 

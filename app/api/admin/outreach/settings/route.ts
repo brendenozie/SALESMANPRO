@@ -13,6 +13,10 @@ import { CommunicationService } from "@/lib/outreach/communicationService";
 import { OutreachChannel } from "@/lib/outreach/types";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (_req, context) => {
     try {
@@ -92,7 +96,10 @@ export const POST = withApiHandler(
         return formatResponse(false, null, "Unauthorized", 401);
       }
 
-      const body = await req.json().catch(() => ({}));
+      const raw_body = await req.json().catch(() => ({}));
+      const parsed_body = portalPayloadSchema.safeParse(raw_body);
+      if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+      const body = parsed_body.data as any;
       const { action, provider = "TEXTSMS", senderId, partnerId, apiKey, testRecipient, testChannel } = body;
 
       if (action === "test_ping") {

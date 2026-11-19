@@ -10,6 +10,10 @@ import {
   generateMovementRef,
 } from "@/lib/inventory/inventory-service";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export type StocktakeStage =
   | "DRAFT"
   | "IN_PROGRESS"
@@ -173,7 +177,10 @@ async function handleGetAudits(req: Request, context: any) {
  */
 async function handlePostAudit(req: Request, context: any) {
   try {
-    const body = await req.json().catch(() => ({}));
+    const raw_body = await req.json().catch(() => ({}));
+    const parsed_body = portalPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+    const body = parsed_body.data as any;
     const {
       sessionId,
       companyId: bodyCompanyId,

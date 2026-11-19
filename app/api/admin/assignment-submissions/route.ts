@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Selection object to flatten data at DB level
 const SUBMISSION_SELECT = {
   id: true,
@@ -80,7 +84,9 @@ async function getSubmissions(request: Request, context: any) {
 }
 
 async function createSubmission(request: Request, context: any) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   let { assignmentId, studentId, courseId, companyId, submissionContent, submissionUrl, responses } = body;
   companyId = context.companyId || context.user?.companyId || companyId;
 

@@ -8,6 +8,10 @@ import {
   resolveAuthorizedHealthcareCompany,
 } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const SETTINGS_ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
 
 async function fetchCompanySettings(companyId: string) {
@@ -96,7 +100,9 @@ async function handleUpdateSettings(
   request: Request,
   context: { params?: { adminSlug?: string }; companyId?: string; user?: any },
 ) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     clinicName,
     clinicAddress,

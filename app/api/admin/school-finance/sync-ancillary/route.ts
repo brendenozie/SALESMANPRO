@@ -6,6 +6,10 @@ import {
   bulkSyncCompanyAncillaryBilling,
 } from "@/lib/school/ancillaryBillingService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 const postHandler = async (request: NextRequest, context: any) => {
@@ -14,7 +18,10 @@ const postHandler = async (request: NextRequest, context: any) => {
     return formatResponse(false, null, "Authentication required", 401);
   }
 
-  const body = await request.json().catch(() => ({}));
+  const raw_body = await request.json().catch(() => ({}));
+  const parsed_body = portalPayloadSchema.safeParse(raw_body);
+  if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+  const body = parsed_body.data as any;
   const { studentId, bulk, academicYear = "2026", term = "Term 1" } = body;
 
   const companyId = context.companyId || sessionUser.companyId || body.companyId;

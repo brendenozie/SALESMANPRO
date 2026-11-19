@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(async (req: Request) => {
   const auth = await verifyAuth(req);
   if (!auth.success) {
@@ -13,7 +17,9 @@ export const POST = withApiHandler(async (req: Request) => {
   }
 
   try {
-    const { salesAgentId, productId, quantity } = await req.json();
+    const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { salesAgentId, productId, quantity } = parsedBody.data as any;
 
     // Validate request body
     if (!salesAgentId || !productId || !quantity || typeof quantity !== "number") {

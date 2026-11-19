@@ -5,6 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Helper function to format patient data
   function formatPatientData(patient: any, lastVisitMap?: Map<string, string>) {
     const user = patient.user;
@@ -106,7 +110,9 @@ import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare
 // POST /api/admin/patients
   export const POST = withApiHandler(
     async (request: Request, context) => {
-      const body = await request.json();
+      const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
       const {
         name,
         email,

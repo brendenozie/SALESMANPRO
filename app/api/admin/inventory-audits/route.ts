@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { InventoryAuditStatus } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // =======================================================================
 // GET /api/admin/inventory-audits?companyId=...
 // =======================================================================
@@ -29,7 +33,9 @@ async function handleGetAudits(request: Request) {
 // POST /api/admin/inventory-audits
 // =======================================================================
 async function handlePostAudit(request: Request, context: any) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     conductedBy, auditDate, status = "SCHEDULED", findings, notes } = body;

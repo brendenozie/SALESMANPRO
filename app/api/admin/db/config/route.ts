@@ -10,6 +10,10 @@ import prisma from "@/server/db/prismadb";
 import { setupBackupSchedules } from "@/lib/backup/queue/backupQueue";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const runtime = "nodejs";
 
 export const GET = withApiHandler(
@@ -48,7 +52,9 @@ export const GET = withApiHandler(
 
 export const PATCH = withApiHandler(
   async (req, context) => {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
 
     const existing = await prisma.backupSystemConfig.findFirst();
     const configId = existing ? existing.id : undefined;

@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const getReservationsLogic = async (_request: Request, context: { companyId?: string }) => {
   const companyId = context.companyId!;
   const cacheKey = `admin:libraryReservations:${companyId}:*`;
@@ -39,7 +43,9 @@ return formatResponse(true, reservations, "Reservation queue retrieved", 200);
 
   const postReservationLogic = async (request: Request, context: { companyId?: string }) => {
     const companyId = context.companyId!;
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { libraryMemberId, bookId, expiryDate } = body;
 
     if (!bookId || !isValidObjectId(bookId) || !libraryMemberId || !isValidObjectId(libraryMemberId)) {

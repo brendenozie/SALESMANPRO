@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { AssetTrackingAction } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // =======================================================================
 // GET /api/admin/asset-tracking?assetId=...&companyId=...
 // =======================================================================
@@ -38,7 +42,9 @@ async function handleGetAssetTracking(request: Request, context: any) {
 // =======================================================================
 async function handlePostAssetTracking(request: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { assetId, action = "ASSIGNED", performedBy, date, notes } = body;
 
   if (!assetId) {

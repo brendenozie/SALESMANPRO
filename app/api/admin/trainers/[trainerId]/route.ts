@@ -6,6 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // PUT /api/admin/[adminSlug]/trainers/[trainerId]
 // Updates an existing trainer
 async function handlePUT(request: Request, context: any) {
@@ -16,7 +20,9 @@ async function handlePUT(request: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
 
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { name, email, phone, specialty, bio, certifications, photoUrl, status } = body;
 
     const company = await prisma.company.findUnique({ where: { slug: adminSlug }, select: { id: true } });

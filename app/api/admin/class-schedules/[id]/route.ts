@@ -7,6 +7,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const VALID_DAYS = new Set(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]);
 
 // Shared Selection to keep code DRY and responses consistent
@@ -60,7 +64,9 @@ const updateClassSchedule = async (req: Request, context: { params: { id: string
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const companyId = context.companyId || context.user?.companyId || context.params?.companyId;
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   if (body.dayOfWeek && !VALID_DAYS.has(body.dayOfWeek)) {
     return formatResponse(false, null, "Invalid day of week", 400);

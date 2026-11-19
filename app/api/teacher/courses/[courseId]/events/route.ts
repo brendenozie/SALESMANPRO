@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (request: Request, { params }: { params: { courseId: string } }) => {
   const auth = await verifyAuth(request);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
@@ -61,7 +65,9 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   const auth = await verifyAuth(request);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { id, title, startDateTime, endDateTime, eventType, eventStatus, organizerId, courseIdFromRoute } = body;
 
   if (!title || !startDateTime || !eventType || !eventStatus || !organizerId || !companyId || !courseIdFromRoute) {

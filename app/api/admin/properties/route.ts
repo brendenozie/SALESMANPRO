@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   export const GET = withApiHandler(
     async (request: Request, context: HandlerContext) => {
       const companyId = context.companyId;
@@ -73,7 +77,9 @@ return formatResponse(true, properties, "Properties fetched successfully");
         return formatResponse(false, null, "Tenant context is required", 403);
       }
 
-          const body = await request.json();
+          const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
           const {
             title,
             description,

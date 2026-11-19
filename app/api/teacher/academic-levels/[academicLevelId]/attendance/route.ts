@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { getAuthSession } from "@/lib/auth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // ======================== GET ========================
 async function getAttendance(req: Request, { params }: { params: { academicLevelId: string } }) {
   const { academicLevelId } = params;
@@ -124,7 +128,9 @@ async function postAttendance(req: Request, context: any) {
     }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { date: dateStr, educatorId, attendanceRecords, classId } = body;
 
     if (!academicLevelId || academicLevelId.length !== 24 || !educatorId || educatorId.length !== 24) {

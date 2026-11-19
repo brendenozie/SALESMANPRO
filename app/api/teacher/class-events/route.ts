@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define valid Enum values
 const VALID_EVENT_TYPES = ["GENERAL", "ACADEMIC", "SPORTS", "CULTURAL", "MEETING", "WORKSHOP", "ORIENTATION", "FUNDRAISER", "OTHER"];
 const VALID_EVENT_STATUSES = ["SCHEDULED", "POSTPONED", "CANCELLED", "COMPLETED"];
@@ -113,7 +117,9 @@ async function createEvent(request: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
   try {
    
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       title, summary, description, startDateTime, endDateTime, location, onlineMeetingLink,
       imageUrl, videoUrl, eventType, eventStatus, organizerId, audience,

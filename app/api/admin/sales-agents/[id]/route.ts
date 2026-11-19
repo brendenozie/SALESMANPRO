@@ -8,6 +8,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define the ROLE enum if not globally available
 enum ROLE {
   ADMIN = "ADMIN",
@@ -23,6 +27,8 @@ const authorizeAdmin = async (req: Request) => {
 
 // --- PUT: Update an existing agent ---
 async function updateAgent(req: Request, context: any) {
+  const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
   const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
@@ -51,7 +57,7 @@ async function updateAgent(req: Request, context: any) {
       isActive,
       specialties,
       regions,
-    } = await req.json();
+    } = parsedBody.data as any;
 
     const salesAgent = await prisma.salesAgent.findUnique({
       where: { id: agentId },

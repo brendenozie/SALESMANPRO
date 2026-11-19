@@ -3,9 +3,15 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheDel } from "@/lib/cache";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(async (request, context) => {
   const companyId = context.companyId || context.user?.companyId;
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { galleryId, images } = body;
 
   if (!galleryId || !images?.length) {
@@ -51,7 +57,9 @@ export const POST = withApiHandler(async (request, context) => {
 
 export const PATCH = withApiHandler(async (request, context) => {
   const companyId = context.companyId || context.user?.companyId;
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { id, caption, altText, featured } = body;
 
   if (!id) {

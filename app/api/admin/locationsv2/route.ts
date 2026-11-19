@@ -5,6 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { resolveCompany } from "@/server/services/fitnessService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define the expected structure for route parameters (although not used in URL, the structure is necessary for type safety)
 type RouteParams = { params: { adminSlug: string } };
 
@@ -140,7 +144,9 @@ async function handlePostLocation(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
   const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     name,
     addressLine1,

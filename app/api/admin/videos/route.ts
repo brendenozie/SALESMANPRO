@@ -5,6 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { dispatchVideoTranscode } from "@/lib/media/transcoding/dispatcher";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/videos - Fetch all videos
 async function handleGET(_request: Request, context: any) {
   try {
@@ -59,7 +63,9 @@ async function handleGET(_request: Request, context: any) {
 // POST /api/admin/videos - Create a new video
 async function handlePOST(request: Request, context: any) {
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       title,
       url,

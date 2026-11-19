@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (_req: Request, { params }: { params: { id: string } }) => {
     const assignmentId = params.id;
@@ -86,7 +90,9 @@ export const GET = withApiHandler(
 );
 
 export const PATCH = withApiHandler(async (req: Request) => {
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { submissionId, grade, comments, reviewedById } = body;
 
   if (!submissionId) {

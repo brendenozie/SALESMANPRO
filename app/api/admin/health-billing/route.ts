@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_BILLING_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function formatInvoiceData(invoice: any) {
   const patientName = invoice.patient?.name || "N/A";
   const itemsArray =
@@ -93,7 +97,9 @@ async function getInvoices(request: Request, context: { companyId?: string }) {
 }
 
 async function createInvoice(request: Request, context: { companyId?: string }) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     patientId,
     amount,

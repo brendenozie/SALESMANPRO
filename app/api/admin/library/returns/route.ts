@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   // GET /api/admin/library/returns
   const getBooksLogic = async (_request: Request, context: { companyId?: string }) => {
     const companyId = context.companyId!;
@@ -37,7 +41,9 @@ export const GET = withApiHandler(getBooksLogic, { requireAuth: true, requireTen
   // POST /api/admin/library/returns
   const postBookLogic = async (request: Request, context: { companyId?: string }) => {
     const companyId = context.companyId!;
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { title, author, isbn, publisher, categoryId, status, location } = body;
 
       if (!title || !author || !categoryId) {

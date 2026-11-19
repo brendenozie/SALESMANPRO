@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const slugify = (text: string) =>
   text
     .toString()
@@ -55,7 +59,9 @@ const slugify = (text: string) =>
         if (!companyId) return formatResponse(false, null, "Company context is required", 400);
 
         try {
-          const body = await request.json();
+          const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
           const {
             name,
             description,

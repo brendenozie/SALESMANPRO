@@ -8,6 +8,10 @@ import {
   roundMoney,
 } from "@/lib/finance/accountingEngine";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (_req, context) => {
     try {
@@ -59,7 +63,9 @@ export const POST = withApiHandler(
         return formatResponse(false, null, "Company ID is required", 400);
       }
 
-      const body = await req.json();
+      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
 
       // Controlled Reversal of a Posted Journal Entry (never overwrite posted history)
       if (body?.action === "REVERSE") {
@@ -214,7 +220,9 @@ export const PATCH = withApiHandler(
         return formatResponse(false, null, "Company ID is required", 400);
       }
 
-      const body = await req.json();
+      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
       const { id, action } = body || {};
       if (!id || !isValidObjectId(id)) {
         return formatResponse(false, null, "Valid journal id is required", 400);

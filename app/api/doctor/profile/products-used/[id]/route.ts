@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function putHandler(
   request: Request,
   { params }: { params: { id: string } }
@@ -18,7 +22,9 @@ async function putHandler(
     }
   const { searchParams } = new URL(request.url);
   const doctorId = searchParams.get("doctorId"); // Doctor making the update
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { status, notes } = body; // Only allow status and notes to be updated
 
   if (!doctorId) {

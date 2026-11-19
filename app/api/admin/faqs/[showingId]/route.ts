@@ -7,6 +7,10 @@ import { formatResponse } from "@/lib/formatResponse"; // New import
 import { verifyAuth } from '@/lib/verifyAuth';
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Initialize Prisma Client (Note: In a typical setup, this should be a singleton import)
 const prisma = new PrismaClient();
 
@@ -65,7 +69,9 @@ async function updateFaq(req: Request, { params }: Params) {
     return formatResponse(false, null, "Missing FAQ ID.", 400);
   }
 
-  const { question, answer } = await req.json();
+  const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { question, answer } = parsedBody.data as any;
 
   const updatedFaq = await prisma.fAQ.update({
     where: { id: faqId },

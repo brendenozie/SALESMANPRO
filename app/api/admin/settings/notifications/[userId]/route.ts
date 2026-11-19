@@ -7,6 +7,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET user notification settings
 async function getUserSettings(req: Request, { params }: { params: { userId: string } }) {
   
@@ -55,7 +59,9 @@ async function updateUserSettings(req: Request, { params }: { params: { userId: 
   if (!userId) return formatResponse(false, null, "User ID is required", 400);
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { newClientNotify, invoicePaidNotify } = body;
 
     const updatedSettings = await prisma.settings.upsert({

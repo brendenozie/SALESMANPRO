@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET: Fetch all books currently in DAMAGED status
 const getMaintenanceList = async (request: Request) => {
   const { searchParams } = new URL(request.url);
@@ -47,7 +51,9 @@ const getMaintenanceList = async (request: Request) => {
 // PATCH: Mark a book as repaired
 const repairBook = async (request: Request, context: any) => {
   const companyId = context.companyId || context.user?.companyId;
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { bookId } = body;
 
   const updatedBook = await prisma.libraryBook.update({

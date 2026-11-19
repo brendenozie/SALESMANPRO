@@ -6,6 +6,10 @@ import { cacheDel } from "@/lib/cache";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { Prisma } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 /* ====================================================
    PUT /api/admin/consumers/[consumerId]
    Updates consumer data along with its nested user relation
@@ -21,7 +25,9 @@ import { Prisma } from "@prisma/client";
         return formatResponse(false, null, "Invalid consumer ID", 400);
       }
       const companyId = context.companyId!;
-      const body = await request.json();
+      const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
 
       const {
         name,

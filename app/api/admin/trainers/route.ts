@@ -5,6 +5,10 @@ import bcrypt from 'bcryptjs';
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Helper to generate unique 6-digit login codes
 async function generateUniqueLoginCode(): Promise<string> {
   let code = '';
@@ -73,7 +77,9 @@ async function handlePOST(request: Request, context: any) {
   if (!companyId) return formatResponse(false, null, 'Company ID is required', 400);
 
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { name, email, password, phone, specialty, bio, certifications, photoUrl, status } = body;
 
     const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true } });

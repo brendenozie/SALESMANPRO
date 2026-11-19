@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { createConsumerMembership } from "@/server/services/fitnessService";
 import { FitnessMembershipStatus } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   export const GET = withApiHandler(
     async (request, context) => {
       const companyId = context.companyId;
@@ -49,7 +53,9 @@ return formatResponse(true, memberships, "Memberships fetched successfully", 200
         return formatResponse(false, null, "Authorized tenant companyId is required", 403);
       }
 
-      const body = await request.json();
+      const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
       if (!body.consumerId || !body.planId) {
         return formatResponse(false, null, "consumerId and planId are required", 400);
       }

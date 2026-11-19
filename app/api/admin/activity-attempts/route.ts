@@ -12,6 +12,10 @@ import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 function isValidObjectId(id?: string | null): boolean {
   return typeof id === "string" && /^[0-9a-fA-F]{24}$/.test(id);
 }
@@ -113,7 +117,9 @@ export const GET = withApiHandler(
 // ── POST ─────────────────────────────────────────────────────────────────────
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     let {
       companyId,
       companySlug,

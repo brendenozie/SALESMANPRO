@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/destinations
 async function getDestinations(_request: Request, context: HandlerContext) {
   const companyId = context.companyId;
@@ -35,7 +39,9 @@ return formatResponse(true, { data: destinations }, null, 200);
     const companyId = context.companyId;
     if (!companyId) return formatResponse(false, null, "Company context is required", 400);
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       name,
       country,

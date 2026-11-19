@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 /**
  * GET /api/admin/suppliers
  * Fetch all active suppliers for a company with linked product count
@@ -56,7 +60,9 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
       async (req: NextRequest, context) => {
         try {
           const targetCompanyId = context.companyId!;
-          const body = await req.json();
+          const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
           const { id, name, contactName, email, phone, address, notes } = body;
 
           if (!name?.trim()) {

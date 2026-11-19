@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   const getOrders = async (_request: Request, context: { companyId?: string }) => {
     const companyId = context.companyId!;
     const cacheKey = buildTenantCacheKey(companyId, "libraryAcquisitions", {});
@@ -30,7 +34,9 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 
     const updateStatus = async (request: Request, context: { companyId?: string }) => {
       const companyId = context.companyId!;
-      const { orderId, status } = await request.json();
+      const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+      if (!parsedBody.success) return parsedBody.response;
+      const { orderId, status } = parsedBody.data as any;
 
       if (!orderId || !isValidObjectId(orderId)) {
         return formatResponse(false, null, "Valid orderId is required", 400);

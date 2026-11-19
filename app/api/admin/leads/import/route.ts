@@ -12,6 +12,10 @@ import { cacheDel } from "@/lib/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
     export const POST = withApiHandler(
       async (req: NextRequest, context) => {
         try {
@@ -30,7 +34,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
                 fileText = await file.text();
               } else if (contentType.includes("application/json")) {
-                const body = await req.json();
+                const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+                if (!parsed_body.success) return parsed_body.response;
+                const body = parsed_body.data as any;
                 requestedCompanyId = typeof body?.companyId === "string" ? body.companyId : "";
                 const role = (context.user?.role || "").toUpperCase();
                 if (requestedCompanyId && requestedCompanyId !== context.companyId && role !== "SUPER_ADMIN") {

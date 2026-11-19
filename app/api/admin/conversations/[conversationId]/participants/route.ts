@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const mapParticipant = (p: any) => ({
   id: p.id,
   conversationId: p.conversationId,
@@ -101,7 +105,9 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Invalid ID format", 400);
     }
     const companyId = (context as any)?.companyId || context.companyId;
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { userId, isArchived, isDeleted, unreadCount } = body;
 
     if (!userId) {
@@ -188,7 +194,9 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Invalid ID format", 400);
     }
     const companyId = (context as any)?.companyId || context.companyId;
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { newParticipantIds } = body;
 
     if (!Array.isArray(newParticipantIds) || !newParticipantIds.length) {

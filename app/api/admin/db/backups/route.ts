@@ -11,6 +11,10 @@ import { backupService } from "@/lib/backup/backupService";
 import { formatResponse } from "@/lib/formatResponse";
 import { BackupType } from "@/lib/backup/types";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const runtime = "nodejs";
 
 export const GET = withApiHandler(
@@ -67,7 +71,9 @@ export const POST = withApiHandler(
   async (req, context) => {
     let body: any = {};
     try {
-      body = await req.json();
+      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      body = parsed_body.data as any;
     } catch {}
 
     const backupType = (body.type || "MANUAL") as BackupType;

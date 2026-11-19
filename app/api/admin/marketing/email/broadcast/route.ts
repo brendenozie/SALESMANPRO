@@ -6,13 +6,20 @@ import { enqueueEmailBroadcastJob } from "@/lib/email/queue/emailQueue";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import crypto from "crypto";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
     export const POST = withApiHandler(
       async (req: NextRequest, context) => {
         try {
           const targetCompanyId = context.companyId!;
           const user = context.user!;
 
-          const body = await req.json().catch(() => ({}));
+          const raw_body = await req.json().catch(() => ({}));
+          const parsed_body = portalPayloadSchema.safeParse(raw_body);
+          if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+          const body = parsed_body.data as any;
           const {
             campaignType = "PROMOTIONAL",
             filter = "ALL_CUSTOMERS",

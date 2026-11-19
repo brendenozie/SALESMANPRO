@@ -5,6 +5,10 @@ import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 import { encryptCredential, maskSensitive } from "@/lib/etims/crypto";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 /**
  * GET /api/admin/etims/config
  * Fetch store eTIMS configuration with masked credentials.
@@ -66,7 +70,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
       async (req: NextRequest, context) => {
         try {
           const companyId = context.companyId!;
-          const body = await req.json();
+          const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
           const {
             invoicingRequirement,
             integrationMode,

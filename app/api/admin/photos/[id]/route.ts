@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/photos/:id
 export const GET = withApiHandler(async (request: Request, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
@@ -58,7 +62,9 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
 
   if (!id) return formatResponse(false, null, "Photo ID is required", 400);
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { title, description, imageUrl, tags } = body;
 
   try {

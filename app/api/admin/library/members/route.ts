@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   const getMembersLogic = async (_request: Request, context: { companyId?: string }) => {
     const companyId = context.companyId!;
     const cacheKey = buildTenantCacheKey(companyId, "libraryMembers", {});
@@ -55,7 +59,9 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 
     const postMemberLogic = async (request: Request, context: { companyId?: string }) => {
       const companyId = context.companyId!;
-      const body = await request.json();
+      const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
       const { profileId, type, memberId } = body;
 
         if (!profileId || !isValidObjectId(profileId) || !type || !memberId) {

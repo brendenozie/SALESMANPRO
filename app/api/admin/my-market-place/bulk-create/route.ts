@@ -7,6 +7,10 @@ import { enforceBulkProductEdit, enforceMarketplaceAccess, enforceMarketplaceIte
 
 
 import { clampLimit } from "@/lib/api/pagination";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define route params (none)
 type RouteParams = { params: {} };
 
@@ -97,7 +101,9 @@ export const GET = withApiHandler(handleGetListings);
 // =====================================================
 
 async function handleBulkCreate(req: Request, context: any) {
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { listings, isUpdate } = body; // Added isUpdate flag
 
@@ -182,7 +188,9 @@ async function handleBulkCreate(req: Request, context: any) {
 }
 
 async function handleBulkCreatev1(req: Request) {
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   const { companyId, listings } = body;
 

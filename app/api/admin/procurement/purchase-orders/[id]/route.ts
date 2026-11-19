@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (_req: Request, context) => {
     try {
@@ -42,7 +46,9 @@ export const PATCH = withApiHandler(
       if (!companyId) return formatResponse(false, null, "Authorized companyId required", 400);
       if (!id || !isValidObjectId(id)) return formatResponse(false, null, "Valid PO ID required", 400);
 
-      const body = await req.json();
+      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
 
       const existing = await prisma.purchaseOrder.findFirst({
         where: { id, companyId },

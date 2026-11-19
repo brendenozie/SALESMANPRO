@@ -7,6 +7,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define the Project type based on your Prisma schema
 export type ProjectStatus =
   | "PLANNING"
@@ -82,7 +86,9 @@ export const PUT = withApiHandler(
         400,
       );
 
-    const body: ProjectUpdateData = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body: ProjectUpdateData = parsed_body.data as any;
     const {
       name,
       description,

@@ -4,13 +4,19 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function updateLead(req: Request, context: any) {
   const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const companyId = context.companyId || context.user?.companyId;
-  const data = await req.json();
+  const parsed_data = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_data.success) return parsed_data.response;
+  const data = parsed_data.data as any;
 
   const existing = await prisma.lead.findUnique({ where: { id } });
   if (!existing || (companyId && existing.companyId !== companyId)) {

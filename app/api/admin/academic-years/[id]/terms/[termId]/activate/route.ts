@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { NextResponse } from "next/server";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const PATCH = withApiHandler(
   async (req: Request, context) => {
     try {
@@ -14,7 +18,10 @@ export const PATCH = withApiHandler(
         return NextResponse.json({ error: "Valid termId required" }, { status: 400 });
       }
 
-      const body = await req.json().catch(() => ({}));
+      const raw_body = await req.json().catch(() => ({}));
+      const parsed_body = portalPayloadSchema.safeParse(raw_body);
+      if (!parsed_body.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+      const body = parsed_body.data as any;
       const academicYearId = body.academicYearId || context.params?.id;
 
       const existing = await prisma.term.findFirst({

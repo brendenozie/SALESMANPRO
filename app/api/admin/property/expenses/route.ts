@@ -3,6 +3,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function getExpenses(req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
@@ -31,7 +35,9 @@ async function createExpense(req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     category,
     description,
@@ -75,7 +81,9 @@ async function updateExpense(req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { id, status } = body;
   if (!isValidObjectId(id)) return formatResponse(false, null, "Valid expense ID is required", 400);
 

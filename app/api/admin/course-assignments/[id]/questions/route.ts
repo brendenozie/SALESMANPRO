@@ -5,6 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(
   async (req: Request, { params }: { params: { id: string } }) => {
     const assignmentId = params.id;
@@ -12,7 +16,11 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Invalid ID format", 400);
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
+    const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
     const { questions } = body;
 
     if (!assignmentId) {
@@ -65,7 +73,7 @@ export const POST = withApiHandler(
 );
 
 //  => {
-//   const { questions } = await req.json(); // Expecting an array of questions
+//   const { questions } = parsedBody.data as any; // Expecting an array of questions
 
 //   // Example: Delete old questions and replace with new ones (Syncing)
 //   await prisma.$transaction([

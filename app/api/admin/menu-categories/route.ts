@@ -4,6 +4,10 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 import { Prisma } from '@prisma/client';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // --- GET Handler Core Logic ---
 
 async function handleGetCategories(request: Request, context: { params: any; companyId?: string }) {
@@ -39,7 +43,9 @@ async function handleGetCategories(request: Request, context: { params: any; com
 // --- POST Handler Core Logic ---
 
 async function handlePostCategory(request: Request, context: { params: any; companyId?: string; user?: any }) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, slug, description, image, sortOrder, visible } = body;
   const companyId = context.companyId || body.companyId;
 

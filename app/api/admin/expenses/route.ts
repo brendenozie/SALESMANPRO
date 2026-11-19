@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { appendSyncChange } from "@/lib/sync/changeLogService";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (req, context) => {
     try {
@@ -97,7 +101,9 @@ export const POST = withApiHandler(
       if (!companyId) {
         return formatResponse(false, null, "Company ID is required", 400);
       }
-      const body = await req.json();
+      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
 
     if (!body.category || !body.description || body.amount === undefined) {
       return formatResponse(false, null, "Category, description, and amount are required", 400);

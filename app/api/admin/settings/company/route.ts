@@ -7,6 +7,10 @@ import prisma from "@/server/db/prismadb"; // Use your Prisma instance
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET company settings
 async function getCompanySettings(req: Request) {
 
@@ -51,7 +55,9 @@ async function updateCompanySettings(req: Request, context: any) {
   if (!companyId) return formatResponse(false, null, "Company ID is required", 400);
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { name, contactEmail, contactPhone, address, logoUrl, currency } = body;
 
     const updatedSettings = await prisma.company.update({

@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const CLIENT_USER_SELECT = {
   id: true,
   name: true,
@@ -73,7 +77,9 @@ const putClientLogic = async (req: Request, context: { params: any; user?: any }
     );
   }
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, email, phone, status, dealStatus, notes } = body;
 
   await prisma.user.update({

@@ -5,6 +5,10 @@ import { DeliveryStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
 }
@@ -73,7 +77,9 @@ export const PATCH = withApiHandler(
         return json({ success: false, message: "Valid delivery ID is required" }, 400);
       }
 
-      const body = await req.json();
+      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
 
       const existingDelivery = await prisma.delivery.findFirst({
         where: { id: deliveryId, companyId },

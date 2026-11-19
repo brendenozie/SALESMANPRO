@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (_request: NextRequest, context) => {
     const activityId = context.params?.id;
@@ -56,7 +60,10 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Authorized company context required", 403);
     }
 
-    const body = await request.json().catch(() => null);
+    const raw_body = await request.json().catch(() => ({}));
+    const parsed_body = portalPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+    const body = parsed_body.data as any;
     if (!body) {
       return formatResponse(false, null, "Invalid JSON payload", 400);
     }

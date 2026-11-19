@@ -5,6 +5,10 @@ import prisma from "@/server/db/prismadb";
 import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function handleGetAppointments(request: Request) {
   const auth = await authorizeFinanceTenant(request);
   if (!auth.authorized) return auth.response;
@@ -40,7 +44,9 @@ async function handleGetAppointments(request: Request) {
 }
 
 async function handlePostAppointment(request: Request, context: any) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const auth = await authorizeFinanceTenant(request, body?.companyId || null);
   if (!auth.authorized) return auth.response;
   const companyId = context.companyId || auth.companyId;

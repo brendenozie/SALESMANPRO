@@ -7,6 +7,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define the type for the dynamic segment 'id' from the URL
 interface Params {
   params: { id: string };
@@ -44,7 +48,9 @@ async function updateSubmission(request: Request, { params }: Params) {
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { score, feedback, ...rest } = body;
 
   if (Object.keys(rest).length > 0) {

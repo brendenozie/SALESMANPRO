@@ -6,8 +6,14 @@ import { Prisma } from '@prisma/client';
 import { formatResponse } from "@/lib/formatResponse";
 
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function handlePost(request: Request) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { locationId, ...overrides } = body;
 

@@ -13,9 +13,15 @@ import { resolveSchoolActorContext, assertSchoolRole } from "@/lib/school/school
 import { v4 as uuidv4 } from "uuid";
 import { enforceAiStudioAccess } from "@/lib/subscriptions/enforce-limits";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       title,
       theme,

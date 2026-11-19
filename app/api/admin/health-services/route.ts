@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { ServiceStatus } from "@prisma/client";
 import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const SERVICE_ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
 
 async function formatServiceData(service: any) {
@@ -71,7 +75,9 @@ async function handleGetServices(request: Request, context: { companyId?: string
 }
 
 async function handleCreateService(request: Request, context: { companyId?: string }) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, description, price, duration, status, companyId: bodyCompanyId } = body;
 
   const scoped = resolveScopedCompanyId(context.companyId, bodyCompanyId);

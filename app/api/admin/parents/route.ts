@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // --- Helper: Generate Unique Login Code ---
 async function generateUniqueLoginCode(): Promise<string> {
   const candidates = Array.from({ length: 10 }, () =>
@@ -89,7 +93,9 @@ async function handleGetParents(request: Request) {
 
 // --- POST /api/parents ---
 async function handlePostParent(request: Request, context: any) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { email, name, phone, bio, address, profilePicture } = body;
 

@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
 }
@@ -114,7 +118,9 @@ function json(data: any, status = 200) {
       async (req: NextRequest, context) => {
         try {
           const companyId = context.companyId!;
-          const body = await req.json();
+          const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
           const { title, department, type, openings, status, description, deadline } = body;
 
           if (!title) {
@@ -152,7 +158,9 @@ function json(data: any, status = 200) {
         async (req: NextRequest, context) => {
           try {
             const companyId = context.companyId!;
-            const body = await req.json();
+            const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+            if (!parsed_body.success) return parsed_body.response;
+            const body = parsed_body.data as any;
             const { id, title, department, type, openings, status, description } = body;
 
             if (!id) {

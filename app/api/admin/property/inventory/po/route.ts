@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   async function createPO(req: Request, context: HandlerContext) {
     const companyId = context.companyId;
     if (!companyId) {
@@ -10,7 +14,9 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
     }
 
     try {
-      const { vendorId, items } = await req.json();
+      const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsedBody.success) return parsedBody.response;
+      const { vendorId, items } = parsedBody.data as any;
       if (!isValidObjectId(vendorId) || !Array.isArray(items) || items.length === 0) {
         return NextResponse.json({ error: "Valid vendorId and items are required" }, { status: 400 });
       }

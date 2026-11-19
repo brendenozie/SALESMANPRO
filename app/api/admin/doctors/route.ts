@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const DOCTOR_ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
 
 // =======================================================================
@@ -99,7 +103,9 @@ async function getDoctors(request: Request, context: { companyId?: string }) {
 // POST: Create new doctor (with shared loginCode + StaffProfile)
 // =======================================================================
 async function createDoctor(request: Request, context: { companyId?: string }) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     name,
     email,

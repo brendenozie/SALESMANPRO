@@ -6,6 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { NextRequest } from "next/server";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Helper function to format staff data for the frontend
 async function formatStaffData(staffMember: any) {
   const userName = staffMember.user?.name || 'N/A';
@@ -100,7 +104,9 @@ async function getStaff(req: Request) {
 
 // POST /api/admin/staff
 async function createStaff(req: Request, context: any) {
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     name,

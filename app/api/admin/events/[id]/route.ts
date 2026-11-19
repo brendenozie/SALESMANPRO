@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define valid Enum values (must match Prisma enums)
 const VALID_EVENT_TYPES = [
   "GENERAL",
@@ -139,7 +143,10 @@ async function updateEvent(request: Request, context: any) {
     return formatResponse(false, null, "Event ID parameter missing", 400);
   }
 
-  const body = await request.json().catch(() => ({}));
+  const raw_body = await request.json().catch(() => ({}));
+  const parsed_body = portalPayloadSchema.safeParse(raw_body);
+  if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const {
     title,

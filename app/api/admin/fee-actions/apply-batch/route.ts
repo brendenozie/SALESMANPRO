@@ -6,13 +6,19 @@ import { formatResponse } from '@/lib/formatResponse'; // New import
 import { applyFeeItemsToStudentsInBatch, BatchApplyFeeParams } from '@/lib/data';
 import { verifyAuth } from '@/lib/verifyAuth';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // =======================================================================
 // POST /api/admin/fee-actions/apply-batch
 // Handles POST requests for applying fees to students in a batch based on criteria.
 // =======================================================================
 async function applyBatchFees(request: Request) {
   
-  const body: BatchApplyFeeParams = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body: BatchApplyFeeParams = parsed_body.data as any;
   const { academicYear, term, targetType, targetValue } = body;
 
   // Basic validation

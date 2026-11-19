@@ -4,6 +4,10 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { cacheDel } from "@/lib/cache";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function generateLeaseInvoice(req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
@@ -19,7 +23,10 @@ async function generateLeaseInvoice(req: Request, context: HandlerContext) {
     return formatResponse(false, null, "Can only generate rent invoices for ACTIVE or EXPIRING_SOON leases", 400);
   }
 
-  const body = await req.json().catch(() => ({}));
+  const raw_body = await req.json().catch(() => ({}));
+  const parsed_body = portalPayloadSchema.safeParse(raw_body);
+  if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+  const body = parsed_body.data as any;
   const now = new Date();
   const billingMonth = body.billingPeriod || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const invoiceNumber = `RENT-${lease.leaseNumber}-${billingMonth}`;

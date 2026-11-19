@@ -6,6 +6,10 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // --- Shared Constants for Consistency ---
 
 const COURSE_SELECT = {
@@ -101,7 +105,9 @@ export const POST = withApiHandler(async (request: Request) => {
   const auth = await verifyAuth(request);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { title, description, imageUrl, code, credits, rating, price, status, courseType, isPublicStorefront, departmentId, companyId, academicLevelIds, educatorIds } = body;
 
   if (!title || !companyId || !code) {

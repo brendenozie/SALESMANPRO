@@ -2,6 +2,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (request, { companyId }) => {
     if (!companyId) {
@@ -37,7 +41,9 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Authorized tenant companyId is required", 403);
     }
 
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     if (!body.consumerId) {
       return formatResponse(false, null, "consumerId is required", 400);
     }

@@ -4,6 +4,10 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/destinations/[id]
 async function getDestination(_req: Request, context: HandlerContext) {
   const companyId = context.companyId;
@@ -54,7 +58,9 @@ async function getDestination(_req: Request, context: HandlerContext) {
       return formatResponse(false, null, "Destination not found or unauthorized", 404);
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       name,
       country,

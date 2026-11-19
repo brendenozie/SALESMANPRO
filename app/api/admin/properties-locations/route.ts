@@ -5,6 +5,10 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/locations
 // Fetches all locations
 const getLocations = async (req: Request) => {
@@ -53,7 +57,9 @@ const createLocation = async (req: Request) => {
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
-  const { name, description, latitude, longitude, parentLocationId } = await req.json();
+  const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { name, description, latitude, longitude, parentLocationId } = parsedBody.data as any;
 
   if (!name) {
     return formatResponse(false, null, "Location name is required", 400);

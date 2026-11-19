@@ -5,6 +5,10 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function resolvePublicCompanyId(idOrSlug: string): Promise<string | null> {
   if (isValidObjectId(idOrSlug)) {
     const comp = await prisma.company.findUnique({ where: { id: idOrSlug }, select: { id: true } });
@@ -49,7 +53,9 @@ async function getShowings(_req: Request, context: HandlerContext) {
 async function createShowing(req: Request) {
   try {
     const session = await getAuthSession().catch(() => null);
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       companyId: rawCompanyId,
       propertyId,

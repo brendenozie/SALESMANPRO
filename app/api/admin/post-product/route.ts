@@ -12,6 +12,10 @@ import {
 } from "@/lib/inventory/inventory-service";
 
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // ----------------- Utils -----------------
 const parseJsonSafely = (data: any, fallback: any = null) => {
   try {
@@ -46,7 +50,9 @@ const parseNumber = (
 
 // POST or PUT /api/admin/post-product
 async function handlePost(req: Request, context: any) {
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     id,
     publishToMarketplace,

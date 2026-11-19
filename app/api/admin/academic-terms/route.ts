@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (req, context) => {
     const { searchParams } = new URL(req.url);
@@ -74,7 +78,10 @@ export const GET = withApiHandler(
 
 export const POST = withApiHandler(
   async (req, context) => {
-    const body = await req.json().catch(() => null);
+    const raw_body = await req.json().catch(() => ({}));
+    const parsed_body = portalPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+    const body = parsed_body.data as any;
     if (!body) {
       return formatResponse(false, null, "Invalid JSON payload", 400);
     }

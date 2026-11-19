@@ -5,12 +5,18 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
 import { clampLimit } from "@/lib/api/pagination";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // ============================================================================
 // GET /api/subscriptions 
 // List subscriptions with pagination + filters
 // ============================================================================
 async function handleGETV1(request: Request) {
   try {
+    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
     const { searchParams } = new URL(request.url);
 
     // Pagination
@@ -185,7 +191,7 @@ async function handlePOST(request: Request, context: any) {
       renewalDate,
       status,
       metadata,
-    } = await request.json();
+    } = parsedBody.data as any;
 
     // Required fields
     if (!userId || !companyId || !planId || !billingCycle || amountPaid === undefined) {

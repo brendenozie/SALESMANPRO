@@ -4,6 +4,10 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const FEE_SELECT = {
   id: true,
   invoiceNumber: true,
@@ -67,7 +71,9 @@ const FEE_SELECT = {
           return NextResponse.json({ message: "Fee not found or unauthorized" }, { status: 404 });
         }
 
-        const body = await req.json();
+        const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+        if (!parsed_body.success) return parsed_body.response;
+        const body = parsed_body.data as any;
         const { status, rentAmount, messAmount, dueDate, hostelMemberId, roomId } = body;
 
         let totalAmount;

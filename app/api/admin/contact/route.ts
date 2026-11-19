@@ -2,9 +2,15 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { EmailService } from "@/lib/email/emailService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(
   async (request) => {
-    const { name, email, message, _honeypot } = await request.json();
+    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { name, email, message, _honeypot } = parsedBody.data as any;
 
     // 1. Spam Prevention: Honeypot check
     if (_honeypot) {

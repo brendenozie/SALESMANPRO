@@ -5,6 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const caseSelect = {
   id: true,
   title: true,
@@ -98,7 +102,9 @@ const getCases = async (req: Request) => {
 };
 
 const createCase = async (req: Request, context: any) => {
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const auth = await authorizeFinanceTenant(req, body?.companyId || null);
   if (!auth.authorized) return auth.response;
   const companyId = context.companyId || auth.companyId;

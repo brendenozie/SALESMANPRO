@@ -5,10 +5,16 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(async (req: Request) => {
 
   try {
-    const { agentId, clientId, inventoryItemId, quantity } = await req.json();
+    const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { agentId, clientId, inventoryItemId, quantity } = parsedBody.data as any;
 
     if (!agentId || !clientId || !inventoryItemId || !quantity) {
       return formatResponse(false, null, "Missing required fields.", 400);

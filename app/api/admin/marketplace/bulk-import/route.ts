@@ -14,6 +14,10 @@ import {
   BulkImportMode,
 } from "@/lib/marketplace/bulkImportService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function handleGet(req: Request) {
   const url = new URL(req.url);
   const action = url.searchParams.get("action");
@@ -68,7 +72,10 @@ async function handlePost(req: Request, context: any) {
     return formatResponse(false, { upgradeRequired: bulkCheck.upgradeRequired }, bulkCheck.message, 403);
   }
 
-  const body = await req.json().catch(() => ({}));
+  const raw_body = await req.json().catch(() => ({}));
+  const parsed_body = portalPayloadSchema.safeParse(raw_body);
+  if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+  const body = parsed_body.data as any;
   const { action, mode = "PRODUCTS_ONLY", rows } = body;
 
   if (!Array.isArray(rows) || rows.length === 0) {

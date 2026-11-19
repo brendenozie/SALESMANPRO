@@ -8,6 +8,10 @@ import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { sanitizePublicListingData } from "@/lib/marketplace/productListingPolicy";
 import { enforceMarketplaceAccess, enforceMarketplaceItemLimit } from "@/lib/subscriptions/enforce-limits";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // ----------------- Utils -----------------
 const parseJsonSafely = (data: any, fallback: any = null) => {
   try {
@@ -51,7 +55,10 @@ async function handlePost(req: Request, context: any) {
     );
   }
 
-  const body = await req.json().catch(() => null);
+  const raw_body = await req.json().catch(() => ({}));
+  const parsed_body = portalPayloadSchema.safeParse(raw_body);
+  if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+  const body = parsed_body.data as any;
   if (!body) {
     return formatResponse(false, null, "Invalid JSON payload", 400);
   }
@@ -465,7 +472,9 @@ async function handleDelete(
   const queryId = url.searchParams.get("id");
   let bodyId: string | null = null;
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     bodyId = body?.id;
   } catch (e) {
     // Body might not be provided in DELETE requests

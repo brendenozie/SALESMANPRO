@@ -5,6 +5,10 @@ import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const FEE_SELECT = {
   id: true,
   invoiceNumber: true,
@@ -85,7 +89,9 @@ const FEE_SELECT = {
       return NextResponse.json({ message: "Tenant context is required" }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       invoiceNumber,
       hostelMemberId,

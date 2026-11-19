@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define valid Enum values (must match your Prisma enums)
 const VALID_EVENT_TYPES = [
   "GENERAL",
@@ -180,7 +184,10 @@ async function getEvents(request: Request, context: any) {
 // Creates a new Event.
 // =======================================================================
 async function createEvent(request: Request, context: any) {
-  const body = await request.json().catch(() => ({}));
+  const raw_body = await request.json().catch(() => ({}));
+  const parsed_body = portalPayloadSchema.safeParse(raw_body);
+  if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+  const body = parsed_body.data as any;
   const {
     companyId: rawCompanyId,
     title,

@@ -6,6 +6,10 @@ import { PlanStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { AUTHORITATIVE_PLANS } from "@/lib/subscriptions/subscription-plans";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // =================================================================================================
 // PLANS API ROUTES
 // These routes handle fetching, creating, updating, and deleting plans.
@@ -99,7 +103,9 @@ const getHandler = async (request: Request) => {
 };
 
 const postHandler = async (request: Request, context: any) => {
-  const data = await request.json();
+  const parsed_data = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_data.success) return parsed_data.response;
+  const data = parsed_data.data as any;
   const companyId = context.companyId || context.user?.companyId || data.companyId;
   const {
     name,

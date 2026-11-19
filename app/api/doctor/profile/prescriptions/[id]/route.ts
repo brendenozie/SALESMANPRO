@@ -6,6 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function putHandler(request: Request, { params }: { params: { id: string } }) {
   const authCtx = await authenticateDoctorRequest(request);
   if (authCtx.error) return authCtx.error;
@@ -15,7 +19,9 @@ async function putHandler(request: Request, { params }: { params: { id: string }
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { status, notes, instructions, expiryDate } = body; // Allow specific fields to be updated
 
   try {

@@ -11,6 +11,10 @@ import { upsertBlog } from "@/lib/blog/contentService";
 import { executeScheduledPublications } from "@/lib/blog/lifecycle";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (request, context) => {
     try {
@@ -95,7 +99,9 @@ export const POST = withApiHandler(
         return NextResponse.json({ error: authRes.error }, { status: authRes.status });
       }
 
-      const body = await request.json();
+      const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
 
       if (body.action === "execute_scheduled") {
         if (!hasEditorialPermission(user?.role, "PUBLISH_ARTICLE")) {

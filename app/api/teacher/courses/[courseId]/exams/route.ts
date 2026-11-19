@@ -2,6 +2,10 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 import { ExamType } from "@prisma/client"; // Use the enum from Prisma client
 
 // GET /api/teacher/courses/[courseId]/exams
@@ -86,7 +90,9 @@ async function getExams(request: Request, { params }: { params: { courseId: stri
 async function postExam(request: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { 
       id, // Presence of ID determines Update vs Create
       title, 

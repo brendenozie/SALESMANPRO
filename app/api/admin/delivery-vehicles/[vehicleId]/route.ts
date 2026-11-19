@@ -7,6 +7,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { ListingStatus } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Re-using the same helper types and functions from the main route file
 type VehicleData = {
   id: string;
@@ -37,7 +41,9 @@ export const PUT = withApiHandler(async (request, context) => {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const userCompanyId = context.companyId || context.user?.companyId;
-  const body: Partial<VehicleData> = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body: Partial<VehicleData> = parsed_body.data as any;
 
   const vehicleToUpdate = await prisma.product.findUnique({
     where: { id: vehicleId },

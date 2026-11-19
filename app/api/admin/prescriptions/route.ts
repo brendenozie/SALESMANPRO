@@ -9,6 +9,10 @@ import {
   resolveScopedCompanyId,
 } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function formatPrescriptionData(prescription: any) {
   const patientName = prescription.patient?.user?.name || "N/A";
   const doctorName = prescription.doctor?.User?.name || "N/A";
@@ -95,7 +99,9 @@ return formatResponse(true, enriched, "Prescriptions fetched successfully");
 
       export const POST = withApiHandler(
         async (req, context) => {
-          const body = await req.json();
+          const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
           const {
             patientId,
             doctorId,

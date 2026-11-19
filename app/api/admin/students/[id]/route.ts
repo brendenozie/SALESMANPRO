@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
@@ -144,7 +148,9 @@ async function updateStudent(req: Request, context: RouteContext) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const companyId = context.companyId || (context as any).user?.companyId;
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   const {
     firstName,

@@ -4,11 +4,17 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 import prisma from "@/server/db/prismadb";
 import { OrderStatus } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
     export const PATCH = withApiHandler(
       async (req: NextRequest, context) => {
         try {
           const companyId = context.companyId!;
-          const body = await req.json();
+          const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
           const { orderItemId, status, date, timeSlot, notes, riderId } = body;
 
           // 1. Updating an OrderItem or its parent order

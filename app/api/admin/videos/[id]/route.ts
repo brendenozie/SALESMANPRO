@@ -5,6 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/videos/:id
 async function handleGET(request: Request, context: any) {
   try {
@@ -70,7 +74,9 @@ async function handlePUT(request: Request, context: any) {
     if (!id) return formatResponse(false, null, "Video ID is required", 400);
 
     const companyId = context.companyId;
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { title, url, thumbnailUrl, description, duration, tags, status } = body;
 
     const existing = await prisma.video.findFirst({

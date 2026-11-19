@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheGet, cacheSet, cacheDel, buildTenantCacheKey } from "@/lib/cache";
 import { Prisma } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (_request, context) => {
     const companyId = context.companyId;
@@ -58,7 +62,9 @@ export const GET = withApiHandler(
 
 export const POST = withApiHandler(
   async (request, context) => {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { name, description, sortOrder } = body;
     const companyId = context.companyId;
 

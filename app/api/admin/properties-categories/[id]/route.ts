@@ -5,8 +5,14 @@ import { formatResponse } from '@/lib/formatResponse';
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/categories/:id
 const getCategory = async (request: Request, { params }: { params: { id: string } }) => {
+  const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
   const { id } = params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
@@ -43,7 +49,7 @@ const updateCategory = async (request: Request, { params }: { params: { id: stri
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  // const { name, description, parentCategoryId } = await request.json();
+  // const { name, description, parentCategoryId } = parsedBody.data as any;
 
   // const updatedCategory = await prisma.category.update({
   //   where: { id },

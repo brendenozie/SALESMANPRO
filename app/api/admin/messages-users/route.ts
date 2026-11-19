@@ -7,12 +7,18 @@ import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/users
 async function handleGET(request: Request) {
   try {
     const auth = await verifyAuth(request);
     if (!auth.success) return formatResponse(false, {}, auth.error, 401);
 
+    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
     const { searchParams } = new URL(request.url);
 
     // Pagination
@@ -173,7 +179,7 @@ async function handleGET(request: Request) {
 // POST /api/users
 async function handlePOST(request: Request, context: any) {
   try {
-    const { companyId: bodyCompanyId, ...userData } = await request.json();
+    const { companyId: bodyCompanyId, ...userData } = parsedBody.data as any;
     const companyId = context.companyId || context.user?.companyId || bodyCompanyId;
 
     if (!userData || !userData.email) {

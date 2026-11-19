@@ -5,6 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Helper function to format doctor data
 async function formatDoctorProfile(doctor: any) {
   const user = doctor.User;
@@ -70,7 +74,9 @@ async function updateDoctorProfile(request: Request, context: any) {
   if (authCtx.error) return authCtx.error;
   const doctorId = authCtx.doctor.id;
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, email, phone, profilePicture, specialty, status } = body;
 
   try {

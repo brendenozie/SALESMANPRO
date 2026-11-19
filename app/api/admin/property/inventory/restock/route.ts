@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   async function restockInventory(req: Request, context: HandlerContext) {
     const companyId = context.companyId;
     if (!companyId) {
@@ -11,7 +15,9 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
     }
 
     try {
-      const { items } = await req.json();
+      const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsedBody.success) return parsedBody.response;
+      const { items } = parsedBody.data as any;
       if (!Array.isArray(items) || items.length === 0) {
         return NextResponse.json({ error: "Items array is required" }, { status: 400 });
       }

@@ -6,6 +6,10 @@ import { hashPOSCode } from "@/lib/pos/posStaffService";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 function generateSecure6DigitCode(): string {
@@ -20,7 +24,10 @@ function generateSecure6DigitCode(): string {
       async (req: NextRequest, context) => {
         try {
           const companyId = context.companyId!;
-          const body = await req.json().catch(() => ({}));
+          const raw_body = await req.json().catch(() => ({}));
+          const parsed_body = portalPayloadSchema.safeParse(raw_body);
+          if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+          const body = parsed_body.data as any;
           const { targetType, targetId, email: overrideEmail } = body;
 
           if (!targetType || !["STAFF", "TEACHER", "STUDENT"].includes(targetType)) {

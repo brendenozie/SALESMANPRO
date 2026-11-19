@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 type HandlerContext = {
   params: { adminSlug: string };
   user?: any;
@@ -103,7 +107,9 @@ async function handleGet(req: Request, context: HandlerContext) {
 
 async function handlePost(req: Request, context: HandlerContext) {
   const { adminSlug } = context.params;
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   const {
     title,

@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function handleGetAppointment(_request: Request, context: { params: any; user?: any }) {
   const params = await Promise.resolve(context.params);
   const id = params?.clientId || params?.id;
@@ -60,7 +64,9 @@ async function handlePutAppointment(request: Request, context: { params: any; us
     );
   }
 
-  const { date, notes, status } = await request.json();
+  const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { date, notes, status } = parsedBody.data as any;
 
   const updatedAppointment = await prisma.financeAppointment.update({
     where: { id },

@@ -4,6 +4,10 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function putHandler(req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) {
@@ -15,6 +19,8 @@ async function putHandler(req: Request, context: HandlerContext) {
         return formatResponse(false, null, "Invalid agent ID", 400);
       }
 
+      const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsedBody.success) return parsedBody.response;
       const {
         name,
         email,
@@ -24,7 +30,7 @@ async function putHandler(req: Request, context: HandlerContext) {
         isActive,
         specialties,
         regions,
-      } = await req.json();
+      } = parsedBody.data as any;
 
         const salesAgent = await prisma.salesAgent.findFirst({
           where: { id: agentId, companyId },

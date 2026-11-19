@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Helper to format discount for frontend
 const formatDiscount = (value: number, type: string) => {
   if (type === "PERCENTAGE") {
@@ -77,7 +81,9 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     return formatResponse(false, null, "companyId is required", 400);
   }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     name,
     code,

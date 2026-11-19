@@ -7,6 +7,10 @@ import { Prisma } from "@prisma/client";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
 
 export const GET = withApiHandler(async (req, context: { params: Promise<{ id: string }> }) => {
@@ -37,7 +41,9 @@ export const PATCH = withApiHandler(async (req, context: { params: Promise<{ id:
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || (context as any)?.user?.companyId || body.companyId;
   const { title, description, order, isPublished } = body;
 

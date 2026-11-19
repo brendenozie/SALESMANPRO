@@ -7,6 +7,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { NextRequest, NextResponse } from "next/server";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
           export const GET = withApiHandler(
             async (
               _req: NextRequest,
@@ -56,7 +60,9 @@ export const PATCH = withApiHandler(
       if (!isValidObjectId(id)) {
         return formatResponse(false, null, "Invalid quotation ID", 400);
       }
-      const body = await req.json();
+      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
 
           const existing = await prisma.quotation.findFirst({
             where: { id, companyId: context.companyId! },

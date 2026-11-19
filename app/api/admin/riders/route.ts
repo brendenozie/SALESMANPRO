@@ -6,6 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import bcrypt from "bcryptjs";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/sales-agents
 // Fetch all sales agents for a company, including sales/commission aggregates
 export const GET = withApiHandler(async (request, context) => {
@@ -79,7 +83,9 @@ export const GET = withApiHandler(async (request, context) => {
 // POST /api/sales-agents
 // Creates a new sales agent (User + SalesAgent profile)
 export const POST = withApiHandler(async (request, context) => {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { name, email, phoneNumber, password, specialties, regions, profileImageUrl } = body;
 

@@ -6,6 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 /**
  * Handler to update an appointment's status or notes by the assigned doctor.
  */
@@ -26,7 +30,9 @@ async function updateAppointment(
   // 2. Read and Parse JSON body
   let body;
   try {
-    body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    body = parsed_body.data as any;
   } catch {
     return formatResponse(false, null, "Invalid JSON body provided.", 400);
   }

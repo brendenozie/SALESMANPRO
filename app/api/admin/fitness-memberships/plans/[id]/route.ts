@@ -3,6 +3,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   export const GET = withApiHandler(
     async (_request, context) => {
       const companyId = context.companyId;
@@ -46,7 +50,9 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
         return formatResponse(false, null, "Membership plan not found", 404);
       }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const updated = await prisma.membershipPlan.update({
     where: { id },
     data: {

@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const serializeConversation = (entry: any) => {
   const conv = entry.conversation;
   const lastMessage = conv.messages?.[0] ?? null;
@@ -182,7 +186,9 @@ async function handleGet(request: Request, context: { user?: any }) {
 export const GET = withApiHandler(handleGet, { requireAuth: true });
 
 async function handlePost(request: Request) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { companyId, participantIds, title = null } = body;
 
   if (!companyId || !Array.isArray(participantIds) || !participantIds.length) {

@@ -6,6 +6,10 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 import { Prisma } from '@prisma/client';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define the expected structure for route parameters (empty for a collection route)
 type RouteParams = { params: {} };
 
@@ -47,7 +51,9 @@ async function handleGetPackages(request: Request, { params }: RouteParams) {
 // --- POST Handler Core Logic ---
 
 async function handlePostPackage(request: Request, context: any) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { title, price, frequency, features, status, isFeatured } = body;
 

@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 import { AppointmentStatus } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const ALLOWED_QUEUE_STATUSES: AppointmentStatus[] = [
   "PENDING",
   "SCHEDULED",
@@ -113,7 +117,9 @@ export const GET = withApiHandler(
 
 export const PATCH = withApiHandler(
   async (request: Request, context: { companyId?: string }) => {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { appointmentId, status, companyId: bodyCompanyId } = body;
 
     const scoped = resolveScopedCompanyId(context.companyId, bodyCompanyId);

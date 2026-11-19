@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // --- Helper: Cache Key Builder ---
 const getCacheKey = (companyId: string | null) =>
   `admin:students:${companyId || "global"}:all`;
@@ -169,7 +173,9 @@ async function handleGET(request: Request, context: { companyId?: string }) {
 
 // --- POST /api/students ---
 async function handlePOST(request: Request, context: { companyId?: string }) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     email,
     companyId: bodyCompanyId,

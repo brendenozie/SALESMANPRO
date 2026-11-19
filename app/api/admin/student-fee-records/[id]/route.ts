@@ -6,6 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 interface Context {
   params: { id: string };
 }
@@ -35,7 +39,9 @@ async function updateStudentFee(req: Request, context: Context) {
 
   try {
     const { id } = context.params;
-    const body: Partial<Pick<StudentFeeRecord, 'dueDate' | 'invoiceNumber'>> = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body: Partial<Pick<StudentFeeRecord, 'dueDate' | 'invoiceNumber'>> = parsed_body.data as any;
 
     if (Object.keys(body).length === 0) {
       return formatResponse(false, null, 'No update data provided.', 400);

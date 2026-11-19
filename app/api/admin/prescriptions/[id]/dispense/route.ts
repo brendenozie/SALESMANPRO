@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(
   async (
     request: Request,
@@ -17,7 +21,10 @@ export const POST = withApiHandler(
     const companyId = context.companyId || context.user?.companyId;
     const user = context.user;
     const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
-    const body = await request.json().catch(() => ({}));
+    const raw_body = await request.json().catch(() => ({}));
+    const parsed_body = portalPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+    const body = parsed_body.data as any;
     const { inventoryItemId, quantity = 1, generateInvoice = false, amount = 0 } = body;
 
     const prescription = await prisma.prescription.findUnique({

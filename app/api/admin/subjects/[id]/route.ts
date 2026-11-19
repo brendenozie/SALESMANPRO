@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/subjects/[id]
 async function handleGET(request: Request, { params }: { params: { id: string } }) {
   
@@ -66,7 +70,9 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
     }
 
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { name, description, type } = body;
 
     // const existingSubject = await prisma.subject.findUnique({ where: { id } });

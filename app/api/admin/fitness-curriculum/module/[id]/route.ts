@@ -3,6 +3,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const putModuleLogic = async (
   request: Request,
   context: { params: { id: string } },
@@ -12,7 +16,9 @@ const putModuleLogic = async (
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const companyId = context.companyId || (context as any)?.user?.companyId || (await request.clone().json().catch(() => ({}))).companyId;
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { title, description, courseId, order, isPublished } = body;
 
   if (!id) {

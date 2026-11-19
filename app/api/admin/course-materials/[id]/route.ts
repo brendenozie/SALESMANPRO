@@ -59,7 +59,9 @@ export const GET = withApiHandler(async (req, { params }) => {
 
 
 export const PATCH = withApiHandler(async (req, { params }) => {
-  const { title, description, fileUrl, linkUrl, type, uploadedById } = await req.json();
+  const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { title, description, fileUrl, linkUrl, type, uploadedById } = parsedBody.data as any;
 
   // Validate fileUrl/linkUrl exclusivity
   if (fileUrl && linkUrl) {
@@ -116,6 +118,10 @@ export const DELETE = withApiHandler(async (req, { params }) => {
 
 // import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 

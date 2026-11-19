@@ -8,6 +8,10 @@ import { MetaWhatsAppClient } from "@/lib/whatsapp/metaClient";
 import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
 import { cacheDel } from "@/lib/cache";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 interface RouteParams {
   params: Promise<{ inquiryId: string }>;
 }
@@ -20,7 +24,9 @@ interface RouteParams {
             return formatResponse(false, null, "Invalid inquiry ID", 400);
           }
 
-          const body = await req.json();
+          const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
           const { channel = "EMAIL", replyMessage, assignedToAgentName } = body;
 
           if (!replyMessage || typeof replyMessage !== "string" || !replyMessage.trim()) {

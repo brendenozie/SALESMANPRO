@@ -4,6 +4,10 @@ import bcrypt from "bcryptjs";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const getClients = async (_req: Request, context: HandlerContext) => {
   const companyId = context.companyId;
   if (!companyId) {
@@ -54,6 +58,8 @@ const getClients = async (_req: Request, context: HandlerContext) => {
         return formatResponse(false, null, "Tenant context is required", 403);
       }
 
+      const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsedBody.success) return parsedBody.response;
       const {
         name,
         email,
@@ -67,7 +73,7 @@ const getClients = async (_req: Request, context: HandlerContext) => {
         notes = "",
         preferredPropertyTypes = [],
         budgetRange = "",
-      } = await req.json();
+      } = parsedBody.data as any;
 
         if (!name || !email) {
           return formatResponse(false, null, "Missing required fields: name, email", 400);

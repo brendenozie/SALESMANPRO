@@ -3,6 +3,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { TrainingPlanStatus } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (_req, { companyId }) => {
     if (!companyId) {
@@ -38,7 +42,9 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Authorized tenant companyId is required", 403);
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     if (body.kind === "exercise") {
       if (!body.name || !body.category || !body.muscleGroup) {
         return formatResponse(false, null, "name, category, and muscleGroup are required", 400);

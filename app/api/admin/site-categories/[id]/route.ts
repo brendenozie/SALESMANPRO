@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Force the use of Edge if your DB setup allows it
 // export const runtime = 'edge'; 
 
@@ -18,7 +22,9 @@ export const PATCH = withApiHandler(async (request, { params }) => {
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, icon, status, variants } = body;
 
   const updatedCategory = await prisma.companyCategory.update({

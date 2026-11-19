@@ -5,6 +5,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (req: Request, context: any) => {
   const { searchParams } = new URL(req.url);
   const courseId = searchParams.get("courseId");
@@ -95,7 +99,9 @@ export const GET = withApiHandler(async (req: Request, context: any) => {
 });
 
 export const POST = withApiHandler(async (req: Request, context: any) => {
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { 
     courseId, title, description, dueDate, maxGrade, createdById, type, status, isOnline, classroomId,

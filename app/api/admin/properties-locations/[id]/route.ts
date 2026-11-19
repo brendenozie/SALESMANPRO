@@ -6,9 +6,15 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/locations/:id
 const getLocation = async (req: Request, { params }: { params: { id: string } }) => {
   
+  const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
   const { id } = params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
@@ -57,7 +63,7 @@ const updateLocation = async (req: Request, { params }: { params: { id: string }
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const { name, description, latitude, longitude, parentLocationId } = await req.json();
+  const { name, description, latitude, longitude, parentLocationId } = parsedBody.data as any;
 
   const updatedLocation = await prisma.location.update({
     where: { id },

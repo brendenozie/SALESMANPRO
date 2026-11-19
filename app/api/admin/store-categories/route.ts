@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Helper type for subcategories
 type SubcategoryJson = {
   id: string;
@@ -85,7 +89,9 @@ async function getStoreCategories(req: Request) {
 // POST - Create a new store category
 async function postStoreCategory(req: Request, context: any) {
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const companyId = context.companyId || context.user?.companyId || body.companyId;
     const {
       categoryId, displayName, icon, sortOrder, visible } =

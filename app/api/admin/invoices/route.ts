@@ -5,6 +5,10 @@ import { InvoiceStatus } from "@prisma/client";
 import { enforceInvoiceLimit } from "@/lib/subscriptions/enforce-limits";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (req, context) => {
     try {
@@ -143,7 +147,9 @@ export const POST = withApiHandler(
       if (!targetCompanyId) {
         return formatResponse(false, null, "Company ID is required", 400);
       }
-      const body = await req.json();
+      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
     const {
       companyId,
       slug,

@@ -5,6 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { Prisma } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Reusable selection for consistency
 const CLASSROOM_SELECT = {
   id: true,
@@ -58,7 +62,9 @@ export const PATCH = withApiHandler(async (request, context: { params: { id: str
    const searchParams = new URL(request.url).searchParams;
   const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId"); // Allow companyId override for flexibility, default to user's company
   
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, description, academicLevelId, capacity } = body;
 
   try {

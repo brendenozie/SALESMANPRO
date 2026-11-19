@@ -3,6 +3,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // ============================================================================
 // CONSTANTS & OPTIMIZATIONS
 // ============================================================================
@@ -159,13 +163,15 @@ export const GET = withApiHandler(handleGET);
 async function handlePOST(request: Request) {
   try {
     // STEP 1: Parse and validate input
+    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
     const {
       salesAgentId,
       productId,
       targetAmount,
       startDate,
       endDate,
-    } = await request.json();
+    } = parsedBody.data as any;
 
     if (
       !salesAgentId ||

@@ -4,6 +4,10 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const VALID_STATUSES = ["Pending", "Accepted", "Rejected", "Closed"];
 
 async function handleGetOffer(_request: Request, context: HandlerContext) {
@@ -80,7 +84,9 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
             return formatResponse(false, null, "Offer not found.", 404);
           }
 
-          const body = await request.json();
+          const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
           const {
             propertyId,
             propertyName,

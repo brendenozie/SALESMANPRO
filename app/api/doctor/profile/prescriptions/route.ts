@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function getHandler(request: Request) {
   const authCtx = await authenticateDoctorRequest(request);
   if (authCtx.error) return authCtx.error;
@@ -86,7 +90,9 @@ async function postHandler(request: Request, context: any) {
     return formatResponse(false, null, "Doctor is not linked to a clinic", 400);
   }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { patientUserId, patientId, medication, dosage, instructions, expiryDate, notes } = body;
 
   if ((!patientUserId && !patientId) || !medication || !dosage) {

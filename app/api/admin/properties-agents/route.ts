@@ -5,6 +5,10 @@ import { AgentProfile } from "@/app/admin/[slug]/agents/AgentsClient";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
     async function getHandler(req: Request, context: HandlerContext) {
       const companyId = context.companyId;
       if (!companyId) {
@@ -53,6 +57,8 @@ import { formatResponse } from "@/lib/formatResponse";
             return formatResponse(false, null, "Tenant context is required", 403);
           }
 
+          const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+          if (!parsedBody.success) return parsedBody.response;
           const {
             name,
             email,
@@ -63,7 +69,7 @@ import { formatResponse } from "@/lib/formatResponse";
             isActive = true,
             specialties = [],
             regions = [],
-          } = await req.json();
+          } = parsedBody.data as any;
 
             if (!name || !email || !phone || !bio) {
               return formatResponse(

@@ -7,6 +7,10 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler'; // New import
 import { formatResponse } from '@/lib/formatResponse'; // New import
 import { verifyAuth } from '@/lib/verifyAuth';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define the Expert type based on your Prisma schema
 type Expert = {
   expertise: any[];
@@ -114,7 +118,9 @@ async function createExpert(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
   const companyId = context.companyId || context?.user?.companyId || searchParams.get('companyId');
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     name, email, password, phone, specialty, experienceYears, travelsCompleted,
     photoUrl, bio, contactEmail, contactPhone, status, expertise,

@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { AttendanceStatus } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function getAttendanceData(request: Request, { params }: { params: { courseId: string } }) {
   const { courseId } = params;
     if (!isValidObjectId(courseId)) {
@@ -108,7 +112,9 @@ async function getAttendanceData(request: Request, { params }: { params: { cours
 async function postAttendanceData(request: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { courseId, scheduleId, date, educatorId, attendance, classroomId, academicLevelId } = body;
 
     const educator = await prisma.educator.findUnique({

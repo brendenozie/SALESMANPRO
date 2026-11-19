@@ -6,6 +6,10 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 import { cacheGet, cacheSet, cacheDel } from '@/lib/cache';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // ============================================================================
 // CONSTANTS & OPTIMIZATIONS
 // ============================================================================
@@ -187,7 +191,9 @@ export const GET = withApiHandler(getClientsLogic, { requireAuth: true, requireT
  * 5. Flat Response: Returns flattened data structure
  */
 const postClientLogic = async (req: Request, context: { companyId?: string }) => {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
         name,
         email,

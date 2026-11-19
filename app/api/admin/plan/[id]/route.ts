@@ -8,6 +8,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // =================================================================================================
 // PLAN-SPECIFIC API ROUTES
 // These routes use dynamic paths for specific plan management.
@@ -43,6 +47,8 @@ const putHandler = async (
   { params }: { params: { id: string } }
 ) => {
   
+  const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
   const { id } = params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
@@ -56,7 +62,7 @@ const putHandler = async (
     isPopular,
     status,
     siteTypePrices,
-  } = await request.json();
+  } = parsedBody.data as any;
 
   const updatedPlan = await prisma.plan.update({
     where: { id },

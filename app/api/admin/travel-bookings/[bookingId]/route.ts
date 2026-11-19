@@ -5,6 +5,10 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const formatDate = (date?: Date | string | null) =>
   date ? new Date(date).toISOString().split("T")[0] : "N/A";
 
@@ -27,7 +31,9 @@ const formatDate = (date?: Date | string | null) =>
           return formatResponse(false, null, "Booking not found or unauthorized", 404);
         }
 
-        const body = await request.json();
+        const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+        if (!parsed_body.success) return parsed_body.response;
+        const body = parsed_body.data as any;
         const {
           title,
           description,

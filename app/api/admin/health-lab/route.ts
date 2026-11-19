@@ -7,6 +7,10 @@ import {
   resolveScopedCompanyId,
 } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const ALLOWED_LAB_STATUSES = [
   "ORDERED",
   "SAMPLE_COLLECTED",
@@ -80,7 +84,9 @@ export const GET = withApiHandler(
 
 export const POST = withApiHandler(
   async (request: Request, context: { companyId?: string; user?: any }) => {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       companyId: bodyCompanyId,
       patientId,
@@ -175,7 +181,9 @@ export const POST = withApiHandler(
 
 export const PATCH = withApiHandler(
   async (request: Request, context: { companyId?: string; user?: any }) => {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { id, status, results, resultNotes, companyId: bodyCompanyId } = body;
 
     const scoped = resolveScopedCompanyId(context.companyId, bodyCompanyId);

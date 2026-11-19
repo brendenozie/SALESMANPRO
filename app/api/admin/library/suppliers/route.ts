@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import bcrypt from "bcryptjs";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   const getSuppliers = async (_request: Request, context: { companyId?: string }) => {
     const companyId = context.companyId!;
     const cacheKey = buildTenantCacheKey(companyId, "librarySuppliers", {});
@@ -28,7 +32,9 @@ import bcrypt from "bcryptjs";
 
     const postSupplier = async (request: Request, context: { companyId?: string }) => {
       const companyId = context.companyId!;
-      const body = await request.json();
+      const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
       const { name, categoryId, contactEmail, phone } = body;
 
         if (!name || !categoryId || !contactEmail) {

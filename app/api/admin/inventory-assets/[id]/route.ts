@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { AssetCategory, AssetStatus } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // =======================================================================
 // GET /api/admin/inventory-assets/:id
 // =======================================================================
@@ -40,7 +44,9 @@ async function handlePutAsset(
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const companyId = context.companyId || context.user?.companyId;
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   const existing = await prisma.asset.findUnique({
     where: { id },

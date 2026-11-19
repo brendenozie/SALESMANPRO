@@ -6,6 +6,10 @@ import { Prisma } from "@prisma/client";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 type HandlerContext = { params: { id: string }; user?: any };
 
 // Unified Selector to ensure consistent, lean data fetching
@@ -87,7 +91,9 @@ export const PATCH = withApiHandler(async (req, context) => {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const companyId = context.companyId || context?.user?.companyId;
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { academicLevelIds, educatorIds, ...data } = body;
 
   try {

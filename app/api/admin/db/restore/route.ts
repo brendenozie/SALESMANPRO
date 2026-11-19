@@ -12,13 +12,19 @@ import { backupEngine } from "@/lib/backup/engine/backupEngine";
 import { restoreEngine } from "@/lib/backup/engine/restoreEngine";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const runtime = "nodejs";
 
 export const POST = withApiHandler(
   async (req, context) => {
     let parsed: any;
     try {
-      parsed = await req.json();
+      const parsed_parsed = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_parsed.success) return parsed_parsed.response;
+      parsed = parsed_parsed.data as any;
     } catch {
       return formatResponse(false, null, "Invalid JSON payload", 400);
     }

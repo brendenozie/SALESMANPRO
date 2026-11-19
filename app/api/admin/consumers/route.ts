@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import bcrypt from "bcryptjs";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 /* ====================================================
    GET /api/consumers
    Lists all consumers with nested profiles
@@ -40,7 +44,9 @@ export const GET = withApiHandler(async (request, context) => {
    Handles safe atomic creation with related nested user records
 ====================================================== */
 export const POST = withApiHandler(async (request, context: any) => {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     name,

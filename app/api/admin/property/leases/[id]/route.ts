@@ -3,6 +3,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function getLeaseById(_req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
@@ -31,7 +35,9 @@ async function updateLease(req: Request, context: HandlerContext) {
   });
   if (!existing) return formatResponse(false, null, "Lease not found", 404);
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     status,
     terms,
@@ -75,7 +81,9 @@ async function renewLease(req: Request, context: HandlerContext) {
   });
   if (!existing) return formatResponse(false, null, "Lease not found", 404);
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const newStart = body.startDate ? new Date(body.startDate) : new Date(existing.endDate);
   const newEnd = body.endDate
     ? new Date(body.endDate)

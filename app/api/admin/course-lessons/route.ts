@@ -6,13 +6,19 @@ import { cacheDel } from "@/lib/cache";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 import { saveLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
 
 export const POST = withApiHandler(async (request: Request, context: any) => {
   const auth = await verifyAuth(request);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     moduleId,

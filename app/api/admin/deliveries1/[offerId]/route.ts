@@ -7,6 +7,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define the expected structure for route parameters
 type RouteParams = { params: { offerId: string } };
 
@@ -83,7 +87,9 @@ async function handlePatchOffer(request: Request, { params }: RouteParams) {
     if (!isValidObjectId(offerId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     propertyId,
     propertyName,

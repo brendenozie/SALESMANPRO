@@ -5,6 +5,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // --- Helper: Cache Key Builder ---
 const getCacheKey = (companyId: string | null) =>
   `admin:educators:${companyId || "global"}:all`;
@@ -138,7 +142,9 @@ async function getEducators(request: Request) {
 async function createEducator(request: Request, context: any) {
   await verifyAuth(request);
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const {
     email,

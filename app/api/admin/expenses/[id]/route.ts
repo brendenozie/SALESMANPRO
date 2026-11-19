@@ -5,6 +5,10 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { autoPostToLedger } from "@/lib/finance/autoPostLedger";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const ALLOWED_EXPENSE_TRANSITIONS: Record<string, string[]> = {
   Draft: ["Pending Approval", "Submitted", "Cancelled"],
   Submitted: ["Pending Approval", "Approved", "Rejected", "Cancelled"],
@@ -58,7 +62,9 @@ export const PATCH = withApiHandler(
         return formatResponse(false, null, "Invalid expense ID", 400);
       }
 
-      const body = await req.json();
+      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
       const existing = await prisma.expense.findFirst({ where: { id, companyId } });
       if (!existing) {
         return formatResponse(false, null, "Expense not found", 404);

@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { ROLES, UserStatus } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const ALLOWED_STAFF_ROLES = new Set<string>([
   "ADMIN",
   "STAFF",
@@ -65,7 +69,9 @@ async function handlePUT(request: Request, context: any) {
       return formatResponse(false, null, "User not found in this store", 404);
     }
 
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { name, email, role, status } = body;
 
     const updateData: any = {};

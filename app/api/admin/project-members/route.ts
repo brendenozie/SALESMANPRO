@@ -5,10 +5,16 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
 import { recordNonprofitAudit } from "@/lib/nonprofit/audit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (request: Request, { companyId }) => {
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
 
+    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get("projectId") || undefined;
 
@@ -48,7 +54,7 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Forbidden", 403);
     }
 
-    const { projectId, userId, role } = await request.json();
+    const { projectId, userId, role } = parsedBody.data as any;
     if (!projectId || !userId || !role) {
       return formatResponse(false, null, "Missing required fields: projectId, userId, and role are required.", 400);
     }

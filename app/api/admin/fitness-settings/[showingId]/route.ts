@@ -7,6 +7,10 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define the type for the dynamic route context
 type RouteContext = {
     params: {
@@ -18,6 +22,8 @@ type RouteContext = {
 // --- GET Handler Logic (Fetch a single FAQ by ID) ---
 // =======================================================================
 const getFaqLogic = async (request: Request, { params }: RouteContext) => {
+    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
     const { id } = params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
@@ -57,7 +63,7 @@ const putFaqLogic = async (request: Request, { params }: RouteContext) => {
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-    const { question, answer } = await request.json();
+    const { question, answer } = parsedBody.data as any;
 
     try {
         const updatedFaq = await prisma.fAQ.update({

@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/clients
 async function listClients(request: Request, context: { user?: any; companyId?: string }) {
   const { searchParams } = new URL(request.url);
@@ -82,7 +86,10 @@ async function listClients(request: Request, context: { user?: any; companyId?: 
 
 // POST /api/admin/clients
 async function createClient(request: Request, context: { user?: any; companyId?: string }) {
-  const body = await request.json().catch(() => null);
+  const raw_body = await request.json().catch(() => ({}));
+  const parsed_body = portalPayloadSchema.safeParse(raw_body);
+  if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+  const body = parsed_body.data as any;
   if (!body) return formatResponse(false, null, "Invalid JSON body", 400);
 
   const { name, email, phoneNumber, phone, companyId: bodyCompanyId } = body;
@@ -161,7 +168,10 @@ async function createClient(request: Request, context: { user?: any; companyId?:
 
 // PUT /api/admin/clients
 async function updateClient(request: Request, context: { user?: any; companyId?: string }) {
-  const body = await request.json().catch(() => null);
+  const raw_body = await request.json().catch(() => ({}));
+  const parsed_body = portalPayloadSchema.safeParse(raw_body);
+  if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+  const body = parsed_body.data as any;
   if (!body) return formatResponse(false, null, "Invalid JSON body", 400);
 
   const { clientId, name, phone, phoneNumber, email, companyId: bodyCompanyId } = body;

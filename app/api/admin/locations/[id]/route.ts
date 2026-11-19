@@ -5,6 +5,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 import { Prisma } from "@prisma/client"; // For catching Prisma-specific errors
 
 // Define the expected structure for route parameters
@@ -59,7 +63,9 @@ async function handlePatchLocation(request: Request, { params }: RouteParams) {
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   // Basic validation to prevent changing key identifiers via PATCH
   if (body.id) {
@@ -99,7 +105,9 @@ async function handlePutLocation(request: Request, { params }: RouteParams) {
     if (!isValidObjectId(locationId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   const {
     name,

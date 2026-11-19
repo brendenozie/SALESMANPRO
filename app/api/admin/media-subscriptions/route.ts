@@ -3,6 +3,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { MembershipInterval } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const INTERVAL_DAYS: Record<string, number> = {
   DAILY: 1,
   WEEKLY: 7,
@@ -59,7 +63,9 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     return formatResponse(false, null, "companyId is required", 400);
   }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     name,
     description,
@@ -108,7 +114,9 @@ export const PATCH = withApiHandler(async (request: Request, context: any) => {
     return formatResponse(false, null, "companyId is required", 400);
   }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { id, isActive, price, name, description, features } = body;
 
   if (!id) {

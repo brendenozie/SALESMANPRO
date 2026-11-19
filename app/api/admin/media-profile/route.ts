@@ -8,6 +8,10 @@ import {
 } from "@/lib/media/mediaProfile";
 import { cacheDel } from "@/lib/cache";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (_req: Request, context: any) => {
   const companyId = context.companyId;
   if (!companyId) {
@@ -33,7 +37,9 @@ export const PUT = withApiHandler(async (req: Request, context: any) => {
     return formatResponse(false, null, "companyId is required", 400);
   }
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const mode: MediaBusinessMode =
     body?.mode && body.mode in MEDIA_MODE_PRESETS
       ? body.mode

@@ -17,9 +17,15 @@ import {
   SchoolAuthorizationError,
 } from "@/lib/school/schoolAuthContext";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const subject = body.subject || body.courseName || "General Studies";
     const topic = body.topic;
     const gradeLevel = body.gradeLevel || "Grade 6";

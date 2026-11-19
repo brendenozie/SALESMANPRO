@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
@@ -16,7 +20,9 @@ const updateIssuanceLogic = async (request: Request, context: any) => {
     }
   const { searchParams } = new URL(request.url);
   const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   if (!companyId) return formatResponse(false, null, "Company ID required.", 400);
 

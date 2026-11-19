@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { InquiryStatus } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function resolveParamId(context: HandlerContext): Promise<string | null> {
   const params = await context.params;
   return params?.inquiryId || null;
@@ -52,7 +56,9 @@ async function handleUpdateInquiry(req: Request, context: HandlerContext) {
               return formatResponse(false, null, "Inquiry not found", 404);
             }
 
-            const body = await req.json();
+            const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+            if (!parsed_body.success) return parsed_body.response;
+            const body = parsed_body.data as any;
             const { status, assignedToAgentId, assignedToAgentName, message, clientPhone, clientEmail, clientName } = body;
 
             const validStatuses: InquiryStatus[] = ["New", "Read", "Responded", "Archived"] as InquiryStatus[];

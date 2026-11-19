@@ -11,6 +11,10 @@ import {
   TransportVehicleType,
 } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 type VehicleData = {
   id: string;
   plateNumber: string;
@@ -200,7 +204,9 @@ export const POST = withApiHandler(async (request) => {
     return formatResponse(false, null, "Unauthorized", 401);
   }
 
-  const body: Omit<VehicleData, "id"> = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body: Omit<VehicleData, "id"> = parsed_body.data as any;
   const {
     plateNumber,
     make,

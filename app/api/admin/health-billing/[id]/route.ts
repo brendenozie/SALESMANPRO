@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_BILLING_ROLES } from "@/lib/healthcare/auth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function formatInvoiceData(invoice: any) {
   const patientName = invoice.patient?.name || "N/A";
   const itemsArray =
@@ -99,7 +103,9 @@ async function updateInvoice(
     return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
   }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { patientId, amount, invoiceDate, dueDate, items, notes, status } = body;
 
   const normalizedItems =

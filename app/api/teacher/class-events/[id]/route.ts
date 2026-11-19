@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define valid Enum values (must match your Prisma enums)
 const VALID_EVENT_TYPES = ["GENERAL","ACADEMIC","SPORTS","CULTURAL","MEETING","WORKSHOP","ORIENTATION","FUNDRAISER","OTHER"];
 const VALID_EVENT_STATUSES = ["SCHEDULED","POSTPONED","CANCELLED","COMPLETED"];
@@ -79,7 +83,9 @@ async function patchEvent(request: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
 
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const existingEvent = await prisma.event.findUnique({ where: { id } });
     if (!existingEvent) return formatResponse(false, null, "Event not found", 404);
 

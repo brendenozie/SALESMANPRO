@@ -5,6 +5,10 @@ import { formatResponse } from '@/lib/formatResponse';
 import { Prisma } from '@prisma/client';
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // --- PUT Handler Core Logic ---
 
 async function handlePutCategory(request: Request, context: { params: { id: string }; companyId?: string; user?: any }) {
@@ -17,7 +21,9 @@ async function handlePutCategory(request: Request, context: { params: { id: stri
     return formatResponse(false, null, 'Unauthorized tenant context', 403);
   }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, slug, description, image, sortOrder, visible } = body;
 
   try {

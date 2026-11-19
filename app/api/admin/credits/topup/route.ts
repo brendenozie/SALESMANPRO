@@ -13,13 +13,19 @@ import { resolvePaymentConfiguration } from "@/lib/payments/resolver";
 import { executeStkPush } from "@/lib/payments/mpesa";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
     export const POST = withApiHandler(
       async (req: NextRequest, context) => {
         try {
           const companyId = context.companyId!;
-          const body = await req.json();
+          const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
 
           const { packageId, customCredits, phoneNumber, phone, amountKes, credits } = body;
           const creditsToAdd = Number(credits || customCredits || 10000);

@@ -3,6 +3,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // PUT /api/admin/travel-departures/[departureId]
 async function handlePUT(request: Request, context: HandlerContext) {
   const companyId = context.companyId;
@@ -21,7 +25,9 @@ async function handlePUT(request: Request, context: HandlerContext) {
       return formatResponse(false, null, "Departure not found or unauthorized", 404);
     }
 
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       departureDate,
       returnDate,

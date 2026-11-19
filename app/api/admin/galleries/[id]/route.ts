@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 /**
  * GET: Fetch single gallery with items
  */
@@ -43,7 +47,9 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
           if (!isValidObjectId(id)) {
             return formatResponse(false, null, "Invalid gallery ID", 400);
           }
-          const body = await req.json();
+          const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
 
           const existing = await prisma.gallery.findFirst({
             where: { id, companyId: context.companyId! },

@@ -6,6 +6,10 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // --- GET: Fetch all scheduled and draft content ---
 async function getSchedule(req: Request, { params }: { params: { adminSlug: string } }) {
   const auth = await verifyAuth(req);
@@ -75,7 +79,9 @@ async function createSchedule(req: Request, { params }: { params: { adminSlug: s
   }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { type, title, status, date } = body;
 
     if (!type || !title || !status) {
@@ -129,7 +135,9 @@ async function updateSchedule(req: Request, { params }: { params: { adminSlug: s
   if (!isAdmin) return formatResponse(false, null, "Unauthorized", 401);
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { id, type, title, status, date } = body;
 
     let updatedItem;

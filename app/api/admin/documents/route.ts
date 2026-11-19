@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 function mapDocumentResponse(doc: any) {
   return {
     id: doc.id,
@@ -60,7 +64,9 @@ async function getDocuments(request: Request) {
 }
 
 async function createDocument(request: Request, context: any) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const auth = await authorizeFinanceTenant(request, body?.companyId || null);
   if (!auth.authorized) return auth.response;
   const companyId = context.companyId || auth.companyId;

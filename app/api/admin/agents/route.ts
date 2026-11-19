@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { Prisma } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // =====================
 // GET /api/sales-agents
 // =====================
@@ -174,7 +178,9 @@ export const GET = withApiHandler(async (request, context) => {
 // =====================
 export const POST = withApiHandler(async (request, context) => {
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const companyId = context.companyId || context.user?.companyId || body.companyId;
     let {
       name,

@@ -7,6 +7,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // --- GET: Fetch a single subject by ID ---
 async function getSubject(req: Request, { params }: { params: { id: string } }) {
   const auth = await verifyAuth(req);
@@ -70,7 +74,9 @@ async function updateSubject(req: Request, { params }: { params: { id: string } 
     }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { name, description, type } = body;
 
     // const existingSubject = await prisma.subject.findUnique({ where: { id } });

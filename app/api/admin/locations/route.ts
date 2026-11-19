@@ -3,6 +3,10 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 import { getAuthSession } from "@/lib/auth"; // Used to fetch session for createdBy field
 
 // --- GET Handler ---
@@ -12,6 +16,8 @@ async function handleGetLocations(request: Request) {
   // is often needed inside the handler logic (e.g., filtering based on user role/permissions).
   // We'll proceed with fetching all, as the original code did.
 
+  const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
   const { searchParams } = new URL(request.url);
   const slug = searchParams.get("slug");
   const adminSlug = searchParams.get("adminSlug");
@@ -117,7 +123,7 @@ async function handlePostLocation(request: Request, context: any) {
     localization,
     attributes,
     status,
-  } = await request.json();
+  } = parsedBody.data as any;
 
   // Basic validation
   if (!name || !slug) {

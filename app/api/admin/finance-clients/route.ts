@@ -6,6 +6,10 @@ import { authorizeFinanceTenant } from "@/lib/finance/tenantAuth";
 import bcrypt from "bcryptjs";
 import crypto from "crypto";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const CLIENT_USER_SELECT = {
   id: true,
   name: true,
@@ -47,7 +51,9 @@ const getClientsLogic = async (req: Request) => {
 export const GET = withApiHandler(getClientsLogic);
 
 const postClientLogic = async (req: Request) => {
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const auth = await authorizeFinanceTenant(req, body?.companyId || null);
   if (!auth.authorized) return auth.response;
   const companyId = context.companyId || auth.companyId;

@@ -4,6 +4,10 @@ import { VideoStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/videos-albums
 export const GET = withApiHandler(async (_request: Request, context: any) => {
   const companyId = context.companyId;
@@ -61,7 +65,9 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
 
 // POST /api/admin/videos-albums
 export const POST = withApiHandler(async (request: Request, context: any) => {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { title, description, tags, videoDetails, userId } = body;
   const companyId = context.companyId;
 

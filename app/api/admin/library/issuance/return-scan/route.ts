@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // app/api/admin/library/issuance/return-scan/route.ts
 
   export const GET = withApiHandler(
@@ -57,10 +61,12 @@ import { formatResponse } from "@/lib/formatResponse";
 
   const returnScanLogic = async (request: Request, context: { companyId?: string }) => {
     const companyId = context.companyId!;
+    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
     const { searchParams } = new URL(request.url);
     const returnDate = new Date();
     const isDamaged = searchParams.get("isDamaged") === "true";
-    const { identifier } = await request.json();
+    const { identifier } = parsedBody.data as any;
 
       if (!identifier) {
         return formatResponse(false, null, "Missing required identifier parameter", 400);

@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { VerifiedUser } from "@/lib/verifyAuth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 type HandlerContext = {
   params: any;
   user?: VerifiedUser;
@@ -183,7 +187,9 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Invalid ID format", 400);
     }
     const companyId = context.companyId || context.user?.companyId;
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       senderId: rawSenderId,
       content,

@@ -4,6 +4,10 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { cacheDel } from "@/lib/cache";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   const processPayment = async (req: Request, context: HandlerContext) => {
     const companyId = context.companyId;
     if (!companyId) {
@@ -15,7 +19,9 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
       return NextResponse.json({ message: "Invalid fee ID" }, { status: 400 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const paymentAmount = Number(body.amount);
 
     if (!paymentAmount || paymentAmount <= 0) {

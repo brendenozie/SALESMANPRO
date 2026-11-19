@@ -7,6 +7,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Helper type for subcategories stored in JSON
 type SubcategoryJson = {
   id: string;
@@ -30,7 +34,9 @@ async function updateSubcategory(req: Request, { params }: { params: { id: strin
     }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { name, slug, sortOrder, visible } = body;
 
     const storeCategory = await prisma.storeCategory.findUnique({ where: { id } });

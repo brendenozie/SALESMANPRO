@@ -7,6 +7,10 @@ import { NextResponse } from "next/server";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Helper function to format date
 const formatDate = (date: Date | null) => (date ? date.toISOString().split("T")[0] : "N/A");
 
@@ -72,7 +76,9 @@ async function handlePOST(request: Request, context: any) {
   if (!companyId) return formatResponse(false, null, "Missing companyId", 400);
 
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { name, email, password, phone, membershipType, membershipStatus, photoUrl } = body;
 
     const company = await prisma.company.findUnique({

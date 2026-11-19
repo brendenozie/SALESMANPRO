@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/photos-albums or /api/admin/photo-albums
 const getHandler = async (_request: Request, context: any) => {
   const companyId = context.companyId;
@@ -59,7 +63,9 @@ const getHandler = async (_request: Request, context: any) => {
 
 // POST /api/admin/photos-albums
 const postHandler = async (request: Request, context: any) => {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { title, description, tags, photoUrls, userId } = body;
   const companyId = context.companyId;
 

@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler"; // New import
 import { formatResponse } from "@/lib/formatResponse"; // New import
 import { verifyAuth } from '@/lib/verifyAuth';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Initialize Prisma Client (Note: In a typical setup, this should be a singleton import)
 const prisma = new PrismaClient();
 
@@ -53,7 +57,9 @@ async function getFaqs(request: Request) {
 // Creates a new FAQ item.
 // =======================================================================
 async function createFaq(request: Request, context: any) {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const { question, answer } = body;
 

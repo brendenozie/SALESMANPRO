@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { updateFeeItem, deleteFeeItem } from "@/lib/data";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // =======================================================================
 // GET /api/admin/fee-items/:id
 // =======================================================================
@@ -36,7 +40,9 @@ async function handlePutFeeItem(
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const data = await request.json();
+  const parsed_data = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_data.success) return parsed_data.response;
+  const data = parsed_data.data as any;
 
   const updated = await updateFeeItem(id, data);
 

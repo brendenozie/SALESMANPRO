@@ -6,6 +6,10 @@ import { formatResponse } from '@/lib/formatResponse';
 import { addPaymentToStudentFeeRecord } from '@/lib/data'; // Adjust path as needed
 import { verifyAuth } from '@/lib/verifyAuth';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 interface Context {
   params: { id: string }; // `id` is the feeRecordId
 }
@@ -17,8 +21,10 @@ interface Context {
 async function handlePostPayment(request: Request, context: Context) {
   // 1. Authentication Check (Handled by withApiHandler)
   
+  const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
   const { id } = context.params;
-  const { amount, date, method, receiptNumber } = await request.json();
+  const { amount, date, method, receiptNumber } = parsedBody.data as any;
 
   // 2. Basic validation for payment data
   if (amount === undefined || typeof amount !== 'number' || amount <= 0 || !date || !method) {

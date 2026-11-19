@@ -7,6 +7,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Define the expected shape for updating a project member
 interface ProjectMemberUpdateData {
   role?: string;
@@ -52,7 +56,9 @@ export const PUT = withApiHandler(async (request: Request, { params }: { params:
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const { role }: ProjectMemberUpdateData = await request.json();
+  const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { role }: ProjectMemberUpdateData = parsedBody.data as any;
 
   if (!id) return formatResponse(false, null, "Project member ID is required for update.", 400);
   if (!role) return formatResponse(false, null, "Role is required for update.", 400);

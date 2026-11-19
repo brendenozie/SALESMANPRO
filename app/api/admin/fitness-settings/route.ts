@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { resolveCompany } from "@/server/services/fitnessService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const initializeSettings = async (companyId: string, companySlug: string, companyName: string) => {
   return prisma.companySettings.create({
     data: {
@@ -70,7 +74,9 @@ const getSettingsLogic = async (request: Request, context: any) => {
 
 const putSettingsLogic = async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyIdentifier =
     context.companyId ||
     context?.user?.companyId ||

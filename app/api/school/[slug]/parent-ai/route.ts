@@ -20,6 +20,10 @@ import {
 import { SchoolOperationsService } from "@/lib/school/schoolOperationsService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
@@ -31,7 +35,9 @@ export async function POST(
 
   try {
     const { slug } = await params;
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
 
     const ctx = await resolveSchoolActorContext({
       req,

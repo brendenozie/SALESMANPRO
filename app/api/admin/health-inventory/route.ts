@@ -8,6 +8,10 @@ import {
   resolveScopedCompanyId,
 } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   async function getHealthInventory(
     request: Request,
   context: { params?: { adminSlug?: string }; companyId?: string; user?: any },
@@ -98,7 +102,9 @@ import {
       request: Request,
   context: { params?: { adminSlug?: string }; companyId?: string; user?: any },
     ) {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { name, sku, stock, minStock, costPrice, sellingPrice, companyId: bodyCompanyId } =
       body;
 
@@ -162,7 +168,9 @@ async function restockOrAdjustInventory(
           request: Request,
           context: { companyId?: string },
         ) {
-        const body = await request.json();
+        const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+        if (!parsed_body.success) return parsed_body.response;
+        const body = parsed_body.data as any;
         const { id, quantityDelta, reorderThreshold, companyId: bodyCompanyId } = body;
 
         const scoped = resolveScopedCompanyId(context.companyId, bodyCompanyId);

@@ -3,6 +3,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function getInspections(req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
@@ -31,7 +35,9 @@ async function createInspection(req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     roomId,
     leaseId,
@@ -78,7 +84,9 @@ async function updateInspection(req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { id, status, checklist, defects, photos, notes } = body;
   if (!isValidObjectId(id)) return formatResponse(false, null, "Valid inspection ID is required", 400);
 

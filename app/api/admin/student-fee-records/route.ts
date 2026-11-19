@@ -6,6 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from '@/server/db/prismadb';
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 interface Context {
   params?: any;
 }
@@ -16,6 +20,8 @@ async function getAllStudentFees(req: Request, context: Context) {
   // console.log('Fetching student fee records for company :', context);
 
   // const companySlug = req.params?.slug;
+  const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
   const { searchParams } = new URL(req.url);
   const companyId = searchParams.get('companyId');
   
@@ -45,7 +51,7 @@ async function createStudentFee(req: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
   
   try {
-    const body: { studentId: string; academicYear: string; term: string } = await req.json();
+    const body: { studentId: string; academicYear: string; term: string } = parsedBody.data as any;
     const { studentId, academicYear, term } = body;
 
     if (!studentId || !academicYear || !term) {

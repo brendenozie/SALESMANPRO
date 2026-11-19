@@ -7,6 +7,10 @@ import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import { autoPostToLedger } from "@/lib/finance/autoPostLedger";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (_req, context) => {
     try {
@@ -62,7 +66,9 @@ export const PATCH = withApiHandler(
         return formatResponse(false, null, "Valid invoice ID is required", 400);
       }
 
-      const body = await req.json();
+      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
 
       const existing = await prisma.invoice.findFirst({ where: { id, companyId } });
       if (!existing) {

@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // PUT /api/users/[id]
 // Handles updating an existing user
 async function handlePUT(
@@ -17,7 +21,10 @@ async function handlePUT(
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-    const body = await request.json().catch(() => ({}));
+    const raw_body = await request.json().catch(() => ({}));
+    const parsed_body = portalPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+    const body = parsed_body.data as any;
     const companyId = context.companyId || context.user?.companyId || body.companyId;
     const { companyId: _bodyCompanyId, ...userData } = body;
 

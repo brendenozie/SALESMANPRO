@@ -6,6 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // --- Helper to format patient data ---
 async function formatPatientData(patient: any) {
   const user = patient.user;
@@ -108,7 +112,9 @@ async function handlePutPatient(
   const companyId = context.companyId || context.user?.companyId;
   const user = context.user;
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, email, phone, dob, gender, profilePicture, address, contactInfo } = body;
 
   const patient = await prisma.patient.findUnique({

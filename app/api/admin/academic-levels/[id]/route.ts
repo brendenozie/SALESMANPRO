@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheDel } from "@/lib/cache";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const PATCH = withApiHandler(
   async (req, context) => {
     const companyId = context.companyId;
@@ -19,7 +23,10 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Authorized company context required", 403);
     }
 
-    const body = await req.json().catch(() => null);
+    const raw_body = await req.json().catch(() => ({}));
+    const parsed_body = portalPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+    const body = parsed_body.data as any;
     if (!body) {
       return formatResponse(false, null, "Invalid JSON payload", 400);
     }

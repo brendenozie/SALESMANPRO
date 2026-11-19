@@ -17,6 +17,10 @@ import {
 import { enforceMarketplaceAccess } from "@/lib/subscriptions/enforce-limits";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function handleGet(req: Request, context: any) {
   const companyId = context.companyId;
   if (!companyId) {
@@ -62,7 +66,10 @@ async function handlePost(req: Request, context: any) {
     return formatResponse(false, null, marketplaceCheck.message, 403);
   }
 
-  const body = await req.json().catch(() => ({}));
+  const raw_body = await req.json().catch(() => ({}));
+  const parsed_body = portalPayloadSchema.safeParse(raw_body);
+  if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+  const body = parsed_body.data as any;
   const { action, listingId, productId, pricePreference, syncSpecs, costPrice, initialStock, sku, items } = body;
 
   // 1. LINK ACTION

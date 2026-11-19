@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { OrderStatus } from "@prisma/client";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // import { CustomerOrderStatus } from "@prisma/client"; // Assuming CustomerOrderStatus enum is available
 
 // Define the expected structure for route parameters
@@ -103,7 +107,9 @@ async function handlePutInvoice(request: Request, context: any) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const companyId = context.companyId || context.user?.companyId;
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   const { status, paymentMethod, amountPaid, notes } = body;
 

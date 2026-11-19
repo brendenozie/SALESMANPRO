@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { enforceMarketplaceAccess } from "@/lib/subscriptions/enforce-limits";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Helper to safely resolve route param in Next.js 15
 async function resolveParamId(context: HandlerContext): Promise<string | null> {
   const params = await context.params;
@@ -55,7 +59,9 @@ async function handleUpdateListing(req: Request, context: HandlerContext) {
     }
   }
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   // Allow updating relevant fields safely
   const updateData: any = {};

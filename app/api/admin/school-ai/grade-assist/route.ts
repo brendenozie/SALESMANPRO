@@ -24,9 +24,15 @@ import {
   SchoolAuthorizationError,
 } from "@/lib/school/schoolAuthContext";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const submissionText = body.submissionText || body.submissionContent;
     const questionText = body.questionText || body.assignmentTitle || "Assignment Evaluation";
     const maxPoints = body.maxPoints || body.maxScore || 100;

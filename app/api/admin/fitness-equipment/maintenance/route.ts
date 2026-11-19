@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { recordMaintenance } from "@/server/services/fitnessService";
 import { MaintenanceStatus } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
   export const GET = withApiHandler(
     async (request, context) => {
       const companyId = context.companyId;
@@ -38,7 +42,9 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Authorized tenant companyId is required", 403);
     }
 
-      const body = await request.json();
+      const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
       if (!body.equipmentId || !body.title) {
         return formatResponse(false, null, "equipmentId and title are required", 400);
       }

@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // Type definition for the context object
 type RouteContext = {
   params: {
@@ -121,7 +125,9 @@ const postProgramsLogic = async (request: Request, context: RouteContext) => {
     );
   }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, description, instructorId, duration, price, imageUrl } = body;
 
   // 1. Find the company

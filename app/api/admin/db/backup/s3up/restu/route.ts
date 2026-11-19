@@ -3,6 +3,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyBackupSecret } from "@/lib/verifyBackupSecret";
 import { setProgress } from "@/lib/restoreProgress";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 export const runtime = "nodejs";
 
 export const POST = withApiHandler(async (req) => {
@@ -10,7 +14,9 @@ export const POST = withApiHandler(async (req) => {
 
   const restoreId = crypto.randomUUID();
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   if (!body?.data) {
     return Response.json(

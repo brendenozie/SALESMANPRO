@@ -8,6 +8,10 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/podcasts
 const getPodcasts = async (request: Request) => {
   const searchParams = new URL(request.url).searchParams;
@@ -49,7 +53,9 @@ const getPodcasts = async (request: Request) => {
 
 // POST /api/admin/podcasts
 const createPodcast = async (request: Request, context: any) => {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.creatorId || body.companyId;
   const {
     title,

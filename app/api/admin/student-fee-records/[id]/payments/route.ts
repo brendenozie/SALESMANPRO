@@ -6,14 +6,20 @@ import { formatResponse } from "@/lib/formatResponse";
 
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 interface Context {
   params: { id: string }; // studentFeeRecordId
 }
 
 async function postPayment(req:Request, context: Context) {
 
+  const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
   const { id } = context.params;
-  const { amount, date, method, receiptNumber } = await req.json();
+  const { amount, date, method, receiptNumber } = parsedBody.data as any;
 
   // Validation
   if (amount === undefined || typeof amount !== 'number' || amount <= 0 || !date || !method) {

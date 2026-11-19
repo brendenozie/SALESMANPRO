@@ -3,6 +3,10 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 // ✅ GET all Exam Categories
 const getExamCategories = async (_request: Request, _context: { user?: any }) => {
   const searchParams = new URL(_request.url).searchParams;
@@ -49,7 +53,9 @@ const getExamCategories = async (_request: Request, _context: { user?: any }) =>
 
 // ✅ POST a new Exam Category
 const createExamCategory = async (request: Request, context: any) => {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, description, companyId: cId, schoolId } = body;
   const companyId = context.companyId || context?.user?.companyId || cId || schoolId;
 

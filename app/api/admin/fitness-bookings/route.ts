@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { resolveCompany } from "@/server/services/fitnessService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 const formatDate = (date: Date | null) =>
   date ? new Date(date).toISOString().split("T")[0] : "N/A";
 const formatTime = (date: Date | null) =>
@@ -88,7 +92,9 @@ const formatTime = (date: Date | null) =>
           return formatResponse(false, null, "Authorized tenant companyId is required.", 403);
         }
 
-        const body = await req.json();
+        const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+        if (!parsed_body.success) return parsed_body.response;
+        const body = parsed_body.data as any;
         const {
           title,
           description,

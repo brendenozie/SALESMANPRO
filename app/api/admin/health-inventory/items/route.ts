@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 
 
 import { clampLimit } from "@/lib/api/pagination";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 async function getInventoryItems(
   request: Request,
   { params }: { params: { adminSlug: string } }
@@ -153,7 +157,9 @@ async function createOrRestockItem(
 ) {
   const adminSlug = context.params?.adminSlug;
   const companyId = context.companyId || context.user?.companyId;
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
 
   const { productId, quantity, reorderThreshold, userId } = body; // userId of the admin for logging
 

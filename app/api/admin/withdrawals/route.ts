@@ -19,6 +19,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { PayoutMethod } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
     export const GET = withApiHandler(
       async (_request: NextRequest, context) => {
         try {
@@ -81,7 +85,10 @@ import { PayoutMethod } from "@prisma/client";
       async (request: NextRequest, context) => {
         try {
           const companyId = context.companyId!;
-          const body = await request.json().catch(() => ({}));
+          const raw_body = await request.json().catch(() => ({}));
+          const parsed_body = portalPayloadSchema.safeParse(raw_body);
+          if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+          const body = parsed_body.data as any;
           const { amount, payoutMethod, destinationDetails, notes } = body;
 
           if (!amount) {
