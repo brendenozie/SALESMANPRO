@@ -446,10 +446,68 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
             isVoice,
             conversationId: conversationId || undefined,
             agentKey: selectedAgentKey,
+            stream: true,
           }),
         });
 
-        const data = await res.json();
+        let data: any = null;
+        const contentType = res.headers.get("content-type") || "";
+        if (contentType.includes("text/event-stream") && res.body) {
+          const streamMsgId = `msg_${Date.now()}_stream`;
+          const streamTimestamp = new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: streamMsgId,
+              conversationId: conversationId || undefined,
+              sender: "mascot",
+              role: "mascot",
+              text: "",
+              timestamp: streamTimestamp,
+              createdAt: new Date().toISOString(),
+              state: "thinking",
+            },
+          ]);
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          let accumulated = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const events = buffer.split("\n\n");
+            buffer = events.pop() || "";
+
+            for (const evt of events) {
+              const line = evt.trim();
+              if (!line.startsWith("data:")) continue;
+              try {
+                const parsed = JSON.parse(line.slice(5).trim());
+                if (parsed.type === "delta" && typeof parsed.delta === "string") {
+                  accumulated += parsed.delta;
+                  setMessages((prev) =>
+                    prev.map((m) => (m.id === streamMsgId ? { ...m, text: accumulated } : m)),
+                  );
+                } else if (parsed.type === "done" && parsed.payload) {
+                  data = parsed.payload;
+                }
+              } catch {
+                // Ignore malformed partial frame
+              }
+            }
+          }
+          if (!data) {
+            data = { success: true, reply: accumulated };
+          }
+        } else {
+          data = await res.json();
+        }
 
         if (data.conversationId && data.conversationId !== conversationId) {
           setConversationId(data.conversationId);

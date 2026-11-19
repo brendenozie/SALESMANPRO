@@ -891,27 +891,48 @@ export class MascotActionEngine {
       };
     }
 
-    // Attempt authoritative DB persistence if Expense model is available
-    const expenseDelegate = (prisma as any).expense || (prisma as any).businessExpense || (prisma as any).accountingExpense;
+    // Attempt authoritative DB persistence matching prisma.schema Expense model
+    const expenseDelegate = (prisma as any).expense;
     if (expenseDelegate && typeof expenseDelegate.create === "function") {
       try {
+        const descLower = description.toLowerCase();
+        const inferredCategory =
+          entities.category ||
+          (descLower.includes("electric") || descLower.includes("water") || descLower.includes("internet")
+            ? "Utilities"
+            : descLower.includes("fuel") || descLower.includes("petrol") || descLower.includes("diesel")
+            ? "Fuel"
+            : descLower.includes("rent")
+            ? "Rent"
+            : descLower.includes("salary") || descLower.includes("wages")
+            ? "Salaries"
+            : descLower.includes("ad") || descLower.includes("marketing")
+            ? "Marketing"
+            : "Operations");
+        const expenseId = `EXP-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+
         const created = await expenseDelegate.create({
           data: {
+            expenseId,
             companyId,
             amount,
             description,
-            category: entities.category || "Operations",
-            recordedById: userId,
+            category: inferredCategory,
+            vendor: String(entities.vendor || "General Vendor"),
+            paymentMethod: String(entities.paymentMethod || "MPESA"),
+            approvedBy: userId,
+            status: "Approved",
             date: new Date(),
           },
         });
         return {
           success: true,
-          summary: `### ✅ Business Expense Recorded\n\n* **Amount:** KES ${amount.toLocaleString()}\n* **Description:** ${description}\n* **Record ID:** \`${created.id}\`\n\nThe expense has been saved to your store ledger.`,
+          summary: `### ✅ Business Expense Recorded\n\n* **Expense Ref:** \`${created.expenseId || expenseId}\`\n* **Category:** ${inferredCategory}\n* **Amount:** KES ${amount.toLocaleString()}\n* **Description:** ${description}\n\nThe expense has been saved to your store accounting ledger.`,
           deepLinks: [{ label: "View Profit & Loss Report", href: `/admin/${storeSlug}/finance` }],
           data: { expense: created, amount, description, persisted: true },
         };
-      } catch {
+      } catch (err: any) {
+        console.warn("[MASCOT_EXPENSE_CREATE_WARN]", err?.message || err);
         // Fall through to honest unpersisted guidance
       }
     }

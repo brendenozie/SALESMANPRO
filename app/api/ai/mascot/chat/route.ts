@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
       isVoice,
       conversationId: requestedConversationId,
       agentKey = "SALESMANPRO_MASCOT",
+      stream: wantStream = false,
     } = body;
 
     if (!message || typeof message !== "string") {
@@ -247,7 +248,7 @@ export async function POST(req: NextRequest) {
           )
         : context.aiCreditBalance;
 
-    return NextResponse.json({
+    const responsePayload = {
       success: true,
       conversationId: activeConv.conversationId,
       reply: result.summary,
@@ -262,7 +263,38 @@ export async function POST(req: NextRequest) {
       userMessage: userMessageItem,
       mascotMessage: mascotMessageItem,
       messages: updatedConv.messages,
-    });
+    };
+
+    // Optional SSE token-by-token streaming for responsive chat UX
+    if (wantStream) {
+      const encoder = new TextEncoder();
+      const text = result.summary || "";
+      const chunkSize = Math.max(18, Math.ceil(text.length / 18));
+      const sseStream = new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (let i = 0; i < text.length; i += chunkSize) {
+            const delta = text.slice(i, i + chunkSize);
+            controller.enqueue(
+              encoder.encode(`data: ${JSON.stringify({ type: "delta", delta })}\n\n`),
+            );
+          }
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify({ type: "done", payload: responsePayload })}\n\n`),
+          );
+          controller.close();
+        },
+      });
+      return new NextResponse(sseStream, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+        },
+      });
+    }
+
+    return NextResponse.json(responsePayload);
   } catch (error: any) {
     console.error("[MASCOT_CHAT_API_ERROR]", error);
     const status = error?.message?.includes("Authentication") ? 401 : 400;

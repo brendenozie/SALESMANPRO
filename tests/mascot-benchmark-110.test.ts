@@ -131,6 +131,16 @@ function installNonDestructiveStubs() {
     create: async ({ data }: any) => ({ id: "audit_1", ...data }),
   };
 
+  anyPrisma.expense = {
+    create: async ({ data }: any) => {
+      if (!data.expenseId || !data.vendor || !data.category) {
+        throw new Error("Missing required Expense fields (expenseId, vendor, category)");
+      }
+      dbWriteLog.push({ model: "expense", op: "create", data });
+      return { id: "exp_test_1", ...data };
+    },
+  };
+
   anyPrisma.company = {
     findUnique: async ({ select }: any) => {
       // Simulate real Prisma schema validation: Company has `category`, NOT `StoreCategory` scalar!
