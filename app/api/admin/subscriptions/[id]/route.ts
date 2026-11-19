@@ -6,6 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const adminPayloadSchema = z.object({}).passthrough();
 // PUT /api/subscriptions/[id] - Update subscription
 async function handlePUT(request: Request, context: any) {
   const { id } = context.params;
@@ -15,7 +19,9 @@ async function handlePUT(request: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
 
   try {
-    const { planId, status, billingCycle, amount, endDate } = await request.json();
+    const parsedBody = await parseJsonBody(request, adminPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { planId, status, billingCycle, amount, endDate } = parsedBody.data as any;
 
     const updatedSubscription = await prisma.subscription.update({
       where: { id },

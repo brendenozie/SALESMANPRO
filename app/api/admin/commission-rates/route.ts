@@ -6,9 +6,15 @@ import { formatResponse } from "@/lib/formatResponse";
 
 import { NextResponse } from "next/server";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const adminPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(async (req: Request, context) => {
   try {
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, adminPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const companyId = context.companyId || context.user?.companyId || body.companyId;
     const {
       id,

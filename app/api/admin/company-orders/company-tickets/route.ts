@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const adminPayloadSchema = z.object({}).passthrough();
 // --------------------
 // Helpers
 // --------------------
@@ -138,7 +142,9 @@ export const GET = withApiHandler(async (request, context: any) => {
 export const POST = withApiHandler(async (request, context: any) => {
   const params = context?.params || {};
   const { adminSlug } = params;
-  const body = await request.json();
+  const parsedBody = await parseJsonBody(request, adminPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
 
   const {
     eventId,

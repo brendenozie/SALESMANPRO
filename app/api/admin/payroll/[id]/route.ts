@@ -4,6 +4,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const adminPayloadSchema = z.object({}).passthrough();
 interface Params {
   params: { id: string };
 }
@@ -14,7 +18,9 @@ async function updateSubmission(request: Request, { params }: Params) {
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const body = await request.json();
+  const parsedBody = await parseJsonBody(request, adminPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const { grade, comments, reviewedById, questionGrades } = body;
 
   const updateData: any = {

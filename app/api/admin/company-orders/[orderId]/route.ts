@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const adminPayloadSchema = z.object({}).passthrough();
 // --------------------
 // Types
 // --------------------
@@ -130,7 +134,9 @@ async function handlePut(
     if (!isValidObjectId(orderId)) {
       return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
     }
-  const { status, notes } = await request.json();
+  const parsedBody = await parseJsonBody(request, adminPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { status, notes } = parsedBody.data as any;
 
   if (!status || !VALID_ORDER_STATUSES.includes(status)) {
     return NextResponse.json(

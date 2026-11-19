@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const adminPayloadSchema = z.object({}).passthrough();
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export const GET = withApiHandler(async (req, { user }) => {
@@ -127,7 +131,9 @@ export const POST = withApiHandler(async (req, context) => {
     return formatResponse(false, "Unauthorized", "error", 401);
   }
 
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, adminPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     patientId,
