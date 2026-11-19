@@ -82,6 +82,8 @@ const SalesmanProMascotInner: React.FC = () => {
     }
   };
 
+  const voiceRef = useRef<any>(null);
+
   // Initialize Voice Controller with wake-word and hands-free loop
   const voice = useMascotVoice({
     settings,
@@ -92,7 +94,9 @@ const SalesmanProMascotInner: React.FC = () => {
     },
     onTranscriptReady: (transcript, isVoice) => {
       sendMessage(transcript, isVoice, (reply) => {
-        if (voice.speak) voice.speak(reply);
+        if (voiceRef.current && !voiceRef.current.isMuted && voiceRef.current.speak) {
+          voiceRef.current.speak(reply);
+        }
       });
     },
     onStateChange: (vs) => {
@@ -104,6 +108,7 @@ const SalesmanProMascotInner: React.FC = () => {
       else if (vs === "idle") setMascotState("idle");
     },
   });
+  voiceRef.current = voice;
 
   // Start continuous wake-word listening loop on mount
   useEffect(() => {
@@ -115,10 +120,12 @@ const SalesmanProMascotInner: React.FC = () => {
   const handleSend = useCallback(
     async (userText: string, isVoice = false) => {
       await sendMessage(userText, isVoice, (reply) => {
-        if (voice.speak) voice.speak(reply);
+        if (voiceRef.current && !voiceRef.current.isMuted && voiceRef.current.speak) {
+          voiceRef.current.speak(reply);
+        }
       });
     },
-    [sendMessage, voice],
+    [sendMessage],
   );
 
   // If mascot is disabled by store settings, do not render

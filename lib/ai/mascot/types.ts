@@ -179,6 +179,7 @@ export interface MascotMessage {
   suggestedActions?: string[];
   deepLinks?: Array<{ label: string; href: string; icon?: string }>;
   actionCard?: MascotActionCard;
+  data?: Record<string, any>;
   taskId?: string;
   creditCost?: number;
   creditsConsumed?: number;

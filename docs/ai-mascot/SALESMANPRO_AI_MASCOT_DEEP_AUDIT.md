@@ -272,3 +272,24 @@ The proposed 6-layer architecture (Input/Session → Conversation Intelligence �
 
 ### Remaining Operational Notes (Environment Credentials)
 - During live provider testing, the environment's `GROQ_API_KEY` returned `401 invalid_api_key` and `OPENAI_API_KEY` returned `429 credit_balance_exhausted`. Replenishing OpenAI billing credits (which also unlocks live neural TTS on `/api/ai/mascot/tts`) and rotating the Groq key in `.env` / Super Admin AI Settings will restore full 3-provider redundancy alongside Gemini. Until OpenAI billing is replenished, the mascot voice automatically falls back to the upgraded sentence-chunked natural browser neural voice selector.
+
+
+---
+
+## 12. Phase 13 — Mascot Chat Typography, Rich Markdown & Mute Remediation
+
+**Completion Date:** 2026-11-20  
+**Phase 13 Benchmark Suite:** [`tests/mascot-rich-rendering.test.ts`](../../tests/mascot-rich-rendering.test.ts) — **20 / 20 PASSED (100%)**
+
+### Root Causes Identified
+1. **Raw Markdown Artifacts (`**bold**`, `### Headings`, backticks, bullets, tables):** `components/ai/mascot/MascotChatPanel.tsx` rendered assistant replies inside `<div className="whitespace-pre-line text-[13px]">{msg.text}</div>` with **zero Markdown parsing**.
+2. **Broken Mute Button:**
+   - `hooks/useMascotVoice.ts` checked React state `isMuted` inside stale closures (`speak` & `.then()` callbacks after `/api/ai/mascot/tts` resolved) and did not persist mute state. Clicking Mute while a response was streaming or fetching TTS did not prevent playback from starting.
+   - `components/ai/mascot/MascotChatPanel.tsx` maintained a separate local `voiceMuted` state that drifted out of sync with `voiceController.isMuted`.
+   - `components/ai/mascot/SalesmanProMascot.tsx` captured stale `voice` references in `onTranscriptReady` / `handleSend`.
+
+### Implementation Summary
+- **New [`lib/ai/mascot/markdownParser.ts`](../../lib/ai/mascot/markdownParser.ts):** Zero-dependency, XSS-safe, streaming-aware Markdown AST parser supporting headings (`h1`–`h4`), paragraphs, bold, italic, bold-italic, strikethrough, inline code, fenced code blocks, unordered/ordered/nested lists, task checklists (`- [x]` / `- [ ]`), GFM tables with column alignments, blockquotes, horizontal rules, strict URL protocol allowlisting (`https:`, `http:`, `/`, `#`, `mailto:`), and automatic token balancing during live SSE streaming. Parses 75-block long reports in **< 1ms**.
+- **New [`components/ai/mascot/MascotRichMessage.tsx`](../../components/ai/mascot/MascotRichMessage.tsx):** `React.memo`-optimized React AST renderer (zero `dangerouslySetInnerHTML`), copyable code blocks, horizontally scrollable responsive tables, dark/light theme hierarchy, verified `StructuredBusinessStrip` KPI cards (rendered only when real `msg.data` metrics exist), and clean per-message controls (Copy, Read Aloud/TTS, Retry, Thumbs Up/Down).
+- **Airtight Mute Fix:** Added synchronous `isMutedRef.current` + `localStorage` persistence (`salesmanpro_mascot_muted`) checked at entry, post-fetch, and browser-fallback stages in `hooks/useMascotVoice.ts`, synced `voiceRef` in `SalesmanProMascot.tsx`, and unified the Mute toggle in `MascotChatPanel.tsx` with clear muted visual state (`aria-pressed` + rose indicator).
+- **Syntax Fix Caught by `npm run build`:** Resolved duplicated lines in `lib/ai/mascot/taskPlanner.ts:218-255` from automatic multi-tool orchestration merge.

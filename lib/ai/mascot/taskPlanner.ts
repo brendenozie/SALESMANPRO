@@ -210,55 +210,47 @@ export class MascotTaskPlanner {
     // 2. Intent matching logic across registered capabilities
     // --- HIGHER-ORDER INTENT: Automatic Multi-Tool Orchestration & Workforce Delegation ---
     const isExplicitDelegation =
-        promptLower.includes("delegate to") ||
-        promptLower.includes("coordinate with") ||
-        (promptLower.includes("delegate") && promptLower.includes("agent")) ||
-        (promptLower.includes("ask the") && (promptLower.includes("agent") || promptLower.includes("manager") || promptLower.includes("specialist"))) ||
-        (promptLower.includes("have the") && (promptLower.includes("agent") || promptLower.includes("specialist") || promptLower.includes("analyst")))
-    ) {
+      promptLower.includes("delegate to") ||
+      promptLower.includes("coordinate with") ||
+      (promptLower.includes("delegate") && promptLower.includes("agent")) ||
+      (promptLower.includes("ask the") && (promptLower.includes("agent") || promptLower.includes("manager") || promptLower.includes("specialist"))) ||
       (promptLower.includes("have the") && (promptLower.includes("agent") || promptLower.includes("specialist") || promptLower.includes("analyst")));
 
-      const isAutoMultiStepOrchestration =
-        /\b(inactive customers?|haven't ordered|not purchased recently|win-?back|reactivation campaign)\b/i.test(promptLower) ||
-        /\b(slow-?moving.*(discount|clearance|campaign)|what should i focus on this week)\b/i.test(promptLower) ||
-        /\b(compare marketing channels|marketing health score|optimize.*ghuba.*listing)\b/i.test(promptLower);
+    const isAutoMultiStepOrchestration =
+      /\b(inactive customers?|haven't ordered|not purchased recently|win-?back|reactivation campaign)\b/i.test(promptLower) ||
+      /\b(slow-?moving.*(discount|clearance|campaign)|what should i focus on this week)\b/i.test(promptLower) ||
+      /\b(compare marketing channels|marketing health score|optimize.*ghuba.*listing)\b/i.test(promptLower);
 
-      if (isExplicitDelegation || isAutoMultiStepOrchestration) {
-        const cap = this.findAuthorizedCap(authorizedCaps, "workforce:delegate_to_agent");
-        let targetAgent = "INVENTORY_MANAGER";
-        if (promptLower.includes("inventory")) targetAgent = "INVENTORY_MANAGER";
-        else if (promptLower.includes("support")) targetAgent = "SUPPORT_AGENT";
-        let targetAgent = "STORE_MANAGER";
-        if (/\b(inactive|not purchased|haven't ordered|win-?back|reactivation|churn|repeat customer)\b/i.test(promptLower)) {
-          targetAgent = "RETENTION_AGENT";
-        } else if (/\b(slow-?moving|inventory|warehouse|reorder)\b/i.test(promptLower)) {
-          targetAgent = "INVENTORY_MANAGER";
-        } else if (/\b(marketing channels?|ad budget|marketing health|campaign)\b/i.test(promptLower)) {
-          targetAgent = "MARKETING_MANAGER";
-        } else if (/\b(focus on this week|business analyst|trends)\b/i.test(promptLower)) {
-          targetAgent = "BUSINESS_ANALYST";
-        } else if (/\b(optimize.*ghuba|marketplace listing)\b/i.test(promptLower)) {
-          targetAgent = "STORE_MARKETPLACE_AGENT";
-        } else if (promptLower.includes("support")) targetAgent = "SUPPORT_AGENT";
-        else if (promptLower.includes("sales")) targetAgent = "SALES_AGENT";
-        else if (promptLower.includes("finance") || promptLower.includes("financial")) targetAgent = "FINANCIAL_ANALYST";
-        else if (promptLower.includes("finance") || promptLower.includes("financial")) targetAgent = "FINANCE_ASSISTANT";
-        else if (promptLower.includes("fulfilment") || promptLower.includes("dispatch")) targetAgent = "ORDER_FULFILMENT_AGENT";
-        else if (promptLower.includes("creative") || promptLower.includes("art")) targetAgent = "ART_DIRECTOR";
+    if (isExplicitDelegation || isAutoMultiStepOrchestration) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "workforce:delegate_to_agent");
+      let targetAgent = "STORE_MANAGER";
+      if (/\b(inactive|not purchased|haven't ordered|win-?back|reactivation|churn|repeat customer)\b/i.test(promptLower)) {
+        targetAgent = "RETENTION_AGENT";
+      } else if (/\b(slow-?moving|inventory|warehouse|reorder)\b/i.test(promptLower)) {
+        targetAgent = "INVENTORY_MANAGER";
+      } else if (/\b(marketing channels?|ad budget|marketing health|campaign)\b/i.test(promptLower)) {
+        targetAgent = "MARKETING_MANAGER";
+      } else if (/\b(focus on this week|business analyst|trends)\b/i.test(promptLower)) {
+        targetAgent = "BUSINESS_ANALYST";
+      } else if (/\b(optimize.*ghuba|marketplace listing)\b/i.test(promptLower)) {
+        targetAgent = "STORE_MARKETPLACE_AGENT";
+      } else if (promptLower.includes("support")) targetAgent = "SUPPORT_AGENT";
+      else if (promptLower.includes("sales")) targetAgent = "SALES_AGENT";
+      else if (promptLower.includes("finance") || promptLower.includes("financial")) targetAgent = "FINANCE_ASSISTANT";
+      else if (promptLower.includes("fulfilment") || promptLower.includes("dispatch")) targetAgent = "ORDER_FULFILMENT_AGENT";
+      else if (promptLower.includes("creative") || promptLower.includes("art")) targetAgent = "ART_DIRECTOR";
 
-        return {
-          intent: "delegate_to_agent",
-          capabilityId: cap.id,
-          capability: cap,
-          entities: { targetAgent, taskDescription: userPrompt },
-          entities: { targetAgent, taskDescription: userPrompt, autoOrchestrated: isAutoMultiStepOrchestration },
-          actionType: "EXECUTE",
-          requiresApproval: false,
-          creditCost: cap.creditCost,
-          explanation: `Coordinate multi-agent task and delegate to specialized ${targetAgent}.`,
-          explanation: `Automatically orchestrate multi-tool workflow via specialized ${targetAgent}.`,
-        };
-      }
+      return {
+        intent: "delegate_to_agent",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { targetAgent, taskDescription: userPrompt, autoOrchestrated: isAutoMultiStepOrchestration },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: `Automatically orchestrate multi-tool workflow via specialized ${targetAgent}.`,
+      };
+    }
 
       // --- INTENT A: Check Inventory / Low Stock ---
       if (

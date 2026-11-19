@@ -33,7 +33,8 @@
     "analyze:browser": "cross-env BUNDLE_ANALYZE=browser next build",
     "test:seo": "ts-node --project tsconfig.worker.json tests/seo-verification.test.ts",
     "test:mascot-benchmark": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/mascot-benchmark-110.test.ts",
-    "test:mascot": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ai-mascot.test.ts && ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ai-mascot-voice-intelligence.test.ts && npm run test:mascot-benchmark"
+    "test:mascot-ui": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/mascot-rich-rendering.test.ts",
+    "test:mascot": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ai-mascot.test.ts && ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ai-mascot-voice-intelligence.test.ts && npm run test:mascot-ui && npm run test:mascot-benchmark"
   },
   "dependencies": {
     "@ai-sdk/google": "^3.0.21",

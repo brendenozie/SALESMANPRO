@@ -38,9 +38,23 @@ export function useMascotVoice({
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const [isSupported, setIsSupported] = useState(false);
   const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        return localStorage.getItem("salesmanpro_mascot_muted") === "true";
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  });
   const [isContinuousListening, setIsContinuousListening] = useState(settings.continuousListening ?? true);
   const [audioLevel, setAudioLevel] = useState(0);
+
+  const isMutedRef = useRef<boolean>(isMuted);
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
 
   const recognitionRef = useRef<any>(null);
   const isSpeakingRef = useRef(false);
@@ -121,7 +135,7 @@ export function useMascotVoice({
   // Sentence-chunked browser speechSynthesis fallback with best neural voice selection
   const speakWithBrowserFallback = useCallback(
     (text: string, onEndCallback?: () => void) => {
-      if (typeof window === "undefined" || !("speechSynthesis" in window)) {
+      if (isMutedRef.current || typeof window === "undefined" || !("speechSynthesis" in window)) {
         if (onEndCallback) onEndCallback();
         return;
       }
@@ -142,6 +156,11 @@ export function useMascotVoice({
 
       let idx = 0;
       const speakNextChunk = () => {
+        if (isMutedRef.current) {
+          isSpeakingRef.current = false;
+          updateState("idle");
+          return;
+        }
         if (idx >= chunks.length) {
           handleSpeechFinished(onEndCallback);
           return;
@@ -155,6 +174,10 @@ export function useMascotVoice({
         utterance.lang = langConfig.code;
 
         utterance.onstart = () => {
+          if (isMutedRef.current) {
+            window.speechSynthesis.cancel();
+            return;
+          }
           isSpeakingRef.current = true;
           updateState("speaking");
         };
@@ -175,10 +198,10 @@ export function useMascotVoice({
     [settings, handleSpeechFinished, updateState]
   );
 
-  // Natural Neural TTS (OpenAI gpt-4o-mini-tts / tts-1) with instant sentence-chunked browser fallback
+  // Natural Neural TTS (OpenAI gpt-4o-mini-tts / tts-1 -> Gemini TTS) with instant sentence-chunked browser fallback
   const speak = useCallback(
     (text: string, onEndCallback?: () => void) => {
-      if (!settings.voiceEnabled || isMuted || typeof window === "undefined") {
+      if (!settings.voiceEnabled || isMutedRef.current || isMuted || typeof window === "undefined") {
         if (onEndCallback) onEndCallback();
         return;
       }
@@ -208,9 +231,10 @@ export function useMascotVoice({
         }),
       })
         .then(async (res) => {
+          if (isMutedRef.current || controller.signal.aborted) return;
           if (!res.ok) throw new Error("Neural TTS unavailable");
           const blob = await res.blob();
-          if (controller.signal.aborted) return;
+          if (isMutedRef.current || controller.signal.aborted) return;
           const audioUrl = URL.createObjectURL(blob);
           const audio = new Audio(audioUrl);
           activeAudioRef.current = audio;
@@ -222,12 +246,18 @@ export function useMascotVoice({
           audio.onerror = () => {
             URL.revokeObjectURL(audioUrl);
             activeAudioRef.current = null;
-            speakWithBrowserFallback(cleanedText, onEndCallback);
+            if (!isMutedRef.current) {
+              speakWithBrowserFallback(cleanedText, onEndCallback);
+            }
           };
           await audio.play();
         })
         .catch((err) => {
-          if (err?.name === "AbortError") return;
+          if (err?.name === "AbortError" || isMutedRef.current) {
+            isSpeakingRef.current = false;
+            updateState("idle");
+            return;
+          }
           speakWithBrowserFallback(cleanedText, onEndCallback);
         });
     },
@@ -403,10 +433,14 @@ export function useMascotVoice({
     }
   }, [voiceState, stopListening, startListeningForCommand]);
 
-  // Toggle Mute
+  // Toggle Mute (synchronous ref + localStorage + immediate audio/STT halt)
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => {
       const next = !prev;
+      isMutedRef.current = next;
+      try {
+        localStorage.setItem("salesmanpro_mascot_muted", String(next));
+      } catch { }
       if (next) {
         stopSpeaking();
         stopListening();

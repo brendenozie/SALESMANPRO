@@ -223,6 +223,7 @@ export async function POST(req: NextRequest) {
       entities: planned.entities,
       deepLinks: result.deepLinks,
       actionCard: result.actionCard || planned.actionCard,
+      data: result.data,
       state: responseState,
       creditsConsumed,
     };

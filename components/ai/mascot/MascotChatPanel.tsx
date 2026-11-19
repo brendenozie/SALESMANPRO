@@ -42,6 +42,7 @@ import {
 import { MascotAvatar } from "./MascotAvatar";
 import { MascotTaskCenter } from "./MascotTaskCenter";
 import { DocumentReviewModal } from "./DocumentReviewModal";
+import { MascotRichMessage } from "./MascotRichMessage";
 import {
   MascotState,
   MascotContext,
@@ -316,17 +317,26 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               )}
             </button>
 
-            {/* Voice Mute Toggle */}
+            {/* Voice Mute Toggle (single source of truth via voiceController.isMuted) */}
             <button
+              type="button"
               onClick={() => {
-                if (voiceController) voiceController.toggleMute();
-                setVoiceMuted(!voiceMuted);
+                if (voiceController?.toggleMute) {
+                  voiceController.toggleMute();
+                } else {
+                  setVoiceMuted((prev) => !prev);
+                }
               }}
-              title={voiceMuted || voiceController?.isMuted ? "Unmute Voice Responses" : "Mute Voice Responses"}
-              className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors"
+              title={(voiceController ? voiceController.isMuted : voiceMuted) ? "Unmute Voice Responses" : "Mute Voice Responses"}
+              aria-pressed={Boolean(voiceController ? voiceController.isMuted : voiceMuted)}
+              className={`p-1.5 rounded-lg transition-colors ${
+                (voiceController ? voiceController.isMuted : voiceMuted)
+                  ? "bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
+                  : "text-slate-400 hover:text-white hover:bg-white/10"
+              }`}
             >
-              {voiceMuted || voiceController?.isMuted ? (
-                <SpeakerXMarkIcon className="w-4 h-4 text-slate-500" />
+              {(voiceController ? voiceController.isMuted : voiceMuted) ? (
+                <SpeakerXMarkIcon className="w-4 h-4 text-rose-400" />
               ) : (
                 <SpeakerWaveIcon className="w-4 h-4 text-sky-400" />
               )}
@@ -569,8 +579,14 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                 </p>
               </div>
             ) : (
-              messages.map((msg) => {
+              messages.map((msg, msgIdx) => {
                 const isUser = msg.sender === "user";
+                const isStreamingMsg =
+                  !isUser && loading && msgIdx === messages.length - 1 && msg.id.endsWith("_stream");
+                const prevUserMsg = !isUser
+                  ? [...messages.slice(0, msgIdx)].reverse().find((m) => m.sender === "user")
+                  : undefined;
+                const isVoiceMuted = Boolean(voiceController ? voiceController.isMuted : voiceMuted);
 
                 return (
                   <div
@@ -578,13 +594,29 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                     className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
                   >
                     <div
-                      className={`px-3.5 py-2.5 rounded-2xl max-w-[85%] leading-relaxed ${isUser
+                      className={`px-3.5 py-2.5 rounded-2xl max-w-[90%] sm:max-w-[86%] leading-relaxed ${isUser
                           ? "bg-gradient-to-r from-sky-600 to-indigo-600 text-white rounded-tr-none shadow-md shadow-indigo-500/10"
                           : "bg-slate-100 dark:bg-slate-800/90 text-slate-900 dark:text-slate-100 rounded-tl-none border border-slate-200/60 dark:border-slate-700/60 shadow-sm"
                         }`}
                     >
-                      {/* Markdown or plain text message */}
-                      <div className="whitespace-pre-line text-[13px]">{msg.text}</div>
+                      {/* Rich Markdown & Structured Business Response Renderer */}
+                      <MascotRichMessage
+                        text={msg.text}
+                        isUser={isUser}
+                        isStreaming={isStreamingMsg}
+                        data={msg.data}
+                        isMuted={isVoiceMuted}
+                        onSpeak={
+                          !isUser && voiceController?.speak
+                            ? (spoken) => voiceController.speak(spoken)
+                            : undefined
+                        }
+                        onRetry={
+                          !isUser && prevUserMsg?.text && !loading
+                            ? () => onSend(prevUserMsg.text)
+                            : undefined
+                        }
+                      />
 
                       {/* Deep Link Navigation Buttons */}
                       {msg.deepLinks && msg.deepLinks.length > 0 && (
