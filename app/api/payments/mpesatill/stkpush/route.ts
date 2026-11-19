@@ -2,6 +2,10 @@ import { NextRequest } from "next/server";
 import { jsonResponse } from "@/lib/apiResponse";
 import { fetchWithTimeout } from "@/lib/fetchSafe";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const credentialPayloadSchema = z.object({}).passthrough();
 import * as Sentry from "@sentry/nextjs";
 import { Buffer } from "buffer";
 
@@ -19,7 +23,9 @@ function timestamp() {
     export const POST = withApiHandler(
       async (req: NextRequest) => {
         try {
-          const body = await req.json();
+          const parsedBody = await parseJsonBody(req, credentialPayloadSchema);
+          if (!parsedBody.success) return parsedBody.response;
+          const body = parsedBody.data as any;
 
           const useSandbox = body.sandbox ?? process.env.MPESA_USE_SANDBOX === "true";
           const consumerKey = body.mpesaConsumerKey ?? process.env.MPESA_CONSUMER_KEY;

@@ -4,6 +4,13 @@ import bcrypt from "bcryptjs";
 import prisma from "@/server/db/prismadb";
 import { authOptions } from "@/lib/auth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const updatePasswordSchema = z.object({
+  oldPassword: z.string().optional(),
+  newPassword: z.string().min(6, "New password must be at least 6 characters").max(200),
+});
 
 export async function PUT(req: Request) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
@@ -16,14 +23,9 @@ export async function PUT(req: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  const { oldPassword, newPassword } = await req.json();
-
-  if (!newPassword || typeof newPassword !== "string" || newPassword.length < 6) {
-    return NextResponse.json(
-      { message: "New password must be at least 6 characters" },
-      { status: 400 }
-    );
-  }
+  const parsedBody = await parseJsonBody(req, updatePasswordSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { oldPassword, newPassword } = parsedBody.data;
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },

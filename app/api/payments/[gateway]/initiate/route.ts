@@ -8,6 +8,18 @@ import { createPaypalOrder } from "@/lib/paymentsv2/paypal";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 import { getAuthSession } from "@/lib/auth";
+import { z } from "zod";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+
+const initiateGatewaySchema = z
+  .object({
+    companyId: objectIdSchema.optional(),
+    order: z.any().optional(),
+    email: z.string().trim().email().optional(),
+    phone: z.string().trim().optional(),
+    mpesaPhone: z.string().trim().optional(),
+  })
+  .passthrough();
 
 export async function POST(req: Request, { params }: { params: { gateway: string } }) {
   const session = await getAuthSession().catch(() => null);
@@ -22,8 +34,11 @@ export async function POST(req: Request, { params }: { params: { gateway: string
   }
 
   const { gateway } = params;
-  const body = await req.json().catch(() => ({}));
-  const { companyId, order, email, phone, mpesaPhone } = body;
+  const parsedBody = await parseJsonBody(req, initiateGatewaySchema);
+  if (!parsedBody.success) {
+    return parsedBody.response;
+  }
+  const { companyId, order, email, phone, mpesaPhone } = parsedBody.data as any;
 
   const gwUpper = gateway.toUpperCase() as PaymentProvider;
 

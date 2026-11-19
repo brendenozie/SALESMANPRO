@@ -3,6 +3,19 @@ import prisma from "@/server/db/prismadb";
 import { encrypt } from "@/lib/crypto/aes";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { getCorsHeaders } from "@/lib/cors";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const paymentSettingsUpdateSchema = z
+  .object({
+    isStripeEnabled: z.boolean().optional(),
+    isPaypalEnabled: z.boolean().optional(),
+    isMpesaEnabled: z.boolean().optional(),
+    isPaystackEnabled: z.boolean().optional(),
+    isGhubaEnabled: z.boolean().optional(),
+    whatsappPaymentsEnabled: z.boolean().optional(),
+  })
+  .passthrough();
 
 const CORS_HEADERS = {
   ...getCorsHeaders(),
@@ -32,7 +45,11 @@ export function OPTIONS() {
 export const POST = withApiHandler(
   async (req: NextRequest, context) => {
     try {
-      const body = await req.json();
+      const parsedBody = await parseJsonBody(req, paymentSettingsUpdateSchema);
+      if (!parsedBody.success) {
+        return parsedBody.response;
+      }
+      const body = parsedBody.data as any;
       const companyId = context.companyId;
 
       if (!companyId) {

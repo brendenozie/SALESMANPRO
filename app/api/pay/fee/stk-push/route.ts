@@ -5,6 +5,14 @@ import { executeStkPush } from "@/lib/payments/mpesa";
 import { resolvePaymentConfiguration } from "@/lib/payments/resolver";
 import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 import { getAuthSession } from "@/lib/auth";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const feeStkPushSchema = z.object({
+  code: z.string().trim().min(1, "Payment link code is required."),
+  phoneNumber: z.string().trim().min(7, "A valid M-Pesa phone number is required.").max(25),
+  amount: z.coerce.number().finite().positive("Please specify a valid payment amount greater than zero."),
+});
 
 export const dynamic = "force-dynamic";
 
@@ -21,31 +29,11 @@ export async function POST(request: NextRequest) {
       return formatResponse(false, null, "Too many payment requests. Please try again shortly.", 429);
     }
 
-    const body = await request.json().catch(() => ({}));
-    const { code, phoneNumber, amount } = body;
-
-    if (!code || typeof code !== "string") {
-      return formatResponse(false, null, "Payment link code is required.", 400);
+    const parsedBody = await parseJsonBody(request, feeStkPushSchema);
+    if (!parsedBody.success) {
+      return parsedBody.response;
     }
-
-    if (!phoneNumber || typeof phoneNumber !== "string") {
-      return formatResponse(
-        false,
-        null,
-        "A valid M-Pesa phone number is required.",
-        400,
-      );
-    }
-
-    const payAmount = Number(amount);
-    if (isNaN(payAmount) || payAmount <= 0) {
-      return formatResponse(
-        false,
-        null,
-        "Please specify a valid payment amount greater than zero.",
-        400,
-      );
-    }
+    const { code, phoneNumber, amount: payAmount } = parsedBody.data;
 
     // 1. Fetch payment link
     const paymentLink = await prisma.schoolFeePaymentLink.findUnique({

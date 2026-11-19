@@ -4,6 +4,16 @@ import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
 import { getCorsHeaders } from "@/lib/cors";
+import { z } from "zod";
+import { objectIdSchema } from "@/lib/api/parseBody";
+
+const mpesaInitiateSchema = z.object({
+  orderId: objectIdSchema,
+  phoneNumber: z.string().transform((v) => v.replace(/\s+/g, "")).refine(
+    (v) => /^(?:\+?254|0)?[17]\d{8}$/.test(v),
+    "Valid M-Pesa phone number is required"
+  ),
+});
 
 const MPESA_BASE_URL = process.env.MPESA_BASE_URL!;
 const MPESA_SHORTCODE = process.env.MPESA_SHORTCODE!;
@@ -72,16 +82,11 @@ export async function POST(req: Request) {
 
     const session = await getAuthSession().catch(() => null);
 
-    const { orderId, phoneNumber } = bodyJson;
-
-    if (!orderId || !isValidObjectId(String(orderId))) {
-      return withCors({ message: "Valid orderId is required" }, 400);
+    const parsed = mpesaInitiateSchema.safeParse(bodyJson);
+    if (!parsed.success) {
+      return withCors({ message: parsed.error.issues[0]?.message || "Valid orderId is required" }, 400);
     }
-
-    const normalizedPhone = String(phoneNumber || "").replace(/\s+/g, "");
-    if (!/^(?:\+?254|0)?[17]\d{8}$/.test(normalizedPhone)) {
-      return withCors({ message: "Valid M-Pesa phone number is required" }, 400);
-    }
+    const { orderId, phoneNumber: normalizedPhone } = parsed.data;
 
     const order = await prisma.customerOrder.findUnique({ where: { id: String(orderId) } });
     if (!order) {

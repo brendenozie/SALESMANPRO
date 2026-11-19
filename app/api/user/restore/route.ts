@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const restoreUserSchema = z.object({
+  email: z.string().trim().toLowerCase().email("Valid email is required"),
+});
 
 export async function POST(req: Request) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
@@ -8,7 +14,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
   }
 
-  const { email } = await req.json();
+  const parsedBody = await parseJsonBody(req, restoreUserSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { email } = parsedBody.data;
 
   const user = await prisma.user.findUnique({ where: { email } });
 

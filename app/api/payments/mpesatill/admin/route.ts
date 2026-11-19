@@ -2,6 +2,19 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
 import { TillPaymentService } from "@/lib/payments/tillService";
+import { z } from "zod";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+
+const mpesaTillAdminSchema = z
+  .object({
+    reference: z.string().trim().max(120).optional(),
+    orderId: objectIdSchema.optional(),
+    subscriptionId: objectIdSchema.optional(),
+    notes: z.string().trim().max(1000).optional(),
+  })
+  .refine((d) => Boolean(d.reference || d.orderId || d.subscriptionId), {
+    message: "Reference and orderId/subscriptionId are required",
+  });
 
 export async function POST(req: Request) {
   try {
@@ -23,14 +36,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const { reference, orderId, subscriptionId, notes } = await req.json();
-
-    if (!reference && !orderId && !subscriptionId) {
-      return NextResponse.json(
-        { success: false, message: "Reference and orderId/subscriptionId are required" },
-        { status: 400 },
-      );
-    }
+    const parsedBody = await parseJsonBody(req, mpesaTillAdminSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { reference, orderId, subscriptionId, notes } = parsedBody.data;
 
     // If SUPER_ADMIN, perform direct authoritative verification.
     // If ADMIN, perform stage 1 confirmation.

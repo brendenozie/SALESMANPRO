@@ -4,6 +4,12 @@ import bcrypt from "bcryptjs";
 import prisma from "@/server/db/prismadb";
 import { authOptions } from "@/lib/auth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const softDeleteSchema = z.object({
+  password: z.string().optional(),
+});
 
 export async function PUT(req: Request) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
@@ -16,7 +22,9 @@ export async function PUT(req: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  const { password } = await req.json();
+  const parsedBody = await parseJsonBody(req, softDeleteSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { password } = parsedBody.data;
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },

@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { consumeVerificationToken } from "@/lib/auth/verification";
 import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
+import { z } from "zod";
+
+const verifyEmailBodySchema = z.object({
+  email: z.string().trim().toLowerCase().email("Invalid verification link."),
+  token: z.string().min(1, "Invalid verification link."),
+});
 
 export async function GET(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -33,9 +39,10 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  const body = await req.json().catch(() => ({}));
-  const email = String(body.email || "").trim().toLowerCase();
-  const token = String(body.token || "");
+  const rawBody = await req.json().catch(() => null);
+  const parsed = verifyEmailBodySchema.safeParse(rawBody);
+  const email = parsed.success ? parsed.data.email : "";
+  const token = parsed.success ? parsed.data.token : "";
 
   const allowed = await rateLimitAsync(
     `verify_email:${ip}:${email || "anon"}`,

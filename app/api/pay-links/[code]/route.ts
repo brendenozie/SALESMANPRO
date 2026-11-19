@@ -2,6 +2,12 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
 import { getCorsHeaders } from "@/lib/cors";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payLinkActionSchema = z.object({
+  action: z.string().trim().optional(),
+});
 import {
 resolveDirectPayLink,
   revokeDirectPayLink,
@@ -82,7 +88,11 @@ export async function POST(
 
     const resolvedParams = await Promise.resolve(params);
     const code = resolvedParams.code;
-    const body = await req.json().catch(() => ({}));
+    const parsedBody = await parseJsonBody(req, payLinkActionSchema);
+    if (!parsedBody.success) {
+      return parsedBody.response;
+    }
+    const body = parsedBody.data;
 
     if (body.action === "checkout_start") {
       await trackDirectPayLinkCheckoutStart(code);
@@ -118,7 +128,11 @@ export async function PATCH(
     const session = await getAuthSession();
     const resolvedParams = await Promise.resolve(params);
     const code = resolvedParams.code;
-    const body = await req.json().catch(() => ({}));
+    const parsedBody = await parseJsonBody(req, payLinkActionSchema);
+    if (!parsedBody.success) {
+      return parsedBody.response;
+    }
+    const body = parsedBody.data;
 
     const companyId = body.companyId || (session?.user as any)?.companyId;
     if (!companyId) {

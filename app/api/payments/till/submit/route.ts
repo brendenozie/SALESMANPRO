@@ -2,6 +2,20 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import { TillPaymentService } from "@/lib/payments/tillService";
 import { getAuthSession } from "@/lib/auth";
+import { z } from "zod";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+
+const tillSubmitSchema = z
+  .object({
+    orderId: objectIdSchema.optional(),
+    subscriptionId: objectIdSchema.optional(),
+    customerPhone: z.string().trim().max(30).optional(),
+    mpesaReceiptCode: z.string().trim().min(4, "mpesaReceiptCode is required").max(40),
+    amountPaid: z.coerce.number().finite().nonnegative().optional(),
+  })
+  .refine((d) => Boolean(d.orderId || d.subscriptionId), {
+    message: "Missing required fields: mpesaReceiptCode and (orderId or subscriptionId)",
+  });
 
 export async function POST(req: Request) {
   try {
@@ -11,16 +25,10 @@ export async function POST(req: Request) {
   }
 
     const session = await getAuthSession();
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, tillSubmitSchema);
+    if (!parsedBody.success) return parsedBody.response;
 
-    const { orderId, subscriptionId, customerPhone, mpesaReceiptCode, amountPaid } = body;
-
-    if (!mpesaReceiptCode || (!orderId && !subscriptionId)) {
-      return NextResponse.json(
-        { success: false, error: "Missing required fields: mpesaReceiptCode and (orderId or subscriptionId)" },
-        { status: 400 },
-      );
-    }
+    const { orderId, subscriptionId, customerPhone, mpesaReceiptCode, amountPaid } = parsedBody.data;
 
     const result = await TillPaymentService.submitCustomerPayment({
       orderId,

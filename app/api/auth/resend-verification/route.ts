@@ -1,6 +1,12 @@
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { resendVerificationEmail } from "@/lib/auth/verification";
+import { z } from "zod";
+
+const resendVerificationSchema = z.object({
+  email: z.string().trim().toLowerCase().email("A valid email address is required."),
+  callbackUrl: z.string().optional(),
+});
 
 export async function POST(req: NextRequest) {
   try {
@@ -9,16 +15,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
   }
 
-    const body = await req.json().catch(() => ({}));
-    const email = String(body.email || "").trim().toLowerCase();
-    const callbackUrl = body.callbackUrl ? String(body.callbackUrl) : undefined;
-
-    if (!email || !email.includes("@")) {
+    const rawBody = await req.json().catch(() => null);
+    const parsed = resendVerificationSchema.safeParse(rawBody);
+    if (!parsed.success) {
       return NextResponse.json(
-        { ok: false, error: "A valid email address is required." },
+        { ok: false, error: parsed.error.issues[0]?.message || "A valid email address is required." },
         { status: 400 }
       );
     }
+    const { email, callbackUrl } = parsed.data;
 
     const result = await resendVerificationEmail(email, callbackUrl);
 

@@ -3,6 +3,18 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const updateProfileSchema = z.object({
+  name: z.string().trim().max(120).optional(),
+  username: z.string().trim().max(80).optional(),
+  phone: z.string().trim().max(30).optional(),
+  bio: z.string().trim().max(1000).optional(),
+  address: z.string().trim().max(500).optional(),
+  avatarUrl: z.string().trim().max(1000).optional(),
+  profilePicture: z.string().trim().max(1000).optional(),
+});
 
 export async function GET(req: Request) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
@@ -51,8 +63,9 @@ export async function PUT(req: Request) {
     return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await req.json();
-  const { name, username, phone, bio, address, avatarUrl, profilePicture } = body;
+  const parsedBody = await parseJsonBody(req, updateProfileSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { name, username, phone, bio, address, avatarUrl, profilePicture } = parsedBody.data;
   const imageToSave = profilePicture || avatarUrl;
 
   const dataToUpdate: any = {};

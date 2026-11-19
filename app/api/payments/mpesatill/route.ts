@@ -5,6 +5,17 @@ import { getAuthSession } from "@/lib/auth";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { getLaunchPackage, launchBillingCycle, computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
 import { resolveLaunchIncludedPlan } from "@/lib/subscriptions/launch-packages.server";
+import { z } from "zod";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+
+const mpesaTillPlanSchema = z.object({
+  companyId: objectIdSchema,
+  planId: z.string().trim().min(1, "planId is required"),
+  phone: z.string().trim().min(7, "phone is required").max(25),
+  reference: z.string().trim().max(100).optional(),
+  amount: z.coerce.number().finite().positive().optional(),
+  billingPeriod: z.string().trim().optional(),
+});
 
 export async function POST(req: Request) {
   try {
@@ -21,16 +32,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: "Unauthorized" }, { status: 401 });
     }
 
-    const { companyId, planId, phone, reference, amount: clientAmount, billingPeriod } =
-      await req.json();
+    const parsedBody = await parseJsonBody(req, mpesaTillPlanSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { companyId, planId, phone, reference, amount: clientAmount, billingPeriod } = parsedBody.data;
     let amount = clientAmount;
-
-    if (!companyId || !planId || !phone) {
-      return NextResponse.json(
-        { message: "companyId, planId and phone are required" },
-        { status: 400 },
-      );
-    }
 
     // ✅ Validate company ownership
     const company = await prisma.company.findFirst({

@@ -2,8 +2,21 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { getCorsHeaders } from "@/lib/cors";
+import { z } from "zod";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+
+const createPayLinkBodySchema = z
+  .object({
+    amount: z.coerce.number().finite().positive().optional(),
+    currency: z.string().trim().min(1).max(10).optional(),
+    productId: objectIdSchema.optional(),
+    orderId: objectIdSchema.optional(),
+    title: z.string().trim().max(200).optional(),
+    description: z.string().trim().max(1000).optional(),
+  })
+  .passthrough();
 import {
-createDirectPayLink,
+  createDirectPayLink,
   listStoreDirectPayLinks,
 } from "@/lib/pay-links/service";
 
@@ -74,7 +87,11 @@ export const GET = withApiHandler(
 export const POST = withApiHandler(
   async (req: NextRequest, context) => {
     try {
-      const body = await req.json();
+      const parsedBody = await parseJsonBody(req, createPayLinkBodySchema);
+      if (!parsedBody.success) {
+        return parsedBody.response;
+      }
+      const body = parsedBody.data as any;
       const targetCompanyId = context.companyId;
 
       if (!targetCompanyId) {

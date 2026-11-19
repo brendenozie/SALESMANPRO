@@ -1,12 +1,18 @@
 import { jsonResponse } from "@/lib/apiResponse";
 import { fetchWithTimeout } from "@/lib/fetchSafe";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const credentialPayloadSchema = z.object({}).passthrough();
 import * as Sentry from "@sentry/nextjs";
 
 export const POST = withApiHandler(
   async (req: Request) => {
     try {
-      const { paystackSecretKey } = await req.json();
+      const parsedBody = await parseJsonBody(req, credentialPayloadSchema);
+      if (!parsedBody.success) return parsedBody.response;
+      const { paystackSecretKey } = parsedBody.data as any;
       const secret = paystackSecretKey ?? (process.env.PAYSTACK_SECRET || process.env.PAYSTACK_SECRET_KEY);
       if (!secret) return jsonResponse({ ok: false, error: "Paystack secret missing" }, 400);
 

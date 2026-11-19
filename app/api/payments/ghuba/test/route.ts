@@ -1,6 +1,10 @@
 import { jsonResponse } from "@/lib/apiResponse";
 import * as Sentry from "@sentry/nextjs";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const credentialPayloadSchema = z.object({}).passthrough();
 import { getPlatformMpesaCredentials, getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 
 export const POST = withApiHandler(

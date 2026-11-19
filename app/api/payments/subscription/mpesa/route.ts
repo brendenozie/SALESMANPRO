@@ -15,15 +15,24 @@ import { sendMpesaStkPush } from "@/lib/payments/mpesa";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { LAUNCH_PACKAGES, launchBillingCycle } from "@/lib/subscriptions/subscription-plans";
 import { resolveLaunchIncludedPlan } from "@/lib/subscriptions/launch-packages.server";
+import { z } from "zod";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+
+const subMpesaSchema = z.object({
+  companyId: objectIdSchema,
+  planId: z.string().trim().min(1, "planId is required"),
+  phone: z.string().trim().min(7, "phone is required").max(25),
+  billingPeriod: z.string().trim().optional(),
+});
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
   try {
-  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
-  }
+    const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+      return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+    }
 
     const session = await getAuthSession();
     const userId = session?.user?.id;
@@ -32,15 +41,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
-    const { companyId, planId, phone, billingPeriod } = body;
-
-    if (!companyId || !planId || !phone) {
-      return NextResponse.json(
-        { success: false, error: "companyId, planId, and phone are required" },
-        { status: 400 },
-      );
-    }
+    const parsedBody = await parseJsonBody(req, subMpesaSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { companyId, planId, phone, billingPeriod } = parsedBody.data;
 
     // 1. Validate company ownership
     const company = await prisma.company.findFirst({
@@ -203,10 +206,10 @@ export async function POST(req: Request) {
 
 export async function GET(req: Request) {
   try {
-  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
-  }
+    const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+      return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+    }
 
     const { searchParams } = new URL(req.url);
     const checkoutRequestId = searchParams.get("checkoutRequestId");
