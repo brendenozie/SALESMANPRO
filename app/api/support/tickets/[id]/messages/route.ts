@@ -4,6 +4,10 @@ import { resolveSupportActor, canPostTicketMessage } from "@/lib/support/support
 import { getAuthSession } from "@/lib/auth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(
@@ -26,7 +30,9 @@ export async function POST(
       );
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const content = typeof body.message === "string" ? body.message.trim() : "";
 
     if (!content) {

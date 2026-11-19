@@ -8,8 +8,14 @@ import {
   getAcademyAdminQualitySummary,
 } from "@/lib/lms/onlineCoursesAIService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(async (request: Request, context: any) => {
-  const body = await request.json();
+  const parsedBody = await parseJsonBody(request, payloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     action, courseId, lessonId, question, topic, targetAudience, moduleCount } = body;

@@ -11,6 +11,10 @@ import prisma from "@/server/db/prismadb";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { ProspectStatus } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export async function GET(req: NextRequest) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -97,7 +101,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Super Admin privileges required." }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const {
       businessName,
       category,
@@ -168,7 +174,9 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Super Admin privileges required." }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { id, status, notes, recommendedPlan, optedOut } = body;
 
     if (!id) {

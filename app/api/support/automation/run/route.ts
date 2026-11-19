@@ -4,6 +4,10 @@ import { resolveSupportActor } from "@/lib/support/supportAuth";
 import { runSupportAutomationSweep } from "@/lib/support/supportAutomation";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -35,7 +39,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const body = await req.json().catch(() => ({}));
+    const rawBody = await req.json().catch(() => ({}));
+    const parsedBody = payloadSchema.safeParse(rawBody);
+    if (!parsedBody.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsedBody.data as any;
     const summary = await runSupportAutomationSweep({
       warningWindowMinutes: body.warningWindowMinutes,
       autoCloseAfterHours: body.autoCloseAfterHours,

@@ -20,6 +20,10 @@ import { executeStkPush } from "@/lib/payments/mpesa";
 import { initializePaystackTransaction } from "@/lib/payments/paystack";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 const USD_TO_KES_RATE = 130; // Standard nominal platform conversion rate
 
 export async function GET(req: Request) {
@@ -85,7 +89,9 @@ export async function POST(req: Request) {
 
   try {
     const auth = await resolveAIAuth(req);
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
 
     const {
       packageId,

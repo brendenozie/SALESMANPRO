@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 import * as crypto from "crypto";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (request: Request) => {
   const { searchParams } = new URL(request.url);
   const certificateNo = searchParams.get("certificateNo");
@@ -40,7 +44,9 @@ export const GET = withApiHandler(async (request: Request) => {
 });
 
 export const POST = withApiHandler(async (request: Request, context: any) => {
-  const body = await request.json();
+  const parsedBody = await parseJsonBody(request, payloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     courseId, enrollmentId, userId, studentId, recipientName, courseTitle } = body;

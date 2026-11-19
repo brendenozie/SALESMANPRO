@@ -6,6 +6,10 @@ import { resolveSupportActor } from "@/lib/support/supportAuth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { clampLimit } from "@/lib/api/pagination";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
@@ -47,7 +51,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Forbidden: SUPER_ADMIN required" }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const title = typeof body.title === "string" ? body.title.trim() : "";
     const slug = typeof body.slug === "string" ? body.slug.trim().toLowerCase() : "";
     const content = typeof body.content === "string" ? body.content.trim() : "";

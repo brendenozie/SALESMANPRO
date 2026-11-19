@@ -11,6 +11,10 @@ import { MascotTaskService } from "@/lib/ai/mascot/taskService";
 import { MascotTaskType, MascotTaskPriority, MascotTaskState } from "@/lib/ai/mascot/taskTypes";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export async function GET(req: NextRequest) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -64,7 +68,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const {
       companyId,
       taskType,

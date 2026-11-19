@@ -15,6 +15,10 @@ import { MascotConversationMemory } from "@/lib/ai/mascot/conversationMemory";
 import { creditLedger } from "@/lib/ai/creditLedger";
 import { MascotMessage } from "@/lib/ai/mascot/types";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export async function POST(req: NextRequest) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -22,7 +26,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const {
       message,
       companyId,

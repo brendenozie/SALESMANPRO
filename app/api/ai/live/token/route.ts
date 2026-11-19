@@ -11,6 +11,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { geminiLiveService } from "@/lib/ai/live/geminiLiveService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export async function POST(req: NextRequest) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -20,7 +24,10 @@ export async function POST(req: NextRequest) {
   try {
     const auth = await resolveAIAuth(req);
 
-    const body = await req.json().catch(() => ({}));
+    const rawBody = await req.json().catch(() => ({}));
+    const parsedBody = payloadSchema.safeParse(rawBody);
+    if (!parsedBody.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsedBody.data as any;
     const voiceName = body.voiceName || "Puck";
 
     const tokenData = await geminiLiveService.createEphemeralToken({

@@ -13,6 +13,10 @@ import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { WorkforceAgentRegistry } from "@/lib/ai/workforce/agentRegistry";
 import { AgentWorkforceLevel, AgentPermissionLevel } from "@/lib/ai/workforce/types";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export async function GET(req: NextRequest) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -97,7 +101,9 @@ export async function PATCH(req: NextRequest) {
 
   try {
     const auth = await resolveAIAuth(req);
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { key, enabled, permissionLevel, allowedTools, dailyCreditLimit } = body;
 
     if (!key) {

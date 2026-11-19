@@ -12,6 +12,10 @@ import { AgentApprovalStatus, AgentTaskStatus } from "@/lib/ai/workforce/types";
 import SendMail from "@/service/mailservice";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
@@ -27,7 +31,9 @@ export async function POST(
     if (!isValidObjectId(id)) {
       return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
     }
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { status, rejectionReason } = body;
 
     if (!status || ![AgentApprovalStatus.APPROVED, AgentApprovalStatus.REJECTED].includes(status)) {

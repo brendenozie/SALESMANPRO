@@ -10,6 +10,10 @@ import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 interface RouteParams {
@@ -70,7 +74,9 @@ export async function PATCH(req: Request, { params }: RouteParams) {
     if (!isValidObjectId(id)) {
       return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
     }
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
 
     const post = await prisma.socialMediaPost.findFirst({
       where: { id, companyId: auth.companyId },

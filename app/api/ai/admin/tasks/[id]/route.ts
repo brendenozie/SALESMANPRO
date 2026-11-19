@@ -13,6 +13,10 @@ import { TaskRepository } from "@/lib/ai/lifecycle/taskRepository";
 import { TaskControlService } from "@/lib/ai/lifecycle/taskControlService";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -76,7 +80,10 @@ export async function POST(
     if (!isValidObjectId(id)) {
       return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
     }
-    const body = await req.json().catch(() => ({}));
+    const rawBody = await req.json().catch(() => ({}));
+    const parsedBody = payloadSchema.safeParse(rawBody);
+    if (!parsedBody.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsedBody.data as any;
     const { action, reason, extendHours } = body;
 
     const isSuperAdmin = auth.role === "SUPER_ADMIN";

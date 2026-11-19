@@ -9,6 +9,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { MascotContextResolver } from "@/lib/ai/mascot/contextResolver";
 import { MascotTaskService } from "@/lib/ai/mascot/taskService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export async function POST(
   req: NextRequest,
   { params }: { params: { id: string } }
@@ -20,7 +24,10 @@ export async function POST(
 
   try {
     const taskId = params.id;
-    const body = await req.json().catch(() => ({}));
+    const rawBody = await req.json().catch(() => ({}));
+    const parsedBody = payloadSchema.safeParse(rawBody);
+    if (!parsedBody.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsedBody.data as any;
     const { companyId, reason = "Forcefully aborted by administrator" } = body;
 
     const { context } = await MascotContextResolver.resolveContext({

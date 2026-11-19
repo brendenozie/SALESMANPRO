@@ -10,6 +10,10 @@ import { NextResponse } from "next/server";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { marketplaceAI } from "@/lib/ai/marketplaceAI";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export async function POST(req: Request) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -18,7 +22,9 @@ export async function POST(req: Request) {
 
   try {
     const auth = await resolveAIAuth(req);
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
 
     const { action = "LISTING", ...params } = body;
 

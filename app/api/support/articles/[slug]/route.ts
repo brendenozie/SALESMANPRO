@@ -5,6 +5,10 @@ import { getAuthSession } from "@/lib/auth";
 import { resolveSupportActor } from "@/lib/support/supportAuth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function GET(
@@ -48,7 +52,9 @@ export async function POST(
 
   try {
     const { slug } = params;
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const helpful = Boolean(body.helpful);
 
     const updated = await voteArticle(slug, helpful);
@@ -81,7 +87,9 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: "Forbidden: SUPER_ADMIN required" }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const data: any = {};
     if (typeof body.title === "string") data.title = body.title.trim();
     if (typeof body.summary === "string") data.summary = body.summary.trim();

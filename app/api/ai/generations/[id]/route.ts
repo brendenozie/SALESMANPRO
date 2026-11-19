@@ -13,6 +13,10 @@ import { creditLedger } from "@/lib/ai/creditLedger";
 import prisma from "@/server/db/prismadb";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export async function GET(req: Request, { params }: { params: { id: string } }) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -50,7 +54,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
 
   try {
     const auth = await resolveAIAuth(req);
-    const body = await req.json().catch(() => ({}));
+    const rawBody = await req.json().catch(() => ({}));
+    const parsedBody = payloadSchema.safeParse(rawBody);
+    if (!parsedBody.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsedBody.data as any;
     const action = body.action || "CANCEL";
 
     const job = await prisma.aIGenerationJob.findUnique({

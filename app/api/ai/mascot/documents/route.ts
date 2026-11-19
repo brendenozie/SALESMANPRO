@@ -13,6 +13,10 @@ import { MascotDocumentExtractor } from "@/lib/ai/mascot/documentExtractor";
 import { MascotDocumentActionEngine } from "@/lib/ai/mascot/documentActionEngine";
 import { creditLedger } from "@/lib/ai/creditLedger";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 const ALLOWED_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
 const DOCUMENT_PROCESSING_CREDITS = 2; // 1 OCR Vision + 1 Classification & Action Planning
@@ -61,7 +65,9 @@ export async function POST(req: NextRequest) {
       const arrayBuffer = await file.arrayBuffer();
       fileBase64 = Buffer.from(arrayBuffer).toString("base64");
     } else {
-      const body = await req.json();
+      const parsedBody = await parseJsonBody(req, payloadSchema);
+      if (!parsedBody.success) return parsedBody.response;
+      const body = parsedBody.data as any;
       companyIdParam = body.companyId;
       fileName = body.fileName || "receipt.jpg";
       fileBase64 = body.fileBase64 || "";

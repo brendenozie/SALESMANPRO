@@ -14,6 +14,10 @@ import {
 import { getAuthSession } from "@/lib/auth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function GET(
@@ -92,7 +96,9 @@ export async function PATCH(
       );
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
 
     // CSAT submission (allowed for ticket owner / tenant admin)
     if (body.csatRating !== undefined) {

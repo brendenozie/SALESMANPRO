@@ -12,6 +12,10 @@ import { SocialContentType, SocialPlatform } from "@/lib/social/types";
 import { enforceAiStudioAccess } from "@/lib/subscriptions/enforce-limits";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
@@ -36,7 +40,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
 
     const {
       productId,

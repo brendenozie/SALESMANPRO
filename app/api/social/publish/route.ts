@@ -12,6 +12,10 @@ import prisma from "@/server/db/prismadb";
 import { socialJobQueue } from "@/lib/social/queue/socialQueue";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
@@ -22,7 +26,9 @@ export async function POST(req: Request) {
 
   try {
     const auth = await resolveAIAuth(req);
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
 
     const { postId, scheduledAt } = body;
 

@@ -10,6 +10,10 @@ import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { marketingAdvisor } from "@/lib/social/marketingAdvisor";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
@@ -20,7 +24,10 @@ export async function POST(req: Request) {
 
   try {
     const auth = await resolveAIAuth(req);
-    const body = await req.json().catch(() => ({}));
+    const rawBody = await req.json().catch(() => ({}));
+    const parsedBody = payloadSchema.safeParse(rawBody);
+    if (!parsedBody.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsedBody.data as any;
 
     const advice = await marketingAdvisor.getAdvice({
       companyId: auth.companyId,

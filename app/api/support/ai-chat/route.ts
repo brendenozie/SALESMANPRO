@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { generateAiSupportResponse } from "@/lib/support/supportService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const payloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 // In-memory sliding window rate limiter: max 8 requests per 60 seconds per IP
@@ -81,7 +85,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, payloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const rawQuery = body.query || body.message;
 
     if (!rawQuery || typeof rawQuery !== "string" || !rawQuery.trim()) {
