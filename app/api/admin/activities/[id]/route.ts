@@ -6,6 +6,9 @@ import prisma from "@/server/db/prismadb";
 export const GET = withApiHandler(
   async (_request: NextRequest, context) => {
     const activityId = context.params?.id;
+    if (!isValidObjectId(activityId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = context.companyId;
 
     if (!activityId) {
@@ -40,6 +43,9 @@ export const GET = withApiHandler(
 export const PATCH = withApiHandler(
   async (request: NextRequest, context) => {
     const activityId = context.params?.id;
+    if (!isValidObjectId(activityId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = context.companyId;
 
     if (!activityId) {
@@ -105,6 +111,9 @@ export const PATCH = withApiHandler(
 export const DELETE = withApiHandler(
   async (_request: NextRequest, context) => {
     const activityId = context.params?.id;
+    if (!isValidObjectId(activityId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = context.companyId;
 
     if (!activityId) {

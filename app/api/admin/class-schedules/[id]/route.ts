@@ -25,6 +25,9 @@ const SCHEDULE_SELECT = {
 // --- GET: Single Schedule
 const getClassSchedule = async (_req: Request, context: { params: { id: string, companyId: string }; user?: any }) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId || context.params?.companyId;
 
   const cacheKey = `admin:classSchedule:${companyId}`;
@@ -52,6 +55,9 @@ const getClassSchedule = async (_req: Request, context: { params: { id: string, 
 // --- PATCH: Update Schedule
 const updateClassSchedule = async (req: Request, context: { params: { id: string, companyId: string }; user?: any }) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId || context.params?.companyId;
   const body = await req.json();
 
@@ -98,6 +104,9 @@ const updateClassSchedule = async (req: Request, context: { params: { id: string
 // --- DELETE: Remove Schedule
 const deleteClassSchedule = async (_req: Request, context: { params: { id: string, companyId: string }; user?: any }) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId || context.params?.companyId;
 
   try {

@@ -32,6 +32,9 @@ const mapStatusToPrisma = (status: VehicleData['status']): ListingStatus => {
 
 export const PUT = withApiHandler(async (request, context) => {
   const vehicleId = context.params.vehicleId;
+    if (!isValidObjectId(vehicleId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const userCompanyId = context.companyId || context.user?.companyId;
   const body: Partial<VehicleData> = await request.json();
 
@@ -77,6 +80,9 @@ export const PUT = withApiHandler(async (request, context) => {
 
 export const DELETE = withApiHandler(async (request, context) => {
   const vehicleId = context.params.vehicleId;
+    if (!isValidObjectId(vehicleId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const userCompanyId = context.companyId || context.user?.companyId;
 
   const vehicleToDelete = await prisma.product.findUnique({

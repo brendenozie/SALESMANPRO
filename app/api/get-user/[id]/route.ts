@@ -11,6 +11,9 @@ async function deleteUser(request: Request, { params }: { params: { id: string }
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const deletedUser = await prisma.user.delete({
@@ -30,6 +33,9 @@ async function updateUser(request: Request, { params }: { params: { id: string }
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { question } = body;
 

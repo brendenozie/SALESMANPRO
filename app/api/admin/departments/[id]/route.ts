@@ -14,6 +14,9 @@ const updateDepartmentSchema = z.object({
 // --- GET /api/departments/[id] ---
 async function getDepartment(request: Request, context: HandlerContext) {
   const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const companyId = searchParams.get("companyId") || context.companyId || context.user?.companyId;
 
@@ -70,6 +73,9 @@ async function getDepartment(request: Request, context: HandlerContext) {
 // --- PUT /api/departments/[id] ---
 async function updateDepartment(request: Request, context: HandlerContext) {
   const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const companyId = searchParams.get("companyId") || context.companyId || context.user?.companyId;
 
@@ -118,6 +124,9 @@ async function updateDepartment(request: Request, context: HandlerContext) {
 // --- DELETE /api/departments/[id] ---
 async function deleteDepartment(request: Request, context: HandlerContext) {
   const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const companyId = searchParams.get("companyId") || context.companyId || context.user?.companyId;
 

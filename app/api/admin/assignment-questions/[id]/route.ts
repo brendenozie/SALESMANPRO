@@ -39,6 +39,9 @@ const flatten = (q: any) => ({
 
 export const GET = withApiHandler(async (request, context) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const cacheKey = `examQuestion:${id}`;
 
@@ -62,6 +65,9 @@ export const GET = withApiHandler(async (request, context) => {
 
 export const PATCH = withApiHandler(async (request, context) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { questionType, options, ...updateData } = body;
 
@@ -104,6 +110,9 @@ export const PATCH = withApiHandler(async (request, context) => {
 
 export const DELETE = withApiHandler(async (request, context) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     // OPTIMIZATION: Atomic Delete

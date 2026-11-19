@@ -7,6 +7,9 @@ import { cacheDel } from "@/lib/cache";
 
 async function putHandler(request: Request, { params }: { params: { id: string } }) {
   const { id } = params; // Appointment ID
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const authCtx = await authenticatePatientRequest(request);
   if (authCtx.error) return authCtx.error;
   const patientId = authCtx.patientUserId;

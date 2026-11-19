@@ -7,6 +7,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 export const GET = withApiHandler(async (request, { params }) => {
   const { studentId } = params;
+    if (!isValidObjectId(studentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const term = searchParams.get("term");
 

@@ -6,6 +6,9 @@ import { formatResponse } from "@/lib/formatResponse";
 export const GET = withApiHandler(
   async (_req: Request, { params }: { params: { id: string } }) => {
     const assignmentId = params.id;
+    if (!isValidObjectId(assignmentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!assignmentId) {
       return formatResponse(false, null, "Assignment ID is required", 400);

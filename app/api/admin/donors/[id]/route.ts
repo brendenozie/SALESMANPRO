@@ -28,6 +28,9 @@ async function getDonor(_request: Request, { params, companyId, user }: Context)
   }
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const cacheKey = buildTenantCacheKey(companyId, "donor-detail", { id });
   try {
     const cached = await cacheGet(cacheKey);
@@ -65,6 +68,9 @@ async function updateDonor(request: Request, context: Context) {
   }
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const existing = await prisma.donor.findFirst({ where: { id, companyId } });
   if (!existing) return formatResponse(false, null, "Donor profile not found.", 404);
 
@@ -108,6 +114,9 @@ async function deleteDonor(_request: Request, context: Context) {
   }
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const existing = await prisma.donor.findFirst({ where: { id, companyId } });
   if (!existing) return formatResponse(false, null, "Donor profile not found.", 404);
 

@@ -9,6 +9,12 @@ type RouteParams = { params: Promise<{ id: string, itemId: string }> };
 
 async function handlePutOrderItem(req: Request, context: any) {
   const { id: orderId, itemId: orderItemId } = await (context.params || context);
+    if (!isValidObjectId(orderId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!isValidObjectId(orderItemId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(req.url);
   const riderId = searchParams.get("riderId");
   const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");

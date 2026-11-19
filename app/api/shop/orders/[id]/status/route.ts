@@ -2,6 +2,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getCorsHeaders } from "@/lib/cors";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 const CORS_HEADERS = {
   ...getCorsHeaders(),
@@ -37,7 +38,9 @@ export async function GET(
 
     const order = await prisma.customerOrder.findFirst({
       where: {
-        OR: [{ id: orderId }, { trackingNumber: orderId }],
+        OR: isValidObjectId(orderId)
+          ? [{ id: orderId }, { trackingNumber: orderId }]
+          : [{ trackingNumber: orderId }],
       },
       select: {
         id: true,

@@ -83,6 +83,9 @@ export const GET = withApiHandler(async (_req, { params }) => {
 export const PATCH = withApiHandler(async (req, context: any) => {
   const companyId = context.companyId || context.user?.companyId;
   const oldId = context.params?.id;
+    if (!isValidObjectId(oldId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await req.json();
   const { academicLevelIds, educatorIds, id: updatedId, ...data } = body;
   const targetCourseId = updatedId || oldId;
@@ -133,6 +136,9 @@ export const PATCH = withApiHandler(async (req, context: any) => {
 export const DELETE = withApiHandler(async (_req, context: any) => {
   try {
     const courseId = context.params?.id;
+    if (!isValidObjectId(courseId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     await prisma.$transaction(async (tx) => {
       await tx.courseAcademicLevel.deleteMany({ where: { courseId } });
       await tx.courseEducatorAssignment.deleteMany({ where: { courseId } });

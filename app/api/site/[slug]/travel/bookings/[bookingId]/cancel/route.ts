@@ -24,6 +24,9 @@ export async function POST(
     const userId = (session.user as any).id;
     const userEmail = session.user.email;
     const { slug, bookingId } = await params;
+    if (!isValidObjectId(bookingId)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
 
     const company = await prisma.company.findUnique({
       where: { slug },

@@ -3,10 +3,14 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { Prisma } from "@prisma/client";
 
 
 export const GET = withApiHandler(async (_req, { params }) => {
+  if (!isValidObjectId(params?.id)) {
+    return formatResponse(false, null, "Invalid assignment ID", 400);
+  }
   
   const cacheKey = buildTenantCacheKey(params.id, "course-assignments", {});
 

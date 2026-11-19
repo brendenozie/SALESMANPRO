@@ -9,6 +9,9 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { courseId } = params;
+    if (!isValidObjectId(courseId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const educatorId = searchParams.get('educatorId');
   const companyId = searchParams.get('companyId');

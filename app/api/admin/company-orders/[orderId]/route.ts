@@ -52,6 +52,9 @@ async function handleGet(
   { params }: HandlerContext
 ): Promise<NextResponse> {
   const { adminSlug, orderId } = params;
+    if (!isValidObjectId(orderId)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
 
   const companyId = await getCompanyIdBySlug(adminSlug);
   if (!companyId) {
@@ -123,6 +126,9 @@ async function handlePut(
   { params }: HandlerContext
 ): Promise<NextResponse> {
   const { adminSlug, orderId } = params;
+    if (!isValidObjectId(orderId)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
   const { status, notes } = await request.json();
 
   if (!status || !VALID_ORDER_STATUSES.includes(status)) {

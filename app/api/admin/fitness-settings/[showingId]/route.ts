@@ -18,6 +18,9 @@ type RouteContext = {
 // =======================================================================
 const getFaqLogic = async (request: Request, { params }: RouteContext) => {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     const cacheKey = buildTenantCacheKey(id, "fitness-settings", {});
 
@@ -50,6 +53,9 @@ const getFaqLogic = async (request: Request, { params }: RouteContext) => {
 // =======================================================================
 const putFaqLogic = async (request: Request, { params }: RouteContext) => {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const { question, answer } = await request.json();
 
     try {
@@ -81,6 +87,9 @@ const putFaqLogic = async (request: Request, { params }: RouteContext) => {
 // =======================================================================
 const deleteFaqLogic = async (request: Request, { params }: RouteContext) => {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     try {
         await prisma.fAQ.delete({

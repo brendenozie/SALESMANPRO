@@ -16,6 +16,9 @@ const getProgramDetailsLogic = async (
   { params }: RouteContext,
 ) => {
   const { programId } = params;
+    if (!isValidObjectId(programId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const cacheKey = `admin:program-details:${programId}`;
 
   try {
@@ -195,6 +198,9 @@ const putProgramsLogic = async (request: Request, context: RouteContext) => {
 // --- DELETE Handler Logic (Remove Program/Class Model Entity) ---
 const deleteProgramsLogic = async (request: Request, context: RouteContext) => {
   const { programId } = context.params;
+    if (!isValidObjectId(programId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const companyId = searchParams.get("id");
 

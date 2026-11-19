@@ -23,6 +23,9 @@ async function handleGetService(
   { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
   const tenantId = companyId || "global";
 
@@ -60,6 +63,9 @@ async function handleUpdateService(
   context: any,
 ) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const user = context.user;
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
@@ -118,6 +124,9 @@ async function handleDeleteService(
   { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
   const existing = await prisma.service.findUnique({

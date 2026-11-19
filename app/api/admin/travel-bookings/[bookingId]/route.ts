@@ -11,6 +11,9 @@ const formatDate = (date?: Date | string | null) =>
   async function handlePUT(request: Request, context: HandlerContext) {
     const companyId = context.companyId;
     const bookingId = context.params?.bookingId;
+    if (!isValidObjectId(bookingId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     if (!companyId) return formatResponse(false, null, "Company context is required", 400);
     if (!bookingId) return formatResponse(false, null, "Booking ID is required", 400);
 
@@ -230,6 +233,9 @@ const formatDate = (date?: Date | string | null) =>
     async function handleDELETE(_request: Request, context: HandlerContext) {
       const companyId = context.companyId;
       const bookingId = context.params?.bookingId;
+    if (!isValidObjectId(bookingId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
       if (!companyId) return formatResponse(false, null, "Company context is required", 400);
       if (!bookingId) return formatResponse(false, null, "Booking ID is required", 400);
 

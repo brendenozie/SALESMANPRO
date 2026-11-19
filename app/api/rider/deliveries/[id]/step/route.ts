@@ -27,6 +27,9 @@ export async function POST(
     }
 
     const { id: deliveryRequestId } = await Promise.resolve(params);
+    if (!isValidObjectId(deliveryRequestId)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const body = await req.json();
     const nextStatus = body.nextStatus || body.step;
     const proof = body.proof || (body.confirmationCode ? {

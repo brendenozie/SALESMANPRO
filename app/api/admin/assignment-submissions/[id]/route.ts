@@ -14,6 +14,9 @@ async function updateSubmission(request: Request, context: any) {
   const params = context.params;
   const companyId = context.companyId || context.user?.companyId;
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
 
   const { grade, comments, reviewedById, questionGrades } = body;
@@ -138,6 +141,9 @@ async function updateSubmission(request: Request, context: any) {
 // =======================
 async function deleteSubmission(_request: Request, { params }: Params) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) {
     return formatResponse(false, null, "Missing submission id.", 400);

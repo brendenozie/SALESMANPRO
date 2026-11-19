@@ -5,6 +5,9 @@ import { formatResponse } from "@/lib/formatResponse";
 
 const updateLeaveRequest = async (request: Request, context: any) => {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { status, adminNote, type, reason, startDate, endDate } = body;
@@ -41,6 +44,9 @@ const updateLeaveRequest = async (request: Request, context: any) => {
 
 const deleteLeaveRequest = async (_request: Request, context: any) => {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const existing = await prisma.leaveRequest.findUnique({ where: { id } });
   if (!existing) {

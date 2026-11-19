@@ -6,6 +6,9 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 // ✅ PUT: Update an Exam Category
 const updateExamCategory = async (request: Request, context: HandlerContext) => {
   const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
   const body = await request.json();
   const { name, description, companyId: bodyCompanyId } = body;
   const companyId = bodyCompanyId || context.companyId || context.user?.companyId;
@@ -65,6 +68,9 @@ const updateExamCategory = async (request: Request, context: HandlerContext) => 
 // ✅ DELETE: Remove an Exam Category
 const deleteExamCategory = async (request: Request, context: HandlerContext) => {
   const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
   const searchParams = new URL(request.url).searchParams;
   const companyId = searchParams.get("companyId") || context.companyId || context.user?.companyId;
 

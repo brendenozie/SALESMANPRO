@@ -8,6 +8,9 @@ import { Prisma } from '@prisma/client';
 
 async function handlePutCategory(request: Request, context: { params: { id: string }; companyId?: string; user?: any }) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId;
   if (!companyId) {
     return formatResponse(false, null, 'Unauthorized tenant context', 403);
@@ -62,6 +65,9 @@ async function handlePutCategory(request: Request, context: { params: { id: stri
 
 async function handleDeleteCategory(request: Request, context: { params: { id: string }; companyId?: string }) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId;
   if (!companyId) {
     return formatResponse(false, null, 'Unauthorized tenant context', 403);

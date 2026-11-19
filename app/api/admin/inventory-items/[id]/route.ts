@@ -11,6 +11,9 @@ async function handleGetInventoryItem(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const item = await prisma.inventoryItem.findUnique({
     where: { id },
     include: { product: true },
@@ -31,6 +34,9 @@ async function handlePutInventoryItem(
   context: any
 ) {
   const { id } = await (context.params || context);
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { quantity, reorderThreshold, price, name, category } = body;
@@ -82,6 +88,9 @@ async function handleDeleteInventoryItem(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const existing = await prisma.inventoryItem.findUnique({
     where: { id },

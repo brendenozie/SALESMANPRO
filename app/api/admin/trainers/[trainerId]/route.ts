@@ -9,6 +9,9 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 // Updates an existing trainer
 async function handlePUT(request: Request, context: any) {
   const { adminSlug, trainerId } = context.params;
+    if (!isValidObjectId(trainerId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
 
   try {
@@ -75,6 +78,9 @@ async function handlePUT(request: Request, context: any) {
 // Deletes a specific trainer
 async function handleDELETE(request: Request, { params }: { params: { adminSlug: string; trainerId: string } }) {
   const { adminSlug, trainerId } = params;
+    if (!isValidObjectId(trainerId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   
 

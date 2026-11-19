@@ -49,6 +49,9 @@ export const GET = withApiHandler(
     },
   ) => {
     const { conversationId } = await context.params;
+    if (!isValidObjectId(conversationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const cacheKey = buildTenantCacheKey(conversationId, "participants", {});
 
     try {
@@ -93,6 +96,9 @@ export const PATCH = withApiHandler(
     },
   ) => {
     const { conversationId } = await context.params;
+    if (!isValidObjectId(conversationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = (context as any)?.companyId || context.companyId;
     const body = await request.json();
     const { userId, isArchived, isDeleted, unreadCount } = body;
@@ -177,6 +183,9 @@ export const POST = withApiHandler(
     },
   ) => {
     const { conversationId } = await context.params;
+    if (!isValidObjectId(conversationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = (context as any)?.companyId || context.companyId;
     const body = await request.json();
     const { newParticipantIds } = body;
@@ -305,6 +314,9 @@ export const DELETE = withApiHandler(
     },
   ) => {
     const { conversationId } = await context.params;
+    if (!isValidObjectId(conversationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("userId");
 

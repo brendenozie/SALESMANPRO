@@ -9,6 +9,9 @@ export const DELETE = withApiHandler(async (request: Request, { params }: { para
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { eventId } = params;
+    if (!isValidObjectId(eventId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const educatorId = searchParams.get('educatorId');
   const companyId = searchParams.get('companyId');

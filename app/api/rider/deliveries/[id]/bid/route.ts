@@ -26,6 +26,9 @@ export async function POST(
     }
 
     const { id: deliveryRequestId } = params;
+    if (!isValidObjectId(deliveryRequestId)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const body = await req.json();
     const { proposedFee, estimatedPickupMinutes, note } = body;
 

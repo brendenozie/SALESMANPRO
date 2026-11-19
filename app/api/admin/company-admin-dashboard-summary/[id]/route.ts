@@ -78,6 +78,9 @@ async function handleGet(_req: Request, context: { params: { id: string } }) {
 // --- PATCH Handler ---
 async function handlePatch(request: Request, context: { params: { id: string } }) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { academicLevelIds, educatorIds, ...data } = body;
 

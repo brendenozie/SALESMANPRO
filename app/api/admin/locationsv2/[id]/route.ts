@@ -25,6 +25,9 @@ const slugify = (text: string): string => {
 
 async function handlePutLocation(request: Request, context: any) {
   const { adminSlug, locationId } = context.params;
+    if (!isValidObjectId(locationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
 
@@ -143,6 +146,9 @@ async function handlePutLocation(request: Request, context: any) {
 
 async function handleDeleteLocation(request: Request, { params }: RouteParams) {
   const { adminSlug, locationId } = params;
+    if (!isValidObjectId(locationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const company = await prisma.company.findUnique({
     where: { slug: adminSlug },

@@ -20,6 +20,9 @@ interface Params {
 async function getFaq(req: Request, { params }: Params) {
   
   const faqId = params.id;
+    if (!isValidObjectId(faqId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!faqId) {
     return formatResponse(false, null, "Missing FAQ ID.", 400);
   }
@@ -54,6 +57,9 @@ async function getFaq(req: Request, { params }: Params) {
 async function updateFaq(req: Request, { params }: Params) {
   
   const faqId = params.id;
+    if (!isValidObjectId(faqId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!faqId) {
     return formatResponse(false, null, "Missing FAQ ID.", 400);
   }
@@ -82,6 +88,9 @@ async function updateFaq(req: Request, { params }: Params) {
 async function deleteFaq(req: Request, { params }: Params) {
   
   const faqId = params.id;
+    if (!isValidObjectId(faqId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!faqId) {
     return formatResponse(false, null, "Missing FAQ ID.", 400);
   }

@@ -54,6 +54,9 @@ async function handleGet(_req: Request, context: { params: { id: string } }) {
 
 async function handlePatch(request: Request, context: { params: { id: string } }) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const cacheKey = buildTenantCacheKey(id, "company-locations", {});
 

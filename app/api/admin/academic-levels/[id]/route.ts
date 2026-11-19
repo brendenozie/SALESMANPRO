@@ -7,6 +7,9 @@ export const PATCH = withApiHandler(
   async (req, context) => {
     const companyId = context.companyId;
     const levelId = context.params?.id;
+    if (!isValidObjectId(levelId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!levelId) {
       return formatResponse(false, null, "Level ID is required", 400);
@@ -52,6 +55,9 @@ export const DELETE = withApiHandler(
   async (_req, context) => {
     const companyId = context.companyId;
     const levelId = context.params?.id;
+    if (!isValidObjectId(levelId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!levelId) {
       return formatResponse(false, null, "Level ID is required", 400);

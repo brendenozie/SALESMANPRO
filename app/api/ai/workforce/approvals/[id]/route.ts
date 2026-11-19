@@ -23,6 +23,9 @@ export async function POST(
   try {
     const auth = await resolveAIAuth(req);
     const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const body = await req.json();
     const { status, rejectionReason } = body;
 

@@ -6,6 +6,9 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 async function handlePUT(request: Request, context: HandlerContext) {
   const companyId = context.companyId;
   const departureId = context.params?.departureId;
+    if (!isValidObjectId(departureId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!companyId) return formatResponse(false, null, "Company context is required", 400);
   if (!departureId) return formatResponse(false, null, "Departure ID is required", 400);
 
@@ -80,6 +83,9 @@ async function handlePUT(request: Request, context: HandlerContext) {
 async function handleDELETE(_request: Request, context: HandlerContext) {
   const companyId = context.companyId;
   const departureId = context.params?.departureId;
+    if (!isValidObjectId(departureId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!companyId) return formatResponse(false, null, "Company context is required", 400);
   if (!departureId) return formatResponse(false, null, "Departure ID is required", 400);
 

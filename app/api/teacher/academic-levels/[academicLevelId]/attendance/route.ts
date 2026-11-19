@@ -8,6 +8,9 @@ import { getAuthSession } from "@/lib/auth";
 // ======================== GET ========================
 async function getAttendance(req: Request, { params }: { params: { academicLevelId: string } }) {
   const { academicLevelId } = params;
+    if (!isValidObjectId(academicLevelId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(req.url);
   const dateStr = searchParams.get("date");
   // const educatorUserId = searchParams.get("educatorId");
@@ -115,6 +118,9 @@ async function getAttendance(req: Request, { params }: { params: { academicLevel
 async function postAttendance(req: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
   const { academicLevelId } = context.params;
+    if (!isValidObjectId(academicLevelId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const body = await req.json();

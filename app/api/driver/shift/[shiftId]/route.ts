@@ -15,6 +15,9 @@ export async function PATCH(
   try {
     const { status } = await req.json(); // IN_PROGRESS or COMPLETED
     const { shiftId } = params;
+    if (!isValidObjectId(shiftId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     const updatedShift = await prisma.transportShift.update({
       where: { id: shiftId },

@@ -15,6 +15,9 @@ interface ProjectMemberUpdateData {
 export const GET = withApiHandler(async (request: Request, { params }: { params: { id: string } }) => {
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!id) return formatResponse(false, null, "Project member ID is required.", 400);
 
     const cacheKey = buildTenantCacheKey(id, "project-members", {});
@@ -45,6 +48,9 @@ export const PUT = withApiHandler(async (request: Request, { params }: { params:
 
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { role }: ProjectMemberUpdateData = await request.json();
 
   if (!id) return formatResponse(false, null, "Project member ID is required for update.", 400);
@@ -66,6 +72,9 @@ export const PUT = withApiHandler(async (request: Request, { params }: { params:
 export const DELETE = withApiHandler(async (request: Request, { params }: { params: { id: string } }) => {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!id) return formatResponse(false, null, "Project member ID is required for deletion.", 400);
 
   await prisma.projectMember.delete({ where: { id } });

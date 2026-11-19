@@ -84,6 +84,9 @@ function transformEventResponse(event: any) {
 async function getEvent(request: Request, context: Params) {
   const resolvedParams = await (context.params as any);
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) {
     return formatResponse(false, null, "Event ID parameter missing", 400);
@@ -127,6 +130,9 @@ async function getEvent(request: Request, context: Params) {
 async function updateEvent(request: Request, context: any) {
   const resolvedParams = await (context.params as any);
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) {
     return formatResponse(false, null, "Event ID parameter missing", 400);
@@ -392,6 +398,9 @@ async function updateEvent(request: Request, context: any) {
 async function deleteEvent(request: Request, context: Params) {
   const resolvedParams = await (context.params as any);
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) {
     return formatResponse(false, null, "Event ID parameter missing", 400);

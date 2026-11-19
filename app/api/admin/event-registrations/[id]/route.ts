@@ -20,6 +20,9 @@ interface Params {
 async function getRegistration(request: Request, { params }: Params) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const cacheKey = buildTenantCacheKey(id, "event-registrations", {});
 
@@ -75,6 +78,9 @@ async function getRegistration(request: Request, { params }: Params) {
 // =======================================================================
 async function updateRegistration(request: Request, context: any) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context?.user?.companyId;
   const body = await request.json();
   const { status, studentId, ...rest } = body;
@@ -159,6 +165,9 @@ async function updateRegistration(request: Request, context: any) {
 async function deleteRegistration(request: Request, { params }: Params) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const cacheKey = buildTenantCacheKey(id, "event-registrations", {});
 

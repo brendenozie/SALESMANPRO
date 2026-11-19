@@ -7,9 +7,15 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 async function promoteStudent(req: Request, context: any) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   try {
     const studentId = params.id;
+    if (!isValidObjectId(studentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const body = await req.json();
 
     const {

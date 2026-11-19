@@ -25,6 +25,9 @@ export async function GET(
 ) {
   try {
     const { examId } = await params;
+    if (!isValidObjectId(examId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const { searchParams } = new URL(req.url);
     const classroomId = searchParams.get('classroomId');
 

@@ -7,6 +7,9 @@ import { formatResponse } from '@/lib/formatResponse';
 // PUT /api/admin/[adminSlug]/virtual-tours/[tourId]
 export const PUT = withApiHandler(async (request, context: any) => {
   const { companyId: paramCompanyId, tourId } = context.params;
+    if (!isValidObjectId(tourId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId || paramCompanyId;
 
   const company = await prisma.company.findUnique({

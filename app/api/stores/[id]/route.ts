@@ -78,6 +78,9 @@ async function updateCompany(
   context: any,
 ) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const session = await getAuthSession();
   if (!session?.user?.id) {
@@ -466,6 +469,9 @@ async function deleteCompany(
   }
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const companyToDelete = await prisma.company.findFirst({
     where: { id: id, userId: session.user.id },

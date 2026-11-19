@@ -28,6 +28,9 @@ interface ProjectUpdateData {
 export const GET = withApiHandler(
   async (request: Request, { params }: { params: { id: string } }) => {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     if (!id) return formatResponse(false, null, "Project ID is required.", 400);
 
     const cacheKey = buildTenantCacheKey(id, "projects", {});
@@ -66,6 +69,9 @@ export const GET = withApiHandler(
 export const PUT = withApiHandler(
   async (request: Request, context: any) => {
     const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = context.companyId || context.user?.companyId;
     if (!id)
       return formatResponse(
@@ -135,6 +141,9 @@ export const PUT = withApiHandler(
 export const DELETE = withApiHandler(
   async (request: Request, { params }: { params: { id: string } }) => {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     if (!id)
       return formatResponse(
         false,

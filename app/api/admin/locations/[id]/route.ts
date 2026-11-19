@@ -13,6 +13,9 @@ type RouteParams = { params: { id: string } };
 
 async function handleGetLocation(request: Request, { params }: RouteParams) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const { searchParams } = new URL(request.url);
   const slug = searchParams.get("slug");
@@ -52,6 +55,9 @@ async function handleGetLocation(request: Request, { params }: RouteParams) {
 
 async function handlePatchLocation(request: Request, { params }: RouteParams) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
 
   // Basic validation to prevent changing key identifiers via PATCH
@@ -89,6 +95,9 @@ async function handlePatchLocation(request: Request, { params }: RouteParams) {
 
 async function handlePutLocation(request: Request, { params }: RouteParams) {
   const { id: locationId } = params;
+    if (!isValidObjectId(locationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
 
   const {
@@ -168,6 +177,9 @@ async function handlePutLocation(request: Request, { params }: RouteParams) {
 
 async function handleDeleteLocation(request: Request, { params }: RouteParams) {
   const { id: locationId } = params;
+    if (!isValidObjectId(locationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   // 1. Verify location exists and check for children
   const existingLocation = await prisma.location.findUnique({

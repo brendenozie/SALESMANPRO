@@ -25,6 +25,9 @@ const updateCampaign = async (
   context: { params: { id: string }; user?: any; companyId?: string }
 ) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
   const companyId = context.companyId || context.user?.companyId;
   const user = context.user;
 
@@ -89,6 +92,9 @@ const deleteCampaign = async (
   context: { params: { id: string }; user?: any; companyId?: string }
 ) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
   const companyId = context.companyId || context.user?.companyId;
   const user = context.user;
 

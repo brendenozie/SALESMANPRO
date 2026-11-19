@@ -9,6 +9,9 @@ async function restockInventory(
   context: any
 ) {
   const { adminSlug, id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
 

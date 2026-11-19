@@ -68,6 +68,9 @@ async function getAppointment(
   context: { params: { adminSlug?: string; id: string }; companyId?: string; user?: any },
 ) {
   const { adminSlug, id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const authCheck = await authorizeAppointmentAccess(
     context.companyId,
@@ -145,6 +148,9 @@ async function updateAppointment(
   context: { params: { adminSlug?: string; id: string }; companyId?: string; user?: any },
 ) {
   const { adminSlug, id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { date, time, status } = body;
 
@@ -191,6 +197,9 @@ async function deleteAppointment(
   context: { params: { adminSlug?: string; id: string }; companyId?: string; user?: any },
 ) {
   const { adminSlug, id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const authCheck = await authorizeAppointmentAccess(
     context.companyId,

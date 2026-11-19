@@ -8,6 +8,9 @@ import { DeliveryStatus, Prisma } from "@prisma/client";
 
 export const PUT = withApiHandler(async (request, context) => {
   const { deliveryId } = context.params;
+    if (!isValidObjectId(deliveryId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   // const userCompanyId = context.user?.companyId;
   const body = await request.json();
@@ -65,6 +68,9 @@ export const PUT = withApiHandler(async (request, context) => {
 
 export const DELETE = withApiHandler(async (request, context) => {
   const { deliveryId } = context.params;
+    if (!isValidObjectId(deliveryId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   // const userCompanyId = context.user?.companyId;/
   const searchParams = new URL(request.url).searchParams;
   const companyId = searchParams.get('companyId');

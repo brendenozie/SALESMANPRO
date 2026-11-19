@@ -13,6 +13,9 @@ type RouteParams = { params: { id: string } };
 
 async function handleGetPackage(request: Request, { params }: RouteParams) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   
   const cacheKey = buildTenantCacheKey(id, "packages", {});
 
@@ -43,6 +46,9 @@ async function handleGetPackage(request: Request, { params }: RouteParams) {
 
 async function handlePutPackage(request: Request, { params }: RouteParams) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { title, price, frequency, features, status, isFeatured } = body;
 
@@ -80,6 +86,9 @@ async function handlePutPackage(request: Request, { params }: RouteParams) {
 
 async function handleDeletePackage(request: Request, { params }: RouteParams) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const cacheKey = buildTenantCacheKey(id, "packages", {});
 

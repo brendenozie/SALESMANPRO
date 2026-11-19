@@ -99,6 +99,9 @@ function transformTicket(ticket: any) {
 
 async function getTickets(request: Request, { params }: Params) {
   const { id: eventId } = await params;
+    if (!isValidObjectId(eventId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const { searchParams } = new URL(request.url);
 
@@ -163,6 +166,9 @@ async function getTickets(request: Request, { params }: Params) {
 
 async function createTicket(request: Request, context: any) {
   const { id: eventId } = await context.params;
+    if (!isValidObjectId(eventId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const {

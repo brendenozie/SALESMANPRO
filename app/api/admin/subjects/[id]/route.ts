@@ -8,6 +8,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 async function handleGET(request: Request, { params }: { params: { id: string } }) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   // try {
   //   // 
@@ -57,6 +60,9 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
 
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const body = await request.json();
@@ -91,6 +97,9 @@ async function handleDELETE(request: Request, { params }: { params: { id: string
 
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     // const deletedSubject = await prisma.subject.delete({ where: { id } });

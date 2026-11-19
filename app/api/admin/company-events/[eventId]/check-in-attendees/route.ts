@@ -16,6 +16,9 @@ type HandlerContext = {
 
 async function handleGet(req: Request, context: HandlerContext) {
   const { adminSlug, eventId } = context.params;
+    if (!isValidObjectId(eventId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(req.url);
 
   const search = searchParams.get("search")?.trim();

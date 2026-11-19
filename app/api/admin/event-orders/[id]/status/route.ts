@@ -12,6 +12,9 @@ interface Params {
 
 async function updateOrderStatus(request: Request, { params }: Params) {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { status } = body;
 

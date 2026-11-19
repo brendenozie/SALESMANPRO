@@ -5,6 +5,9 @@ import { formatResponse } from "@/lib/formatResponse";
 
 async function updateLead(req: Request, context: any) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const data = await req.json();
 

@@ -12,6 +12,9 @@ type RouteParams = { params: { adminSlug: string; id: string } };
 
 async function handleGetInvoice(request: Request, { params }: RouteParams) {
   const { adminSlug, id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const cacheKey = buildTenantCacheKey(adminSlug, "invoices", {});
 
@@ -95,6 +98,9 @@ async function handleGetInvoice(request: Request, { params }: RouteParams) {
 
 async function handlePutInvoice(request: Request, context: any) {
   const { adminSlug, id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
 

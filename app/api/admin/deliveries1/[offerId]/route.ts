@@ -15,6 +15,9 @@ const VALID_STATUSES = ['Pending', 'Accepted', 'Rejected', 'Closed'];
 
 async function handleGetOffer(request: Request, { params }: RouteParams) {
   const { offerId } = params;
+    if (!isValidObjectId(offerId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   
     const cacheKey = buildTenantCacheKey(offerId, "offers", {});
@@ -76,6 +79,9 @@ async function handleGetOffer(request: Request, { params }: RouteParams) {
 
 async function handlePatchOffer(request: Request, { params }: RouteParams) {
   const { offerId } = params;
+    if (!isValidObjectId(offerId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const {
     propertyId,
@@ -168,6 +174,9 @@ async function handlePatchOffer(request: Request, { params }: RouteParams) {
 
 async function handleDeleteOffer(request: Request, { params }: RouteParams) {
   const { offerId } = params;
+    if (!isValidObjectId(offerId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     await prisma.offerContract.delete({

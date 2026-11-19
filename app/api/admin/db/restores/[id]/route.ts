@@ -13,6 +13,9 @@ export const runtime = "nodejs";
 export const GET = withApiHandler(
   async (req, context) => {
     const restoreJobId = context.params?.id;
+    if (!isValidObjectId(restoreJobId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!restoreJobId) {
       return formatResponse(false, null, "Restore Job ID required", 400);

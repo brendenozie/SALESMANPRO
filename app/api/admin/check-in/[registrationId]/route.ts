@@ -7,6 +7,9 @@ export const PUT = withApiHandler(
   async (req, context) => {
     const companyId = context.companyId;
     const registrationId = context.params?.registrationId;
+    if (!isValidObjectId(registrationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!registrationId) {
       return formatResponse(

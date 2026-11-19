@@ -23,6 +23,9 @@ const authorizeAdmin = async (req: Request) => {
 // --- PUT: Update an existing agent ---
 async function updateAgent(req: Request, context: any) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
@@ -33,6 +36,9 @@ async function updateAgent(req: Request, context: any) {
   }
 
   const agentId = params.id;
+    if (!isValidObjectId(agentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const {
@@ -122,6 +128,9 @@ async function deleteAgent(req: Request, { params }: { params: { id: string } })
   }
 
   const agentId = params.id;
+    if (!isValidObjectId(agentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const salesAgent = await prisma.salesAgent.findUnique({

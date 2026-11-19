@@ -10,6 +10,9 @@ async function putHandler(
   context: any
 ) {
   const { storeId, companyLocationId } = context.params;
+    if (!isValidObjectId(companyLocationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId || storeId;
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
@@ -62,6 +65,9 @@ async function deleteHandler(
   }
 
   const { storeId, companyLocationId } = params;
+    if (!isValidObjectId(companyLocationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const existing = await prisma.companyLocation.findFirst({
     where: {

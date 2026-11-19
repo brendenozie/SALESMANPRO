@@ -10,6 +10,9 @@ import { formatResponse } from "@/lib/formatResponse";
 export const GET = withApiHandler(async (request: Request, { params }: { params: { id: string } }) => {
 
 const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
 
     const cacheKey = buildTenantCacheKey('global', "writers", {});
@@ -39,6 +42,9 @@ return NextResponse.json(writer, { status: 200 });
 // PUT /api/admin/writers/[id] - Update a writer by ID
 export const PUT = withApiHandler(async (request: Request, context: any) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
 const body = await request.json();
 const {
@@ -110,6 +116,9 @@ company: true,
 export const DELETE = withApiHandler(async (request: Request, { params }: { params: { id: string } }) => {
 
 const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
 const writerToDelete = await prisma.writer.findUnique({
 where: { id },

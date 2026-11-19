@@ -18,6 +18,9 @@ async function updateAppointment(
   const doctorId = authCtx.doctor.id;
 
   const { id } = params; // Appointment ID
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   // 2. Read and Parse JSON body
   let body;

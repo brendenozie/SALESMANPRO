@@ -43,6 +43,9 @@ const putHandler = async (
 ) => {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const {
     name,
     description,
@@ -83,6 +86,9 @@ const deleteHandler = async (
 ) => {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   // Ensure plan is not tied to active subscriptions
   const subscriptions = await prisma.subscription.findMany({

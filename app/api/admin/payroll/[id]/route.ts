@@ -10,6 +10,9 @@ interface Params {
 // PATCH: Update grade and feedback
 async function updateSubmission(request: Request, { params }: Params) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { grade, comments, reviewedById, questionGrades } = body;
 
@@ -54,6 +57,9 @@ async function updateSubmission(request: Request, { params }: Params) {
 
 async function deleteSubmission(request: Request, { params }: Params) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   try {
     await prisma.assignmentSubmission.delete({ where: { id } });
     

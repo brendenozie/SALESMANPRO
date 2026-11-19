@@ -8,6 +8,9 @@ import { Prisma } from "@prisma/client";
 
 async function handleGet(request: Request, context: { params: { adminSlug: string, eventId: string } }) {
   const { adminSlug, eventId } = context.params;
+    if (!isValidObjectId(eventId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const cacheKey = `admin:company-events:${adminSlug || 'global'}:${eventId}`;
   try {
@@ -35,6 +38,9 @@ async function handleGet(request: Request, context: { params: { adminSlug: strin
 
 async function handlePut(request: Request, context: { params: { adminSlug: string, eventId: string } }) {
   const { adminSlug, eventId } = context.params;
+    if (!isValidObjectId(eventId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
 
   try {
@@ -68,6 +74,9 @@ async function handlePut(request: Request, context: { params: { adminSlug: strin
 
 async function handleDelete(request: Request, context: { params: { adminSlug: string, eventId: string } }) {
   const { adminSlug, eventId } = context.params;
+    if (!isValidObjectId(eventId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     await prisma.event.delete({

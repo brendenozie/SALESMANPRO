@@ -13,6 +13,9 @@ export const GET = withApiHandler(async (req, context: { params: Promise<{ id: s
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const mod = await prisma.module.findUnique({
     where: { id },
     include: {
@@ -30,6 +33,9 @@ export const PATCH = withApiHandler(async (req, context: { params: Promise<{ id:
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await req.json();
   const companyId = context.companyId || (context as any)?.user?.companyId || body.companyId;
   const { title, description, order, isPublished } = body;
@@ -75,6 +81,9 @@ export const DELETE = withApiHandler(async (req, context: { params: Promise<{ id
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(req.url);
   const companyId = searchParams.get("companyId");
 

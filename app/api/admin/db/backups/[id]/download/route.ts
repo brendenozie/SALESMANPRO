@@ -16,6 +16,9 @@ export const runtime = "nodejs";
 export const GET = withApiHandler(
   async (req, context) => {
     const backupId = context.params?.id;
+    if (!isValidObjectId(backupId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const { searchParams } = new URL(req.url);
     const format = searchParams.get("format"); // "json" | "raw"
 

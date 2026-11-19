@@ -10,6 +10,9 @@ const putClientLogic = async (request: Request, context: any) => {
   }
 
   const { clientId } = await Promise.resolve(context.params);
+    if (!isValidObjectId(clientId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { name, email, phone, membershipType, membershipStatus, photoUrl } = body;
 
@@ -100,6 +103,9 @@ const putClientLogic = async (request: Request, context: any) => {
       }
 
         const { clientId } = await Promise.resolve(context.params);
+    if (!isValidObjectId(clientId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
         const existingConsumer = await prisma.consumer.findFirst({
           where: { id: clientId, companyId },

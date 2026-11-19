@@ -16,6 +16,9 @@ enum ExamType {
 // GET /api/teacher/courses/[courseId]/assignments
 async function getAssignments(request: Request, { params }: { params: { courseId: string } }) {
   const { courseId } = params;
+    if (!isValidObjectId(courseId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const educatorId = searchParams.get('educatorId');
 

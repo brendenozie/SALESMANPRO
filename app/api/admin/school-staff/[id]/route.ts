@@ -33,6 +33,9 @@ async function formatStaffData(staffMember: any) {
 async function getStaff(req: Request, { params }: { params: { id: string } }) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     
     const cacheKey = buildTenantCacheKey(id, "school-staff", {});
 
@@ -68,6 +71,9 @@ async function getStaff(req: Request, { params }: { params: { id: string } }) {
 async function updateStaff(req: Request, { params }: { params: { id: string } }) {
  
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await req.json();
   const { name, email, phone, profilePicture, jobTitle, department, employmentStatus, startDate } = body;
 
@@ -107,6 +113,9 @@ async function updateStaff(req: Request, { params }: { params: { id: string } })
 async function deleteStaff(req: Request, { params }: { params: { id: string } }) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   try {
     const existingStaff = await prisma.staffProfile.findUnique({ where: { id }, select: { userId: true } });
     if (!existingStaff) return formatResponse(false, null, "Staff member not found", 404);

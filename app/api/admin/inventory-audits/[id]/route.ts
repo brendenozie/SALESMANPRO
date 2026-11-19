@@ -12,6 +12,9 @@ async function handleGetAudit(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const audit = await prisma.inventoryAudit.findUnique({
     where: { id },
     include: { conductor: { select: { id: true, name: true, email: true } } },
@@ -32,6 +35,9 @@ async function handlePutAudit(
   context: any
 ) {
   const { id } = await (context.params || context);
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
 
@@ -70,6 +76,9 @@ async function handleDeleteAudit(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const existing = await prisma.inventoryAudit.findUnique({
     where: { id },

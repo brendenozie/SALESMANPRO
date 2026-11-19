@@ -55,6 +55,9 @@ async function checkSubscriptionAccess(subscriptionId: string, context: any) {
 async function handleGET(_: Request, context: any) {
   try {
     const id = context?.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     if (!id) {
       return formatResponse(false, null, "Missing subscription ID", 400);
     }
@@ -80,6 +83,9 @@ async function handleGET(_: Request, context: any) {
 async function handlePUT(request: Request, context: any) {
   try {
     const id = context?.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     if (!id) {
       return formatResponse(false, null, "Missing subscription ID", 400);
     }
@@ -156,6 +162,9 @@ async function handlePUT(request: Request, context: any) {
 async function handleDELETE(_: Request, context: any) {
   try {
     const id = context?.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     if (!id) {
       return formatResponse(false, null, "Missing subscription ID", 400);
     }

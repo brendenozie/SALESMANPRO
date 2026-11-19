@@ -78,6 +78,9 @@ function transformExamResponse(exam: any) {
 async function getExam(request: Request, { params }: Params) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const cacheKey = buildTenantCacheKey(id, "exams", {});
 
@@ -133,6 +136,9 @@ async function getExam(request: Request, { params }: Params) {
 // =======================================================================
 async function updateExam(request: Request, context: any) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const companyId = context.companyId || context?.user?.companyId || body.companyId;
   const {
@@ -262,6 +268,9 @@ async function updateExam(request: Request, context: any) {
 async function deleteExam(request: Request, { params }: Params) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const existingExam = await prisma.exam.findUnique({ where: { id } });
   if (!existingExam) {

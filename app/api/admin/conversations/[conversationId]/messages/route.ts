@@ -58,6 +58,9 @@ export const GET = withApiHandler(
 
     // Await params per Next.js 15+ routing rules
     const { conversationId } = await context.params;
+    if (!isValidObjectId(conversationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const { searchParams } = new URL(request.url);
 
     const limit = Math.min(
@@ -175,6 +178,9 @@ export const POST = withApiHandler(
     },
   ) => {
     const { conversationId } = await context.params;
+    if (!isValidObjectId(conversationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = context.companyId || context.user?.companyId;
     const body = await request.json();
     const {

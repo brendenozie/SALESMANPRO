@@ -10,6 +10,9 @@ const VALID_EVENT_AUDIENCES = ["ALL","ACADEMIC_LEVEL","COURSE","EDUCATOR","STUDE
 
 async function getEvent(request: Request, { params }: { params: { id: string } }) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const event = await prisma.event.findUnique({
@@ -69,6 +72,9 @@ async function getEvent(request: Request, { params }: { params: { id: string } }
 
 async function patchEvent(request: Request, context: any) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
 
   try {
@@ -159,6 +165,9 @@ async function patchEvent(request: Request, context: any) {
 
 async function deleteEvent(request: Request, { params }: { params: { id: string } }) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   try {
     const existingEvent = await prisma.event.findUnique({ where: { id } });
     if (!existingEvent) return formatResponse(false, null, "Event not found", 404);

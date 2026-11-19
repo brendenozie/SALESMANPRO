@@ -10,6 +10,9 @@ interface RouteParams {
 // PUT /api/admin/library/fines/[id]
 const updateFineLogic = async (request: Request, context: any) => {
   const { id } = await (context.params || context);
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
   const body = await request.json();
@@ -42,6 +45,9 @@ export const PUT = withApiHandler(updateFineLogic, { requireAuth: true });
 // DELETE /api/admin/library/fines/[id]
 const deleteFineLogic = async (request: Request, { params }: RouteParams) => {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const companyId = searchParams.get("companyId");
 

@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { enforceMarketplaceAccess } from "@/lib/subscriptions/enforce-limits";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 // Helper to safely resolve route param in Next.js 15
 async function resolveParamId(context: HandlerContext): Promise<string | null> {
@@ -13,8 +14,8 @@ async function resolveParamId(context: HandlerContext): Promise<string | null> {
 // GET /api/admin/my-market-place/[id]
 async function handleGetListing(req: Request, context: HandlerContext) {
   const id = await resolveParamId(context);
-  if (!id) {
-    return formatResponse(false, null, "Listing ID is required", 400);
+  if (!id || !isValidObjectId(id)) {
+    return formatResponse(false, null, "Valid Listing ID is required", 400);
   }
 
   const listing = await prisma.marketplaceListings.findUnique({

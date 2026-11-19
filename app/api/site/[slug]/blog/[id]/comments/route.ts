@@ -45,6 +45,9 @@ export async function GET(
 
   try {
     const { slug, id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const company = await findCompanyCached(slug, "lean");
     if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
@@ -98,6 +101,9 @@ export async function POST(
 
   try {
     const { slug, id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
     if (!checkRateLimit(`${ip}:${id}`)) {
       return NextResponse.json({ error: "Rate limit exceeded. Please wait a minute." }, { status: 429 });
@@ -242,6 +248,9 @@ export async function PATCH(
 
   try {
     const { slug, id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const company = await findCompanyCached(slug, "lean");
     if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 

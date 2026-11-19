@@ -96,6 +96,9 @@ const studentIncludeConfig = {
 // --- GET /api/admin/students/[id] ---
 async function getStudent(req: Request, context: RouteContext) {
   const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const cacheKey = getDetailCacheKey(id);
 
   // 1. Read Cache
@@ -136,6 +139,9 @@ async function getStudent(req: Request, context: RouteContext) {
 // --- PATCH /api/admin/students/[id] ---
 async function updateStudent(req: Request, context: RouteContext) {
   const { id: studentId } = await context.params;
+    if (!isValidObjectId(studentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || (context as any).user?.companyId;
   const body = await req.json();
 
@@ -273,6 +279,9 @@ async function updateStudent(req: Request, context: RouteContext) {
 // --- DELETE /api/admin/students/[id] ---
 async function deleteStudent(req: Request, context: RouteContext) {
   const { id: studentId } = await context.params;
+    if (!isValidObjectId(studentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const student = await prisma.student.findUnique({
     where: { id: studentId },

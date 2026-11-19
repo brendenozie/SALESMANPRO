@@ -2,6 +2,7 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 const VALID_ANNOUNCEMENT_STATUSES = new Set([
   "PENDING",
@@ -56,6 +57,9 @@ const baseSelect = {
 export const GET = withApiHandler(async (request, context) => {
   const resolvedParams = await context.params;
   const { id } = resolvedParams;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid announcement ID", 400);
+  }
   const { searchParams } = new URL(request.url);
   const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
 
@@ -111,6 +115,9 @@ export const GET = withApiHandler(async (request, context) => {
 export const PATCH = withApiHandler(async (request, context) => {
   const resolvedParams = await context.params;
   const { id } = resolvedParams;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid announcement ID", 400);
+  }
   const { searchParams } = new URL(request.url);
   const companyId = searchParams.get("companyId");
 
@@ -263,6 +270,9 @@ export const PATCH = withApiHandler(async (request, context) => {
 export const DELETE = withApiHandler(async (request, context) => {
   const resolvedParams = await context.params;
   const { id } = resolvedParams;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid announcement ID", 400);
+  }
   const { searchParams } = new URL(request.url);
   const companyId = searchParams.get("companyId");
 

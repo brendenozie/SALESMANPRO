@@ -17,6 +17,9 @@ export async function GET(
 
   try {
     const { type: rawType, id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const { searchParams } = new URL(req.url);
     const templateId = searchParams.get("templateId") || undefined;
     const isDownload = searchParams.get("download") === "true";

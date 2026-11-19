@@ -35,6 +35,9 @@ async function formatPrescriptionData(prescription: any) {
 export const GET = withApiHandler(
   async (_req, { params, companyId, user }) => {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
     const tenantId = companyId || "global";
 
@@ -75,6 +78,9 @@ export const GET = withApiHandler(
 export const PUT = withApiHandler(
   async (_req, context: any) => {
     const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = context.companyId || context.user?.companyId;
     const user = context.user;
     const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";

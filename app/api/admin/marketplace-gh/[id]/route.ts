@@ -10,6 +10,9 @@ async function handlePatch(
   const rawParams = context.params;
   const resolvedParams = rawParams instanceof Promise ? await rawParams : rawParams;
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) {
     return formatResponse(false, null, "Listing ID is required", 400);

@@ -9,6 +9,9 @@ interface RouteParams {
 // PUT /api/admin/library/reservations/[id]
 const updateResLogic = async (request: Request, { params }: RouteParams) => {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
 
   const existing = await prisma.libraryReservation.findUnique({
@@ -33,6 +36,9 @@ export const PUT = withApiHandler(updateResLogic, { requireAuth: true });
 // DELETE /api/admin/library/reservations/[id]
 const deleteResLogic = async (request: Request, { params }: RouteParams) => {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const existing = await prisma.libraryReservation.findUnique({
     where: { id },

@@ -82,6 +82,9 @@ export const GET = withApiHandler(async (_req, { params }) => {
 
 export const PATCH = withApiHandler(async (req, context) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context?.user?.companyId;
   const body = await req.json();
   const { academicLevelIds, educatorIds, ...data } = body;

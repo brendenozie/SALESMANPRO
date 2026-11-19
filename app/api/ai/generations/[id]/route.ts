@@ -11,11 +11,15 @@ import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { aiService } from "@/lib/ai/aiService";
 import { creditLedger } from "@/lib/ai/creditLedger";
 import prisma from "@/server/db/prismadb";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
     return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+  if (!isValidObjectId(params?.id)) {
+    return NextResponse.json({ success: false, error: "Invalid generation ID" }, { status: 400 });
   }
 
   try {
@@ -39,6 +43,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
     return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+  }
+  if (!isValidObjectId(params?.id)) {
+    return NextResponse.json({ success: false, error: "Invalid generation ID" }, { status: 400 });
   }
 
   try {

@@ -7,6 +7,9 @@ const putLessonLogic = async (
   context: { params: { id: string } },
 ) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const {
     title,
@@ -62,6 +65,9 @@ const deleteLessonLogic = async (
   context: { params: { id: string } },
 ) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) {
     return formatResponse(false, null, "Lesson ID is required", 400);

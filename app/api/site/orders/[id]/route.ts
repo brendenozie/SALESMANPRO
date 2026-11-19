@@ -10,6 +10,9 @@ async function GETHandler(req: Request, { params }: { params: { id: string } }) 
   if (!session) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
 
   const id = params.id;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
   const order = await prisma.customerOrder.findFirst({
     where: { id, consumerId: (session.user as any).id },
     include: { items: { include: { marketplaceListing: true } } },

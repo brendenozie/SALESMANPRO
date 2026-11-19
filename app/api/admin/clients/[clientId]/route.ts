@@ -21,6 +21,9 @@ const getClient = async (
   context: { params: { id: string }; user?: any }
 ) => {
   const clientId = context.params.id;
+    if (!isValidObjectId(clientId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const searchParams = new URL(_req.url).searchParams;
   const companyId = context.user?.companyId;
 
@@ -67,6 +70,9 @@ const updateClient = async (
   context: { params: { id: string }; user?: any }
 ) => {
   const clientId = context.params.id;
+    if (!isValidObjectId(clientId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!clientId) {
     return formatResponse(false, null, "Missing client id", 400);
   }
@@ -117,6 +123,9 @@ const deleteClient = async (
   context: { params: { id: string }; user?: any }
 ) => {
   const clientId = context.params.id;
+    if (!isValidObjectId(clientId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const searchParams = new URL(_req.url).searchParams;
   const companyId = searchParams.get("companyId") || context.user?.companyId;
 

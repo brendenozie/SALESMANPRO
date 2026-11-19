@@ -10,6 +10,9 @@ async function getStore(req: Request, { params }: { params: { id: string } }) {
   
   try {
     const storeId = params.id;
+    if (!isValidObjectId(storeId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     const cacheKey = buildTenantCacheKey(storeId, "stores", {});
 

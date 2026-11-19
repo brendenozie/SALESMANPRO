@@ -6,6 +6,9 @@ import { ExamType } from "@prisma/client"; // Use the enum from Prisma client
 // GET /api/teacher/courses/[courseId]/exams
 async function getExams(request: Request, { params }: { params: { courseId: string } }) {
   const { courseId } = params;
+    if (!isValidObjectId(courseId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   
   // Extract context from query params

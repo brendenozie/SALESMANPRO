@@ -47,6 +47,9 @@ async function handlePUT(request: Request, context: any) {
   try {
     const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
     const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = context.companyId;
 
     if (!id) {
@@ -104,6 +107,9 @@ async function handleDELETE(_request: Request, context: any) {
   try {
     const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
     const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = context.companyId;
 
     if (!id) {

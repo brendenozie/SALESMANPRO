@@ -7,6 +7,9 @@ import { Prisma, RegistrationStatus } from "@prisma/client"; // Assuming Registr
 
 async function handlePut(request: Request, context: { params: { adminSlug: string, registrationId: string } }) {
   const { adminSlug, registrationId } = context.params;
+    if (!isValidObjectId(registrationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { status, notes } = body;
 

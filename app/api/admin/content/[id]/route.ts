@@ -7,6 +7,9 @@ import { ContentStatus, ContentType } from "@prisma/client";
 export const GET = withApiHandler(async (_req, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) return formatResponse(false, null, "Content ID is required", 400);
 
@@ -101,6 +104,9 @@ export const GET = withApiHandler(async (_req, context: any) => {
 export const PUT = withApiHandler(async (request, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) return formatResponse(false, null, "Content ID is required", 400);
 
@@ -176,6 +182,9 @@ export const PUT = withApiHandler(async (request, context: any) => {
 export const DELETE = withApiHandler(async (_request, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) return formatResponse(false, null, "Content ID is required", 400);
 

@@ -16,6 +16,9 @@ export async function POST(
   try {
     const resolvedParams = await params;
     const propertyId = resolvedParams?.id;
+    if (!isValidObjectId(propertyId)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
 
     if (!propertyId) {
       return NextResponse.json({ error: "Property ID is required" }, { status: 400 });

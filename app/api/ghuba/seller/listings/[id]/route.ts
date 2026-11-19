@@ -22,6 +22,9 @@ export async function PATCH(
     }
 
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const body = await req.json();
 
     const listing = await prisma.marketplaceListings.findUnique({
@@ -172,6 +175,9 @@ export async function DELETE(
     }
 
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
 
     const listing = await prisma.marketplaceListings.findUnique({
       where: { id },

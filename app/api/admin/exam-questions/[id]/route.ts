@@ -41,6 +41,9 @@ function transformQuestionResponse(question: any) {
 async function getQuestion(request: Request, { params }: Params) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const cacheKey = buildTenantCacheKey(id, "exam-questions", {});
 
@@ -82,6 +85,9 @@ async function getQuestion(request: Request, { params }: Params) {
 async function updateQuestion(request: Request, { params }: Params) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const {
     examId, // Typically not changed
@@ -171,6 +177,9 @@ async function updateQuestion(request: Request, { params }: Params) {
 async function deleteQuestion(request: Request, { params }: Params) {
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const existingQuestion = await prisma.examQuestion.findUnique({
     where: { id },

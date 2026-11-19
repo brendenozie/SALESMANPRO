@@ -10,6 +10,9 @@ async function repeatStudent(
 ) {
   try {
     const studentId = params.id;
+    if (!isValidObjectId(studentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const body = await req.json();
     const { year, term, session, classRoomId, reason } = body;
 

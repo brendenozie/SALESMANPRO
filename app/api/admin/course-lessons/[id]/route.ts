@@ -14,6 +14,9 @@ export const PATCH = withApiHandler(
     if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
     const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const body = await request.json();
     const companyId = (context as any).companyId || (context as any)?.user?.companyId || body.companyId;
     const {
@@ -83,6 +86,9 @@ export const DELETE = withApiHandler(
     if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
     const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const { searchParams } = new URL(request.url);
     const companyId = searchParams.get("companyId");
 

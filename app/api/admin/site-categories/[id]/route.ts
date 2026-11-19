@@ -14,6 +14,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 export const PATCH = withApiHandler(async (request, { params }) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { name, icon, status, variants } = body;
 
@@ -49,6 +52,9 @@ export const PATCH = withApiHandler(async (request, { params }) => {
 
 export const DELETE = withApiHandler(async (request, { params }) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   // MongoDB doesn't have native Cascade Delete in Prisma schema 
   // so we manually clean up the variants first

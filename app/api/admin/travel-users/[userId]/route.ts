@@ -7,6 +7,9 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
   async function handleDELETE(_request: Request, context: HandlerContext) {
     const companyId = context.companyId;
     const userId = context.params?.userId;
+    if (!isValidObjectId(userId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     if (!companyId) return formatResponse(false, null, "Company context is required", 400);
     if (!userId) return formatResponse(false, null, "User ID is required", 400);
 

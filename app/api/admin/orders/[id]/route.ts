@@ -10,6 +10,9 @@ type RouteParams = { params: Promise<{ id: string }> };
 
 async function handleUpdateWholeOrder(req: Request, context: any) {
   const { id: orderId } = await (context.params || context);
+    if (!isValidObjectId(orderId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status") as OrderStatus;
   const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");

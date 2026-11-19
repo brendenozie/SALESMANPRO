@@ -6,6 +6,9 @@ import { formatResponse } from "@/lib/formatResponse";
 
 export const PATCH = withApiHandler(async (request: Request, { params }: any) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
 
   const updatedRoute = await prisma.transportRoute.update({
@@ -24,6 +27,9 @@ export const PATCH = withApiHandler(async (request: Request, { params }: any) =>
 
 export const DELETE = withApiHandler(async (request: Request, { params }: any) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   await prisma.transportRoute.delete({ where: { id } });
   
     try {

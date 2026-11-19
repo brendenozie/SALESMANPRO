@@ -1,5 +1,6 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import prisma from "@/server/db/prismadb";
 import { Prisma } from "@prisma/client";
@@ -32,6 +33,9 @@ const flattenMaterial = (m: any) => ({
 
 
 export const GET = withApiHandler(async (req, { params }) => {
+  if (!isValidObjectId(params?.id)) {
+    return formatResponse(false, null, "Invalid material ID", 400);
+  }
   
   const cacheKey = buildTenantCacheKey(params.id, "course-materials", {});
 
@@ -111,6 +115,7 @@ export const DELETE = withApiHandler(async (req, { params }) => {
 
 
 // import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 

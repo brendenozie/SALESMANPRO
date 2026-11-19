@@ -22,6 +22,9 @@ async function addSubcategory(req: Request, { params }: { params: { id: string }
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = params; // StoreCategory ID
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const body = await req.json();

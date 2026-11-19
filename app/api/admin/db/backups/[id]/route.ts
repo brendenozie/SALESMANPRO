@@ -15,6 +15,9 @@ export const runtime = "nodejs";
 export const GET = withApiHandler(
   async (req, context) => {
     const backupId = context.params?.id;
+    if (!isValidObjectId(backupId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!backupId) {
       return formatResponse(false, null, "Backup ID required", 400);
@@ -49,6 +52,9 @@ export const GET = withApiHandler(
 export const DELETE = withApiHandler(
   async (req, context) => {
     const backupId = context.params?.id;
+    if (!isValidObjectId(backupId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!backupId) {
       return formatResponse(false, null, "Backup ID required", 400);

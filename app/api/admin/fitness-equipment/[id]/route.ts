@@ -11,6 +11,9 @@ import { updateEquipment } from "@/server/services/fitnessService";
       }
 
             const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
             const item = await prisma.equipment.findFirst({
               where: { id, companyId },
               include: {
@@ -38,6 +41,9 @@ return formatResponse(true, item, "Equipment retrieved", 200);
       }
 
       const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
       const body = await request.json();
 
       try {
@@ -58,6 +64,9 @@ return formatResponse(true, item, "Equipment retrieved", 200);
       }
 
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const existing = await prisma.equipment.findFirst({
     where: { id, companyId },
     select: { id: true },

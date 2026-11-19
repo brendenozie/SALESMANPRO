@@ -8,6 +8,9 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 // PUT /api/subscriptions/[id] - Update subscription
 async function handlePUT(request: Request, context: any) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
 
   try {
@@ -48,6 +51,9 @@ async function handleDELETE(request: Request, { params }: { params: { id: string
 
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     await prisma.subscription.delete({ where: { id } });

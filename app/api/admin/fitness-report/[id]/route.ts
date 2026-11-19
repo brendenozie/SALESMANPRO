@@ -19,6 +19,9 @@ type RouteContext = {
 const getPropertyLogic = async (request: Request, { params }: RouteContext) => {
 
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     const cacheKey = buildTenantCacheKey(id, "fitness-report", {});
 
@@ -58,6 +61,9 @@ const getPropertyLogic = async (request: Request, { params }: RouteContext) => {
 // =======================================================================
 const putPropertyLogic = async (request: Request, { params }: RouteContext) => {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const body = await request.json();
 
     const {
@@ -125,6 +131,9 @@ const putPropertyLogic = async (request: Request, { params }: RouteContext) => {
 // =======================================================================
 const deletePropertyLogic = async (request: Request, { params }: RouteContext) => {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     try {
         await prisma.property.delete({

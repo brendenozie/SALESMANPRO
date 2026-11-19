@@ -10,6 +10,9 @@ import { formatResponse } from '@/lib/formatResponse';
 async function handleGET(_: Request, { params }: { params: { id: string } }) {
   try {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     
     const cacheKey = buildTenantCacheKey('global', "subscriptions-companies", {});
@@ -52,6 +55,9 @@ async function handleGET(_: Request, { params }: { params: { id: string } }) {
 async function handlePUT(request: Request, { params }: { params: { id: string } }) {
   try {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const body = await request.json();
 
     const {
@@ -107,6 +113,9 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
 async function handleDELETE(_: Request, { params }: { params: { id: string } }) {
   try {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     const exists = await prisma.subscriptionCompany.findUnique({ where: { id } });
 

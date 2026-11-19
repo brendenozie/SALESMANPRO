@@ -11,6 +11,9 @@ async function putHandler(request: Request, { params }: { params: { id: string }
   const doctorId = authCtx.doctor.id;
 
   const { id } = params; // Prescription ID
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { status, notes, instructions, expiryDate } = body; // Allow specific fields to be updated
 

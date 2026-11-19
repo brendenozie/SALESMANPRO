@@ -5,6 +5,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 async function getStudents(req: Request, { params }: { params: { academicLevelId: string } }) {
   const { academicLevelId } = params;
+    if (!isValidObjectId(academicLevelId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(req.url);
   const teacherId = searchParams.get("teacherId");
   const classId = searchParams.get("classId");

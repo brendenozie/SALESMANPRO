@@ -21,6 +21,12 @@ async function updateSubcategory(req: Request, { params }: { params: { id: strin
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id, subId } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!isValidObjectId(subId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const body = await req.json();
@@ -70,6 +76,12 @@ async function deleteSubcategory(req: Request, { params }: { params: { id: strin
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id, subId } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!isValidObjectId(subId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const storeCategory = await prisma.storeCategory.findUnique({ where: { id } });

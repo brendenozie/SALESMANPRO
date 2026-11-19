@@ -45,6 +45,9 @@ async function getDoctor(
   context: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
   const companyId = context.companyId || context.user?.companyId;
   const tenantId = companyId || "global";
@@ -86,6 +89,9 @@ async function updateDoctor(
   context: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
   const body = await req.json();
   const {
@@ -166,6 +172,9 @@ async function deleteDoctor(
   context: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
   const doctor = await prisma.doctor.findUnique({

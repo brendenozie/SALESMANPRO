@@ -7,6 +7,9 @@ import { Prisma } from "@prisma/client";
 // Scoped to context.companyId
 export const POST = withApiHandler(async (req: Request, context: any) => {
   const assignmentId = context.params?.id;
+    if (!isValidObjectId(assignmentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await req.json();
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { studentId, courseId, responses = [] } = body;
@@ -72,6 +75,9 @@ export const POST = withApiHandler(async (req: Request, context: any) => {
 
 export const GET = withApiHandler(async (_req: Request, context: any) => {
   const assignmentId = context.params?.id;
+    if (!isValidObjectId(assignmentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const cacheKey = buildTenantCacheKey(assignmentId, "submit", {});
 
   try {
@@ -124,6 +130,9 @@ export const GET = withApiHandler(async (_req: Request, context: any) => {
 
 export const DELETE = withApiHandler(async (_req, context: any) => {
   const assignmentId = context.params?.id;
+    if (!isValidObjectId(assignmentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   try {
     await prisma.courseAssignment.delete({ where: { id: assignmentId } });
     

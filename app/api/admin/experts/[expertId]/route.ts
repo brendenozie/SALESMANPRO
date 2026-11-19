@@ -52,6 +52,9 @@ function formatExpertData(expertData : Expert) {
 // Updates an existing expert's details.
 async function updateExpert(request: Request, context: any) {
   const { adminSlug, expertId } = context.params;
+    if (!isValidObjectId(expertId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context?.user?.companyId;
 
   const body = await request.json();
@@ -146,6 +149,9 @@ async function updateExpert(request: Request, context: any) {
 async function deleteExpert(request: Request, { params }: Params) {
   
   const { adminSlug, expertId } = params;
+    if (!isValidObjectId(expertId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   // 1. Verify company and expert existence
   const company = await prisma.company.findUnique({

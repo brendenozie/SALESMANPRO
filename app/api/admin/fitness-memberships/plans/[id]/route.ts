@@ -10,6 +10,9 @@ import prisma from "@/server/db/prismadb";
       }
 
       const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
       const plan = await prisma.membershipPlan.findFirst({
         where: { id, companyId },
       });
@@ -31,6 +34,9 @@ import prisma from "@/server/db/prismadb";
       }
 
       const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
       const existing = await prisma.membershipPlan.findFirst({
         where: { id, companyId },
         select: { id: true },
@@ -70,6 +76,9 @@ import prisma from "@/server/db/prismadb";
       }
 
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const existing = await prisma.membershipPlan.findFirst({
     where: { id, companyId },
     select: { id: true },

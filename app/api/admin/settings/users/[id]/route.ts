@@ -10,6 +10,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 async function updateUser(req: Request, { params }: { params: { id: string } }) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!id) return formatResponse(false, null, "User ID is required", 400);
 
   try {
@@ -37,6 +40,9 @@ async function updateUser(req: Request, { params }: { params: { id: string } }) 
 async function deleteUser(req: Request, { params }: { params: { id: string } }) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!id) return formatResponse(false, null, "User ID is required", 400);
 
   try {

@@ -16,6 +16,9 @@ import { formatResponse } from "@/lib/formatResponse";
 const getHandler = async (request: Request, { params }: { params: { id: string } }) => {
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const course = await prisma.course.findUnique({
@@ -41,6 +44,9 @@ const getHandler = async (request: Request, { params }: { params: { id: string }
  */
 const putHandler = async (request: Request, context: any) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
 
   try {
@@ -118,6 +124,9 @@ const putHandler = async (request: Request, context: any) => {
 const deleteHandler = async (request: Request, { params }: { params: { id: string } }) => {
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     await prisma.courseAcademicLevel.deleteMany({ where: { courseId: id } });

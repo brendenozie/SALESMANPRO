@@ -12,6 +12,9 @@ async function getSubject(req: Request, { params }: { params: { id: string } }) 
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   
   // 
   const cacheKey = buildTenantCacheKey(id, "schedule", {});
@@ -61,6 +64,9 @@ async function updateSubject(req: Request, { params }: { params: { id: string } 
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const body = await req.json();
@@ -95,6 +101,9 @@ async function deleteSubject(req: Request, { params }: { params: { id: string } 
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     // const deletedSubject = await prisma.subject.delete({ where: { id } });

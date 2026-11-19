@@ -11,6 +11,9 @@ import { Prisma } from '@prisma/client';
 async function handlePut(request: Request, context: { params: { adminSlug: string; commId: string }; user?: any; companyId?: string }) {
   const companyId = context.companyId || context.user?.companyId;
   const { adminSlug, commId } = context.params;
+    if (!isValidObjectId(commId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { subject, content, communicationType, status, recipients, scheduledDate } = body;
 
@@ -60,6 +63,9 @@ async function handlePut(request: Request, context: { params: { adminSlug: strin
 
 async function handleDelete(request: Request, context: { params: { adminSlug: string; commId: string } }) {
   const { adminSlug, commId } = context.params;
+    if (!isValidObjectId(commId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     // ATOMIC DELETE: Only deletes if the ID exists AND the slug matches the company relation

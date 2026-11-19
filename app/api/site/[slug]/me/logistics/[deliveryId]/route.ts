@@ -33,6 +33,9 @@ export async function PATCH(
     }
 
     const { slug, deliveryId } = await params;
+    if (!isValidObjectId(deliveryId)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const body = await req.json();
     const { action, scheduledFor, reason } = body;
 

@@ -12,6 +12,9 @@ async function getTaskById(
   // NOTE: Manual authentication (verifyAuth) and try/catch are removed.
   
   const amaId = params.id; // Renaming variable to be more domain-specific, matching your original code
+    if (!isValidObjectId(amaId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(req.url);
 
   // --- Pagination Parameter Validation (Even though we only fetch one item) ---

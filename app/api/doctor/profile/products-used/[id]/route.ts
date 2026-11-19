@@ -12,6 +12,9 @@ async function putHandler(
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = params; // Appointment ID
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const doctorId = searchParams.get("doctorId"); // Doctor making the update
   const body = await request.json();

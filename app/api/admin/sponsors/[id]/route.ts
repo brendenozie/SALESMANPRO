@@ -7,6 +7,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 async function getSponsor(req: Request, context: any) {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) return formatResponse(false, null, "Sponsor ID is required", 400);
 
@@ -38,6 +41,9 @@ async function getSponsor(req: Request, context: any) {
 async function updateSponsor(req: Request, context: any) {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) return formatResponse(false, null, "Sponsor ID is required", 400);
 
@@ -81,6 +87,9 @@ async function updateSponsor(req: Request, context: any) {
 async function deleteSponsor(req: Request, context: any) {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) return formatResponse(false, null, "Sponsor ID is required", 400);
 

@@ -38,6 +38,9 @@ async function getInvoice(
   { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
   const tenantId = companyId || "global";
 
@@ -76,6 +79,9 @@ async function updateInvoice(
   context: any,
 ) {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const user = context.user;
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
@@ -144,6 +150,9 @@ async function deleteInvoice(
   { params, companyId, user }: { params: { id: string }; companyId?: string; user?: any },
 ) {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
   const existingInvoice = await prisma.patientInvoices.findUnique({

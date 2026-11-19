@@ -7,6 +7,9 @@ const putModuleLogic = async (
   context: { params: { id: string } },
 ) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || (context as any)?.user?.companyId || (await request.clone().json().catch(() => ({}))).companyId;
   const body = await request.json();
   const { title, description, courseId, order, isPublished } = body;
@@ -40,6 +43,9 @@ const deleteModuleLogic = async (
   context: { params: { id: string } },
 ) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) {
     return formatResponse(false, null, "Module ID is required", 400);

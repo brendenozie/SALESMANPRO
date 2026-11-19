@@ -34,6 +34,9 @@ async function getInventoryItem(
   { params }: { params: { adminSlug: string; id: string } }
 ) {
   const { adminSlug, id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   
   const cacheKey = buildTenantCacheKey(adminSlug, "items", {});
 
@@ -105,6 +108,9 @@ async function updateInventoryItem(
   context: any
 ) {
   const { adminSlug, id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
   const { quantity, reorderThreshold, userId } = body; // userId of the admin for logging
@@ -157,6 +163,9 @@ async function deleteInventoryItem(
   { params }: { params: { adminSlug: string; id: string } }
 ) {
   const { adminSlug, id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const validation = await validateInventoryAccess(adminSlug, id);
 
   if (validation.error) {

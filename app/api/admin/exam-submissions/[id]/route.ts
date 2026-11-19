@@ -40,6 +40,9 @@ function transformSubmissionResponse(submission: any) {
 async function updateSubmission(request: Request, { params }: Params) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { score, feedback, ...rest } = body;
 
@@ -90,6 +93,9 @@ async function updateSubmission(request: Request, { params }: Params) {
 async function deleteSubmission(request: Request, { params }: Params) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const deletedSubmission = await prisma.examSubmission.delete({

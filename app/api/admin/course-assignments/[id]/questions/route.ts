@@ -7,6 +7,9 @@ import { formatResponse } from "@/lib/formatResponse";
 export const POST = withApiHandler(
   async (req: Request, { params }: { params: { id: string } }) => {
     const assignmentId = params.id;
+    if (!isValidObjectId(assignmentId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     const body = await req.json();
     const { questions } = body;

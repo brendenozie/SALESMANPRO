@@ -42,6 +42,9 @@ const toInt = (value: unknown) =>
 export const GET = withApiHandler(async (_, context: any) => {
   const params = context?.params || {};
   const { adminSlug, ticketProductId } = params;
+    if (!isValidObjectId(ticketProductId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
@@ -107,6 +110,9 @@ export const GET = withApiHandler(async (_, context: any) => {
 export const PUT = withApiHandler(async (request, context: any) => {
   const params = context?.params || {};
   const { adminSlug, ticketProductId } = params;
+    if (!isValidObjectId(ticketProductId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
 
   const { type, description, price, quantity, isAvailable } = body;
@@ -157,6 +163,9 @@ export const PUT = withApiHandler(async (request, context: any) => {
 export const DELETE = withApiHandler(async (_, context: any) => {
   const params = context?.params || {};
   const { adminSlug, ticketProductId } = params;
+    if (!isValidObjectId(ticketProductId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {

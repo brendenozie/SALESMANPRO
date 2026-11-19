@@ -17,6 +17,9 @@ const CLASSROOM_SELECT = {
 // GET /api/classrooms/[id]
 export const GET = withApiHandler(async (req, context: { params: { id: string }, user?: any }) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const searchParams = new URL(req.url).searchParams;
   const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId"); // Allow companyId override for flexibility, default to user's company
   
@@ -48,6 +51,9 @@ export const GET = withApiHandler(async (req, context: { params: { id: string },
 // PATCH /api/classrooms/[id]
 export const PATCH = withApiHandler(async (request, context: { params: { id: string }, user?: any }) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
    const searchParams = new URL(request.url).searchParams;
   const companyId = searchParams.get("companyId") || context.user?.companyId; // Allow companyId override for flexibility, default to user's company
   
@@ -83,6 +89,9 @@ export const PATCH = withApiHandler(async (request, context: { params: { id: str
 // DELETE /api/classrooms/[id]
 export const DELETE = withApiHandler(async (request, context: { params: { id: string }, user?: any }) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const searchParams = new URL(request.url).searchParams;
   const companyId = searchParams.get("companyId") || context.user?.companyId;
 

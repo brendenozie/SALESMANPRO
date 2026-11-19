@@ -19,6 +19,9 @@ async function getHandler(
   }
 
   const { storeId } = params;
+    if (!isValidObjectId(storeId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     const cacheKey = `store:${storeId}:companyLocations`;
 
@@ -96,6 +99,9 @@ async function postHandler(
   context: any
 ) {
   const storeId = context.params?.storeId || context.params?.id;
+    if (!isValidObjectId(storeId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId || storeId;
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);

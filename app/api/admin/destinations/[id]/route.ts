@@ -7,6 +7,9 @@ import { formatResponse } from "@/lib/formatResponse";
 async function getDestination(_req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!companyId) return formatResponse(false, null, "Company context is required", 400);
   if (!id) return formatResponse(false, null, "Destination ID is required", 400);
 
@@ -36,6 +39,9 @@ async function getDestination(_req: Request, context: HandlerContext) {
   async function updateDestination(req: Request, context: HandlerContext) {
     const companyId = context.companyId;
     const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     if (!companyId) return formatResponse(false, null, "Company context is required", 400);
     if (!id) return formatResponse(false, null, "Destination ID is required", 400);
 
@@ -96,6 +102,9 @@ async function getDestination(_req: Request, context: HandlerContext) {
     async function deleteDestination(_req: Request, context: HandlerContext) {
       const companyId = context.companyId;
       const id = context.params?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
       if (!companyId) return formatResponse(false, null, "Company context is required", 400);
       if (!id) return formatResponse(false, null, "Destination ID is required", 400);
 

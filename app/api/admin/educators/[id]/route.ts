@@ -90,6 +90,9 @@ const formatEducatorResponse = (educator: any) => {
 async function getEducator(request: Request, context: RouteContext) {
   await verifyAuth(request);
   const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const cacheKey = getDetailCacheKey(id);
 
   // 1. Read Cache Node
@@ -134,6 +137,9 @@ async function updateEducator(request: Request, context: RouteContext) {
   await verifyAuth(request);
   const companyId = context.companyId || (context as any)?.user?.companyId;
   const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
 
   const {
@@ -258,6 +264,9 @@ async function updateEducator(request: Request, context: RouteContext) {
 async function deleteEducator(request: Request, context: RouteContext) {
   await verifyAuth(request);
   const { id } = await context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const existingEducator = await prisma.educator.findUnique({
     where: { id },

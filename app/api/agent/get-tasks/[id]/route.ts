@@ -11,6 +11,9 @@ async function getTask(req: Request, { params }: { params: { id: string } }) {
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(req.url);
 
   const limit = clampLimit(searchParams.get("limit"), 10, 100);

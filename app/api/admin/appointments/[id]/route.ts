@@ -2,6 +2,7 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { transitionServiceBookingStatus } from "@/lib/services/serviceLifecycle";
 
 function formatServiceBookingAsAppointment(sb: any) {
@@ -84,6 +85,9 @@ export const GET = withApiHandler(async (request, context) => {
 
   const resolvedParams = await context.params;
   const { id } = resolvedParams;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid appointment ID", 400);
+  }
   const { searchParams } = new URL(request.url);
   const requestedCompanyId = searchParams.get("companyId");
   const companyId = authorizedCompanyId || requestedCompanyId;
@@ -180,6 +184,9 @@ export const PUT = withApiHandler(async (request, context) => {
 
   const resolvedParams = await context.params;
   const { id } = resolvedParams;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid appointment ID", 400);
+  }
 
   try {
     const body = await request.json();
@@ -314,6 +321,9 @@ export const DELETE = withApiHandler(async (request, context) => {
 
   const resolvedParams = await context.params;
   const { id } = resolvedParams;
+  if (!isValidObjectId(id)) {
+    return formatResponse(false, null, "Invalid appointment ID", 400);
+  }
   const { searchParams } = new URL(request.url);
   const requestedCompanyId = searchParams.get("companyId");
   const companyId = authorizedCompanyId || requestedCompanyId;

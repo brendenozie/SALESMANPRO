@@ -9,6 +9,9 @@ async function handleGET(request: Request, context: any) {
   try {
     const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
     const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!id) return formatResponse(false, null, "Video ID is required", 400);
 
@@ -59,6 +62,9 @@ async function handlePUT(request: Request, context: any) {
   try {
     const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
     const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!id) return formatResponse(false, null, "Video ID is required", 400);
 
@@ -129,6 +135,9 @@ async function handleDELETE(request: Request, context: any) {
   try {
     const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
     const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!id) return formatResponse(false, null, "Video ID is required", 400);
 

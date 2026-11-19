@@ -6,6 +6,9 @@ import { formatResponse } from "@/lib/formatResponse";
 
 async function handleGet(request: Request, context: { params: { adminSlug: string, registrationId: string } }) {
   const { adminSlug, registrationId } = context.params;
+    if (!isValidObjectId(registrationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const cacheKey = `admin:attendee:${adminSlug || 'global'}:${registrationId}`;
   try {

@@ -9,6 +9,9 @@ import { formatResponse } from "@/lib/formatResponse";
 const getLocation = async (req: Request, { params }: { params: { id: string } }) => {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   
     const cacheKey = buildTenantCacheKey(id, "properties-locations", {});
 
@@ -50,6 +53,9 @@ const updateLocation = async (req: Request, { params }: { params: { id: string }
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { name, description, latitude, longitude, parentLocationId } = await req.json();
 
   const updatedLocation = await prisma.location.update({
@@ -71,6 +77,9 @@ const deleteLocation = async (req: Request, { params }: { params: { id: string }
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const propertiesCount = await prisma.property.count({ where: { locationId: id } });
   if (propertiesCount > 0) {

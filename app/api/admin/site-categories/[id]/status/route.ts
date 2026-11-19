@@ -6,6 +6,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 export const PATCH = withApiHandler(async (request, { params }) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { status } = body; // Expecting "active" or "inactive"
 

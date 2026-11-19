@@ -32,6 +32,9 @@ async function updateDonation(request: Request, context: Context) {
   }
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const existing = await prisma.donation.findFirst({
     where: {
       id,
@@ -114,6 +117,9 @@ async function deleteDonation(_request: Request, context: Context) {
   }
 
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const existing = await prisma.donation.findFirst({
     where: {
       id,

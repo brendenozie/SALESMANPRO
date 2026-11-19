@@ -33,6 +33,9 @@ async function handleGet(
   },
 ) {
   const { conversationId } = await context.params;
+    if (!isValidObjectId(conversationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || (context as any)?.user?.companyId;
 
   const conversation = await prisma.conversation.findUnique({
@@ -104,6 +107,9 @@ async function handlePatch(
   },
 ) {
   const { conversationId } = await context.params;
+    if (!isValidObjectId(conversationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { title } = body;
 
@@ -185,6 +191,9 @@ async function handleDelete(
   },
 ) {
   const { conversationId } = await context.params;
+    if (!isValidObjectId(conversationId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     // 1️⃣ Fetch metadata prior to deletion for cache cleanup

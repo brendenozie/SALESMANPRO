@@ -12,6 +12,9 @@ async function handleGetAsset(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const asset = await prisma.asset.findUnique({
     where: { id },
     include: { tracking: true },
@@ -32,6 +35,9 @@ async function handlePutAsset(
   context: any
 ) {
   const { id } = await (context.params || context);
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const companyId = context.companyId || context.user?.companyId;
   const body = await request.json();
 
@@ -75,6 +81,9 @@ async function handleDeleteAsset(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const existing = await prisma.asset.findUnique({
     where: { id },

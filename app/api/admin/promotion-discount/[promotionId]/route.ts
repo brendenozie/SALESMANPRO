@@ -19,6 +19,9 @@ const formatDiscount = (value: number, type: string) => {
 export const PUT = withApiHandler(async (request, context: any) => {
   const companyId = context.companyId || context.user?.companyId;
   const { adminSlug, promotionId } = params;
+    if (!isValidObjectId(promotionId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const body = await request.json();
   const {
@@ -114,6 +117,9 @@ export const PUT = withApiHandler(async (request, context: any) => {
 // DELETE /api/admin/[adminSlug]/promotions/[promotionId]
 export const DELETE = withApiHandler(async (_request, { params }) => {
   const { adminSlug, promotionId } = params;
+    if (!isValidObjectId(promotionId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const company = await prisma.company.findUnique({
     where: { slug: adminSlug },

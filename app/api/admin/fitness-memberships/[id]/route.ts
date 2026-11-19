@@ -12,6 +12,9 @@ import { FitnessMembershipStatus } from "@prisma/client";
       }
 
               const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
               const membership = await prisma.fitnessMembership.findFirst({
                 where: { id, companyId },
                 include: {
@@ -45,6 +48,9 @@ return formatResponse(true, membership, "Membership retrieved", 200);
       }
 
       const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
       const body = await request.json();
 
       try {
@@ -70,6 +76,9 @@ return formatResponse(true, membership, "Membership retrieved", 200);
       }
 
       const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const updated = await updateMembershipStatus(companyId, id, {

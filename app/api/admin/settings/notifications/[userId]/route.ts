@@ -11,6 +11,9 @@ async function getUserSettings(req: Request, { params }: { params: { userId: str
   
 
   const { userId } = params;
+    if (!isValidObjectId(userId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!userId) return formatResponse(false, null, "User ID is required", 400);
 
   
@@ -45,6 +48,9 @@ async function updateUserSettings(req: Request, { params }: { params: { userId: 
   
 
   const { userId } = params;
+    if (!isValidObjectId(userId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   if (!userId) return formatResponse(false, null, "User ID is required", 400);
 
   try {

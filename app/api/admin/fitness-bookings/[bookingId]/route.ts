@@ -23,6 +23,9 @@ const putBookingLogic = async (request: Request, context: any) => {
 
   const params = await Promise.resolve(context.params);
   const bookingId = params?.bookingId;
+    if (!isValidObjectId(bookingId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!bookingId) {
     return formatResponse(false, null, "Booking ID is required.", 400);
@@ -167,6 +170,9 @@ export const PUT = withApiHandler(putBookingLogic, { requireAuth: true, requireT
 
     const params = await Promise.resolve(context.params);
     const bookingId = params?.bookingId;
+    if (!isValidObjectId(bookingId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!bookingId) {
       return formatResponse(false, null, "Booking ID is required.", 400);

@@ -7,6 +7,9 @@ import { formatResponse } from "@/lib/formatResponse";
 export const GET = withApiHandler(async (request: Request, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) return formatResponse(false, null, "Photo ID is required", 400);
 
@@ -48,6 +51,9 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
 export const PUT = withApiHandler(async (request: Request, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) return formatResponse(false, null, "Photo ID is required", 400);
 
@@ -111,6 +117,9 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
 export const DELETE = withApiHandler(async (request: Request, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
   const id = resolvedParams?.id;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) return formatResponse(false, null, "Photo ID is required", 400);
 

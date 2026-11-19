@@ -7,6 +7,9 @@ const putMaterialLogic = async (
   context: { params: { id: string } },
 ) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const { title, type, fileUrl, linkUrl, courseId, lessonId } = body;
 
@@ -43,6 +46,9 @@ const deleteMaterialLogic = async (
   context: { params: { id: string } },
 ) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   if (!id) {
     return formatResponse(false, null, "Material ID is required", 400);

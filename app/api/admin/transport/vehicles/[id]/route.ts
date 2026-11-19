@@ -7,6 +7,9 @@ import { formatResponse } from "@/lib/formatResponse";
 
 export const PATCH = withApiHandler(async (request: Request, context: any) => {
   const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
   const companyId = context.companyId || context.user?.companyId || body.companyId;
 
@@ -26,6 +29,9 @@ export const PATCH = withApiHandler(async (request: Request, context: any) => {
 
 export const DELETE = withApiHandler(async (request: Request, { params }: any) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   
  let vehicle = await prisma.transportVehicle.delete({ where: { id } });
   

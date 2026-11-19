@@ -10,6 +10,9 @@ export const POST = withApiHandler(
     context: any,
   ) => {
     const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const companyId = context.companyId || context.user?.companyId;
     const user = context.user;
     const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";

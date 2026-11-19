@@ -29,6 +29,12 @@ const VALID_TICKET_TYPES = [
 
 async function getTicket(request: Request, { params }: Params) {
   const { id: eventId, ticketId } = await params;
+    if (!isValidObjectId(eventId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!isValidObjectId(ticketId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const targetId = ticketId || eventId;
 
   const ticket = await prisma.eventTicket.findUnique({
@@ -59,6 +65,12 @@ async function getTicket(request: Request, { params }: Params) {
 
 async function updateTicket(request: Request, { params }: Params) {
   const { id: eventId, ticketId } = await params;
+    if (!isValidObjectId(eventId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!isValidObjectId(ticketId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const targetId = ticketId || eventId;
 
   const body = await request.json();
@@ -189,6 +201,12 @@ async function updateTicket(request: Request, { params }: Params) {
 
 async function deleteTicket(request: Request, { params }: Params) {
   const { id: eventId, ticketId } = await params;
+    if (!isValidObjectId(eventId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!isValidObjectId(ticketId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const targetId = ticketId || eventId;
 
   const existingTicket = await prisma.eventTicket.findUnique({

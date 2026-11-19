@@ -12,6 +12,9 @@ export const POST = withApiHandler(
     }
 
     const { courseId } = await Promise.resolve(context.params);
+    if (!isValidObjectId(courseId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const body = await request.json();
     const { action, notes } = body;
     const companyId = context.companyId || context.user?.companyId || body.companyId;

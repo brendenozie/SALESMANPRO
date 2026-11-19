@@ -19,6 +19,9 @@ type SubcategoryJson = {
 async function postSubcategory(req: Request, { params }: { params: { id: string } }) {
   
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     const body = await req.json();

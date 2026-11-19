@@ -17,6 +17,9 @@ const putHandler = async (
   { params }: PodcastRouteParams
 ) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const body = await request.json();
 
   const updateData: Record<string, any> = {
@@ -95,6 +98,9 @@ const deleteHandler = async (
   { params }: PodcastRouteParams
 ) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   try {
     await prisma.podcast.delete({

@@ -7,6 +7,9 @@ import { AttendanceStatus } from "@prisma/client";
 
 async function getAttendanceData(request: Request, { params }: { params: { courseId: string } }) {
   const { courseId } = params;
+    if (!isValidObjectId(courseId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const { searchParams } = new URL(request.url);
   const educatorUserId = searchParams.get('educatorId');
   const scheduleId = searchParams.get('scheduleId');

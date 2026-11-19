@@ -13,6 +13,9 @@ async function handlePUT(
 ) {
   try {
     const { id } = context.params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
     const body = await request.json().catch(() => ({}));
     const companyId = context.companyId || context.user?.companyId || body.companyId;
     const { companyId: _bodyCompanyId, ...userData } = body;
@@ -60,6 +63,9 @@ async function handleDELETE(
 ) {
   try {
     const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!id) {
       return formatResponse(false, null, "User ID is required", 400);

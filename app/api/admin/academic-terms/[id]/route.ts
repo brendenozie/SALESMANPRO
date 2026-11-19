@@ -7,6 +7,9 @@ export const PATCH = withApiHandler(
   async (req, context) => {
     const companyId = context.companyId;
     const termId = context.params?.id;
+    if (!isValidObjectId(termId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!termId) {
       return formatResponse(false, null, "Term ID is required", 400);
@@ -68,6 +71,9 @@ export const PUT = withApiHandler(
   async (req, context) => {
     const companyId = context.companyId;
     const termId = context.params?.id;
+    if (!isValidObjectId(termId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!termId) {
       return formatResponse(false, null, "Term ID is required", 400);
@@ -134,6 +140,9 @@ export const DELETE = withApiHandler(
   async (_req, context) => {
     const companyId = context.companyId;
     const termId = context.params?.id;
+    if (!isValidObjectId(termId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
     if (!termId) {
       return formatResponse(false, null, "Term ID is required", 400);

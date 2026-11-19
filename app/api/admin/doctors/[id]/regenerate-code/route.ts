@@ -15,6 +15,9 @@ async function regenerateLoginCode(
   const { params, user } = context;
   const companyId = context.companyId || context.user?.companyId;
   const doctorId = params.id;
+    if (!isValidObjectId(doctorId)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
   if (!doctorId) {

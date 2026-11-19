@@ -7,6 +7,9 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 // GET /api/categories/:id
 const getCategory = async (request: Request, { params }: { params: { id: string } }) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   // const category = await prisma.category.findUnique({
   //   where: { id },
@@ -36,6 +39,9 @@ const getCategory = async (request: Request, { params }: { params: { id: string 
 // PUT /api/categories/:id
 const updateCategory = async (request: Request, { params }: { params: { id: string } }) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   // const { name, description, parentCategoryId } = await request.json();
 
   // const updatedCategory = await prisma.category.update({
@@ -49,6 +55,9 @@ const updateCategory = async (request: Request, { params }: { params: { id: stri
 // DELETE /api/categories/:id
 const deleteCategory = async (request: Request, { params }: { params: { id: string } }) => {
   const { id } = params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
 
   const propertiesCount = await prisma.property.count({
     where: { categoryId: id },

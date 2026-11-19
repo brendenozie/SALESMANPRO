@@ -24,6 +24,9 @@ export async function GET(
   try {
     const auth = await resolveAIAuth(req);
     const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
 
     const isSuperAdmin = auth.role === "SUPER_ADMIN";
     const canonicalTask = await TaskRepository.resolveTask(id, {
@@ -70,6 +73,9 @@ export async function DELETE(
   try {
     const auth = await resolveAIAuth(req);
     const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const { searchParams } = new URL(req.url);
     const reason = searchParams.get("reason") || "Cancelled by user";
 
@@ -109,6 +115,9 @@ export async function PATCH(
   try {
     const auth = await resolveAIAuth(req);
     const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const body = await req.json().catch(() => ({}));
     const { action, reason } = body;
 

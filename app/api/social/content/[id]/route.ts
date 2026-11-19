@@ -24,6 +24,9 @@ export async function GET(req: Request, { params }: RouteParams) {
   try {
     const auth = await resolveAIAuth(req);
     const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
 
     const post = await prisma.socialMediaPost.findFirst({
       where: { id, companyId: auth.companyId },
@@ -63,6 +66,9 @@ export async function PATCH(req: Request, { params }: RouteParams) {
   try {
     const auth = await resolveAIAuth(req);
     const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
     const body = await req.json();
 
     const post = await prisma.socialMediaPost.findFirst({
@@ -105,6 +111,9 @@ export async function DELETE(req: Request, { params }: RouteParams) {
   try {
     const auth = await resolveAIAuth(req);
     const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    }
 
     const post = await prisma.socialMediaPost.findFirst({
       where: { id, companyId: auth.companyId },

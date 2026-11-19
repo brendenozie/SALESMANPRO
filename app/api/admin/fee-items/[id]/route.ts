@@ -12,6 +12,9 @@ async function handleGetFeeItem(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const item = await prisma.feeItem.findUnique({ where: { id } });
 
   if (!item) {
@@ -29,6 +32,9 @@ async function handlePutFeeItem(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const data = await request.json();
 
   const updated = await updateFeeItem(id, data);
@@ -53,6 +59,9 @@ async function handleDeleteFeeItem(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
+    if (!isValidObjectId(id)) {
+      return formatResponse(false, null, "Invalid ID format", 400);
+    }
   const success = await deleteFeeItem(id);
 
   if (!success) {
