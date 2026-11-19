@@ -215,3 +215,77 @@ function formatPhone(phone: string): string {
  */
 export const initiateStkPush = executeStkPush;
 
+/**
+ * Query Safaricom Daraja STK Push status for a given CheckoutRequestID.
+ */
+export async function queryMpesaStkStatus(
+  checkoutRequestId: string,
+  credentials?: MpesaCredentials,
+): Promise<{ status: "PAID" | "PENDING" | "FAILED"; resultCode?: string; resultDesc?: string }> {
+  if (!checkoutRequestId) {
+    throw new Error("CheckoutRequestID is required");
+  }
+
+  const creds = credentials || getPlatformMpesaCredentials();
+  const token = await getMpesaToken(creds);
+  const timestamp = generateTimestamp();
+
+  const shortcode = creds.shortcode || process.env.MPESA_SHORTCODE || "";
+  const passkey = creds.passkey || process.env.MPESA_PASSKEY || process.env.MPESA_PASS_KEY || "";
+  const baseUrl = creds.baseUrl || process.env.MPESA_BASE_URL || "https://api.safaricom.co.ke";
+
+  if (!shortcode || !passkey) {
+    throw new Error("M-Pesa shortcode or passkey is missing");
+  }
+
+  const password = Buffer.from(`${shortcode}${passkey}${timestamp}`).toString("base64");
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+
+  try {
+    const res = await fetch(`${baseUrl}/mpesa/stkpushquery/v1/query`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        BusinessShortCode: shortcode,
+        Password: password,
+        Timestamp: timestamp,
+        CheckoutRequestID: checkoutRequestId,
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+
+    const data = await res.json();
+
+    // Daraja returns errorCode "500.001.1001" while the transaction is still being processed
+    if (data?.errorCode === "500.001.1001" || (data?.ResultCode === undefined && !data?.errorMessage)) {
+      return { status: "PENDING", resultDesc: data?.errorMessage || "Transaction is still in progress" };
+    }
+
+    if (data?.errorCode && data?.ResultCode === undefined) {
+      return { status: "PENDING", resultDesc: data?.errorMessage || "Awaiting M-Pesa confirmation" };
+    }
+
+    const code = String(data?.ResultCode ?? "");
+    const desc = String(data?.ResultDesc || "");
+
+    if (code === "0") {
+      return { status: "PAID", resultCode: code, resultDesc: desc };
+    }
+
+    return {
+      status: "FAILED",
+      resultCode: code,
+      resultDesc: desc || "M-Pesa payment was cancelled or failed",
+    };
+  } catch (err: any) {
+    clearTimeout(timer);
+    throw new Error(`M-Pesa status query failed: ${err.message}`);
+  }
+}
+
