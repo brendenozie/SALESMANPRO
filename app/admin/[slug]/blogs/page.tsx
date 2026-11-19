@@ -76,17 +76,33 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
     prisma.blog.count({ where: { companyId, isDeleted: false } }),
     prisma.storeCategory.findMany({
       where: { companyId },
-      include: { category: { select: { name: true, image: true, tags: true, status: true } } },
+      orderBy: { sortOrder: "asc" },
+      include: { category: { select: { id: true, name: true, image: true, tags: true, status: true } } },
     }),
   ]);
 
-  const categoriesData = rawCategories.map((sc) => ({
-    id: sc.id,
-    name: sc.displayName || sc.category?.name || "General",
-    image: sc.image || sc.category?.image || "",
-    tags: sc.category?.tags || [],
-    status: sc.category?.status || "ACTIVE",
-  }));
+  const categoriesData = rawCategories.map((sc) => {
+    const resolvedName = sc.displayName || sc.category?.name || "General";
+    return {
+      id: sc.id,
+      categoryId: sc.categoryId || sc.category?.id || undefined,
+      displayName: resolvedName,
+      name: resolvedName,
+      icon: sc.icon || "",
+      image: sc.image || sc.category?.image || "",
+      tags: sc.category?.tags || [],
+      status: sc.category?.status || "ACTIVE",
+      subcategories: Array.isArray(sc.subcategories) ? sc.subcategories : [],
+      allBrands: Array.isArray(sc.allBrands) ? sc.allBrands : [],
+      category: sc.category
+        ? {
+          id: sc.category.id,
+          name: sc.category.name,
+          image: sc.category.image,
+        }
+        : undefined,
+    };
+  });
 
   const blogsData: BlogItem[] = rawBlogs.map((b: any) => ({
     id: b.id,
@@ -102,8 +118,8 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
     author: b.author
       ? { name: b.author.name || b.authorName || "Staff", profileImage: b.author.image || undefined }
       : b.authorName
-      ? { name: b.authorName }
-      : null,
+        ? { name: b.authorName }
+        : null,
     status: b.status,
     articleType: b.articleType ?? "STANDARD",
     scheduledAt: b.scheduledAt ? b.scheduledAt.toISOString() : null,
@@ -119,11 +135,11 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
     updatedAt: (b.updatedAt || b.createdAt).toISOString(),
     seo: b.seo
       ? {
-          id: b.seo.id,
-          title: b.seo.title ?? undefined,
-          description: b.seo.description ?? undefined,
-          keywords: b.seo.keywords ?? [],
-        }
+        id: b.seo.id,
+        title: b.seo.title ?? undefined,
+        description: b.seo.description ?? undefined,
+        keywords: b.seo.keywords ?? [],
+      }
       : undefined,
   }));
 

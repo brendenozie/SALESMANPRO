@@ -92,8 +92,8 @@ const Pill: React.FC<{
     color === "orange"
       ? "bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100"
       : color === "blue"
-      ? "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
-      : "bg-green-50 text-green-700 border-green-200 hover:bg-green-100";
+        ? "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100"
+        : "bg-green-50 text-green-700 border-green-200 hover:bg-green-100";
 
   return (
     <motion.div
@@ -134,7 +134,7 @@ const SelectableButton: React.FC<SelectableButtonProps> = React.memo(
   ({ selected, onSelect, children, variant = "neutral", className = "", ariaLabel, id }) => {
     const base =
       "relative px-4 py-3 h-14 min-w-[140px] rounded-xl border text-sm transition-all duration-300 ease-out flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-offset-2 active:scale-95 group overflow-hidden w-full";
-    
+
     const variants: Record<string, string> = {
       orange: "bg-white text-gray-700 border-gray-200 hover:border-orange-300 hover:bg-orange-50/50 hover:shadow-md focus:ring-orange-500",
       blue: "bg-white text-gray-700 border-gray-200 hover:border-blue-300 hover:bg-blue-50/50 hover:shadow-md focus:ring-blue-500",
@@ -146,10 +146,10 @@ const SelectableButton: React.FC<SelectableButtonProps> = React.memo(
       variant === "orange"
         ? "bg-gradient-to-br from-orange-500 to-orange-600 text-white border-transparent shadow-lg shadow-orange-500/30 scale-[1.02]"
         : variant === "blue"
-        ? "bg-gradient-to-br from-blue-500 to-blue-600 text-white border-transparent shadow-lg shadow-blue-500/30 scale-[1.02]"
-        : variant === "green"
-        ? "bg-gradient-to-br from-green-500 to-green-600 text-white border-transparent shadow-lg shadow-green-500/30 scale-[1.02]"
-        : "bg-gray-800 text-white border-transparent shadow-lg scale-[1.02]";
+          ? "bg-gradient-to-br from-blue-500 to-blue-600 text-white border-transparent shadow-lg shadow-blue-500/30 scale-[1.02]"
+          : variant === "green"
+            ? "bg-gradient-to-br from-green-500 to-green-600 text-white border-transparent shadow-lg shadow-green-500/30 scale-[1.02]"
+            : "bg-gray-800 text-white border-transparent shadow-lg scale-[1.02]";
 
     const handleKeyDown = (e: React.KeyboardEvent) => {
       if (e.key === "Enter" || e.key === " ") {
@@ -189,10 +189,9 @@ const StepHeader: React.FC<{
   brand?: boolean;
 }> = ({ category, subCategory, brand }) => {
   const stepClass = (active?: boolean, completed?: boolean) =>
-    `flex items-center space-x-1.5 px-2 transition-colors duration-300 ${
-      active
-        ? "text-gray-900 font-bold"
-        : completed
+    `flex items-center space-x-1.5 px-2 transition-colors duration-300 ${active
+      ? "text-gray-900 font-bold"
+      : completed
         ? "text-gray-500 font-medium"
         : "text-gray-300"
     }`;
@@ -240,19 +239,19 @@ const PillsBar: React.FC<{
           />
         )}
         {resolvedSubCategory && (
-          <Pill 
-            key="subcat" 
-            label={resolvedSubCategory.name} 
-            color="blue" 
-            onClear={() => onSubCategoryChange(null)} 
+          <Pill
+            key="subcat"
+            label={resolvedSubCategory.name}
+            color="blue"
+            onClear={() => onSubCategoryChange(null)}
           />
         )}
         {brand && (
-          <Pill 
-            key="brand" 
-            label={brand} 
-            color="green" 
-            onClear={() => onBrandChange(null)} 
+          <Pill
+            key="brand"
+            label={brand}
+            color="green"
+            onClear={() => onBrandChange(null)}
           />
         )}
       </AnimatePresence>
@@ -300,16 +299,18 @@ const CategoryStep: React.FC<{
   };
 
   const visibleCategories = categories.filter((cat) =>
-    cat.displayName?.toLowerCase().includes(searchTerm.toLowerCase())
+      (cat.displayName || (cat as any).name || "")
+      .toLowerCase()
+      .includes(searchTerm.toLowerCase())
   );
 
   return (
     <section className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm relative overflow-hidden">
       {/* <div className="absolute top-0 left-0 w-1.5 h-full bg-orange-500 rounded-l-3xl opacity-80" /> */}
-      
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-5 gap-4 ">
         <h3 className="text-xl font-extrabold text-gray-800 tracking-tight">Select Category</h3>
-        
+
         <div className="relative w-full sm:max-w-xs">
           <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
             <MagnifyingGlassIcon className="h-5 w-5 text-gray-400" aria-hidden="true" />
@@ -330,9 +331,8 @@ const CategoryStep: React.FC<{
         <button
           type="button"
           onClick={() => scrollContainer(-200)}
-          className={`absolute left-0 top-1/2 -translate-y-1/2 z-20 bg-white/70 backdrop-blur-md p-2.5 rounded-full border border-gray-200 shadow-lg text-gray-600 hover:text-orange-600 hover:scale-110 transition-all duration-200 ${
-            canScrollLeft ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-4 pointer-events-none"
-          }`}
+          className={`absolute left-0 top-1/2 -translate-y-1/2 z-20 bg-white/70 backdrop-blur-md p-2.5 rounded-full border border-gray-200 shadow-lg text-gray-600 hover:text-orange-600 hover:scale-110 transition-all duration-200 ${canScrollLeft ? "opacity-100 translate-x-0" : "opacity-0 -translate-x-4 pointer-events-none"
+            }`}
           aria-hidden={!canScrollLeft}
         >
           <ChevronLeftIcon className="w-5 h-5 stroke-[2.5]" />
@@ -354,13 +354,13 @@ const CategoryStep: React.FC<{
 
           <AnimatePresence>
             {visibleCategories.map((cat) => (
-              <motion.div 
+              <motion.div
                 layout
                 initial={{ opacity: 0, scale: 0.9 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.9 }}
-                role="listitem" 
-                key={cat.id || cat.displayName || Math.random().toString()} 
+                role="listitem"
+                key={cat.id || cat.displayName || Math.random().toString()}
                 className="snap-start shrink-0"
               >
                 <SelectableButton
@@ -368,10 +368,10 @@ const CategoryStep: React.FC<{
                   onSelect={() => onSelect(cat)}
                   selected={isCategorySelected(cat, selectedCategory)}
                   variant="orange"
-                  ariaLabel={`Select ${cat.displayName}`}
+                  ariaLabel={`Select ${cat.displayName || (cat as any).name || "Category"}`}
                 >
                   {cat.icon && <span className="text-xl">{cat.icon}</span>}
-                  <span className="truncate">{cat.displayName}</span>
+                  <span className="truncate">{cat.displayName || (cat as any).name}</span>
                 </SelectableButton>
               </motion.div>
             ))}
@@ -383,9 +383,8 @@ const CategoryStep: React.FC<{
         <button
           type="button"
           onClick={() => scrollContainer(200)}
-          className={`absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-white/70 backdrop-blur-md p-2.5 rounded-full border border-gray-200 shadow-lg text-gray-600 hover:text-orange-600 hover:scale-110 transition-all duration-200 ${
-            canScrollRight ? "opacity-100 translate-x-0" : "opacity-0 translate-x-4 pointer-events-none"
-          }`}
+          className={`absolute right-0 top-1/2 -translate-y-1/2 z-20 bg-white/70 backdrop-blur-md p-2.5 rounded-full border border-gray-200 shadow-lg text-gray-600 hover:text-orange-600 hover:scale-110 transition-all duration-200 ${canScrollRight ? "opacity-100 translate-x-0" : "opacity-0 translate-x-4 pointer-events-none"
+            }`}
           aria-hidden={!canScrollRight}
         >
           <ChevronRightIcon className="w-5 h-5 stroke-[2.5]" />
@@ -403,7 +402,7 @@ const SubcategoryStep: React.FC<{
   onSelect: (s: IProductCategory) => void;
 }> = ({ subcategories, selected, onSelect }) => {
   if (!subcategories || subcategories.length === 0) return null;
-  
+
   return (
     <section className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm mt-6 relative overflow-hidden">
       {/* <div className="absolute top-0 left-0 w-1.5 h-full bg-blue-500 rounded-l-3xl opacity-80" /> */}
@@ -443,7 +442,7 @@ const BrandStep: React.FC<{
   onSelect: (b: Brand) => void;
 }> = ({ brands, selected, onSelect }) => {
   if (!brands || brands.length === 0) return null;
-  
+
   return (
     <section className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm mt-6 relative overflow-hidden">
       {/* <div className="absolute top-0 left-0 w-1.5 h-full bg-green-500 rounded-l-3xl opacity-80" /> */}
@@ -532,7 +531,7 @@ const CategoryPicker: React.FC<Props> = ({
   return (
     <div className="w-full mx-auto">
       <div className="bg-white/80 backdrop-blur-xl  shadow-gray-200/50">
-        
+
         <StepHeader
           category={!!resolvedCategory}
           subCategory={!!resolvedSubCategory}
@@ -559,7 +558,7 @@ const CategoryPicker: React.FC<Props> = ({
                 onCategoryChange(c);
                 onSubCategoryChange(null);
                 onBrandChange(null);
-                setSearchTerm(""); 
+                setSearchTerm("");
               }
             }}
             searchTerm={searchTerm}
