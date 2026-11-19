@@ -7,6 +7,10 @@ import {
   deleteRestaurantArea,
 } from "@/lib/pos/restaurantService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const posBodySchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 async function handleGetAreas(_req: Request, context: HandlerContext) {
@@ -23,7 +27,9 @@ async function handlePostArea(req: Request, context: HandlerContext) {
   if (!companyId) {
     return formatResponse(false, null, "Authorized companyId is required", 403);
   }
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, posBodySchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const { name, description } = body;
 
   if (!name) {
@@ -39,7 +45,9 @@ async function handlePutArea(req: Request, context: HandlerContext) {
   if (!companyId) {
     return formatResponse(false, null, "Authorized companyId is required", 403);
   }
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, posBodySchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const { areaId, name, description, sortOrder, isActive } = body;
 
   if (!areaId) {

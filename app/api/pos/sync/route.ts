@@ -6,6 +6,18 @@ import { processSyncOperationsBatch } from "@/lib/sync/syncCommandProcessor";
 import { getHeadSequence } from "@/lib/sync/changeLogService";
 import type { SyncBatchRequest, SyncBatchResponse } from "@/types/pos-offline";
 import { getCorsHeaders } from "@/lib/cors";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const posSyncBatchSchema = z
+  .object({
+    deviceId: z.string().trim().optional(),
+    companyId: z.string().trim().optional(),
+    storeId: z.string().trim().optional(),
+    offlineGrantToken: z.string().trim().optional(),
+    operations: z.array(z.any()).optional(),
+  })
+  .passthrough();
 
 export const dynamic = "force-dynamic";
 
@@ -25,8 +37,12 @@ export function OPTIONS() {
 
 export const POST = withApiHandler(async (req, context) => {
   try {
-    const body: SyncBatchRequest & { storeId?: string; offlineGrantToken?: string } =
-      await req.json();
+    const parsedBody = await parseJsonBody(req, posSyncBatchSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as unknown as SyncBatchRequest & {
+      storeId?: string;
+      offlineGrantToken?: string;
+    };
     const deviceId =
       body.deviceId || req.headers.get("x-pos-device-id") || "";
     const requestedCompanyId =

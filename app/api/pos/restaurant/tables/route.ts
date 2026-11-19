@@ -9,6 +9,10 @@ import {
 } from "@/lib/pos/restaurantService";
 import { TableStatus } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const posBodySchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 async function handleGetTables(req: Request, context: HandlerContext) {
@@ -28,7 +32,9 @@ async function handlePostTables(req: Request, context: HandlerContext) {
   if (!companyId) {
     return formatResponse(false, null, "Authorized companyId is required", 403);
   }
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, posBodySchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const {
     tableNumber,
     name,
@@ -80,7 +86,9 @@ async function handlePutTables(req: Request, context: HandlerContext) {
   if (!companyId) {
     return formatResponse(false, null, "Authorized companyId is required", 403);
   }
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, posBodySchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const {
     tableId,
     tableNumber,

@@ -3,6 +3,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { handleDarajaWebhookCallback } from '@/lib/pos/mpesaService';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const posBodySchema = z.object({}).passthrough();
 export async function POST(req: NextRequest) {
   try {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -10,7 +14,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
   }
 
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, posBodySchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
 
     const callbackSecret = process.env.MPESA_CALLBACK_SECRET;
     if (callbackSecret) {

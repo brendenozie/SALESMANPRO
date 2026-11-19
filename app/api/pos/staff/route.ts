@@ -8,6 +8,10 @@ import {
   forceClosePOSSession,
 } from "@/lib/pos/posStaffService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const posBodySchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export const GET = withApiHandler(
@@ -39,7 +43,9 @@ export const GET = withApiHandler(
 export const POST = withApiHandler(
   async (req: Request, context) => {
     try {
-      const body = await req.json();
+      const parsedBody = await parseJsonBody(req, posBodySchema);
+      if (!parsedBody.success) return parsedBody.response;
+      const body = parsedBody.data as any;
       const companyId = context.companyId;
       const { action } = body;
 

@@ -6,6 +6,10 @@ import {
   adjustIngredientStock,
 } from "@/lib/pos/restaurantInventoryService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const posBodySchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 async function handleGetIngredients(_req: Request, context: HandlerContext) {
@@ -22,7 +26,9 @@ async function handlePostIngredient(req: Request, context: HandlerContext) {
   if (!companyId) {
     return formatResponse(false, null, "Authorized companyId is required", 403);
   }
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, posBodySchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   if (!body.name) {
     return formatResponse(false, null, "Ingredient name is required", 400);
   }
@@ -35,7 +41,9 @@ async function handlePatchIngredient(req: Request, context: HandlerContext) {
   if (!companyId) {
     return formatResponse(false, null, "Authorized companyId is required", 403);
   }
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, posBodySchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const { ingredientId, delta, changeType = "ADJUSTMENT", reason } = body;
 
   if (!ingredientId || typeof delta !== "number") {

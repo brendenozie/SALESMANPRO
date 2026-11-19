@@ -2,6 +2,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { transferTable, transferOrderItems } from "@/lib/pos/restaurantService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const posBodySchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 async function handlePostTransfer(req: Request, context: HandlerContext) {
@@ -9,7 +13,9 @@ async function handlePostTransfer(req: Request, context: HandlerContext) {
   if (!companyId) {
     return formatResponse(false, null, "Authorized companyId is required", 403);
   }
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, posBodySchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const {
     transferType,
     fromTableId,

@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { deductRecipeInventoryForOrder } from "@/lib/pos/restaurantInventoryService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const posBodySchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 function deriveOrderKitchenStatus(itemStatuses: string[]): string {
@@ -143,7 +147,9 @@ async function handlePatchKds(req: NextRequest, context: HandlerContext) {
     );
   }
 
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, posBodySchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const { orderId, itemId, status } = body;
 
   if (!orderId || !status) {
@@ -255,7 +261,9 @@ async function handlePostKds(req: NextRequest, context: HandlerContext) {
     );
   }
 
-  const body = await req.json();
+  const parsedBody = await parseJsonBody(req, posBodySchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const body = parsedBody.data as any;
   const { tableNumber, items, cashierName, notes } = body;
 
   if (!Array.isArray(items) || items.length === 0) {

@@ -24,6 +24,23 @@ const CORS_HEADERS = {
 
 import { getAuthSecret } from "@/lib/auth/secret";
 import { rateLimitAsync, TIER_LIMITS } from "@/lib/rate-limit";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const appLoginSchema = z
+  .object({
+    email: z.string().trim().email().optional(),
+    password: z.string().optional(),
+    loginCode: z.string().trim().optional(),
+    staffLoginCode: z.string().trim().optional(),
+    companyId: z.string().trim().optional(),
+    terminalId: z.string().trim().optional(),
+    deviceId: z.string().trim().optional(),
+    deviceName: z.string().trim().optional(),
+    platform: z.string().trim().optional(),
+    appVersion: z.string().trim().optional(),
+  })
+  .passthrough();
 import { getCorsHeaders } from "@/lib/cors";
 
 export async function OPTIONS() {
@@ -184,7 +201,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json().catch(() => ({}));
+    const parsedBody = await parseJsonBody(req, appLoginSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const {
       email,
       password,

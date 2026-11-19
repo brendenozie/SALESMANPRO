@@ -3,6 +3,17 @@ import { generateShiftReportData } from "@/lib/pos/posReportService";
 import { endPOSSession } from "@/lib/pos/posSessionService";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { z } from "zod";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+
+const posSessionReportSchema = z
+  .object({
+    sessionId: objectIdSchema,
+    countedCash: z.coerce.number().finite().nonnegative().optional(),
+    closingBalance: z.coerce.number().finite().nonnegative().optional(),
+    notes: z.string().trim().max(1000).optional(),
+  })
+  .passthrough();
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +57,9 @@ export const GET = withApiHandler(
 export const POST = withApiHandler(
   async (req: NextRequest, context) => {
     try {
-      const body = await req.json().catch(() => ({}));
+      const parsedBody = await parseJsonBody(req, posSessionReportSchema);
+      if (!parsedBody.success) return parsedBody.response;
+      const body = parsedBody.data as any;
       const companyId = context.companyId;
       const { sessionId, countedCash, closingBalance, notes } = body;
 

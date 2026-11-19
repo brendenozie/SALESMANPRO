@@ -2,11 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { sendWhatsApp } from "@/lib/whatsapp";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const posBodySchema = z.object({}).passthrough();
 // POST /api/pos/receipt/whatsapp
 export const POST = withApiHandler(
   async (req: NextRequest) => {
     try {
-    const body = await req.json();
+    const parsedBody = await parseJsonBody(req, posBodySchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const body = parsedBody.data as any;
     const { phone, receiptType = "SALE_RECEIPT", storeName = "SalesMan Pro", data } = body;
 
     if (!phone) {

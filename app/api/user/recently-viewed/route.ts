@@ -12,6 +12,12 @@ import { getAuthSession } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { extractListingId } from "@/lib/ghuba-slug";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const recentlyViewedSchema = z.object({
+  listingId: z.string().trim().min(1, "listingId is required"),
+});
 
 export const dynamic = "force-dynamic";
 
@@ -120,11 +126,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true, persistedLocally: true }, { status: 200 });
     }
 
-    const body = await request.json();
-    const rawListingId = body?.listingId;
-    if (!rawListingId || typeof rawListingId !== "string") {
-      return NextResponse.json({ error: "listingId is required" }, { status: 400 });
-    }
+    const parsedBody = await parseJsonBody(request, recentlyViewedSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const rawListingId = parsedBody.data.listingId;
 
     const resolvedId = extractListingId(rawListingId);
     if (!resolvedId || !/^[0-9a-fA-F]{24}$/.test(resolvedId)) {

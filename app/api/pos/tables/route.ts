@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const posBodySchema = z.object({}).passthrough();
 // GET /api/pos/tables?companyId=...
 export const GET = withApiHandler(
   async (_req: NextRequest, context) => {
@@ -66,7 +70,9 @@ export const GET = withApiHandler(
 export const POST = withApiHandler(
   async (req: NextRequest, context) => {
     try {
-      const body = await req.json();
+      const parsedBody = await parseJsonBody(req, posBodySchema);
+      if (!parsedBody.success) return parsedBody.response;
+      const body = parsedBody.data as any;
       const companyId = context.companyId;
       const { action, tableId, status, tableNumber, capacity, areaId, name } = body;
 

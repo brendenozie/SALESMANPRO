@@ -2,6 +2,18 @@ import { NextResponse } from "next/server";
 import { searchPOSCustomers, createPOSCustomer } from "@/lib/pos/posCustomerService";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const createPosCustomerSchema = z
+  .object({
+    name: z.string().trim().min(1, "Customer name is required").max(120),
+    phone: z.string().trim().max(30).optional(),
+    email: z.string().trim().email().optional().or(z.literal("")),
+    address: z.string().trim().max(500).optional(),
+    notes: z.string().trim().max(1000).optional(),
+  })
+  .passthrough();
 
 export const dynamic = "force-dynamic";
 
@@ -36,7 +48,9 @@ export const GET = withApiHandler(
 export const POST = withApiHandler(
   async (req: Request, context) => {
     try {
-      const body = await req.json().catch(() => ({}));
+      const parsedBody = await parseJsonBody(req, createPosCustomerSchema);
+      if (!parsedBody.success) return parsedBody.response;
+      const body = parsedBody.data as any;
       const companyId = context.companyId;
       const { name, phone, email, address, notes } = body;
 
