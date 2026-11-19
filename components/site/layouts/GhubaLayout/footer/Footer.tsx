@@ -31,7 +31,7 @@ const defaultStoreData = {
 const Footer = () => {
   const path = usePathname();
   const isMobile = useIsMobile();
-  
+
   // Fetch dynamic context from state manager
   const { storeFormData } = useStoreContext();
   const data = { ...defaultStoreData, ...storeFormData };
@@ -40,7 +40,7 @@ const Footer = () => {
   const description = (!rawDesc || rawDesc.toLowerCase().includes("my duka") || rawDesc.toLowerCase().includes("test"))
     ? defaultStoreData.description
     : rawDesc;
-    
+
   const legacyAddress = storeFormData?.address || defaultStoreData.address;
   const rawEmail = storeFormData?.contactEmail || defaultStoreData.contactEmail;
   const primaryEmail = (!rawEmail || rawEmail.includes("test@") || rawEmail.includes("example.com"))
@@ -56,15 +56,15 @@ const Footer = () => {
 
   // Extract up to 3 addresses for the regional showcase. 
   // Fallback to primary/legacy data if the addresses array is empty.
-  const rawRegional: AddressItem[] = addresses?.length > 0 
-    ? addresses.slice(0, 3) 
+  const rawRegional: AddressItem[] = addresses?.length > 0
+    ? addresses.slice(0, 3)
     : [{
-        label: "Global Headquarters",
-        address: legacyAddress,
-        contactPhone: primaryPhone,
-        contactEmail: primaryEmail,
-        isPrimary: true
-      }];
+      label: "Global Headquarters",
+      address: legacyAddress,
+      contactPhone: primaryPhone,
+      contactEmail: primaryEmail,
+      isPrimary: true
+    }];
 
   const regionalAddresses: AddressItem[] = rawRegional.map((loc) => ({
     ...loc,
@@ -89,10 +89,10 @@ const Footer = () => {
     <>
       <footer className="bg-gradient-to-b from-gray-100 via-gray-200 to-gray-100 dark:from-black dark:via-gray-900 dark:to-black pt-16 pb-28 md:pb-16 text-gray-900 dark:text-white transition-colors duration-300">
         <div className="container mx-auto px-6 lg:px-8">
-          
+
           {/* Main Footer Navigation Grid */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-12 mb-16">
-            
+
             {/* Brand and Description Segment */}
             <div className="space-y-6">
               <div className="text-4xl font-extrabold italic text-yellow-500 uppercase tracking-tight">
@@ -114,7 +114,8 @@ const Footer = () => {
                   </div>
                 </a>
                 <a
-                  href="/download-desktop/SalesmanProDesktop.application"
+                  href="/download-desktop/setup.exe"
+                  download="SalesmanProDesktopSetup.exe"
                   className="flex items-center gap-2.5 bg-gray-200 dark:bg-slate-800 hover:bg-yellow-400 dark:hover:bg-yellow-500 hover:text-black py-2 px-3.5 rounded-xl shadow-md transition-all transform hover:scale-105 duration-300 dark:text-white text-gray-900 border border-black/5 dark:border-white/10"
                 >
                   <ComputerDesktopIcon className="w-5 h-5 text-blue-600 dark:text-blue-400 shrink-0" />
@@ -132,8 +133,8 @@ const Footer = () => {
               <ul className="space-y-3">
                 {["Careers", "Become a Rider", "Our Stores", "Our Cares", "Terms & Conditions", "Privacy Policy"].map((item, index) => (
                   <li key={index}>
-                    <Link 
-                      href={item === "Become a Rider" ? "/ghuba/rider/join" : item === "Our Stores" ? "/ghuba/store" : `/ghuba/${item.toLowerCase().replace(/\s+/g, '-')}`} 
+                    <Link
+                      href={item === "Become a Rider" ? "/ghuba/rider/join" : item === "Our Stores" ? "/ghuba/store" : `/ghuba/${item.toLowerCase().replace(/\s+/g, '-')}`}
                       className="block text-sm text-gray-800 dark:text-gray-300 opacity-80 hover:opacity-100 hover:text-yellow-500 transition-all transform hover:translate-x-1 duration-200"
                     >
                       {item}
@@ -149,8 +150,8 @@ const Footer = () => {
               <ul className="space-y-3">
                 {["Help Center", "How to Buy", "Track Your Order", "Bulk Purchasing", "Returns & Refunds"].map((item, index) => (
                   <li key={index}>
-                    <Link 
-                      href={item === "Track Your Order" ? "/ghuba/orderTracking" : `/ghuba/${item.toLowerCase().replace(/\s+/g, '-')}`} 
+                    <Link
+                      href={item === "Track Your Order" ? "/ghuba/orderTracking" : `/ghuba/${item.toLowerCase().replace(/\s+/g, '-')}`}
                       className="block text-sm text-gray-800 dark:text-gray-300 opacity-80 hover:opacity-100 hover:text-yellow-500 transition-all transform hover:translate-x-1 duration-200"
                     >
                       {item}
@@ -197,7 +198,7 @@ const Footer = () => {
                 const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullQuery)}`;
 
                 return (
-                  <div 
+                  <div
                     key={idx}
                     className="p-5 rounded-2xl bg-white/60 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-800 hover:border-yellow-500/50 shadow-sm transition-all duration-300 flex flex-col justify-between"
                   >
@@ -242,7 +243,7 @@ const Footer = () => {
                         </div>
                       )}
 
-                      <a 
+                      <a
                         href={googleMapsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
@@ -262,11 +263,11 @@ const Footer = () => {
           <div className="border-t border-gray-300 dark:border-gray-800 mt-8 pt-6 text-center text-sm opacity-80 text-gray-800 dark:text-gray-300">
             © {currentYear} <span className="text-yellow-500 font-semibold uppercase">{name}</span>. All Rights Reserved.
           </div>
-          
+
           <div className="flex items-center gap-1.5 px-4 py-2 mt-2 justify-center">
             <span className="text-[10px] font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Powered by</span>
-            <a 
-              href="https://salesmanpro.store" 
+            <a
+              href="https://salesmanpro.store"
               target="_blank"
               rel="noopener noreferrer"
               className="text-[10px] font-black uppercase tracking-widest text-orange-600 hover:text-orange-700 transition-colors"
@@ -277,7 +278,7 @@ const Footer = () => {
 
         </div>
       </footer>
-      
+
       <Cart />
       <LocationModal />
       <ClientCookieWrapper />

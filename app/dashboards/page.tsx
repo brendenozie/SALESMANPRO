@@ -341,9 +341,10 @@ export default function AdminDashboardPage() {
 
                 <div className="flex flex-wrap items-center gap-2 border-l pl-3 ml-1 border-slate-200 dark:border-slate-700">
                   <a
-                    href="/download-desktop/SalesmanProDesktop.application"
+                    href="/download-desktop/setup.exe"
+                    download="SalesmanProDesktopSetup.exe"
                     className="inline-flex items-center gap-2 px-3.5 py-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-all hover:scale-105 active:scale-95 shadow-sm group"
-                    title="Download SalesmanPro Windows Desktop App"
+                    title="Download SalesmanPro Windows Desktop Installer"
                   >
                     <ComputerDesktopIcon className="w-4 h-4 text-blue-500 shrink-0" />
                     <div className="text-left flex flex-col">

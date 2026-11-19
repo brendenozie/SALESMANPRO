@@ -4,7 +4,7 @@ const fs = require('fs');
 
 try {
   require('./scripts/patch-fs.js');
-} catch (e) {}
+} catch (e) { }
 
 const { PHASE_PRODUCTION_BUILD } = require('next/constants');
 
@@ -19,7 +19,7 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  
+
   productionBrowserSourceMaps: false,
   reactStrictMode: false,
   poweredByHeader: false,
@@ -109,7 +109,7 @@ const nextConfig = {
         headers: [
           {
             key: "Permissions-Policy",
-            value: "camera=(self), microphone=(), geolocation=(self), payment=(self), usb=(), bluetooth=(), serial=(), magnetometer=(), accelerometer=(), gyroscope=(), display-capture=(), browsing-topics=(), local-network-access=()",
+            value: "camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=(), bluetooth=(), serial=(), magnetometer=(), accelerometer=(), gyroscope=(), display-capture=(), browsing-topics=(), local-network-access=()",
           },
           {
             key: "X-Content-Type-Options",
@@ -125,7 +125,7 @@ const nextConfig = {
           },
         ],
       },
-            // ─── Public Marketing Pages — Edge / CDN Cacheable ────────────────
+      // ─── Public Marketing Pages — Edge / CDN Cacheable ────────────────
       {
         source: "/:path(about|pricing|careers|contact|blog|help-center|terms-of-service|privacy-policy)",
         headers: [
@@ -175,6 +175,16 @@ const nextConfig = {
           {
             key: "Cache-Control",
             value: "public, max-age=31536000, immutable",
+          },
+        ],
+      },
+      // ─── ClickOnce Desktop Deployment Manifest ─────────────────────────
+      {
+        source: "/download-desktop/:path*.application",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "application/x-ms-application",
           },
         ],
       },
