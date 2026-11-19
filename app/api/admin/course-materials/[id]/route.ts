@@ -1,9 +1,14 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { formatResponse } from "@/lib/formatResponse";
-import { isValidObjectId } from "@/lib/auth/tenantScope";
+// removed dup isValidObjectId
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import prisma from "@/server/db/prismadb";
 import { Prisma } from "@prisma/client";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const portalPayloadSchema = z.object({}).passthrough();
 
 // Projection constant to reuse across GET and PATCH
 const MATERIAL_SELECT = {
@@ -117,11 +122,8 @@ export const DELETE = withApiHandler(async (req, { params }) => {
 
 
 // import { formatResponse } from "@/lib/formatResponse";
-import { isValidObjectId } from "@/lib/auth/tenantScope";
-import { z } from "zod";
-import { parseJsonBody } from "@/lib/api/parseBody";
-
-const portalPayloadSchema = z.object({}).passthrough();
+// removed dup isValidObjectId
+// duplicate imports removed
 // import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 
