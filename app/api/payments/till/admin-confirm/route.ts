@@ -56,4 +56,6 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { success: false, error: "Failed to confirm Till payment" },
       { status: 400 },
-    )
+    );
+  }
+}

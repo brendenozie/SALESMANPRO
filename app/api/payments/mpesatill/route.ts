@@ -19,10 +19,10 @@ const mpesaTillPlanSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
-  }
+    const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+      return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+    }
 
     // ✅ Auth
     const session = await getAuthSession();
@@ -139,7 +139,7 @@ export async function POST(req: Request) {
       include: { payments: true },
     });
 
-     // 2. Clear Next.js App Router Cache for the specific company
+    // 2. Clear Next.js App Router Cache for the specific company
     if (companyId) {
       // Fetch lightweight company details to get slug and domain
       const company = await prisma.company.findUnique({

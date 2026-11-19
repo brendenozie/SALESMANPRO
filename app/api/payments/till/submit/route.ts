@@ -19,10 +19,10 @@ const tillSubmitSchema = z
 
 export async function POST(req: Request) {
   try {
-  const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-  if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
-  }
+    const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+    if (!rateLimit(`rl:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+      return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
+    }
 
     const session = await getAuthSession();
     const parsedBody = await parseJsonBody(req, tillSubmitSchema);
