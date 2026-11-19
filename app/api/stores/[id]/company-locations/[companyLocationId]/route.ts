@@ -5,6 +5,10 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 // PUT: Update a specific CompanyLocation record
 async function putHandler(
   req: Request,
@@ -23,7 +27,9 @@ async function putHandler(
     return formatResponse(false, null, "Unauthorized", 401);
   }
 
-  const data = await req.json();
+  const parsed_data = await parseJsonBody(req, requestPayloadSchema);
+  if (!parsed_data.success) return parsed_data.response;
+  const data = parsed_data.data as any;
 
   // Check ownership
   const existing = await prisma.companyLocation.findFirst({

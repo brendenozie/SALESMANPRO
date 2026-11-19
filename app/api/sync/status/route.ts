@@ -5,6 +5,10 @@ import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { getHeadSequence } from "@/lib/sync/changeLogService";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 const CORS_HEADERS = {
@@ -139,7 +143,9 @@ export const GET = withApiHandler(async (req, context) => {
  */
 export const PATCH = withApiHandler(async (req, context) => {
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const tenantScope = await resolveAuthorizedCompany(
       context.user,
       body.companyId || req.headers.get("x-pos-company-id") || undefined

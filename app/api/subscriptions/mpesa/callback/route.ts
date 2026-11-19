@@ -16,6 +16,10 @@ import { sendWhatsApp } from "@/lib/whatsapp";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 const CORS_HEADERS = {
   ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
@@ -36,7 +40,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
 
     const callbackSecret = process.env.MPESA_CALLBACK_SECRET;
     if (callbackSecret) {

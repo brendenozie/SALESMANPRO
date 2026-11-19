@@ -6,6 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 async function handler(req: Request, context: any) {
   const companyId = context.companyId || context.user?.companyId;
   const auth = await verifyAuth(req);
@@ -17,7 +21,9 @@ async function handler(req: Request, context: any) {
     return NextResponse.json({ message: "Method not allowed" }, { status: 405 });
   }
 
-  const { productId, quantity, customerId, salesAgentId } = await req.json();
+  const parsedBody = await parseJsonBody(req, requestPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+  const { productId, quantity, customerId, salesAgentId } = parsedBody.data as any;
 
   if (!productId || !quantity || !customerId || !salesAgentId) {
     return formatResponse(false, null, "All fields are required", 400);

@@ -5,6 +5,10 @@ import { authOptions, getAuthSession } from "@/lib/auth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 const CORS_HEADERS = {
   ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
@@ -42,7 +46,9 @@ export async function POST(request: Request) {
 
   try {
     const session = await getAuthSession();
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
 
     // We now accept name and email from the body for unauthenticated guest contacts
     const { companyId, content, email, name } = body;

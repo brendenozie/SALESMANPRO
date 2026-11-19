@@ -10,6 +10,10 @@ import { getAuthSession } from "@/lib/auth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 // --------------------
 // GET /api/courses
 // --------------------
@@ -81,7 +85,9 @@ const getCourses = async (request: Request) => {
 // POST /api/courses
 // --------------------
 const createCourse = async (request: Request, context: any) => {
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { title, description, imageUrl, credits, code, academicLevelIds } = body;
 

@@ -23,6 +23,10 @@ import { sanitizeMediaFilename as sanitizeFilename } from "@/lib/media/centralMe
 import crypto from "crypto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 const s3 = new S3Client({
   region: process.env.AREGION || process.env.AWS_REGION || "eu-north-1",
   credentials: {
@@ -42,7 +46,10 @@ export async function POST(req: NextRequest) {
 
   try {
     const auth = await verifyAuth(req);
-    const body = await req.json().catch(() => ({}));
+    const raw_body = await req.json().catch(() => ({}));
+    const parsed_body = requestPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsed_body.data as any;
     const { action, filename, type = "video", contentType = "video/mp4", uploadId, key, partNumber, parts, companyId: explicitCompanyId } = body;
 
     let companyScope = "public";

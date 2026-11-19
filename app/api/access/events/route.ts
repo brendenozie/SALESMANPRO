@@ -5,6 +5,10 @@ import { NormalizedAccessEvent } from "@/lib/access/types";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export async function POST(req: NextRequest) {
   try {
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -37,7 +41,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json().catch(() => null);
+    const raw_body = await req.json().catch(() => ({}));
+    const parsed_body = requestPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsed_body.data as any;
     if (!body) {
       return NextResponse.json(
         { success: false, error: "Invalid JSON payload" },

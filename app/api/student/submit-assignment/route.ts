@@ -11,9 +11,15 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { cacheDel } from "@/lib/cache";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(
   async (request: NextRequest, context) => {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const companyId = context.companyId || context.user?.companyId || body.companyId;
     let { assignmentId, studentId, courseId, submissionContent, submissionUrl, responses } = body;
 

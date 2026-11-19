@@ -7,6 +7,10 @@ import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ deliveryId: string }> }
@@ -26,7 +30,9 @@ export async function POST(
     if (!isValidObjectId(deliveryId)) {
       return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
     }
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { action, status, location, note, proof, exception } = body;
 
     const userId = session.user.id;

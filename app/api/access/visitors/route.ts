@@ -9,6 +9,10 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -18,7 +22,10 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Too many requests" }, { status: 429 });
     }
 
-    const body = await req.json().catch(() => null);
+    const raw_body = await req.json().catch(() => ({}));
+    const parsed_body = requestPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsed_body.data as any;
     if (!body) {
       return NextResponse.json({ success: false, error: "Invalid JSON payload" }, { status: 400 });
     }

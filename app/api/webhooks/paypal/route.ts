@@ -6,6 +6,10 @@ import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
@@ -15,7 +19,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
 
     const clientId = process.env.PAYPAL_CLIENT_ID;
     const clientSecret = process.env.PAYPAL_SECRET || process.env.PAYPAL_CLIENT_SECRET;

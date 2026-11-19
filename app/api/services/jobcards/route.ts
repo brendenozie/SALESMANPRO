@@ -18,6 +18,10 @@ import { generateDocumentNumber } from "@/lib/documents/numbering";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 import { notifyCustomerJobCardStage } from "@/lib/services/jobCardNotifier";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 function generateJobNumber(vertical: string): string {
   const prefixMap: Record<string, string> = {
     DRYCLEANING_LAUNDRY: "DRY",
@@ -217,7 +221,9 @@ export const POST = withApiHandler(
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       bookingId,
       orderId,
@@ -409,7 +415,9 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       id: rawId,
       jobCardId,

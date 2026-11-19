@@ -7,6 +7,10 @@ import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { NotificationService } from "@/lib/notifications/notificationService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 async function sendQueueWhatsAppAlert(companyId: string, phone: string, text: string) {
   try {
     const normalized = normalizePhoneNumber(phone);
@@ -69,7 +73,9 @@ export const POST = withApiHandler(
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { customerName, customerPhone, serviceName, staffId, marketplaceListingId, durationMinutes = 30 } = body;
 
     if (!customerName || !customerPhone) {
@@ -157,7 +163,9 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { id, status, staffId } = body;
     if (!id || !status) {
       return NextResponse.json({ success: false, error: "id and status are required" }, { status: 400 });

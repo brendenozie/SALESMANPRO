@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 /**
  * API route to create a new product request from a client.
  */
@@ -15,7 +19,9 @@ async function postHandler(req: Request) {
   // 2. Read and Parse JSON body
   let body;
   try {
-    body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    body = parsed_body.data as any;
   } catch (error) {
     return formatResponse(false, null, "Invalid JSON body provided.", 400);
   }

@@ -12,6 +12,10 @@ import prisma from "@/server/db/prismadb";
 import { enforceAiStudioAccess } from "@/lib/subscriptions/enforce-limits";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export async function POST(req: Request) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
   if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -34,7 +38,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
 
     const { mediaId, action = "GENERATE_IMAGE", config = {} } = body;
     const prompt = config.prompt || body.prompt;

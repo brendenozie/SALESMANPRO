@@ -4,6 +4,10 @@ import prisma from "@/server/db/prismadb";
 import { calculateDeliveryQuote, estimateDistanceKm } from "@/lib/logistics-pricing";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 function createTrackingNumber(): string {
   const randomPart = Math.random().toString(36).substring(2, 8).toUpperCase();
   return `TRK-${Date.now().toString().slice(-4)}${randomPart}`;
@@ -22,7 +26,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const session = await getAuthSession();
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
 
     const {
       companySlug,

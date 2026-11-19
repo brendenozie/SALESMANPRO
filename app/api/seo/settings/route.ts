@@ -8,6 +8,10 @@ import { buildCanonicalUrl } from "@/lib/seo/canonical-builder";
 import { notifySearchEnginesOfUpdate } from "@/lib/seo/update-notifier";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {
@@ -94,7 +98,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { companyId, title, description, keywords } = body;
 
     if (!companyId) {

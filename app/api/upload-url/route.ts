@@ -19,6 +19,10 @@ import {
   MediaCategory,
 } from "@/lib/media/centralMediaService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 // Re-export for backward compatibility with existing tests and scripts
 export const sanitizeFilename = sanitizeMediaFilename;
 export { MEDIA_RULES };
@@ -35,7 +39,9 @@ export async function POST(req: NextRequest) {
 
   let body: any = {};
   try {
-    body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    body = parsed_body.data as any;
   } catch {
     return NextResponse.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
   }

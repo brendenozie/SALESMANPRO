@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 // ─── GET /api/loyalty?companyId=... ─────────────────────────────────────────
 // Returns the loyalty programme config + aggregate stats
 export async function GET(req: NextRequest) {
@@ -46,7 +50,9 @@ export async function PUT(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { companyId, ...data } = body;
     if (!companyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
 
@@ -70,7 +76,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { companyId, consumerId, orderId, action, points: rawPoints, orderTotal, amount } = body;
     if (!companyId || !consumerId) {
       return NextResponse.json({ error: "companyId and consumerId required" }, { status: 400 });

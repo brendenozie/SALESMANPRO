@@ -14,6 +14,10 @@ import { pdfProjectStorage } from "@/lib/pdf-editor/storage/project-storage";
 import { exportPDF } from "@/lib/pdf-editor/engine/exporter";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -95,7 +99,9 @@ export async function POST(
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const action = body.action || "snapshot";
 
     if (action === "snapshot") {

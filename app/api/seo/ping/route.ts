@@ -5,6 +5,10 @@ import { notifySearchEnginesOfUpdate } from "@/lib/seo/update-notifier";
 import { PRIMARY_PLATFORM_DOMAIN, PRIMARY_GHUBA_DOMAIN } from "@/lib/seo/canonical-builder";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
@@ -22,7 +26,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Forbidden: SUPER_ADMIN required" }, { status: 403 });
     }
 
-    const body = await req.json().catch(() => ({}));
+    const raw_body = await req.json().catch(() => ({}));
+    const parsed_body = requestPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsed_body.data as any;
     const { target = "ALL" } = body;
 
     const urlsToPing: { url: string; siteType: "SALESMANPRO" | "GHUBA" | "TENANT_STORE" }[] = [];

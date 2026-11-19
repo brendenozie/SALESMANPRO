@@ -4,6 +4,10 @@ import { getAuthSession } from "@/lib/auth";
 import { RiderVerificationStatus } from "@prisma/client";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
 }
@@ -54,7 +58,9 @@ export async function POST(req: NextRequest) {
     }
 
     const userId = session.user.id;
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
 
     const {
       fullName,

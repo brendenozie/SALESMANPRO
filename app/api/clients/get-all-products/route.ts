@@ -1,4 +1,8 @@
 import prisma from "@/server/db/prismadb";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 import { withApiHandler } from "@/lib/hooks/withApiHandler"; // Assumed utility
 import { formatResponse } from "@/lib/formatResponse"; // Assumed utility
 import { verifyAuth } from "@/lib/verifyAuth"; // Assumed utility
@@ -10,7 +14,9 @@ export const POST = withApiHandler(async (request: Request) => {
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
   // Add an authorization check here if only specific roles (e.g., 'ADMIN') can use this endpoint.
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { agentInventoryId, clientId, quantity } = body;
 
   // 2. Enhanced Input Validation

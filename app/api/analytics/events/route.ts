@@ -12,6 +12,10 @@ import { enqueueTelemetryBatch } from "@/lib/analytics/queue/analyticsQueue";
 import { TelemetryBatchRequest, TelemetryEventPayload } from "@/lib/analytics/types";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 // Maximum allowable batch payload size (64KB)
 const MAX_PAYLOAD_BYTES = 64 * 1024;
 const MAX_EVENTS_PER_BATCH = 50;
@@ -51,7 +55,9 @@ export async function POST(request: NextRequest) {
     }
 
     const clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown_ip";
-    const body: TelemetryBatchRequest = await request.json();
+    const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body: TelemetryBatchRequest = parsed_body.data as any;
     if (!body || !Array.isArray(body.events) || body.events.length === 0) {
       return NextResponse.json(
         { error: "Invalid payload: 'events' array required" },

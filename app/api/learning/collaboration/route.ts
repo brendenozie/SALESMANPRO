@@ -3,6 +3,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 const STAFF_ROLES = new Set([
   "SUPER_ADMIN",
   "ADMIN",
@@ -111,7 +115,9 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     return formatResponse(false, null, auth.error || "Unauthorized", 401);
   }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     contextType = "SCHOOL",

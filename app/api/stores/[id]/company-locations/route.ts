@@ -6,6 +6,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 // GET: Retrieve all CompanyLocation records for a specific store
 async function getHandler(
   req: Request,
@@ -112,7 +116,9 @@ async function postHandler(
     return formatResponse(false, null, "Unauthorized", 401);
   }
 
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const {
     locationId,
     displayName,

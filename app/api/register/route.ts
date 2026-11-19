@@ -8,6 +8,10 @@ import { createEmailVerificationToken, sendVerificationEmail } from "@/lib/auth/
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 const CORS_HEADERS = {
   ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
@@ -50,7 +54,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
     const password = typeof body.password === "string" ? body.password : "";

@@ -7,6 +7,10 @@ import { pdfProjectStorage, PDFProjectRecord } from "@/lib/pdf-editor/storage/pr
 import { getPDFSessionIdentity } from "@/lib/pdf-editor/storage/access";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const maxDuration = 60; // 60 seconds max timeout for large uploads
 
 export async function POST(req: NextRequest) {
@@ -120,7 +124,9 @@ export async function POST(req: NextRequest) {
     } else {
       // Check if JSON body with sampleName
       try {
-        const body = await req.json();
+        const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+        if (!parsed_body.success) return parsed_body.response;
+        const body = parsed_body.data as any;
         if (body.companyId) requestedCompanyId = body.companyId;
         if (body.sampleName === "aurum-offer") {
           if (!isTestExecution) {

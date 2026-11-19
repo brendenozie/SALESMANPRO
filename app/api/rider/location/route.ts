@@ -3,6 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
 }
@@ -20,7 +24,9 @@ export async function POST(req: NextRequest) {
       return json({ success: false, message: "Unauthorized" }, 401);
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { lat, lng, heading, speedKph } = body;
 
     if (typeof lat !== "number" || typeof lng !== "number") {

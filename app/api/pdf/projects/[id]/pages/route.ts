@@ -17,6 +17,10 @@ import {
 import { analyzePDF } from "@/lib/pdf-editor/engine/analyzer";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -97,7 +101,9 @@ export async function POST(
     }
 
     // 2. JSON body: Split / Extract pages or Merge via base64
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const action = body.action || "extract";
 
     if (action === "extract") {

@@ -5,6 +5,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { authenticatePatientRequest } from "@/lib/healthcare/auth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 // Helper function to format patient data
 async function formatPatientProfile(user: any) {
   return {
@@ -66,7 +70,9 @@ async function putHandler(request: Request) {
   if (authCtx.error) return authCtx.error;
   const patientId = authCtx.patientUserId;
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { name, email, phone, profilePicture } = body;
 
   const updateData: Record<string, any> = {};

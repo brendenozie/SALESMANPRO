@@ -5,13 +5,19 @@ import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { canAccessDashboard, isConsumerOnlyAccount } from "@/lib/auth/authorization";
 import prisma from "@/server/db/prismadb";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
   export const POST = withApiHandler(
     async (request, { user }) => {
       if (!user) {
         return formatResponse(false, null, "Unauthorized", 401);
       }
 
-      const body = await request.json();
+      const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
       const { companyId, targetType, targetId } = body;
 
       if (!companyId || !targetType || !targetId) {

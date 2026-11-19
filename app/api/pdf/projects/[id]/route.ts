@@ -6,6 +6,10 @@ import { getPDFSessionIdentity, ownsPDFProject } from "@/lib/pdf-editor/storage/
 import { PDFProjectConflictError } from "@/lib/pdf-editor/storage/project-storage";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function GET(
@@ -105,7 +109,9 @@ export async function POST(
     }
     if (!ownsPDFProject(project, identity)) return formatResponse(false, null, "PDF project not found", 404);
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { operations, currentDocument, baseRevision, name } = body;
     if (!Number.isInteger(baseRevision) || baseRevision < 0) {
       return formatResponse(false, null, {

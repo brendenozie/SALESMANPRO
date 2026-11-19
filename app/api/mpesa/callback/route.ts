@@ -4,6 +4,10 @@ import crypto from "crypto";
 import { processMpesaCallback } from "@/lib/whatsapp/payments/mpesaCallbackHandler";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 const CORS_HEADERS = {
   ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
@@ -25,7 +29,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, error: "Too many requests. Please slow down." }, { status: 429 });
   }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
 
     const callbackSecret = process.env.MPESA_CALLBACK_SECRET;
     if (callbackSecret) {

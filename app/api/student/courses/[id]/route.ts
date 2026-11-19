@@ -10,6 +10,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 /**
  * GET /api/courses/[id]
  * Fetch a single course by ID.
@@ -51,7 +55,9 @@ const putHandler = async (request: Request, context: any) => {
   const companyId = context.companyId || context.user?.companyId;
 
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { academicLevelIds, ...dataToUpdate } = body as { academicLevelIds?: string[]; [key: string]: any };
 
     // Update direct fields

@@ -6,6 +6,10 @@ import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { canAccessDashboard, isConsumerOnlyAccount } from "@/lib/auth/authorization";
 import { CheckInMethod } from "@prisma/client";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
   export const GET = withApiHandler(
     async (request, { user }) => {
       if (!user) {
@@ -86,7 +90,9 @@ return formatResponse(true, checkIns, "Check-in logs fetched successfully", 200)
       }
 
       const { searchParams } = new URL(request.url);
-      const body = await request.json();
+      const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+      if (!parsed_body.success) return parsed_body.response;
+      const body = parsed_body.data as any;
       const companyIdentifier = body.companyId || searchParams.get("companyId") || searchParams.get("adminSlug");
 
       if (!companyIdentifier) {

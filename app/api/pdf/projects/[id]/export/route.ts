@@ -8,6 +8,10 @@ import { getPDFSessionIdentity, ownsPDFProject } from "@/lib/pdf-editor/storage/
 import { PDFProjectConflictError } from "@/lib/pdf-editor/storage/project-storage";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const maxDuration = 60;
 
 export async function POST(
@@ -34,7 +38,10 @@ export async function POST(
       return formatResponse(false, null, "Original PDF asset not found", 404);
     }
 
-    const body = await req.json().catch(() => ({}));
+    const raw_body = await req.json().catch(() => ({}));
+    const parsed_body = requestPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+    const body = parsed_body.data as any;
     const { validate = true, expectations, document: clientDocument, baseRevision } = body;
     if (!Number.isInteger(baseRevision) || baseRevision < 0) {
       return formatResponse(false, null, {

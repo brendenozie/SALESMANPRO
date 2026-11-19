@@ -3,6 +3,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheSet, cacheGet, cacheDel } from "@/lib/cache";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 // ✅ GET student assignments based on Classroom & Academic Level
 const getAssignments = async (req: Request) => {
   const { searchParams } = new URL(req.url);
@@ -157,7 +161,9 @@ const getAssignments = async (req: Request) => {
 
 // ✅ POST student submission
 const submitAssignment = async (req: Request, context: any) => {
-  const body = await req.json();
+  const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const { studentId, assignmentId, submissionUrl, submissionContent } = body;
 

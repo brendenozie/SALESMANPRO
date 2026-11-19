@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import net from "net";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const runtime = "nodejs";
 
 interface ProbeResult {
@@ -92,7 +96,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { action, host, port = 9100, subnet, timeoutMs = 2500, paperWidth = "80mm" } = body;
 
     // 1. Validate Single Host / IP

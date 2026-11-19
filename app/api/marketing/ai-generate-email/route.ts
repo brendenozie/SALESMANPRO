@@ -8,6 +8,10 @@ import { aiService } from "@/lib/ai/aiService";
 import { enforceAiStudioAccess } from "@/lib/subscriptions/enforce-limits";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export async function POST(req: NextRequest) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
   if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -32,7 +36,10 @@ export async function POST(req: NextRequest) {
       return formatResponse(false, null, "User account not found", 401);
     }
 
-    const body = await req.json().catch(() => ({}));
+    const raw_body = await req.json().catch(() => ({}));
+    const parsed_body = requestPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
+    const body = parsed_body.data as any;
     const {
       goal,
       campaignType = "PROMOTIONAL",

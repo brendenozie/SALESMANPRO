@@ -3,6 +3,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 // Utility to safely parse JSON
 const parseJsonSafely = (data: any) => {
   try {
@@ -28,7 +32,9 @@ export const POST = withApiHandler(async (req: Request) => {
   // 2. Parse body
   let body;
   try {
-    body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    body = parsed_body.data as any;
   } catch {
     return formatResponse(false, null, "Invalid JSON body provided.", 400);
   }

@@ -10,6 +10,10 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (req: NextRequest, context) => {
     const companyId = context.companyId;
@@ -73,7 +77,9 @@ export const POST = withApiHandler(
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { staffId, schedules } = body;
 
     if (!staffId || !/^[0-9a-fA-F]{24}$/.test(staffId) || !Array.isArray(schedules)) {

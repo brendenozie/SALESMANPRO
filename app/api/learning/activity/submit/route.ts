@@ -9,6 +9,10 @@ import {
 } from "@/lib/learning-engine/engagementAndMasteryService";
 import { LearningActivityDefinition } from "@/lib/learning-engine/activityEngine";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (request: Request) => {
   const auth = await verifyAuth(request);
   if (!auth.success || !auth.user?.id) {
@@ -33,7 +37,9 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     return formatResponse(false, null, auth.error || "Unauthorized", 401);
   }
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const companyId = context.companyId || context.user?.companyId || body.companyId;
   const {
     contextType = "ONLINE_COURSE",

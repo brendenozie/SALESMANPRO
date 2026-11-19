@@ -10,6 +10,10 @@ import { getAuthenticatedUser } from "@/lib/notifications/authHelper";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 const CORS_HEADERS = {
@@ -80,7 +84,9 @@ export async function PUT(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { emailEnabled, pushEnabled, inAppEnabled, quietHoursStart, quietHoursEnd, mutedEventTypes } = body;
 
     const updated = await (prisma as any).notificationPreference.upsert({

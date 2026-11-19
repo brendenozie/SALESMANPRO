@@ -16,6 +16,10 @@ import { NotificationService } from "@/lib/notifications/notificationService";
 import { normalizeKenyanPhoneNumber } from "@/lib/outreach/smsService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 function verifySmsWebhookSecret(req: NextRequest): NextResponse | null {
   const expected = process.env.SMS_WEBHOOK_SECRET;
   if (!expected) {
@@ -301,7 +305,9 @@ export async function POST(req: NextRequest) {
     let params: Record<string, any> = {};
 
     if (contentType.includes("application/json")) {
-      params = await req.json();
+      const parsed_params = await parseJsonBody(req, requestPayloadSchema);
+      if (!parsed_params.success) return parsed_params.response;
+      params = parsed_params.data as any;
     } else if (contentType.includes("application/x-www-form-urlencoded")) {
       const formData = await req.formData();
       formData.forEach((val, key) => {

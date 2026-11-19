@@ -5,6 +5,10 @@ import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { applyAuthoritativeStockMovement } from "@/lib/inventory/stockMovementLedger";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 const CORS_HEADERS = {
@@ -28,7 +32,9 @@ export function OPTIONS() {
  */
 export const POST = withApiHandler(async (req, context) => {
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       conflictId,
       companyId: requestedCompanyId,

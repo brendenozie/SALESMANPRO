@@ -12,6 +12,10 @@ import {
   rollbackWebsiteRevision,
 } from "@/lib/website-builder/website-service";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 interface RouteParams {
   params: Promise<{ slug: string }>;
 }
@@ -106,7 +110,9 @@ export async function POST(req: Request, { params }: RouteParams) {
       return formatResponse(false, null, "Forbidden: You do not have permission to modify this store's website", 403);
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { action, draftConfig, revisionId, changeSummary } = body;
 
     if (action === "SAVE_DRAFT") {

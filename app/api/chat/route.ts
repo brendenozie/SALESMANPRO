@@ -4,6 +4,10 @@ import { resolveAIAuth } from '@/lib/ai/authHelper';
 import { NextResponse } from 'next/server';
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
@@ -14,7 +18,9 @@ export async function POST(req: Request) {
 
   try {
     const auth = await resolveAIAuth(req);
-    const { messages } = await req.json();
+    const parsedBody = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { messages } = parsedBody.data as any;
 
     if (!messages || !Array.isArray(messages)) {
       return NextResponse.json({ error: "Invalid messages payload" }, { status: 400 });

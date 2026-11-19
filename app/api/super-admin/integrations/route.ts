@@ -15,6 +15,10 @@ import { auditLogger } from '@/lib/automation/playwright/auditLogger';
 import { browserManager } from '@/lib/automation/playwright/browserManager';
 import { sanitizeData } from '@/lib/automation/playwright/secretRedaction';
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = 'force-dynamic';
 
     export const GET = withApiHandler(
@@ -99,7 +103,9 @@ export const dynamic = 'force-dynamic';
             id: context.user!.id,
             email: context.user!.email,
           };
-          const body = await req.json();
+          const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
           const { action, providerId, credentials, allowOverwrite } = body;
 
           if (!action) {

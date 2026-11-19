@@ -17,6 +17,10 @@ import {
   StateTransitionError,
 } from "@/lib/services/serviceLifecycle";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (req: NextRequest, context) => {
     const companyId = context.companyId;
@@ -71,7 +75,9 @@ export const GET = withApiHandler(
 
 export const POST = withApiHandler(
   async (req: NextRequest, context) => {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const headerIdempotency =
       req.headers.get("idempotency-key") || req.headers.get("x-idempotency-key");
 
@@ -198,7 +204,9 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       id: rawId,
       bookingId,

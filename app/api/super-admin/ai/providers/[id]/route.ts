@@ -5,6 +5,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
     export const PATCH = withApiHandler(
@@ -16,7 +20,9 @@ export const dynamic = "force-dynamic";
             return NextResponse.json({ success: false, error: "Valid provider ID is required" }, { status: 400 });
           }
 
-            const body = await req.json();
+            const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+            if (!parsed_body.success) return parsed_body.response;
+            const body = parsed_body.data as any;
 
             if (typeof body.enabled === "boolean") {
               const updated = await superAdminAIService.toggleProvider(id, body.enabled);

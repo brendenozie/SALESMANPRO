@@ -23,6 +23,10 @@ import { AIPlatformError } from "@/lib/ai/types";
 import type { PDFTextElement } from "@/lib/pdf-editor/model/types";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export interface AIPreviewProposal {
   id: string;
   type: "rewrite" | "grammar" | "heading" | "insert_section";
@@ -94,7 +98,9 @@ export async function POST(
       return NextResponse.json({ error: "Project not found" }, { status: 404 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const action: "summarize" | "extract" | "rewrite" | "suggest_edits" =
       body.action || body.task || "summarize";
     const pageIndex = typeof body.pageIndex === "number" ? body.pageIndex : undefined;

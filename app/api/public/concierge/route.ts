@@ -4,6 +4,10 @@ import { getAuthSession } from "@/lib/auth";
 import { getLaunchPackage } from "@/lib/subscriptions/subscription-plans";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -13,7 +17,9 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const type = String(body.type || "").trim();
     const session = await getAuthSession();
     const sessionUser = session?.user as any;

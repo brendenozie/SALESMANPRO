@@ -6,6 +6,10 @@ import { DeliveryNotificationAdapter } from "@/lib/notifications/deliveryNotific
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
 }
@@ -30,7 +34,9 @@ export async function POST(
     if (!isValidObjectId(deliveryRequestId)) {
       return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
     }
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { proposedFee, estimatedPickupMinutes, note } = body;
 
     if (!proposedFee || Number(proposedFee) <= 0) {

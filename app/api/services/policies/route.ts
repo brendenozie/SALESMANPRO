@@ -8,6 +8,10 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export interface ServiceBookingPolicies {
   confirmationMode: "AUTO" | "MANUAL";
   minNoticeMinutes: number;
@@ -108,7 +112,9 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const existing = await (prisma.company.findUnique as any)({
       where: { id: companyId },
       select: { serviceBookingPolicies: true },

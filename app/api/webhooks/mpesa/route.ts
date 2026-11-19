@@ -6,6 +6,10 @@ import {
   processMpesaC2bCallback,
 } from "@/lib/whatsapp/payments/mpesaCallbackHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
@@ -42,7 +46,10 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const body = await req.json().catch(() => null);
+    const raw_body = await req.json().catch(() => ({}));
+    const parsed_body = requestPayloadSchema.safeParse(raw_body);
+    if (!parsed_body.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+    const body = parsed_body.data as any;
     if (!body) {
       return NextResponse.json(
         { success: false, error: "Empty M-Pesa webhook payload" },

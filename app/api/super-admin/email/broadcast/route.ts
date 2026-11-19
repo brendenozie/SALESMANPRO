@@ -6,12 +6,18 @@ import { ROLES } from "@prisma/client";
 import crypto from "crypto";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
     export const POST = withApiHandler(
       async (req, context) => {
         const companyId = context.companyId || context.user?.companyId;
         try {
           const admin = context.user!;
-          const body = await req.json();
+          const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+          if (!parsed_body.success) return parsed_body.response;
+          const body = parsed_body.data as any;
 
           const {
             campaignType = "PROMOTIONAL",

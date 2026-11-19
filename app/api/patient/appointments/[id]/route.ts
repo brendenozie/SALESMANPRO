@@ -6,6 +6,10 @@ import { authenticatePatientRequest } from "@/lib/healthcare/auth";
 import { cacheDel } from "@/lib/cache";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 async function putHandler(request: Request, { params }: { params: { id: string } }) {
   const { id } = params; // Appointment ID
     if (!isValidObjectId(id)) {
@@ -15,7 +19,9 @@ async function putHandler(request: Request, { params }: { params: { id: string }
   if (authCtx.error) return authCtx.error;
   const patientId = authCtx.patientUserId;
 
-  const body = await request.json();
+  const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const body = parsed_body.data as any;
   const { status, notes } = body;
 
     const isStaff = ["ADMIN", "SUPER_ADMIN", "DOCTOR", "STAFF", "STAFF_MEMBER"].includes(

@@ -4,6 +4,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export async function PATCH(
   req: Request,
   { params }: { params: { shiftId: string } }
@@ -14,7 +18,9 @@ export async function PATCH(
   }
 
   try {
-    const { status } = await req.json(); // IN_PROGRESS or COMPLETED
+    const parsedBody = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { status } = parsedBody.data as any; // IN_PROGRESS or COMPLETED
     const { shiftId } = params;
     if (!isValidObjectId(shiftId)) {
       return formatResponse(false, null, "Invalid ID format", 400);

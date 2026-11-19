@@ -2,9 +2,15 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { EmailService } from "@/lib/email/emailService";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 async function postHandler(request: Request) {
   try {
-    const body = await request.json();
+    const parsed_body = await parseJsonBody(request, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const { fname, lname, email, phone, company, message } = body;
 
     if (!email || !message) {

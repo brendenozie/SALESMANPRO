@@ -3,6 +3,10 @@ import { superAdminAIService } from "@/lib/ai/superAdminService";
 import { AIPlatformError } from "@/lib/ai/types";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
     export const GET = withApiHandler(
@@ -42,7 +46,9 @@ export const dynamic = "force-dynamic";
         async (req, context) => {
           try {
             const adminEmail = context.user?.email || "super-admin";
-            const body = await req.json();
+            const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+            if (!parsed_body.success) return parsed_body.response;
+            const body = parsed_body.data as any;
 
             // 1. Toggle global kill switch
             if (typeof body.globalKillSwitch === "boolean") {

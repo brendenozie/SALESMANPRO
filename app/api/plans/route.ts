@@ -11,6 +11,10 @@ import {
 } from "@/lib/subscriptions/subscription-plans";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 // =================================================================================================
 // PLANS API ROUTES
 // Handles fetching, creating, updating plans with single source of truth fallback
@@ -203,7 +207,9 @@ export const GET = withApiHandler(getHandler, {
 });
 
 const postHandler = async (request: Request, context: any) => {
-  const data = await request.json();
+  const parsed_data = await parseJsonBody(request, requestPayloadSchema);
+  if (!parsed_data.success) return parsed_data.response;
+  const data = parsed_data.data as any;
   const companyId = context.companyId || context.user?.companyId || data.companyId;
 
   const {

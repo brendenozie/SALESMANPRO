@@ -17,6 +17,10 @@ import { transitionServiceBookingStatus } from "@/lib/services/serviceLifecycle"
 import { getStkTransactionStatus, initiateStkPush } from "@/lib/pos/mpesaService";
 import { verifySignedTrackingToken } from "@/lib/services/trackingToken";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 function normalizePhoneDigits(phone?: string | null): string {
   return String(phone || "").replace(/\D/g, "");
 }
@@ -203,7 +207,9 @@ export const GET = withApiHandler(
 
 export const PATCH = withApiHandler(
   async (req: NextRequest, context: any) => {
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const companyId = context.companyId || context.user?.companyId || body.companyId;
     const {
       token,

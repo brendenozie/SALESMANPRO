@@ -5,12 +5,19 @@ import { MetaWhatsAppClient } from "@/lib/whatsapp/metaClient";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
     export const POST = withApiHandler(
       async (req) => {
         try {
-          const body = await req.json().catch(() => ({}));
+          const raw_body = await req.json().catch(() => ({}));
+          const parsed_body = requestPayloadSchema.safeParse(raw_body);
+          if (!parsed_body.success) return NextResponse.json({ success: false, error: "Invalid request payload" }, { status: 400 });
+          const body = parsed_body.data as any;
 
           const details = await superAdminAIService.getProviderDetails("META_WHATSAPP");
           const accessToken =

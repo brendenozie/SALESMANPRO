@@ -10,6 +10,10 @@ import {
   invalidateInventoryCaches,
 } from "@/lib/inventory/inventory-service";
 
+import { z } from "zod";
+import { parseJsonBody } from "@/lib/api/parseBody";
+
+const requestPayloadSchema = z.object({}).passthrough();
 export interface TransferMeta {
   destinationType: "STORE" | "AGENT" | "LOCATION";
   toCompanyId?: string;
@@ -338,7 +342,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const {
       companyId: requestedCompanyId,
       fromLocationId,
@@ -564,7 +570,9 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const body = await req.json();
+    const parsed_body = await parseJsonBody(req, requestPayloadSchema);
+    if (!parsed_body.success) return parsed_body.response;
+    const body = parsed_body.data as any;
     const transferId = body.transferId || body.id;
     const {
       action,
