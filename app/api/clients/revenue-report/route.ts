@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { clampLimit } from "@/lib/api/pagination";
 import { OrderStatus, Prisma } from "@prisma/client"; // if used in reports
 
 /**

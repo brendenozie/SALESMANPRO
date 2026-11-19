@@ -4,6 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { headers } from "next/headers";
 import { NextRequest } from "next/server";
 
+import { NextResponse } from "next/server";
 // 1. Add the context parameter here
 async function createHandler(request: NextRequest, context: { params: any }) {
   const _clientIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";

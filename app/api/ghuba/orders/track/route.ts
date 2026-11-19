@@ -2,6 +2,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const isValidObjectId = (id: string) => /^[0-9a-fA-F]{24}$/.test(id);
 
 export async function GET(req: NextRequest) {

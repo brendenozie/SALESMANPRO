@@ -7,6 +7,7 @@ import {
   resolveAuthorizedHealthcareCompany,
 } from "@/lib/healthcare/auth";
 
+import { clampLimit } from "@/lib/api/pagination";
 async function getCompanyAndUserIds(
   authorizedCompanyId: string | undefined,
   adminSlug: string | undefined,

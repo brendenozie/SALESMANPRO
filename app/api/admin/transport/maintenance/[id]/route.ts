@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const PATCH = withApiHandler(async (request: Request, { params }: any) => {
   const { id } = params;
     if (!isValidObjectId(id)) {

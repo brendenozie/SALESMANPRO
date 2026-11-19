@@ -12,6 +12,7 @@ import { getUserWishlist } from "@/lib/db";
 import { mapToWishlistItemDTO, WishlistListDTO } from "@/types/dto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { clampLimit } from "@/lib/api/pagination";
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }

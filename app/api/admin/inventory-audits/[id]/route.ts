@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { InventoryAuditStatus } from "@prisma/client";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // =======================================================================
 // GET /api/admin/inventory-audits/:id
 // =======================================================================

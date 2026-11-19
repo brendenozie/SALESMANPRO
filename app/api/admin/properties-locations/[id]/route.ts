@@ -5,6 +5,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // GET /api/locations/:id
 const getLocation = async (req: Request, { params }: { params: { id: string } }) => {
   

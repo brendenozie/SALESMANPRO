@@ -6,6 +6,7 @@ import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
 import { generateReferenceCode, recordNonprofitAudit } from "@/lib/nonprofit/audit";
 import { z } from "zod";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const updateDonationSchema = z.object({
   amount: z.number().positive().optional(),
   status: z.enum(["SUCCESS", "PENDING", "FAILED", "REFUNDED"]).optional(),

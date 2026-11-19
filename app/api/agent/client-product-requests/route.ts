@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { clampLimit } from "@/lib/api/pagination";
 // GET /api/admin/agents/requests?agentId=...&limit=10&offset=0
 export const GET = withApiHandler(async (request: Request) => {
 

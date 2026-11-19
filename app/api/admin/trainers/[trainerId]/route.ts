@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // PUT /api/admin/[adminSlug]/trainers/[trainerId]
 // Updates an existing trainer
 async function handlePUT(request: Request, context: any) {

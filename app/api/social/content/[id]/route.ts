@@ -9,6 +9,7 @@ import { resolveAIAuth } from "@/lib/ai/authHelper";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const dynamic = "force-dynamic";
 
 interface RouteParams {

@@ -12,6 +12,7 @@ import { getUserTravel } from "@/lib/db";
 import { mapToTravelBookingDTO, TravelListDTO } from "@/types/dto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { clampLimit } from "@/lib/api/pagination";
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }

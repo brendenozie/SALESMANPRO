@@ -12,6 +12,7 @@ import { NotificationService } from "@/lib/notifications/notificationService";
 import { EmailService } from "@/lib/email/emailService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const commentRateLimit = new Map<string, { count: number; resetAt: number }>();
 
 function checkRateLimit(key: string): boolean {

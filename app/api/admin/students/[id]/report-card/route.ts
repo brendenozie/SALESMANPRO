@@ -5,6 +5,7 @@ import { StudentLevelStatus } from "@prisma/client";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const GET = withApiHandler(async (request, { params }) => {
   const { studentId } = params;
     if (!isValidObjectId(studentId)) {

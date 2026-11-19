@@ -1,5 +1,6 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse, NextRequest } from "next/server";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import prisma from "@/server/db/prismadb"; // Adjust path as needed
 import { verifyAuth } from "@/lib/verifyAuth"; // Keep verifyAuth
 import { withApiHandler } from "@/lib/hooks/withApiHandler"; // New import

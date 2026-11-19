@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { clampLimit } from "@/lib/api/pagination";
 // Define the expected structure for route parameters (none in this case, only query)
 type RouteParams = { params: {} };
 

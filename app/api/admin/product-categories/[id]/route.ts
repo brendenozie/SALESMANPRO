@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { z } from "zod";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const updateCategorySchema = z.object({
   name: z.string().optional(),
   slug: z.string().optional(),

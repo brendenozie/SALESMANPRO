@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { authenticatePatientRequest } from "@/lib/healthcare/auth";
 import { cacheDel } from "@/lib/cache";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function putHandler(request: Request, { params }: { params: { id: string } }) {
   const { id } = params; // Appointment ID
     if (!isValidObjectId(id)) {

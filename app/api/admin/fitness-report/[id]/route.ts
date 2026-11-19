@@ -8,6 +8,7 @@ import prisma from '@/server/db/prismadb';
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Type definition for the context object containing dynamic route parameters
 type RouteContext = {
     params: {

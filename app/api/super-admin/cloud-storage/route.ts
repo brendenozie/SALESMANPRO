@@ -31,6 +31,7 @@ import { HeadObjectCommand } from "@aws-sdk/client-s3";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { clampLimit } from "@/lib/api/pagination";
 export const dynamic = "force-dynamic";
 
 function handleError(err: any) {

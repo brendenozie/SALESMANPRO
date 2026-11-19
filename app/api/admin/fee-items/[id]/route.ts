@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { updateFeeItem, deleteFeeItem } from "@/lib/data";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // =======================================================================
 // GET /api/admin/fee-items/:id
 // =======================================================================

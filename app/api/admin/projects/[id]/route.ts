@@ -6,6 +6,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Define the Project type based on your Prisma schema
 export type ProjectStatus =
   | "PLANNING"

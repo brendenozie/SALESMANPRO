@@ -5,6 +5,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // GET: Retrieve all CompanyLocation records for a specific store
 async function getHandler(
   req: Request,

@@ -2,6 +2,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // PUT /api/admin/travel-departures/[departureId]
 async function handlePUT(request: Request, context: HandlerContext) {
   const companyId = context.companyId;

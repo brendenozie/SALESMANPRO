@@ -1,6 +1,7 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb"; // adjust path if needed
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { clampLimit } from "@/lib/api/pagination";
 import { formatResponse } from "@/lib/formatResponse"; // Assumed to return a NextResponse for errors
 
 

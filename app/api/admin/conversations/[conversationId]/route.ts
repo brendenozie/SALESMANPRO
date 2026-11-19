@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Helper: Invalidate target inbox cache keys for all thread participants & company inbox
 async function invalidateConversationCache(
   companyId: string,

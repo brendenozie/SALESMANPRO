@@ -9,6 +9,7 @@ import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string; id: string }> }

@@ -6,7 +6,7 @@
     "withApiHandlerTenantDisabledCount": 87,
     "unauthenticatedAdminOrSuperAdminCount": 0,
     "unauthenticatedFinancialOrOrdersCount": 0,
-    "bodyCompanyIdTrustRiskCount": 3,
+    "bodyCompanyIdTrustRiskCount": 0,
     "errorMessageLeakageCount": 0,
     "unboundedFindManyCount": 0,
     "nPlusOneLoopsCount": 0,
@@ -18,43 +18,7 @@
     "totalFilesScanned": 1383,
     "unauthenticatedAdminOrSuperAdmin": [],
     "unauthenticatedFinancialOrOrders": [],
-    "bodyCompanyIdTrustRisk": [
-      {
-        "routeFile": "app/api/admin/company-orders/company-tickets/route.ts",
-        "endpoint": "/api/admin/company-orders/company-tickets",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
-        ],
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
-        "routeFile": "app/api/admin/company-orders/company-tickets/[ticketProductId]/route.ts",
-        "endpoint": "/api/admin/company-orders/company-tickets/[ticketProductId]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "PUT",
-          "DELETE"
-        ],
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      },
-      {
-        "routeFile": "app/api/admin/course-lessons/[id]/route.ts",
-        "endpoint": "/api/admin/course-lessons/[id]",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "PATCH",
-          "DELETE"
-        ],
-        "line": 18,
-        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
-      }
-    ],
+    "bodyCompanyIdTrustRisk": [],
     "errorMessageLeakage": [],
     "unboundedFindMany": [],
     "nPlusOneLoops": [],

@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // POST /api/site/[slug]/travel/bookings/[bookingId]/cancel
 export async function POST(
   request: Request,

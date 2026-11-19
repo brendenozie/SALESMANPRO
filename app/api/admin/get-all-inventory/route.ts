@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { fetchCompanyInventoryProducts } from "@/lib/inventory/inventory-service";
 
+import { clampLimit } from "@/lib/api/pagination";
 async function getInventory(req: Request) {
   const url = new URL(req.url);
   const companyId = url.searchParams.get("companyId");

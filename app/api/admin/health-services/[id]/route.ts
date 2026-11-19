@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const SERVICE_ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
 
 async function formatServiceData(service: any) {

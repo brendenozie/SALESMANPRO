@@ -5,6 +5,7 @@ import { OrderStatus, Prisma } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 type RouteParams = { params: Promise<{ id: string, itemId: string }> };
 
 async function handlePutOrderItem(req: Request, context: any) {

@@ -11,6 +11,7 @@ import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { AgentApprovalStatus, AgentTaskStatus } from "@/lib/ai/workforce/types";
 import SendMail from "@/service/mailservice";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },

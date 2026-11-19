@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { VerifiedUser } from "@/lib/verifyAuth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 type HandlerContext = {
   params: any;
   user?: VerifiedUser;

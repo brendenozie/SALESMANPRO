@@ -5,6 +5,7 @@ import { TransactionStatus, TransactionType, Prisma } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { clampLimit } from "@/lib/api/pagination";
 const getTransactions = async (request: Request, context: { params: any; user?: any }) => {
   const companyId = context.params.slug;
   const user = context.user;

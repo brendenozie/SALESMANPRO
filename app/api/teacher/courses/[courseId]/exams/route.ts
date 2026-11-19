@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { ExamType } from "@prisma/client"; // Use the enum from Prisma client
 
 // GET /api/teacher/courses/[courseId]/exams

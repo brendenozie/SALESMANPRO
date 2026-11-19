@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { clampLimit } from "@/lib/api/pagination";
 /**
  * GET: Fetch leads with optional filtering, search, and pagination
  */

@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 interface RouteContext {
   params: Promise<{ id: string }>;
 }

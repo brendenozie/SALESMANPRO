@@ -4,6 +4,7 @@ import { cacheGet, cacheSet } from "@/lib/cache";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const GET = withApiHandler(async (request, context) => {
   const { params } = context;
   const courseId = params?.id || params?.courseId;

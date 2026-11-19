@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
+import { clampLimit } from "@/lib/api/pagination";
 /**
  * API route to fetch a specific client's inventory details, including product and agent information.
  * Uses pagination parameters (limit and offset) for efficient data retrieval.

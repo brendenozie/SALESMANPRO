@@ -7,6 +7,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // =========================================================
 // VALID ENUMS
 // =========================================================

@@ -6,6 +6,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { DeliveryStatus, Prisma } from "@prisma/client";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const PUT = withApiHandler(async (request, context) => {
   const { deliveryId } = context.params;
     if (!isValidObjectId(deliveryId)) {

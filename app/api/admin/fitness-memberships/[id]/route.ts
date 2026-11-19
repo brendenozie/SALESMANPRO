@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { updateMembershipStatus } from "@/server/services/fitnessService";
 import { FitnessMembershipStatus } from "@prisma/client";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
   export const GET = withApiHandler(
     async (_request, context) => {
       const companyId = context.companyId;

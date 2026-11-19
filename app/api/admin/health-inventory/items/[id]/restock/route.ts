@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function restockInventory(
   request: Request,
   context: any

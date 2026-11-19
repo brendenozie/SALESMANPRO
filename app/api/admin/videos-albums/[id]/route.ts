@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // GET /api/admin/videos-albums/[id]
 export const GET = withApiHandler(async (_request: Request, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));

@@ -6,6 +6,7 @@ import { DeliveryStatus } from "@prisma/client";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ deliveryId: string }> }

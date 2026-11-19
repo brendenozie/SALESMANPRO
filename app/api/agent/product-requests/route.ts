@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { clampLimit } from "@/lib/api/pagination";
 export const GET = withApiHandler(async (req: Request, { params }: { params: { agentId: string } }) => {
  
   // Parse query params

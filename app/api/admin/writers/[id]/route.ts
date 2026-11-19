@@ -6,6 +6,7 @@ import { Prisma } from '@prisma/client';
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // GET /api/admin/writers/[id] - Get a single writer by ID
 export const GET = withApiHandler(async (request: Request, { params }: { params: { id: string } }) => {
 

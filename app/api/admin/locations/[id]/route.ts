@@ -4,6 +4,7 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { Prisma } from "@prisma/client"; // For catching Prisma-specific errors
 
 // Define the expected structure for route parameters

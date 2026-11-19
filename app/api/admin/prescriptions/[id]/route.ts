@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_CLINICAL_ROLES, HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function formatPrescriptionData(prescription: any) {
   const patientName = prescription.patient?.user?.name || "N/A";
   const doctorName = prescription.doctor?.User?.name || "N/A";

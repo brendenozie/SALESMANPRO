@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
+import { clampLimit } from "@/lib/api/pagination";
 /**
  * API route to fetch a specific seller's marketplace product listings.
  * It uses the 'sellerId' query parameter for filtering and supports pagination.

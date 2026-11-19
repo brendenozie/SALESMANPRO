@@ -11,6 +11,7 @@ import { SearchService } from "@/lib/search/searchService";
 import { ProductSortOption } from "@/lib/search/types";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { clampLimit } from "@/lib/api/pagination";
 const CORS_HEADERS = {
   ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, OPTIONS",

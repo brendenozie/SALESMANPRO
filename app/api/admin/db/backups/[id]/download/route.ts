@@ -11,6 +11,7 @@ import { getBackupStorageProvider } from "@/lib/backup/storage/storageProvider";
 import { decryptAndDecompressBackup } from "@/lib/backup/crypto/cryptoPipeline";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const runtime = "nodejs";
 
 export const GET = withApiHandler(

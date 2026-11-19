@@ -3,6 +3,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { updateEquipment } from "@/server/services/fitnessService";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
   export const GET = withApiHandler(
     async (_request, context) => {
       const companyId = context.companyId;

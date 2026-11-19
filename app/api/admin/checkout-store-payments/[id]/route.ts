@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { z } from "zod";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const updateSubscriptionSchema = z.object({
   status: z.string().optional(),
   planId: z.string().optional().nullable(),

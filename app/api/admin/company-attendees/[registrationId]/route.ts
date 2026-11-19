@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function handleGet(request: Request, context: { params: { adminSlug: string, registrationId: string } }) {
   const { adminSlug, registrationId } = context.params;
     if (!isValidObjectId(registrationId)) {

@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const GET = withApiHandler(
   async (_request: NextRequest, context) => {
     const activityId = context.params?.id;

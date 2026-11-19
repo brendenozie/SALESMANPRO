@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const PATCH = withApiHandler(async (request: Request, context: any) => {
   const { id } = context.params;
     if (!isValidObjectId(id)) {

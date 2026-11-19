@@ -2,6 +2,8 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { clampLimit } from "@/lib/api/pagination";
+import { NextResponse } from "next/server";
 // Note: Removed unused imports: NextResponse, verifyAuth
 
 const PAGE_SIZE = 20;

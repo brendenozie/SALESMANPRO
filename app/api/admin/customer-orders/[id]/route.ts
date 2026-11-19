@@ -6,6 +6,7 @@ import { z } from "zod";
 import { OrderStatus, Prisma } from "@prisma/client";
 import { NotificationService } from "@/lib/notifications/notificationService";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Shared selector to maintain dry code and consistent payloads
 const ORDER_SELECT = {
   id: true,

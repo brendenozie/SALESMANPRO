@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { getAuthSession } from "@/lib/auth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // ======================== GET ========================
 async function getAttendance(req: Request, { params }: { params: { academicLevelId: string } }) {
   const { academicLevelId } = params;

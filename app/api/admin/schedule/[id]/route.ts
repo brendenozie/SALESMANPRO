@@ -6,6 +6,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // --- GET: Fetch a single subject by ID ---
 async function getSubject(req: Request, { params }: { params: { id: string } }) {
   const auth = await verifyAuth(req);

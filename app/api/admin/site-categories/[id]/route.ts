@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Force the use of Edge if your DB setup allows it
 // export const runtime = 'edge'; 
 

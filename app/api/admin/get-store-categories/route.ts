@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 
+import { NextResponse } from "next/server";
 async function fetchStoreCategories(req: Request) {
   // NOTE: Manual authentication and try/catch are no longer needed.
 

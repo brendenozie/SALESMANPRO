@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 
+import { clampLimit } from "@/lib/api/pagination";
 async function getInventoryItems(
   request: Request,
   { params }: { params: { adminSlug: string } }

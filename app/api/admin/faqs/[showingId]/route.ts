@@ -6,6 +6,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler"; // New import
 import { formatResponse } from "@/lib/formatResponse"; // New import
 import { verifyAuth } from '@/lib/verifyAuth';
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Initialize Prisma Client (Note: In a typical setup, this should be a singleton import)
 const prisma = new PrismaClient();
 

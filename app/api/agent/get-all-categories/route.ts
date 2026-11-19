@@ -6,6 +6,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { clampLimit } from "@/lib/api/pagination";
 // GET product categories with pagination
 async function getProductCategories(req: Request) {
   const auth = await verifyAuth(req);

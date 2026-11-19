@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { Prisma, RegistrationStatus } from "@prisma/client";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function handlePut(request: Request, context: { params: { adminSlug: string, registrationId: string } }) {
   const { adminSlug, registrationId } = context.params;
     if (!isValidObjectId(registrationId)) {

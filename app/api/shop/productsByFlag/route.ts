@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { clampLimit } from "@/lib/api/pagination";
 const CORS_HEADERS = {
   ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, OPTIONS",

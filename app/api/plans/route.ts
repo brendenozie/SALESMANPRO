@@ -10,6 +10,7 @@ import {
   getAuthoritativePlanByName,
 } from "@/lib/subscriptions/subscription-plans";
 
+import { clampLimit } from "@/lib/api/pagination";
 // =================================================================================================
 // PLANS API ROUTES
 // Handles fetching, creating, updating plans with single source of truth fallback

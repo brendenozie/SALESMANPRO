@@ -3,6 +3,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheDel } from "@/lib/cache";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const PATCH = withApiHandler(
   async (req, context) => {
     const companyId = context.companyId;

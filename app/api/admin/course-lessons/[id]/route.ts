@@ -6,10 +6,11 @@ import { cacheDel } from "@/lib/cache";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 import { saveLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
 
 export const PATCH = withApiHandler(
-  async (request: Request, context: { params: Promise<{ id: string }> }) => {
+  async (request: Request, context: any) => {
     const auth = await verifyAuth(request);
     if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
@@ -18,7 +19,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Invalid ID format", 400);
     }
     const body = await request.json();
-    const companyId = (context as any).companyId || (context as any)?.user?.companyId || body.companyId;
+    const companyId = context.companyId || context.user?.companyId;
     const {
       title,
       description,
@@ -81,7 +82,7 @@ export const PATCH = withApiHandler(
 );
 
 export const DELETE = withApiHandler(
-  async (request: Request, context: { params: Promise<{ id: string }> }) => {
+  async (request: Request, context: any) => {
     const auth = await verifyAuth(request);
     if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
@@ -90,7 +91,7 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Invalid ID format", 400);
     }
     const { searchParams } = new URL(request.url);
-    const companyId = searchParams.get("companyId");
+    const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
 
     const existing = await prisma.lesson.findUnique({
       where: { id },

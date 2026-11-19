@@ -7,6 +7,7 @@ import {
   resolveAuthorizedHealthcareCompany,
 } from "@/lib/healthcare/auth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function authorizeAppointmentAccess(
   authorizedCompanyId: string | undefined,
   adminSlug: string | undefined,

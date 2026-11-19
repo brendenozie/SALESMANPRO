@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // ================= DELETE =================
 async function deleteUser(request: Request, { params }: { params: { id: string } }) {
   const auth = await verifyAuth(request);

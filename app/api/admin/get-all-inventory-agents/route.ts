@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 
+import { NextResponse } from "next/server";
 async function fetchAllAgents(request: Request) {
 
     // 1. Get companyId from search

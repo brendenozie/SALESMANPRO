@@ -6,6 +6,7 @@ import { v4 as uuidv4 } from "uuid"; // For unique IDs
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Helper type for subcategories
 type SubcategoryJson = {
   id: string;

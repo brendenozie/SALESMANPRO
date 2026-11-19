@@ -4,6 +4,7 @@ import { SubscriptionStatus, BillingCycle } from '@prisma/client';
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // ============================================================================
 // GET /api/subscriptions/[id]
 // ============================================================================

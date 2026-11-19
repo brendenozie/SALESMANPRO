@@ -16,6 +16,7 @@ import {
 } from "@/lib/marketplace/linkingService";
 import { enforceMarketplaceAccess } from "@/lib/subscriptions/enforce-limits";
 
+import { clampLimit } from "@/lib/api/pagination";
 async function handleGet(req: Request, context: any) {
   const companyId = context.companyId;
   if (!companyId) {

@@ -5,6 +5,7 @@ import { DispatchEngine } from "@/lib/dispatch/dispatchEngine";
 import { DeliveryNotificationAdapter } from "@/lib/notifications/deliveryNotificationAdapter";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
 }

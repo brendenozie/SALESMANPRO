@@ -9,6 +9,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 /**
  * GET /api/courses/[id]
  * Fetch a single course by ID.

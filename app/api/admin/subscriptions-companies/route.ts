@@ -4,6 +4,7 @@ import { BillingCycle, SubscriptionStatus } from '@prisma/client';
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
+import { clampLimit } from "@/lib/api/pagination";
 // ============================================================================
 // GET /api/subscriptions 
 // List subscriptions with pagination + filters

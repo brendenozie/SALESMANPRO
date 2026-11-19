@@ -6,6 +6,7 @@ import { generateDocument } from "@/lib/documents/engine";
 import { DocumentType } from "@/lib/documents/types";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export async function GET(
   req: Request,
   { params }: { params: Promise<{ type: string; id: string }> }

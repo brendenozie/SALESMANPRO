@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Helper to format staff data
 async function formatStaffData(staffMember: any) {
   const userName = staffMember.user?.name || "N/A";

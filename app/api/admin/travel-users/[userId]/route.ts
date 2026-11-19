@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
   // DELETE /api/admin/travel-users/[userId]
   async function handleDELETE(_request: Request, context: HandlerContext) {
     const companyId = context.companyId;

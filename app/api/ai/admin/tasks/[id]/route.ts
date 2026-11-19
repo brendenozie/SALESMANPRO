@@ -12,6 +12,7 @@ import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { TaskRepository } from "@/lib/ai/lifecycle/taskRepository";
 import { TaskControlService } from "@/lib/ai/lifecycle/taskControlService";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }

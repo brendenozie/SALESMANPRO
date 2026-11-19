@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const updateLeaveRequest = async (request: Request, context: any) => {
   const id = context?.params?.id || (context?.params && (await context.params)?.id);
     if (!isValidObjectId(id)) {

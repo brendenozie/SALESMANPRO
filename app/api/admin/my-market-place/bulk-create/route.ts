@@ -6,6 +6,7 @@ import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { enforceBulkProductEdit, enforceMarketplaceAccess, enforceMarketplaceItemLimit } from "@/lib/subscriptions/enforce-limits";
 
 
+import { clampLimit } from "@/lib/api/pagination";
 // Define route params (none)
 type RouteParams = { params: {} };
 

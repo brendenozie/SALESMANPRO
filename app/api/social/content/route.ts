@@ -10,6 +10,7 @@ import { socialService } from "@/lib/social/socialService";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { clampLimit } from "@/lib/api/pagination";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: Request) {

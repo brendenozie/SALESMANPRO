@@ -5,6 +5,7 @@ import { isValidTransition, transitionDeliveryStatus } from "@/lib/delivery-life
 import { sendCustomerDispatchNotification } from "@/lib/notifications/deliveryDispatchNotifier";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const NON_RESCHEDULABLE = new Set([
   "PICKED_UP",
   "ORDER_COLLECTED",

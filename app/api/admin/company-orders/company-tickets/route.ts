@@ -66,7 +66,7 @@ export const GET = withApiHandler(async (request, context: any) => {
     return formatResponse(false, null, "Invalid sortOrder parameter", 400);
   }
 
-  const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
+  const companyId = context.companyId || context.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
     return formatResponse(false, null, "Company not found", 404);
   }
@@ -160,7 +160,7 @@ export const POST = withApiHandler(async (request, context: any) => {
     return formatResponse(false, null, "Invalid price or quantity", 400);
   }
 
-  const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
+  const companyId = context.companyId || context.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
     return formatResponse(false, null, "Company not found", 404);
   }

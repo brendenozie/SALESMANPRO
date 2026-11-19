@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { getAuthSession } from "@/lib/auth";
 
+import { clampLimit } from "@/lib/api/pagination";
 // GET /api/agent/dashboard
 export const GET = withApiHandler(async (request: Request) => {
   const { searchParams } = new URL(request.url);

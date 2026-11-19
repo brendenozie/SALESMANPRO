@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { ContentStatus, ContentType } from "@prisma/client";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const GET = withApiHandler(async (_req, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
   const id = resolvedParams?.id;

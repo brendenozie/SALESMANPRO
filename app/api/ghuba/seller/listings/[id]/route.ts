@@ -4,6 +4,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import prisma from "@/server/db/prismadb";
 import { unpublishProductFromMarketplace, invalidatePublicCaches } from "@/lib/marketplace/publicationService";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const dynamic = "force-dynamic";
 
 export async function PATCH(

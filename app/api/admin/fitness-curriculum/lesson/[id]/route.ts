@@ -2,6 +2,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const putLessonLogic = async (
   request: Request,
   context: { params: { id: string } },

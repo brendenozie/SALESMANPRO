@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const dynamic = "force-dynamic";
 
 export async function PATCH(

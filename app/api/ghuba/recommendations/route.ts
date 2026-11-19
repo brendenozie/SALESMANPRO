@@ -10,6 +10,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { RecommendationService } from "@/lib/recommendations/recommendationService";
 
+import { clampLimit } from "@/lib/api/pagination";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {

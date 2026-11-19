@@ -6,6 +6,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 
+import { clampLimit } from "@/lib/api/pagination";
 async function handler(req: Request) {
   const auth = await verifyAuth(req);
   if (!auth.success) {

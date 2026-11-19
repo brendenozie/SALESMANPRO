@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // GET /api/admin/destinations/[id]
 async function getDestination(_req: Request, context: HandlerContext) {
   const companyId = context.companyId;

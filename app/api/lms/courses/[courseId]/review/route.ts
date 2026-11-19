@@ -4,6 +4,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const POST = withApiHandler(
   async (request: Request, context: any) => {
     const auth = await verifyAuth(request);

@@ -4,6 +4,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const VALID_QUESTION_TYPES = ["MULTIPLE_CHOICE", "TRUE_FALSE", "SHORT_ANSWER", "ESSAY", "FILL_IN_THE_BLANK", "MATCHING", "NUMERIC"];
 
 // OPTIMIZATION: Use a 'select' object to flatten data directly in the database.

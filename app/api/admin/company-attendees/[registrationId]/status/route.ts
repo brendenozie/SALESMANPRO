@@ -60,3 +60,4 @@ async function handlePut(request: Request, context: { params: { adminSlug: strin
 
 export const PUT = withApiHandler(handlePut);
 // import { NextResponse } from "next/server";
+import { isValidObjectId } from "@/lib/auth/tenantScope";

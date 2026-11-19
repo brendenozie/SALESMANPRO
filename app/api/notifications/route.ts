@@ -11,6 +11,7 @@ import { NotificationEventContract, NotificationSeverity } from "@/lib/notificat
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { clampLimit } from "@/lib/api/pagination";
 export const dynamic = "force-dynamic";
 
 const CORS_HEADERS = {

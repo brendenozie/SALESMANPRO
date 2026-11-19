@@ -4,6 +4,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { clampLimit } from "@/lib/api/pagination";
 async function getSales(req: Request) {
   const { searchParams } = new URL(req.url);
   const companyId = searchParams.get("companyId");

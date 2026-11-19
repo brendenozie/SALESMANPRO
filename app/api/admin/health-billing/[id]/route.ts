@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_BILLING_ROLES } from "@/lib/healthcare/auth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function formatInvoiceData(invoice: any) {
   const patientName = invoice.patient?.name || "N/A";
   const itemsArray =

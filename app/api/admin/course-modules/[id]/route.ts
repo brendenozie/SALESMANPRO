@@ -6,6 +6,7 @@ import prisma from "@/server/db/prismadb";
 import { Prisma } from "@prisma/client";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const ALLOWED_LMS_MODELS = ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"] as const;
 
 export const GET = withApiHandler(async (req, context: { params: Promise<{ id: string }> }) => {

@@ -5,6 +5,7 @@ import { StudentLevelStatus } from "@prisma/client";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function promoteStudent(req: Request, context: any) {
   const { id } = context.params;
     if (!isValidObjectId(id)) {

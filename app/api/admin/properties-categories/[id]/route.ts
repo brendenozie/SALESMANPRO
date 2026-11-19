@@ -4,6 +4,7 @@ import prisma from '@/server/db/prismadb';
 import { formatResponse } from '@/lib/formatResponse';
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // GET /api/categories/:id
 const getCategory = async (request: Request, { params }: { params: { id: string } }) => {
   const { id } = params;

@@ -4,6 +4,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { clampLimit } from "@/lib/api/pagination";
 /**
  * API route to fetch product requests made by a specific client.
  * Supports pagination via 'limit' and 'offset'.

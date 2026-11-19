@@ -6,6 +6,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { restoreOrderInventoryOnCancellation } from "@/lib/inventory/inventory-service";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 type RouteParams = { params: Promise<{ id: string }> };
 
 async function handleUpdateWholeOrder(req: Request, context: any) {

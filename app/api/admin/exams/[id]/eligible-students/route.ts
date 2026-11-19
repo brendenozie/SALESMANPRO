@@ -7,6 +7,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Define the type for the dynamic segment 'id' from the URL
 interface Params {
   params: { id: string };

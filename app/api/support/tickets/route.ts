@@ -11,6 +11,7 @@ import { resolveSupportActor } from "@/lib/support/supportAuth";
 import { getAuthSession } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 
+import { clampLimit } from "@/lib/api/pagination";
 export const dynamic = "force-dynamic";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;

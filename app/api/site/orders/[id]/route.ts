@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { authOptions } from "@/lib/auth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function GETHandler(req: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });

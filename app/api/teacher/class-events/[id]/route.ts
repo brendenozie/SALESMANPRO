@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Define valid Enum values (must match your Prisma enums)
 const VALID_EVENT_TYPES = ["GENERAL","ACADEMIC","SPORTS","CULTURAL","MEETING","WORKSHOP","ORIENTATION","FUNDRAISER","OTHER"];
 const VALID_EVENT_STATUSES = ["SCHEDULED","POSTPONED","CANCELLED","COMPLETED"];

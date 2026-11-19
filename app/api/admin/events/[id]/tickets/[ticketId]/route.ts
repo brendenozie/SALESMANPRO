@@ -7,6 +7,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheDel } from "@/lib/cache";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 interface Params {
   params: Promise<{ id: string; ticketId: string }>;
 }

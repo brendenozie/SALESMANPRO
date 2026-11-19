@@ -6,6 +6,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 
+import { clampLimit } from "@/lib/api/pagination";
 // GET /api/users
 // Fetches users with support for pagination, searching, and filtering.
 async function handleGET(request: Request) {

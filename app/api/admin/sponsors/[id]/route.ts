@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // GET a single sponsor by ID
 async function getSponsor(req: Request, context: any) {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));

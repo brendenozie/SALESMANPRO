@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // GET a single store with category tree and counts
 async function getStore(req: Request, { params }: { params: { id: string } }) {
   

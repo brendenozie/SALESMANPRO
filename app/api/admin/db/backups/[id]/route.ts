@@ -10,6 +10,7 @@ import prisma from "@/server/db/prismadb";
 import { getBackupStorageProvider } from "@/lib/backup/storage/storageProvider";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const runtime = "nodejs";
 
 export const GET = withApiHandler(

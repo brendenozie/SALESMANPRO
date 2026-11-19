@@ -11,6 +11,7 @@ import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registr
 import { compileWebsiteFromCompany } from "@/lib/website-builder/template-compiler";
 
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const dynamic = "force-dynamic";
 
 // =======================

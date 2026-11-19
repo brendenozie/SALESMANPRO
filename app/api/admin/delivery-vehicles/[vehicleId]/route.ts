@@ -6,6 +6,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { ListingStatus } from "@prisma/client";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Re-using the same helper types and functions from the main route file
 type VehicleData = {
   id: string;

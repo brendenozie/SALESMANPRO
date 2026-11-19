@@ -4,6 +4,7 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 import { Prisma } from '@prisma/client';
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // --- PUT Handler Core Logic ---
 
 async function handlePutCategory(request: Request, context: { params: { id: string }; companyId?: string; user?: any }) {

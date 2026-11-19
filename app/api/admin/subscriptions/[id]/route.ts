@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // PUT /api/subscriptions/[id] - Update subscription
 async function handlePUT(request: Request, context: any) {
   const { id } = context.params;

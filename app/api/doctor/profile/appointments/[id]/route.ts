@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 /**
  * Handler to update an appointment's status or notes by the assigned doctor.
  */

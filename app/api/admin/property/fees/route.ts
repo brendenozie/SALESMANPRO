@@ -4,6 +4,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { clampLimit } from "@/lib/api/pagination";
 const FEE_SELECT = {
   id: true,
   invoiceNumber: true,

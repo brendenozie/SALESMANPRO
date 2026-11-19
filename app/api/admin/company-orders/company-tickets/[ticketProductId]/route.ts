@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // --------------------
 // Helpers
 // --------------------
@@ -42,11 +43,11 @@ const toInt = (value: unknown) =>
 export const GET = withApiHandler(async (_, context: any) => {
   const params = context?.params || {};
   const { adminSlug, ticketProductId } = params;
-    if (!isValidObjectId(ticketProductId)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  if (!isValidObjectId(ticketProductId)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
 
-  const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
+  const companyId = context.companyId || context.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
     return formatResponse(false, null, "Company not found", 404);
   }
@@ -110,14 +111,14 @@ export const GET = withApiHandler(async (_, context: any) => {
 export const PUT = withApiHandler(async (request, context: any) => {
   const params = context?.params || {};
   const { adminSlug, ticketProductId } = params;
-    if (!isValidObjectId(ticketProductId)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  if (!isValidObjectId(ticketProductId)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
   const body = await request.json();
 
   const { type, description, price, quantity, isAvailable } = body;
 
-  const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
+  const companyId = context.companyId || context.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
     return formatResponse(false, null, "Company not found", 404);
   }
@@ -163,11 +164,11 @@ export const PUT = withApiHandler(async (request, context: any) => {
 export const DELETE = withApiHandler(async (_, context: any) => {
   const params = context?.params || {};
   const { adminSlug, ticketProductId } = params;
-    if (!isValidObjectId(ticketProductId)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  if (!isValidObjectId(ticketProductId)) {
+    return formatResponse(false, null, "Invalid ID format", 400);
+  }
 
-  const companyId = context?.companyId || context?.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
+  const companyId = context.companyId || context.user?.companyId || (adminSlug ? await getCompanyId(adminSlug) : null);
   if (!companyId) {
     return formatResponse(false, null, "Company not found", 404);
   }

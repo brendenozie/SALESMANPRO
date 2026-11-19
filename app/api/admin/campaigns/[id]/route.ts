@@ -6,6 +6,7 @@ import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
 import { recordNonprofitAudit } from "@/lib/nonprofit/audit";
 import { z } from "zod";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const updateCampaignSchema = z.object({
   name: z.string().min(2).optional(),
   description: z.string().optional().nullable(),

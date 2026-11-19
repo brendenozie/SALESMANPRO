@@ -4,6 +4,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { OrderStatus } from "@prisma/client";
 
+import { clampLimit } from "@/lib/api/pagination";
 /**
  * API route to fetch aggregated order data and individual order items
  * for a seller's company dashboard. Supports pagination and searching.

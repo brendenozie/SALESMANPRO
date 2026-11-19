@@ -9,6 +9,7 @@ import { extractListingId } from "@/lib/ghuba-slug";
 import { RecommendationService } from "@/lib/recommendations/recommendationService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { clampLimit } from "@/lib/api/pagination";
 export const revalidate = 120; // 2 minutes
 
 export async function GET(

@@ -14,6 +14,7 @@ import { ProductSortOption } from "@/lib/search/types";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { clampLimit } from "@/lib/api/pagination";
 const CORS_HEADERS = {
   ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, OPTIONS",

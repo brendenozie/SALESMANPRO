@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // --- Validation Schemas ---
 const updateDepartmentSchema = z.object({
   name: z.string().min(1, "Name is required").optional(),

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // ✅ PUT: Update an Exam Category
 const updateExamCategory = async (request: Request, context: HandlerContext) => {
   const id = context.params?.id;

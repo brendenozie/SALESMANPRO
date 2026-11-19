@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function putHandler(request: Request, { params }: { params: { id: string } }) {
   const authCtx = await authenticateDoctorRequest(request);
   if (authCtx.error) return authCtx.error;

@@ -12,6 +12,7 @@ import { findCompanyCached } from "@/lib/company-fetcher";
 import { RecommendationService } from "@/lib/recommendations/recommendationService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { clampLimit } from "@/lib/api/pagination";
 export const revalidate = 60;
 
 export async function GET(

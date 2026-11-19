@@ -6,6 +6,7 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { clampLimit } from "@/lib/api/pagination";
 // GET clients by agent ID
 async function getClientsByAgent(req: Request, { params }: { params: { id: string } }) {
   const auth = await verifyAuth(req);

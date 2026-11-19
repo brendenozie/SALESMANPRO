@@ -8,6 +8,7 @@ import { formatResponse } from '@/lib/formatResponse';
 import { Prisma } from '@prisma/client';
 
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function handlePut(request: Request, context: { params: { adminSlug: string; commId: string }; user?: any; companyId?: string }) {
   const companyId = context.companyId || context.user?.companyId;
   const { adminSlug, commId } = context.params;

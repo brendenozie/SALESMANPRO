@@ -4,6 +4,7 @@ import { VideoStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // GET /api/admin/videos/:id
 async function handleGET(request: Request, context: any) {
   try {

@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { syncApprovedSharedFields } from "@/lib/marketplace/publicationService";
 import { z } from "zod";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const updateProductSchema = z.object({
   name: z.string().optional(),
   description: z.string().optional(),

@@ -8,6 +8,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 export const runtime = "nodejs";
 
 export const GET = withApiHandler(

@@ -5,6 +5,7 @@ import { verifyRegisteredDeviceAccess } from "@/lib/sync/offlineGrantService";
 import { pullSyncChanges } from "@/lib/sync/changeLogService";
 import { getCorsHeaders } from "@/lib/cors";
 
+import { clampLimit } from "@/lib/api/pagination";
 export const dynamic = "force-dynamic";
 
 const CORS_HEADERS = {

@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // GET /api/subjects/[id]
 async function handleGET(request: Request, { params }: { params: { id: string } }) {
   

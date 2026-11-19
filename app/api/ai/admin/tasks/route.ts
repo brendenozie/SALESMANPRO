@@ -14,6 +14,7 @@ import { TaskRepository } from "@/lib/ai/lifecycle/taskRepository";
 import { TaskControlService } from "@/lib/ai/lifecycle/taskControlService";
 import { TaskState } from "@/lib/ai/lifecycle/taskTypes";
 
+import { clampLimit } from "@/lib/api/pagination";
 export async function GET(req: NextRequest) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {

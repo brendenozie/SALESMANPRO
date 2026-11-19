@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { ROLES, UserStatus } from "@prisma/client";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const ALLOWED_STAFF_ROLES = new Set<string>([
   "ADMIN",
   "STAFF",

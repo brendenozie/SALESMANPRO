@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
+import { clampLimit } from "@/lib/api/pagination";
 // =================================================================================================
 // PLANS API ROUTES
 // These routes handle fetching, creating, updating, and deleting plans.

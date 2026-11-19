@@ -6,6 +6,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
 
+import { clampLimit } from "@/lib/api/pagination";
 // Define the expected structure for route parameters (empty for a collection route)
 type RouteParams = { params: {} };
 

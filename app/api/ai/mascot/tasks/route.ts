@@ -10,6 +10,7 @@ import { MascotContextResolver } from "@/lib/ai/mascot/contextResolver";
 import { MascotTaskService } from "@/lib/ai/mascot/taskService";
 import { MascotTaskType, MascotTaskPriority, MascotTaskState } from "@/lib/ai/mascot/taskTypes";
 
+import { clampLimit } from "@/lib/api/pagination";
 export async function GET(req: NextRequest) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
   if (!rateLimit(`rl:ai:${_clientIp}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {

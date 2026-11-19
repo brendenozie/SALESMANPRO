@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { AttendanceStatus } from "@prisma/client";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function getAttendanceData(request: Request, { params }: { params: { courseId: string } }) {
   const { courseId } = params;
     if (!isValidObjectId(courseId)) {

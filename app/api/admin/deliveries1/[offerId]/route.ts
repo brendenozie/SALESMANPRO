@@ -6,6 +6,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 // Define the expected structure for route parameters
 type RouteParams = { params: { offerId: string } };
 

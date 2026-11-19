@@ -14,6 +14,7 @@ import { mapToFinanceTransactionDTO, FinanceListDTO } from "@/types/dto";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { clampLimit } from "@/lib/api/pagination";
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }

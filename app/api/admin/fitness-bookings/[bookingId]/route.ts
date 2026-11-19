@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const formatDate = (date: Date | null) =>
   date ? new Date(date).toISOString().split("T")[0] : "N/A";
 const formatTime = (date: Date | null) =>

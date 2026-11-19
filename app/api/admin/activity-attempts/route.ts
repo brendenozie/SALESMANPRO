@@ -11,6 +11,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 function isValidObjectId(id?: string | null): boolean {
   return typeof id === "string" && /^[0-9a-fA-F]{24}$/.test(id);
 }

@@ -4,6 +4,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 const formatDate = (date?: Date | string | null) =>
   date ? new Date(date).toISOString().split("T")[0] : "N/A";
 
