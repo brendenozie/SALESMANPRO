@@ -901,14 +901,14 @@ export class MascotActionEngine {
           (descLower.includes("electric") || descLower.includes("water") || descLower.includes("internet")
             ? "Utilities"
             : descLower.includes("fuel") || descLower.includes("petrol") || descLower.includes("diesel")
-            ? "Fuel"
-            : descLower.includes("rent")
-            ? "Rent"
-            : descLower.includes("salary") || descLower.includes("wages")
-            ? "Salaries"
-            : descLower.includes("ad") || descLower.includes("marketing")
-            ? "Marketing"
-            : "Operations");
+              ? "Fuel"
+              : descLower.includes("rent")
+                ? "Rent"
+                : descLower.includes("salary") || descLower.includes("wages")
+                  ? "Salaries"
+                  : descLower.includes("ad") || descLower.includes("marketing")
+                    ? "Marketing"
+                    : "Operations");
         const expenseId = `EXP-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
 
         const created = await expenseDelegate.create({
