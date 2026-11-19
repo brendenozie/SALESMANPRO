@@ -338,31 +338,40 @@ export function useMascotVoice({
     } catch (err: any) {
       permissionRef.current = false;
       setPermissionGranted(false);
+      const isAndroidApp =
+        typeof navigator !== "undefined" && /SalesmanProAndroid/i.test(navigator.userAgent);
+      const isDesktopApp =
+        typeof window !== "undefined" && Boolean((window as any).chrome?.webview);
+      const blockedHint = isAndroidApp
+        ? "Microphone permission was blocked. Tap the Mic settings button or allow Microphone in Android App Settings."
+        : isDesktopApp
+          ? "Microphone permission was blocked. Enable Mic in the Desktop titlebar or Windows Privacy > Microphone settings."
+          : "Microphone permission was blocked. Allow mic access in your browser site settings.";
       const msg =
         err?.name === "NotAllowedError"
-          ? "Microphone permission was blocked. Allow mic access in your browser site settings."
-          : err?.name === "NotFoundError"
-            ? "No microphone device was detected."
-            : "Could not access microphone. Check browser permissions and HTTPS.";
-      toast.error(msg);
-      return false;
-    }
+            ? blockedHint
+            : err?.name === "NotFoundError"
+              ? "No microphone device was detected."
+            : "Could not access microphone. Check device permissions and HTTPS.";
+  toast.error(msg);
+  return false;
+}
   }, [settings.wakeWordEnabled, isMuted, startListeningForWakeWord, startListeningForCommand]);
 
-  return {
-    voiceState,
-    isSupported,
-    permissionGranted,
-    isMuted,
-    audioLevel,
-    speak,
-    stopSpeaking,
-    startListeningForWakeWord,
-    startListeningForCommand,
-    stopListening,
-    togglePushToTalk,
-    toggleMute,
-    requestMicrophoneAccess,
-  };
+return {
+  voiceState,
+  isSupported,
+  permissionGranted,
+  isMuted,
+  audioLevel,
+  speak,
+  stopSpeaking,
+  startListeningForWakeWord,
+  startListeningForCommand,
+  stopListening,
+  togglePushToTalk,
+  toggleMute,
+  requestMicrophoneAccess,
+};
 }
 
