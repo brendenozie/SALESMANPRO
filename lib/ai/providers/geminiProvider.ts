@@ -49,9 +49,14 @@ export class CentralGeminiProvider implements IAIProvider {
     const startTime = Date.now();
     const apiKey = await this.getApiKey();
 
-    let targetModel = model.id || "gemini-2.0-flash";
-    if (targetModel === "gemini-3.8-flash") {
-      targetModel = "gemini-2.0-flash";
+    let targetModel = model.id || "gemini-3.8-flash";
+    if (
+      targetModel === "gemini-2.0-flash" ||
+      targetModel === "gemini-2.5-flash" ||
+      targetModel === "gemini-1.5-flash" ||
+      targetModel === "gemini-1.5-pro"
+    ) {
+      targetModel = "gemini-3.8-flash";
     }
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`;
 

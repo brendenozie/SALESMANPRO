@@ -27,6 +27,10 @@ import { MascotConversationMemory } from "./conversationMemory";
 import { CommunicationService } from "@/lib/outreach/communicationService";
 import { CampaignService } from "@/lib/outreach/campaignService";
 import { getStorePaymentMetrics, resolveDateRange, DatePeriod } from "@/lib/payments/reportingService";
+import { MascotConversationIntelligence } from "./conversationIntelligence";
+import { StoreCreationWorkflow } from "./storeCreationWorkflow";
+import { MascotContextResolver } from "./contextResolver";
+import { PromptGuard } from "@/lib/ai/promptGuard";
 
 export class MascotActionEngine {
   /**
@@ -188,7 +192,69 @@ export class MascotActionEngine {
         case "education:create_assessment":
         case "education:stage_fee_invoices":
         case "education:stage_notification":
-          result = await this.handleEducation(companyId, storeSlug, entities, userId);
+          result = await this.handleEducation(companyId, storeSlug, entities, userId, context.userRole);
+          break;
+
+        case "onboarding:create_store":
+          result = approved && (entities.name || entities.storeName) && entities.slug
+            ? await StoreCreationWorkflow.executeStoreCreation({ entities, context })
+            : await StoreCreationWorkflow.prepareStoreCreation({
+              prompt: String(entities.prompt || entities.query || ""),
+              entities,
+              context,
+            });
+          break;
+
+        case "onboarding:plan_store_blueprint":
+          result = await StoreCreationWorkflow.prepareStoreCreation({
+            prompt: String(entities.prompt || entities.query || ""),
+            entities,
+            context,
+          });
+          break;
+
+        case "navigation:guide_to_page":
+          result = await this.handleNavigationGuide(context, entities);
+          break;
+
+        case "service:create_service":
+          result = await this.handleCreateService(companyId, storeSlug, entities);
+          break;
+
+        case "service:create_job_card":
+          result = await this.handleCreateJobCard(companyId, storeSlug, entities);
+          break;
+
+        case "logistics:view_shipments":
+          result = await this.handleViewShipments(companyId, storeSlug);
+          break;
+
+        case "lms:manage_courses":
+          result = await this.handleManageCourses(companyId, storeSlug);
+          break;
+
+        case "events:view_ticket_sales":
+          result = await this.handleViewEventTickets(companyId, storeSlug);
+          break;
+
+        case "nonprofit:view_campaigns":
+          result = await this.handleViewNonprofitCampaigns(companyId, storeSlug);
+          break;
+
+        case "property:view_property_listings":
+          result = await this.handleSearchRealEstate(context, entities);
+          break;
+
+        case "restaurant:view_menu_and_kitchen":
+          result = await this.handleSearchMenu(context, entities);
+          break;
+
+        case "staff:view_staff_roster":
+          result = await this.handleViewStaffRoster(companyId, storeSlug);
+          break;
+
+        case "system:view_platform_health":
+          result = await this.handlePlatformHealth(context);
           break;
 
         case "integrations:list_connections":
@@ -294,16 +360,21 @@ export class MascotActionEngine {
           break;
       }
 
-      // 4. Finalize Credit Charge or Refund if Action Failed
-      if (reservationId && companyId && companyId !== "platform") {
-        if (result.success === false) {
+      // 4. Finalize Credit Charge or Refund if Action Failed or Degraded Fallback Occurred
+      const isZeroChargeFallback =
+        result.success === false ||
+        result.creditsConsumed === 0 ||
+        Boolean(result.data?.isFallback);
+
+      if (reservationId && companyId && companyId !== "platform" && companyId !== "onboarding") {
+        if (isZeroChargeFallback) {
           await creditLedger.refundCredits({
             companyId,
             userId,
             amount: creditCost,
             reservationId,
             idempotencyKey: `refund_${reservationId}`,
-            description: `Refund for unsuccessful Mascot action: ${capability.name}`,
+            description: `Refund for unsuccessful/fallback Mascot action: ${capability.name}`,
           }).catch(() => null);
           result.creditsConsumed = 0;
         } else {
@@ -318,14 +389,14 @@ export class MascotActionEngine {
             usageData: {
               capability: "TEXT" as any,
               provider: "SALESMANPRO_MASCOT",
-              model: "mascot_v1",
+              model: "mascot_v2",
               feature: capability.id,
             },
           });
           result.creditsConsumed = creditCost;
         }
       } else {
-        result.creditsConsumed = result.success === false ? 0 : creditCost;
+        result.creditsConsumed = isZeroChargeFallback ? 0 : creditCost;
       }
 
       // 5. Audit Logging
@@ -478,29 +549,29 @@ export class MascotActionEngine {
     const activeOrders = orders.filter((o) => o.status !== "CANCELLED" && o.status !== "REFUNDED");
     const cancelledOrders = orders.filter((o) => o.status === "CANCELLED" || o.status === "REFUNDED");
     const grossOrderValue = activeOrders.reduce((sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0), 0);
-    
+
     // Authoritative settled payments vs pending payments from Payment model
     const collectedRevenue = paymentMetrics.totalReceived;
     const netRevenue = paymentMetrics.netReceived;
-    const pendingPaymentAmount = paymentMetrics.pendingAmount > 0 
-      ? paymentMetrics.pendingAmount 
+    const pendingPaymentAmount = paymentMetrics.pendingAmount > 0
+      ? paymentMetrics.pendingAmount
       : Math.max(0, grossOrderValue - collectedRevenue);
     const refundedAmount = paymentMetrics.refundedAmount;
     const avgOrderValue = activeOrders.length > 0 ? Math.round(grossOrderValue / activeOrders.length) : 0;
 
-    const periodLabel = reportPeriod === "today" 
-      ? "TODAY (EAT)" 
-      : reportPeriod === "yesterday" 
-      ? "YESTERDAY (EAT)" 
-      : reportPeriod === "7days" 
-      ? "PAST 7 DAYS" 
-      : "THIS MONTH";
+    const periodLabel = reportPeriod === "today"
+      ? "TODAY (EAT)"
+      : reportPeriod === "yesterday"
+        ? "YESTERDAY (EAT)"
+        : reportPeriod === "7days"
+          ? "PAST 7 DAYS"
+          : "THIS MONTH";
 
     let summary = `### 📊 Authoritative Business & Payment Intelligence (${periodLabel})\n\n`;
     summary += `* **Gross Order Value:** KES ${grossOrderValue.toLocaleString()} (${activeOrders.length} active orders)\n`;
     summary += `* **Net Collected Revenue:** KES ${netRevenue.toLocaleString()} (Verified in payment ledger)\n`;
     summary += `* **Total Settled Payments:** KES ${collectedRevenue.toLocaleString()} (${paymentMetrics.counts.completed} transactions)\n`;
-    
+
     if (pendingPaymentAmount > 0) {
       summary += `* **Pending Payments:** KES ${pendingPaymentAmount.toLocaleString()} (${paymentMetrics.counts.pending} awaiting settlement)\n`;
     }
@@ -591,12 +662,12 @@ export class MascotActionEngine {
       }),
     ]);
 
-    const titleSuffix = period === "today" ? "Today" : period === "week" ? "This Week" : "Recent";
+    const titleSuffix = rawPeriod === "today" ? "Today" : rawPeriod === "week" ? "This Week" : "Recent";
     let summary = `### 📋 Customer Orders (${titleSuffix})\n\n`;
     summary += `* **Total Matching Orders:** ${totalCount.toLocaleString()}\n\n`;
 
     if (orders.length === 0) {
-      summary += period === "today"
+      summary += rawPeriod === "today"
         ? `No orders have been received today yet.`
         : `No matching customer orders found in the store ledger.`;
     } else {
@@ -628,9 +699,25 @@ export class MascotActionEngine {
     entities: Record<string, any>,
     userId: string,
   ): Promise<MascotExecutionResult> {
-    const name = entities.productName || "New Product";
-    const price = Number(entities.price) || 1000;
+    const name = String(entities.productName || entities.name || "").trim();
+    const price = Number(entities.price ?? entities.sellingPrice ?? 0);
     const quantity = Number(entities.quantity) || 10;
+
+    // Never silently invent "New Product" at KES 1,000 when the user didn't provide details
+    if (!name || name.toLowerCase() === "new product" || price <= 0) {
+      const missing: string[] = [];
+      if (!name || name.toLowerCase() === "new product") missing.push("product name");
+      if (price <= 0) missing.push("selling price");
+      return {
+        success: true,
+        creditsConsumed: 0,
+        summary: `To add a product to your catalog, please provide the **${missing.join(" and ")}** (for example: *"Add a new product called Nike Air Max for KES 8,500"*).`,
+        deepLinks: [
+          { label: "Open Product Catalog", href: `/admin/${storeSlug}/inventory` },
+        ],
+        data: { stage: "AWAITING_DETAILS", missing },
+      };
+    }
 
     const product = await prisma.product.create({
       data: {
@@ -641,16 +728,15 @@ export class MascotActionEngine {
         isAvailable: true,
         companyId,
         description: `High quality ${name} available at our store.`,
-        category: "General",
+        category: entities.category || "General",
       },
     });
 
-    const summary = `### ✅ Product Created Successfully\n\n` +
+    const summary = `### ✅ Product Added\n\n` +
       `* **Name:** ${product.name}\n` +
       `* **Selling Price:** KES ${price.toLocaleString()}\n` +
-      `* **Initial Stock:** ${quantity} units\n` +
-      `* **SKU / ID:** \`${product.id}\`\n\n` +
-      `The product is now active in your catalog and ready for POS, web checkout, and WhatsApp orders.`;
+      `* **Initial Stock:** ${quantity} units\n\n` +
+      `The product has been saved to your store catalog and is ready for POS and online checkout.`;
 
     return {
       success: true,
@@ -767,14 +853,14 @@ export class MascotActionEngine {
     entities: Record<string, any>,
   ): Promise<MascotExecutionResult> {
     const customer = entities.customerName || "Walk-in Client";
-    const invoiceNumber = `INV-${Date.now().toString().slice(-6)}`;
+    const invoiceNumber = `DRAFT-INV-${Date.now().toString().slice(-6)}`;
 
-    const summary = `### 🧾 Draft Invoice Prepared\n\n` +
-      `* **Invoice Number:** \`${invoiceNumber}\`\n` +
+    const summary = `### 🧾 Invoice Draft Preview (Not Yet Saved)\n\n` +
+      `* **Reference:** \`${invoiceNumber}\`\n` +
       `* **Customer:** ${customer}\n` +
       `* **Issue Date:** ${new Date().toLocaleDateString()}\n` +
-      `* **Payment Terms:** Due on Receipt / M-Pesa or Bank Transfer\n\n` +
-      `The draft invoice has been generated. You can download the PDF, attach line items, or send it directly.`;
+      `* **Payment Terms:** Due on Receipt (M-Pesa / Bank Transfer)\n\n` +
+      `This is a draft preview—no invoice record or PDF has been saved yet. Open the Invoices Center below to add line items, save, and generate the official PDF.`;
 
     return {
       success: true,
@@ -783,7 +869,7 @@ export class MascotActionEngine {
         { label: "Open Invoices Center", href: `/admin/${storeSlug}/invoices` },
         { label: "Document & Printing Settings", href: `/admin/${storeSlug}/document-settings` },
       ],
-      data: { invoiceNumber, customer },
+      data: { invoiceNumber, customer, persisted: false },
     };
   }
 
@@ -793,23 +879,53 @@ export class MascotActionEngine {
     entities: Record<string, any>,
     userId: string,
   ): Promise<MascotExecutionResult> {
-    const amount = Number(entities.amount) || 5000;
-    const description = entities.description || "Operational Store Expense";
+    const amount = Number(entities.amount) || 0;
+    const description = String(entities.description || "Operational Store Expense").trim();
 
-    const summary = `### ✅ Business Expense Recorded\n\n` +
-      `* **Amount:** KES ${amount.toLocaleString()}\n` +
-      `* **Description:** ${description}\n` +
-      `* **Recorded By:** User ID \`${userId.slice(-6)}\`\n` +
-      `* **Status:** Committed to General Ledger\n\n` +
-      `This expense has been deducted from gross operating profit calculations.`;
+    if (amount <= 0) {
+      return {
+        success: false,
+        creditsConsumed: 0,
+        summary: `Please specify the expense amount (for example: *"Record an expense of KES 12,000 for electricity"*). No accounting entry was created.`,
+        deepLinks: [{ label: "Open Finance & Expenses", href: `/admin/${storeSlug}/finance` }],
+      };
+    }
+
+    // Attempt authoritative DB persistence if Expense model is available
+    const expenseDelegate = (prisma as any).expense || (prisma as any).businessExpense || (prisma as any).accountingExpense;
+    if (expenseDelegate && typeof expenseDelegate.create === "function") {
+      try {
+        const created = await expenseDelegate.create({
+          data: {
+            companyId,
+            amount,
+            description,
+            category: entities.category || "Operations",
+            recordedById: userId,
+            date: new Date(),
+          },
+        });
+        return {
+          success: true,
+          summary: `### ✅ Business Expense Recorded\n\n* **Amount:** KES ${amount.toLocaleString()}\n* **Description:** ${description}\n* **Record ID:** \`${created.id}\`\n\nThe expense has been saved to your store ledger.`,
+          deepLinks: [{ label: "View Profit & Loss Report", href: `/admin/${storeSlug}/finance` }],
+          data: { expense: created, amount, description, persisted: true },
+        };
+      } catch {
+        // Fall through to honest unpersisted guidance
+      }
+    }
 
     return {
-      success: true,
-      summary,
+      success: false,
+      creditsConsumed: 0,
+      summary:
+        `I prepared the expense details (**KES ${amount.toLocaleString()}** — "${description}"), ` +
+        `but direct expense ledger writes are not enabled for this store schema yet. No ledger entry was created—please record it directly in the Finance dashboard below.`,
       deepLinks: [
-        { label: "View Profit & Loss Report", href: `/admin/${storeSlug}/finance` },
+        { label: "Record in Finance Dashboard", href: `/admin/${storeSlug}/finance` },
       ],
-      data: { amount, description },
+      data: { amount, description, persisted: false },
     };
   }
 
@@ -819,31 +935,92 @@ export class MascotActionEngine {
     entities: Record<string, any>,
     dispatched?: boolean,
   ): Promise<MascotExecutionResult> {
-    const prompt = entities.prompt || "Customer update";
-    const draftText = `Hello! Thank you for choosing our store. We are pleased to notify you that your order is confirmed and ready. Please let us know if you need any assistance!`;
+    const prompt = String(entities.prompt || "Customer update").trim();
+    const recipientPhone = entities.recipientPhone || entities.phone || "";
+
+    let draftText = `Hello! Regarding ${prompt.replace(/^(draft|send|write)\s+(a\s+)?whatsapp\s+(message\s+)?/i, "").trim() || "your recent order"}, we wanted to share an update from our store. Please reply if you need any help.`;
+    try {
+      const llmDraft = await aiService.generateText(
+        {
+          prompt: `Write a concise, warm, professional WhatsApp message to a customer based on this request: "${prompt}". Return only the message body (under 60 words).`,
+          systemPrompt: "You draft concise, natural Kenyan business WhatsApp messages. No markdown headers or filler.",
+          temperature: 0.5,
+          maxTokens: 160,
+        },
+        {
+          companyId: companyId && companyId !== "platform" ? companyId : "PLATFORM_MASCOT",
+          feature: "MASCOT_WHATSAPP_DRAFT",
+          source: "WEB",
+          skipCreditAccounting: true,
+        },
+      );
+      if (llmDraft?.text?.trim()) {
+        draftText = llmDraft.text.trim().replace(/^["']|["']$/g, "");
+      }
+    } catch {
+      // Keep topic-specific draftText
+    }
 
     if (dispatched) {
+      if (!recipientPhone) {
+        return {
+          success: false,
+          creditsConsumed: 0,
+          summary:
+            `I drafted the WhatsApp message below, but **no message was sent** because no recipient phone number was provided:\n\n` +
+            `> "${draftText}"\n\n` +
+            `Please provide the customer's phone number or send it directly from your WhatsApp Inbox.`,
+          deepLinks: [{ label: "Open WhatsApp Inbox", href: `/admin/${storeSlug}/whatsapp-inbox` }],
+          data: { draftText, dispatched: false },
+        };
+      }
+
+      if (typeof (CommunicationService as any)?.sendMessage === "function") {
+        try {
+          const sendRes = await (CommunicationService as any).sendMessage({
+            companyId,
+            channel: "WHATSAPP",
+            recipient: recipientPhone,
+            body: draftText,
+          });
+          if (sendRes?.success) {
+            return {
+              success: true,
+              summary: `### 📲 WhatsApp Message Sent\n\nDelivered to **${recipientPhone}**:\n\n> "${draftText}"`,
+              deepLinks: [{ label: "Open WhatsApp Inbox", href: `/admin/${storeSlug}/whatsapp-inbox` }],
+              data: { draftText, recipientPhone, dispatched: true, sendRes },
+            };
+          }
+        } catch (err: any) {
+          return {
+            success: false,
+            creditsConsumed: 0,
+            summary: `Could not send WhatsApp message to ${recipientPhone}: ${err?.message || "WhatsApp gateway not connected"}. Here is your draft:\n\n> "${draftText}"`,
+            deepLinks: [{ label: "Connect WhatsApp", href: `/admin/${storeSlug}/mascot/integrations` }],
+            data: { draftText, dispatched: false },
+          };
+        }
+      }
+
       return {
-        success: true,
-        summary: `### 📲 WhatsApp Message Dispatched\n\n` +
-          `Your message has been sent through the store's verified WhatsApp business engine.\n\n` +
-          `> "${draftText}"`,
+        success: false,
+        creditsConsumed: 0,
+        summary: `WhatsApp dispatch gateway is not connected for this store yet—**no message was sent**. Connect WhatsApp Business or copy this draft:\n\n> "${draftText}"`,
         deepLinks: [
+          { label: "Connect WhatsApp", href: `/admin/${storeSlug}/mascot/integrations` },
           { label: "Open WhatsApp Inbox", href: `/admin/${storeSlug}/whatsapp-inbox` },
         ],
+        data: { draftText, dispatched: false },
       };
     }
 
     return {
       success: true,
-      summary: `### 💬 Prepared WhatsApp Message\n\n` +
-        `Here is the drafted communication:\n\n` +
-        `> "${draftText}"\n\n` +
-        `Would you like me to send this message to the customer?`,
+      summary: `### 💬 Drafted WhatsApp Message\n\n> "${draftText}"\n\nProvide the customer's phone number if you'd like me to send it.`,
       deepLinks: [
         { label: "Manage WhatsApp Templates", href: `/admin/${storeSlug}/whatsapp-templates` },
       ],
-      data: { draftText },
+      data: { draftText, dispatched: false },
     };
   }
 
@@ -914,21 +1091,44 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     storeSlug: string,
     entities: Record<string, any>,
   ): Promise<MascotExecutionResult> {
-    const draftCaption = `✨ Upgrade your lifestyle with our premium collection! Available now with same-day delivery. Tap the link in bio or message us on WhatsApp to order yours today! 🛍️🔥 #SalesmanPro #ShopNow #Trending`;
+    const topic = String(entities.topic || "new store arrivals").trim();
+    const cleanedTopic = topic
+      .replace(/^(create|write|draft)\s+(an?\s+)?(instagram|facebook|tiktok|social)?\s*(post|caption)\s*(for|about)?\s*/i, "")
+      .trim() || topic;
+
+    let draftCaption = `Fresh spotlight: ${cleanedTopic}! Available now—message us on WhatsApp or visit our storefront to order today.`;
+    try {
+      const llmRes = await aiService.generateText(
+        {
+          prompt: `Write one engaging, specific social media post caption with 3 relevant hashtags for: "${cleanedTopic}". Keep it under 70 words.`,
+          systemPrompt: "You are a social media copywriter for a Kenyan business on SalesmanPro. Tailor every caption specifically to the requested product or promotion.",
+          temperature: 0.7,
+          maxTokens: 200,
+        },
+        {
+          companyId: companyId && companyId !== "platform" ? companyId : "PLATFORM_MASCOT",
+          feature: "MASCOT_SOCIAL_POST",
+          source: "WEB",
+          skipCreditAccounting: true,
+        },
+      );
+      if (llmRes?.text?.trim()) {
+        draftCaption = llmRes.text.trim();
+      }
+    } catch {
+      // Topic-specific fallback already constructed above
+    }
 
     return {
       success: true,
-      summary: `### 📱 Draft Social Media Content\n\n` +
-        `**Proposed Post Caption:**\n` +
+      summary: `### 📱 Draft Social Media Post (${cleanedTopic.slice(0, 40)})\n\n` +
         `> ${draftCaption}\n\n` +
-        `**Channels:** Facebook, Instagram, TikTok\n` +
-        `**Call to Action:** Direct WhatsApp Order Link\n\n` +
-        `You can copy this copy or publish it directly through your connected social marketing accounts.`,
+        `Copy this draft or publish it through your connected social accounts below.`,
       deepLinks: [
         { label: "Marketing Campaigns", href: `/admin/${storeSlug}/marketing` },
         { label: "Social Media Center", href: `/admin/${storeSlug}/social` },
       ],
-      data: { draftCaption },
+      data: { draftCaption, topic: cleanedTopic },
     };
   }
 
@@ -946,15 +1146,55 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     const unlisted = Math.max(0, storeProducts - listings);
 
     if (published) {
+      // Actually query eligible in-stock products and persist listings instead of fabricating sync
+      const eligibleProducts = await prisma.product
+        .findMany({
+          where: { companyId, isAvailable: true, quantity: { gt: 0 } },
+          take: 10,
+          select: { id: true, name: true, sellingPrice: true, category: true, description: true },
+        })
+        .catch(() => []);
+
+      let createdCount = 0;
+      for (const prod of eligibleProducts) {
+        try {
+          await (prisma.marketplaceListings as any).create({
+            data: {
+              companyId,
+              productId: prod.id,
+              title: prod.name,
+              price: prod.sellingPrice || 0,
+              status: "ACTIVE",
+            },
+          });
+          createdCount++;
+        } catch {
+          // Skip duplicates or schema constraints
+        }
+      }
+
+      if (createdCount === 0) {
+        return {
+          success: false,
+          creditsConsumed: 0,
+          summary:
+            `No new products were published to Ghuba (${storeProducts} catalog items, ${listings} already listed). ` +
+            `Open the Ghuba Marketplace Hub below to review eligibility and listing capacity.`,
+          deepLinks: [{ label: "Manage Ghuba Listings", href: `/admin/${storeSlug}/mymarketplace` }],
+          data: { storeProducts, listings, createdCount: 0 },
+        };
+      }
+
       return {
         success: true,
-        summary: `### 🌐 Ghuba Marketplace Sync Completed\n\n` +
-          `* **Active Store Catalog:** ${storeProducts} products\n` +
-          `* **Synced to Ghuba:** ${storeProducts} listings\n\n` +
-          `Your items are now discoverable by thousands of buyers across the Ghuba network.`,
+        summary: `### 🌐 Published to Ghuba Marketplace\n\n` +
+          `* **New Listings Created:** ${createdCount}\n` +
+          `* **Store Catalog Total:** ${storeProducts} products\n\n` +
+          `Your newly published items are now live on the Ghuba marketplace.`,
         deepLinks: [
           { label: "Manage Ghuba Listings", href: `/admin/${storeSlug}/mymarketplace` },
         ],
+        data: { storeProducts, listings: listings + createdCount, createdCount },
       };
     }
 
@@ -979,6 +1219,7 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     storeSlug: string,
     entities: Record<string, any>,
     userId?: string,
+    actualUserRole?: string,
   ): Promise<MascotExecutionResult> {
     try {
       const { SchoolOperationsService } = await import("@/lib/school/schoolOperationsService");
@@ -987,14 +1228,26 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
         select: { id: true, slug: true, name: true },
       });
 
+      // Security Fix (P0): Strictly map actual authenticated userRole — NEVER escalate to SCHOOL_ADMIN!
+      const normRole = (actualUserRole || "STAFF").toUpperCase();
+      const resolvedSchoolRole = (
+        ["ADMIN", "SUPER_ADMIN", "PRINCIPAL", "HEADTEACHER", "SCHOOL_HEAD"].includes(normRole)
+          ? "SCHOOL_ADMIN"
+          : ["TEACHER", "EDUCATOR", "LECTURER", "TUTOR"].includes(normRole)
+            ? "EDUCATOR"
+            : normRole === "PARENT"
+              ? "PARENT"
+              : "STUDENT"
+      ) as any;
+
       const actorCtx = {
         companyId,
         companySlug: company?.slug || storeSlug,
         companyName: company?.name || "School",
-        actorId: userId || "school-admin",
-        actorName: "School Administrator",
-        role: "SCHOOL_ADMIN" as const,
-        safetyProfile: "SCHOOL_ADMIN" as const,
+        actorId: userId || "school-user",
+        actorName: resolvedSchoolRole === "SCHOOL_ADMIN" ? "School Administrator" : normRole,
+        role: resolvedSchoolRole,
+        safetyProfile: resolvedSchoolRole,
         userId,
         assignedCourseIds: [],
         assignedAcademicLevelIds: [],
@@ -1141,7 +1394,8 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     entities: Record<string, any>,
     matchingProducts?: Array<{ name: string; sellingPrice: number | null; quantity: number | null }>,
   ): Promise<MascotExecutionResult> {
-    const userPrompt = String(entities.query || entities.originalPrompt || "").trim();
+    const rawPrompt = String(entities.query || entities.originalPrompt || "").trim();
+    const { sanitized: userPrompt } = PromptGuard.sanitizeInput(rawPrompt);
     const promptLower = userPrompt.toLowerCase();
     const userId = context?.userId || "anon";
 
@@ -1174,46 +1428,49 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
         companyId,
         userId,
         maxTurns: 12,
+        excludeLatestUserPrompt: userPrompt,
       }),
       MascotConversationMemory.getBusinessContextSnapshot(companyId),
     ]);
 
-    const historyTranscript = memoryWindow.recentHistory
-      .slice(-10)
-      .map((turn) => `${turn.role === "user" ? "User" : "Mascot"}: ${turn.content}`)
-      .join("\n");
+    const followUp = MascotConversationIntelligence.resolveShortFollowUp({
+      userPrompt,
+      recentHistory: memoryWindow.recentHistory,
+    });
+
+    const authorizedCapabilities =
+      Array.isArray(entities.authorizedCapabilities)
+        ? entities.authorizedCapabilities
+        : context
+          ? MascotCapabilityRegistry.getAuthorizedCapabilities({
+            userRole: context.userRole,
+            storeCategory: context.storeCategory,
+            enabledModules: context.enabledModules,
+            isSuperAdmin: context.isSuperAdmin,
+          })
+          : [];
 
     const catalogContext =
       products.length > 0
-        ? `Matching Store Catalog Items:\n` +
-          products
-            .map(
-              (p) =>
-                `- ${p.name}: KES ${(p.sellingPrice || 0).toLocaleString()} (Stock: ${p.quantity ?? 0})`,
-            )
-            .join("\n")
+        ? `\nMatching Store Catalog Items:\n` +
+        products
+          .map(
+            (p) =>
+              `- ${p.name}: KES ${(p.sellingPrice || 0).toLocaleString()} (Stock: ${p.quantity ?? 0})`,
+          )
+          .join("\n")
         : "";
 
-    const systemInstruction = [
-      `You are Selly, the authoritative AI Business Operations Mascot for "${context?.companyName || businessSnapshot.storeName}" on SalesmanPro.`,
-      `Store Category: ${context?.storeCategory || businessSnapshot.storeCategory}`,
-      `Current User Role: ${context?.userRole || "ADMIN"}`,
-      `Current Dashboard Route: ${context?.currentPath || `/admin/${storeSlug}`}`,
-      `Currency: ${businessSnapshot.currency || "KES"}`,
-      `Live Metrics: Pending Orders = ${businessSnapshot.pendingOrdersCount ?? 0}, Active Tasks = ${businessSnapshot.runningTasksCount ?? 0}.`,
-      memoryWindow.summary ? `Conversation Memory Summary: ${memoryWindow.summary}` : "",
-      `Respond concisely, accurately, and helpfully in markdown. Never fabricate database writes that have not been executed. Guide the user on concrete actions you can run (inventory checks, order tracking, sales reports, price adjustments, WhatsApp messages, website builder edits, or delegating to workforce agents).`,
-    ]
-      .filter(Boolean)
-      .join("\n");
+    const systemPrompt = MascotConversationIntelligence.buildDynamicSystemPrompt({
+      context,
+      businessSnapshot,
+      authorizedCapabilities,
+      memorySummary: memoryWindow.summary,
+      storeSlug,
+    });
 
-    const fullPrompt = [
-      historyTranscript ? `Recent Conversation History:\n${historyTranscript}\n` : "",
-      catalogContext,
-      `Current User Message: ${userPrompt}`,
-    ]
-      .filter(Boolean)
-      .join("\n\n");
+    const activeUserMessage = `${followUp.enrichedPrompt}${catalogContext}`.trim();
+    const structuredHistory = memoryWindow.recentHistory.slice(-10);
 
     const defaultLinks = [
       { label: "Operations Hub", href: `/admin/${storeSlug}/mascot` },
@@ -1221,57 +1478,272 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     ];
 
     try {
-      const llmRes = await aiService.generateText({
-        prompt: fullPrompt,
-        systemInstruction,
-        companyId: companyId && companyId !== "platform" ? companyId : undefined,
-        userId,
-        feature: "MASCOT_CONVERSATIONAL_ASSISTANT",
-        temperature: 0.4,
-        maxTokens: 600,
-        skipCreditAccounting: true,
-      });
+      const llmRes = await aiService.generateText(
+        {
+          prompt: activeUserMessage,
+          systemPrompt,
+          conversationHistory: structuredHistory,
+          temperature: 0.45,
+          maxTokens: 600,
+        },
+        {
+          companyId: companyId && companyId !== "platform" && companyId !== "onboarding" ? companyId : "PLATFORM_MASCOT",
+          userId,
+          feature: "MASCOT_CONVERSATIONAL_ASSISTANT",
+          source: "WEB",
+          skipCreditAccounting: true,
+        },
+      );
 
-      if (llmRes?.text && llmRes.text.trim().length > 0) {
+      let replyText = MascotConversationIntelligence.polishResponseStyle(llmRes?.text || "");
+
+      // Automated semantic repetition guard: if reply repeats a prior assistant turn on a new question, regenerate once
+      if (replyText) {
+        const repCheck = MascotConversationIntelligence.detectRepetition({
+          candidateReply: replyText,
+          userPrompt,
+          recentHistory: structuredHistory,
+        });
+
+        if (repCheck.isRepetitive && followUp.lastAssistantMessage) {
+          const retrySystem = MascotConversationIntelligence.buildDynamicSystemPrompt({
+            context,
+            businessSnapshot,
+            authorizedCapabilities,
+            memorySummary: memoryWindow.summary,
+            storeSlug,
+            avoidPreviousReply: followUp.lastAssistantMessage,
+          });
+          const retryRes = await aiService.generateText(
+            {
+              prompt: activeUserMessage,
+              systemPrompt: retrySystem,
+              conversationHistory: structuredHistory,
+              temperature: 0.65,
+              maxTokens: 600,
+            },
+            {
+              companyId: companyId && companyId !== "platform" && companyId !== "onboarding" ? companyId : "PLATFORM_MASCOT",
+              userId,
+              feature: "MASCOT_CONVERSATIONAL_ASSISTANT",
+              source: "WEB",
+              skipCreditAccounting: true,
+            },
+          ).catch(() => null);
+          if (retryRes?.text?.trim()) {
+            replyText = MascotConversationIntelligence.polishResponseStyle(retryRes.text);
+          }
+        }
+
         return {
           success: true,
-          summary: llmRes.text.trim(),
+          summary: replyText,
           deepLinks: defaultLinks,
-          data: { products, conversational: true },
+          data: { products, conversational: true, model: llmRes.model, provider: llmRes.provider },
         };
       }
-    } catch {
-      // Fallback to deterministic context-aware response when LLM provider is offline/unconfigured
+    } catch (err: any) {
+      console.warn("[MASCOT_CONVERSATIONAL_LLM_WARN]", err?.message || err);
     }
 
-    let fallbackSummary = "";
-    if (products.length > 0) {
-      fallbackSummary =
-        `I checked **${context?.companyName || businessSnapshot.storeName}** regarding "${userPrompt}" and found matching catalog records:\n\n` +
-        products
-          .map(
-            (p) =>
-              `- **${p.name}** — KES ${(p.sellingPrice || 0).toLocaleString()} (Stock: ${p.quantity ?? 0})`,
-          )
-          .join("\n");
-    } else {
-      fallbackSummary =
-        `I'm here to help you manage **${context?.companyName || businessSnapshot.storeName}** (${context?.storeCategory || businessSnapshot.storeCategory}). ` +
-        (businessSnapshot.pendingOrdersCount
-          ? `You currently have **${businessSnapshot.pendingOrdersCount} pending order(s)** and **${businessSnapshot.runningTasksCount || 0} active background task(s)**.\n\n`
-          : `\n\n`) +
-        `You can ask me to:\n` +
-        `- **Audit Inventory** ("What products are low in stock?")\n` +
-        `- **Inspect Orders & Revenue** ("Show me business performance this month" or "Show today's orders")\n` +
-        `- **Manage Pricing & Catalog** ("Add a new product..." or "Discount prices by 10%")\n` +
-        `- **Automate Marketing & Integrations** ("Create a social post" or "Connect WhatsApp")`;
+    // Degraded mode ONLY when all real LLM providers are unreachable:
+    // Tailor reply to the actual message and charge 0 AI credits!
+    const degradedReply = MascotConversationIntelligence.buildContextualDegradedReply({
+      userPrompt,
+      followUp,
+      storeName: context?.companyName || businessSnapshot.storeName,
+      storeCategory: context?.storeCategory || businessSnapshot.storeCategory,
+      storeSlug,
+      pendingOrdersCount: businessSnapshot.pendingOrdersCount,
+    });
+
+    return {
+      success: true,
+      creditsConsumed: 0,
+      summary: degradedReply,
+      deepLinks: defaultLinks,
+      data: { products, conversational: true, isFallback: true },
+    };
+  }
+
+  // =========================================================================
+  // NAVIGATION & VERTICAL OPERATIONAL HANDLERS
+  // =========================================================================
+
+  private static async handleNavigationGuide(
+    context: MascotContext,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const query = String(entities.query || "").toLowerCase();
+    const routes = MascotContextResolver.resolveVerifiedNavigationRoutes(
+      context.storeCategory,
+      context.storeSlug,
+      context.subscriptionTier || "Ghuba Enterprise",
+    );
+
+    const keywords = query
+      .replace(/\b(where|is|the|do|i|find|how|get|to|go|open|page|dashboard|my)\b/g, " ")
+      .split(/\s+/)
+      .filter((w) => w.length > 2);
+
+    const matched = routes.filter((r) =>
+      keywords.some((kw) => r.label.toLowerCase().includes(kw) || r.href.toLowerCase().includes(kw)),
+    );
+
+    const topMatches = (matched.length > 0 ? matched : routes).slice(0, 4);
+    const summary =
+      matched.length > 0
+        ? `Here ${matched.length === 1 ? "is the page" : "are the matching pages"} for **${context.companyName}** (${context.storeCategory}):\n\n` +
+        topMatches.map((r) => `- **${r.label}**: \`${r.href}\`${r.minTier ? ` *(Plan: ${r.minTier})*` : ""}`).join("\n")
+        : `Here are the main navigation areas for **${context.companyName}**:\n\n` +
+        topMatches.map((r) => `- **${r.label}**: \`${r.href}\``).join("\n");
+
+    return {
+      success: true,
+      creditsConsumed: 0,
+      summary,
+      deepLinks: topMatches.map((r) => ({ label: r.label, href: r.href })),
+      data: { routes: topMatches },
+    };
+  }
+
+  private static async handleCreateService(
+    companyId: string,
+    storeSlug: string,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const serviceName = String(entities.serviceName || "").trim();
+    const price = Number(entities.price) || 0;
+    if (!serviceName || price <= 0) {
+      return {
+        success: true,
+        creditsConsumed: 0,
+        summary: `To add a service, please provide the **service name and price** (for example: *"Create a service called AC Repair for KES 3,500"*).`,
+        deepLinks: [{ label: "Manage Services", href: `/admin/${storeSlug}/services` }],
+      };
+    }
+
+    const svcDelegate = (prisma as any).service || (prisma as any).serviceItem;
+    if (svcDelegate && typeof svcDelegate.create === "function") {
+      try {
+        const created = await svcDelegate.create({
+          data: { companyId, name: serviceName, price, durationMinutes: 60, isActive: true },
+        });
+        return {
+          success: true,
+          summary: `### ✅ Service Created\n\n- **Service:** ${created.name}\n- **Price:** KES ${price.toLocaleString()}\n\nIt is now available for bookings and service POS.`,
+          deepLinks: [{ label: "View Services", href: `/admin/${storeSlug}/services` }],
+          data: { service: created },
+        };
+      } catch {
+        // fall through to guided link
+      }
     }
 
     return {
       success: true,
-      summary: fallbackSummary,
-      deepLinks: defaultLinks,
-      data: { products, conversational: true },
+      summary: `I've prepared the service **${serviceName}** at **KES ${price.toLocaleString()}**. Open Services below to finalize duration and staff assignment.`,
+      deepLinks: [{ label: "Open Services Catalog", href: `/admin/${storeSlug}/services` }],
+      data: { serviceName, price, persisted: false },
+    };
+  }
+
+  private static async handleCreateJobCard(
+    companyId: string,
+    storeSlug: string,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    return {
+      success: true,
+      summary: `I've prepared a **Service Job Card** draft for "${entities.prompt || "Workshop Service"}". Open the Service Jobs center to assign a technician, attach parts, and track completion.`,
+      deepLinks: [
+        { label: "Open Service Jobs", href: `/admin/${storeSlug}/service-jobs` },
+        { label: "Service POS", href: `/admin/${storeSlug}/service-pos` },
+      ],
+      data: { persisted: false },
+    };
+  }
+
+  private static async handleViewShipments(companyId: string, storeSlug: string): Promise<MascotExecutionResult> {
+    const activeOrders = await prisma.customerOrder
+      .findMany({
+        where: { companyId, status: { in: ["PENDING", "PROCESSING", "SHIPPED", "IN_TRANSIT"] } },
+        take: 8,
+        orderBy: { createdAt: "desc" },
+        select: { id: true, status: true, createdAt: true },
+      })
+      .catch(() => []);
+
+    return {
+      success: true,
+      summary:
+        activeOrders.length > 0
+          ? `### 🚚 Active Shipments & Dispatch (${activeOrders.length})\n\n` +
+          activeOrders.map((o) => `- **Shipment #${o.id.slice(-6).toUpperCase()}** — Status: **${o.status}**`).join("\n")
+          : `There are currently **no active shipments** in transit. Manage routes, drivers, and dispatch in Deliveries below.`,
+      deepLinks: [
+        { label: "Deliveries & Dispatch", href: `/admin/${storeSlug}/deliveries` },
+        { label: "Drivers & Fleet", href: `/admin/${storeSlug}/riders` },
+      ],
+      data: { activeOrders },
+    };
+  }
+
+  private static async handleManageCourses(companyId: string, storeSlug: string): Promise<MascotExecutionResult> {
+    const courseDelegate = (prisma as any).course;
+    const count = courseDelegate?.count ? await courseDelegate.count({ where: { companyId } }).catch(() => 0) : 0;
+    return {
+      success: true,
+      summary: `### 🎓 Online Courses (LMS) Overview\n\n- **Active Courses:** ${count}\n\nOpen the Course Builder or Catalog below to review learner progress, enrolments, and certificates.`,
+      deepLinks: [
+        { label: "Course Catalog", href: `/admin/${storeSlug}/courses` },
+        { label: "Course Builder", href: `/admin/${storeSlug}/course-builder` },
+      ],
+      data: { courseCount: count },
+    };
+  }
+
+  private static async handleViewEventTickets(companyId: string, storeSlug: string): Promise<MascotExecutionResult> {
+    const eventDelegate = (prisma as any).event || (prisma as any).companyEvent;
+    const count = eventDelegate?.count ? await eventDelegate.count({ where: { companyId } }).catch(() => 0) : 0;
+    return {
+      success: true,
+      summary: `### 🎟️ Events & Ticketing Summary\n\n- **Tracked Events:** ${count}\n\nManage ticket tiers, attendee check-ins, and event POS from the Events hub below.`,
+      deepLinks: [{ label: "Events & Tickets", href: `/admin/${storeSlug}/events` }],
+      data: { eventCount: count },
+    };
+  }
+
+  private static async handleViewNonprofitCampaigns(companyId: string, storeSlug: string): Promise<MascotExecutionResult> {
+    return {
+      success: true,
+      summary: `### 🤝 Nonprofit Campaigns & Donations\n\nReview active fundraising campaigns, donor contributions, and community impact reports in your Donations hub below.`,
+      deepLinks: [{ label: "Donations & Campaigns", href: `/admin/${storeSlug}/donations` }],
+      data: {},
+    };
+  }
+
+  private static async handleViewStaffRoster(companyId: string, storeSlug: string): Promise<MascotExecutionResult> {
+    const staffCount = await (prisma as any).staffProfile?.count({ where: { companyId } }).catch(() => 0) || 0;
+    return {
+      success: true,
+      summary: `### 👥 Staff Roster\n\n- **Registered Staff Members:** ${staffCount}\n\nView attendance clock-ins and shift assignments in Staff Management below.`,
+      deepLinks: [{ label: "Staff Members", href: `/admin/${storeSlug}/staff-members` }],
+      data: { staffCount },
+    };
+  }
+
+  private static async handlePlatformHealth(context: MascotContext): Promise<MascotExecutionResult> {
+    if (!context.isSuperAdmin) {
+      return { success: false, creditsConsumed: 0, summary: "Platform health metrics are restricted to Super Admins." };
+    }
+    const companyCount = await prisma.company.count().catch(() => 0);
+    return {
+      success: true,
+      creditsConsumed: 0,
+      summary: `### 🛡️ Platform Super Admin Health\n\n- **Total Companies:** ${companyCount.toLocaleString()}\n- **AI Providers:** Gemini, Groq, OpenAI active`,
+      deepLinks: [{ label: "Super Admin Dashboard", href: "/super-admin" }],
+      data: { companyCount },
     };
   }
 

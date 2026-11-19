@@ -78,6 +78,11 @@ export type MascotModule =
   | "bookings"
   | "workforce"
   | "reporting"
+  | "logistics"
+  | "events"
+  | "nonprofit"
+  | "onboarding"
+  | "navigation"
   | "system";
 
 export interface MascotCapability {
@@ -98,6 +103,11 @@ export interface MascotCapability {
   sensitive: boolean;
   suggestedPrompts: string[];
   canonicalEndpoint?: string;
+  navigationRoute?: string;
+  implementationStatus?: "VERIFIED" | "IMPLEMENTED" | "PARTIAL" | "PREVIEW_ONLY";
+  verified?: boolean;
+  requiredSubscriptionTier?: string;
+  knownLimitations?: string;
   delegatedAgentKey?: string; // Binds capability to specialized workforce agent
   executionHandler?: "CANONICAL_ACTION" | "WORKFORCE_TOOL" | "WORKFORCE_AGENT";
 }
@@ -118,6 +128,8 @@ export interface MascotContext {
   mascotEnabled: boolean;
   isSuperAdmin: boolean;
   isPlatformScope: boolean;
+  isOnboardingScope?: boolean;
+  subscriptionTier?: string;
 }
 
 export interface MascotSettings {

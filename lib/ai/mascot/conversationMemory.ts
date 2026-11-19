@@ -147,11 +147,16 @@ export class MascotConversationMemory {
           details: resultData,
           timestamp: Date.now(),
         };
-      } else if (Array.isArray(resultData.products) || resultData.lowStockProducts) {
+      } else if (Array.isArray(resultData.products) || Array.isArray(resultData.lowStockProducts) || Array.isArray(resultData.lowStock)) {
+        const prodArr = Array.isArray(resultData.products)
+          ? resultData.products
+          : Array.isArray(resultData.lowStockProducts)
+          ? resultData.lowStockProducts
+          : resultData.lowStock;
         session.lastReferencedEntity = {
           type: "products",
-          ids: Array.isArray(resultData.products) ? resultData.products.map((p: any) => p.id || p._id) : [],
-          count: resultData.products?.length || resultData.lowStockProducts?.length || 0,
+          ids: prodArr.map((p: any) => p.id || p._id).filter(Boolean),
+          count: prodArr.length,
           details: resultData,
           timestamp: Date.now(),
         };
@@ -310,7 +315,7 @@ export class MascotConversationMemory {
         select: {
           id: true,
           name: true,
-          StoreCategory: true,
+          category: true,
           currency: true,
         },
       });
@@ -319,7 +324,7 @@ export class MascotConversationMemory {
       const pendingOrdersCount = await (prisma as any).customerOrder?.count({
         where: {
           companyId,
-          orderStatus: { in: ["PENDING", "PROCESSING"] },
+          status: { in: ["PENDING", "PROCESSING"] },
         },
       }).catch(() => 0) || 0;
 
@@ -334,7 +339,7 @@ export class MascotConversationMemory {
       const snapshot: BusinessContextMemory = {
         companyId,
         storeName: company?.name || "My Store",
-        storeCategory: (company as any)?.StoreCategory || (company as any)?.storeCategory || "general",
+        storeCategory: company?.category || "E-commerce",
         currency: company?.currency || "KES",
         pendingOrdersCount,
         runningTasksCount,
@@ -908,6 +913,7 @@ export class MascotConversationMemory {
     companyId?: string | null;
     userId: string;
     maxTurns?: number;
+    excludeLatestUserPrompt?: string;
   }): Promise<{
     summary: string;
     recentHistory: Array<{ role: "user" | "assistant"; content: string }>;
@@ -939,6 +945,17 @@ export class MascotConversationMemory {
           role: t.role === "user" ? "user" : "assistant",
           content: t.text,
         }));
+      }
+    }
+
+    // Prevent duplicating the current user message when chat/route.ts already persisted it before LLM synthesis
+    if (params.excludeLatestUserPrompt && recentHistory.length > 0) {
+      const last = recentHistory[recentHistory.length - 1];
+      if (
+        last.role === "user" &&
+        last.content.trim().toLowerCase() === params.excludeLatestUserPrompt.trim().toLowerCase()
+      ) {
+        recentHistory = recentHistory.slice(0, -1);
       }
     }
 

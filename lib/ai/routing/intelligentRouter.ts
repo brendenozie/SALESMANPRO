@@ -396,10 +396,10 @@ export class IntelligentRouter {
     // If all candidates were excluded by circuit breaker or missing keys, select the default real LLM
     // so CentralAIService can attempt execution across the real LLM fallback chain and fail cleanly if none respond.
     if (!winner) {
-      const defaultPrimaryId = agentDef?.defaultPrimaryModel || "gemini-2.0-flash";
+      const defaultPrimaryId = agentDef?.defaultPrimaryModel || "gemini-3.8-flash";
       const fallbackCandidate = candidates.find((c) => c.modelId === defaultPrimaryId) || candidates[0];
       winner = {
-        modelId: fallbackCandidate?.modelId || "gemini-2.0-flash",
+        modelId: fallbackCandidate?.modelId || "gemini-3.8-flash",
         provider: fallbackCandidate?.provider || "GEMINI",
         eligible: false,
         exclusionReason: "No healthy configured LLM providers passed pre-flight checks",
@@ -437,7 +437,7 @@ export class IntelligentRouter {
       }
     }
     // Ensure cross-provider diversity (Gemini, Groq, OpenAI) in the fallback chain
-    for (const crossProviderModel of ["gemini-2.0-flash", "llama-3.3-70b-versatile", "gpt-4o-mini"]) {
+    for (const crossProviderModel of ["gemini-3.8-flash", "llama-3.3-70b-versatile", "gpt-4o-mini"]) {
       if (crossProviderModel !== winner.modelId && !externalFallbacks.includes(crossProviderModel)) {
         externalFallbacks.push(crossProviderModel);
       }
@@ -474,7 +474,7 @@ export class IntelligentRouter {
     const list: RoutingCandidate[] = [];
 
     for (const m of MODEL_CATALOG) {
-      if (m.capability !== capability && capability !== "TEXT") continue;
+      if (m.capability !== capability) continue;
 
       const pricing = MODEL_PRICING_TABLE[m.id] || { inputPer1MUsd: 1.0, outputPer1MUsd: 2.0 };
       const isDet = m.id === "salesmanpro-deterministic-v1";

@@ -90,13 +90,13 @@ export class MascotVoiceEngine {
     const baseWakePhrases = settings.wakePhrases && settings.wakePhrases.length > 0
       ? settings.wakePhrases.map((p) => p.trim().toLowerCase())
       : [
-          `hey ${mascotName}`,
-          `hi ${mascotName}`,
-          `okay ${mascotName}`,
-          `ok ${mascotName}`,
-          mascotName,
-          "hey mascot",
-        ];
+        `hey ${mascotName}`,
+        `hi ${mascotName}`,
+        `okay ${mascotName}`,
+        `ok ${mascotName}`,
+        mascotName,
+        "hey mascot",
+      ];
 
     // Automatically expand base wake phrases with phonetic variants
     const wakePhrasesSet = new Set<string>(baseWakePhrases);
@@ -162,18 +162,99 @@ export class MascotVoiceEngine {
 
   /**
    * Generates clean spoken text from raw markdown or operational text.
-   * Strips asterisks, backticks, brackets, and table artifacts so TTS sounds natural.
+   * Strips code blocks, raw 24-hex ObjectIDs, markdown artifacts, and URLs,
+   * and expands Kenyan currencies & business abbreviations for natural prosody.
    */
   public static cleanTextForSpeech(text: string): string {
     if (!text) return "";
     return text
-      .replace(/[*_#`~>\[\]\(\)]/g, "") // strip markdown
-      .replace(/https?:\/\/\S+/g, "link") // replace URLs
-      .replace(/KES\s*([\d,]+)/gi, "$1 shillings") // pronounce Kenyan Shillings naturally
-      .replace(/USD\s*([\d,]+)/gi, "$1 dollars")
+      .replace(/```[\s\S]*?```/g, "") // remove fenced code blocks / JSON
+      .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g, "$1") // [label](url) -> label
+      .replace(/https?:\/\/\S+/g, "") // strip bare URLs cleanly
+      .replace(/#?[0-9a-f]{24}\b/gi, "") // strip raw 24-char MongoDB ObjectIDs
+      .replace(/\/admin\/[a-z0-9\-_/]+/gi, "") // strip raw internal route paths
+      .replace(/\/site\/[a-z0-9\-_/]+/gi, "")
+      .replace(/\bSKU\s*[:#]?\s*[A-Z0-9\-_]+/gi, "")
+      .replace(/[*_#`~>\[\]]/g, "") // strip markdown formatting
+      .replace(/[()]/g, " ")
+      .replace(/\bKES\.?\s*([\d,]+(?:\.\d+)?)/gi, "$1 shillings")
+      .replace(/\bKsh\.?\s*([\d,]+(?:\.\d+)?)/gi, "$1 shillings")
+      .replace(/\bUSD\.?\s*([\d,]+(?:\.\d+)?)/gi, "$1 dollars")
+      .replace(/\bPOS\b/g, "point of sale")
+      .replace(/\bAOV\b/g, "average order value")
+      .replace(/\bM-Pesa\b/gi, "M-Pesa")
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "") // strip emojis so TTS never reads emoji names
       .replace(/\n+/g, ". ")
+      .replace(/\.\s*\./g, ".")
       .replace(/\s{2,}/g, " ")
       .trim();
+  }
+
+  /**
+   * Segments cleaned spoken text into natural sentence-boundary chunks
+   * so both streaming TTS and browser SpeechSynthesis maintain natural cadence
+   * and never hit Chrome's 15-second utterance cutoff bug.
+   */
+  public static splitIntoSpeechChunks(text: string, maxChars = 220): string[] {
+    const cleaned = this.cleanTextForSpeech(text);
+    if (!cleaned) return [];
+    if (cleaned.length <= maxChars) return [cleaned];
+
+    const sentences = cleaned.match(/[^.!?]+[.!?]*/g) || [cleaned];
+    const chunks: string[] = [];
+    let current = "";
+
+    for (const rawSentence of sentences) {
+      const sentence = rawSentence.trim();
+      if (!sentence) continue;
+      if ((current + " " + sentence).trim().length <= maxChars) {
+        current = (current ? `${current} ` : "") + sentence;
+      } else {
+        if (current) chunks.push(current);
+        current = sentence;
+      }
+    }
+    if (current) chunks.push(current);
+    return chunks;
+  }
+
+  /**
+   * Ranks available browser SpeechSynthesis voices to prefer modern natural/neural
+   * voices over legacy robotic OS SAPI5 voices (Microsoft David/Zira).
+   */
+  public static selectBestBrowserVoice(
+    voices: SpeechSynthesisVoice[],
+    language = "en-US",
+    voiceType = "friendly",
+  ): SpeechSynthesisVoice | null {
+    if (!voices || voices.length === 0) return null;
+    const langPrefix = language.toLowerCase().split("-")[0];
+
+    const scoreVoice = (v: SpeechSynthesisVoice): number => {
+      let score = 0;
+      const name = v.name.toLowerCase();
+      const vLang = v.lang.toLowerCase();
+
+      if (vLang === language.toLowerCase()) score += 40;
+      else if (vLang.startsWith(langPrefix)) score += 25;
+
+      // Strongly prefer modern neural/online voices
+      if (name.includes("natural") || name.includes("online")) score += 50;
+      if (name.includes("google")) score += 35;
+      if (name.includes("aria") || name.includes("jenny") || name.includes("samantha") || name.includes("serena")) {
+        score += 30;
+      }
+      if (voiceType === "executive" && (name.includes("guy") || name.includes("daniel") || name.includes("ryan"))) {
+        score += 20;
+      }
+      // Penalize legacy robotic SAPI5 voices
+      if (name.includes("david") || name.includes("zira") || name.includes("mark")) {
+        score -= 35;
+      }
+      return score;
+    };
+
+    return [...voices].sort((a, b) => scoreVoice(b) - scoreVoice(a))[0] || null;
   }
 
   /**

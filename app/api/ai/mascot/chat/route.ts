@@ -14,6 +14,8 @@ import { MascotActionEngine } from "@/lib/ai/mascot/actionEngine";
 import { MascotConversationMemory } from "@/lib/ai/mascot/conversationMemory";
 import { creditLedger } from "@/lib/ai/creditLedger";
 import { MascotMessage } from "@/lib/ai/mascot/types";
+import { PromptGuard } from "@/lib/ai/promptGuard";
+import crypto from "crypto";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -96,9 +98,18 @@ export async function POST(req: NextRequest) {
       messageItem: userMessageItem,
     });
 
+    const { sanitized: safeMessage } = PromptGuard.sanitizeInput(message);
+    const idempotencyKey =
+      body.idempotencyKey ||
+      `mchat_${crypto
+        .createHash("sha256")
+        .update(`${activeConv.conversationId}:${safeMessage}:${Math.floor(Date.now() / 10000)}`)
+        .digest("hex")
+        .slice(0, 20)}`;
+
     // 4. Plan task & parse intent within tenant permissions
     const planned = await MascotTaskPlanner.planTask(
-      message,
+      safeMessage,
       context,
       authorizedCapabilities,
     );
@@ -107,6 +118,7 @@ export async function POST(req: NextRequest) {
       ...(planned.entities || {}),
       conversationId: activeConv.conversationId,
       agentKey,
+      authorizedCapabilities,
     };
 
     // 5. If action requires approval and is not approved, return approval card
@@ -116,6 +128,7 @@ export async function POST(req: NextRequest) {
         entities: planned.entities,
         context,
         approved: false,
+        idempotencyKey,
       });
 
       const resolvedCard = result.actionCard || planned.actionCard;
@@ -150,8 +163,8 @@ export async function POST(req: NextRequest) {
       const authoritativeBalance =
         context.companyId && context.companyId !== "platform"
           ? await creditLedger
-              .getBalance(context.companyId)
-              .catch(() => context.aiCreditBalance)
+            .getBalance(context.companyId)
+            .catch(() => context.aiCreditBalance)
           : context.aiCreditBalance;
 
       return NextResponse.json({
@@ -176,22 +189,23 @@ export async function POST(req: NextRequest) {
       entities: planned.entities,
       context,
       approved: true,
+      idempotencyKey,
     });
 
     const responseState = result.requiresApproval
       ? "needs_approval"
       : result.delegatedAgent
-      ? "delegating"
-      : result.success
-      ? "success"
-      : "error";
+        ? "delegating"
+        : result.success
+          ? "success"
+          : "error";
 
     const creditsConsumed =
       result.creditsConsumed !== undefined
         ? result.creditsConsumed
         : result.success
-        ? planned.creditCost
-        : 0;
+          ? planned.creditCost
+          : 0;
 
     const mascotMessageItem: MascotMessage = {
       id: `msg_${Date.now()}_m`,
@@ -227,10 +241,10 @@ export async function POST(req: NextRequest) {
     const authoritativeBalance =
       context.companyId && context.companyId !== "platform"
         ? await creditLedger
-            .getBalance(context.companyId)
-            .catch(() =>
-              Math.max(0, context.aiCreditBalance - creditsConsumed),
-            )
+          .getBalance(context.companyId)
+          .catch(() =>
+            Math.max(0, context.aiCreditBalance - creditsConsumed),
+          )
         : context.aiCreditBalance;
 
     return NextResponse.json({

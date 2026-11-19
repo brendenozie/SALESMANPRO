@@ -14,6 +14,7 @@ import { MascotCapabilityRegistry } from "./capabilityRegistry";
 import { MascotSettingsService } from "./settingsService";
 import { creditLedger } from "@/lib/ai/creditLedger";
 import { canAccessCompanyAdmin, isConsumerOnlyAccount, normalizeRole } from "@/lib/auth/authorization";
+import { CATEGORY_MENUS } from "@/constant/CATEGORY_MENUS";
 
 export class MascotContextResolver {
   /**
@@ -114,17 +115,16 @@ export class MascotContextResolver {
       }
     }
 
-    if (!targetCompanyId && !isSuperAdmin) {
-      throw new Error("No active store tenant found for this account. Please select or initialize your store.");
-    }
+    const isOnboardingScope = !targetCompanyId && !isSuperAdmin;
 
-    // 4. Load Company Details & Category
+    // 4. Load Company Details, Category & Active Subscription Plan
     let company: {
       id: string;
       name: string;
       slug: string;
       category: string | null;
       variant: string | null;
+      subscriptionCompanies?: Array<{ status: string; plan?: { name?: string } | null }>;
     } | null = null;
 
     if (targetCompanyId) {
@@ -136,14 +136,29 @@ export class MascotContextResolver {
           slug: true,
           category: true,
           variant: true,
+          subscriptionCompanies: {
+            where: { status: { in: ["ACTIVE", "TRIALING"] } },
+            select: { status: true, plan: { select: { name: true } } },
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
         },
       });
     }
 
-    const storeCategory = company?.category || "E-commerce";
+    const storeCategory = isOnboardingScope
+      ? "Onboarding"
+      : company?.category || "E-commerce";
     const storeVariant = company?.variant || "Standard";
-    const storeName = company?.name || (isSuperAdmin ? "SalesmanPro Platform" : "Store");
-    const storeSlug = company?.slug || (isSuperAdmin ? "platform" : "store");
+    const storeName = isOnboardingScope
+      ? "New Store Setup"
+      : company?.name || (isSuperAdmin ? "SalesmanPro Platform" : "Store");
+    const storeSlug = isOnboardingScope
+      ? "onboarding"
+      : company?.slug || (isSuperAdmin ? "platform" : "store");
+    const subscriptionTier =
+      company?.subscriptionCompanies?.[0]?.plan?.name ||
+      (isOnboardingScope ? "First Store Free Onboarding" : isSuperAdmin ? "Enterprise Platform" : "Ghuba Starter");
 
     // 5. Query Real-Time Credit Balance (with enterprise allocation for Super Admin platform scope)
     const aiCreditBalance = targetCompanyId
@@ -164,17 +179,19 @@ export class MascotContextResolver {
       userEmail: user.email,
       userName: user.name || "Authorized User",
       userRole: normUserRole,
-      companyId: targetCompanyId || "platform",
+      companyId: targetCompanyId || (isOnboardingScope ? "onboarding" : "platform"),
       companyName: storeName,
       storeSlug,
       storeCategory,
       storeVariant,
-      currentPath: params.currentPath || `/admin/${storeSlug}`,
+      currentPath: params.currentPath || (isOnboardingScope ? "/stores/create" : `/admin/${storeSlug}`),
       enabledModules,
       aiCreditBalance,
       mascotEnabled: settings.enabled,
       isSuperAdmin,
       isPlatformScope: isSuperAdmin && !targetCompanyId,
+      isOnboardingScope,
+      subscriptionTier,
     };
 
     // 9. Compute Authorized Capabilities for this user, category, and role
@@ -202,12 +219,18 @@ export class MascotContextResolver {
   }
 
   /**
-   * Maps store category to enabled business modules.
+   * Maps store category across all 80 CATEGORY_MENUS verticals to enabled business modules.
    */
-  private static deriveEnabledModules(category: string): string[] {
+  public static deriveEnabledModules(category: string): string[] {
     const c = (category || "").toLowerCase();
 
-    const baseModules = [
+    if (c === "onboarding") {
+      return ["onboarding", "navigation", "website", "system"];
+    }
+
+    const sharedModules = ["onboarding", "navigation", "system"];
+
+    const baseRetailModules = [
       "products",
       "inventory",
       "orders",
@@ -224,27 +247,104 @@ export class MascotContextResolver {
       "creative",
       "bookings",
       "reporting",
-      "system",
+      ...sharedModules,
     ];
 
-    if (c.includes("school") || c.includes("tutor") || c.includes("education") || c.includes("student")) {
-      return ["education", "finance", "messaging", "staff", "website", "workforce", "creative", "system"];
+    if (
+      c.includes("school") ||
+      c.includes("tutor") ||
+      c.includes("education") ||
+      c.includes("student") ||
+      c.includes("course") ||
+      c.includes("training") ||
+      c.includes("lecturer") ||
+      c.includes("teacher") ||
+      c.includes("pupil")
+    ) {
+      return ["education", "lms", "finance", "messaging", "staff", "website", "workforce", "creative", ...sharedModules];
     }
 
-    if (c.includes("restaurant") || c.includes("food") || c.includes("cake")) {
-      return [...baseModules, "restaurant"];
+    if (c.includes("restaurant") || c.includes("food") || c.includes("cake") || c.includes("cafe") || c.includes("bakery")) {
+      return [...baseRetailModules, "restaurant"];
     }
 
-    if (c.includes("property") || c.includes("real estate")) {
-      return ["property", "finance", "messaging", "marketing", "staff", "website", "workforce", "creative", "bookings", "system"];
+    if (c.includes("property") || c.includes("real estate") || c.includes("realty")) {
+      return ["property", "finance", "messaging", "marketing", "staff", "website", "workforce", "creative", "bookings", ...sharedModules];
     }
 
-    if (c.includes("service") || c.includes("booking") || c.includes("appointment")) {
-      return ["service", "finance", "messaging", "marketing", "staff", "website", "workforce", "creative", "bookings", "system"];
+    if (c.includes("logistics") || c.includes("transport") || c.includes("delivery") || c.includes("driver") || c.includes("courier")) {
+      return ["logistics", "orders", "commerce", "finance", "messaging", "staff", "website", "workforce", ...sharedModules];
     }
 
-    // Default retail/e-commerce
-    return [...baseModules, "marketplace"];
+    if (c.includes("clinic") || c.includes("health") || c.includes("medical") || c.includes("dental")) {
+      return ["service", "bookings", "finance", "messaging", "staff", "website", "workforce", ...sharedModules];
+    }
+
+    if (c.includes("event") || c.includes("ticket")) {
+      return ["events", "orders", "finance", "messaging", "marketing", "staff", "website", "workforce", "creative", ...sharedModules];
+    }
+
+    if (c.includes("nonprofit") || c.includes("community") || c.includes("charity")) {
+      return ["nonprofit", "events", "finance", "messaging", "marketing", "website", "workforce", ...sharedModules];
+    }
+
+    if (
+      c.includes("service") ||
+      c.includes("booking") ||
+      c.includes("appointment") ||
+      c.includes("salon") ||
+      c.includes("barber") ||
+      c.includes("spa") ||
+      c.includes("dry clean") ||
+      c.includes("dryclean") ||
+      c.includes("cleaning") ||
+      c.includes("automotive") ||
+      c.includes("consult") ||
+      c.includes("coach") ||
+      c.includes("speaking") ||
+      c.includes("fitness") ||
+      c.includes("wellness") ||
+      c.includes("security") ||
+      c.includes("finance & legal")
+    ) {
+      return ["service", "bookings", "finance", "messaging", "marketing", "staff", "website", "workforce", "creative", ...sharedModules];
+    }
+
+    // Default retail / e-commerce / marketplace
+    return [...baseRetailModules, "marketplace"];
+  }
+
+  /**
+   * Resolves verified dashboard navigation routes directly from CATEGORY_MENUS for a store vertical.
+   */
+  public static resolveVerifiedNavigationRoutes(
+    storeCategory: string,
+    storeSlug: string,
+    subscriptionTier = "Ghuba Enterprise",
+  ): Array<{ label: string; href: string; minTier?: string }> {
+    try {
+      const menus = CATEGORY_MENUS(storeSlug || "store", "ADMIN", subscriptionTier, true);
+      const exactKey =
+        Object.keys(menus).find((k) => k.toLowerCase() === (storeCategory || "").toLowerCase()) ||
+        Object.keys(menus).find((k) => (storeCategory || "").toLowerCase().includes(k.toLowerCase())) ||
+        "E-commerce";
+      const items = menus[exactKey] || menus["E-commerce"] || [];
+      const flat: Array<{ label: string; href: string; minTier?: string }> = [];
+      for (const item of items) {
+        if (item.href) flat.push({ label: item.label, href: item.href, minTier: item.minTier });
+        if (Array.isArray(item.subItems)) {
+          for (const sub of item.subItems) {
+            if (sub.href) flat.push({ label: `${item.label} → ${sub.label}`, href: sub.href, minTier: sub.minTier });
+          }
+        }
+      }
+      return flat;
+    } catch {
+      return [
+        { label: "Dashboard", href: `/admin/${storeSlug}` },
+        { label: "Settings", href: `/admin/${storeSlug}/settings` },
+      ];
+    }
   }
 
   /**

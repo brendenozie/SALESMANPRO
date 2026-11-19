@@ -156,27 +156,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
     }
   };
 
-  // Poll active task count for badge indicator
-  useEffect(() => {
-    if (!context?.companyId) return;
-    const checkTasks = async () => {
-      try {
-        const res = await fetch(`/api/ai/mascot/tasks?companyId=${context.companyId}&limit=10`);
-        const data = await res.json();
-        if (data.success && Array.isArray(data.tasks)) {
-          const count = data.tasks.filter((t: any) =>
-            ["RUNNING", "QUEUED", "AWAITING_APPROVAL", "RETRYING"].includes(t.status)
-          ).length;
-          setActiveTaskCount(count);
-        }
-      } catch (err) {
-        // silent
-      }
-    };
-    checkTasks();
-    const interval = setInterval(checkTasks, 5000);
-    return () => clearInterval(interval);
-  }, [context?.companyId]);
+  // Active task count comes centrally from MascotContext (avoids duplicate polling)
+  const effectiveActiveTaskCount = mascotSession?.activeTaskCount ?? activeTaskCount;
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
@@ -186,8 +167,9 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  // Initialize Speech Recognition if supported in browser
+  // Initialize Speech Recognition only when no external voiceController is provided
   useEffect(() => {
+    if (voiceController) return;
     if (typeof window !== "undefined") {
       const SpeechRecognition =
         (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
@@ -289,9 +271,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.95, y: 20 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
-      className={`flex flex-col w-full sm:w-[440px] ${
-        isExpandedFull ? "h-[84vh]" : "h-[50vh] sm:h-[590px]"
-      } max-h-[85vh] bg-white dark:bg-[#0B1120] text-slate-800 dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden font-sans z-[9999] transition-all duration-300`}
+      className={`flex flex-col w-full sm:w-[440px] ${isExpandedFull ? "h-[84vh]" : "h-[50vh] sm:h-[590px]"
+        } max-h-[85vh] bg-white dark:bg-[#0B1120] text-slate-800 dark:text-slate-100 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden font-sans z-[9999] transition-all duration-300`}
     >
       {/* 1. HEADER WITH CONTEXT TRANSPARENCY */}
       <div className="px-3.5 sm:px-4 py-2 sm:py-3 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 text-white flex flex-col border-b border-slate-700/60 shrink-0">
@@ -417,11 +398,10 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               setPanelTab("CHAT");
               setShowThreadHistory(false);
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-t-lg transition border-b-2 ${
-              panelTab === "CHAT" && !showThreadHistory
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-t-lg transition border-b-2 ${panelTab === "CHAT" && !showThreadHistory
                 ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900 shadow-sm"
                 : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-            }`}
+              }`}
           >
             <ChatBubbleLeftRightIcon className="w-3.5 h-3.5" />
             <span>Chat</span>
@@ -433,11 +413,10 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               setPanelTab("TASKS");
               setShowThreadHistory(false);
             }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-t-lg transition border-b-2 ${
-              panelTab === "TASKS"
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-t-lg transition border-b-2 ${panelTab === "TASKS"
                 ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900 shadow-sm"
                 : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-            }`}
+              }`}
           >
             <ClockIcon className="w-3.5 h-3.5" />
             <span>Tasks</span>
@@ -458,11 +437,10 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               if (mascotSession) mascotSession.refreshConversations();
             }}
             title="Switch or view past conversations"
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition ${
-              showThreadHistory
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition ${showThreadHistory
                 ? "bg-indigo-600 text-white"
                 : "bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
-            }`}
+              }`}
           >
             <QueueListIcon className="w-3.5 h-3.5" />
             <span>Threads</span>
@@ -520,30 +498,27 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                     await mascotSession.switchConversation(conv.conversationId);
                     setShowThreadHistory(false);
                   }}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition ${
-                    isCurrent
+                  className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition ${isCurrent
                       ? "bg-indigo-600 text-white font-bold shadow-xs"
                       : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-700 border border-slate-200/70 dark:border-slate-700"
-                  }`}
+                    }`}
                 >
                   <div className="truncate pr-2">
                     <div className="truncate">{conv.title || "Conversation"}</div>
                     {conv.lastMessagePreview && (
                       <div
-                        className={`text-[10px] truncate ${
-                          isCurrent ? "text-indigo-100" : "text-slate-400"
-                        }`}
+                        className={`text-[10px] truncate ${isCurrent ? "text-indigo-100" : "text-slate-400"
+                          }`}
                       >
                         {conv.lastMessagePreview}
                       </div>
                     )}
                   </div>
                   <span
-                    className={`text-[10px] shrink-0 px-1.5 py-0.5 rounded-full ${
-                      isCurrent
+                    className={`text-[10px] shrink-0 px-1.5 py-0.5 rounded-full ${isCurrent
                         ? "bg-white/20 text-white"
                         : "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300"
-                    }`}
+                      }`}
                   >
                     {conv.messageCount || 0} msgs
                   </span>
@@ -566,298 +541,296 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
       ) : (
         <>
 
-      {/* 3. SUGGESTED ACTION PILLS */}
-      {suggestedActions && suggestedActions.length > 0 && (
-        <div className="px-3 py-2 bg-slate-100/50 dark:bg-slate-900/40 border-b border-slate-200/40 dark:border-slate-800/40 flex items-center space-x-1.5 overflow-x-auto no-scrollbar shrink-0">
-          {suggestedActions.map((action, idx) => (
-            <button
-              key={idx}
-              onClick={() => onSend(action)}
-              className="text-[11px] font-medium whitespace-nowrap bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm transition-all shrink-0"
-            >
-              {action}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* 4. CONVERSATION MESSAGES STREAM */}
-      <div className="flex-1 p-4 overflow-y-auto space-y-3.5 text-sm">
-        {messages.length === 0 ? (
-          <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500 dark:text-slate-400">
-            <MascotAvatar state="idle" size="lg" />
-            <h3 className="mt-4 font-bold text-slate-800 dark:text-slate-100 text-base">
-              Hello! I'm your SalesmanPro Assistant.
-            </h3>
-            <p className="mt-1 text-xs text-slate-500 max-w-[280px]">
-              I understand your store, products, orders, inventory, and role permissions. How can I help you operate today?
-            </p>
-          </div>
-        ) : (
-          messages.map((msg) => {
-            const isUser = msg.sender === "user";
-
-            return (
-              <div
-                key={msg.id}
-                className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
-              >
-                <div
-                  className={`px-3.5 py-2.5 rounded-2xl max-w-[85%] leading-relaxed ${
-                    isUser
-                      ? "bg-gradient-to-r from-sky-600 to-indigo-600 text-white rounded-tr-none shadow-md shadow-indigo-500/10"
-                      : "bg-slate-100 dark:bg-slate-800/90 text-slate-900 dark:text-slate-100 rounded-tl-none border border-slate-200/60 dark:border-slate-700/60 shadow-sm"
-                  }`}
+          {/* 3. SUGGESTED ACTION PILLS */}
+          {suggestedActions && suggestedActions.length > 0 && (
+            <div className="px-3 py-2 bg-slate-100/50 dark:bg-slate-900/40 border-b border-slate-200/40 dark:border-slate-800/40 flex items-center space-x-1.5 overflow-x-auto no-scrollbar shrink-0">
+              {suggestedActions.map((action, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => onSend(action)}
+                  className="text-[11px] font-medium whitespace-nowrap bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-300 px-2.5 py-1 rounded-full border border-slate-200 dark:border-slate-700 shadow-sm transition-all shrink-0"
                 >
-                  {/* Markdown or plain text message */}
-                  <div className="whitespace-pre-line text-[13px]">{msg.text}</div>
+                  {action}
+                </button>
+              ))}
+            </div>
+          )}
 
-                  {/* Deep Link Navigation Buttons */}
-                  {msg.deepLinks && msg.deepLinks.length > 0 && (
-                    <div className="mt-3 pt-2 border-t border-slate-200/50 dark:border-slate-700/50 flex flex-wrap gap-1.5">
-                      {msg.deepLinks.map((link, lIdx) => (
-                        <Link
-                          key={lIdx}
-                          href={link.href}
-                          className="inline-flex items-center space-x-1 text-xs font-semibold bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 hover:text-sky-700 px-2.5 py-1 rounded-lg border border-sky-200 dark:border-sky-800 shadow-sm transition-colors"
-                        >
-                          <span>{link.label}</span>
-                          <ArrowTopRightOnSquareIcon className="w-3 h-3" />
-                        </Link>
-                      ))}
-                    </div>
-                  )}
+          {/* 4. CONVERSATION MESSAGES STREAM */}
+          <div className="flex-1 p-4 overflow-y-auto space-y-3.5 text-sm">
+            {messages.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center p-6 text-slate-500 dark:text-slate-400">
+                <MascotAvatar state="idle" size="lg" />
+                <h3 className="mt-4 font-bold text-slate-800 dark:text-slate-100 text-base">
+                  Hello! I'm your SalesmanPro Assistant.
+                </h3>
+                <p className="mt-1 text-xs text-slate-500 max-w-[280px]">
+                  I understand your store, products, orders, inventory, and role permissions. How can I help you operate today?
+                </p>
+              </div>
+            ) : (
+              messages.map((msg) => {
+                const isUser = msg.sender === "user";
 
-                  {/* Interactive Action Card with Approval Controls & Dependency Resolution */}
-                  {msg.actionCard && (
-                    <div className="mt-3 p-3 bg-white dark:bg-slate-900/90 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-sm space-y-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-xs text-slate-900 dark:text-white">
-                          {msg.actionCard.title}
-                        </span>
-                        {msg.actionCard.status === "executed" ||
-                        msg.actionCard.status === "approved" ? (
-                          <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
-                            <CheckCircleIcon className="w-3 h-3" />
-                            <span>Executed</span>
-                          </span>
-                        ) : msg.actionCard.status === "rejected" ? (
-                          <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700">
-                            <XMarkIcon className="w-3 h-3" />
-                            <span>Cancelled</span>
-                          </span>
-                        ) : msg.actionCard.status === "missing_dependency" ? (
-                          <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800">
-                            <ExclamationTriangleIcon className="w-3 h-3 text-amber-500" />
-                            <span>Integration Needed</span>
-                          </span>
-                        ) : msg.actionCard.requiresApproval ? (
-                          <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800">
-                            <ExclamationTriangleIcon className="w-3 h-3" />
-                            <span>Approval Required</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
-                            <CheckCircleIcon className="w-3 h-3" />
-                            <span>Ready to Execute</span>
-                          </span>
-                        )}
-                      </div>
+                return (
+                  <div
+                    key={msg.id}
+                    className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
+                  >
+                    <div
+                      className={`px-3.5 py-2.5 rounded-2xl max-w-[85%] leading-relaxed ${isUser
+                          ? "bg-gradient-to-r from-sky-600 to-indigo-600 text-white rounded-tr-none shadow-md shadow-indigo-500/10"
+                          : "bg-slate-100 dark:bg-slate-800/90 text-slate-900 dark:text-slate-100 rounded-tl-none border border-slate-200/60 dark:border-slate-700/60 shadow-sm"
+                        }`}
+                    >
+                      {/* Markdown or plain text message */}
+                      <div className="whitespace-pre-line text-[13px]">{msg.text}</div>
 
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
-                        {msg.actionCard.description}
-                      </p>
-
-                      {/* Action Confirmation Buttons or Dependency Setup Link */}
-                      {msg.actionCard.status === "executed" ||
-                      msg.actionCard.status === "approved" ||
-                      msg.actionCard.status === "rejected" ? null : msg.actionCard.status ===
-                          "missing_dependency" && msg.actionCard.actionUrl ? (
-                        <div className="pt-1">
-                          <Link
-                            href={msg.actionCard.actionUrl}
-                            className="w-full py-1.5 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-1.5"
-                          >
-                            <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
-                            <span>{msg.actionCard.actionUrlLabel || `Connect ${msg.actionCard.missingDependencyName || "Integration"}`}</span>
-                          </Link>
-                        </div>
-                      ) : (
-                        <div className="flex items-center space-x-2 pt-1">
-                          <button
-                            disabled={actionInProgress === msg.actionCard.id}
-                            onClick={() => handleCardConfirm(msg.actionCard!)}
-                            className="flex-1 py-1.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-1 disabled:opacity-50"
-                          >
-                            {actionInProgress === msg.actionCard.id ? (
-                              <ArrowPathIcon className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                              <CheckCircleIcon className="w-3.5 h-3.5" />
-                            )}
-                            <span>{msg.actionCard.primaryActionLabel || "Confirm & Execute"}</span>
-                          </button>
-
-                          {msg.actionCard.requiresApproval && (
-                            <button
-                              disabled={actionInProgress === msg.actionCard.id}
-                              onClick={() => handleCardReject(msg.actionCard!)}
-                              className="py-1.5 px-3 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg font-bold text-xs transition-colors disabled:opacity-50"
+                      {/* Deep Link Navigation Buttons */}
+                      {msg.deepLinks && msg.deepLinks.length > 0 && (
+                        <div className="mt-3 pt-2 border-t border-slate-200/50 dark:border-slate-700/50 flex flex-wrap gap-1.5">
+                          {msg.deepLinks.map((link, lIdx) => (
+                            <Link
+                              key={lIdx}
+                              href={link.href}
+                              className="inline-flex items-center space-x-1 text-xs font-semibold bg-white dark:bg-slate-900 text-sky-600 dark:text-sky-400 hover:text-sky-700 px-2.5 py-1 rounded-lg border border-sky-200 dark:border-sky-800 shadow-sm transition-colors"
                             >
-                              {msg.actionCard.cancelActionLabel || "Cancel"}
-                            </button>
+                              <span>{link.label}</span>
+                              <ArrowTopRightOnSquareIcon className="w-3 h-3" />
+                            </Link>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Interactive Action Card with Approval Controls & Dependency Resolution */}
+                      {msg.actionCard && (
+                        <div className="mt-3 p-3 bg-white dark:bg-slate-900/90 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-sm space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="font-bold text-xs text-slate-900 dark:text-white">
+                              {msg.actionCard.title}
+                            </span>
+                            {msg.actionCard.status === "executed" ||
+                              msg.actionCard.status === "approved" ? (
+                              <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                                <CheckCircleIcon className="w-3 h-3" />
+                                <span>Executed</span>
+                              </span>
+                            ) : msg.actionCard.status === "rejected" ? (
+                              <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-slate-600 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700">
+                                <XMarkIcon className="w-3 h-3" />
+                                <span>Cancelled</span>
+                              </span>
+                            ) : msg.actionCard.status === "missing_dependency" ? (
+                              <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800">
+                                <ExclamationTriangleIcon className="w-3 h-3 text-amber-500" />
+                                <span>Integration Needed</span>
+                              </span>
+                            ) : msg.actionCard.requiresApproval ? (
+                              <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-200 dark:border-amber-800">
+                                <ExclamationTriangleIcon className="w-3 h-3" />
+                                <span>Approval Required</span>
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center space-x-1 text-[10px] font-bold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
+                                <CheckCircleIcon className="w-3 h-3" />
+                                <span>Ready to Execute</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="text-xs text-slate-600 dark:text-slate-300">
+                            {msg.actionCard.description}
+                          </p>
+
+                          {/* Action Confirmation Buttons or Dependency Setup Link */}
+                          {msg.actionCard.status === "executed" ||
+                            msg.actionCard.status === "approved" ||
+                            msg.actionCard.status === "rejected" ? null : msg.actionCard.status ===
+                              "missing_dependency" && msg.actionCard.actionUrl ? (
+                            <div className="pt-1">
+                              <Link
+                                href={msg.actionCard.actionUrl}
+                                className="w-full py-1.5 px-3 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-1.5"
+                              >
+                                <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+                                <span>{msg.actionCard.actionUrlLabel || `Connect ${msg.actionCard.missingDependencyName || "Integration"}`}</span>
+                              </Link>
+                            </div>
+                          ) : (
+                            <div className="flex items-center space-x-2 pt-1">
+                              <button
+                                disabled={actionInProgress === msg.actionCard.id}
+                                onClick={() => handleCardConfirm(msg.actionCard!)}
+                                className="flex-1 py-1.5 px-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-bold text-xs shadow-sm transition-all flex items-center justify-center space-x-1 disabled:opacity-50"
+                              >
+                                {actionInProgress === msg.actionCard.id ? (
+                                  <ArrowPathIcon className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                  <CheckCircleIcon className="w-3.5 h-3.5" />
+                                )}
+                                <span>{msg.actionCard.primaryActionLabel || "Confirm & Execute"}</span>
+                              </button>
+
+                              {msg.actionCard.requiresApproval && (
+                                <button
+                                  disabled={actionInProgress === msg.actionCard.id}
+                                  onClick={() => handleCardReject(msg.actionCard!)}
+                                  className="py-1.5 px-3 bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-lg font-bold text-xs transition-colors disabled:opacity-50"
+                                >
+                                  {msg.actionCard.cancelActionLabel || "Cancel"}
+                                </button>
+                              )}
+                            </div>
                           )}
                         </div>
                       )}
                     </div>
-                  )}
-                </div>
 
-                <span className="text-[10px] text-slate-400 mt-1 px-1">
-                  {msg.timestamp}
+                    <span className="text-[10px] text-slate-400 mt-1 px-1">
+                      {msg.timestamp}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+
+            {/* Live Loading Indicator */}
+            {loading && (
+              <div className="flex items-center space-x-2 text-slate-500 dark:text-slate-400 text-xs italic">
+                <MascotAvatar state="thinking" size="sm" />
+                <span>Consulting store records...</span>
+              </div>
+            )}
+
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* 5. INPUT & VOICE CONTROLS */}
+          <form
+            onSubmit={handleFormSubmit}
+            className="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 shrink-0"
+          >
+            {/* Speaking / Barge-In Interruption Banner */}
+            {isSpeakingNow && (
+              <div className="mb-2 p-2 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
+                <span className="flex items-center space-x-1.5">
+                  <SpeakerWaveIcon className="w-4 h-4 text-indigo-500 animate-bounce" />
+                  <span>Speaking response...</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => voiceController?.stopSpeaking()}
+                  className="text-[11px] font-bold bg-indigo-200/60 dark:bg-indigo-900/60 hover:bg-indigo-300 text-indigo-900 dark:text-indigo-100 px-2 py-0.5 rounded-lg transition"
+                >
+                  Interrupt
+                </button>
+              </div>
+            )}
+
+            {/* Capturing Speech Banner */}
+            {isCurrentlyListening && (
+              <div className="mb-2 p-2 bg-pink-50 dark:bg-pink-950/40 rounded-xl border border-pink-200 dark:border-pink-800 flex items-center justify-between text-xs text-pink-700 dark:text-pink-300 animate-pulse">
+                <span className="flex items-center space-x-1.5">
+                  <span className="w-2 h-2 rounded-full bg-pink-500 animate-ping" />
+                  <span>Listening to your command... Speak clearly</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={toggleVoiceInput}
+                  className="text-[11px] font-bold text-pink-800 dark:text-pink-200 underline"
+                >
+                  Done
+                </button>
+              </div>
+            )}
+
+            {/* Wake-Word Standby Indicator */}
+            {!isCurrentlyListening && !isSpeakingNow && isWakeWordActive && (
+              <div className="mb-2 px-2.5 py-1 bg-purple-50/70 dark:bg-purple-950/30 rounded-lg border border-purple-200/50 dark:border-purple-800/50 flex items-center justify-between text-[11px] text-purple-700 dark:text-purple-300">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
+                  <span>Voice standby: say <strong>"{settings?.wakePhrases?.[0] || 'Hey Selly'}"</strong> or tap mic</span>
+                </span>
+                <span className="text-[10px] text-purple-500 dark:text-purple-400 uppercase font-semibold">
+                  {settings?.language || "EN"}
                 </span>
               </div>
-            );
-          })
-        )}
-
-        {/* Live Loading Indicator */}
-        {loading && (
-          <div className="flex items-center space-x-2 text-slate-500 dark:text-slate-400 text-xs italic">
-            <MascotAvatar state="thinking" size="sm" />
-            <span>Consulting store records...</span>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
-      </div>
-
-      {/* 5. INPUT & VOICE CONTROLS */}
-      <form
-        onSubmit={handleFormSubmit}
-        className="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 shrink-0"
-      >
-        {/* Speaking / Barge-In Interruption Banner */}
-        {isSpeakingNow && (
-          <div className="mb-2 p-2 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
-            <span className="flex items-center space-x-1.5">
-              <SpeakerWaveIcon className="w-4 h-4 text-indigo-500 animate-bounce" />
-              <span>Speaking response...</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => voiceController?.stopSpeaking()}
-              className="text-[11px] font-bold bg-indigo-200/60 dark:bg-indigo-900/60 hover:bg-indigo-300 text-indigo-900 dark:text-indigo-100 px-2 py-0.5 rounded-lg transition"
-            >
-              Interrupt
-            </button>
-          </div>
-        )}
-
-        {/* Capturing Speech Banner */}
-        {isCurrentlyListening && (
-          <div className="mb-2 p-2 bg-pink-50 dark:bg-pink-950/40 rounded-xl border border-pink-200 dark:border-pink-800 flex items-center justify-between text-xs text-pink-700 dark:text-pink-300 animate-pulse">
-            <span className="flex items-center space-x-1.5">
-              <span className="w-2 h-2 rounded-full bg-pink-500 animate-ping" />
-              <span>Listening to your command... Speak clearly</span>
-            </span>
-            <button
-              type="button"
-              onClick={toggleVoiceInput}
-              className="text-[11px] font-bold text-pink-800 dark:text-pink-200 underline"
-            >
-              Done
-            </button>
-          </div>
-        )}
-
-        {/* Wake-Word Standby Indicator */}
-        {!isCurrentlyListening && !isSpeakingNow && isWakeWordActive && (
-          <div className="mb-2 px-2.5 py-1 bg-purple-50/70 dark:bg-purple-950/30 rounded-lg border border-purple-200/50 dark:border-purple-800/50 flex items-center justify-between text-[11px] text-purple-700 dark:text-purple-300">
-            <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
-              <span>Voice standby: say <strong>"{settings?.wakePhrases?.[0] || 'Hey Selly'}"</strong> or tap mic</span>
-            </span>
-            <span className="text-[10px] text-purple-500 dark:text-purple-400 uppercase font-semibold">
-              {settings?.language || "EN"}
-            </span>
-          </div>
-        )}
-
-        {/* Microphone Permission Needed Banner */}
-        {!isCurrentlyListening && !isSpeakingNow && voiceController?.permissionGranted === false && (
-          <div className="mb-2 px-2.5 py-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-800 flex items-center justify-between text-[11px] text-amber-800 dark:text-amber-200">
-            <span className="flex items-center gap-1.5">
-              <span>⚠️ Mic permission needed for &quot;Hey Selly&quot;</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => voiceController?.requestMicrophoneAccess?.()}
-              className="px-2 py-0.5 bg-amber-600 hover:bg-amber-700 text-white rounded text-[10px] font-semibold transition cursor-pointer"
-            >
-              Enable Mic
-            </button>
-          </div>
-        )}
-
-        <div className="flex items-center space-x-2">
-          {/* File Upload / Camera Trigger */}
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileUpload}
-            accept=".pdf,.png,.jpg,.jpeg,.webp"
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploadingDoc}
-            title="Upload receipt or document"
-            className="p-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-all disabled:opacity-50"
-          >
-            {uploadingDoc ? (
-              <ArrowPathIcon className="w-4 h-4 animate-spin text-indigo-500" />
-            ) : (
-              <PaperClipIcon className="w-4 h-4" />
             )}
-          </button>
 
-          {/* Voice Microphone Toggle */}
-          <button
-            type="button"
-            onClick={toggleVoiceInput}
-            title={isCurrentlyListening ? "Stop Listening" : "Tap to Speak (Push-to-Talk)"}
-            className={`p-2 rounded-xl transition-all ${
-              isCurrentlyListening
-                ? "bg-pink-600 text-white animate-pulse shadow-md shadow-pink-500/30"
-                : isWakeWordActive
-                ? "bg-purple-600/20 text-purple-600 dark:text-purple-300 border border-purple-500/40"
-                : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
-            }`}
-          >
-            <MicrophoneIcon className="w-4 h-4" />
-          </button>
+            {/* Microphone Permission Needed Banner */}
+            {!isCurrentlyListening && !isSpeakingNow && voiceController?.permissionGranted === false && (
+              <div className="mb-2 px-2.5 py-1.5 bg-amber-50 dark:bg-amber-950/40 rounded-lg border border-amber-200 dark:border-amber-800 flex items-center justify-between text-[11px] text-amber-800 dark:text-amber-200">
+                <span className="flex items-center gap-1.5">
+                  <span>⚠️ Mic permission needed for &quot;Hey Selly&quot;</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => voiceController?.requestMicrophoneAccess?.()}
+                  className="px-2 py-0.5 bg-amber-600 hover:bg-amber-700 text-white rounded text-[10px] font-semibold transition cursor-pointer"
+                >
+                  Enable Mic
+                </button>
+              </div>
+            )}
 
-          {/* Text Input */}
-          <input
-            type="text"
-            value={inputText}
-            onChange={(e) => setInputText(e.target.value)}
-            placeholder="Ask about inventory, orders, pricing, sales..."
-            className="flex-1 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
-          />
+            <div className="flex items-center space-x-2">
+              {/* File Upload / Camera Trigger */}
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileUpload}
+                accept=".pdf,.png,.jpg,.jpeg,.webp"
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingDoc}
+                title="Upload receipt or document"
+                className="p-2 rounded-xl bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700 transition-all disabled:opacity-50"
+              >
+                {uploadingDoc ? (
+                  <ArrowPathIcon className="w-4 h-4 animate-spin text-indigo-500" />
+                ) : (
+                  <PaperClipIcon className="w-4 h-4" />
+                )}
+              </button>
 
-          {/* Send Button */}
-          <button
-            type="submit"
-            disabled={!inputText.trim() || loading}
-            className="p-2.5 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white rounded-xl shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            <PaperAirplaneIcon className="w-4 h-4" />
-          </button>
-        </div>
-      </form>
-      </>
+              {/* Voice Microphone Toggle */}
+              <button
+                type="button"
+                onClick={toggleVoiceInput}
+                title={isCurrentlyListening ? "Stop Listening" : "Tap to Speak (Push-to-Talk)"}
+                className={`p-2 rounded-xl transition-all ${isCurrentlyListening
+                    ? "bg-pink-600 text-white animate-pulse shadow-md shadow-pink-500/30"
+                    : isWakeWordActive
+                      ? "bg-purple-600/20 text-purple-600 dark:text-purple-300 border border-purple-500/40"
+                      : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
+                  }`}
+              >
+                <MicrophoneIcon className="w-4 h-4" />
+              </button>
+
+              {/* Text Input */}
+              <input
+                type="text"
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                placeholder="Ask about inventory, orders, pricing, sales..."
+                className="flex-1 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 text-xs sm:text-sm px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+
+              {/* Send Button */}
+              <button
+                type="submit"
+                disabled={!inputText.trim() || loading}
+                className="p-2.5 bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-600 hover:to-indigo-700 text-white rounded-xl shadow-md transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <PaperAirplaneIcon className="w-4 h-4" />
+              </button>
+            </div>
+          </form>
+        </>
       )}
 
       {/* Side-by-Side Document Review & Approval Modal */}

@@ -129,6 +129,10 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
   const [activeTaskCount, setActiveTaskCount] = useState<number>(0);
 
   const hydratedScopeRef = useRef<string>("");
+  const conversationIdRef = useRef<string | null>(conversationId);
+  useEffect(() => {
+    conversationIdRef.current = conversationId;
+  }, [conversationId]);
   const activeCompanyId = resolvedCompanyId || context?.companyId || "platform";
 
   const updateCreditBalance = useCallback((balance: number) => {
@@ -195,10 +199,10 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
     });
     try {
       sessionStorage.setItem(scopeKey, serialized);
-    } catch {}
+    } catch { }
     try {
       localStorage.setItem(scopeKey, serialized);
-    } catch {}
+    } catch { }
   }, [
     activeCompanyId,
     conversationId,
@@ -218,7 +222,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
       const qs = new URLSearchParams();
       if (resolvedCompanyId) qs.set("companyId", resolvedCompanyId);
       if (pathname) qs.set("currentPath", pathname);
-      if (conversationId) qs.set("conversationId", conversationId);
+      if (conversationIdRef.current) qs.set("conversationId", conversationIdRef.current);
       if (selectedAgentKey) qs.set("agentKey", selectedAgentKey);
 
       const res = await fetch(`/api/ai/mascot/context?${qs.toString()}`);
@@ -258,7 +262,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
     } catch (err) {
       console.warn("[MASCOT_CONTEXT_HYDRATION_WARNING]", err);
     }
-  }, [resolvedCompanyId, pathname, conversationId, selectedAgentKey, updateCreditBalance]);
+  }, [resolvedCompanyId, pathname, selectedAgentKey, updateCreditBalance]);
 
   useEffect(() => {
     fetchContextAndHydrate();
@@ -293,8 +297,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
     try {
       const cid = context?.companyId || resolvedCompanyId || "";
       const res = await fetch(
-        `/api/ai/mascot/conversations?companyId=${cid}&conversationId=${
-          conversationId || ""
+        `/api/ai/mascot/conversations?companyId=${cid}&conversationId=${conversationId || ""
         }&agentKey=${selectedAgentKey}`,
       );
       if (res.ok) {
@@ -557,12 +560,12 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
             .map((m) =>
               m.actionCard?.id === card.id
                 ? {
-                    ...m,
-                    actionCard: {
-                      ...m.actionCard,
-                      status: (data.success ? "executed" : "failed") as MascotActionCard["status"],
-                    },
-                  }
+                  ...m,
+                  actionCard: {
+                    ...m.actionCard,
+                    status: (data.success ? "executed" : "failed") as MascotActionCard["status"],
+                  },
+                }
                 : m,
             )
             .concat(confirmMsg),
@@ -625,16 +628,16 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
             .map((m) =>
               m.actionCard?.approvalId === approvalId
                 ? {
-                    ...m,
-                    actionCard: {
-                      ...m.actionCard,
-                      status: (action === "REJECT"
-                        ? "rejected"
-                        : data.success
+                  ...m,
+                  actionCard: {
+                    ...m.actionCard,
+                    status: (action === "REJECT"
+                      ? "rejected"
+                      : data.success
                         ? "executed"
                         : "failed") as MascotActionCard["status"],
-                    },
-                  }
+                  },
+                }
                 : m,
             )
             .concat(msg),

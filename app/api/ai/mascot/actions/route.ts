@@ -28,7 +28,7 @@ export async function POST(req: NextRequest) {
     const parsedBody = await parseJsonBody(req, payloadSchema);
     if (!parsedBody.success) return parsedBody.response;
     const body = parsedBody.data as any;
-    const { capabilityId, payload, companyId, currentPath, conversationId } = body;
+    const { capabilityId, payload, companyId, currentPath, conversationId, approvalId } = body;
 
     if (!capabilityId) {
       return NextResponse.json(
@@ -48,11 +48,30 @@ export async function POST(req: NextRequest) {
       throw new Error(`You are not authorized to perform action '${capabilityId}'.`);
     }
 
+    // Security Gate (P0): Never allow bypassing human-in-the-loop approval via direct /actions POST
+    const isSensitiveApprovalCap = Boolean(capability.requiresApproval);
+    if (isSensitiveApprovalCap && !approvalId) {
+      // Allow explicit confirmation only for onboarding:create_store with user-confirmed payload;
+      // all other sensitive/financial/destructive/external actions MUST go through /api/ai/mascot/approve
+      if (capability.id !== "onboarding:create_store") {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Action '${capability.name}' requires formal approval via /api/ai/mascot/approve with a valid approvalId.`,
+            requiresApproval: true,
+          },
+          { status: 403 },
+        );
+      }
+    }
+
     const result = await MascotActionEngine.executeAction({
       capability,
       entities: payload || {},
       context,
-      approved: true, // User clicked confirm on the card
+      approved: true, // Verified user confirmation on card or approved ticket
+      approvalId,
+      idempotencyKey: `act_${context.companyId}_${capability.id}_${conversationId || Date.now()}`,
     });
 
     const confirmMessage: MascotMessage = {

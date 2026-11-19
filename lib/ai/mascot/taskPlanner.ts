@@ -61,6 +61,152 @@ export class MascotTaskPlanner {
       }
     }
 
+    // --- PRIORITY 0: Store Creation & Business Onboarding ---
+    const isStoreCreationIntent =
+      /\b(start selling|open a shop|open a store|create a store|create store|create a new store|new store|start a business|launch a store|set up a store|setup a store|create a company|open my store|start an online)\b/i.test(
+        promptLower,
+      );
+    if (isStoreCreationIntent) {
+      const cap =
+        authorizedCaps.find((c) => c.id === "onboarding:create_store") ||
+        MascotCapabilityRegistry.getCapability("onboarding:create_store")!;
+      return {
+        intent: "create_store",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "PREPARE",
+        requiresApproval: false, // Step 1 prepares/collects missing info or returns confirmation card
+        creditCost: 0,
+        explanation: "Guide user through SalesmanPro store creation and business onboarding.",
+      };
+    }
+
+    if (/\b(store blueprint|starter blueprint|setup blueprint)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "onboarding:plan_store_blueprint");
+      return {
+        intent: "plan_store_blueprint",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "PREPARE",
+        requiresApproval: false,
+        creditCost: 0,
+        explanation: "Generate an AI store setup blueprint.",
+      };
+    }
+
+    // --- PRIORITY 0b: Navigation Intelligence (Verified CATEGORY_MENUS Routes) ---
+    if (
+      /\b(where is the|where do i find|how do i get to|go to the|open the)\b/i.test(promptLower) &&
+      !promptLower.includes("order") &&
+      !promptLower.includes("shipment") &&
+      !promptLower.includes("ord-")
+    ) {
+      const navCap = authorizedCaps.find((c) => c.id === "navigation:guide_to_page");
+      if (navCap) {
+        return {
+          intent: "guide_to_page",
+          capabilityId: navCap.id,
+          capability: navCap,
+          entities: { query: activePrompt },
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: 0,
+          explanation: "Locate verified SalesmanPro dashboard page and navigation link.",
+        };
+      }
+    }
+
+    // --- PRIORITY 0c: Website Builder Capabilities ---
+    if (
+      /\b(what theme|active theme|website pages|website sections|unpublished draft|website status|create a website|website for my business|build a website|my website|storefront theme)\b/i.test(
+        promptLower,
+      )
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "website:view_config");
+      return {
+        intent: "view_website_config",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Inspect storefront website configuration, theme, pages, and builder links.",
+      };
+    }
+
+    if (/\b(publish.*website|website.*publish|publish.*changes live)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "website:publish_website");
+      return {
+        intent: "publish_website",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "EXECUTE",
+        requiresApproval: true,
+        creditCost: cap.creditCost,
+        explanation: "Publish website builder draft changes live.",
+      };
+    }
+
+    if (/\b(theme.*color|primary color|heading font|update.*theme|change.*theme)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "website:update_theme");
+      return {
+        intent: "update_theme",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Update website theme colors or typography in draft.",
+      };
+    }
+
+    if (/\b(update.*hero|homepage hero|update.*headline|update.*section|call to action button)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "website:update_section");
+      return {
+        intent: "update_section",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Update website section content in draft.",
+      };
+    }
+
+    if (/\b(reorder.*section|move.*section|hide.*section)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "website:reorder_sections");
+      return {
+        intent: "reorder_sections",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Reorder or toggle website page sections.",
+      };
+    }
+
+    if (/\b(about us story|seo title|meta description|storefront copy|website copy)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "website:generate_content");
+      return {
+        intent: "generate_content",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "PREPARE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Generate storefront copy and SEO suggestions.",
+      };
+    }
+
     // 2. Intent matching logic across registered capabilities
     // --- HIGHER-ORDER INTENT: Workforce Agent Delegation & Coordination ---
     if (
@@ -122,6 +268,9 @@ export class MascotTaskPlanner {
       promptLower.includes("gross sales") ||
       promptLower.includes("total sales") ||
       promptLower.includes("how much did we sell") ||
+      promptLower.includes("how much did i sell") ||
+      /\bsales\s+(today|this week|this month|yesterday)\b/i.test(promptLower) ||
+      /\b(what were|show|total|view)\s+(my|our)?\s*expenses?\b/i.test(promptLower) ||
       promptLower.includes("revenue") ||
       promptLower.includes("profit") ||
       promptLower.includes("margin") ||
@@ -267,14 +416,18 @@ export class MascotTaskPlanner {
         ((promptLower.includes("add") || promptLower.includes("create")) && promptLower.includes("product")))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "products:create_product");
-      
-      // Extract product name and price
-      let productName = "New Product";
+
+      // Extract product name and price (leave empty if user didn't supply them so handler asks!)
+      let productName = "";
       let price = 0;
 
-      const nameMatch = userPrompt.match(/(?:called|named|product)\s+([A-Za-z0-9\s\-]+?)(?:\s+for|\s+at|\s+costing|$)/i);
+      const nameMatch = userPrompt.match(/(?:called|named)\s+([A-Za-z0-9\s\-]+?)(?:\s+for|\s+at|\s+costing|$)/i) ||
+        userPrompt.match(/product\s+([A-Za-z0-9][A-Za-z0-9\s\-]+?)(?:\s+for|\s+at|\s+costing|$)/i);
       if (nameMatch && nameMatch[1]) {
-        productName = nameMatch[1].trim();
+        const candidate = nameMatch[1].trim();
+        if (!/^(to|in|into|for|a|an|the)$/i.test(candidate)) {
+          productName = candidate;
+        }
       }
 
       const priceMatch = userPrompt.match(/(?:for|at|kes|ksh|\$)\s*([\d,]+(?:\.\d+)?)/i);
@@ -282,7 +435,7 @@ export class MascotTaskPlanner {
         price = parseFloat(priceMatch[1].replace(/,/g, ""));
       }
 
-      const actionCard: MascotActionCard = {
+      const actionCard: MascotActionCard | undefined = productName && price > 0 ? {
         id: `card_${Date.now()}`,
         capabilityId: cap.id,
         title: `Create Product: ${productName}`,
@@ -295,7 +448,7 @@ export class MascotTaskPlanner {
           sellingPrice: price,
           quantity: 10,
         },
-      };
+      } : undefined;
 
       return {
         intent: "create_product",
@@ -380,8 +533,11 @@ export class MascotTaskPlanner {
       };
     }
 
-    // --- INTENT H: Record Expense ---
-    if (promptLower.includes("expense") || (promptLower.includes("record") && (promptLower.includes("bill") || promptLower.includes("paid")))) {
+    // --- INTENT H: Record Expense (only on explicit recording verbs, never on expense inquiry questions) ---
+    if (
+      /\b(record|log|add|enter|post)\b/i.test(promptLower) &&
+      (promptLower.includes("expense") || promptLower.includes("bill") || promptLower.includes("paid"))
+    ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "finance:record_expense");
       const amountMatch = userPrompt.match(/(?:kes|ksh|\$)?\s*([\d,]+(?:\.\d+)?)/i);
       const amount = amountMatch ? parseFloat(amountMatch[1].replace(/,/g, "")) : 0;
@@ -591,12 +747,12 @@ export class MascotTaskPlanner {
       const provider = promptLower.includes("facebook")
         ? "facebook"
         : promptLower.includes("instagram")
-        ? "instagram"
-        : promptLower.includes("whatsapp")
-        ? "whatsapp"
-        : promptLower.includes("google")
-        ? "google"
-        : "facebook";
+          ? "instagram"
+          : promptLower.includes("whatsapp")
+            ? "whatsapp"
+            : promptLower.includes("google")
+              ? "google"
+              : "facebook";
 
       return {
         intent: "verify_health",
@@ -611,13 +767,21 @@ export class MascotTaskPlanner {
     }
 
     // --- INTENT: Connect Account / Guided Integration Onboarding ---
+    const mentionsIntegrationProvider =
+      /\b(facebook|instagram|whatsapp|google|mpesa|m-pesa|daraja|stripe|paystack|payment|email|tiktok|account)\b/i.test(
+        promptLower,
+      );
+    const isTroubleshootingQuestion =
+      /\b(why can't|why cannot|unable to|not working|why is my|failing to)\b/i.test(promptLower);
     if (
-      promptLower.includes("connect") ||
-      promptLower.includes("link my") ||
-      promptLower.includes("set up whatsapp") ||
-      promptLower.includes("setup whatsapp") ||
-      promptLower.includes("configure payment") ||
-      promptLower.includes("connect payment")
+      !isTroubleshootingQuestion &&
+      mentionsIntegrationProvider &&
+      (promptLower.includes("connect") ||
+        promptLower.includes("link my") ||
+        promptLower.includes("set up whatsapp") ||
+        promptLower.includes("setup whatsapp") ||
+        promptLower.includes("configure payment") ||
+        promptLower.includes("connect payment"))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "integrations:connect_provider");
       let provider = "facebook";
@@ -669,8 +833,12 @@ export class MascotTaskPlanner {
       };
     }
 
-    // --- INTENT J: Marketing & Social Post ---
-    if (promptLower.includes("social") || promptLower.includes("facebook") || promptLower.includes("instagram") || promptLower.includes("post")) {
+    // --- INTENT J: Marketing & Social Post (word-boundary guarded so 'post-sale' never triggers) ---
+    if (
+      /\b(social media|social post|facebook post|instagram post|instagram caption|tiktok post|create a post|draft a post|promotional post|write.*caption)\b/i.test(
+        promptLower,
+      )
+    ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "marketing:create_social_post");
       return {
         intent: "create_social_post",
@@ -684,9 +852,31 @@ export class MascotTaskPlanner {
       };
     }
 
+    // --- INTENT J2: Outreach Delivery Stats & Campaigns ---
+    if (/\b(delivery rate|messages.*delivered|failed communications|outreach stats)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "outreach:query_delivery_stats");
+      return {
+        intent: "query_delivery_stats",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: {},
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Inspect outreach delivery and reply metrics across channels.",
+      };
+    }
+
     // --- INTENT K: Marketplace / Ghuba ---
     if (promptLower.includes("ghuba") || promptLower.includes("marketplace")) {
-      const isPublish = promptLower.includes("add") || promptLower.includes("publish") || promptLower.includes("list");
+      const isStatusInquiry =
+        promptLower.includes("not yet listed") ||
+        promptLower.includes("status") ||
+        promptLower.includes("which") ||
+        promptLower.includes("show");
+      const isPublish =
+        !isStatusInquiry &&
+        (promptLower.includes("add") || promptLower.includes("publish") || /\blist\b/.test(promptLower));
       const capId = isPublish ? "marketplace:publish_listings" : "marketplace:view_ghuba_sync_status";
       const cap = this.findAuthorizedCap(authorizedCaps, capId);
 
@@ -771,11 +961,9 @@ export class MascotTaskPlanner {
 
     // --- INTENT O: Track Order Shipment ---
     if (
-      promptLower.includes("track") ||
-      promptLower.includes("where is") ||
-      promptLower.includes("shipment") ||
-      promptLower.includes("delivery status") ||
-      promptLower.includes("ord-")
+      /\b(track.*order|track.*shipment|delivery status|ord-[a-z0-9]+|where is (?:my |customer |the )?order|shipment status)\b/i.test(
+        promptLower,
+      )
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "commerce:track_fulfilment");
       const ordMatch = userPrompt.match(/ORD-[A-Za-z0-9]+/i) || userPrompt.match(/#?([0-9a-f]{24})/i);
@@ -910,6 +1098,160 @@ export class MascotTaskPlanner {
     }
 
     // --- INTENT T: Vertical Industry Specifics ---
+    // Services & Job Cards
+    if (/\b(create|add)\s+(?:a\s+)?(?:new\s+)?service\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "service:create_service");
+      const nameMatch = userPrompt.match(/(?:called|named|service)\s+([A-Za-z0-9\s\-]+?)(?:\s+for|\s+at|$)/i);
+      const priceMatch = userPrompt.match(/(?:for|at|kes|ksh|\$)\s*([\d,]+(?:\.\d+)?)/i);
+      return {
+        intent: "create_service",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: {
+          serviceName: nameMatch?.[1]?.trim() || "",
+          price: priceMatch ? parseFloat(priceMatch[1].replace(/,/g, "")) : 0,
+          prompt: activePrompt,
+        },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Create a new service offering in the store's service catalog.",
+      };
+    }
+
+    if (/\b(job card|repair order|workshop card)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "service:create_job_card");
+      return {
+        intent: "create_job_card",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "PREPARE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Prepare a service workshop job card.",
+      };
+    }
+
+    // Logistics & Transport
+    if (/\b(shipments?|driver routes?|fleet|active deliveries|dispatch routes?)\b/i.test(promptLower)) {
+      const logCap = authorizedCaps.find((c) => c.id === "logistics:view_shipments");
+      if (logCap) {
+        return {
+          intent: "view_shipments",
+          capabilityId: logCap.id,
+          capability: logCap,
+          entities: { query: activePrompt },
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: logCap.creditCost,
+          explanation: "Inspect active logistics shipments, vehicles, and driver routes.",
+        };
+      }
+    }
+
+    // Online Courses (LMS)
+    if (/\b(online courses?|learner progress|course enrolments?|issued certificates?|lms)\b/i.test(promptLower)) {
+      const lmsCap = authorizedCaps.find((c) => c.id === "lms:manage_courses");
+      if (lmsCap) {
+        return {
+          intent: "manage_courses",
+          capabilityId: lmsCap.id,
+          capability: lmsCap,
+          entities: { query: activePrompt },
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: lmsCap.creditCost,
+          explanation: "Inspect online courses, learner progress, and enrolments.",
+        };
+      }
+    }
+
+    // Events & Ticketing
+    if (/\b(ticket sales|upcoming event|event tickets|attendees|check-in)\b/i.test(promptLower)) {
+      const evtCap = authorizedCaps.find((c) => c.id === "events:view_ticket_sales");
+      if (evtCap) {
+        return {
+          intent: "view_ticket_sales",
+          capabilityId: evtCap.id,
+          capability: evtCap,
+          entities: { query: activePrompt },
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: evtCap.creditCost,
+          explanation: "Inspect event ticket sales and attendee check-ins.",
+        };
+      }
+    }
+
+    // Nonprofit & Community
+    if (/\b(donations?|donors?|fundraising|nonprofit campaigns?)\b/i.test(promptLower)) {
+      const npCap = authorizedCaps.find((c) => c.id === "nonprofit:view_campaigns");
+      if (npCap) {
+        return {
+          intent: "view_campaigns",
+          capabilityId: npCap.id,
+          capability: npCap,
+          entities: { query: activePrompt },
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: npCap.creditCost,
+          explanation: "Inspect nonprofit fundraising campaigns and recent donations.",
+        };
+      }
+    }
+
+    // Staff Roster
+    if (/\b(on duty|staff attendance|staff roster|working today)\b/i.test(promptLower)) {
+      const staffCap = authorizedCaps.find((c) => c.id === "staff:view_staff_roster");
+      if (staffCap) {
+        return {
+          intent: "view_staff_roster",
+          capabilityId: staffCap.id,
+          capability: staffCap,
+          entities: {},
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: staffCap.creditCost,
+          explanation: "Inspect staff roster and attendance records.",
+        };
+      }
+    }
+
+    // Super Admin Platform Health
+    if (/\b(platform health|platform-wide ai|worker queue status)\b/i.test(promptLower)) {
+      const platCap = authorizedCaps.find((c) => c.id === "system:view_platform_health");
+      if (platCap) {
+        return {
+          intent: "view_platform_health",
+          capabilityId: platCap.id,
+          capability: platCap,
+          entities: {},
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: 0,
+          explanation: "Inspect platform-wide health and AI metrics.",
+        };
+      }
+    }
+
+    // Restaurant Menu & Kitchen
+    if (/\b(kitchen tickets?|table orders?|86'?d|out of ingredients)\b/i.test(promptLower)) {
+      const restCap = authorizedCaps.find((c) => c.id === "restaurant:view_menu_and_kitchen");
+      if (restCap) {
+        return {
+          intent: "view_menu_and_kitchen",
+          capabilityId: restCap.id,
+          capability: restCap,
+          entities: { query: userPrompt },
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: restCap.creditCost,
+          explanation: "Inspect restaurant menu availability and active kitchen orders.",
+        };
+      }
+    }
+
     if (promptLower.includes("menu") || promptLower.includes("dish") || promptLower.includes("vegetarian")) {
       const cap = this.findAuthorizedCap(authorizedCaps, "restaurant:search_menu");
       return {
@@ -952,6 +1294,22 @@ export class MascotTaskPlanner {
       };
     }
 
+    if (/\b(vacant|rental units?|tenant rent|arrears|leases?)\b/i.test(promptLower)) {
+      const propCap = authorizedCaps.find((c) => c.id === "property:view_property_listings");
+      if (propCap) {
+        return {
+          intent: "view_property_listings",
+          capabilityId: propCap.id,
+          capability: propCap,
+          entities: { query: userPrompt },
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: propCap.creditCost,
+          explanation: "Inspect properties, vacancies, and tenant leases.",
+        };
+      }
+    }
+
     if (
       !promptLower.includes("warehouse") &&
       (promptLower.includes("property") ||
@@ -973,7 +1331,7 @@ export class MascotTaskPlanner {
     }
 
     // --- INTENT U: Bookings & Appointments ---
-    if (promptLower.includes("availability") || promptLower.includes("available slot")) {
+    if (/\b(availability|available\s+(?:appointment\s+|pickup\s+|booking\s+)?slots?|pickup\s+slots?|appointment\s+slots?|open\s+slots?|viewing\s+time)\b/i.test(promptLower)) {
       const cap = this.findAuthorizedCap(authorizedCaps, "bookings:check_availability");
       return {
         intent: "check_availability",
@@ -987,7 +1345,7 @@ export class MascotTaskPlanner {
       };
     }
 
-    if (promptLower.includes("book") || promptLower.includes("schedule appointment")) {
+    if (/\b(book an?|book appointment|schedule an? appointment|book a slot|book a viewing|book a consultation|reserve a)\b/i.test(promptLower)) {
       const cap = this.findAuthorizedCap(authorizedCaps, "bookings:create_booking");
       return {
         intent: "create_booking",
