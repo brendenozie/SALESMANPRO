@@ -64,7 +64,7 @@ export class WorkforceMemoryManager {
         where: { id: existing.id },
         data: {
           content,
-          metadata: ({ ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole } as any) || undefined,
+          metadata: { ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole } as any,
           expiresAt,
           updatedAt: new Date(),
         },
@@ -77,7 +77,7 @@ export class WorkforceMemoryManager {
         scope,
         key: effectiveKey,
         content,
-        metadata: ({ ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole } as any) || undefined,
+        metadata: { ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole } as any,
         expiresAt,
       },
     });
