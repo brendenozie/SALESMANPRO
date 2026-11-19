@@ -36,7 +36,7 @@ export async function GET(
     const { searchParams } = new URL(request.url);
     const visitorId = searchParams.get("visitorId") || undefined;
     const currentListingId = searchParams.get("currentListingId") || undefined;
-    const limit = parseInt(searchParams.get("limit") || "8", 10);
+    const limit = clampLimit(searchParams.get("limit"), 8, 100);
 
     const result = await RecommendationService.getStoreRecommendations(company.id, {
       userId,

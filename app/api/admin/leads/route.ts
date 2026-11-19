@@ -12,7 +12,7 @@ async function getLeads(req: Request) {
   const stage = searchParams.get("stage");
   const search = searchParams.get("search")?.trim();
   const page = parseInt(searchParams.get("page") || "1", 10);
-  const limit = parseInt(searchParams.get("limit") || "100", 10);
+  const limit = clampLimit(searchParams.get("limit"), 100, 200);
 
   if (!companyId) {
     return formatResponse(false, null, "Company ID is required", 400);

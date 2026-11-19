@@ -22,7 +22,7 @@ export async function GET(req: NextRequest) {
     const statusParam = searchParams.get("status") as MascotTaskState | undefined;
     const taskTypeParam = searchParams.get("taskType") as MascotTaskType | undefined;
     const search = searchParams.get("search") || undefined;
-    const limit = parseInt(searchParams.get("limit") || "20", 10);
+    const limit = clampLimit(searchParams.get("limit"), 20, 100);
     const offset = parseInt(searchParams.get("offset") || "0", 10);
 
     const { context } = await MascotContextResolver.resolveContext({

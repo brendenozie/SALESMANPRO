@@ -36,7 +36,7 @@ export async function GET(req: NextRequest) {
       : undefined;
     const search = searchParams.get("search") || undefined;
     const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "25", 10);
+    const limit = clampLimit(searchParams.get("limit"), 25, 100);
 
     let storeId: string | undefined;
     let companyId: string | undefined;

@@ -12,7 +12,7 @@ async function fetchBlogs(req: Request) {
 
   // Pagination & filtering params
   const companyId = searchParams.get("companyId");
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const page = parseInt(searchParams.get("page") || "1", 10);
   const offset = (page - 1) * limit;
 

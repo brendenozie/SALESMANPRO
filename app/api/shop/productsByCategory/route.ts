@@ -28,7 +28,7 @@ export async function GET(req: Request) {
     );
     const limitParam = Math.max(
       1,
-      parseInt(searchParams.get("limit") || "6", 10),
+      clampLimit(searchParams.get("limit"), 6, 100),
     );
 
     const skip = (pageParam - 1) * limitParam;

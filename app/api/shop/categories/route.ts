@@ -17,7 +17,7 @@ async function getHandler(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const page = Math.max(1, parseInt(searchParams.get("page") ?? "1", 10));
-    const limit = Math.max(1, parseInt(searchParams.get("limit") ?? "12", 10));
+    const limit = clampLimit(searchParams.get("limit"), 12, 100);
     const skip = (page - 1) * limit;
 
     const cacheKey = `shop:cat:p${page}:l${limit}`;

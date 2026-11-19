@@ -14,7 +14,7 @@ async function getProductCategories(req: Request) {
   const { searchParams } = new URL(req.url);
 
   const page = parseInt(searchParams.get("page") || "0", 10);
-  const limit = parseInt(searchParams.get("limit") || "20", 10);
+  const limit = clampLimit(searchParams.get("limit"), 20, 100);
 
   if (isNaN(page) || isNaN(limit) || page < 0 || limit <= 0) {
     return NextResponse.json(

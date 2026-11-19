@@ -2,12 +2,13 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { clampLimit } from "@/lib/api/pagination";
 
 async function fetchCategories(req: Request) {
   const { searchParams } = new URL(req.url);
 
   const limitParam = searchParams.get("limit") || "100";
-  const limit = limitParam === "all" ? 1000 : parseInt(limitParam, 10);
+  const limit = limitParam === "all" ? 500 : clampLimit(limitParam, 100, 500);
   const page = parseInt(searchParams.get("page") || "1", 10);
   const scope = searchParams.get("scope"); // 'all' | 'global' | 'store'
   const search = searchParams.get("search") || "";

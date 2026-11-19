@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const cursor = searchParams.get("cursor");
-    const limit = parseInt(searchParams.get("limit") || "10", 10);
+    const limit = clampLimit(searchParams.get("limit"), 10, 100);
     const category = searchParams.get("category");
     const rawType = searchParams.get("type");
     const preferredCategory = searchParams.get("preferredCategory");

@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
     const eventType = searchParams.get("eventType") || undefined;
     const requestedCompanyId = searchParams.get("companyId") || undefined;
     const storeId = searchParams.get("storeId") || undefined;
-    const limit = parseInt(searchParams.get("limit") || "20", 10);
+    const limit = clampLimit(searchParams.get("limit"), 20, 100);
     const offset = parseInt(searchParams.get("offset") || "0", 10);
 
     // Multi-tenant store scoping:

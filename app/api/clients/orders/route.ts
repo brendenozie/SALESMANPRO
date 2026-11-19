@@ -16,7 +16,7 @@ export const GET = withApiHandler(async (req: Request) => {
   // 2. Extract query parameters
   const { searchParams } = new URL(req.url);
 
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const page = parseInt(searchParams.get("page") || "1", 10);
   const companyId = searchParams.get("companyId");
   const search = searchParams.get("search") || "";

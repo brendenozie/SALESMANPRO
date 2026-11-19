@@ -23,7 +23,7 @@ export async function GET(req: Request) {
     const agentId = searchParams.get("agentId");
     const flag = searchParams.get("flag");
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-    const limit = Math.max(1, parseInt(searchParams.get("limit") || "25", 10));
+    const limit = clampLimit(searchParams.get("limit"), 25, 100);
     const sortBy = searchParams.get("sortBy") || "createdAt";
     const order =
       searchParams.get("order")?.toLowerCase() === "asc" ? "asc" : "desc";

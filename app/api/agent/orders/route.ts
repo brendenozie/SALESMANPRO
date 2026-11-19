@@ -12,7 +12,7 @@ async function getOrders(req: Request, { params }: { params: { id: string } }) {
 
   const { searchParams } = new URL(req.url);
   const page = parseInt(searchParams.get("page") || "1", 10);
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const status = searchParams.get("status") || "all";
   const search = searchParams.get("search") || "";
   const agentId = params.id;

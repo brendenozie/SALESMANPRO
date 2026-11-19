@@ -6,7 +6,7 @@ import { formatResponse } from "@/lib/formatResponse";
 async function handleGetListings(req: Request) {
   const { searchParams } = new URL(req.url);
 
-  const limit = parseInt(searchParams.get("limit") || "12", 10);
+  const limit = clampLimit(searchParams.get("limit"), 12, 100);
   const page = parseInt(searchParams.get("page") || "1", 10);
   const search = searchParams.get("search") || "";
   const filter = searchParams.get("filter") || "ALL";
@@ -83,7 +83,7 @@ export const GET = withApiHandler(handleGetListings, {
 
 //   // const companyId = searchParams.get("companyId");
 //   // const ebookType = searchParams.get("type") === "ebook";
-//   const limit = parseInt(searchParams.get("limit") || "10", 10);
+//   const limit = clampLimit(searchParams.get("limit"), 10, 100);
 //   const page = parseInt(searchParams.get("page") || "1", 10);
 //   const offset = (page - 1) * limit;
 

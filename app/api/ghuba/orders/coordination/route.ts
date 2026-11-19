@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
     const stage = searchParams.get("stage") || undefined;
     const orderId = searchParams.get("orderId") || undefined;
     const search = searchParams.get("search") || undefined;
-    const limit = parseInt(searchParams.get("limit") || "50", 10);
+    const limit = clampLimit(searchParams.get("limit"), 50, 100);
     const skip = parseInt(searchParams.get("skip") || "0", 10);
 
     const userRole = String((session.user as any)?.role || "").toUpperCase();

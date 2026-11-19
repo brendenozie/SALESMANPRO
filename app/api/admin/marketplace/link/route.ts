@@ -27,7 +27,7 @@ async function handleGet(req: Request, context: any) {
 
   if (action === "SEARCH_CANDIDATES") {
     const query = url.searchParams.get("q") || "";
-    const limit = parseInt(url.searchParams.get("limit") || "10", 10);
+    const limit = clampLimit(url.searchParams.get("limit"), 10, 100);
     const candidates = await searchLinkCandidates(companyId, query, limit);
     return formatResponse(true, candidates, "Link candidates retrieved", 200);
   }

@@ -43,7 +43,7 @@ export async function GET(
     const { searchParams } = new URL(request.url);
     
     const filters = {
-      limit: parseInt(searchParams.get("limit") || "20"),
+      limit: clampLimit(searchParams.get("limit"), 20, 100),
       cursor: searchParams.get("cursor") || undefined,
       sort: (searchParams.get("sort") || "desc") as "asc" | "desc",
     };

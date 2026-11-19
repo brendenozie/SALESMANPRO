@@ -53,7 +53,7 @@ async function getAppointments(
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
   const page = parseInt(searchParams.get("page") || "1", 10);
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const sortBy = searchParams.get("sortBy") || "date";
   const sortOrder = searchParams.get("sortOrder") || "asc";
 

@@ -236,7 +236,7 @@ function handleError(err: any) {
             sortBy: (searchParams.get("sortBy") as any) || "createdAt",
             sortOrder: (searchParams.get("sortOrder") as any) || "desc",
             page: searchParams.get("page") ? parseInt(searchParams.get("page")!, 10) : 1,
-            limit: searchParams.get("limit") ? parseInt(searchParams.get("limit")!, 10) : 24,
+            limit: clampLimit(searchParams.get("limit"), 24, 100),
           });
 
           return NextResponse.json({

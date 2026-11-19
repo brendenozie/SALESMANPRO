@@ -22,7 +22,7 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const userId = searchParams.get("userId");
     const agentId = searchParams.get("agentId");
-    const limit = Math.max(1, parseInt(searchParams.get("limit") || "5", 10));
+    const limit = clampLimit(searchParams.get("limit"), 5, 100);
     const offset = Math.max(0, parseInt(searchParams.get("offset") || "0", 10));
 
     if (!userId) return new NextResponse(JSON.stringify({ error: "Missing userId" }), { status: 400, headers: JSON_HEADER });

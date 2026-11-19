@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
     const category = searchParams.get("category") || undefined;
     const location = searchParams.get("location") || undefined;
     const searchQuery = searchParams.get("q") || undefined;
-    const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!) : 5;
+    const limit = clampLimit(searchParams.get("limit"), 5, 100);
 
     if (!placementCode) {
       return NextResponse.json(

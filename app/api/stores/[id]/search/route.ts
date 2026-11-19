@@ -52,7 +52,7 @@ export async function GET(
     const q = searchParams.get("q") || searchParams.get("search") || "";
     const sort = (searchParams.get("sort") as ProductSortOption) || undefined;
     const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "24", 10);
+    const limit = clampLimit(searchParams.get("limit"), 24, 100);
     const cursor = searchParams.get("cursor") || undefined;
 
     const category = searchParams.getAll("category").filter(Boolean);

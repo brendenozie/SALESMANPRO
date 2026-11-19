@@ -39,7 +39,7 @@ export const GET = withApiHandler(async (req, context) => {
       ""
     ).trim();
     const cursor = Number(searchParams.get("cursor") || 0);
-    const limit = Number(searchParams.get("limit") || 200);
+    const limit = clampLimit(searchParams.get("limit"), 200, 500);
 
     const tenantScope = await resolveAuthorizedCompany(
       context.user,

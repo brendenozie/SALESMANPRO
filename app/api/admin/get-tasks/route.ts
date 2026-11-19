@@ -15,7 +15,7 @@ async function fetchPaginatedUsers(req: Request) {
   // The 'limit' and 'offset' parameters are ignored to enforce a consistent PAGE_SIZE,
   // but we read 'page' to calculate the skip value.
   const page = parseInt(searchParams.get("page") || "0", 10);
-  const limit = parseInt(searchParams.get("limit") || PAGE_SIZE.toString(), 10);
+  const limit = clampLimit(searchParams.get("limit"), PAGE_SIZE, 100);
   const offset = parseInt(searchParams.get("offset") || "0", 10);
   const companyId = searchParams.get("companyId");
 

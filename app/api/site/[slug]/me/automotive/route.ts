@@ -47,7 +47,7 @@ export async function GET(
       make: searchParams.get("make") || undefined,
       model: searchParams.get("model") || undefined,
       year: searchParams.get("year") ? parseInt(searchParams.get("year")!, 10) : undefined,
-      limit: parseInt(searchParams.get("limit") || "20", 10),
+      limit: clampLimit(searchParams.get("limit"), 20, 100),
       cursor: searchParams.get("cursor") || undefined,
       sort: (searchParams.get("sort") || "desc") as "asc" | "desc",
     };

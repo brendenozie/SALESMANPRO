@@ -6,7 +6,7 @@ import { fetchCompanyInventoryProducts } from "@/lib/inventory/inventory-service
 async function getInventory(req: Request) {
   const url = new URL(req.url);
   const companyId = url.searchParams.get("companyId");
-  const limit = Math.max(1, parseInt(url.searchParams.get("limit") || "100", 10));
+  const limit = clampLimit(url.searchParams.get("limit"), 100, 200);
   const page = Math.max(1, parseInt(url.searchParams.get("page") || "1", 10));
   const bypassCache = url.searchParams.get("fresh") === "1" || url.searchParams.get("fresh") === "true";
 

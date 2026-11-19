@@ -35,7 +35,7 @@ const FEE_SELECT = {
 
     const { searchParams } = new URL(req.url);
     const page = Number(searchParams.get("page") ?? 1);
-    const limit = Number(searchParams.get("limit") ?? 20);
+    const limit = clampLimit(searchParams.get("limit"), 20, 100);
     const status = searchParams.get("status");
     const skip = (page - 1) * limit;
 

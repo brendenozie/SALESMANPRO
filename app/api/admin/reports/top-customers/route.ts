@@ -15,7 +15,7 @@ async function getTopCustomers(req: Request) {
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
   const companyId = searchParams.get("companyId"); // Added companyId for filtering
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
 
   if (isNaN(limit) || limit <= 0) {
     return formatResponse(false, null, "Invalid limit parameter", 400);

@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
     const agentIdParam = searchParams.get("agentId") || undefined;
     const taskTypeParam = searchParams.get("taskType") || undefined;
     const searchParam = searchParams.get("search") || undefined;
-    const limit = parseInt(searchParams.get("limit") || "25", 10);
+    const limit = clampLimit(searchParams.get("limit"), 25, 100);
     const offset = parseInt(searchParams.get("offset") || "0", 10);
 
     // 1. Fetch filtered tasks

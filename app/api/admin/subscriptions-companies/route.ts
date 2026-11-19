@@ -14,7 +14,7 @@ async function handleGETV1(request: Request) {
 
     // Pagination
     const page = parseInt(searchParams.get('page') || '1', 10);
-    const perPage = parseInt(searchParams.get('perPage') || '10', 10);
+    const perPage = clampLimit(searchParams.get('perPage'), 10, 100);
     const skip = (page - 1) * perPage;
 
     // Filters
@@ -73,7 +73,7 @@ async function handleGET(request: Request) {
 
     // Pagination
     const page = parseInt(searchParams.get('page') || '1', 10);
-    const perPage = parseInt(searchParams.get('perPage') || '10', 10);
+    const perPage = clampLimit(searchParams.get('perPage'), 10, 100);
     const skip = (page - 1) * perPage;
 
     // Filters

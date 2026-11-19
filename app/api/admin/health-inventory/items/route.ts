@@ -17,7 +17,7 @@ async function getInventoryItems(
   const lowStockFilter = searchParams.get("lowStock"); // 'true' or 'false'
   const searchKeyword = searchParams.get("search");
   const page = parseInt(searchParams.get("page") || "1");
-  const limit = parseInt(searchParams.get("limit") || "10");
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const sortBy = searchParams.get("sortBy") || "name";
   const sortOrder = searchParams.get("sortOrder") || "asc";
 

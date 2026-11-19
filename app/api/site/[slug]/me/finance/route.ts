@@ -49,7 +49,7 @@ export async function GET(
 
     const filters = {
       status: searchParams.get("status") || undefined,
-      limit: parseInt(searchParams.get("limit") || "20", 10),
+      limit: clampLimit(searchParams.get("limit"), 20, 100),
       cursor: searchParams.get("cursor") || undefined,
       sort: (searchParams.get("sort") || "desc") as "asc" | "desc",
     };

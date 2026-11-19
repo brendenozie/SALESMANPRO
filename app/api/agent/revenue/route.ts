@@ -11,7 +11,7 @@ export const GET = withApiHandler(async (req: Request) => {
   const salesAgentId = searchParams.get("salesAgentId");
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const offset = parseInt(searchParams.get("offset") || "0", 10);
 
   if (!salesAgentId) {

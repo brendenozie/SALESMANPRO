@@ -17,7 +17,7 @@ async function handleGET(req: Request) {
   const { searchParams } = new URL(req.url);
 
   const clientId = searchParams.get("clientId");
-  const parsedLimit = parseInt(searchParams.get("limit") || "10", 10);
+  const parsedLimit = clampLimit(searchParams.get("limit"), 10, 100);
   const parsedOffset = parseInt(searchParams.get("offset") || "0", 10);
 
   if (isNaN(parsedLimit) || isNaN(parsedOffset) || parsedLimit <= 0 || parsedOffset < 0) {

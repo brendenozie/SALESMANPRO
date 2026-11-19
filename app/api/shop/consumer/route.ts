@@ -20,7 +20,7 @@ async function getOrders(req: Request) {
 
     // Pagination
     const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "5", 10);
+    const limit = clampLimit(searchParams.get("limit"), 5, 100);
     if (isNaN(page) || page < 1 || isNaN(limit) || limit < 1) {
       return formatResponse(false, null, "Invalid pagination parameters", 400);
     }

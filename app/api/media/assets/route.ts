@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get("search") || undefined;
     const status = searchParams.get("status") || "READY";
     const cursor = searchParams.get("cursor") || undefined;
-    const limit = searchParams.get("limit") ? parseInt(searchParams.get("limit")!, 10) : 30;
+    const limit = clampLimit(searchParams.get("limit"), 30, 100);
 
     const authRes = await resolveAuthorizedCompany(auth.user as any, explicitCompanyId);
     if (!authRes.authorized || !authRes.companyId) {

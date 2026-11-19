@@ -9,7 +9,7 @@ export const GET = withApiHandler(async (request: Request) => {
 const { searchParams } = new URL(request.url);
 
 const agentId = searchParams.get("agentId");
-const limit = parseInt(searchParams.get("limit") || "10", 10);
+const limit = clampLimit(searchParams.get("limit"), 10, 100);
 const offset = parseInt(searchParams.get("offset") || "0", 10);
 
 // Validate pagination

@@ -7,7 +7,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 async function getSales(req: Request) {
   const { searchParams } = new URL(req.url);
   const companyId = searchParams.get("companyId");
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const page = parseInt(searchParams.get("page") || "1", 10);
   const offset = (page - 1) * limit;
 
@@ -96,7 +96,7 @@ export const GET = withApiHandler(getSales);
 //     const endDate = searchParams.get("endDate");
 //     const agentId = searchParams.get("agentId");
 //     const companyId = searchParams.get("companyId");
-//     const limit = parseInt(searchParams.get("limit") || "10", 10);
+//     const limit = clampLimit(searchParams.get("limit"), 10, 100);
 //     const offset = parseInt(searchParams.get("offset") || "0", 10);
 
 //     if (isNaN(limit) || isNaN(offset) || limit <= 0 || offset < 0) {

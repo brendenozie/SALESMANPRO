@@ -29,7 +29,7 @@ export async function GET(
     }
 
     const { searchParams } = new URL(request.url);
-    const limit = parseInt(searchParams.get("limit") || "4", 10);
+    const limit = clampLimit(searchParams.get("limit"), 4, 100);
 
     const similar = await RecommendationService.getSimilarListings(listingId, limit);
 

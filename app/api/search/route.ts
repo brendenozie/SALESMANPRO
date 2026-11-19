@@ -33,7 +33,7 @@ export async function GET(req: Request) {
     const storeSlug = searchParams.get("storeSlug") || undefined;
     const sort = (searchParams.get("sort") as ProductSortOption) || undefined;
     const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "24", 10);
+    const limit = clampLimit(searchParams.get("limit"), 24, 100);
     const cursor = searchParams.get("cursor") || undefined;
 
     // Generic filters

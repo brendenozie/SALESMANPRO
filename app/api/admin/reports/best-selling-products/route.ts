@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { clampLimit } from "@/lib/api/pagination";
 
 const getBestSellingProducts = async (req: Request) => {
   const auth = await verifyAuth(req);
@@ -15,7 +16,7 @@ const getBestSellingProducts = async (req: Request) => {
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
   const companyId = searchParams.get("companyId");
-  const limit = searchParams.get("limit") || "10";
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
 
   if (!startDate || !endDate) {
     return formatResponse(false, null, "startDate and endDate are required", 400);
@@ -42,7 +43,7 @@ const getBestSellingProducts = async (req: Request) => {
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+  } catch (e) { }
 
   // Aggregate by marketplaceListingId
   const bestSellingProducts = await prisma.orderItem.groupBy({
@@ -50,7 +51,7 @@ const getBestSellingProducts = async (req: Request) => {
     _sum: { quantity: true },
     where: whereClause,
     orderBy: { _sum: { quantity: "desc" } },
-    take: parseInt(limit),
+    take: limit,
   });
 
   const listingIds = bestSellingProducts
@@ -72,7 +73,8 @@ const getBestSellingProducts = async (req: Request) => {
   try {
     if (formattedProducts) {
       await cacheSet(cacheKey, formattedProducts, 60);
-    }  } catch (e) {}
+    }
+  } catch (e) { }
 
   return formatResponse(true, formattedProducts, "Best-selling products fetched successfully", 200);
 };

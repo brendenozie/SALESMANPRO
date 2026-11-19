@@ -17,7 +17,7 @@ async function GETHandler(req: Request) {
   const { searchParams } = new URL(req.url);
 
   const reportType = searchParams.get("reportType");
-  const limit = parseInt(searchParams.get("limit") || "10", 10);
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const offset = parseInt(searchParams.get("offset") || "0", 10);
 
   if (isNaN(limit) || isNaN(offset) || limit <= 0 || offset < 0) {

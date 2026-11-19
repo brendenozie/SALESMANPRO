@@ -13,7 +13,7 @@ async function handleGetListings(req: Request, { params }: RouteParams) {
   const { searchParams } = new URL(req.url);
 
   const companyId = searchParams.get("companyId");
-  const limit = parseInt(searchParams.get("limit") || "8", 10); // Syncing default with client UI capacity
+  const limit = clampLimit(searchParams.get("limit"), 8, 100); // Syncing default with client UI capacity
   const page = parseInt(searchParams.get("page") || "1", 10);
   const offset = (page - 1) * limit;
 

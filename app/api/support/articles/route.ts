@@ -4,6 +4,7 @@ import { searchArticles } from "@/lib/support/supportService";
 import { getAuthSession } from "@/lib/auth";
 import { resolveSupportActor } from "@/lib/support/supportAuth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { clampLimit } from "@/lib/api/pagination";
 
 export const dynamic = "force-dynamic";
 
@@ -17,7 +18,7 @@ export async function GET(req: NextRequest) {
     const query = req.nextUrl.searchParams.get("q") || undefined;
     const categorySlug = req.nextUrl.searchParams.get("category") || undefined;
     const limitParam = req.nextUrl.searchParams.get("limit");
-    const limit = limitParam ? parseInt(limitParam, 10) : 20;
+    const limit = clampLimit(limitParam, 20, 100);
 
     const articles = await searchArticles(query, categorySlug, limit);
     return NextResponse.json({ success: true, articles });

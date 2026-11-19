@@ -12,7 +12,7 @@ const getTransactions = async (request: Request, context: { params: any; user?: 
 
   // Parse and validate pagination
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-  const limit = Math.max(1, parseInt(searchParams.get("limit") || "10", 10));
+  const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const status = searchParams.get("status")?.toUpperCase() as TransactionStatus;
   const type = searchParams.get("type")?.toUpperCase() as TransactionType;
 
@@ -95,7 +95,7 @@ export const GET = withApiHandler(getTransactions);
 //   const { searchParams } = new URL(request.url);
 
 //   const page = parseInt(searchParams.get("page") || "1");
-//   const limit = parseInt(searchParams.get("limit") || "10");
+//   const limit = clampLimit(searchParams.get("limit"), 10, 100);
 //   const status = searchParams.get("status")?.toUpperCase() as TransactionStatus;
 //   const type = searchParams.get("type")?.toUpperCase() as TransactionType;
 

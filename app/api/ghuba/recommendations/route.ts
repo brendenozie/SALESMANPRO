@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url);
     const visitorId = searchParams.get("visitorId") || undefined;
-    const limit = parseInt(searchParams.get("limit") || "12", 10);
+    const limit = clampLimit(searchParams.get("limit"), 12, 100);
 
     const result = await RecommendationService.getGhubaHomepageRecommendations({
       userId,

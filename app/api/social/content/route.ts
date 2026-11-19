@@ -25,7 +25,7 @@ export async function GET(req: Request) {
     const status = searchParams.get("status") as any;
     const platform = searchParams.get("platform") as any;
     const page = parseInt(searchParams.get("page") || "1", 10);
-    const limit = parseInt(searchParams.get("limit") || "20", 10);
+    const limit = clampLimit(searchParams.get("limit"), 20, 100);
 
     const result = await socialService.getPosts(auth.companyId, {
       status,

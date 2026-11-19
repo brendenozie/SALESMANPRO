@@ -14,7 +14,7 @@ type RouteParams = { params: {} };
 async function handleGetSellerOrders(req: Request, { params }: RouteParams) {
   const { searchParams } = new URL(req.url);
     // 1. Parsing & Validation
-    const limit = Math.max(1, parseInt(searchParams.get("limit") || "10", 10));
+    const limit = clampLimit(searchParams.get("limit"), 10, 100);
     const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
     const companyId = searchParams.get("companyId");
     const search = searchParams.get("search") || "";
