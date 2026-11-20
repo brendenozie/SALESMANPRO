@@ -81,7 +81,7 @@ export class ProactiveIntelligenceService {
           severity: "HIGH",
           title: `${lowStock.length} Product(s) Reaching Reorder Threshold`,
           message: `Items like "${lowStock[0].name}" have ${lowStock[0].quantity} units remaining (below reorder point of ${lowStockThreshold}).`,
-          observation: `${lowStock.length} SKUs have $\\le ${lowStockThreshold}$ units remaining in inventory.`,
+          observation: `${lowStock.length} SKUs have <= ${lowStockThreshold} units remaining in inventory.`,
           recommendation: `Initiate a purchase order or inventory restock to prevent stockouts.`,
           expectedBenefit: `Ensures uninterrupted fulfillment and prevents back-orders.`,
           potentialRisk: `None (early replenishment warning).`,

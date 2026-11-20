@@ -114,9 +114,9 @@ export class TaskRepository {
 
     if (!record) return null;
 
-    // 4. Strict multi-tenant isolation check
+    // 4. Strict multi-tenant isolation check (fail closed when companyId is missing)
     if (!options?.isSuperAdmin) {
-      if (options?.companyId && record.companyId && record.companyId !== options.companyId) {
+      if (!options?.companyId || !record.companyId || record.companyId !== options.companyId) {
         return null; // Tenant boundary violation
       }
     }
@@ -265,7 +265,12 @@ export class TaskRepository {
 
     const where: any = {};
 
-    if (!isSuperAdmin && companyId) {
+    if (!isSuperAdmin) {
+      if (!companyId) {
+        return { tasks: [], total: 0 };
+      }
+      where.companyId = companyId;
+    } else if (companyId) {
       where.companyId = companyId;
     }
 
@@ -422,20 +427,20 @@ export class TaskRepository {
       requiresApproval: raw.requiresApproval || false,
       approval: approval
         ? {
-            approvalId: approval.id,
-            status: approval.status,
-            actionType: approval.actionType,
-            title: approval.title,
-            description: approval.description || "",
-            proposedAction: approval.proposedAction || {},
-            creditsRequired: input.reservedCredits || 0,
-            risks: input.risks || [],
-            requestedBy: raw.userId || "System",
-            reviewedBy: approval.reviewedBy,
-            reviewedAt: approval.reviewedAt ? new Date(approval.reviewedAt).toISOString() : null,
-            rejectionReason: approval.rejectionReason,
-            expiresAt: approval.expiresAt ? new Date(approval.expiresAt).toISOString() : null,
-          }
+          approvalId: approval.id,
+          status: approval.status,
+          actionType: approval.actionType,
+          title: approval.title,
+          description: approval.description || "",
+          proposedAction: approval.proposedAction || {},
+          creditsRequired: input.reservedCredits || 0,
+          risks: input.risks || [],
+          requestedBy: raw.userId || "System",
+          reviewedBy: approval.reviewedBy,
+          reviewedAt: approval.reviewedAt ? new Date(approval.reviewedAt).toISOString() : null,
+          rejectionReason: approval.rejectionReason,
+          expiresAt: approval.expiresAt ? new Date(approval.expiresAt).toISOString() : null,
+        }
         : undefined,
       dependency: input.dependency,
       policy,

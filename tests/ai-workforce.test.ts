@@ -41,10 +41,10 @@ async function runTests() {
   // TEST 1: Agent Catalog & Hierarchy
   console.log("--- 1. Agent Catalog & Hierarchy ---");
   const allAgents = WorkforceAgentRegistry.listAllAgents();
-  assert(allAgents.length === 28, `All 28 agents registered (actual: ${allAgents.length})`);
+  assert(allAgents.length === 33, `All 33 agents registered (actual: ${allAgents.length})`);
 
   const storeAgents = allAgents.filter((a) => a.level === AgentWorkforceLevel.STORE);
-  assert(storeAgents.length === 13, `Level 1 Store Workforce has 13 agents (actual: ${storeAgents.length})`);
+  assert(storeAgents.length === 18, `Level 1 Store Workforce has 18 agents (actual: ${storeAgents.length})`);
 
   const platformAgents = allAgents.filter((a) => a.level === AgentWorkforceLevel.PLATFORM);
   assert(platformAgents.length === 9, `Level 2 Platform Workforce has 9 agents (actual: ${platformAgents.length})`);

@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
         include: {
           agent: {
             select: {
-              key: true,
+              agentKey: true,
               name: true,
               level: true,
             },

@@ -1,0 +1,308 @@
+{
+  "timestamp": "2026-11-20T09:56:29.581Z",
+  "mode": "baseline",
+  "totalChecks": 37,
+  "passed": 3,
+  "failed": 34,
+  "passRatePct": 8,
+  "p0Failures": 13,
+  "p1Failures": 20,
+  "results": [
+    {
+      "id": "INV-01",
+      "category": "INVENTORY_AND_REGISTRY",
+      "severity": "P2",
+      "title": "All 33 Workforce Agents registered (18 Store, 9 Platform, 6 Marketplace)",
+      "passed": true,
+      "evidence": "Total=33, Store=18, Platform=9, Marketplace=6"
+    },
+    {
+      "id": "INV-02",
+      "category": "INVENTORY_AND_REGISTRY",
+      "severity": "P1",
+      "title": "Zero orphaned tools in WorkforceToolRegistry (every registered tool assigned to >=1 agent)",
+      "passed": false,
+      "evidence": "16/40 orphaned tools: getConnectedSocialAccounts, publishSocialPost, recommendAdCampaign, createAdCampaignDraft, getAdPerformance, boostMarketplaceListing, optimizeAdCampaign, getMarketingConnections, getMarketingAnalytics, compareMarketingChannels, analyzeMarketingOpportunities, getMarketingHealthScore, syncMarketingProvider, sendAIEmailBroadcast, registerCustomerComplaint, delegateToAgent"
+    },
+    {
+      "id": "INV-03",
+      "category": "INVENTORY_AND_REGISTRY",
+      "severity": "P1",
+      "title": "All 18 Store agents have capability requirements defined in AGENT_CAPABILITY_REQUIREMENTS",
+      "passed": false,
+      "evidence": "Missing capability requirements for 5 agents: ORDER_FULFILMENT_AGENT, RESTAURANT_AGENT, SCHOOL_AGENT, CLINIC_AGENT, REAL_ESTATE_AGENT"
+    },
+    {
+      "id": "INV-04",
+      "category": "INVENTORY_AND_REGISTRY",
+      "severity": "P2",
+      "title": "Mascot taskPlanner does not delegate to non-existent agent keys",
+      "passed": false,
+      "evidence": "Found non-existent targetAgent key(s) (ART_DIRECTOR / FINANCIAL_ANALYST) in lib/ai/mascot/taskPlanner.ts"
+    },
+    {
+      "id": "SEC-01",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "WorkforceToolRegistry.executeTool enforces agent allowedTools whitelist",
+      "passed": false,
+      "evidence": "BYPASS: FINANCE_ASSISTANT executed 'delegateToAgent' (success=true, error=none)"
+    },
+    {
+      "id": "SEC-02",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "WorkforceToolRegistry.listToolsForAgent enforces permissionLevel hierarchy (READ cannot list EXECUTE tools)",
+      "passed": false,
+      "evidence": "BYPASS: READ permission listed EXECUTE tool(s): escalateToHuman, createOrderDraft"
+    },
+    {
+      "id": "SEC-03",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "Store agents strictly blocked from Platform/Marketplace tools and missing companyId",
+      "passed": true,
+      "evidence": "platformToolBlocked=true, missingCompanyIdBlocked=true"
+    },
+    {
+      "id": "SEC-04",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "Mascot /chat route enforces approval for requiresApproval capabilities even without pre-built actionCard",
+      "passed": false,
+      "evidence": "BYPASS: chat/route.ts:126 checks `planned.requiresApproval && planned.actionCard`, allowing approval-gated capabilities without actionCard to fall through to `approved: true`."
+    },
+    {
+      "id": "SEC-05",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "Mascot /actions route verifies approvalId against AIAgentApproval in database",
+      "passed": false,
+      "evidence": "BYPASS: actions/route.ts only checks `!approvalId` without querying AIAgentApproval in DB."
+    },
+    {
+      "id": "SEC-06",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "TaskRepository.resolveTask and queryTasks fail closed when companyId is missing for non-SuperAdmin",
+      "passed": false,
+      "evidence": "FAIL-OPEN: taskRepository.ts allows cross-tenant access if companyId is omitted when isSuperAdmin is false."
+    },
+    {
+      "id": "SEC-07",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "PATCH /api/ai/workforce/agents enforces ADMIN/MANAGER role and validates allowedTools",
+      "passed": false,
+      "evidence": "PRIVILEGE ESCALATION: PATCH /api/ai/workforce/agents allows any authenticated store user (including STAFF) to modify permissionLevel and allowedTools."
+    },
+    {
+      "id": "SEC-08",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "CreativeProductionOrchestrator scopes product lookup by companyId (prevents cross-tenant IDOR)",
+      "passed": false,
+      "evidence": "IDOR: creativeProductionOrchestrator.ts:104 queries prisma.product.findUnique({ where: { id: productId } }) without companyId."
+    },
+    {
+      "id": "SEC-09",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P1",
+      "title": "CapabilityPlanService.resolveStoreProfile does not default omitted userRole to ADMIN",
+      "passed": false,
+      "evidence": "PRIVILEGE DEFAULT: capabilityPlan.ts:206 defaults missing userRole to \"ADMIN\"."
+    },
+    {
+      "id": "HITL-01",
+      "category": "APPROVAL_GATES_AND_HITL",
+      "severity": "P0",
+      "title": "Approval-gated tools execute preparation logic to build rich approvalPayload (not short-circuited before execute)",
+      "passed": false,
+      "evidence": "BROKEN HITL: toolRegistry.ts:106-118 short-circuits BEFORE tool.execute(), preventing DB draft creation and prospect lookup."
+    },
+    {
+      "id": "HITL-02",
+      "category": "APPROVAL_GATES_AND_HITL",
+      "severity": "P0",
+      "title": "approvals/[id] route handles approved actions consistently with tool actionTypes",
+      "passed": false,
+      "evidence": "MISSING HANDLERS: approvals/[id]/route.ts has no execution handlers for proposeAppointmentBooking or sendAIEmailBroadcast."
+    },
+    {
+      "id": "TOOL-01",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "Core write/operational tools define Zod inputSchema validation",
+      "passed": false,
+      "evidence": "0/40 tools define runtime Zod inputSchema validation."
+    },
+    {
+      "id": "TOOL-02",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "searchRestaurantMenu actually applies dietaryFilter",
+      "passed": false,
+      "evidence": "BROKEN FILTER: searchRestaurantMenu extracts dietaryFilter and never uses it in the Prisma query or post-filter."
+    },
+    {
+      "id": "TOOL-03",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "searchRealEstateProperties actually applies location filter",
+      "passed": false,
+      "evidence": "BROKEN FILTER: searchRealEstateProperties accepts location parameter and completely ignores it."
+    },
+    {
+      "id": "TOOL-04",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "searchClinicServices queries Service model (not Product) and applies specialtyQuery filter",
+      "passed": false,
+      "evidence": "WRONG MODEL: searchClinicServices queries prisma.product and ignores specialtyQuery."
+    },
+    {
+      "id": "TOOL-05",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "searchSchoolPrograms queries School AcademicLevel/Course/FeeStructure models and applies programQuery",
+      "passed": false,
+      "evidence": "WRONG MODEL: searchSchoolPrograms dumps prisma.product and ignores programQuery/level."
+    },
+    {
+      "id": "TOOL-06",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "Escalation status values are consistent across escalateToHuman, registerCustomerComplaint, metrics, and escalations/[id]",
+      "passed": false,
+      "evidence": "STATUS MISMATCH: escalateToHuman writes \"PENDING\", registerCustomerComplaint writes \"OPEN\", metrics counts only \"OPEN\", escalations/[id] rejects \"OPEN\"."
+    },
+    {
+      "id": "VERT-01",
+      "category": "VERTICAL_AGENTS_AND_CAPABILITY_PLAN",
+      "severity": "P1",
+      "title": "Vertical agents (Restaurant, School, Clinic, Real Estate) are NOT_APPLICABLE in mismatched store categories",
+      "passed": false,
+      "evidence": "In Retail store: RESTAURANT=ACTIVE, SCHOOL=ACTIVE, CLINIC=ACTIVE, REAL_ESTATE=ACTIVE"
+    },
+    {
+      "id": "VERT-02",
+      "category": "VERTICAL_AGENTS_AND_CAPABILITY_PLAN",
+      "severity": "P1",
+      "title": "Vertical agents are ACTIVE in their matching store categories",
+      "passed": true,
+      "evidence": "Matching stores: SCHOOL=ACTIVE, RESTAURANT=ACTIVE, CLINIC=ACTIVE, REAL_ESTATE=ACTIVE"
+    },
+    {
+      "id": "ORCH-01",
+      "category": "ORCHESTRATION_AND_MULTI_STEP",
+      "severity": "P0",
+      "title": "Mutating request verification invariant rejects completion if only READ tools executed",
+      "passed": false,
+      "evidence": "FALSE COMPLETION: orchestrator.ts:396 treats any successful tool (even READ-only searchCatalog) as a verified mutation."
+    },
+    {
+      "id": "ORCH-02",
+      "category": "ORCHESTRATION_AND_MULTI_STEP",
+      "severity": "P1",
+      "title": "Orchestrator does not duplicate currentPrompt into conversationHistory on multi-step tool loop",
+      "passed": false,
+      "evidence": "DUPLICATE PROMPT: orchestrator.ts:343-351 pushes currentPrompt to conversationHistory AND passes it again as prompt on next step."
+    },
+    {
+      "id": "ORCH-03",
+      "category": "ORCHESTRATION_AND_MULTI_STEP",
+      "severity": "P1",
+      "title": "Orchestrator wraps reserveBudget inside try/catch so task never sticks in RUNNING on credit failure",
+      "passed": false,
+      "evidence": "STUCK TASK BUG: orchestrator.ts:126 calls reserveBudget outside try/catch, leaving AIAgentTask stuck in RUNNING."
+    },
+    {
+      "id": "ORCH-04",
+      "category": "ORCHESTRATION_AND_MULTI_STEP",
+      "severity": "P1",
+      "title": "agentRunner returns toolCalls from executionResult.toolCallsExecuted (not undefined)",
+      "passed": false,
+      "evidence": "BROKEN RESPONSE: agentRunner.ts:72 reads executionResult.toolCalls (which is undefined)."
+    },
+    {
+      "id": "CRED-01",
+      "category": "CREDIT_ECONOMICS_AND_ROUTING",
+      "severity": "P0",
+      "title": "WorkforceOrchestrator accounts for non-zero LLM + tool credits when settling budget",
+      "passed": false,
+      "evidence": "ZERO-CREDIT LEAK: orchestrator.ts passes skipCreditAccounting:true (returning 0) and ignores tool.costCredits, settling 0 credits on every run."
+    },
+    {
+      "id": "CRED-02",
+      "category": "CREDIT_ECONOMICS_AND_ROUTING",
+      "severity": "P1",
+      "title": "WorkforceOrchestrator passes agentKey and stage to aiService.generateText for IntelligentRouter",
+      "passed": false,
+      "evidence": "ROUTING BYPASS: orchestrator.ts omits agentKey and stage when calling aiService.generateText."
+    },
+    {
+      "id": "CRED-03",
+      "category": "CREDIT_ECONOMICS_AND_ROUTING",
+      "severity": "P1",
+      "title": "No non-existent gemini-3.8-flash model ID hardcoded in modelRegistry or intelligentRouter",
+      "passed": false,
+      "evidence": "INVALID MODEL ID: \"gemini-3.8-flash\" is hardcoded in modelRegistry.ts / intelligentRouter.ts."
+    },
+    {
+      "id": "COORD-01",
+      "category": "CROSS_AGENT_COORDINATION",
+      "severity": "P1",
+      "title": "delegateToAgent invokes real WorkforceOrchestrator.execute() with recursion depth guard and cycle prevention",
+      "passed": false,
+      "evidence": "STUB DELEGATION: delegateToAgent (toolRegistry.ts:2126-2161) never executes targetAgentKey — it returns a hardcoded fake string."
+    },
+    {
+      "id": "COORD-02",
+      "category": "CROSS_AGENT_COORDINATION",
+      "severity": "P1",
+      "title": "delegateToAgent is assigned to coordinator/triage agents (STORE_MANAGER, SUPPORT_AGENT, ORDER_FULFILMENT_AGENT)",
+      "passed": false,
+      "evidence": "Coordinators with delegateToAgent: 0/3 (none)"
+    },
+    {
+      "id": "MASC-01",
+      "category": "MASCOT_AND_LIFECYCLE_INTEGRITY",
+      "severity": "P1",
+      "title": "enqueueMascotJob preserves full aIAgentTask.input envelope instead of overwriting with customInput",
+      "passed": false,
+      "evidence": "METADATA WIPE: mascotQueue.ts:135 spreads task.input (unwrapped customInput), wiping mascotState/subtasks/creditReservationId."
+    },
+    {
+      "id": "MASC-02",
+      "category": "MASCOT_AND_LIFECYCLE_INTEGRITY",
+      "severity": "P1",
+      "title": "PromptGuard sanitization does not leak <untrusted_user_input> XML tags into taskPlanner or DB search queries",
+      "passed": false,
+      "evidence": "XML TAG LEAK: chat/route.ts passes XML-wrapped safeMessage directly into MascotTaskPlanner.planTask()."
+    },
+    {
+      "id": "MASC-03",
+      "category": "MASCOT_AND_LIFECYCLE_INTEGRITY",
+      "severity": "P1",
+      "title": "AgentTaskWatchdog orphan recovery properly re-enqueues or fails orphaned QUEUED/ASSIGNED tasks",
+      "passed": false,
+      "evidence": "SILENT FAILURE: taskWatchdog.ts calls TaskControlService.retryTask() on QUEUED/ASSIGNED tasks, which retryTask() always rejects."
+    },
+    {
+      "id": "API-01",
+      "category": "API_CONTRACT_AND_RUNTIME_HEALTH",
+      "severity": "P0",
+      "title": "Workforce API routes (tasks, approvals, metrics) select valid Prisma field agentKey (not non-existent key)",
+      "passed": false,
+      "evidence": "PRISMA CRASH: Non-existent field `agent.key` selected in: tasks/route.ts, approvals/route.ts, metrics/route.ts"
+    },
+    {
+      "id": "API-02",
+      "category": "API_CONTRACT_AND_RUNTIME_HEALTH",
+      "severity": "P0",
+      "title": "POST /api/ai/workforce/simulate uses valid resolveAIAuth fields and reads toolCallsExecuted",
+      "passed": false,
+      "evidence": "BROKEN ENDPOINT: simulate/route.ts checks `!auth.authenticated` (always 401) and reads `result.toolCalls` (undefined)."
+    }
+  ]
+}

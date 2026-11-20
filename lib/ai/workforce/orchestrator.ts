@@ -24,6 +24,7 @@ import {
   AgentRunResult,
   WorkforceExecutionContext,
   AgentWorkforceLevel,
+  AgentPermissionLevel,
   AgentTaskStatus,
   AgentApprovalStatus,
   AnyAgentKey,
@@ -121,13 +122,8 @@ export class WorkforceOrchestrator {
       context.taskId = task.id;
     }
 
-    // 3. Reserve credit budget
+    let reservationId: string | undefined;
     const estimatedBaseCredits = 2.0;
-    const { reservationId } = await WorkforceCreditPolicy.reserveBudget(
-      context,
-      estimatedBaseCredits,
-      `Agent Run: ${agentDef.name}`,
-    );
 
     const toolCallsExecuted: Array<{
       toolName: string;
@@ -135,6 +131,7 @@ export class WorkforceOrchestrator {
       output: unknown;
       status: string;
       latencyMs: number;
+      permissionRequired?: AgentPermissionLevel;
     }> = [];
 
     let totalCreditsConsumed = 0;
@@ -144,11 +141,28 @@ export class WorkforceOrchestrator {
     let escalationId: string | undefined;
 
     try {
-      // 4. Retrieve available tools for this agent
+      // 3. Reserve credit budget (inside try/catch so task transitions to FAILED on error)
+      const budgetReservation = await WorkforceCreditPolicy.reserveBudget(
+        context,
+        estimatedBaseCredits,
+        `Agent Run: ${agentDef.name}`,
+      );
+      reservationId = budgetReservation.reservationId;
+
+      // Sync registry tools with stored record and enforce agent execution context boundaries
+      const effectiveAllowedTools = Array.from(
+        new Set([...(agentRecord.allowedTools || []), ...(agentDef.allowedTools || [])]),
+      );
+      context.agentKey = input.agentKey;
+      context.agentId = agentRecord.id;
+      context.permissionLevel = agentRecord.permissionLevel as AgentPermissionLevel;
+      context.allowedTools = effectiveAllowedTools;
+
+      // 4. Retrieve available tools for this agent (enforcing permission hierarchy)
       const availableTools = WorkforceToolRegistry.listToolsForAgent(
         agentDef.level,
-        agentRecord.permissionLevel,
-        agentRecord.allowedTools,
+        agentRecord.permissionLevel as AgentPermissionLevel,
+        effectiveAllowedTools,
       );
 
       // 5. Retrieve partitioned memory
@@ -236,6 +250,8 @@ Workflow Instructions:
           {
             companyId: context.companyId || "PLATFORM_SUPER_ADMIN",
             userId: context.userId,
+            agentKey: input.agentKey,
+            stage: currentStep === 1 ? "TOOL_SELECTION" : "FINAL_SYNTHESIS",
             source: (context.source as any) || "AGENT",
             feature: `workforce_${input.agentKey.toLowerCase()}`,
             actionId: "WORKFORCE_TASK",
@@ -243,7 +259,11 @@ Workflow Instructions:
           },
         );
 
-        totalCreditsConsumed += response.creditsConsumed;
+        const stepLlmCredits =
+          response.creditsConsumed > 0
+            ? response.creditsConsumed
+            : Math.max(0.25, Number((((response.totalTokens || 500) / 1000) * 0.5).toFixed(2)));
+        totalCreditsConsumed += stepLlmCredits;
         const parsed = response.json as any;
 
         // Check if agent provided finalResponse
@@ -312,6 +332,16 @@ Workflow Instructions:
           }
 
           // Tool executed
+          const toolMeta = WorkforceToolRegistry.getTool(toolName);
+          if (toolResult.success && toolMeta?.costCredits) {
+            totalCreditsConsumed += toolMeta.costCredits;
+          }
+          if (toolResult.success && (toolResult.data as any)?.escalationId) {
+            escalationId = String((toolResult.data as any).escalationId);
+          } else if (toolResult.success && (toolResult.data as any)?.ticketId) {
+            escalationId = String((toolResult.data as any).ticketId);
+          }
+
           const toolLatency = Date.now() - stepStartTime;
           toolCallsExecuted.push({
             toolName,
@@ -319,6 +349,7 @@ Workflow Instructions:
             output: toolResult.data || toolResult.error,
             status: toolResult.success ? "SUCCESS" : "ERROR",
             latencyMs: toolLatency,
+            permissionRequired: toolMeta?.permissionRequired,
           });
 
           await prisma.aIAgentExecution.create({
@@ -331,7 +362,7 @@ Workflow Instructions:
               thought: parsed.thought,
               promptTokens: response.promptTokens,
               completionTokens: response.completionTokens,
-              creditsConsumed: response.creditsConsumed,
+              creditsConsumed: stepLlmCredits + (toolMeta?.costCredits || 0),
               latencyMs: toolLatency,
               model: response.model,
               status: toolResult.success ? "SUCCESS" : "ERROR",
@@ -339,16 +370,16 @@ Workflow Instructions:
             },
           });
 
-          // Feed tool summary back into conversation for next step
-          currentPrompt = `Tool '${toolName}' execution result:\n${toolResult.summaryForAgent || JSON.stringify(toolResult.data || toolResult.error)}\n\nPlease now formulate your final response or take the next necessary step.`;
-          conversationHistory.push({
-            role: "assistant",
-            content: JSON.stringify(parsed),
-          });
+          // Preserve prior turn in history without duplicating next step's currentPrompt
           conversationHistory.push({
             role: "user",
             content: currentPrompt,
           });
+          conversationHistory.push({
+            role: "assistant",
+            content: JSON.stringify(parsed),
+          });
+          currentPrompt = `Tool '${toolName}' execution result:\n${toolResult.summaryForAgent || JSON.stringify(toolResult.data || toolResult.error)}\n\nPlease now formulate your final response or take the next necessary step.`;
           currentStep++;
         } else {
           // If the model produced unstructured text:
@@ -394,7 +425,11 @@ Workflow Instructions:
 
       if (isMutatingRequest && status === AgentTaskStatus.COMPLETED) {
         const successfulMutations = toolCallsExecuted.filter(
-          (t) => t.status === "SUCCESS" && t.output && !(t.output as any)?.error
+          (t) =>
+            t.status === "SUCCESS" &&
+            t.output &&
+            !(t.output as any)?.error &&
+            t.permissionRequired !== AgentPermissionLevel.READ,
         );
         if (successfulMutations.length === 0) {
           status = AgentTaskStatus.FAILED;

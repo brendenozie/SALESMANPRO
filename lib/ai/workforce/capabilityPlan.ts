@@ -132,6 +132,31 @@ export const AGENT_CAPABILITY_REQUIREMENTS: Record<
     supportedCategories: ["*"],
     minRole: "ADMIN",
   },
+  ORDER_FULFILMENT_AGENT: {
+    requiredModules: ["orders"],
+    supportedCategories: ["*"],
+    minRole: "STAFF",
+  },
+  RESTAURANT_AGENT: {
+    requiredModules: ["orders"],
+    supportedCategories: ["Restaurant", "Food", "Cafe", "Bakery", "Hospitality", "Dining", "Catering"],
+    prohibitedActions: ["delete_menu_item"],
+  },
+  SCHOOL_AGENT: {
+    requiredModules: ["education"],
+    supportedCategories: ["School", "Education", "Academy", "College", "University", "Training", "Courses"],
+    prohibitedActions: ["modify_student_grades_without_teacher"],
+  },
+  CLINIC_AGENT: {
+    requiredModules: ["service"],
+    supportedCategories: ["Healthcare", "Clinic", "Hospital", "Medical", "Pharmacy", "Dental", "Wellness"],
+    prohibitedActions: ["diagnose_patient", "prescribe_medication"],
+  },
+  REAL_ESTATE_AGENT: {
+    requiredModules: ["property"],
+    supportedCategories: ["Real Estate", "Property", "Rentals", "Housing", "Brokerage"],
+    prohibitedActions: ["execute_lease_without_approval"],
+  },
 };
 
 export class WorkforceCapabilityPlanService {
@@ -203,7 +228,7 @@ export class WorkforceCapabilityPlanService {
         metaSocial: Boolean(socialAccounts),
       },
       creditBalance: company.aiCreditBalance ?? 0,
-      userRole: context?.userRole || "ADMIN",
+      userRole: context?.userRole || "STAFF",
       isSuperAdmin: Boolean(context?.isSuperAdmin),
     };
   }

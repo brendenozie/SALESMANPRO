@@ -36,7 +36,7 @@ export async function PATCH(
     const body = parsedBody.data as any;
     const { status, notes } = body;
 
-    const validStatuses = ["PENDING", "RESOLVED", "CANCELLED"];
+    const validStatuses = ["OPEN", "PENDING", "RESOLVED", "CANCELLED"];
     if (!status || !validStatuses.includes(status)) {
       return NextResponse.json(
         { success: false, error: `Invalid status. Must be one of: ${validStatuses.join(", ")}` },

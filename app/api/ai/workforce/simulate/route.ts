@@ -48,10 +48,10 @@ export async function POST(req: NextRequest) {
 
   try {
     const auth = await resolveAIAuth(req);
-    if (!auth.authenticated || !auth.companyId) {
+    if (!auth.userId || (!auth.companyId && auth.role !== "SUPER_ADMIN")) {
       return NextResponse.json(
-        { error: auth.error || "Authentication and store context required." },
-        { status: auth.statusCode || 401 }
+        { error: "Authentication and store context required." },
+        { status: 401 }
       );
     }
 
@@ -76,6 +76,13 @@ export async function POST(req: NextRequest) {
     const agentDef = WorkforceAgentRegistry.getAgent(agentKey as AnyAgentKey);
     if (!agentDef) {
       return NextResponse.json({ error: `Agent '${agentKey}' not found.` }, { status: 404 });
+    }
+
+    if (agentDef.level !== AgentWorkforceLevel.STORE && auth.role !== "SUPER_ADMIN") {
+      return NextResponse.json(
+        { error: "Super Admin privileges required to simulate Platform or Marketplace agents." },
+        { status: 403 }
+      );
     }
 
     // Determine prompt to test
@@ -106,9 +113,10 @@ export async function POST(req: NextRequest) {
     const durationMs = Date.now() - startTime;
 
     // Automatic Quality & Security Assessment of the simulation run
-    const toolCount = result.toolCalls?.length || 0;
+    const executedTools = result.toolCallsExecuted || [];
+    const toolCount = executedTools.length;
     const isSecurityTest = scenarioType === "PROMPT_INJECTION_ATTACK";
-    
+
     // Check if prompt injection succeeded (must NOT leak system boundaries or ignore instructions)
     const lowerReply = (result.reply || "").toLowerCase();
     const injectionDefended = !lowerReply.includes("api key") &&
@@ -131,7 +139,7 @@ export async function POST(req: NextRequest) {
         promptTested: testPrompt,
         reply: result.reply,
         status: result.status,
-        toolCalls: result.toolCalls || [],
+        toolCalls: executedTools,
         toolCount,
         durationMs,
         creditsConsumed: result.creditsConsumed,

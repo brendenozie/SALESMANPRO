@@ -131,21 +131,27 @@ export function getMascotQueueHealth(): MascotQueueHealth {
 export async function enqueueMascotJob(task: MascotTaskRecord): Promise<{ queued: boolean; jobId: string; mode: "REDIS" | "IN_MEMORY" }> {
   const jobId = `mascot_${task.id}`;
 
-  // Persist queue identity and timestamps to MongoDB task record
-  prisma.aIAgentTask.update({
-    where: { id: task.id },
-    data: {
-      input: {
-        ...task.input,
-        queueJobId: jobId,
-        queueName: MASCOT_TASK_QUEUE_NAME,
-        timestamps: {
-          ...(task.input?.timestamps || {}),
-          queuedAt: new Date().toISOString(),
+  // Persist queue identity and timestamps to MongoDB task record without wiping input envelope
+  prisma.aIAgentTask
+    .findUnique({ where: { id: task.id }, select: { input: true } })
+    .then((existingRow) => {
+      const existingRawInput = (existingRow?.input as Record<string, any>) || {};
+      return prisma.aIAgentTask.update({
+        where: { id: task.id },
+        data: {
+          input: {
+            ...existingRawInput,
+            queueJobId: jobId,
+            queueName: MASCOT_TASK_QUEUE_NAME,
+            timestamps: {
+              ...(existingRawInput.timestamps || {}),
+              queuedAt: new Date().toISOString(),
+            },
+          },
         },
-      },
-    },
-  }).catch(() => {});
+      });
+    })
+    .catch(() => {});
 
   // If Redis is marked quota exceeded or unavailable, immediately route to in-memory queue
   if (!isRedisAvailable()) {

@@ -44,7 +44,7 @@ export async function GET(req: NextRequest) {
       prisma.aIAgentTask.count({ where: { ...companyWhere, status: AgentTaskStatus.RUNNING } }),
       prisma.aIAgentTask.count({ where: { ...companyWhere, status: AgentTaskStatus.FAILED } }),
       prisma.aIAgent.count({ where: { ...companyWhere, enabled: true } }),
-      prisma.aIAgentEscalation.count({ where: { ...companyWhere, status: "OPEN" } }).catch(() => 0),
+      prisma.aIAgentEscalation.count({ where: { ...companyWhere, status: { in: ["OPEN", "PENDING"] } } }).catch(() => 0),
       auth.companyId ? creditLedger.getBalance(auth.companyId).catch(() => 0) : 0,
     ]);
 
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
       include: {
         agent: {
           select: {
-            key: true,
+            agentKey: true,
             name: true,
             level: true,
           },

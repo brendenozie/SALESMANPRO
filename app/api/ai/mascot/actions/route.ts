@@ -7,6 +7,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/server/db/prismadb";
 import { MascotContextResolver } from "@/lib/ai/mascot/contextResolver";
 import { MascotCapabilityRegistry } from "@/lib/ai/mascot/capabilityRegistry";
 import { MascotActionEngine } from "@/lib/ai/mascot/actionEngine";
@@ -50,14 +51,35 @@ export async function POST(req: NextRequest) {
 
     // Security Gate (P0): Never allow bypassing human-in-the-loop approval via direct /actions POST
     const isSensitiveApprovalCap = Boolean(capability.requiresApproval);
-    if (isSensitiveApprovalCap && !approvalId) {
-      // Allow explicit confirmation only for onboarding:create_store with user-confirmed payload;
-      // all other sensitive/financial/destructive/external actions MUST go through /api/ai/mascot/approve
-      if (capability.id !== "onboarding:create_store") {
+    if (isSensitiveApprovalCap && capability.id !== "onboarding:create_store") {
+      if (!approvalId || typeof approvalId !== "string" || !/^[0-9a-fA-F]{24}$/.test(approvalId)) {
         return NextResponse.json(
           {
             success: false,
             error: `Action '${capability.name}' requires formal approval via /api/ai/mascot/approve with a valid approvalId.`,
+            requiresApproval: true,
+          },
+          { status: 403 },
+        );
+      }
+
+      const approvalRecord = await prisma.aIAgentApproval.findUnique({
+        where: { id: approvalId },
+        select: { id: true, status: true, companyId: true, actionType: true },
+      });
+
+      if (
+        !approvalRecord ||
+        approvalRecord.status !== "APPROVED" ||
+        (approvalRecord.companyId &&
+          context.companyId &&
+          approvalRecord.companyId !== context.companyId &&
+          context.userRole !== "SUPER_ADMIN")
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `Approval ticket '${approvalId}' is not valid, not APPROVED, or does not belong to this store.`,
             requiresApproval: true,
           },
           { status: 403 },
@@ -101,13 +123,13 @@ export async function POST(req: NextRequest) {
     const creditBalance =
       context.companyId && context.companyId !== "platform"
         ? await creditLedger
-            .getBalance(context.companyId)
-            .catch(() =>
-              Math.max(
-                0,
-                context.aiCreditBalance - (result.creditsConsumed || 0),
-              ),
-            )
+          .getBalance(context.companyId)
+          .catch(() =>
+            Math.max(
+              0,
+              context.aiCreditBalance - (result.creditsConsumed || 0),
+            ),
+          )
         : context.aiCreditBalance;
 
     return NextResponse.json({

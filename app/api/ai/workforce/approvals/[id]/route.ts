@@ -304,6 +304,90 @@ export async function POST(
           };
         }
       }
+
+      // 5. Appointment / Booking Confirmation on Approval
+      else if (
+        approval.actionType === "PROPOSE_APPOINTMENT_BOOKING" ||
+        approval.actionType === "proposeAppointmentBooking"
+      ) {
+        const bookingCompanyId = proposed.companyId || approval.companyId || auth.companyId;
+        if (bookingCompanyId) {
+          try {
+            const parsedDate = proposed.scheduledDateTime ? new Date(proposed.scheduledDateTime) : new Date();
+            const safeDate = isNaN(parsedDate.getTime()) ? new Date() : parsedDate;
+            const createdAppt = await prisma.appointment.create({
+              data: {
+                companyId: bookingCompanyId,
+                service: proposed.serviceName || "Service Appointment",
+                date: safeDate,
+                status: "CONFIRMED",
+              },
+            });
+            dispatchResult = {
+              dispatched: true,
+              channel: "BOOKING",
+              recipient: `Appointment #${createdAppt.id.slice(-6).toUpperCase()} (${proposed.serviceName || "Service"})`,
+            };
+          } catch (bookingErr: any) {
+            console.error("[WORKFORCE_BOOKING_APPROVAL_ERROR]", bookingErr);
+            dispatchResult = {
+              dispatched: false,
+              channel: "BOOKING",
+              error: bookingErr.message || "Failed to persist approved appointment",
+            };
+          }
+        }
+      }
+
+      // 6. AI Email Broadcast Dispatch on Approval
+      else if (
+        approval.actionType === "SEND_AI_EMAIL_BROADCAST" ||
+        approval.actionType === "sendAIEmailBroadcast"
+      ) {
+        try {
+          const { EmailService } = await import("@/lib/email/emailService");
+          const tenantType = approval.companyId ? "STORE" : "PLATFORM";
+          const templateId =
+            proposed.campaignType === "COMMUNICATION"
+              ? "SYSTEM_COMMUNICATION"
+              : "PROMOTIONAL_ANNOUNCEMENT";
+
+          const recipients: string[] = Array.isArray(proposed.recipients) ? proposed.recipients : [];
+          let dispatchedCount = 0;
+          for (const email of recipients.slice(0, 500)) {
+            await EmailService.sendEmail({
+              tenantType,
+              companyId: approval.companyId || undefined,
+              template: templateId,
+              recipient: email,
+              data: {
+                subject: proposed.subject || approval.title,
+                headline: proposed.headline || proposed.subject || approval.title,
+                badgeText: proposed.badgeText || "Announcement",
+                highlightText: proposed.highlightText,
+                bodyText: proposed.bodyText || approval.description || "",
+                ctaLabel: proposed.ctaLabel,
+                ctaUrl: proposed.ctaUrl,
+                recipientName: email.split("@")[0],
+              },
+              async: true,
+            });
+            dispatchedCount++;
+          }
+          dispatchResult = {
+            dispatched: dispatchedCount > 0,
+            channel: "EMAIL_BROADCAST",
+            recipient: `${dispatchedCount} recipient(s)`,
+          };
+        } catch (emailErr: any) {
+          console.error("[WORKFORCE_EMAIL_BROADCAST_APPROVAL_ERROR]", emailErr);
+          dispatchResult = {
+            dispatched: false,
+            channel: "EMAIL_BROADCAST",
+            error: emailErr.message || "Failed to dispatch approved email broadcast",
+          };
+        }
+      }
     }
 
     return NextResponse.json({

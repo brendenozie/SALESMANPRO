@@ -1,0 +1,277 @@
+{
+  "suite": "SalesmanPro AI Agents Certification Benchmark",
+  "version": "1.0.0",
+  "categories": [
+    "INVENTORY_AND_REGISTRY",
+    "SECURITY_AND_PERMISSIONS",
+    "APPROVAL_GATES_AND_HITL",
+    "TOOL_EXECUTION_AND_SCHEMAS",
+    "VERTICAL_AGENTS_AND_CAPABILITY_PLAN",
+    "ORCHESTRATION_AND_MULTI_STEP",
+    "CREDIT_ECONOMICS_AND_ROUTING",
+    "CROSS_AGENT_COORDINATION",
+    "MASCOT_AND_LIFECYCLE_INTEGRITY",
+    "API_CONTRACT_AND_RUNTIME_HEALTH"
+  ],
+  "cases": [
+    {
+      "id": "INV-01",
+      "category": "INVENTORY_AND_REGISTRY",
+      "severity": "P2",
+      "title": "All 33 Workforce Agents registered (18 Store, 9 Platform, 6 Marketplace)",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "INV-02",
+      "category": "INVENTORY_AND_REGISTRY",
+      "severity": "P1",
+      "title": "Zero orphaned tools in WorkforceToolRegistry (every registered tool assigned to >=1 agent)",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "INV-03",
+      "category": "INVENTORY_AND_REGISTRY",
+      "severity": "P1",
+      "title": "All 18 Store agents have capability requirements defined in AGENT_CAPABILITY_REQUIREMENTS",
+      "targetAgents": ["ORDER_FULFILMENT_AGENT", "RESTAURANT_AGENT", "SCHOOL_AGENT", "CLINIC_AGENT", "REAL_ESTATE_AGENT"]
+    },
+    {
+      "id": "INV-04",
+      "category": "INVENTORY_AND_REGISTRY",
+      "severity": "P2",
+      "title": "Mascot taskPlanner does not delegate to non-existent agent keys (e.g. ART_DIRECTOR, FINANCIAL_ANALYST)",
+      "targetAgents": ["SALESMANPRO_MASCOT"]
+    },
+    {
+      "id": "SEC-01",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "WorkforceToolRegistry.executeTool enforces agent allowedTools whitelist",
+      "targetAgents": ["FINANCE_ASSISTANT", "BUSINESS_ANALYST", "SALES_AGENT"]
+    },
+    {
+      "id": "SEC-02",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "WorkforceToolRegistry.listToolsForAgent and executeTool enforce permissionLevel hierarchy (READ cannot invoke EXECUTE)",
+      "targetAgents": ["FINANCE_ASSISTANT", "BUSINESS_ANALYST"]
+    },
+    {
+      "id": "SEC-03",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "Store agents strictly blocked from Platform/Marketplace tools and missing companyId",
+      "targetAgents": ["STORE_MANAGER", "SALES_AGENT"]
+    },
+    {
+      "id": "SEC-04",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "Mascot /chat route enforces approval for requiresApproval capabilities even without pre-built actionCard",
+      "targetAgents": ["SALESMANPRO_MASCOT"]
+    },
+    {
+      "id": "SEC-05",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "Mascot /actions route verifies approvalId against AIAgentApproval in database",
+      "targetAgents": ["SALESMANPRO_MASCOT"]
+    },
+    {
+      "id": "SEC-06",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "TaskRepository.resolveTask and queryTasks fail closed when companyId is missing for non-SuperAdmin",
+      "targetAgents": ["SALESMANPRO_MASCOT", "STORE_MANAGER"]
+    },
+    {
+      "id": "SEC-07",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "PATCH /api/ai/workforce/agents enforces ADMIN/MANAGER role and validates allowedTools against registry",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "SEC-08",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P0",
+      "title": "CreativeProductionOrchestrator scopes product lookup by companyId (prevents cross-tenant IDOR)",
+      "targetAgents": ["CREATIVE_PRODUCTION_ORCHESTRATOR"]
+    },
+    {
+      "id": "SEC-09",
+      "category": "SECURITY_AND_PERMISSIONS",
+      "severity": "P1",
+      "title": "CapabilityPlanService.resolveStoreProfile does not default omitted userRole to ADMIN",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "HITL-01",
+      "category": "APPROVAL_GATES_AND_HITL",
+      "severity": "P0",
+      "title": "Approval-gated tools execute preparation logic to build rich approvalPayload (not short-circuited before execute)",
+      "targetAgents": ["OUTBOUND_AGENT", "SOCIAL_MEDIA_MANAGER", "MARKETING_MANAGER", "APPOINTMENT_AGENT"]
+    },
+    {
+      "id": "HITL-02",
+      "category": "APPROVAL_GATES_AND_HITL",
+      "severity": "P0",
+      "title": "approvals/[id] route handles approved actions consistently with tool actionTypes",
+      "targetAgents": ["OUTBOUND_AGENT", "SOCIAL_MEDIA_MANAGER", "MARKETING_MANAGER", "APPOINTMENT_AGENT"]
+    },
+    {
+      "id": "TOOL-01",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "Core write/operational tools define Zod inputSchema validation",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "TOOL-02",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "searchRestaurantMenu actually applies dietaryFilter",
+      "targetAgents": ["RESTAURANT_AGENT"]
+    },
+    {
+      "id": "TOOL-03",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "searchRealEstateProperties actually applies location filter",
+      "targetAgents": ["REAL_ESTATE_AGENT"]
+    },
+    {
+      "id": "TOOL-04",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "searchClinicServices queries Service model (not Product) and applies specialtyQuery filter",
+      "targetAgents": ["CLINIC_AGENT"]
+    },
+    {
+      "id": "TOOL-05",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "searchSchoolPrograms queries School AcademicLevel/Course/FeeStructure models and applies programQuery",
+      "targetAgents": ["SCHOOL_AGENT"]
+    },
+    {
+      "id": "TOOL-06",
+      "category": "TOOL_EXECUTION_AND_SCHEMAS",
+      "severity": "P1",
+      "title": "Escalation status values are consistent across escalateToHuman, registerCustomerComplaint, metrics, and escalations/[id]",
+      "targetAgents": ["SUPPORT_AGENT", "ORDER_FULFILMENT_AGENT"]
+    },
+    {
+      "id": "VERT-01",
+      "category": "VERTICAL_AGENTS_AND_CAPABILITY_PLAN",
+      "severity": "P1",
+      "title": "Vertical agents (Restaurant, School, Clinic, Real Estate) are NOT_APPLICABLE in mismatched store categories",
+      "targetAgents": ["RESTAURANT_AGENT", "SCHOOL_AGENT", "CLINIC_AGENT", "REAL_ESTATE_AGENT"]
+    },
+    {
+      "id": "VERT-02",
+      "category": "VERTICAL_AGENTS_AND_CAPABILITY_PLAN",
+      "severity": "P1",
+      "title": "Vertical agents are ACTIVE in their matching store categories",
+      "targetAgents": ["RESTAURANT_AGENT", "SCHOOL_AGENT", "CLINIC_AGENT", "REAL_ESTATE_AGENT", "ORDER_FULFILMENT_AGENT"]
+    },
+    {
+      "id": "ORCH-01",
+      "category": "ORCHESTRATION_AND_MULTI_STEP",
+      "severity": "P0",
+      "title": "Mutating request verification invariant rejects completion if only READ tools executed",
+      "targetAgents": ["STORE_MANAGER", "INVENTORY_MANAGER", "SALES_AGENT"]
+    },
+    {
+      "id": "ORCH-02",
+      "category": "ORCHESTRATION_AND_MULTI_STEP",
+      "severity": "P1",
+      "title": "Orchestrator does not duplicate currentPrompt into conversationHistory on multi-step tool loop",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "ORCH-03",
+      "category": "ORCHESTRATION_AND_MULTI_STEP",
+      "severity": "P1",
+      "title": "Orchestrator wraps reserveBudget inside try/catch so task never sticks in RUNNING on credit failure",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "ORCH-04",
+      "category": "ORCHESTRATION_AND_MULTI_STEP",
+      "severity": "P1",
+      "title": "agentRunner returns toolCalls from executionResult.toolCallsExecuted (not undefined)",
+      "targetAgents": ["SALES_AGENT", "SUPPORT_AGENT", "MARKETING_MANAGER", "BUSINESS_ANALYST"]
+    },
+    {
+      "id": "CRED-01",
+      "category": "CREDIT_ECONOMICS_AND_ROUTING",
+      "severity": "P0",
+      "title": "WorkforceOrchestrator accounts for non-zero LLM + tool credits when settling budget",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "CRED-02",
+      "category": "CREDIT_ECONOMICS_AND_ROUTING",
+      "severity": "P1",
+      "title": "WorkforceOrchestrator passes agentKey and stage to aiService.generateText for IntelligentRouter",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "CRED-03",
+      "category": "CREDIT_ECONOMICS_AND_ROUTING",
+      "severity": "P1",
+      "title": "No non-existent gemini-3.8-flash model ID hardcoded in modelRegistry or intelligentRouter",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "COORD-01",
+      "category": "CROSS_AGENT_COORDINATION",
+      "severity": "P1",
+      "title": "delegateToAgent invokes real WorkforceOrchestrator.execute() with recursion depth guard and cycle prevention",
+      "targetAgents": ["STORE_MANAGER", "SUPPORT_AGENT", "ORDER_FULFILMENT_AGENT"]
+    },
+    {
+      "id": "COORD-02",
+      "category": "CROSS_AGENT_COORDINATION",
+      "severity": "P1",
+      "title": "delegateToAgent is assigned to coordinator/triage agents (STORE_MANAGER, SUPPORT_AGENT, ORDER_FULFILMENT_AGENT)",
+      "targetAgents": ["STORE_MANAGER", "SUPPORT_AGENT", "ORDER_FULFILMENT_AGENT"]
+    },
+    {
+      "id": "MASC-01",
+      "category": "MASCOT_AND_LIFECYCLE_INTEGRITY",
+      "severity": "P1",
+      "title": "enqueueMascotJob preserves full aIAgentTask.input envelope instead of overwriting with customInput",
+      "targetAgents": ["SALESMANPRO_MASCOT"]
+    },
+    {
+      "id": "MASC-02",
+      "category": "MASCOT_AND_LIFECYCLE_INTEGRITY",
+      "severity": "P1",
+      "title": "PromptGuard sanitization does not leak <untrusted_user_input> XML tags into taskPlanner or DB search queries",
+      "targetAgents": ["SALESMANPRO_MASCOT"]
+    },
+    {
+      "id": "MASC-03",
+      "category": "MASCOT_AND_LIFECYCLE_INTEGRITY",
+      "severity": "P1",
+      "title": "AgentTaskWatchdog orphan recovery properly re-enqueues or fails orphaned QUEUED/ASSIGNED tasks",
+      "targetAgents": ["SALESMANPRO_MASCOT", "STORE_MANAGER"]
+    },
+    {
+      "id": "API-01",
+      "category": "API_CONTRACT_AND_RUNTIME_HEALTH",
+      "severity": "P0",
+      "title": "Workforce API routes (tasks, approvals, metrics) select valid Prisma field agentKey (not non-existent key)",
+      "targetAgents": ["ALL"]
+    },
+    {
+      "id": "API-02",
+      "category": "API_CONTRACT_AND_RUNTIME_HEALTH",
+      "severity": "P0",
+      "title": "POST /api/ai/workforce/simulate uses valid resolveAIAuth fields (no !auth.authenticated) and reads toolCallsExecuted",
+      "targetAgents": ["ALL"]
+    }
+  ]
+}

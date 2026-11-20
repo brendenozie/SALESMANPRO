@@ -185,26 +185,16 @@ export class AgentTaskWatchdog {
               // BullMQ job no longer exists, but DB is still QUEUED
               const queueWaitMinutes = (Date.now() - new Date(canonical.timestamps.createdAt).getTime()) / (60 * 1000);
 
-              // If it's been queued > 15 minutes and job is gone from Redis, reconcile it
+              // If it's been queued > 15 minutes and job is gone from Redis, reconcile it cleanly
               if (queueWaitMinutes > 15) {
-                console.warn(`🔄 [AgentTaskWatchdog] Orphaned DB task #${canonical.id}: Queue job ${jobId} not in Redis. Re-enqueuing or failing.`);
-                
-                // If within retry limit, re-enqueue
-                if ((canonical.error?.retryCount || 0) < canonical.policy.maxRetries) {
-                  await TaskControlService.retryTask({
-                    taskId: canonical.id,
-                    actorType: "SCHEDULER",
-                    isSuperAdmin: true,
-                  });
-                  orphanedJobsResolved++;
-                } else {
-                  await TaskControlService.expireTask({
-                    taskId: canonical.id,
-                    reason: "Queue job disappeared and retry limit exhausted.",
-                    actorType: "SCHEDULER",
-                  });
-                  expiredCount++;
-                }
+                console.warn(`🔄 [AgentTaskWatchdog] Orphaned DB task #${canonical.id}: Queue job ${jobId} not in Redis. Expiring stale queue entry.`);
+                await TaskControlService.expireTask({
+                  taskId: canonical.id,
+                  reason: "Queue job disappeared from Redis while task remained queued > 15m.",
+                  actorType: "SCHEDULER",
+                });
+                orphanedJobsResolved++;
+                expiredCount++;
                 reconciledCount++;
               }
             }
@@ -225,7 +215,7 @@ export class AgentTaskWatchdog {
           recipientPolicy: { type: "STORE_STAFF" },
           channels: ["IN_APP"],
           idempotencyKey: `watchdog_alert_${Date.now()}`,
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       console.log(`✅ [AgentTaskWatchdog] Sweep finished in ${Date.now() - startTime}ms. Scanned: ${scannedCount}, Expired: ${expiredCount}, Reconciled: ${reconciledCount}`);
@@ -271,7 +261,7 @@ export class AgentTaskWatchdog {
 
     // Initial delayed kick (30 seconds after startup)
     setTimeout(() => {
-      this.sweep().catch(() => {});
+      this.sweep().catch(() => { });
     }, 30000);
   }
 

@@ -99,18 +99,18 @@ export async function POST(req: NextRequest) {
       messageItem: userMessageItem,
     });
 
-    const { sanitized: safeMessage } = PromptGuard.sanitizeInput(message);
+    const { sanitized: cleanMessage } = PromptGuard.sanitizePlainText(message);
     const idempotencyKey =
       body.idempotencyKey ||
       `mchat_${crypto
         .createHash("sha256")
-        .update(`${activeConv.conversationId}:${safeMessage}:${Math.floor(Date.now() / 10000)}`)
+        .update(`${activeConv.conversationId}:${cleanMessage}:${Math.floor(Date.now() / 10000)}`)
         .digest("hex")
         .slice(0, 20)}`;
 
     // 4. Plan task & parse intent within tenant permissions
     const planned = await MascotTaskPlanner.planTask(
-      safeMessage,
+      cleanMessage,
       context,
       authorizedCapabilities,
     );
@@ -122,8 +122,8 @@ export async function POST(req: NextRequest) {
       authorizedCapabilities,
     };
 
-    // 5. If action requires approval and is not approved, return approval card
-    if (planned.requiresApproval && planned.actionCard) {
+    // 5. If action requires approval (either from planner or capability registry), enforce HITL gate
+    if (planned.requiresApproval || planned.capability.requiresApproval) {
       const result = await MascotActionEngine.executeAction({
         capability: planned.capability,
         entities: planned.entities,

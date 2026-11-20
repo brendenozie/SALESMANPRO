@@ -331,10 +331,10 @@ export class IntelligentRouter {
         // Quality Score based on tier
         qualityScore =
           c.qualityTier === "FLAGSHIP" ? 98 :
-          c.qualityTier === "PREMIUM" ? 92 :
-          c.qualityTier === "STANDARD" ? 86 :
-          c.isDeterministic ? (mode === "COST_FIRST" || (mode as string) === "DETERMINISTIC_ONLY" ? 85 : 30) :
-          c.qualityTier === "LOW_COST" ? 78 : 50;
+            c.qualityTier === "PREMIUM" ? 92 :
+              c.qualityTier === "STANDARD" ? 86 :
+                c.isDeterministic ? (mode === "COST_FIRST" || (mode as string) === "DETERMINISTIC_ONLY" ? 85 : 30) :
+                  c.qualityTier === "LOW_COST" ? 78 : 50;
 
         // Latency Score: Lower latency = higher score
         latencyScore = Math.max(10, 100 - (c.historicalLatencyMs / 50));
@@ -396,10 +396,10 @@ export class IntelligentRouter {
     // If all candidates were excluded by circuit breaker or missing keys, select the default real LLM
     // so CentralAIService can attempt execution across the real LLM fallback chain and fail cleanly if none respond.
     if (!winner) {
-      const defaultPrimaryId = agentDef?.defaultPrimaryModel || "gemini-3.8-flash";
+      const defaultPrimaryId = agentDef?.defaultPrimaryModel || "gemini-2.5-flash";
       const fallbackCandidate = candidates.find((c) => c.modelId === defaultPrimaryId) || candidates[0];
       winner = {
-        modelId: fallbackCandidate?.modelId || "gemini-3.8-flash",
+        modelId: fallbackCandidate?.modelId || "gemini-2.5-flash",
         provider: fallbackCandidate?.provider || "GEMINI",
         eligible: false,
         exclusionReason: "No healthy configured LLM providers passed pre-flight checks",
@@ -437,7 +437,7 @@ export class IntelligentRouter {
       }
     }
     // Ensure cross-provider diversity (Gemini, Groq, OpenAI) in the fallback chain
-    for (const crossProviderModel of ["gemini-3.8-flash", "llama-3.3-70b-versatile", "gpt-4o-mini"]) {
+    for (const crossProviderModel of ["gemini-2.5-flash", "llama-3.3-70b-versatile", "gpt-4o-mini"]) {
       if (crossProviderModel !== winner.modelId && !externalFallbacks.includes(crossProviderModel)) {
         externalFallbacks.push(crossProviderModel);
       }

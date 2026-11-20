@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { WorkforceAgentRegistry } from "@/lib/ai/workforce/agentRegistry";
+import { WorkforceToolRegistry } from "@/lib/ai/workforce/toolRegistry";
 import { AgentWorkforceLevel, AgentPermissionLevel } from "@/lib/ai/workforce/types";
 
 import { z } from "zod";
@@ -116,8 +117,34 @@ export async function PATCH(req: NextRequest) {
     }
 
     const isPlatformScope = def.level !== AgentWorkforceLevel.STORE;
-    if (isPlatformScope && auth.role !== "SUPER_ADMIN") {
+    const normalizedRole = String(auth.role || "").toUpperCase();
+    const hasAdminRole = ["SUPER_ADMIN", "ADMIN", "MANAGER"].includes(normalizedRole);
+    if (!hasAdminRole) {
+      return NextResponse.json(
+        { success: false, error: "Store Admin or Manager privileges required to configure AI agents." },
+        { status: 403 },
+      );
+    }
+    if (isPlatformScope && normalizedRole !== "SUPER_ADMIN") {
       return NextResponse.json({ success: false, error: "Super Admin privileges required for platform agents." }, { status: 403 });
+    }
+
+    if (Array.isArray(allowedTools)) {
+      if (allowedTools.includes("*") && normalizedRole !== "SUPER_ADMIN") {
+        return NextResponse.json(
+          { success: false, error: "Wildcard tool assignment ('*') is restricted to Super Admin." },
+          { status: 403 },
+        );
+      }
+      const invalidTools = allowedTools.filter(
+        (t: string) => t !== "*" && !WorkforceToolRegistry.getTool(t),
+      );
+      if (invalidTools.length > 0) {
+        return NextResponse.json(
+          { success: false, error: `Unknown or unregistered tool(s): ${invalidTools.join(", ")}` },
+          { status: 400 },
+        );
+      }
     }
 
     const targetCompanyId = isPlatformScope ? null : auth.companyId;

@@ -101,7 +101,7 @@ export class CreativeProductionOrchestrator {
 
     let productInfo = "";
     if (productId && /^[0-9a-fA-F]{24}$/.test(productId)) {
-      const product = await prisma.product.findUnique({ where: { id: productId } }).catch(() => null);
+      const product = await prisma.product.findFirst({ where: { id: productId, companyId: context.companyId } }).catch(() => null);
       if (product) {
         productInfo = `Product: "${product.name}", Price: ${product.sellingPrice}, Desc: "${product.description || ""}"`;
       }
@@ -519,7 +519,7 @@ Requirements:
           idempotencyKey: reservation?.reservationId ? `refund_${reservation.reservationId}` : undefined,
           description: `Refund for failed Creative Production Package: ${error?.message || "Unknown error"}`,
         })
-        .catch(() => {});
+        .catch(() => { });
       throw error;
     }
   }

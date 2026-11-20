@@ -20,6 +20,23 @@ import {
 } from "./types";
 import { PromptDefense } from "./promptDefense";
 
+function isPermissionSufficient(
+  agentPerm: AgentPermissionLevel,
+  toolRequired: AgentPermissionLevel,
+): boolean {
+  if (agentPerm === AgentPermissionLevel.EXECUTE) return true;
+  if (agentPerm === AgentPermissionLevel.READ) {
+    return toolRequired === AgentPermissionLevel.READ;
+  }
+  // RECOMMEND and HUMAN_APPROVAL_REQUIRED may invoke READ, RECOMMEND, and HITL-gated tools
+  // (which cannot mutate live state without human approval), but NOT unapproved EXECUTE tools.
+  return (
+    toolRequired === AgentPermissionLevel.READ ||
+    toolRequired === AgentPermissionLevel.RECOMMEND ||
+    toolRequired === AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED
+  );
+}
+
 export class WorkforceToolRegistry {
   private static tools: Map<string, WorkforceTool> = new Map();
 
@@ -39,6 +56,8 @@ export class WorkforceToolRegistry {
     return Array.from(this.tools.values()).filter((t) => {
       // Must match level scope
       if (!t.levelScope.includes(level)) return false;
+      // Must satisfy agent permission hierarchy
+      if (!isPermissionSufficient(permission, t.permissionRequired)) return false;
       // Must be within allowed tool list
       if (!allowedToolNames.includes(t.name) && !allowedToolNames.includes("*")) return false;
       return true;
@@ -60,6 +79,26 @@ export class WorkforceToolRegistry {
       return {
         success: false,
         error: `Tool '${toolName}' is not authorized for workforce level ${context.level}.`,
+      };
+    }
+
+    // 1b. Agent allowedTools whitelist enforcement (P0)
+    if (
+      Array.isArray(context.allowedTools) &&
+      !context.allowedTools.includes("*") &&
+      !context.allowedTools.includes(toolName)
+    ) {
+      return {
+        success: false,
+        error: `Tool '${toolName}' is not allowed for agent '${context.agentKey || "unknown"}'.`,
+      };
+    }
+
+    // 1c. Agent permissionLevel hierarchy enforcement (P0)
+    if (context.permissionLevel && !isPermissionSufficient(context.permissionLevel, tool.permissionRequired)) {
+      return {
+        success: false,
+        error: `Agent permission level '${context.permissionLevel}' is not permitted to invoke tool '${toolName}' (requires '${tool.permissionRequired}').`,
       };
     }
 
@@ -102,24 +141,28 @@ export class WorkforceToolRegistry {
       validatedArgs = parsed.data;
     }
 
-    // 3. Approval gate: If tool requires approval, create an approval request
-    if (tool.requiresApproval) {
-      return {
-        success: true,
-        requiresApproval: true,
-        approvalPayload: {
-          actionType: tool.name,
-          title: `Approval Required: ${tool.description}`,
-          description: `Agent requested execution of ${tool.name}`,
-          proposedAction: validatedArgs,
-        },
-        summaryForAgent: `Action '${toolName}' requires human authorization before executing. An approval ticket has been submitted to the inbox.`,
-      };
-    }
-
-    // 4. Safe execution
+    // 3. Safe execution (approval-gated tools prepare draft + rich approvalPayload without live dispatch)
     try {
-      return await tool.execute(validatedArgs, context);
+      const result = await tool.execute(validatedArgs, context);
+
+      // Fail-safe HITL enforcement: if tool mandates approval, ensure requiresApproval is always set
+      if (tool.requiresApproval && result.success && !result.requiresApproval) {
+        return {
+          ...result,
+          requiresApproval: true,
+          approvalPayload: result.approvalPayload || {
+            actionType: tool.name,
+            title: `Approval Required: ${tool.description}`,
+            description: `Agent requested execution of ${tool.name}`,
+            proposedAction: { ...validatedArgs, companyId: context.companyId },
+          },
+          summaryForAgent:
+            result.summaryForAgent ||
+            `Action '${toolName}' requires human authorization before executing. An approval ticket has been submitted to the inbox.`,
+        };
+      }
+
+      return result;
     } catch (err: any) {
       console.error(`[WORKFORCE_TOOL_ERROR: ${toolName}]`, err);
       return {
@@ -153,12 +196,12 @@ WorkforceToolRegistry.registerTool({
         companyId: context.companyId!,
         ...(query
           ? {
-              OR: [
-                { name: { contains: query, mode: "insensitive" } },
-                { description: { contains: query, mode: "insensitive" } },
-                { brand: { contains: query, mode: "insensitive" } },
-              ],
-            }
+            OR: [
+              { name: { contains: query, mode: "insensitive" } },
+              { description: { contains: query, mode: "insensitive" } },
+              { brand: { contains: query, mode: "insensitive" } },
+            ],
+          }
           : {}),
         ...(category ? { category: { contains: category, mode: "insensitive" } } : {}),
       },
@@ -392,6 +435,12 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.RECOMMEND,
   costCredits: 1.0,
+  inputSchema: z.object({
+    campaignName: z.string().min(2),
+    primaryTheme: z.string().min(2),
+    channels: z.array(z.string()).optional(),
+    featuredProductIds: z.array(z.string()).optional(),
+  }),
   parameters: {
     campaignName: "string",
     primaryTheme: "string",
@@ -484,6 +533,12 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.EXECUTE,
   costCredits: 0,
+  inputSchema: z.object({
+    customerPhone: z.string().optional(),
+    customerEmail: z.string().optional(),
+    reason: z.string().min(3),
+    priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+  }),
   parameters: {
     customerPhone: "optional string",
     customerEmail: "optional string",
@@ -500,7 +555,7 @@ WorkforceToolRegistry.registerTool({
         customerEmail,
         reason,
         priority,
-        status: "PENDING",
+        status: "OPEN",
       },
     });
 
@@ -530,11 +585,11 @@ WorkforceToolRegistry.registerTool({
         status: "ACTIVE",
         ...(query
           ? {
-              OR: [
-                { name: { contains: query, mode: "insensitive" } },
-                { description: { contains: query, mode: "insensitive" } },
-              ],
-            }
+            OR: [
+              { name: { contains: query, mode: "insensitive" } },
+              { description: { contains: query, mode: "insensitive" } },
+            ],
+          }
           : {}),
       },
       select: {
@@ -688,6 +743,13 @@ WorkforceToolRegistry.registerTool({
   permissionRequired: AgentPermissionLevel.RECOMMEND,
   requiresApproval: true,
   costCredits: 1.0,
+  inputSchema: z.object({
+    serviceName: z.string().min(2),
+    scheduledDateTime: z.string().min(2),
+    customerName: z.string().optional(),
+    customerPhone: z.string().optional(),
+    notes: z.string().optional(),
+  }),
   parameters: {
     serviceName: "string (service requested)",
     scheduledDateTime: "string (ISO date or human readable date time)",
@@ -696,25 +758,24 @@ WorkforceToolRegistry.registerTool({
     notes: "optional string",
   },
   execute: async (args, context) => {
-    // When approved, executes reservation draft or persists pending booking record
-    let bookingId: string | undefined;
-    if (context.companyId && /^[0-9a-fA-F]{24}$/.test(context.companyId)) {
-      try {
-        const company = await prisma.company.findUnique({
-          where: { id: context.companyId },
-          select: { id: true },
-        });
-        if (company) {
-          bookingId = `bk_${Date.now()}`;
-        }
-      } catch (err) {
-        // Fallback to in-memory reservation ID
-      }
-    }
-
-    const reservationRef = bookingId || `res_${Date.now()}`;
+    const reservationRef = `res_${Date.now()}`;
     return {
       success: true,
+      requiresApproval: true,
+      approvalPayload: {
+        actionType: "PROPOSE_APPOINTMENT_BOOKING",
+        title: `Confirm Booking: ${args.serviceName}`,
+        description: `Appointment request for ${args.customerName || "Customer"} at ${args.scheduledDateTime}.`,
+        proposedAction: {
+          companyId: context.companyId,
+          reservationRef,
+          serviceName: args.serviceName,
+          scheduledDateTime: args.scheduledDateTime,
+          customerName: args.customerName,
+          customerPhone: args.customerPhone,
+          notes: args.notes,
+        },
+      },
       data: {
         bookingId: reservationRef,
         serviceName: args.serviceName,
@@ -724,7 +785,7 @@ WorkforceToolRegistry.registerTool({
         notes: args.notes,
         status: "PENDING_CONFIRMATION",
       },
-      summaryForAgent: `Booking reservation [${reservationRef}] prepared for ${args.customerName || "Customer"} for '${args.serviceName}' at ${args.scheduledDateTime}. Calendar hold ready for client confirmation.`,
+      summaryForAgent: `Booking proposal [${reservationRef}] for '${args.serviceName}' at ${args.scheduledDateTime} has been submitted for confirmation.`,
     };
   },
 });
@@ -856,8 +917,8 @@ WorkforceToolRegistry.registerTool({
     const providerLabel = serpApiKey
       ? "Live SerpApi Google Maps & Platform CRM"
       : googleApiKey
-      ? "Google Custom Search & Platform CRM"
-      : "Verified Platform CRM Directory (SerpApi/Google Search key unconfigured)";
+        ? "Google Custom Search & Platform CRM"
+        : "Verified Platform CRM Directory (SerpApi/Google Search key unconfigured)";
 
     return {
       success: true,
@@ -878,6 +939,19 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.EXECUTE,
   costCredits: 0,
+  inputSchema: z.object({
+    businessName: z.string().min(2),
+    category: z.string().min(2),
+    location: z.string().min(2),
+    phone: z.string().optional(),
+    email: z.string().optional(),
+    website: z.string().optional(),
+    sourceUrl: z.string().optional(),
+    digitalMaturityScore: z.number().min(0).max(100),
+    ecommerceOpportunityScore: z.number().min(0).max(100),
+    recommendedPlan: z.string().optional(),
+    evidence: z.string().min(2),
+  }),
   parameters: {
     businessName: "string",
     category: "string",
@@ -930,6 +1004,12 @@ WorkforceToolRegistry.registerTool({
   permissionRequired: AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
   requiresApproval: true,
   costCredits: 0,
+  inputSchema: z.object({
+    prospectId: z.string().min(1),
+    channel: z.enum(["EMAIL", "WHATSAPP"]),
+    customAngle: z.string().min(2),
+    message: z.string().optional(),
+  }),
   parameters: {
     prospectId: "string",
     channel: "string (EMAIL or WHATSAPP)",
@@ -937,41 +1017,45 @@ WorkforceToolRegistry.registerTool({
     message: "optional string (custom outreach message body)",
   },
   execute: async (args) => {
-    const prospect = await prisma.growthProspect.findUnique({
-      where: { id: args.prospectId },
-    });
+    const isValidOid = /^[0-9a-fA-F]{24}$/.test(String(args.prospectId || ""));
+    const prospect = isValidOid
+      ? await prisma.growthProspect.findUnique({
+        where: { id: args.prospectId },
+      })
+      : null;
 
-    if (!prospect) {
+    if (isValidOid && !prospect) {
       return { success: false, error: "Prospect record not found." };
     }
 
-    const pContact = (prospect as any).contactName;
-    const pLocation = (prospect as any).city || prospect.location || "Kenya";
-    const contactGreeting = pContact ? `Hi ${pContact}` : `Hello ${prospect.businessName} Team`;
+    const businessName = prospect?.businessName || args.prospectId || "Prospective Merchant";
+    const pContact = (prospect as any)?.contactName;
+    const pLocation = (prospect as any)?.city || prospect?.location || "Kenya";
+    const contactGreeting = pContact ? `Hi ${pContact}` : `Hello ${businessName} Team`;
     const draftedBody =
       args.message ||
-      `${contactGreeting},\n\nWe noticed ${prospect.businessName}'s presence in ${pLocation} and wanted to share how SalesmanPro is helping similar merchants accelerate sales. With our platform, you get an instant mobile-first storefront, automated WhatsApp ordering with conversational AI, and direct M-Pesa integrated checkout tailored for ${args.customAngle || "rapid growth"}.\n\nWould you be open to a quick 3-minute demo this week to see how it works for your business?\n\nBest regards,\nSalesmanPro Merchant Growth Team`;
+      `${contactGreeting},\n\nWe noticed ${businessName}'s presence in ${pLocation} and wanted to share how SalesmanPro is helping similar merchants accelerate sales. With our platform, you get an instant mobile-first storefront, automated WhatsApp ordering with conversational AI, and direct M-Pesa integrated checkout tailored for ${args.customAngle || "rapid growth"}.\n\nWould you be open to a quick 3-minute demo this week to see how it works for your business?\n\nBest regards,\nSalesmanPro Merchant Growth Team`;
 
     return {
       success: true,
       requiresApproval: true,
       approvalPayload: {
         actionType: "OUTBOUND_PROSPECT_MESSAGE",
-        title: `Outbound Outreach to ${prospect.businessName}`,
+        title: `Outbound Outreach to ${businessName}`,
         description: draftedBody,
         proposedAction: {
-          prospectId: prospect.id,
-          businessName: prospect.businessName,
+          prospectId: prospect?.id || args.prospectId,
+          businessName,
           contactName: pContact,
           channel: args.channel,
-          recipient: args.channel === "EMAIL" ? prospect.email : prospect.phone,
-          email: prospect.email,
-          phone: prospect.phone,
+          recipient: args.channel === "EMAIL" ? prospect?.email : prospect?.phone,
+          email: prospect?.email,
+          phone: prospect?.phone,
           angle: args.customAngle,
           message: draftedBody,
         },
       },
-      summaryForAgent: `Outbound message for '${prospect.businessName}' has been queued for Super Admin approval before dispatch.`,
+      summaryForAgent: `Outbound message for '${businessName}' has been queued for Super Admin approval before dispatch.`,
     };
   },
 });
@@ -1466,9 +1550,8 @@ WorkforceToolRegistry.registerTool({
     return {
       success: true,
       data: { count: connections.length, connections },
-      summaryForAgent: `Marketing Connections: ${connections.length} external provider accounts connected: ${
-        connections.map((c) => `${c.provider} (${c.accountName} - ${c.status})`).join("; ") || "None connected"
-      }.`,
+      summaryForAgent: `Marketing Connections: ${connections.length} external provider accounts connected: ${connections.map((c) => `${c.provider} (${c.accountName} - ${c.status})`).join("; ") || "None connected"
+        }.`,
     };
   },
 });
@@ -1663,36 +1746,35 @@ WorkforceToolRegistry.registerTool({
       return { success: false, error: "No matching recipients found to receive campaign email." };
     }
 
-    let dispatched = 0;
-    for (const email of targetEmails) {
-      await EmailService.sendEmail({
-        tenantType,
-        companyId: context.companyId || undefined,
-        template: templateId,
-        recipient: email,
-        data: {
+    return {
+      success: true,
+      requiresApproval: true,
+      approvalPayload: {
+        actionType: "SEND_AI_EMAIL_BROADCAST",
+        title: `Email Broadcast: ${args.subject} (${targetEmails.length} recipients)`,
+        description: args.bodyText,
+        proposedAction: {
+          companyId: context.companyId,
+          campaignType: args.campaignType,
+          audience: args.audience,
           subject: args.subject,
           headline: args.headline || args.subject,
-          badgeText: args.badgeText || (args.campaignType === "COMMUNICATION" ? "📢 Notice" : "✨ Exclusive Offer"),
+          badgeText: args.badgeText,
           highlightText: args.highlightText,
           bodyText: args.bodyText,
           ctaLabel: args.ctaLabel,
           ctaUrl: args.ctaUrl,
-          recipientName: email.split("@")[0],
+          recipients: targetEmails.slice(0, 500),
+          recipientsCount: targetEmails.length,
         },
-        async: true,
-      });
-      dispatched++;
-    }
-
-    return {
-      success: true,
+      },
       data: {
-        recipientsCount: dispatched,
+        recipientsCount: targetEmails.length,
         campaignType: args.campaignType,
         subject: args.subject,
+        status: "PENDING_APPROVAL",
       },
-      summaryForAgent: `AI Email Campaign '${args.subject}' (${args.campaignType}) dispatched to ${dispatched} recipients via ${tenantType} gateway.`,
+      summaryForAgent: `AI Email Broadcast '${args.subject}' staged for ${targetEmails.length} recipients and submitted for human approval before dispatch.`,
     };
   },
 });
@@ -1707,6 +1789,21 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.EXECUTE,
   costCredits: 1.0,
+  inputSchema: z.object({
+    customerName: z.string().min(1),
+    customerPhone: z.string().optional(),
+    customerEmail: z.string().optional(),
+    deliveryAddress: z.string().optional(),
+    items: z
+      .array(
+        z.object({
+          productId: z.string().min(1),
+          quantity: z.number().int().positive(),
+          notes: z.string().optional(),
+        }),
+      )
+      .min(1),
+  }),
   parameters: {
     customerName: "string (customer full name)",
     customerPhone: "optional string (phone number)",
@@ -1860,6 +1957,15 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.EXECUTE,
   costCredits: 0.5,
+  inputSchema: z.object({
+    customerName: z.string().min(1),
+    customerContact: z.string().optional(),
+    orderReference: z.string().optional(),
+    issueDescription: z.string().min(3).optional(),
+    issue: z.string().min(3).optional(),
+    urgency: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+    priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+  }),
   parameters: {
     customerName: "string",
     customerContact: "optional string",
@@ -1888,7 +1994,7 @@ WorkforceToolRegistry.registerTool({
     const escalation = await prisma.aIAgentEscalation.create({
       data: {
         company: { connect: { id: context.companyId } },
-        ...( (context as any).agentId ? { agent: { connect: { id: (context as any).agentId } } } : {} ),
+        ...((context as any).agentId ? { agent: { connect: { id: (context as any).agentId } } } : {}),
         reason: `Customer Grievance (${urgencyLevel}): ${description}`,
         customerPhone: args.customerContact || null,
         status: "OPEN",
@@ -1952,7 +2058,24 @@ WorkforceToolRegistry.registerTool({
       take: 20,
     });
 
-    const formatted = products.map((p) => ({
+    const dietaryNeedle = dietaryFilter?.trim().toLowerCase();
+    const filteredProducts = dietaryNeedle
+      ? products.filter((p) => {
+        const haystack = [
+          p.name,
+          p.description,
+          p.category,
+          ...(Array.isArray(p.ingredients) ? p.ingredients : [p.ingredients]),
+          ...(Array.isArray(p.tags) ? p.tags : [p.tags]),
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        return haystack.includes(dietaryNeedle);
+      })
+      : products;
+
+    const formatted = filteredProducts.map((p) => ({
       id: p.id,
       name: p.name,
       description: p.description,
@@ -1987,18 +2110,72 @@ WorkforceToolRegistry.registerTool({
       return { success: false, error: "Store companyId context required." };
     }
 
-    const company = await prisma.company.findUnique({
-      where: { id: context.companyId },
-      select: { id: true, name: true, category: true, description: true, contactPhone: true, contactEmail: true },
-    });
+    const { programQuery, level } = rawArgs as {
+      programQuery?: string;
+      level?: string;
+    };
 
-    const courses = await prisma.product.findMany({
-      where: {
-        companyId: context.companyId,
-      },
-      select: { id: true, name: true, description: true, sellingPrice: true, tags: true },
-      take: 15,
-    });
+    const queryNeedle = programQuery?.trim() || level?.trim();
+
+    const [company, academicLevels, courses, feeStructures] = await Promise.all([
+      prisma.company.findUnique({
+        where: { id: context.companyId },
+        select: { id: true, name: true, category: true, description: true, contactPhone: true, contactEmail: true },
+      }),
+      prisma.academicLevel
+        .findMany({
+          where: {
+            companyId: context.companyId,
+            ...(queryNeedle ? { name: { contains: queryNeedle, mode: "insensitive" } } : {}),
+          },
+          select: { id: true, name: true, description: true },
+          take: 15,
+        })
+        .catch(() => []),
+      prisma.course
+        .findMany({
+          where: {
+            companyId: context.companyId,
+            ...(queryNeedle
+              ? {
+                OR: [
+                  { title: { contains: queryNeedle, mode: "insensitive" } },
+                  { description: { contains: queryNeedle, mode: "insensitive" } },
+                ],
+              }
+              : {}),
+          },
+          select: { id: true, title: true, description: true, price: true },
+          take: 15,
+        })
+        .catch(() => []),
+      prisma.feeStructure
+        .findMany({
+          where: {
+            companyId: context.companyId,
+          },
+          select: { id: true, name: true, year: true, term: true, amount: true },
+          take: 15,
+        })
+        .catch(() => []),
+    ]);
+
+    const programs = [
+      ...academicLevels.map((al: any) => ({
+        type: "ACADEMIC_LEVEL",
+        name: al.name,
+        details: al.description || "Academic grade/level",
+        termFeeKES:
+          feeStructures.find((f: any) => f.name?.toLowerCase().includes(String(al.name || "").toLowerCase()))?.amount ??
+          null,
+      })),
+      ...courses.map((c: any) => ({
+        type: "COURSE",
+        name: c.title,
+        details: c.description,
+        termFeeKES: c.price ?? null,
+      })),
+    ];
 
     return {
       success: true,
@@ -2006,15 +2183,15 @@ WorkforceToolRegistry.registerTool({
         institutionName: company?.name || "Academic Institution",
         contactEmail: company?.contactEmail,
         contactPhone: company?.contactPhone,
-        programsCount: courses.length,
-        programs: courses.map((c) => ({
-          name: c.name,
-          details: c.description,
-          termFeeKES: c.sellingPrice,
-          tags: c.tags,
-        })),
+        programsCount: programs.length,
+        feeStructuresCount: feeStructures.length,
+        programs,
+        feeStructures,
       },
-      summaryForAgent: `Retrieved academic catalog for ${company?.name || "School"}: ${courses.length} courses/fee items on record. Programs include: ${courses.slice(0, 3).map((c) => `${c.name} (Term fee: KES ${c.sellingPrice})`).join(", ")}.`,
+      summaryForAgent: `Retrieved academic catalog for ${company?.name || "School"}: ${programs.length} academic levels/courses and ${feeStructures.length} fee structure(s) found. Programs include: ${programs
+        .slice(0, 4)
+        .map((p) => `${p.name}${p.termFeeKES ? ` (Fee: KES ${p.termFeeKES})` : ""}`)
+        .join(", ") || "None matching filter"}.`,
     };
   },
 });
@@ -2033,11 +2210,22 @@ WorkforceToolRegistry.registerTool({
       return { success: false, error: "Store companyId context required." };
     }
 
-    const services = await prisma.product.findMany({
+    const { specialtyQuery } = rawArgs as { specialtyQuery?: string };
+
+    const services = await prisma.service.findMany({
       where: {
         companyId: context.companyId,
+        status: "ACTIVE",
+        ...(specialtyQuery
+          ? {
+            OR: [
+              { name: { contains: specialtyQuery, mode: "insensitive" } },
+              { description: { contains: specialtyQuery, mode: "insensitive" } },
+            ],
+          }
+          : {}),
       },
-      select: { id: true, name: true, description: true, sellingPrice: true, isAvailable: true },
+      select: { id: true, name: true, description: true, price: true, duration: true, status: true },
       take: 15,
     });
 
@@ -2048,11 +2236,12 @@ WorkforceToolRegistry.registerTool({
         services: services.map((s) => ({
           specialty: s.name,
           description: s.description,
-          consultationFeeKES: s.sellingPrice,
-          available: s.isAvailable,
+          consultationFeeKES: s.price,
+          duration: s.duration,
+          available: s.status === "ACTIVE",
         })),
       },
-      summaryForAgent: `Clinic offers ${services.length} registered clinical services/consultations. Consultations include: ${services.slice(0, 3).map((s) => `${s.name} (Fee: KES ${s.sellingPrice})`).join(", ")}.`,
+      summaryForAgent: `Clinic offers ${services.length} registered clinical services/consultations. Consultations include: ${services.slice(0, 3).map((s) => `${s.name} (Fee: KES ${s.price})`).join(", ")}.`,
     };
   },
 });
@@ -2074,7 +2263,7 @@ WorkforceToolRegistry.registerTool({
       return { success: false, error: "Store companyId context required." };
     }
 
-    const { propertyType, minBedrooms, maxPrice } = rawArgs as {
+    const { location, propertyType, minBedrooms, maxPrice } = rawArgs as {
       location?: string;
       propertyType?: string;
       minBedrooms?: number;
@@ -2086,6 +2275,7 @@ WorkforceToolRegistry.registerTool({
       where: {
         ...(context.companyId ? { companyId: context.companyId } : {}),
         status: "AVAILABLE",
+        ...(location ? { address: { contains: location, mode: "insensitive" } } : {}),
         ...(propertyType ? { type: propertyType } : {}),
         ...(minBedrooms ? { bedrooms: { gte: minBedrooms } } : {}),
         ...(maxPrice ? { price: { lte: maxPrice } } : {}),
@@ -2125,12 +2315,16 @@ WorkforceToolRegistry.registerTool({
 
 WorkforceToolRegistry.registerTool({
   name: "delegateToAgent",
-  description: "Controlled agent-to-agent delegation: Passes an explicit subtask to another specialized store agent without creating loops.",
+  description: "Controlled agent-to-agent delegation: Passes an explicit subtask to another specialized store agent with depth and cycle guards.",
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.EXECUTE,
   costCredits: 0.5,
+  inputSchema: z.object({
+    targetAgentKey: z.string().min(2),
+    subtaskBrief: z.string().min(5),
+  }),
   parameters: {
-    targetAgentKey: "string (INVENTORY_MANAGER, SUPPORT_AGENT, ORDER_FULFILMENT_AGENT, FINANCE_ASSISTANT, APPOINTMENT_AGENT)",
+    targetAgentKey: "string (INVENTORY_MANAGER, SUPPORT_AGENT, ORDER_FULFILMENT_AGENT, FINANCE_ASSISTANT, APPOINTMENT_AGENT, MARKETING_MANAGER, BUSINESS_ANALYST, SALES_AGENT)",
     subtaskBrief: "string",
   },
   execute: async (rawArgs, context) => {
@@ -2140,7 +2334,7 @@ WorkforceToolRegistry.registerTool({
     };
 
     // Guard recursion depth
-    const currentDepth = (context as any).delegationDepth || 0;
+    const currentDepth = context.delegationDepth || 0;
     if (currentDepth >= 2) {
       return {
         success: false,
@@ -2148,14 +2342,57 @@ WorkforceToolRegistry.registerTool({
       };
     }
 
+    // Guard cycles (A -> B -> A)
+    const chain = Array.isArray(context.delegationChain) ? context.delegationChain : [];
+    const currentAgent = context.agentKey ? String(context.agentKey) : "";
+    if (targetAgentKey === currentAgent || chain.includes(targetAgentKey)) {
+      return {
+        success: false,
+        error: `Circular delegation detected: '${targetAgentKey}' is already in the active delegation chain.`,
+      };
+    }
+
+    // Validate target agent exists and is STORE-level (prevent cross-level privilege escalation)
+    const { WorkforceAgentRegistry } = await import("./agentRegistry");
+    const targetDef = WorkforceAgentRegistry.getAgent(targetAgentKey as any);
+    if (!targetDef || targetDef.level !== AgentWorkforceLevel.STORE) {
+      return {
+        success: false,
+        error: `Target agent '${targetAgentKey}' is not a valid Store-level specialist agent.`,
+      };
+    }
+
+    // Execute real child agent task via WorkforceOrchestrator
+    const { workforceOrchestrator } = await import("./orchestrator");
+    const childResult = await workforceOrchestrator.execute(
+      {
+        agentKey: targetDef.key,
+        prompt: subtaskBrief,
+        maxSteps: 3,
+      },
+      {
+        ...context,
+        agentKey: targetDef.key,
+        allowedTools: undefined, // Resolved authoritatively for target agent
+        permissionLevel: undefined,
+        taskId: undefined, // Create dedicated linked child task
+        delegationDepth: currentDepth + 1,
+        delegationChain: [...chain, currentAgent].filter(Boolean),
+      },
+    );
+
     return {
-      success: true,
+      success: childResult.status === "COMPLETED" || childResult.status === "WAITING_APPROVAL",
       data: {
         delegatedTo: targetAgentKey,
-        brief: subtaskBrief,
+        childTaskId: childResult.taskId,
+        childStatus: childResult.status,
+        childReply: childResult.reply,
+        childToolCalls: childResult.toolCallsExecuted,
+        creditsUsed: childResult.creditsUsed,
         depth: currentDepth + 1,
       },
-      summaryForAgent: `Subtask successfully coordinated with ${targetAgentKey}: "${subtaskBrief}". In your final response, integrate this specialized specialist feedback for the customer.`,
+      summaryForAgent: `Specialist '${targetDef.name}' (${targetAgentKey}) completed subtask [Status: ${childResult.status}]:\n${childResult.reply}`,
     };
   },
 });

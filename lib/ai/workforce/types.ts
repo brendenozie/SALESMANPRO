@@ -109,6 +109,9 @@ export interface WorkforceExecutionContext {
   creditBudget?: number;
   channel?: string;
   permissionLevel?: AgentPermissionLevel;
+  allowedTools?: string[];
+  delegationDepth?: number;
+  delegationChain?: string[];
   estimatedCredits?: number;
   metadata?: Record<string, unknown>;
 }

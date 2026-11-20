@@ -69,7 +69,7 @@ export class AgentRunner {
     return {
       reply: executionResult.reply,
       status: executionResult.status,
-      toolCalls: executionResult.toolCalls,
+      toolCalls: executionResult.toolCallsExecuted,
       creditsConsumed: executionResult.creditsConsumed,
       latencyMs: executionResult.latencyMs,
       taskId: executionResult.taskId,
