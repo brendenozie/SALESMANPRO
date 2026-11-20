@@ -52,7 +52,7 @@ function record(
 
 async function runBenchmark() {
   console.log("========================================================================");
-  console.log("  SALESMANPRO AI AGENTS — CERTIFICATION BENCHMARK SUITE (45 CHECKS)");
+  console.log("  SALESMANPRO AI AGENTS — CERTIFICATION BENCHMARK SUITE (47 CHECKS)");
   console.log("========================================================================\n");
 
   const allAgents = WorkforceAgentRegistry.listAllAgents();
@@ -338,8 +338,8 @@ async function runBenchmark() {
     "TOOL-01",
     "TOOL_EXECUTION_AND_SCHEMAS",
     "P1",
-    "Core write/operational tools define Zod inputSchema validation",
-    toolsWithZod.length >= 6,
+    "100% of registered workforce tools define runtime Zod inputSchema validation",
+    toolsWithZod.length === uniqueToolNames.length,
     `${toolsWithZod.length}/${uniqueToolNames.length} tools define runtime Zod inputSchema validation.`,
   );
 
@@ -834,6 +834,35 @@ async function runBenchmark() {
       : "Missing Level 2/3 telemetry tools.",
   );
 
+  const taskServiceSrc = readSrc("lib/ai/mascot/taskService.ts");
+  const nPlusOneEliminated =
+    taskServiceSrc.includes("mapRecordToMascotTask") &&
+    !/for\s*\(const r of records\)[\s\S]{0,120}getTaskById/.test(taskServiceSrc);
+  record(
+    "PERF-01",
+    "PERFORMANCE_AND_OPTIMALITY",
+    "P2",
+    "MascotTaskService.getTasksForTenant uses single batched query (N+1 eliminated)",
+    nPlusOneEliminated,
+    nPlusOneEliminated
+      ? "getTasksForTenant maps batched Prisma records via mapRecordToMascotTask with Promise.all."
+      : "N+1 getTaskById loop still present in taskService.ts.",
+  );
+
+  const hasRedisToolCache =
+    toolRegSrc.includes("withToolCache(`wf:store_summary:") &&
+    toolRegSrc.includes("withToolCache(`wf:launch_audit:");
+  record(
+    "PERF-02",
+    "PERFORMANCE_AND_OPTIMALITY",
+    "P2",
+    "Read-heavy store audit tools (getStoreOperationalSummary & auditStoreLaunchReadiness) use 60s Redis caching",
+    hasRedisToolCache,
+    hasRedisToolCache
+      ? "60s Redis withToolCache wrapper active on getStoreOperationalSummary and auditStoreLaunchReadiness."
+      : "Missing 60s Redis caching on store audit tools.",
+  );
+
   // -------------------------------------------------------------------------
   // SUMMARY & EXPORT
   // -------------------------------------------------------------------------
@@ -871,6 +900,7 @@ async function runBenchmark() {
   if (outName !== "baseline" && failedCount > 0) {
     process.exit(1);
   }
+  process.exit(0);
 }
 
 runBenchmark().catch((err) => {

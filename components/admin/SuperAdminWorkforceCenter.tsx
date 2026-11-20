@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import MascotRichMessage from "@/components/ai/mascot/MascotRichMessage";
 import {
   ShieldCheckIcon,
   CpuChipIcon,
@@ -1541,8 +1542,8 @@ export default function SuperAdminWorkforceCenter() {
                   <span className="font-semibold text-emerald-400">Execution Succeeded</span>
                   <span>{executionResult.creditsUsed} cr</span>
                 </div>
-                <div className="text-slate-200 whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
-                  {executionResult.reply}
+                <div className="max-h-60 overflow-y-auto">
+                  <MascotRichMessage text={executionResult.reply || ""} isUser={false} />
                 </div>
               </div>
             )}

@@ -43,7 +43,11 @@ export async function GET(req: NextRequest) {
     }
 
     if (status) {
-      where.status = status;
+      if (status === "OPEN" || status === "PENDING") {
+        where.status = { in: ["OPEN", "PENDING"] };
+      } else {
+        where.status = status;
+      }
     }
 
     const escalations = await prisma.aIAgentEscalation.findMany({
@@ -58,7 +62,7 @@ export async function GET(req: NextRequest) {
     });
 
     const pendingCount = await prisma.aIAgentEscalation.count({
-      where: { ...where, status: "PENDING" },
+      where: { ...where, status: { in: ["OPEN", "PENDING"] } },
     });
 
     return NextResponse.json({

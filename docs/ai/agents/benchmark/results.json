@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-11-20T10:37:22.786Z",
+  "timestamp": "2026-11-20T12:36:43.535Z",
   "mode": "results",
-  "totalChecks": 45,
-  "passed": 45,
+  "totalChecks": 47,
+  "passed": 47,
   "failed": 0,
   "passRatePct": 100,
   "p0Failures": 0,
@@ -132,9 +132,9 @@
       "id": "TOOL-01",
       "category": "TOOL_EXECUTION_AND_SCHEMAS",
       "severity": "P1",
-      "title": "Core write/operational tools define Zod inputSchema validation",
+      "title": "100% of registered workforce tools define runtime Zod inputSchema validation",
       "passed": true,
-      "evidence": "18/50 tools define runtime Zod inputSchema validation."
+      "evidence": "50/50 tools define runtime Zod inputSchema validation."
     },
     {
       "id": "TOOL-02",
@@ -367,6 +367,22 @@
       "title": "Platform & Marketplace agents equipped with store activation, churn, and liquidity telemetry tools",
       "passed": true,
       "evidence": "Activation, churn, and liquidity telemetry tools registered and wired to Level 2 & 3 agents."
+    },
+    {
+      "id": "PERF-01",
+      "category": "PERFORMANCE_AND_OPTIMALITY",
+      "severity": "P2",
+      "title": "MascotTaskService.getTasksForTenant uses single batched query (N+1 eliminated)",
+      "passed": true,
+      "evidence": "getTasksForTenant maps batched Prisma records via mapRecordToMascotTask with Promise.all."
+    },
+    {
+      "id": "PERF-02",
+      "category": "PERFORMANCE_AND_OPTIMALITY",
+      "severity": "P2",
+      "title": "Read-heavy store audit tools (getStoreOperationalSummary & auditStoreLaunchReadiness) use 60s Redis caching",
+      "passed": true,
+      "evidence": "60s Redis withToolCache wrapper active on getStoreOperationalSummary and auditStoreLaunchReadiness."
     }
   ]
 }

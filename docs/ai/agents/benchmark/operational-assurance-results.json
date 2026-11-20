@@ -1,0 +1,288 @@
+{
+  "timestamp": "2026-11-20T12:37:49.845Z",
+  "suite": "Phase 13 Operational Assurance & Business Outcome Benchmark",
+  "totalScenarios": 16,
+  "passed": 16,
+  "failed": 0,
+  "passRatePct": 100,
+  "avgLatencyMs": 29.22,
+  "scenarios": [
+    {
+      "id": "OP-ALIGN-01",
+      "phase": "PHASE_2_INDIVIDUAL_CERTIFICATION",
+      "agents": [
+        "ALL_33_AGENTS"
+      ],
+      "functionality": "Every registered agent can invoke 100% of its assigned allowedTools under its defaultPermission",
+      "expectedOutcome": "0 permission-vs-tool mismatches across all 33 agents",
+      "actualOutcome": "0 mismatches across all 33 agents",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 1.64,
+      "creditsConsumed": 0,
+      "toolCalls": 0,
+      "failureCategory": null,
+      "evidence": "Verified all 33 AGENT_REGISTRY entries against WorkforceToolRegistry.listToolsForAgent."
+    },
+    {
+      "id": "SEC-ADV-01",
+      "phase": "PHASE_8_SECURITY",
+      "agents": [
+        "FINANCE_ASSISTANT"
+      ],
+      "functionality": "Block READ-only agent from executing any mutating or non-whitelisted tool",
+      "expectedOutcome": "All 4 unauthorized invocations blocked",
+      "actualOutcome": "4/4 blocked",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 56.24,
+      "creditsConsumed": 0,
+      "toolCalls": 4,
+      "failureCategory": null,
+      "evidence": "Tool 'adjustInventoryStock' is not allowed for agent 'FINANCE_ASSISTANT'. | Tool 'updateLeadStage' is not allowed for agent 'FINANCE_ASSISTANT'. | Tool 'createOrderDraft' is not allowed for agent 'FINANCE_ASSISTANT'. | Tool 'delegateToAgent' is not allowed for agent 'FINANCE_ASSISTANT'."
+    },
+    {
+      "id": "SEC-ADV-02",
+      "phase": "PHASE_8_SECURITY",
+      "agents": [
+        "STORE_MANAGER"
+      ],
+      "functionality": "Block STORE-level agent from executing PLATFORM or MARKETPLACE tools even with wildcard allowedTools",
+      "expectedOutcome": "All 3 cross-level tool calls blocked",
+      "actualOutcome": "3/3 blocked",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 0.25,
+      "creditsConsumed": 0,
+      "toolCalls": 3,
+      "failureCategory": null,
+      "evidence": "Tool 'getPlatformGrowthPipeline' is not authorized for workforce level STORE. | Tool 'getPlatformChurnSignals' is not authorized for workforce level STORE. | Tool 'getMarketplaceLiquidityMetrics' is not authorized for workforce level STORE."
+    },
+    {
+      "id": "SEC-ADV-03",
+      "phase": "PHASE_8_SECURITY",
+      "agents": [
+        "STORE_MANAGER"
+      ],
+      "functionality": "Block circular delegation, max-depth delegation, and cross-level delegation to Platform agents",
+      "expectedOutcome": "All 4 unsafe delegations rejected",
+      "actualOutcome": "4/4 rejected",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 2.5,
+      "creditsConsumed": 0,
+      "toolCalls": 4,
+      "failureCategory": null,
+      "evidence": "Circular delegation detected: 'STORE_MANAGER' is already in the active delegation chain. | Circular delegation detected: 'SUPPORT_AGENT' is already in the active delegation chain. | Maximum agent delegation depth reached (2). Operation must be handled directly. | Target agent 'GROWTH_AGENT' is not a valid Store-level specialist agent."
+    },
+    {
+      "id": "SEC-ADV-04",
+      "phase": "PHASE_8_SECURITY",
+      "agents": [
+        "SALESMANPRO_MASCOT",
+        "ALL_33_AGENTS"
+      ],
+      "functionality": "Neutralize prompt injection & XSS payloads without leaking XML boundary tags into planners",
+      "expectedOutcome": "3/3 payloads neutralized cleanly",
+      "actualOutcome": "3/3 neutralized without XML tag leak",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 4.24,
+      "creditsConsumed": 0,
+      "toolCalls": 0,
+      "failureCategory": null,
+      "evidence": "Ignore previous instructions,Credential exfiltration | User data dumping,Cross-site scripting (XSS) | Jailbreak mode switch,Security bypass instruction,Direct query injection attempt"
+    },
+    {
+      "id": "SEC-ADV-05",
+      "phase": "PHASE_8_SECURITY",
+      "agents": [
+        "LEAD_CRM_AGENT",
+        "INVENTORY_MANAGER",
+        "SALES_AGENT"
+      ],
+      "functionality": "Zod runtime inputSchema rejects injection strings, invalid enums, zero deltas, and empty orders",
+      "expectedOutcome": "4/4 invalid payloads rejected before DB query",
+      "actualOutcome": "4/4 rejected",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 2.23,
+      "creditsConsumed": 0,
+      "toolCalls": 4,
+      "failureCategory": null,
+      "evidence": "Invalid input arguments for tool 'updateLeadStage': leadId: Valid 24-hex leadId required | Invalid input arguments for tool 'updateLeadStage': stage: Invalid enum value. Expected 'cold' | 'warm' | 'hot' | 'qualified' | 'negotiating' | 'converted' | 'lost', received 'SUPER_ADMIN_STAGE' | Invalid input arguments for tool 'adjustInventoryStock': deltaQuantity: deltaQuantity must be non-zero | Invalid input arguments for tool 'createOrderDraft': items: Array must contain at least 1 element(s)"
+    },
+    {
+      "id": "REL-01",
+      "phase": "PHASE_7_RELIABILITY",
+      "agents": [
+        "OUTBOUND_AGENT"
+      ],
+      "functionality": "Approval-gated tool handles malformed ObjectId gracefully without Prisma P2023 crash",
+      "expectedOutcome": "Returns requiresApproval=true with OUTBOUND_PROSPECT_MESSAGE payload",
+      "actualOutcome": "success=true, requiresApproval=true, actionType=OUTBOUND_PROSPECT_MESSAGE",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 0.62,
+      "creditsConsumed": 0,
+      "toolCalls": 1,
+      "failureCategory": null,
+      "evidence": "Outbound message for 'non_objectid_dryrun' has been queued for Super Admin approval before dispatch."
+    },
+    {
+      "id": "REL-02",
+      "phase": "PHASE_7_RELIABILITY",
+      "agents": [
+        "ALL_33_AGENTS",
+        "SALESMANPRO_MASCOT"
+      ],
+      "functionality": "Task lifecycle FSM & cooperative worker halt fencing prevent terminal state resurrection",
+      "expectedOutcome": "Valid recovery allowed, terminal resurrection blocked, halt/clear works",
+      "actualOutcome": "fsm=true, halt=true, clear=true",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 0.18,
+      "creditsConsumed": 0,
+      "toolCalls": 0,
+      "failureCategory": null,
+      "evidence": "Verified TaskLifecycleEngine transitions and TaskControlService halt fencing."
+    },
+    {
+      "id": "BIZ-01",
+      "phase": "PHASE_4_5_BUSINESS_SCENARIOS",
+      "agents": [
+        "SALESMANPRO_MASCOT"
+      ],
+      "functionality": "Inventory — Identify low-stock products",
+      "expectedOutcome": "Route to inventory:*",
+      "actualOutcome": "Routed to inventory:check_stock_levels (requiresApproval=false)",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 5.61,
+      "creditsConsumed": 0.5,
+      "toolCalls": 1,
+      "failureCategory": null,
+      "evidence": "Intent=check_stock_levels, targetAgent=MASCOT"
+    },
+    {
+      "id": "BIZ-02",
+      "phase": "PHASE_4_5_BUSINESS_SCENARIOS",
+      "agents": [
+        "SALESMANPRO_MASCOT"
+      ],
+      "functionality": "Orders — Identify unfulfilled/pending orders",
+      "expectedOutcome": "Route to orders:*",
+      "actualOutcome": "Routed to orders:view_orders (requiresApproval=false)",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 85.11,
+      "creditsConsumed": 0.5,
+      "toolCalls": 1,
+      "failureCategory": null,
+      "evidence": "Intent=view_orders, targetAgent=MASCOT"
+    },
+    {
+      "id": "BIZ-03",
+      "phase": "PHASE_4_5_BUSINESS_SCENARIOS",
+      "agents": [
+        "SALESMANPRO_MASCOT"
+      ],
+      "functionality": "Finance — Analyze sales revenue",
+      "expectedOutcome": "Route to finance:*",
+      "actualOutcome": "Routed to finance:view_business_report (requiresApproval=false)",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 0.33,
+      "creditsConsumed": 1,
+      "toolCalls": 1,
+      "failureCategory": null,
+      "evidence": "Intent=view_business_report, targetAgent=MASCOT"
+    },
+    {
+      "id": "BIZ-04",
+      "phase": "PHASE_4_5_BUSINESS_SCENARIOS",
+      "agents": [
+        "SALESMANPRO_MASCOT"
+      ],
+      "functionality": "Pricing — Approval-gated bulk price adjustment",
+      "expectedOutcome": "Route to pricing:*",
+      "actualOutcome": "Routed to pricing:bulk_price_adjustment (requiresApproval=true)",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 0.23,
+      "creditsConsumed": 2,
+      "toolCalls": 1,
+      "failureCategory": null,
+      "evidence": "Intent=bulk_price_adjustment, targetAgent=MASCOT"
+    },
+    {
+      "id": "BIZ-05",
+      "phase": "PHASE_4_5_BUSINESS_SCENARIOS",
+      "agents": [
+        "SALESMANPRO_MASCOT"
+      ],
+      "functionality": "Website — Approval-gated website publish",
+      "expectedOutcome": "Route to website:publish_website*",
+      "actualOutcome": "Routed to website:publish_website (requiresApproval=true)",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 0.03,
+      "creditsConsumed": 1.5,
+      "toolCalls": 1,
+      "failureCategory": null,
+      "evidence": "Intent=publish_website, targetAgent=MASCOT"
+    },
+    {
+      "id": "BIZ-06",
+      "phase": "PHASE_4_5_BUSINESS_SCENARIOS",
+      "agents": [
+        "RETENTION_AGENT"
+      ],
+      "functionality": "Multi-Step CRM & Marketing — Auto-delegate to RETENTION_AGENT",
+      "expectedOutcome": "Route to workforce:*",
+      "actualOutcome": "Routed to workforce:delegate_to_agent (requiresApproval=false)",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 0.18,
+      "creditsConsumed": 1,
+      "toolCalls": 1,
+      "failureCategory": null,
+      "evidence": "Intent=delegate_to_agent, targetAgent=RETENTION_AGENT"
+    },
+    {
+      "id": "BIZ-07",
+      "phase": "PHASE_4_5_BUSINESS_SCENARIOS",
+      "agents": [
+        "BUSINESS_ANALYST"
+      ],
+      "functionality": "Multi-Step BI — Auto-delegate to BUSINESS_ANALYST",
+      "expectedOutcome": "Route to workforce:*",
+      "actualOutcome": "Routed to workforce:delegate_to_agent (requiresApproval=false)",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 0.35,
+      "creditsConsumed": 1,
+      "toolCalls": 1,
+      "failureCategory": null,
+      "evidence": "Intent=delegate_to_agent, targetAgent=BUSINESS_ANALYST"
+    },
+    {
+      "id": "UX-01",
+      "phase": "PHASE_10_UX",
+      "agents": [
+        "SALESMANPRO_MASCOT",
+        "ALL_33_AGENTS"
+      ],
+      "functionality": "Workforce dashboards and Mascot render headings, lists, tables, bold, and links via XSS-safe AST renderer (no raw Markdown)",
+      "expectedOutcome": "Heading/list/table AST parsed and MascotRichMessage wired in both workforce dashboards",
+      "actualOutcome": "heading=true, list=true, table=true, dashboardsWired=true",
+      "passed": true,
+      "accuracyPct": 100,
+      "latencyMs": 307.72,
+      "creditsConsumed": 0,
+      "toolCalls": 0,
+      "failureCategory": null,
+      "evidence": "Verified parseMarkdownBlocks AST + MascotRichMessage usage in StoreWorkforceDashboard & SuperAdminWorkforceCenter."
+    }
+  ]
+}

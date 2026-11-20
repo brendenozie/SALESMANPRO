@@ -119,6 +119,20 @@ export class MascotTaskPlanner {
     }
 
     // --- PRIORITY 0c: Website Builder Capabilities ---
+    if (/\b(publish.*website|website.*publish|publish.*changes live)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "website:publish_website");
+      return {
+        intent: "publish_website",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "EXECUTE",
+        requiresApproval: true,
+        creditCost: cap.creditCost,
+        explanation: "Publish website builder draft changes live.",
+      };
+    }
+
     if (
       /\b(what theme|active theme|website pages|website sections|unpublished draft|website status|create a website|website for my business|build a website|my website|storefront theme)\b/i.test(
         promptLower,
@@ -134,20 +148,6 @@ export class MascotTaskPlanner {
         requiresApproval: false,
         creditCost: cap.creditCost,
         explanation: "Inspect storefront website configuration, theme, pages, and builder links.",
-      };
-    }
-
-    if (/\b(publish.*website|website.*publish|publish.*changes live)\b/i.test(promptLower)) {
-      const cap = this.findAuthorizedCap(authorizedCaps, "website:publish_website");
-      return {
-        intent: "publish_website",
-        capabilityId: cap.id,
-        capability: cap,
-        entities: { prompt: activePrompt },
-        actionType: "EXECUTE",
-        requiresApproval: true,
-        creditCost: cap.creditCost,
-        explanation: "Publish website builder draft changes live.",
       };
     }
 

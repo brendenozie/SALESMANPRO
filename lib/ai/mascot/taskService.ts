@@ -226,17 +226,17 @@ export class MascotTaskService {
     const initialSubtasks: MascotSubtask[] =
       subtasks.length > 0
         ? subtasks.map((st) => ({
-            id: st.id,
-            title: st.title,
-            status: "PENDING",
-            dependsOn: st.dependsOn || [],
-            progress: 0,
-          }))
+          id: st.id,
+          title: st.title,
+          status: "PENDING",
+          dependsOn: st.dependsOn || [],
+          progress: 0,
+        }))
         : [
-            { id: "step_prepare", title: "Validate & Prepare Data", status: "PENDING", progress: 0 },
-            { id: "step_execute", title: "Process Operation", status: "PENDING", dependsOn: ["step_prepare"], progress: 0 },
-            { id: "step_verify", title: "Verify Outcome in Database", status: "PENDING", dependsOn: ["step_execute"], progress: 0 },
-          ];
+          { id: "step_prepare", title: "Validate & Prepare Data", status: "PENDING", progress: 0 },
+          { id: "step_execute", title: "Process Operation", status: "PENDING", dependsOn: ["step_prepare"], progress: 0 },
+          { id: "step_verify", title: "Verify Outcome in Database", status: "PENDING", dependsOn: ["step_execute"], progress: 0 },
+        ];
 
     // 4. Create Prisma AIAgentTask record
     const taskRecord = await (prisma as any).aIAgentTask.create({
@@ -410,6 +410,14 @@ export class MascotTaskService {
       }
     }
 
+    return this.mapRecordToMascotTask(task, companyId);
+  }
+
+  /**
+   * Maps a raw Prisma AIAgentTask row (with latest approval included) into MascotTaskRecord
+   * without issuing additional database queries.
+   */
+  private static mapRecordToMascotTask(task: any, companyId: string): MascotTaskRecord {
     const inputData = (task.input as any) || {};
     const outputData = (task.output as any) || {};
     const mascotState: MascotTaskState = this.mapPrismaToMascotState(task.status, inputData.mascotState);
@@ -438,7 +446,6 @@ export class MascotTaskService {
     const subtasks: MascotSubtask[] = inputData.subtasks || [];
     const auditTrail = inputData.auditTrail || [];
 
-    // Calculate progress
     const completedSubtasks = subtasks.filter((s) => s.status === "COMPLETED").length;
     const progressPercent = subtasks.length > 0 ? Math.round((completedSubtasks / subtasks.length) * 100) : mascotState === "COMPLETED" ? 100 : 0;
 
@@ -485,6 +492,7 @@ export class MascotTaskService {
 
   /**
    * Retrieves tasks for a store with filtering, pagination, and strict tenant boundaries.
+   * Uses a single batched query (eliminates N+1 per-task findUnique calls).
    */
   public static async getTasksForTenant(
     companyId: string,
@@ -493,9 +501,10 @@ export class MascotTaskService {
   ): Promise<{ tasks: MascotTaskRecord[]; total: number }> {
     const where: any = {};
     if (!isSuperAdmin) {
-      if (isValidObjectId(companyId)) {
-        where.companyId = companyId;
+      if (!isValidObjectId(companyId)) {
+        return { tasks: [], total: 0 };
       }
+      where.companyId = companyId;
     }
 
     if (filter.status) {
@@ -512,25 +521,25 @@ export class MascotTaskService {
       where.title = { contains: filter.search, mode: "insensitive" };
     }
 
-    const total = await (prisma as any).aIAgentTask.count({ where });
-    const records = await (prisma as any).aIAgentTask.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: filter.limit || 20,
-      skip: filter.offset || 0,
-      include: {
-        approvals: {
-          orderBy: { createdAt: "desc" },
-          take: 1,
+    const [total, records] = await Promise.all([
+      (prisma as any).aIAgentTask.count({ where }),
+      (prisma as any).aIAgentTask.findMany({
+        where,
+        orderBy: { createdAt: "desc" },
+        take: filter.limit || 20,
+        skip: filter.offset || 0,
+        include: {
+          approvals: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+          },
         },
-      },
-    });
+      }),
+    ]);
 
-    const tasks: MascotTaskRecord[] = [];
-    for (const r of records) {
-      const task = await this.getTaskById(r.id, companyId, isSuperAdmin);
-      if (task) tasks.push(task);
-    }
+    const tasks: MascotTaskRecord[] = records.map((r: any) =>
+      this.mapRecordToMascotTask(r, companyId),
+    );
 
     return { tasks, total };
   }

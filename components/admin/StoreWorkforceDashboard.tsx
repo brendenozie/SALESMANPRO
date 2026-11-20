@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import MascotRichMessage from "@/components/ai/mascot/MascotRichMessage";
 import {
   SparklesIcon,
   CheckCircleIcon,
@@ -143,7 +144,7 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
         fetch("/api/ai/workforce/agents?level=STORE"),
         fetch("/api/ai/workforce/metrics"),
         fetch("/api/ai/workforce/approvals?status=PENDING"),
-        fetch("/api/ai/workforce/escalations?status=PENDING"),
+        fetch("/api/ai/workforce/escalations?status=OPEN"),
       ]);
 
       const [agentsData, metricsData, approvalsData, escalationsData] = await Promise.all([
@@ -364,11 +365,10 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
       <div className="flex border-b border-slate-200 dark:border-slate-800 gap-6 text-sm font-medium overflow-x-auto no-scrollbar">
         <button
           onClick={() => setActiveTab("roster")}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === "roster"
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === "roster"
               ? "border-emerald-600 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400 font-semibold"
               : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
+            }`}
         >
           <UserGroupIcon className="w-4 h-4" />
           AI Employees ({agents.length})
@@ -379,11 +379,10 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
             setActiveTab("briefing");
             if (!briefing && !generatingBriefing) handleGenerateBriefing();
           }}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === "briefing"
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === "briefing"
               ? "border-emerald-600 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400 font-semibold"
               : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
+            }`}
         >
           <SparklesIcon className="w-4 h-4" />
           Daily Store Briefing
@@ -391,11 +390,10 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
 
         <button
           onClick={() => setActiveTab("approvals")}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors relative whitespace-nowrap ${
-            activeTab === "approvals"
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors relative whitespace-nowrap ${activeTab === "approvals"
               ? "border-emerald-600 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400 font-semibold"
               : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
+            }`}
         >
           <ShieldCheckIcon className="w-4 h-4" />
           Approvals Required
@@ -408,11 +406,10 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
 
         <button
           onClick={() => setActiveTab("escalations")}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors relative whitespace-nowrap ${
-            activeTab === "escalations"
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors relative whitespace-nowrap ${activeTab === "escalations"
               ? "border-emerald-600 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400 font-semibold"
               : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
+            }`}
         >
           <ChatBubbleLeftRightIcon className="w-4 h-4" />
           Customer Escalations
@@ -425,11 +422,10 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
 
         <button
           onClick={() => setActiveTab("activity")}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === "activity"
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === "activity"
               ? "border-emerald-600 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400 font-semibold"
               : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
+            }`}
         >
           <QueueListIcon className="w-4 h-4" />
           Activity & Telemetry
@@ -437,11 +433,10 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
 
         <button
           onClick={() => setActiveTab("simulation")}
-          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${
-            activeTab === "simulation"
+          className={`pb-3 flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap ${activeTab === "simulation"
               ? "border-emerald-600 dark:border-emerald-400 text-emerald-600 dark:text-emerald-400 font-semibold"
               : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-          }`}
+            }`}
         >
           <BeakerIcon className="w-4 h-4" />
           Agent Lab & Simulation
@@ -455,11 +450,10 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
             {agents.map((agent) => (
               <div
                 key={agent.key}
-                className={`bg-white dark:bg-slate-900 border rounded-2xl p-5 flex flex-col justify-between transition-all shadow-sm ${
-                  agent.enabled
+                className={`bg-white dark:bg-slate-900 border rounded-2xl p-5 flex flex-col justify-between transition-all shadow-sm ${agent.enabled
                     ? "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
                     : "border-slate-200 dark:border-slate-800/50 opacity-60"
-                }`}
+                  }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-3">
@@ -472,15 +466,13 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
                     <div className="flex items-center gap-2">
                       <button
                         onClick={() => handleToggleAgent(agent.key, agent.enabled)}
-                        className={`w-11 h-6 rounded-full transition-colors relative flex items-center p-0.5 ${
-                          agent.enabled ? "bg-emerald-600 dark:bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"
-                        }`}
+                        className={`w-11 h-6 rounded-full transition-colors relative flex items-center p-0.5 ${agent.enabled ? "bg-emerald-600 dark:bg-emerald-500" : "bg-slate-300 dark:bg-slate-700"
+                          }`}
                         title={agent.enabled ? "Disable Agent" : "Enable Agent"}
                       >
                         <div
-                          className={`w-5 h-5 rounded-full bg-white transition-transform shadow-sm ${
-                            agent.enabled ? "translate-x-5" : "translate-x-0"
-                          }`}
+                          className={`w-5 h-5 rounded-full bg-white transition-transform shadow-sm ${agent.enabled ? "translate-x-5" : "translate-x-0"
+                            }`}
                         />
                       </button>
                     </div>
@@ -554,8 +546,8 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
               <p className="text-sm">Auditing inventory, orders, and sales trends...</p>
             </div>
           ) : briefing ? (
-            <div className="prose dark:prose-invert max-w-none text-slate-700 dark:text-slate-200 text-sm whitespace-pre-wrap leading-relaxed bg-slate-50 dark:bg-slate-950/60 p-6 rounded-xl border border-slate-200 dark:border-slate-800/80">
-              {briefing}
+            <div className="bg-slate-50 dark:bg-slate-950/60 p-6 rounded-xl border border-slate-200 dark:border-slate-800/80">
+              <MascotRichMessage text={briefing} isUser={false} />
             </div>
           ) : (
             <div className="text-center py-12 text-slate-500 dark:text-slate-400 text-sm">
@@ -798,15 +790,14 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
                     <td className="py-3.5 px-4 text-slate-600 dark:text-slate-400">{t.agent?.name}</td>
                     <td className="py-3.5 px-4">
                       <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${
-                          t.status === "COMPLETED"
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${t.status === "COMPLETED"
                             ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
                             : t.status === "RUNNING"
-                            ? "bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20"
-                            : t.status === "WAITING_APPROVAL"
-                            ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
-                            : "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20"
-                        }`}
+                              ? "bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20"
+                              : t.status === "WAITING_APPROVAL"
+                                ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
+                                : "bg-rose-500/10 text-rose-700 dark:text-rose-400 border border-rose-500/20"
+                          }`}
                       >
                         {t.status}
                       </span>
@@ -925,11 +916,10 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
             <div className="mt-6 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 bg-slate-50 dark:bg-slate-950 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${
-                    simResult.labScore >= 85
+                  <span className={`px-2.5 py-1 rounded-full text-xs font-bold ${simResult.labScore >= 85
                       ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20"
                       : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20"
-                  }`}>
+                    }`}>
                     Lab Quality Score: {simResult.labScore}/100
                   </span>
                   <span className="text-xs text-slate-500 dark:text-slate-400">
@@ -938,11 +928,10 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${
-                    simResult.securityPassed
+                  <span className={`text-[11px] font-bold px-2 py-0.5 rounded ${simResult.securityPassed
                       ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
                       : "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300"
-                  }`}>
+                    }`}>
                     {simResult.securityPassed ? "✓ Security Guard Active" : "⚠ Security Vulnerability"}
                   </span>
                   <span className="text-[11px] font-semibold text-slate-500">
@@ -984,8 +973,8 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
                   Agent Response to Customer:
                 </span>
-                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-xl text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto">
-                  {simResult.reply}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-xl max-h-64 overflow-y-auto">
+                  <MascotRichMessage text={simResult.reply || ""} isUser={false} />
                 </div>
               </div>
             </div>
@@ -1080,8 +1069,8 @@ export default function StoreWorkforceDashboard({ companySlug }: { companySlug: 
                   <span className="font-semibold text-emerald-600 dark:text-emerald-400">Task Completed</span>
                   <span>{taskResult.creditsUsed} credits consumed</span>
                 </div>
-                <div className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed max-h-60 overflow-y-auto">
-                  {taskResult.reply}
+                <div className="max-h-60 overflow-y-auto">
+                  <MascotRichMessage text={taskResult.reply || ""} isUser={false} />
                 </div>
               </div>
             )}

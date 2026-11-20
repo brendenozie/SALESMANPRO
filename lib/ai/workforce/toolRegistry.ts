@@ -20,6 +20,41 @@ import {
 } from "./types";
 import { PromptDefense } from "./promptDefense";
 
+/**
+ * Lightweight Redis cache wrapper for read-heavy store audit tools (default 60s TTL).
+ * Lazy-imports Redis so importing toolRegistry never opens sockets during unit tests or builds,
+ * and gracefully bypasses cache if Redis is unavailable.
+ */
+async function withToolCache<T>(
+  cacheKey: string,
+  ttlSeconds: number,
+  compute: () => Promise<T>,
+): Promise<T> {
+  let redisClient: any = null;
+  try {
+    const mod = await import("@/lib/redis");
+    redisClient = mod.default;
+    const cached = await redisClient.get(cacheKey);
+    if (cached) {
+      return JSON.parse(cached) as T;
+    }
+  } catch {
+    // Non-fatal: fall through to live DB query
+  }
+
+  const fresh = await compute();
+
+  if (redisClient) {
+    try {
+      await redisClient.set(cacheKey, JSON.stringify(fresh), "EX", ttlSeconds);
+    } catch {
+      // Non-fatal: cache write failure does not affect tool result
+    }
+  }
+
+  return fresh;
+}
+
 function isPermissionSufficient(
   agentPerm: AgentPermissionLevel,
   toolRequired: AgentPermissionLevel,
@@ -184,6 +219,11 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    query: z.string().optional(),
+    category: z.string().optional(),
+    limit: z.number().int().min(1).max(20).optional(),
+  }),
   parameters: {
     query: "string (optional search keyword, title or brand)",
     category: "string (optional category filter)",
@@ -236,6 +276,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    lowStockThreshold: z.number().int().min(0).max(1000).optional(),
+  }),
   parameters: {
     lowStockThreshold: "number (optional, default 5)",
   },
@@ -279,55 +322,58 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({}).passthrough(),
   parameters: {},
   execute: async (_, context) => {
-    const todayStart = new Date();
-    todayStart.setHours(0, 0, 0, 0);
+    return withToolCache(`wf:store_summary:${context.companyId!}`, 60, async () => {
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
 
-    const [todayOrders, pendingOrders, lowStockCount, company] = await Promise.all([
-      prisma.customerOrder.findMany({
-        where: {
-          companyId: context.companyId!,
-          createdAt: { gte: todayStart },
-        },
-        select: { id: true, totalPrice: true, totalFinalPrice: true, status: true, paymentStatus: true },
-      }),
-      prisma.customerOrder.count({
-        where: {
-          companyId: context.companyId!,
-          status: { in: ["PENDING", "PROCESSING"] },
-        },
-      }),
-      prisma.product.count({
-        where: {
-          companyId: context.companyId!,
-          quantity: { lte: 5 },
-        },
-      }),
-      prisma.company.findUnique({
-        where: { id: context.companyId! },
-        select: { name: true, currency: true, aiCreditBalance: true },
-      }),
-    ]);
+      const [todayOrders, pendingOrders, lowStockCount, company] = await Promise.all([
+        prisma.customerOrder.findMany({
+          where: {
+            companyId: context.companyId!,
+            createdAt: { gte: todayStart },
+          },
+          select: { id: true, totalPrice: true, totalFinalPrice: true, status: true, paymentStatus: true },
+        }),
+        prisma.customerOrder.count({
+          where: {
+            companyId: context.companyId!,
+            status: { in: ["PENDING", "PROCESSING"] },
+          },
+        }),
+        prisma.product.count({
+          where: {
+            companyId: context.companyId!,
+            quantity: { lte: 5 },
+          },
+        }),
+        prisma.company.findUnique({
+          where: { id: context.companyId! },
+          select: { name: true, currency: true, aiCreditBalance: true },
+        }),
+      ]);
 
-    const totalSalesToday = todayOrders.reduce(
-      (sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0),
-      0,
-    );
+      const totalSalesToday = todayOrders.reduce(
+        (sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0),
+        0,
+      );
 
-    return {
-      success: true,
-      data: {
-        storeName: company?.name,
-        currency: company?.currency || "KES",
-        aiCreditBalance: company?.aiCreditBalance || 0,
-        todayOrderCount: todayOrders.length,
-        todaySalesTotal: totalSalesToday,
-        pendingOrdersCount: pendingOrders,
-        lowStockItemsCount: lowStockCount,
-      },
-      summaryForAgent: `Today's Business Summary for ${company?.name}: Sales Total ${company?.currency || "KES"} ${totalSalesToday.toLocaleString()} across ${todayOrders.length} orders. Pending orders: ${pendingOrders}. Low stock products: ${lowStockCount}.`,
-    };
+      return {
+        success: true,
+        data: {
+          storeName: company?.name,
+          currency: company?.currency || "KES",
+          aiCreditBalance: company?.aiCreditBalance || 0,
+          todayOrderCount: todayOrders.length,
+          todaySalesTotal: totalSalesToday,
+          pendingOrdersCount: pendingOrders,
+          lowStockItemsCount: lowStockCount,
+        },
+        summaryForAgent: `Today's Business Summary for ${company?.name}: Sales Total ${company?.currency || "KES"} ${totalSalesToday.toLocaleString()} across ${todayOrders.length} orders. Pending orders: ${pendingOrders}. Low stock products: ${lowStockCount}.`,
+      };
+    });
   },
 });
 
@@ -338,6 +384,12 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    orderId: z.string().optional(),
+    phone: z.string().optional(),
+    status: z.string().optional(),
+    limit: z.number().int().min(1).max(20).optional(),
+  }),
   parameters: {
     orderId: "optional string",
     phone: "optional string",
@@ -382,6 +434,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    dormantDays: z.number().int().min(1).max(365).optional(),
+  }),
   parameters: {
     dormantDays: "optional number (default 45)",
   },
@@ -490,6 +545,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.RECOMMEND,
   costCredits: 1.0,
+  inputSchema: z.object({
+    productId: z.string().min(1),
+  }),
   parameters: {
     productId: "string",
   },
@@ -574,6 +632,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    query: z.string().optional(),
+  }),
   parameters: {
     query: "optional string (service name or description)",
   },
@@ -620,6 +681,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    date: z.string().optional(),
+  }),
   parameters: {
     date: "string (ISO or YYYY-MM-DD)",
   },
@@ -682,6 +746,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    limit: z.number().int().min(1).max(50).optional(),
+  }),
   parameters: {
     limit: "optional number (default 10)",
   },
@@ -801,6 +868,11 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0,
+  inputSchema: z.object({
+    category: z.string().min(1),
+    location: z.string().min(1),
+    limit: z.number().int().min(1).max(20).optional(),
+  }),
   parameters: {
     category: "string (e.g. Electronics, Agrovet, Salons, Hardware)",
     location: "string (e.g. Nairobi, Kisumu, Eldoret)",
@@ -1067,6 +1139,7 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0,
+  inputSchema: z.object({}).passthrough(),
   parameters: {},
   execute: async () => {
     const counts = await prisma.growthProspect.groupBy({
@@ -1103,6 +1176,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.MARKETPLACE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0,
+  inputSchema: z.object({
+    location: z.string().optional(),
+  }),
   parameters: {
     location: "optional string",
   },
@@ -1136,6 +1212,10 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.MARKETPLACE],
   permissionRequired: AgentPermissionLevel.RECOMMEND,
   costCredits: 0,
+  inputSchema: z.object({
+    gapId: z.string().min(1),
+    sellerType: z.string().min(1),
+  }),
   parameters: {
     gapId: "string",
     sellerType: "string (e.g. Retailer, Wholesaler, Dealership)",
@@ -1169,6 +1249,7 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0,
+  inputSchema: z.object({}).passthrough(),
   parameters: {},
   execute: async (_args, context) => {
     const { socialService } = await import("@/lib/social/socialService");
@@ -1190,6 +1271,13 @@ WorkforceToolRegistry.registerTool({
   permissionRequired: AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
   requiresApproval: true,
   costCredits: 0.5,
+  inputSchema: z.object({
+    content: z.string().min(1),
+    platforms: z.array(z.string()).optional(),
+    mediaUrls: z.array(z.string()).optional(),
+    hashtags: z.array(z.string()).optional(),
+    title: z.string().optional(),
+  }),
   parameters: {
     content: "string (post text/caption)",
     platforms: "array of strings (e.g. ['FACEBOOK', 'INSTAGRAM'])",
@@ -1245,6 +1333,10 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE, AgentWorkforceLevel.MARKETPLACE, AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.RECOMMEND,
   costCredits: 0.5,
+  inputSchema: z.object({
+    productId: z.string().optional(),
+    goal: z.string().optional(),
+  }),
   parameters: {
     productId: "optional string",
     goal: "optional string (e.g. Clearance, New Arrivals, Best Sellers)",
@@ -1306,6 +1398,14 @@ WorkforceToolRegistry.registerTool({
   permissionRequired: AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
   requiresApproval: true,
   costCredits: 1.0,
+  inputSchema: z.object({
+    productId: z.string().optional(),
+    listingId: z.string().optional(),
+    campaignName: z.string().min(2),
+    totalBudgetKES: z.number().positive(),
+    durationDays: z.number().int().min(1).max(90).optional(),
+    primaryHeadline: z.string().optional(),
+  }),
   parameters: {
     productId: "optional string",
     listingId: "optional string",
@@ -1353,6 +1453,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE, AgentWorkforceLevel.MARKETPLACE, AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0,
+  inputSchema: z.object({
+    campaignId: z.string().optional(),
+  }),
   parameters: {
     campaignId: "optional string",
   },
@@ -1424,6 +1527,11 @@ WorkforceToolRegistry.registerTool({
   permissionRequired: AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
   requiresApproval: true,
   costCredits: 0.5,
+  inputSchema: z.object({
+    listingId: z.string().min(1),
+    budgetKES: z.number().positive(),
+    durationDays: z.number().int().min(1).max(90).optional(),
+  }),
   parameters: {
     listingId: "string",
     budgetKES: "number (e.g. 1000 to 10000)",
@@ -1474,6 +1582,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE, AgentWorkforceLevel.MARKETPLACE, AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.RECOMMEND,
   costCredits: 0.5,
+  inputSchema: z.object({
+    campaignId: z.string().min(1),
+  }),
   parameters: {
     campaignId: "string",
   },
@@ -1532,6 +1643,7 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE, AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0,
+  inputSchema: z.object({}).passthrough(),
   parameters: {},
   execute: async (args, context) => {
     const connections = await prisma.marketingConnection.findMany({
@@ -1563,6 +1675,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE, AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0,
+  inputSchema: z.object({
+    provider: z.string().optional(),
+  }),
   parameters: {
     provider: "optional string (META_ADS, GOOGLE_ADS, GOOGLE_ANALYTICS_4, SOCIAL_ORGANIC)",
   },
@@ -1600,6 +1715,7 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE, AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0,
+  inputSchema: z.object({}).passthrough(),
   parameters: {},
   execute: async (args, context) => {
     const { MarketingIntelligenceService } = await import("@/lib/marketing/marketingIntelligenceService");
@@ -1625,6 +1741,7 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE, AgentWorkforceLevel.MARKETPLACE, AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.RECOMMEND,
   costCredits: 0.5,
+  inputSchema: z.object({}).passthrough(),
   parameters: {},
   execute: async (args, context) => {
     const { MarketingIntelligenceService } = await import("@/lib/marketing/marketingIntelligenceService");
@@ -1647,6 +1764,7 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE, AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0,
+  inputSchema: z.object({}).passthrough(),
   parameters: {},
   execute: async (args, context) => {
     const { MarketingIntelligenceService } = await import("@/lib/marketing/marketingIntelligenceService");
@@ -1667,6 +1785,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE, AgentWorkforceLevel.PLATFORM],
   permissionRequired: AgentPermissionLevel.RECOMMEND,
   costCredits: 0.5,
+  inputSchema: z.object({
+    connectionId: z.string().min(1),
+  }),
   parameters: {
     connectionId: "string",
   },
@@ -1699,6 +1820,17 @@ WorkforceToolRegistry.registerTool({
   permissionRequired: AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
   requiresApproval: true,
   costCredits: 2.0,
+  inputSchema: z.object({
+    campaignType: z.enum(["PROMOTIONAL", "COMMUNICATION"]).optional(),
+    audience: z.string().optional(),
+    subject: z.string().min(2),
+    headline: z.string().optional(),
+    badgeText: z.string().optional(),
+    highlightText: z.string().optional(),
+    bodyText: z.string().min(5),
+    ctaLabel: z.string().optional(),
+    ctaUrl: z.string().optional(),
+  }),
   parameters: {
     campaignType: "string (PROMOTIONAL or COMMUNICATION)",
     audience: "string (ALL_CUSTOMERS, REPEAT_BUYERS, RECENT_BUYERS, or custom comma-separated list)",
@@ -1907,6 +2039,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    orderNumberOrId: z.string().min(1),
+  }),
   parameters: {
     orderNumberOrId: "string (order ID or customer phone)",
   },
@@ -2023,6 +2158,11 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    query: z.string().optional(),
+    dietaryFilter: z.string().optional(),
+    maxPrice: z.number().positive().optional(),
+  }),
   parameters: {
     query: "optional string",
     dietaryFilter: "optional string (e.g. vegan, halal, gluten-free)",
@@ -2101,6 +2241,10 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    programQuery: z.string().optional(),
+    level: z.string().optional(),
+  }),
   parameters: {
     programQuery: "optional string",
     level: "optional string (e.g. Primary, High School, Academy)",
@@ -2202,6 +2346,9 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    specialtyQuery: z.string().optional(),
+  }),
   parameters: {
     specialtyQuery: "optional string",
   },
@@ -2252,6 +2399,12 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
+  inputSchema: z.object({
+    location: z.string().optional(),
+    propertyType: z.string().optional(),
+    minBedrooms: z.number().int().min(0).max(50).optional(),
+    maxPrice: z.number().positive().optional(),
+  }),
   parameters: {
     location: "optional string",
     propertyType: "optional string (For Sale, For Rent)",
@@ -2430,13 +2583,13 @@ WorkforceToolRegistry.registerTool({
             ...(stage ? { stage: { equals: stage, mode: "insensitive" } } : {}),
             ...(query
               ? {
-                  OR: [
-                    { name: { contains: query, mode: "insensitive" } },
-                    { phone: { contains: query, mode: "insensitive" } },
-                    { email: { contains: query, mode: "insensitive" } },
-                    { notes: { contains: query, mode: "insensitive" } },
-                  ],
-                }
+                OR: [
+                  { name: { contains: query, mode: "insensitive" } },
+                  { phone: { contains: query, mode: "insensitive" } },
+                  { email: { contains: query, mode: "insensitive" } },
+                  { notes: { contains: query, mode: "insensitive" } },
+                ],
+              }
               : {}),
           },
           orderBy: { createdAt: "desc" },
@@ -2460,12 +2613,12 @@ WorkforceToolRegistry.registerTool({
             companyId: context.companyId!,
             ...(query
               ? {
-                  OR: [
-                    { clientName: { contains: query, mode: "insensitive" } },
-                    { clientEmail: { contains: query, mode: "insensitive" } },
-                    { message: { contains: query, mode: "insensitive" } },
-                  ],
-                }
+                OR: [
+                  { clientName: { contains: query, mode: "insensitive" } },
+                  { clientEmail: { contains: query, mode: "insensitive" } },
+                  { message: { contains: query, mode: "insensitive" } },
+                ],
+              }
               : {}),
           },
           orderBy: { receivedAt: "desc" },
@@ -2491,11 +2644,10 @@ WorkforceToolRegistry.registerTool({
         leads,
         inquiries,
       },
-      summaryForAgent: `CRM Lookup: Found ${leads.length} lead(s) and ${inquiries.length} customer inquiry(ies). ${
-        leads.length > 0
+      summaryForAgent: `CRM Lookup: Found ${leads.length} lead(s) and ${inquiries.length} customer inquiry(ies). ${leads.length > 0
           ? `Recent leads: ${leads.slice(0, 3).map((l) => `${l.name || l.phone} [${l.stage}]`).join(", ")}.`
           : ""
-      }`,
+        }`,
     };
   },
 });
@@ -2557,97 +2709,98 @@ WorkforceToolRegistry.registerTool({
   levelScope: [AgentWorkforceLevel.STORE],
   permissionRequired: AgentPermissionLevel.READ,
   costCredits: 0.5,
-  inputSchema: z.object({}),
+  inputSchema: z.object({}).passthrough(),
   parameters: {},
   execute: async (_args, context) => {
     const companyId = context.companyId!;
-    const [company, totalProducts, missingImageProducts, website, whatsapp] = await Promise.all([
-      prisma.company.findUnique({
-        where: { id: companyId },
-        select: {
-          id: true,
-          name: true,
-          slug: true,
-          category: true,
-          description: true,
-          contactEmail: true,
-          contactPhone: true,
-          currency: true,
-          PaymentSettings: {
-            select: {
-              isMpesaEnabled: true,
-              mpesaShortcode: true,
-              isStripeEnabled: true,
-              stripePublishableKey: true,
+    return withToolCache(`wf:launch_audit:${companyId}`, 60, async () => {
+      const [company, totalProducts, missingImageProducts, website, whatsapp] = await Promise.all([
+        prisma.company.findUnique({
+          where: { id: companyId },
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            category: true,
+            description: true,
+            contactEmail: true,
+            contactPhone: true,
+            currency: true,
+            PaymentSettings: {
+              select: {
+                isMpesaEnabled: true,
+                mpesaShortcode: true,
+                isStripeEnabled: true,
+                stripePublishableKey: true,
+              },
             },
           },
+        }),
+        prisma.product.count({ where: { companyId } }),
+        prisma.product.count({ where: { companyId, images: { isEmpty: true } } }).catch(() => 0),
+        prisma.website.findUnique({
+          where: { companyId },
+          select: { id: true, status: true, publishedAt: true, templateKey: true },
+        }).catch(() => null),
+        (prisma as any).whatsAppAccount
+          .findFirst({ where: { companyId, status: "CONNECTED" }, select: { id: true } })
+          .catch(() => null),
+      ]);
+
+      if (!company) {
+        return { success: false, error: "Store company record not found." };
+      }
+
+      const checks = [
+        {
+          area: "Store Profile",
+          passed: Boolean(company.name && company.contactPhone && company.description),
+          detail: company.description ? "Store identity & contact configured" : "Missing store description or contact phone",
         },
-      }),
-      prisma.product.count({ where: { companyId } }),
-      prisma.product.count({ where: { companyId, images: { isEmpty: true } } }).catch(() => 0),
-      prisma.website.findUnique({
-        where: { companyId },
-        select: { id: true, status: true, publishedAt: true, templateKey: true },
-      }).catch(() => null),
-      (prisma as any).whatsAppAccount
-        .findFirst({ where: { companyId, status: "CONNECTED" }, select: { id: true } })
-        .catch(() => null),
-    ]);
+        {
+          area: "Product Catalog",
+          passed: totalProducts > 0,
+          detail: totalProducts > 0 ? `${totalProducts} product(s) in catalog (${missingImageProducts} missing photos)` : "No products added yet",
+        },
+        {
+          area: "Payment Gateway",
+          passed: Boolean(company.PaymentSettings?.isMpesaEnabled || company.PaymentSettings?.isStripeEnabled),
+          detail:
+            company.PaymentSettings?.isMpesaEnabled || company.PaymentSettings?.isStripeEnabled
+              ? "M-Pesa / Card payments configured"
+              : "No online payment gateway enabled (configure M-Pesa or Card in Payments)",
+        },
+        {
+          area: "Website Storefront",
+          passed: website?.status === "PUBLISHED",
+          detail: website?.status === "PUBLISHED" ? "Website is published live" : "Website is still in DRAFT or not initialized",
+        },
+        {
+          area: "WhatsApp Commerce",
+          passed: Boolean(whatsapp),
+          detail: whatsapp ? "WhatsApp Business connected" : "WhatsApp not connected (optional but recommended)",
+        },
+      ];
 
-    if (!company) {
-      return { success: false, error: "Store company record not found." };
-    }
+      const passedCount = checks.filter((c) => c.passed).length;
+      const readinessScore = Math.round((passedCount / checks.length) * 100);
+      const blockers = checks.filter((c) => !c.passed).map((c) => `${c.area}: ${c.detail}`);
 
-    const checks = [
-      {
-        area: "Store Profile",
-        passed: Boolean(company.name && company.contactPhone && company.description),
-        detail: company.description ? "Store identity & contact configured" : "Missing store description or contact phone",
-      },
-      {
-        area: "Product Catalog",
-        passed: totalProducts > 0,
-        detail: totalProducts > 0 ? `${totalProducts} product(s) in catalog (${missingImageProducts} missing photos)` : "No products added yet",
-      },
-      {
-        area: "Payment Gateway",
-        passed: Boolean(company.PaymentSettings?.isMpesaEnabled || company.PaymentSettings?.isStripeEnabled),
-        detail:
-          company.PaymentSettings?.isMpesaEnabled || company.PaymentSettings?.isStripeEnabled
-            ? "M-Pesa / Card payments configured"
-            : "No online payment gateway enabled (configure M-Pesa or Card in Payments)",
-      },
-      {
-        area: "Website Storefront",
-        passed: website?.status === "PUBLISHED",
-        detail: website?.status === "PUBLISHED" ? "Website is published live" : "Website is still in DRAFT or not initialized",
-      },
-      {
-        area: "WhatsApp Commerce",
-        passed: Boolean(whatsapp),
-        detail: whatsapp ? "WhatsApp Business connected" : "WhatsApp not connected (optional but recommended)",
-      },
-    ];
-
-    const passedCount = checks.filter((c) => c.passed).length;
-    const readinessScore = Math.round((passedCount / checks.length) * 100);
-    const blockers = checks.filter((c) => !c.passed).map((c) => `${c.area}: ${c.detail}`);
-
-    return {
-      success: true,
-      data: {
-        storeName: company.name,
-        storeSlug: company.slug,
-        readinessScore,
-        passedChecks: passedCount,
-        totalChecks: checks.length,
-        checks,
-        blockers,
-      },
-      summaryForAgent: `Store Launch Readiness for '${company.name}': ${readinessScore}/100 (${passedCount}/${checks.length} checks passed). ${
-        blockers.length > 0 ? `Action required: ${blockers.join("; ")}` : "All launch prerequisites are complete!"
-      }`,
-    };
+      return {
+        success: true,
+        data: {
+          storeName: company.name,
+          storeSlug: company.slug,
+          readinessScore,
+          passedChecks: passedCount,
+          totalChecks: checks.length,
+          checks,
+          blockers,
+        },
+        summaryForAgent: `Store Launch Readiness for '${company.name}': ${readinessScore}/100 (${passedCount}/${checks.length} checks passed). ${blockers.length > 0 ? `Action required: ${blockers.join("; ")}` : "All launch prerequisites are complete!"
+          }`,
+      };
+    });
   },
 });
 

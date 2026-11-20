@@ -406,13 +406,15 @@ export class WorkforceCapabilityPlanService {
     }
 
     // 6. Check if store explicitly disabled the agent in AIAgent DB table
-    const agentRecord = await prisma.aIAgent.findFirst({
-      where: {
-        agentKey,
-        companyId: profile.companyId,
-      },
-      select: { enabled: true },
-    });
+    const agentRecord = await prisma.aIAgent
+      .findFirst({
+        where: {
+          agentKey,
+          companyId: profile.companyId,
+        },
+        select: { enabled: true },
+      })
+      .catch(() => null);
 
     if (agentRecord && agentRecord.enabled === false) {
       return {
