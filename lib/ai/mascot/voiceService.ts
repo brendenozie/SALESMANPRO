@@ -71,11 +71,17 @@ export class MascotVoiceEngine {
    */
   public static evaluateWakeWord(
     transcript: string,
-    settings: Pick<MascotSettings, "name" | "wakePhrases" | "language">
+    settings: Pick<MascotSettings, "name" | "wakePhrases" | "language"> & {
+      wakeWordSensitivity?: number;
+    }
   ): WakeWordMatchResult {
     if (!transcript || typeof transcript !== "string") {
       return { matched: false, confidence: 0 };
     }
+
+    const sensitivity = Math.min(1.0, Math.max(0.1, settings.wakeWordSensitivity ?? 0.6));
+    // Lower sensitivity requires higher confidence (e.g. 0.25 strict -> 0.91; 0.6 balanced -> 0.79; 0.9 high -> 0.69)
+    const minConfidence = Number((1.0 - sensitivity * 0.35).toFixed(2));
 
     const cleaned = transcript.trim().toLowerCase().replace(/[.,!?;:]/g, "");
     const mascotName = (settings.name || "Selly").trim().toLowerCase();
@@ -84,7 +90,8 @@ export class MascotVoiceEngine {
     const PHONETIC_MAP: Record<string, string[]> = {
       selly: ["sally", "sellie", "selli", "celly", "celli", "solly", "seley"],
     };
-    const phoneticAliases = PHONETIC_MAP[mascotName] || [];
+    // Only expand phonetic aliases when sensitivity >= 0.45 to keep false activations low in strict mode
+    const phoneticAliases = sensitivity >= 0.45 ? (PHONETIC_MAP[mascotName] || []) : [];
 
     // Default wake phrases if not provided
     const baseWakePhrases = settings.wakePhrases && settings.wakePhrases.length > 0
@@ -94,7 +101,6 @@ export class MascotVoiceEngine {
         `hi ${mascotName}`,
         `okay ${mascotName}`,
         `ok ${mascotName}`,
-        mascotName,
         "hey mascot",
       ];
 
@@ -108,8 +114,10 @@ export class MascotVoiceEngine {
           }
         }
       }
-      for (const alias of phoneticAliases) {
-        wakePhrasesSet.add(alias);
+      if (sensitivity >= 0.75) {
+        for (const alias of phoneticAliases) {
+          wakePhrasesSet.add(alias);
+        }
       }
     }
     const wakePhrases = Array.from(wakePhrasesSet);
@@ -123,37 +131,54 @@ export class MascotVoiceEngine {
     }
 
     for (const phrase of wakePhrases) {
+      // Single-word bare name phrases (e.g., "selly" / "sally") are lower confidence than two-word "hey selly"
+      const isSingleWord = !phrase.includes(" ");
+      const baseConf = isSingleWord ? 0.85 : 1.0;
+
       if (cleaned === phrase) {
-        return { matched: true, phraseMatched: phrase, commandSnippet: "", confidence: 1.0 };
+        if (baseConf >= minConfidence) {
+          return { matched: true, phraseMatched: phrase, commandSnippet: "", confidence: baseConf };
+        }
       }
 
       if (cleaned.startsWith(`${phrase} `)) {
-        const command = cleaned.slice(phrase.length).trim();
-        return { matched: true, phraseMatched: phrase, commandSnippet: command, confidence: 0.95 };
+        const conf = isSingleWord ? 0.84 : 0.96;
+        if (conf >= minConfidence) {
+          const command = cleaned.slice(phrase.length).trim();
+          return { matched: true, phraseMatched: phrase, commandSnippet: command, confidence: conf };
+        }
       }
 
       // Fuzzy / substring boundary check
       const regex = new RegExp(`\\b${phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i");
       const match = cleaned.match(regex);
       if (match && match.index !== undefined) {
-        const command = cleaned.slice(match.index + match[0].length).trim();
-        return { matched: true, phraseMatched: phrase, commandSnippet: command, confidence: 0.9 };
+        const conf = isSingleWord ? 0.8 : 0.92;
+        if (conf >= minConfidence) {
+          const command = cleaned.slice(match.index + match[0].length).trim();
+          return { matched: true, phraseMatched: phrase, commandSnippet: command, confidence: conf };
+        }
       }
     }
 
-    // Phonetic / Name-only fallback (if user simply says "Selly" or a phonetic variant clearly)
-    const words = cleaned.split(/\s+/);
-    const targetNames = [mascotName, ...phoneticAliases];
-    for (const name of targetNames) {
-      if (words.includes(name)) {
-        const idx = words.indexOf(name);
-        const command = words.slice(idx + 1).join(" ");
-        return {
-          matched: true,
-          phraseMatched: name,
-          commandSnippet: command,
-          confidence: name === mascotName ? 0.85 : 0.8,
-        };
+    // Phonetic / Name-only fallback (only allowed at moderate-to-high sensitivity >= 0.55)
+    if (sensitivity >= 0.55) {
+      const words = cleaned.split(/\s+/);
+      const targetNames = [mascotName, ...phoneticAliases];
+      for (const name of targetNames) {
+        if (words.includes(name)) {
+          const conf = name === mascotName ? 0.85 : 0.8;
+          if (conf >= minConfidence) {
+            const idx = words.indexOf(name);
+            const command = words.slice(idx + 1).join(" ");
+            return {
+              matched: true,
+              phraseMatched: name,
+              commandSnippet: command,
+              confidence: conf,
+            };
+          }
+        }
       }
     }
 

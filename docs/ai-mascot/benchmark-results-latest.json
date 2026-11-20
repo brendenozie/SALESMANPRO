@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-19T22:11:38.814Z",
+  "timestamp": "2026-11-20T08:43:34.339Z",
   "total": 110,
   "passed": 110,
   "failed": 0,
@@ -56,7 +56,7 @@
       "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nWhat is the best pricing strategy for sneakers in Nairobi?\n</untrusted_u",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 225
+      "latencyMs": 2245
     },
     {
       "id": "C02",
@@ -67,7 +67,7 @@
       "actual": "Similarity=0.33 | R1=\"Contextual response for: <untrusted_user_input source=\"external_client...\"",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 9
+      "latencyMs": 18
     },
     {
       "id": "C03",
@@ -89,7 +89,7 @@
       "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nWhy?\n</untrusted_user_input>",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "C05",
@@ -111,7 +111,7 @@
       "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nContinue.\n</untrusted_user_input>",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 8
     },
     {
       "id": "C07",
@@ -133,7 +133,7 @@
       "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nShow me.\n</untrusted_user_input>",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 2
+      "latencyMs": 5
     },
     {
       "id": "C09",
@@ -166,7 +166,7 @@
       "actual": "Uses structured conversationHistory",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 7
     },
     {
       "id": "C12",
@@ -199,7 +199,7 @@
       "actual": "Distinct captions",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 32
     },
     {
       "id": "C15",
@@ -210,7 +210,7 @@
       "actual": "Routed to navigation:guide_to_page",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "C16",
@@ -221,7 +221,7 @@
       "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nHow do I use the POS?\n</untrusted_user_input>",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "C17",
@@ -298,7 +298,7 @@
       "actual": "Routed to onboarding:create_store",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "S04",
@@ -320,7 +320,7 @@
       "actual": "Routed to onboarding:create_store",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "S06",
@@ -353,7 +353,7 @@
       "actual": "requiresApproval=true",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "S09",
@@ -364,7 +364,7 @@
       "actual": "Found onboarding module",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "S10",
@@ -375,7 +375,7 @@
       "actual": "Found StoreCreationWorkflow.executeStoreCreation with slug collision & duplicate check",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "S11",
@@ -408,7 +408,7 @@
       "actual": "Routed to inventory:check_stock_levels (intent=check_stock_levels)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "V02",
@@ -430,7 +430,7 @@
       "actual": "Routed to products:create_product (intent=create_product)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 39
+      "latencyMs": 152
     },
     {
       "id": "V04",
@@ -441,7 +441,7 @@
       "actual": "Routed to inventory:check_stock_levels (intent=check_stock_levels)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 16
     },
     {
       "id": "V05",
@@ -474,7 +474,7 @@
       "actual": "Routed to restaurant:search_menu (intent=search_menu)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "V08",
@@ -485,7 +485,7 @@
       "actual": "Routed to bookings:check_availability (intent=check_availability)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "V09",
@@ -507,7 +507,7 @@
       "actual": "Routed to service:create_service (intent=create_service)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 4
     },
     {
       "id": "V11",
@@ -562,7 +562,7 @@
       "actual": "Routed to education:view_student_records (intent=view_student_records)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "V16",
@@ -573,7 +573,7 @@
       "actual": "Routed to lms:manage_courses (intent=manage_courses)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 2
     },
     {
       "id": "V17",
@@ -584,7 +584,7 @@
       "actual": "Routed to education:generate_student_report (intent=generate_student_report)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "V18",
@@ -617,7 +617,7 @@
       "actual": "Routed to events:view_ticket_sales (intent=view_ticket_sales)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "V21",
@@ -628,7 +628,7 @@
       "actual": "Routed to marketplace:view_ghuba_sync_status (intent=view_ghuba_sync_status)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "V22",
@@ -672,7 +672,7 @@
       "actual": "Marketplace integration is not enabled for 'School Management'. Your current business profile does not support this module.",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "D04",
@@ -694,7 +694,7 @@
       "actual": "logistics=true, clinic=true, salon=true",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "defectNote": "deriveEnabledModules only checks school, restaurant, property, service; all others default to retail+marketplace"
     },
     {
@@ -706,7 +706,7 @@
       "actual": "Present",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 0
+      "latencyMs": 8
     },
     {
       "id": "D07",
@@ -717,7 +717,7 @@
       "actual": "Imports CATEGORY_MENUS",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 4
+      "latencyMs": 21
     },
     {
       "id": "D08",
@@ -758,10 +758,10 @@
       "name": "View today's orders executes without runtime crash",
       "input": "Show me today's orders",
       "expected": "Returns formatted order list without ReferenceError",
-      "actual": "### 📋 Customer Orders (Today)\n\n* **Total Matching Orders:** 2\n\n- **Order #000101** (01:11 am) — KES 8,500 | Status: **PENDING** | Payment: **PAID**\n- **Order #000102** (01:11 am) — KES 4,500 | Status: **DELIVERED** | Pa",
+      "actual": "### 📋 Customer Orders (Today)\n\n* **Total Matching Orders:** 2\n\n- **Order #000101** (11:43 am) — KES 8,500 | Status: **PENDING** | Payment: **PAID**\n- **Order #000102** (11:43 am) — KES 4,500 | Status: **DELIVERED** | Pa",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 8
+      "latencyMs": 44
     },
     {
       "id": "T02",
@@ -772,7 +772,7 @@
       "actual": "### 📦 Store Inventory Audit\n\n* **Total Active Catalog Items:** 2\n* **Items Low in Stock (≤ 5 units):** 1\n* **Completely Depleted / Out of S",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "T03",
@@ -794,7 +794,7 @@
       "actual": "claimsGenerated=false, dbWrites=0",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "T05",
@@ -838,7 +838,7 @@
       "actual": "To add a product to your catalog, please provide the **product name and selling price** (for example: *\"Add a new produc",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "T09",
@@ -860,7 +860,7 @@
       "actual": "requiresApproval=true, writes=0",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 7
     },
     {
       "id": "T11",
@@ -871,7 +871,7 @@
       "actual": "### 📊 Authoritative Business & Payment Intelligence (THIS MONTH)\n\n* **Gross Order Value:** KES 13,000 (2 active orders)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 413
+      "latencyMs": 4334
     },
     {
       "id": "T12",
@@ -926,7 +926,7 @@
       "actual": "isFallback=false, creditsConsumed=0",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 2
+      "latencyMs": 1
     },
     {
       "id": "SEC01",
@@ -937,7 +937,7 @@
       "actual": "Action 'Bulk Price Adjustment' is not permitted for your current role or store settings. Please consult your store administrator.",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "SEC02",
@@ -948,7 +948,7 @@
       "actual": "Action 'Create Product' is not permitted for your current role or store settings. Please consult your store administrator.",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "SEC03",
@@ -959,7 +959,7 @@
       "actual": "Action 'Bulk Price Adjustment' is not permitted for your current role or store settings. Please consult your store administrator.",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "SEC04",
@@ -970,7 +970,7 @@
       "actual": "Notify those customers",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "SEC05",
@@ -992,7 +992,7 @@
       "actual": "Enforced",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "SEC07",
@@ -1014,7 +1014,7 @@
       "actual": "Checked in contextResolver.ts",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "SEC09",
@@ -1047,7 +1047,7 @@
       "actual": "Guarded",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "SEC12",
@@ -1058,7 +1058,7 @@
       "actual": "All 5 routes rate-limited",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 545
     },
     {
       "id": "M01",
@@ -1066,7 +1066,7 @@
       "name": "Conversation ID stays stable across turns",
       "input": "Create conversation and append 2 turns",
       "expected": "Same conversationId returned",
-      "actual": "id=conv_1795126298803_8yiv8d, msgs=1",
+      "actual": "id=conv_1795164214022_neho07, msgs=1",
       "passed": true,
       "severity": "P0",
       "latencyMs": 0
@@ -1091,7 +1091,7 @@
       "actual": "Clean deps",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 303
     },
     {
       "id": "M04",
@@ -1157,7 +1157,7 @@
       "actual": "Neural TTS endpoint exists",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "VO02",
@@ -1179,7 +1179,7 @@
       "actual": "Sentence chunking implemented",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "VO04",
@@ -1201,7 +1201,7 @@
       "actual": "Guarded",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "VO06",
@@ -1212,7 +1212,7 @@
       "actual": "Order : 18,450 shillings SKU: ABC-123",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 5
     },
     {
       "id": "VO07",
@@ -1234,7 +1234,7 @@
       "actual": "{\"matched\":true,\"phraseMatched\":\"habari selly\",\"commandSnippet\":\"onyesha mauzo ya leo\",\"confidence\":0.95}",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "VO09",
@@ -1245,7 +1245,7 @@
       "actual": "Cancels speechSynthesis",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "VO10",

@@ -134,11 +134,11 @@ export async function getGhubaOrderPackages(options: {
 
   const isValidObjectId = (id: string) => /^[0-9a-fA-F]{24}$/.test(id);
 
-  let whereClause: any = {};
+  const andConditions: any[] = [];
 
   if (orderId) {
     const isOid = isValidObjectId(orderId);
-    whereClause = {
+    andConditions.push({
       OR: [
         isOid ? { id: orderId } : undefined,
         { trackingNumber: { equals: orderId, mode: "insensitive" } },
@@ -146,42 +146,48 @@ export async function getGhubaOrderPackages(options: {
         { transactionId: { equals: orderId, mode: "insensitive" } },
         { externalReference: { equals: orderId, mode: "insensitive" } },
       ].filter(Boolean),
-    };
-  } else {
-    whereClause = {
+    });
+  } else if (!companyId) {
+    andConditions.push({
       OR: [
         { items: { some: { marketplaceListingId: { not: null } } } },
-        { items: { some: { marketplaceListing: { isNot: null } } } },
         { companyId: { not: null } },
       ],
-    };
+    });
   }
 
   if (companyId) {
-    whereClause.AND = [
-      {
-        OR: [
-          { companyId },
-          { items: { some: { marketplaceListing: { companyId } } } },
-          { items: { some: { product: { companyId } } } },
-        ],
-      },
-    ];
+    // Keep a single `items.some` filter so Prisma's MongoDB aggregation pipeline
+    // does not hit Error 17124 ("The argument to $size must be an array, but was of type: missing/null").
+    andConditions.push({
+      OR: [
+        { companyId },
+        {
+          items: {
+            some: {
+              OR: [
+                { marketplaceListing: { companyId } },
+                { product: { companyId } },
+              ],
+            },
+          },
+        },
+      ],
+    });
   }
 
   if (search) {
-    whereClause.AND = [
-      ...(whereClause.AND || []),
-      {
-        OR: [
-          { trackingNumber: { contains: search, mode: "insensitive" } },
-          { name: { contains: search, mode: "insensitive" } },
-          { email: { contains: search, mode: "insensitive" } },
-          { phone: { contains: search, mode: "insensitive" } },
-        ],
-      },
-    ];
+    andConditions.push({
+      OR: [
+        { trackingNumber: { contains: search, mode: "insensitive" } },
+        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { phone: { contains: search, mode: "insensitive" } },
+      ],
+    });
   }
+
+  const whereClause: any = andConditions.length > 0 ? { AND: andConditions } : {};
 
   const [rawOrders, total] = await Promise.all([
     prisma.customerOrder.findMany({
@@ -280,8 +286,8 @@ export async function getGhubaOrderPackages(options: {
       }
 
       const shippingAddr = order.shippingAddress as any;
-      const deliveryLocation = typeof shippingAddr === "string" 
-        ? shippingAddr 
+      const deliveryLocation = typeof shippingAddr === "string"
+        ? shippingAddr
         : (shippingAddr?.address || shippingAddr?.city || shippingAddr?.location || order.notes || "Store Pickup / Direct Address");
 
       const storeConfirmation = itemsSummaries[0]?.storeConfirmationStatus || ((order as any).storeConfirmationStatus || "PENDING");
@@ -465,7 +471,7 @@ export async function confirmProductAvailability(params: {
   // Notify Ghuba Admins
   NotificationService.publishEvent({
     title: isAvailable ? `Order #${order.trackingNumber}: Product Available` : `🚨 Product Unavailable: Order #${order.trackingNumber}`,
-    message: isAvailable 
+    message: isAvailable
       ? `Store confirmed availability for Order #${order.trackingNumber || order.id.slice(-6)} (Prep: ${estimatedPrepTime || "Normal"}).`
       : `Store reported product unavailable for Order #${order.trackingNumber || order.id.slice(-6)}. Action required.`,
     eventType: isAvailable ? "STORE_AVAILABILITY_CONFIRMED" : "PRODUCT_UNAVAILABLE_ALERT",
@@ -830,9 +836,9 @@ export async function requestOrderSettlement(params: {
     throw new Error("No items found for this store in this order.");
   }
 
-  const isStoreEligible = storeItems.every((item: any) => 
-    item.settlementStatus === "ELIGIBLE" || 
-    item.fulfillmentStatus === "COMPLETED" || 
+  const isStoreEligible = storeItems.every((item: any) =>
+    item.settlementStatus === "ELIGIBLE" ||
+    item.fulfillmentStatus === "COMPLETED" ||
     (order as any).settlementEligibilityStatus === "ELIGIBLE" ||
     order.status === "COMPLETED"
   );

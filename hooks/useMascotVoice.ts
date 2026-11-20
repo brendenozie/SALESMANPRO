@@ -3,150 +3,892 @@
 /**
  * hooks/useMascotVoice.ts
  *
- * Full-featured Voice Controller for SalesmanPro AI Mascot.
- * Handles:
- * - Dynamic wake-word detection (e.g. "Hey Selly", "Hi Selly", "Okay Selly", or custom name).
- * - Hands-free continuous multi-turn dialogue with auto-followup timeout.
- * - Push-to-Talk alternative for noisy environments or manual operation.
- * - Instant Barge-In interruption (cancels speech synthesis when user speaks or clicks).
- * - Multilingual speech recognition & synthesis (English and Kiswahili).
- * - 10-State voice state machine with microphone permission recovery.
+ * Phase 14 — Intelligent Voice Activation, Local Wake-Word Standby & Battery Optimization Controller.
+ *
+ * Guarantees:
+ * - Implements the canonical 11-state VoiceLifecycleMachine:
+ *   OFF | IDLE | WAKE_WORD_STANDBY | WAKE_WORD_DETECTED | ACTIVE_LISTENING |
+ *   PROCESSING | SPEAKING | CONTINUOUS_CONVERSATION | RETURNING_TO_STANDBY |
+ *   PERMISSION_DENIED | UNAVAILABLE
+ * - Supports 3 explicit operating modes:
+ *   NORMAL (Push-to-Talk, mic off when idle)
+ *   HEY_SELLY (Local zero-cloud-streaming VAD wake-word standby + auto return to standby)
+ *   CONTINUOUS (Active conversation follow-up + auto return to standby/off)
+ * - Default inactivity timeout: 45 seconds (configurable: 30, 45, 60, 120s).
+ * - Never terminates while user is speaking, PROCESSING, or SPEAKING.
+ * - Releases all microphone hardware (MediaStream tracks, AudioContext, SpeechRecognition)
+ *   on app backgrounding, screen lock, battery saver, tab suspension, unload/exit,
+ *   permission denial/revocation, device removal, or explicit user deactivation.
+ * - Syncs live microphone state to Desktop WebView2 & Android WebAppInterface shells.
  */
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import toast from "react-hot-toast";
-import { MascotSettings } from "@/lib/ai/mascot/types";
+import { MascotSettings, MascotVoiceMode } from "@/lib/ai/mascot/types";
 import {
   VoiceState,
   MascotVoiceEngine,
   SUPPORTED_VOICE_LANGUAGES,
 } from "@/lib/ai/mascot/voiceService";
+import {
+  VoiceLifecycleMachine,
+  VoiceLifecycleState,
+  VoiceLifecycleEvent,
+  getMicStatusBadge,
+  toLegacyVoiceState,
+} from "@/lib/ai/mascot/voiceLifecycle";
+import { LocalWakeWordStandbyController } from "@/lib/ai/mascot/localWakeWordDetector";
+import { MascotCrossPlatformAdapter } from "@/lib/ai/mascot/crossPlatformAdapter";
 
 export interface UseMascotVoiceOptions {
   settings: MascotSettings;
   onWakeWordDetected?: () => void;
   onTranscriptReady?: (transcript: string, isVoice: boolean) => void;
   onStateChange?: (state: VoiceState) => void;
+  onLifecycleStateChange?: (state: VoiceLifecycleState) => void;
 }
+
+const MUTE_STORAGE_KEY = "salesmanpro_mascot_muted";
+const WAKEWORD_OPTIN_STORAGE_KEY = "salesmanpro_mascot_wakeword_optin";
+const VOICE_MODE_STORAGE_KEY = "salesmanpro_mascot_voice_mode";
+const WAKE_VERIFY_BURST_MS = 2600;
 
 export function useMascotVoice({
   settings,
   onWakeWordDetected,
   onTranscriptReady,
   onStateChange,
+  onLifecycleStateChange,
 }: UseMascotVoiceOptions) {
+  const platformCapabilities = useMemo(
+    () => MascotCrossPlatformAdapter.getPlatformCapabilities(),
+    [],
+  );
+
+  // Explicit opt-in operating mode: NORMAL (Push-to-Talk) by default
+  const [voiceMode, setVoiceModeState] = useState<MascotVoiceMode>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const storedMode = localStorage.getItem(VOICE_MODE_STORAGE_KEY) as MascotVoiceMode | null;
+        if (storedMode === "NORMAL" || storedMode === "HEY_SELLY" || storedMode === "CONTINUOUS") {
+          return storedMode;
+        }
+        const storedWake = localStorage.getItem(WAKEWORD_OPTIN_STORAGE_KEY);
+        if (storedWake === "true") return "HEY_SELLY";
+      } catch {
+        // ignore storage errors
+      }
+    }
+    if (settings.voiceMode) return settings.voiceMode;
+    return settings.wakeWordEnabled ? "HEY_SELLY" : "NORMAL";
+  });
+
+  const wakeWordOptIn = voiceMode === "HEY_SELLY";
+
+  const [lifecycleState, setLifecycleState] = useState<VoiceLifecycleState>("IDLE");
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const [isSupported, setIsSupported] = useState(false);
   const [permissionGranted, setPermissionGranted] = useState<boolean | null>(null);
+  const [permissionStatusLabel, setPermissionStatusLabel] = useState<
+    "granted" | "denied" | "prompt" | "unavailable"
+  >("prompt");
+  const [audioLevel, setAudioLevel] = useState(0);
   const [isMuted, setIsMuted] = useState<boolean>(() => {
     if (typeof window !== "undefined") {
       try {
-        return localStorage.getItem("salesmanpro_mascot_muted") === "true";
+        return localStorage.getItem(MUTE_STORAGE_KEY) === "true";
       } catch {
         return false;
       }
     }
     return false;
   });
-  const [isContinuousListening, setIsContinuousListening] = useState(settings.continuousListening ?? true);
-  const [audioLevel, setAudioLevel] = useState(0);
 
   const isMutedRef = useRef<boolean>(isMuted);
   useEffect(() => {
     isMutedRef.current = isMuted;
   }, [isMuted]);
 
+  const wakeWordOptInRef = useRef<boolean>(wakeWordOptIn);
+  useEffect(() => {
+    wakeWordOptInRef.current = wakeWordOptIn;
+  }, [wakeWordOptIn]);
+
+  const machineRef = useRef<VoiceLifecycleMachine>(
+    new VoiceLifecycleMachine({
+      voiceMode,
+      activeInactivityTimeoutSec: settings.activeInactivityTimeoutSec ?? 45,
+      postResponseWindowSec: settings.followUpTimeoutSec ?? 20,
+      maxVoiceSessionSec: settings.maxVoiceSessionSec ?? 300,
+      wakeWordOptIn,
+      wakeWordSensitivity: settings.wakeWordSensitivity ?? 0.6,
+      autoListenFollowUp: settings.autoListenFollowUp ?? true,
+      backgroundListeningEnabled: settings.backgroundListeningEnabled ?? false,
+      supportsLocalWakeWord: platformCapabilities.hasLocalWakeWord,
+      supportsBackgroundWakeWord: platformCapabilities.supportsBackgroundWakeWord,
+      interruptionEnabled: settings.interruptionEnabled ?? true,
+      deviceAvailable: true,
+      permissionGranted: null,
+    }),
+  );
+
+  // Local Stage-1 zero-cloud-streaming wake-word standby controller
+  const localStandbyRef = useRef<LocalWakeWordStandbyController | null>(null);
+  const wakeVerifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Sync settings into state machine whenever settings change
+  useEffect(() => {
+    const sensitivity = settings.wakeWordSensitivity ?? 0.6;
+    localStandbyRef.current?.setSensitivity(sensitivity);
+    machineRef.current.updateConfig({
+      activeInactivityTimeoutSec: settings.activeInactivityTimeoutSec ?? 45,
+      postResponseWindowSec: settings.followUpTimeoutSec ?? 20,
+      maxVoiceSessionSec: settings.maxVoiceSessionSec ?? 300,
+      wakeWordOptIn: wakeWordOptInRef.current && settings.voiceEnabled !== false,
+      wakeWordSensitivity: sensitivity,
+      autoListenFollowUp: settings.autoListenFollowUp ?? true,
+      backgroundListeningEnabled: settings.backgroundListeningEnabled ?? false,
+      supportsLocalWakeWord: platformCapabilities.hasLocalWakeWord,
+      supportsBackgroundWakeWord: platformCapabilities.supportsBackgroundWakeWord,
+      interruptionEnabled: settings.interruptionEnabled ?? true,
+    });
+  }, [
+    settings.activeInactivityTimeoutSec,
+    settings.followUpTimeoutSec,
+    settings.maxVoiceSessionSec,
+    settings.wakeWordSensitivity,
+    settings.autoListenFollowUp,
+    settings.backgroundListeningEnabled,
+    settings.interruptionEnabled,
+    settings.voiceEnabled,
+    platformCapabilities.hasLocalWakeWord,
+    platformCapabilities.supportsBackgroundWakeWord,
+  ]);
+
   const recognitionRef = useRef<any>(null);
+  const recognitionActiveRef = useRef(false);
   const isSpeakingRef = useRef(false);
   const activeAudioRef = useRef<HTMLAudioElement | null>(null);
   const ttsAbortRef = useRef<AbortController | null>(null);
   const lastDispatchedRef = useRef<{ text: string; at: number }>({ text: "", at: 0 });
-  const followUpTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const activeSessionRef = useRef(false); // True while user is actively conversing hands-free
+  const inactivityTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const maxSessionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const standbyTransitionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const permissionRef = useRef<boolean | null>(null);
 
-  const updateState = useCallback(
-    (newState: VoiceState) => {
-      setVoiceState(newState);
-      if (onStateChange) onStateChange(newState);
-    },
-    [onStateChange]
-  );
-
-  // Check Web Speech API support
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      setIsSupported(Boolean(SpeechRecognition));
+  // Notify Desktop WebView2 / Android native shell whenever voice state changes
+  const notifyNativeShellState = useCallback((nextLifecycle: VoiceLifecycleState) => {
+    if (typeof window === "undefined") return;
+    const badge = getMicStatusBadge(nextLifecycle);
+    const payload = {
+      type: "VOICE_STATE_CHANGED",
+      state: nextLifecycle,
+      label: badge.label,
+      micActive: badge.micActive,
+      standbyActive: badge.standbyActive,
+    };
+    try {
+      if ((window as any).chrome?.webview?.postMessage) {
+        (window as any).chrome.webview.postMessage(payload);
+      }
+      if ((window as any).AndroidBridge?.postMessage) {
+        (window as any).AndroidBridge.postMessage(JSON.stringify(payload));
+      }
+    } catch {
+      // Ignore native bridge transport errors on standard web browsers
     }
   }, []);
 
-  // Barge-In Interruption: Instantly stops neural audio AND browser speech synthesis
-  const stopSpeaking = useCallback(() => {
+  const syncStateFromMachine = useCallback(
+    (nextLifecycle: VoiceLifecycleState) => {
+      setLifecycleState(nextLifecycle);
+      const legacy = toLegacyVoiceState(nextLifecycle);
+      setVoiceState(legacy);
+      notifyNativeShellState(nextLifecycle);
+      if (onLifecycleStateChange) onLifecycleStateChange(nextLifecycle);
+      if (onStateChange) onStateChange(legacy);
+    },
+    [notifyNativeShellState, onLifecycleStateChange, onStateChange],
+  );
+
+  const clearAllTimers = useCallback(() => {
+    if (inactivityTimerRef.current) {
+      clearTimeout(inactivityTimerRef.current);
+      inactivityTimerRef.current = null;
+    }
+    if (maxSessionTimerRef.current) {
+      clearTimeout(maxSessionTimerRef.current);
+      maxSessionTimerRef.current = null;
+    }
+    if (standbyTransitionTimerRef.current) {
+      clearTimeout(standbyTransitionTimerRef.current);
+      standbyTransitionTimerRef.current = null;
+    }
+    if (wakeVerifyTimerRef.current) {
+      clearTimeout(wakeVerifyTimerRef.current);
+      wakeVerifyTimerRef.current = null;
+    }
+  }, []);
+
+  const stopSpeechRecognitionOnly = useCallback(() => {
+    if (wakeVerifyTimerRef.current) {
+      clearTimeout(wakeVerifyTimerRef.current);
+      wakeVerifyTimerRef.current = null;
+    }
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.onerror = null;
+        recognitionRef.current.onspeechstart = null;
+        recognitionRef.current.onspeechend = null;
+        recognitionRef.current.abort();
+      } catch {
+        try {
+          recognitionRef.current.stop();
+        } catch {
+          // already stopped
+        }
+      }
+      recognitionRef.current = null;
+    }
+    recognitionActiveRef.current = false;
+  }, []);
+
+  // Hard release of ALL microphone hardware (SpeechRecognition + Local VAD MediaStream + AudioContext)
+  const releaseMicrophoneHardware = useCallback(() => {
+    clearAllTimers();
+    setAudioLevel(0);
+    stopSpeechRecognitionOnly();
+    if (localStandbyRef.current) {
+      localStandbyRef.current.stop();
+    }
+  }, [clearAllTimers, stopSpeechRecognitionOnly]);
+
+  // Immediately halt TTS audio (neural + browser)
+  const haltAudioOutput = useCallback(() => {
     if (ttsAbortRef.current) {
       try {
         ttsAbortRef.current.abort();
-      } catch { }
+      } catch {}
       ttsAbortRef.current = null;
     }
     if (activeAudioRef.current) {
       try {
         activeAudioRef.current.pause();
         activeAudioRef.current.currentTime = 0;
-      } catch { }
+      } catch {}
       activeAudioRef.current = null;
     }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+      try {
+        window.speechSynthesis.cancel();
+      } catch {}
     }
     isSpeakingRef.current = false;
-    updateState("idle");
-  }, [updateState]);
+  }, []);
+
+  // Forward declarations for mutual callbacks
+  const startActiveSpeechCaptureRef = useRef<() => void>(() => {});
+  const startLocalWakeWordStandbyRef = useRef<() => void>(() => {});
+
+  const scheduleStandbyCompletion = useCallback(() => {
+    if (standbyTransitionTimerRef.current) {
+      clearTimeout(standbyTransitionTimerRef.current);
+    }
+    standbyTransitionTimerRef.current = setTimeout(() => {
+      const done = machineRef.current.transition("STANDBY_TRANSITION_COMPLETE");
+      syncStateFromMachine(done.nextState);
+      if (done.shouldStartWakeWordStandby && done.nextState === "WAKE_WORD_STANDBY") {
+        startLocalWakeWordStandbyRef.current();
+      }
+    }, 650);
+  }, [syncStateFromMachine]);
+
+  const scheduleInactivityTimeout = useCallback(
+    (timeoutSec: number | null) => {
+      if (inactivityTimerRef.current) {
+        clearTimeout(inactivityTimerRef.current);
+        inactivityTimerRef.current = null;
+      }
+      if (!timeoutSec || timeoutSec <= 0) return;
+
+      inactivityTimerRef.current = setTimeout(() => {
+        const res = machineRef.current.transition("INACTIVITY_TIMEOUT");
+        if (res.shouldReleaseMic) releaseMicrophoneHardware();
+        syncStateFromMachine(res.nextState);
+        if (res.nextState === "RETURNING_TO_STANDBY") {
+          scheduleStandbyCompletion();
+        }
+      }, timeoutSec * 1000);
+    },
+    [releaseMicrophoneHardware, syncStateFromMachine, scheduleStandbyCompletion],
+  );
+
+  const scheduleMaxSessionCap = useCallback(() => {
+    if (maxSessionTimerRef.current) clearTimeout(maxSessionTimerRef.current);
+    const maxSec = machineRef.current.getConfig().maxVoiceSessionSec || 300;
+    maxSessionTimerRef.current = setTimeout(() => {
+      const res = machineRef.current.transition("MAX_SESSION_TIMEOUT");
+      if (res.shouldReleaseMic) releaseMicrophoneHardware();
+      syncStateFromMachine(res.nextState);
+      if (res.nextState === "RETURNING_TO_STANDBY") {
+        scheduleStandbyCompletion();
+      }
+    }, maxSec * 1000);
+  }, [releaseMicrophoneHardware, syncStateFromMachine, scheduleStandbyCompletion]);
+
+  const dispatchEvent = useCallback(
+    (
+      event: VoiceLifecycleEvent,
+      meta?: { errorReason?: string; isVoiceTurn?: boolean; mode?: MascotVoiceMode },
+    ) => {
+      const res = machineRef.current.transition(event, meta);
+      if (res.shouldStopSpeaking) haltAudioOutput();
+      if (res.shouldReleaseMic) releaseMicrophoneHardware();
+      syncStateFromMachine(res.nextState);
+
+      if (res.nextTimeoutSec !== null) {
+        scheduleInactivityTimeout(res.nextTimeoutSec);
+      } else if (
+        res.nextState === "PROCESSING" ||
+        res.nextState === "SPEAKING" ||
+        res.nextState === "OFF" ||
+        res.nextState === "IDLE" ||
+        res.nextState === "PERMISSION_DENIED" ||
+        res.nextState === "UNAVAILABLE"
+      ) {
+        if (inactivityTimerRef.current) {
+          clearTimeout(inactivityTimerRef.current);
+          inactivityTimerRef.current = null;
+        }
+      }
+
+      if (res.nextState === "RETURNING_TO_STANDBY") {
+        scheduleStandbyCompletion();
+      } else if (res.shouldStartActiveCapture) {
+        // Pause local standby VAD while full active speech capture runs
+        localStandbyRef.current?.stop();
+        scheduleMaxSessionCap();
+        startActiveSpeechCaptureRef.current();
+      } else if (res.shouldStartWakeWordStandby) {
+        stopSpeechRecognitionOnly();
+        startLocalWakeWordStandbyRef.current();
+      }
+
+      return res;
+    },
+    [
+      haltAudioOutput,
+      releaseMicrophoneHardware,
+      syncStateFromMachine,
+      scheduleInactivityTimeout,
+      scheduleStandbyCompletion,
+      scheduleMaxSessionCap,
+      stopSpeechRecognitionOnly,
+    ],
+  );
+
+  // Check Web Speech API support & live Microphone Permission API on mount
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const supported = Boolean(SpeechRecognition);
+    setIsSupported(supported);
+    if (!supported) {
+      setPermissionStatusLabel("unavailable");
+      machineRef.current.updateConfig({ deviceAvailable: false });
+      dispatchEvent("DEVICE_UNAVAILABLE", { errorReason: "Speech recognition unsupported" });
+      return;
+    }
+
+    // Initialize machine cleanly into IDLE (never auto-opens mic)
+    const init = machineRef.current.transition("INITIALIZE");
+    syncStateFromMachine(init.nextState);
+
+    // Subscribe to live browser microphone permission changes (detects revocation)
+    let permStatus: PermissionStatus | null = null;
+    if (navigator?.permissions?.query) {
+      navigator.permissions
+        .query({ name: "microphone" as PermissionName })
+        .then((status) => {
+          permStatus = status;
+          const syncPerm = () => {
+            const st = status.state as "granted" | "denied" | "prompt";
+            setPermissionStatusLabel(st);
+            if (st === "granted") {
+              permissionRef.current = true;
+              setPermissionGranted(true);
+              machineRef.current.updateConfig({ permissionGranted: true });
+            } else if (st === "denied") {
+              permissionRef.current = false;
+              setPermissionGranted(false);
+              if (machineRef.current.isMicActive()) {
+                dispatchEvent("PERMISSION_REVOKED", {
+                  errorReason: "Microphone permission revoked by user/OS",
+                });
+              } else {
+                machineRef.current.updateConfig({ permissionGranted: false });
+              }
+            } else {
+              permissionRef.current = null;
+              setPermissionGranted(null);
+            }
+          };
+          syncPerm();
+          status.onchange = syncPerm;
+        })
+        .catch(() => {
+          // Permissions API not supported for microphone in this engine
+        });
+    }
+
+    return () => {
+      if (permStatus) permStatus.onchange = null;
+    };
+  }, [dispatchEvent, syncStateFromMachine]);
+
+  /**
+   * Stage 2 Short-Burst Phrase Verifier:
+   * Triggered ONLY when Stage 1 Local Acoustic VAD detects human speech onset.
+   * Bounded to 2.6 seconds, single utterance (continuous=false). Zero continuous cloud streaming!
+   */
+  const runShortBurstWakeVerification = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (machineRef.current.getState() !== "WAKE_WORD_STANDBY") return;
+    if (recognitionActiveRef.current) return;
+
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) return;
+
+    localStandbyRef.current?.setPaused(true);
+
+    try {
+      const verifier = new SpeechRecognition();
+      const langConfig =
+        SUPPORTED_VOICE_LANGUAGES[settings.language] || SUPPORTED_VOICE_LANGUAGES["en-US"];
+      verifier.lang = langConfig.speechRecognitionLang;
+      verifier.interimResults = true;
+      verifier.continuous = false; // Strictly single short burst — never continuous cloud stream
+      recognitionRef.current = verifier;
+      recognitionActiveRef.current = true;
+
+      let matchedWake = false;
+
+      const finishBurst = () => {
+        if (wakeVerifyTimerRef.current) {
+          clearTimeout(wakeVerifyTimerRef.current);
+          wakeVerifyTimerRef.current = null;
+        }
+        stopSpeechRecognitionOnly();
+        if (!matchedWake && machineRef.current.getState() === "WAKE_WORD_STANDBY") {
+          localStandbyRef.current?.setPaused(false);
+        }
+      };
+
+      // Hard upper bound on short-burst verification window
+      wakeVerifyTimerRef.current = setTimeout(() => {
+        if (!matchedWake) {
+          finishBurst();
+        }
+      }, WAKE_VERIFY_BURST_MS);
+
+      verifier.onresult = (event: any) => {
+        const lastResult = event.results[event.results.length - 1];
+        const transcript = (lastResult?.[0]?.transcript || "").trim();
+        if (!transcript) return;
+
+        const match = MascotVoiceEngine.evaluateWakeWord(transcript, {
+          name: settings.name,
+          wakePhrases: settings.wakePhrases,
+          language: settings.language,
+          wakeWordSensitivity: settings.wakeWordSensitivity ?? 0.6,
+        });
+
+        if (!match.matched) return;
+
+        matchedWake = true;
+        finishBurst();
+        localStandbyRef.current?.stop();
+
+        MascotVoiceEngine.playWakeChime();
+        if (onWakeWordDetected) onWakeWordDetected();
+        dispatchEvent("WAKE_WORD_DETECTED");
+
+        if (match.commandSnippet && match.commandSnippet.length > 2) {
+          const now = Date.now();
+          const normalized = match.commandSnippet.trim().toLowerCase();
+          if (
+            lastDispatchedRef.current.text === normalized &&
+            now - lastDispatchedRef.current.at < 2000
+          ) {
+            return;
+          }
+          lastDispatchedRef.current = { text: normalized, at: now };
+          dispatchEvent("TRANSCRIPT_FINALIZED", { isVoiceTurn: true });
+          if (onTranscriptReady) onTranscriptReady(match.commandSnippet, true);
+        } else {
+          dispatchEvent("WAKE_WORD_CONFIRMED");
+        }
+      };
+
+      verifier.onerror = (err: any) => {
+        const code = err?.error || "";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          permissionRef.current = false;
+          setPermissionGranted(false);
+          setPermissionStatusLabel("denied");
+          dispatchEvent("PERMISSION_DENIED", { errorReason: "Microphone permission denied" });
+        } else {
+          finishBurst();
+        }
+      };
+
+      verifier.onend = () => {
+        finishBurst();
+      };
+
+      verifier.start();
+    } catch {
+      localStandbyRef.current?.setPaused(false);
+    }
+  }, [settings, stopSpeechRecognitionOnly, dispatchEvent, onWakeWordDetected, onTranscriptReady]);
+
+  /**
+   * Stage 1 Local Wake-Word Standby Starter:
+   * Uses LocalWakeWordStandbyController (Web Audio API AnalyserNode + LocalAcousticVadProcessor).
+   * Zero bytes transmitted over network while in WAKE_WORD_STANDBY.
+   */
+  const startLocalWakeWordStandby = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (settings.voiceEnabled === false || isMutedRef.current) return;
+    if (
+      typeof document !== "undefined" &&
+      document.hidden &&
+      !platformCapabilities.supportsBackgroundWakeWord
+    ) {
+      dispatchEvent("APP_BACKGROUNDED");
+      return;
+    }
+
+    if (!localStandbyRef.current) {
+      localStandbyRef.current = new LocalWakeWordStandbyController(
+        settings.wakeWordSensitivity ?? 0.6,
+      );
+    } else {
+      localStandbyRef.current.setSensitivity(settings.wakeWordSensitivity ?? 0.6);
+    }
+
+    void localStandbyRef.current.start({
+      onSpeechOnset: () => {
+        if (machineRef.current.getState() === "WAKE_WORD_STANDBY") {
+          runShortBurstWakeVerification();
+        }
+      },
+      onAudioLevel: (lvl) => {
+        setAudioLevel(lvl);
+      },
+      onPermissionDenied: (reason) => {
+        permissionRef.current = false;
+        setPermissionGranted(false);
+        setPermissionStatusLabel("denied");
+        dispatchEvent("PERMISSION_DENIED", { errorReason: reason });
+      },
+      onDeviceUnavailable: (reason) => {
+        dispatchEvent("DEVICE_UNAVAILABLE", { errorReason: reason });
+      },
+    });
+  }, [
+    settings.voiceEnabled,
+    settings.wakeWordSensitivity,
+    platformCapabilities.supportsBackgroundWakeWord,
+    dispatchEvent,
+    runShortBurstWakeVerification,
+  ]);
+
+  startLocalWakeWordStandbyRef.current = startLocalWakeWordStandby;
+
+  /**
+   * Full Active Speech Capture Starter (ACTIVE_LISTENING / CONTINUOUS_CONVERSATION):
+   * Single-turn SpeechRecognition with speech-activity-gated inactivity timer.
+   */
+  const startActiveSpeechCapture = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (settings.voiceEnabled === false) return;
+    if (typeof document !== "undefined" && document.hidden) {
+      dispatchEvent("APP_BACKGROUNDED");
+      return;
+    }
+
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      dispatchEvent("DEVICE_UNAVAILABLE", {
+        errorReason: "Speech recognition unavailable in this browser",
+      });
+      return;
+    }
+
+    stopSpeechRecognitionOnly();
+
+    try {
+      const recognition = new SpeechRecognition();
+      const langConfig =
+        SUPPORTED_VOICE_LANGUAGES[settings.language] || SUPPORTED_VOICE_LANGUAGES["en-US"];
+      recognition.lang = langConfig.speechRecognitionLang;
+      recognition.interimResults = true;
+      recognition.continuous = false; // Single utterance per turn for battery & clean mic release
+      recognitionRef.current = recognition;
+
+      recognition.onstart = () => {
+        recognitionActiveRef.current = true;
+        permissionRef.current = true;
+        setPermissionGranted(true);
+        setPermissionStatusLabel("granted");
+        machineRef.current.updateConfig({ permissionGranted: true });
+      };
+
+      recognition.onspeechstart = () => {
+        setAudioLevel(0.7);
+        const current = machineRef.current.getState();
+        if (current === "ACTIVE_LISTENING" || current === "CONTINUOUS_CONVERSATION") {
+          const res = machineRef.current.transition("SPEECH_ACTIVITY");
+          if (res.nextTimeoutSec !== null) {
+            scheduleInactivityTimeout(res.nextTimeoutSec);
+          }
+        }
+      };
+
+      recognition.onspeechend = () => {
+        setAudioLevel(0);
+        const current = machineRef.current.getState();
+        if (current === "ACTIVE_LISTENING" || current === "CONTINUOUS_CONVERSATION") {
+          const res = machineRef.current.transition("SPEECH_END");
+          if (res.nextTimeoutSec !== null) {
+            scheduleInactivityTimeout(res.nextTimeoutSec);
+          }
+        }
+      };
+
+      recognition.onresult = (event: any) => {
+        if (isSpeakingRef.current && settings.interruptionEnabled !== false) {
+          dispatchEvent("BARGE_IN");
+        }
+
+        const lastResult = event.results[event.results.length - 1];
+        const transcript = (lastResult?.[0]?.transcript || "").trim();
+
+        if (transcript.length > 0) {
+          const current = machineRef.current.getState();
+          if (current === "ACTIVE_LISTENING" || current === "CONTINUOUS_CONVERSATION") {
+            const res = machineRef.current.transition("SPEECH_ACTIVITY");
+            if (res.nextTimeoutSec !== null) {
+              scheduleInactivityTimeout(res.nextTimeoutSec);
+            }
+          }
+        }
+
+        if (!lastResult?.isFinal || !transcript) return;
+
+        const now = Date.now();
+        const normalized = transcript.toLowerCase();
+        if (
+          lastDispatchedRef.current.text === normalized &&
+          now - lastDispatchedRef.current.at < 1500
+        ) {
+          return;
+        }
+        lastDispatchedRef.current = { text: normalized, at: now };
+        dispatchEvent("TRANSCRIPT_FINALIZED", { isVoiceTurn: true });
+        if (onTranscriptReady) onTranscriptReady(transcript, true);
+      };
+
+      recognition.onerror = (err: any) => {
+        recognitionActiveRef.current = false;
+        setAudioLevel(0);
+        const code = err?.error || "unknown";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          permissionRef.current = false;
+          setPermissionGranted(false);
+          setPermissionStatusLabel("denied");
+          dispatchEvent("PERMISSION_DENIED", { errorReason: "Microphone permission denied" });
+        } else if (code === "audio-capture") {
+          dispatchEvent("DEVICE_UNAVAILABLE", { errorReason: "No microphone hardware detected" });
+        } else if (code === "network") {
+          dispatchEvent("NETWORK_ERROR", { errorReason: "Speech recognition network error" });
+        } else if (code === "no-speech") {
+          const st = machineRef.current.getState();
+          if (st === "ACTIVE_LISTENING" || st === "CONTINUOUS_CONVERSATION") {
+            dispatchEvent("INACTIVITY_TIMEOUT");
+          }
+        }
+      };
+
+      recognition.onend = () => {
+        recognitionActiveRef.current = false;
+        setAudioLevel(0);
+      };
+
+      recognition.start();
+    } catch {
+      dispatchEvent("DEVICE_UNAVAILABLE", {
+        errorReason: "Failed to initialize speech recognition",
+      });
+    }
+  }, [
+    settings.voiceEnabled,
+    settings.language,
+    settings.interruptionEnabled,
+    stopSpeechRecognitionOnly,
+    dispatchEvent,
+    scheduleInactivityTimeout,
+    onTranscriptReady,
+  ]);
+
+  startActiveSpeechCaptureRef.current = startActiveSpeechCapture;
+
+  // Cross-Platform Lifecycle Safety Listeners (Web, Android WebView, Desktop WebView2)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        dispatchEvent("APP_BACKGROUNDED");
+      } else {
+        dispatchEvent("APP_FOREGROUNDED");
+      }
+    };
+
+    const handleFreeze = () => {
+      dispatchEvent("APP_BACKGROUNDED");
+    };
+
+    const handleResume = () => {
+      dispatchEvent("APP_FOREGROUNDED");
+    };
+
+    const handleUnload = () => {
+      haltAudioOutput();
+      releaseMicrophoneHardware();
+      machineRef.current.transition("APP_EXIT");
+      notifyNativeShellState("OFF");
+    };
+
+    const handleOffline = () => {
+      if (machineRef.current.isFullCaptureActive()) {
+        dispatchEvent("NETWORK_ERROR", { errorReason: "Network offline — active capture paused" });
+      }
+    };
+
+    const handleDeviceChange = async () => {
+      if (!navigator?.mediaDevices?.enumerateDevices) return;
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const hasAudioInput = devices.some((d) => d.kind === "audioinput");
+        if (!hasAudioInput && machineRef.current.isMicActive()) {
+          dispatchEvent("DEVICE_UNAVAILABLE", { errorReason: "Microphone disconnected" });
+        } else if (hasAudioInput && machineRef.current.getState() === "UNAVAILABLE") {
+          dispatchEvent("DEVICE_AVAILABLE");
+        }
+      } catch {
+        // ignore enumerate errors
+      }
+    };
+
+    // Android Native Lifecycle Events dispatched by MainActivity / WebAppInterface
+    const handleAndroidLifecycle = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail || {};
+      const action = String(detail.event || "");
+      if (action === "backgrounded") dispatchEvent("APP_BACKGROUNDED");
+      else if (action === "foregrounded") dispatchEvent("APP_FOREGROUNDED");
+      else if (action === "screen_locked") dispatchEvent("SCREEN_LOCKED");
+      else if (action === "screen_unlocked") dispatchEvent("SCREEN_UNLOCKED");
+      else if (action === "battery_saver_on") dispatchEvent("BATTERY_SAVER_ON");
+      else if (action === "battery_saver_off") dispatchEvent("BATTERY_SAVER_OFF");
+      else if (action === "mic_revoked") {
+        dispatchEvent("PERMISSION_REVOKED", { errorReason: "Android microphone disabled" });
+      }
+    };
+
+    // Desktop WebView2 Lifecycle Events dispatched by MainWindow.xaml.cs
+    const handleDesktopLifecycle = (ev: Event) => {
+      const detail = (ev as CustomEvent)?.detail || {};
+      const action = String(detail.event || "");
+      if (action === "app_exit") {
+        handleUnload();
+      } else if (action === "minimized") {
+        dispatchEvent("APP_BACKGROUNDED");
+      } else if (action === "restored") {
+        dispatchEvent("APP_FOREGROUNDED");
+      } else if (action === "user_disable_mic") {
+        dispatchEvent("USER_DISABLE_MIC");
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    document.addEventListener("freeze", handleFreeze);
+    document.addEventListener("resume", handleResume);
+    window.addEventListener("pagehide", handleUnload);
+    window.addEventListener("beforeunload", handleUnload);
+    window.addEventListener("offline", handleOffline);
+    window.addEventListener("SalesmanProAndroidLifecycle", handleAndroidLifecycle);
+    window.addEventListener("SalesmanProDesktopLifecycle", handleDesktopLifecycle);
+    navigator?.mediaDevices?.addEventListener?.("devicechange", handleDeviceChange);
+
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("freeze", handleFreeze);
+      document.removeEventListener("resume", handleResume);
+      window.removeEventListener("pagehide", handleUnload);
+      window.removeEventListener("beforeunload", handleUnload);
+      window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("SalesmanProAndroidLifecycle", handleAndroidLifecycle);
+      window.removeEventListener("SalesmanProDesktopLifecycle", handleDesktopLifecycle);
+      navigator?.mediaDevices?.removeEventListener?.("devicechange", handleDeviceChange);
+      haltAudioOutput();
+      releaseMicrophoneHardware();
+    };
+  }, [dispatchEvent, haltAudioOutput, releaseMicrophoneHardware, notifyNativeShellState]);
+
+  // Stop Speaking (Barge-In or Manual)
+  const stopSpeaking = useCallback(() => {
+    haltAudioOutput();
+    if (machineRef.current.getState() === "SPEAKING") {
+      dispatchEvent("USER_STOP");
+    }
+  }, [haltAudioOutput, dispatchEvent]);
 
   const handleSpeechFinished = useCallback(
     (onEndCallback?: () => void) => {
       isSpeakingRef.current = false;
-      updateState("idle");
-
-      // Hands-Free Follow-Up Window: Auto-listen for follow-up without requiring wake word
-      if (settings.autoListenFollowUp && !isMuted) {
-        activeSessionRef.current = true;
-        startListeningForCommand();
-
-        if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
-        followUpTimerRef.current = setTimeout(() => {
-          activeSessionRef.current = false;
-          if (isContinuousListening && settings.wakeWordEnabled) {
-            startListeningForWakeWord();
-          } else {
-            stopListening();
-          }
-        }, (settings.followUpTimeoutSec || 8) * 1000);
-      } else if (isContinuousListening && settings.wakeWordEnabled) {
-        startListeningForWakeWord();
-      }
-
+      dispatchEvent("SPEAKING_FINISHED");
       if (onEndCallback) onEndCallback();
     },
-    [settings.autoListenFollowUp, settings.followUpTimeoutSec, settings.wakeWordEnabled, isMuted, isContinuousListening, updateState]
+    [dispatchEvent],
   );
 
-  // Sentence-chunked browser speechSynthesis fallback with best neural voice selection
+  // Sentence-chunked browser speechSynthesis fallback
   const speakWithBrowserFallback = useCallback(
     (text: string, onEndCallback?: () => void) => {
       if (isMutedRef.current || typeof window === "undefined" || !("speechSynthesis" in window)) {
+        isSpeakingRef.current = false;
+        dispatchEvent("SPEAKING_FINISHED");
         if (onEndCallback) onEndCallback();
         return;
       }
 
       const chunks = MascotVoiceEngine.splitIntoSpeechChunks(text, 220);
       if (chunks.length === 0) {
+        isSpeakingRef.current = false;
+        dispatchEvent("SPEAKING_FINISHED");
         if (onEndCallback) onEndCallback();
         return;
       }
 
-      const langConfig = SUPPORTED_VOICE_LANGUAGES[settings.language] || SUPPORTED_VOICE_LANGUAGES["en-US"];
+      const langConfig =
+        SUPPORTED_VOICE_LANGUAGES[settings.language] || SUPPORTED_VOICE_LANGUAGES["en-US"];
       const voices = window.speechSynthesis.getVoices?.() || [];
       const bestVoice = MascotVoiceEngine.selectBestBrowserVoice(
         voices,
@@ -157,8 +899,8 @@ export function useMascotVoice({
       let idx = 0;
       const speakNextChunk = () => {
         if (isMutedRef.current) {
-          isSpeakingRef.current = false;
-          updateState("idle");
+          haltAudioOutput();
+          dispatchEvent("USER_STOP");
           return;
         }
         if (idx >= chunks.length) {
@@ -166,9 +908,7 @@ export function useMascotVoice({
           return;
         }
         const utterance = new SpeechSynthesisUtterance(chunks[idx]);
-        if (bestVoice) {
-          utterance.voice = bestVoice;
-        }
+        if (bestVoice) utterance.voice = bestVoice;
         utterance.rate = settings.voiceSpeed || 1.0;
         utterance.pitch = settings.voiceType === "friendly" ? 1.02 : 0.98;
         utterance.lang = langConfig.code;
@@ -179,7 +919,7 @@ export function useMascotVoice({
             return;
           }
           isSpeakingRef.current = true;
-          updateState("speaking");
+          dispatchEvent("SPEAKING_STARTED");
         };
         utterance.onend = () => {
           idx += 1;
@@ -187,7 +927,7 @@ export function useMascotVoice({
         };
         utterance.onerror = () => {
           isSpeakingRef.current = false;
-          updateState("idle");
+          dispatchEvent("SPEAKING_FINISHED");
           if (onEndCallback) onEndCallback();
         };
         window.speechSynthesis.speak(utterance);
@@ -195,18 +935,24 @@ export function useMascotVoice({
 
       speakNextChunk();
     },
-    [settings, handleSpeechFinished, updateState]
+    [settings, dispatchEvent, haltAudioOutput, handleSpeechFinished],
   );
 
-  // Natural Neural TTS (OpenAI gpt-4o-mini-tts / tts-1 -> Gemini TTS) with instant sentence-chunked browser fallback
+  // Natural Neural TTS (OpenAI -> Gemini -> browser neural voices)
   const speak = useCallback(
     (text: string, onEndCallback?: () => void) => {
-      if (!settings.voiceEnabled || isMutedRef.current || isMuted || typeof window === "undefined") {
+      if (
+        !settings.voiceEnabled ||
+        settings.autoSpeak === false ||
+        isMutedRef.current ||
+        isMuted ||
+        typeof window === "undefined"
+      ) {
         if (onEndCallback) onEndCallback();
         return;
       }
 
-      stopSpeaking();
+      haltAudioOutput();
 
       const cleanedText = MascotVoiceEngine.cleanTextForSpeech(text);
       if (!cleanedText) {
@@ -217,7 +963,7 @@ export function useMascotVoice({
       const controller = new AbortController();
       ttsAbortRef.current = controller;
       isSpeakingRef.current = true;
-      updateState("speaking");
+      dispatchEvent("SPEAKING_STARTED");
 
       fetch("/api/ai/mascot/tts", {
         method: "POST",
@@ -255,203 +1001,128 @@ export function useMascotVoice({
         .catch((err) => {
           if (err?.name === "AbortError" || isMutedRef.current) {
             isSpeakingRef.current = false;
-            updateState("idle");
             return;
           }
           speakWithBrowserFallback(cleanedText, onEndCallback);
         });
     },
-    [settings, isMuted, stopSpeaking, updateState, handleSpeechFinished, speakWithBrowserFallback]
+    [
+      settings,
+      isMuted,
+      haltAudioOutput,
+      dispatchEvent,
+      handleSpeechFinished,
+      speakWithBrowserFallback,
+    ],
   );
 
-  // Initialize Speech Recognition instance
-  const getRecognition = useCallback(() => {
-    if (typeof window === "undefined") return null;
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return null;
+  // Switch between the 3 operating modes: NORMAL, HEY_SELLY, CONTINUOUS
+  const setVoiceMode = useCallback(
+    (mode: MascotVoiceMode) => {
+      if (settings.voiceEnabled === false && mode !== "NORMAL") {
+        toast.error("Enable Voice Assistant in Mascot Settings first.");
+        return;
+      }
+      setVoiceModeState(mode);
+      wakeWordOptInRef.current = mode === "HEY_SELLY";
+      try {
+        localStorage.setItem(VOICE_MODE_STORAGE_KEY, mode);
+        localStorage.setItem(WAKEWORD_OPTIN_STORAGE_KEY, String(mode === "HEY_SELLY"));
+      } catch {}
 
-    if (!recognitionRef.current) {
-      const recognition = new SpeechRecognition();
-      const langConfig = SUPPORTED_VOICE_LANGUAGES[settings.language] || SUPPORTED_VOICE_LANGUAGES["en-US"];
-      recognition.lang = langConfig.speechRecognitionLang;
-      recognition.interimResults = true;
-      recognition.continuous = true;
-      recognitionRef.current = recognition;
-    }
+      if (mode === "HEY_SELLY") {
+        dispatchEvent("USER_ENABLE_WAKE_WORD");
+        toast.success(
+          `Hey Selly local standby active — say "${settings.wakePhrases?.[0] || "Hey Selly"}"`,
+        );
+      } else if (mode === "NORMAL") {
+        dispatchEvent("SET_MODE", { mode: "NORMAL" });
+        toast("Normal mode (Push-to-Talk) — microphone off until tapped.", { icon: "🔋" });
+      } else {
+        dispatchEvent("SET_MODE", { mode: "CONTINUOUS" });
+        toast.success("Continuous conversation mode enabled (auto-standby after inactivity).");
+      }
+    },
+    [settings.voiceEnabled, settings.wakePhrases, dispatchEvent],
+  );
 
-    return recognitionRef.current;
-  }, [settings.language]);
-
-  // Starts continuous listening for wake word
+  // Explicit opt-in wake-word start
   const startListeningForWakeWord = useCallback(() => {
-    if (isMuted || !settings.wakeWordEnabled || isSpeakingRef.current) return;
+    if (isMutedRef.current || !wakeWordOptInRef.current || settings.voiceEnabled === false) return;
+    dispatchEvent("USER_ENABLE_WAKE_WORD");
+  }, [settings.voiceEnabled, dispatchEvent]);
 
-    const recognition = getRecognition();
-    if (!recognition) return;
-
-    try {
-      recognition.onstart = () => {
-        permissionRef.current = true;
-        setPermissionGranted(true);
-        updateState("listening_wake_word");
-      };
-
-      recognition.onresult = (event: any) => {
-        // If user interrupts while speaking, barge in immediately
-        if (isSpeakingRef.current) {
-          stopSpeaking();
-        }
-
-        const lastResult = event.results[event.results.length - 1];
-        const transcript = lastResult[0].transcript;
-
-        // P0 Fix: Only dispatch commands on finalized speech results (prevents 4-6 duplicate requests per sentence)
-        if (lastResult.isFinal) {
-          const match = MascotVoiceEngine.evaluateWakeWord(transcript, settings);
-          if (match.matched) {
-            updateState("wake_word_detected");
-            MascotVoiceEngine.playWakeChime();
-            if (onWakeWordDetected) onWakeWordDetected();
-
-            // If user said "Hey Selly show me orders", immediately process the command (with 2s dedupe)
-            if (match.commandSnippet && match.commandSnippet.length > 2) {
-              const now = Date.now();
-              const normalizedSnippet = match.commandSnippet.trim().toLowerCase();
-              if (
-                lastDispatchedRef.current.text === normalizedSnippet &&
-                now - lastDispatchedRef.current.at < 2000
-              ) {
-                return;
-              }
-              lastDispatchedRef.current = { text: normalizedSnippet, at: now };
-              updateState("understanding");
-              if (onTranscriptReady) onTranscriptReady(match.commandSnippet, true);
-            } else {
-              // Otherwise, switch to capturing the follow-up command
-              startListeningForCommand();
-            }
-          }
-        }
-      };
-
-      recognition.onerror = (err: any) => {
-        if (err.error === "not-allowed" || err.error === "service-not-allowed") {
-          permissionRef.current = false;
-          setPermissionGranted(false);
-          updateState("error");
-        }
-      };
-
-      recognition.onend = () => {
-        // Re-start wake word listening loop if still enabled and idle (unless permission was denied)
-        if (
-          isContinuousListening &&
-          settings.wakeWordEnabled &&
-          !isSpeakingRef.current &&
-          !isMuted &&
-          permissionRef.current !== false
-        ) {
-          try {
-            recognition.start();
-          } catch {
-            // Already started or busy
-          }
-        }
-      };
-
-      recognition.start();
-    } catch {
-      // recognition already running
-    }
-  }, [
-    isMuted,
-    settings,
-    getRecognition,
-    updateState,
-    onWakeWordDetected,
-    onTranscriptReady,
-    isContinuousListening,
-    stopSpeaking,
-  ]);
-
-  // Starts listening for active command (Push-to-Talk or after wake word)
+  // Explicit Push-to-Talk / Active Command start
   const startListeningForCommand = useCallback(() => {
-    stopSpeaking();
-    const recognition = getRecognition();
-    if (!recognition) return;
-
-    updateState("capturing_speech");
-
-    try {
-      recognition.onresult = (event: any) => {
-        const lastResult = event.results[event.results.length - 1];
-        if (lastResult.isFinal) {
-          const transcript = lastResult[0].transcript.trim();
-          if (transcript) {
-            updateState("transcribing");
-            if (onTranscriptReady) {
-              onTranscriptReady(transcript, true);
-            }
-          }
-        }
-      };
-
-      recognition.onerror = () => {
-        updateState("idle");
-      };
-
-      try {
-        recognition.start();
-      } catch {
-        // Already active
-      }
-    } catch {
-      updateState("idle");
+    if (settings.voiceEnabled === false) {
+      toast.error("Voice assistant is disabled in Mascot Settings.");
+      return;
     }
-  }, [stopSpeaking, getRecognition, updateState, onTranscriptReady]);
+    dispatchEvent("USER_START_ACTIVE_SESSION");
+  }, [settings.voiceEnabled, dispatchEvent]);
 
-  // Stops all speech recognition listening
+  // Stop active listening
   const stopListening = useCallback(() => {
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch {
-        // silent
-      }
-    }
-    if (followUpTimerRef.current) clearTimeout(followUpTimerRef.current);
-    updateState("idle");
-  }, [updateState]);
+    dispatchEvent("USER_STOP");
+  }, [dispatchEvent]);
 
-  // Toggle Push-To-Talk
+  // Immediate privacy kill-switch: disables mic & wake-word standby completely (OFF)
+  const disableMicrophoneNow = useCallback(() => {
+    setVoiceModeState("NORMAL");
+    wakeWordOptInRef.current = false;
+    try {
+      localStorage.setItem(VOICE_MODE_STORAGE_KEY, "NORMAL");
+      localStorage.setItem(WAKEWORD_OPTIN_STORAGE_KEY, "false");
+    } catch {}
+    dispatchEvent("USER_DISABLE_MIC");
+  }, [dispatchEvent]);
+
+  // Toggle Wake-Word Standby mode ("Hey Selly")
+  const toggleWakeWord = useCallback(() => {
+    setVoiceMode(voiceMode === "HEY_SELLY" ? "NORMAL" : "HEY_SELLY");
+  }, [voiceMode, setVoiceMode]);
+
+  // Toggle Push-to-Talk
   const togglePushToTalk = useCallback(() => {
-    if (voiceState === "capturing_speech" || voiceState === "listening_wake_word") {
-      stopListening();
-    } else {
-      startListeningForCommand();
+    if (settings.voiceEnabled === false) {
+      toast.error("Voice assistant is disabled in Mascot Settings.");
+      return;
     }
-  }, [voiceState, stopListening, startListeningForCommand]);
+    dispatchEvent("USER_TAP_MIC");
+  }, [settings.voiceEnabled, dispatchEvent]);
 
-  // Toggle Mute (synchronous ref + localStorage + immediate audio/STT halt)
+  // Toggle Mute (synchronous ref + localStorage + immediate audio/mic halt)
   const toggleMute = useCallback(() => {
     setIsMuted((prev) => {
       const next = !prev;
       isMutedRef.current = next;
       try {
-        localStorage.setItem("salesmanpro_mascot_muted", String(next));
-      } catch { }
+        localStorage.setItem(MUTE_STORAGE_KEY, String(next));
+      } catch {}
       if (next) {
-        stopSpeaking();
-        stopListening();
-      } else if (settings.wakeWordEnabled && isContinuousListening) {
-        startListeningForWakeWord();
+        haltAudioOutput();
+        dispatchEvent("USER_STOP");
       }
       return next;
     });
-  }, [stopSpeaking, stopListening, settings.wakeWordEnabled, isContinuousListening, startListeningForWakeWord]);
+  }, [haltAudioOutput, dispatchEvent]);
 
-  // Explicitly prompt for mic permission via user gesture to unlock continuous wake-word
+  const notifyProcessingStart = useCallback(
+    (isVoiceTurn = false) => {
+      if (isVoiceTurn || machineRef.current.isMicActive()) {
+        dispatchEvent("PROCESSING_STARTED", { isVoiceTurn });
+      }
+    },
+    [dispatchEvent],
+  );
+
+  const notifyProcessingEnd = useCallback(() => {
+    if (machineRef.current.getState() === "PROCESSING") {
+      dispatchEvent("PROCESSING_COMPLETE");
+    }
+  }, [dispatchEvent]);
+
+  // Explicit user-gesture microphone permission request
   const requestMicrophoneAccess = useCallback(async () => {
     if (typeof window === "undefined") return false;
     const SpeechRecognition =
@@ -464,6 +1135,7 @@ export function useMascotVoice({
     try {
       if (navigator?.mediaDevices?.getUserMedia) {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        // Immediately release raw MediaStream tracks after permission verification
         stream.getTracks().forEach((track) => track.stop());
       } else if (!window.isSecureContext) {
         toast.error("Microphone access requires HTTPS or localhost.");
@@ -471,24 +1143,24 @@ export function useMascotVoice({
       }
       permissionRef.current = true;
       setPermissionGranted(true);
-      if (settings.wakeWordEnabled && !isMuted) {
-        startListeningForWakeWord();
-      } else if (!isMuted) {
-        startListeningForCommand();
-      }
-      toast.success("Microphone enabled for voice commands.");
+      setPermissionStatusLabel("granted");
+      dispatchEvent("PERMISSION_GRANTED");
+      dispatchEvent("USER_TAP_MIC");
+      toast.success("Microphone enabled. Tap the mic anytime to speak.");
       return true;
     } catch (err: any) {
       permissionRef.current = false;
       setPermissionGranted(false);
+      setPermissionStatusLabel("denied");
+      dispatchEvent("PERMISSION_DENIED", { errorReason: err?.name || "Permission denied" });
       const isAndroidApp =
         typeof navigator !== "undefined" && /SalesmanProAndroid/i.test(navigator.userAgent);
       const isDesktopApp =
         typeof window !== "undefined" && Boolean((window as any).chrome?.webview);
       const blockedHint = isAndroidApp
-        ? "Microphone permission was blocked. Tap the Mic settings button or allow Microphone in Android App Settings."
+        ? "Microphone permission was blocked. Allow Microphone in Android App Settings."
         : isDesktopApp
-          ? "Microphone permission was blocked. Enable Mic in the Desktop titlebar or Windows Privacy > Microphone settings."
+          ? "Microphone permission was blocked. Enable Mic in Windows Privacy > Microphone settings."
           : "Microphone permission was blocked. Allow mic access in your browser site settings.";
       const msg =
         err?.name === "NotAllowedError"
@@ -499,12 +1171,22 @@ export function useMascotVoice({
       toast.error(msg);
       return false;
     }
-  }, [settings.wakeWordEnabled, isMuted, startListeningForWakeWord, startListeningForCommand]);
+  }, [dispatchEvent]);
+
+  const micStatusBadge = useMemo(() => getMicStatusBadge(lifecycleState), [lifecycleState]);
 
   return {
     voiceState,
+    lifecycleState,
+    voiceMode,
+    setVoiceMode,
+    micStatusBadge,
+    isMicActive: micStatusBadge.micActive,
+    wakeWordOptIn,
+    platformCapabilities,
     isSupported,
     permissionGranted,
+    permissionStatusLabel,
     isMuted,
     audioLevel,
     speak,
@@ -512,9 +1194,13 @@ export function useMascotVoice({
     startListeningForWakeWord,
     startListeningForCommand,
     stopListening,
+    disableMicrophoneNow,
+    toggleWakeWord,
     togglePushToTalk,
     toggleMute,
     requestMicrophoneAccess,
+    notifyProcessingStart,
+    notifyProcessingEnd,
+    getVoiceMetrics: () => machineRef.current.getMetrics(),
   };
 }
-

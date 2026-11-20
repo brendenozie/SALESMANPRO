@@ -293,6 +293,34 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                 <span className="text-[9px] sm:text-[10px] bg-indigo-500/30 text-indigo-300 font-semibold px-1.5 py-0.2 rounded-full border border-indigo-500/40">
                   AI
                 </span>
+                {/* Phase 14: Clear Microphone Lifecycle Status Indicator */}
+                {voiceController?.micStatusBadge && (
+                  <span
+                    title={voiceController.micStatusBadge.description}
+                    className={`inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${voiceController.micStatusBadge.tone === "emerald"
+                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                        : voiceController.micStatusBadge.tone === "purple"
+                          ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
+                          : voiceController.micStatusBadge.tone === "sky"
+                            ? "bg-sky-500/20 text-sky-300 border-sky-500/40"
+                            : voiceController.micStatusBadge.tone === "amber"
+                              ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                              : voiceController.micStatusBadge.tone === "rose"
+                                ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                                : "bg-slate-700/60 text-slate-300 border-slate-600/60"
+                      }`}
+                  >
+                    <span
+                      className={`w-1.5 h-1.5 rounded-full ${voiceController.micStatusBadge.micActive
+                          ? "bg-emerald-400 animate-pulse"
+                          : voiceController.micStatusBadge.tone === "rose"
+                            ? "bg-rose-400"
+                            : "bg-slate-400"
+                        }`}
+                    />
+                    {voiceController.micStatusBadge.label}
+                  </span>
+                )}
               </div>
               <div className="flex items-center space-x-1 text-[10px] sm:text-[11px] text-slate-300">
                 <span className="truncate max-w-[100px] sm:max-w-[120px] font-medium">{context?.companyName || "Store"}</span>
@@ -329,11 +357,10 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               }}
               title={(voiceController ? voiceController.isMuted : voiceMuted) ? "Unmute Voice Responses" : "Mute Voice Responses"}
               aria-pressed={Boolean(voiceController ? voiceController.isMuted : voiceMuted)}
-              className={`p-1.5 rounded-lg transition-colors ${
-                (voiceController ? voiceController.isMuted : voiceMuted)
+              className={`p-1.5 rounded-lg transition-colors ${(voiceController ? voiceController.isMuted : voiceMuted)
                   ? "bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
                   : "text-slate-400 hover:text-white hover:bg-white/10"
-              }`}
+                }`}
             >
               {(voiceController ? voiceController.isMuted : voiceMuted) ? (
                 <SpeakerXMarkIcon className="w-4 h-4 text-rose-400" />
@@ -409,8 +436,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               setShowThreadHistory(false);
             }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-t-lg transition border-b-2 ${panelTab === "CHAT" && !showThreadHistory
-                ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900 shadow-sm"
-                : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+              ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900 shadow-sm"
+              : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
               }`}
           >
             <ChatBubbleLeftRightIcon className="w-3.5 h-3.5" />
@@ -424,8 +451,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               setShowThreadHistory(false);
             }}
             className={`flex items-center gap-1.5 px-3 py-1.5 rounded-t-lg transition border-b-2 ${panelTab === "TASKS"
-                ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900 shadow-sm"
-                : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+              ? "border-indigo-600 text-indigo-600 dark:text-indigo-400 bg-white dark:bg-slate-900 shadow-sm"
+              : "border-transparent text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
               }`}
           >
             <ClockIcon className="w-3.5 h-3.5" />
@@ -448,8 +475,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
             }}
             title="Switch or view past conversations"
             className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold transition ${showThreadHistory
-                ? "bg-indigo-600 text-white"
-                : "bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
+              ? "bg-indigo-600 text-white"
+              : "bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
               }`}
           >
             <QueueListIcon className="w-3.5 h-3.5" />
@@ -509,8 +536,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                     setShowThreadHistory(false);
                   }}
                   className={`w-full text-left px-2.5 py-1.5 rounded-xl text-xs flex items-center justify-between transition ${isCurrent
-                      ? "bg-indigo-600 text-white font-bold shadow-xs"
-                      : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-700 border border-slate-200/70 dark:border-slate-700"
+                    ? "bg-indigo-600 text-white font-bold shadow-xs"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-700 border border-slate-200/70 dark:border-slate-700"
                     }`}
                 >
                   <div className="truncate pr-2">
@@ -526,8 +553,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                   </div>
                   <span
                     className={`text-[10px] shrink-0 px-1.5 py-0.5 rounded-full ${isCurrent
-                        ? "bg-white/20 text-white"
-                        : "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300"
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-300"
                       }`}
                   >
                     {conv.messageCount || 0} msgs
@@ -595,8 +622,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                   >
                     <div
                       className={`px-3.5 py-2.5 rounded-2xl max-w-[90%] sm:max-w-[86%] leading-relaxed ${isUser
-                          ? "bg-gradient-to-r from-sky-600 to-indigo-600 text-white rounded-tr-none shadow-md shadow-indigo-500/10"
-                          : "bg-slate-100 dark:bg-slate-800/90 text-slate-900 dark:text-slate-100 rounded-tl-none border border-slate-200/60 dark:border-slate-700/60 shadow-sm"
+                        ? "bg-gradient-to-r from-sky-600 to-indigo-600 text-white rounded-tr-none shadow-md shadow-indigo-500/10"
+                        : "bg-slate-100 dark:bg-slate-800/90 text-slate-900 dark:text-slate-100 rounded-tl-none border border-slate-200/60 dark:border-slate-700/60 shadow-sm"
                         }`}
                     >
                       {/* Rich Markdown & Structured Business Response Renderer */}
@@ -776,15 +803,53 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               </div>
             )}
 
-            {/* Wake-Word Standby Indicator */}
+            {/* Wake-Word Standby Indicator (Local VAD Standby — Zero Cloud Streaming) */}
             {!isCurrentlyListening && !isSpeakingNow && isWakeWordActive && (
-              <div className="mb-2 px-2.5 py-1 bg-purple-50/70 dark:bg-purple-950/30 rounded-lg border border-purple-200/50 dark:border-purple-800/50 flex items-center justify-between text-[11px] text-purple-700 dark:text-purple-300">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse" />
-                  <span>Voice standby: say <strong>"{settings?.wakePhrases?.[0] || 'Hey Selly'}"</strong> or tap mic</span>
+              <div className="mb-2 px-2.5 py-1.5 bg-purple-50/70 dark:bg-purple-950/30 rounded-lg border border-purple-200/50 dark:border-purple-800/50 flex items-center justify-between gap-2 text-[11px] text-purple-700 dark:text-purple-300">
+                <span className="flex items-center gap-1.5 truncate">
+                  <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse shrink-0" />
+                  <span className="truncate">
+                    Wake-word standby (local): say <strong>&quot;{settings?.wakePhrases?.[0] || "Hey Selly"}&quot;</strong>
+                  </span>
                 </span>
-                <span className="text-[10px] text-purple-500 dark:text-purple-400 uppercase font-semibold">
-                  {settings?.language || "EN"}
+                <button
+                  type="button"
+                  onClick={() => voiceController?.disableMicrophoneNow?.()}
+                  className="shrink-0 px-2 py-0.5 rounded bg-purple-200/70 dark:bg-purple-900/60 hover:bg-purple-300 dark:hover:bg-purple-800 text-[10px] font-bold text-purple-900 dark:text-purple-100 transition cursor-pointer"
+                >
+                  Mic Off
+                </button>
+              </div>
+            )}
+
+            {/* Quick Voice Mode & Instant Mic-Off Controls Bar */}
+            {voiceController && (
+              <div className="mb-2 flex items-center justify-between gap-1.5 text-[10px]">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => voiceController.toggleWakeWord?.()}
+                    title="Toggle Hey Selly local wake-word standby"
+                    className={`px-2 py-0.5 rounded-md font-semibold border transition cursor-pointer ${voiceController.wakeWordOptIn
+                      ? "bg-purple-100 dark:bg-purple-950/60 text-purple-800 dark:text-purple-200 border-purple-300 dark:border-purple-700"
+                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700"
+                      }`}
+                  >
+                    {voiceController.wakeWordOptIn ? "Hey Selly: On" : "Hey Selly: Off"}
+                  </button>
+                  {voiceController.isMicActive && (
+                    <button
+                      type="button"
+                      onClick={() => voiceController.disableMicrophoneNow?.()}
+                      title="Immediately release microphone hardware"
+                      className="px-2 py-0.5 rounded-md font-bold bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-700 hover:bg-rose-200 transition cursor-pointer"
+                    >
+                      Mic Off
+                    </button>
+                  )}
+                </div>
+                <span className="text-slate-400 dark:text-slate-500 truncate">
+                  {voiceController.micStatusBadge?.label || "Microphone off"}
                 </span>
               </div>
             )}
@@ -834,10 +899,10 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                 onClick={toggleVoiceInput}
                 title={isCurrentlyListening ? "Stop Listening" : "Tap to Speak (Push-to-Talk)"}
                 className={`p-2 rounded-xl transition-all ${isCurrentlyListening
-                    ? "bg-pink-600 text-white animate-pulse shadow-md shadow-pink-500/30"
-                    : isWakeWordActive
-                      ? "bg-purple-600/20 text-purple-600 dark:text-purple-300 border border-purple-500/40"
-                      : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
+                  ? "bg-pink-600 text-white animate-pulse shadow-md shadow-pink-500/30"
+                  : isWakeWordActive
+                    ? "bg-purple-600/20 text-purple-600 dark:text-purple-300 border border-purple-500/40"
+                    : "bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-300 dark:hover:bg-slate-700"
                   }`}
               >
                 <MicrophoneIcon className="w-4 h-4" />

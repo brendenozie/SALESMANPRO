@@ -132,6 +132,8 @@ export interface MascotContext {
   subscriptionTier?: string;
 }
 
+export type MascotVoiceMode = "NORMAL" | "HEY_SELLY" | "CONTINUOUS";
+
 export interface MascotSettings {
   enabled: boolean;
   name: string; // e.g. "Selly" or custom store mascot name
@@ -140,12 +142,19 @@ export interface MascotSettings {
   defaultPosition: "bottom-right" | "bottom-left" | "top-right";
   animationLevel: "subtle" | "dynamic" | "disabled";
   voiceEnabled: boolean;
+  voiceMode?: MascotVoiceMode; // Phase 14: NORMAL (Push-to-Talk), HEY_SELLY (Local Wake-Word Standby), CONTINUOUS
   wakeWordEnabled: boolean;
+  wakeWordSensitivity?: number; // 0.1 (strict) to 1.0 (sensitive), default 0.6
   wakePhrases: string[]; // e.g. ["hey selly", "hi selly", "okay selly", "hey mascot", "selly"]
   language: "en-US" | "en-KE" | "sw-KE" | string;
   continuousListening: boolean;
+  backgroundListeningEnabled?: boolean; // Only active where OS/platform permits
   autoListenFollowUp: boolean;
   followUpTimeoutSec: number;
+  activeInactivityTimeoutSec?: number; // 30, 45 (default), 60, 120
+  autoSleepSec?: number;
+  maxVoiceSessionSec?: number;
+  wakeWordForegroundOnly?: boolean;
   interruptionEnabled: boolean;
   voiceType: "professional" | "friendly" | "executive";
   voiceSpeed: number;

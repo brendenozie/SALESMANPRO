@@ -36,6 +36,7 @@ export default function StoreGhubaOrdersView({
 }: StoreGhubaOrdersViewProps) {
   const [packages, setPackages] = useState<GhubaStoreOrderPackage[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>("ALL");
   const [search, setSearch] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<GhubaStoreOrderPackage | null>(null);
@@ -64,20 +65,43 @@ export default function StoreGhubaOrdersView({
 
   const fetchOrders = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
-      const res = await fetch(`/api/ghuba/orders/coordination?companyId=${companyId}`);
-      if (res.ok) {
-        const json = await res.json();
-        setPackages(json.data || []);
-
-        if (initialOrderId && json.data) {
-          const match = json.data.find((p: GhubaStoreOrderPackage) => p.orderId === initialOrderId);
-          if (match) setSelectedOrder(match);
-        }
+      const res = await fetch(`/api/ghuba/orders/coordination?companyId=${encodeURIComponent(companyId)}`);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json.success === false) {
+        const message = json.error || `Failed to load Ghuba marketplace orders (HTTP ${res.status})`;
+        setLoadError(message);
+        toast.error(message);
+        return;
       }
-    } catch (err) {
+
+      let list: GhubaStoreOrderPackage[] = Array.isArray(json.data) ? json.data : [];
+
+      if (initialOrderId) {
+        let match = list.find((p) => p.orderId === initialOrderId);
+        if (!match) {
+          const singleRes = await fetch(
+            `/api/ghuba/orders/coordination?companyId=${encodeURIComponent(companyId)}&orderId=${encodeURIComponent(initialOrderId)}`
+          );
+          if (singleRes.ok) {
+            const singleJson = await singleRes.json().catch(() => ({}));
+            const singleList: GhubaStoreOrderPackage[] = Array.isArray(singleJson.data) ? singleJson.data : [];
+            if (singleList.length > 0) {
+              match = singleList[0];
+              list = [match, ...list.filter((p) => p.orderId !== match!.orderId)];
+            }
+          }
+        }
+        if (match) setSelectedOrder(match);
+      }
+
+      setPackages(list);
+    } catch (err: any) {
       console.error("Failed to load Ghuba orders:", err);
-      toast.error("Failed to load Ghuba marketplace orders");
+      const message = err?.message || "Failed to load Ghuba marketplace orders";
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -145,8 +169,7 @@ export default function StoreGhubaOrdersView({
     packages.forEach((p) => {
       if (counts[p.overallStage] !== undefined) {
         counts[p.overallStage]++;
-      }
-      if (p.overallStage === "AWAITING_STORE_CONFIRMATION") {
+      } else if (p.overallStage === "NEW_ORDER") {
         counts.AWAITING_STORE_CONFIRMATION++;
       }
     });
@@ -254,21 +277,19 @@ export default function StoreGhubaOrdersView({
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-3 py-2 rounded-xl text-xs font-medium transition flex items-center space-x-2 ${
-              activeTab === tab.id
+            className={`px-3 py-2 rounded-xl text-xs font-medium transition flex items-center space-x-2 ${activeTab === tab.id
                 ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 shadow-sm"
                 : "bg-zinc-100 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800"
-            }`}
+              }`}
           >
             <span>{tab.label}</span>
             <span
-              className={`px-1.5 py-0.5 rounded-full text-[10px] ${
-                activeTab === tab.id
+              className={`px-1.5 py-0.5 rounded-full text-[10px] ${activeTab === tab.id
                   ? "bg-white/20 text-white dark:bg-zinc-900/20 dark:text-zinc-900"
                   : tab.highlight && tab.count > 0
-                  ? "bg-amber-500 text-white font-bold"
-                  : "bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300"
-              }`}
+                    ? "bg-amber-500 text-white font-bold"
+                    : "bg-zinc-200 dark:bg-zinc-700 text-zinc-700 dark:text-zinc-300"
+                }`}
             >
               {tab.count}
             </span>
@@ -300,6 +321,18 @@ export default function StoreGhubaOrdersView({
       {/* Main Orders List */}
       {loading ? (
         <div className="p-12 text-center text-zinc-400 text-sm">Loading Ghuba marketplace orders...</div>
+      ) : loadError ? (
+        <div className="p-12 text-center rounded-2xl border border-dashed border-rose-300 dark:border-rose-800 bg-rose-50/40 dark:bg-rose-950/20">
+          <ExclamationTriangleIcon className="w-10 h-10 text-rose-500 mx-auto mb-2" />
+          <p className="text-sm font-semibold text-rose-600 dark:text-rose-400">Could not load Ghuba marketplace orders</p>
+          <p className="text-xs text-zinc-500 mt-1 max-w-md mx-auto">{loadError}</p>
+          <button
+            onClick={fetchOrders}
+            className="mt-4 px-4 py-2 text-xs font-semibold bg-rose-600 text-white rounded-xl hover:bg-rose-700 transition"
+          >
+            Try Again
+          </button>
+        </div>
       ) : filteredPackages.length === 0 ? (
         <div className="p-12 text-center rounded-2xl border border-dashed border-zinc-200 dark:border-zinc-800">
           <ShoppingBagIcon className="w-10 h-10 text-zinc-400 mx-auto mb-2 opacity-50" />
@@ -311,7 +344,10 @@ export default function StoreGhubaOrdersView({
           {filteredPackages.map((pkg) => (
             <div
               key={`${pkg.orderId}-${pkg.companyId}`}
-              className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-4 shadow-sm hover:border-emerald-500/50 transition flex flex-col justify-between"
+              className={`bg-white dark:bg-zinc-900 border rounded-2xl p-4 shadow-sm hover:border-emerald-500/50 transition flex flex-col justify-between ${initialOrderId && pkg.orderId === initialOrderId
+                  ? "border-emerald-500 ring-2 ring-emerald-500/30"
+                  : "border-zinc-200 dark:border-zinc-800"
+                }`}
             >
               <div>
                 {/* Header: Order Number & Stage */}
@@ -325,19 +361,18 @@ export default function StoreGhubaOrdersView({
                     </p>
                   </div>
                   <span
-                    className={`text-[10px] font-semibold px-2 py-1 rounded-full uppercase tracking-wider ${
-                      pkg.overallStage === "AWAITING_STORE_CONFIRMATION"
+                    className={`text-[10px] font-semibold px-2 py-1 rounded-full uppercase tracking-wider ${pkg.overallStage === "AWAITING_STORE_CONFIRMATION"
                         ? "bg-amber-500/10 text-amber-500 border border-amber-500/30 animate-pulse"
                         : pkg.overallStage === "ACCEPTED" || pkg.overallStage === "PREPARING"
-                        ? "bg-blue-500/10 text-blue-500 border border-blue-500/30"
-                        : pkg.overallStage === "READY_FOR_DISPATCH"
-                        ? "bg-indigo-500/10 text-indigo-500 border border-indigo-500/30"
-                        : pkg.overallStage === "DISPATCHED"
-                        ? "bg-purple-500/10 text-purple-500 border border-purple-500/30"
-                        : pkg.overallStage === "COMPLETED" || pkg.overallStage === "SETTLED"
-                        ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/30"
-                        : "bg-red-500/10 text-red-500 border border-red-500/30"
-                    }`}
+                          ? "bg-blue-500/10 text-blue-500 border border-blue-500/30"
+                          : pkg.overallStage === "READY_FOR_DISPATCH"
+                            ? "bg-indigo-500/10 text-indigo-500 border border-indigo-500/30"
+                            : pkg.overallStage === "DISPATCHED"
+                              ? "bg-purple-500/10 text-purple-500 border border-purple-500/30"
+                              : pkg.overallStage === "COMPLETED" || pkg.overallStage === "SETTLED"
+                                ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/30"
+                                : "bg-red-500/10 text-red-500 border border-red-500/30"
+                      }`}
                   >
                     {pkg.overallStage.replace(/_/g, " ")}
                   </span>
@@ -373,9 +408,8 @@ export default function StoreGhubaOrdersView({
                   <div>
                     <span className="text-zinc-400 block">Payment Status</span>
                     <span
-                      className={`font-semibold ${
-                        pkg.isPaid ? "text-emerald-500" : "text-amber-500"
-                      }`}
+                      className={`font-semibold ${pkg.isPaid ? "text-emerald-500" : "text-amber-500"
+                        }`}
                     >
                       {pkg.isPaid ? "Verified Paid" : "Unpaid / COD"}
                     </span>
@@ -860,11 +894,10 @@ export default function StoreGhubaOrdersView({
                       <span>{new Date(m.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
                     </div>
                     <div
-                      className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs ${
-                        isMine
+                      className={`max-w-[85%] px-3.5 py-2.5 rounded-2xl text-xs ${isMine
                           ? "bg-emerald-600 text-white rounded-br-none"
                           : "bg-zinc-100 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-200 rounded-bl-none"
-                      }`}
+                        }`}
                     >
                       {m.message}
                     </div>

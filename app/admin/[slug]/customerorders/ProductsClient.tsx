@@ -35,6 +35,13 @@ export default function ProductsClient({ initialOrders, initialRiders, paginatio
   // Sync with Server Props
   useEffect(() => { setOrders(initialOrders); }, [initialOrders]);
 
+  // Sync viewMode with URL ?tab= query param on client-side navigation
+  useEffect(() => {
+    if (urlTab === "ghuba") {
+      setViewMode("GHUBA");
+    }
+  }, [urlTab]);
+
   const handleUpdateStatus = async (orderId: string,itemId: string, newStatus: string, riderId?: string) => {
     setIsUpdating(true);
     try {

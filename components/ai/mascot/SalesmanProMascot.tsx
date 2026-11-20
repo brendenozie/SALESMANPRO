@@ -93,9 +93,12 @@ const SalesmanProMascotInner: React.FC = () => {
       setMascotState("wake_word_detected");
     },
     onTranscriptReady: (transcript, isVoice) => {
+      voiceRef.current?.notifyProcessingStart?.(isVoice);
       sendMessage(transcript, isVoice, (reply) => {
-        if (voiceRef.current && !voiceRef.current.isMuted && voiceRef.current.speak) {
+        if (voiceRef.current && !voiceRef.current.isMuted && voiceRef.current.speak && settings.autoSpeak !== false) {
           voiceRef.current.speak(reply);
+        } else {
+          voiceRef.current?.notifyProcessingEnd?.();
         }
       });
     },
@@ -110,22 +113,31 @@ const SalesmanProMascotInner: React.FC = () => {
   });
   voiceRef.current = voice;
 
-  // Start continuous wake-word listening loop on mount
+  // Phase 14: Microphone starts OFF/IDLE by default — NEVER auto-starts on mount.
+  // Only enters local wake-word standby if the user explicitly enabled Hey Selly mode.
   useEffect(() => {
-    if (settings.enabled && settings.wakeWordEnabled && !voice.isMuted) {
+    if (
+      settings.enabled &&
+      voice.wakeWordOptIn &&
+      !voice.isMuted &&
+      (voice.lifecycleState === "IDLE" || voice.lifecycleState === "OFF")
+    ) {
       voice.startListeningForWakeWord();
     }
-  }, [settings.enabled, settings.wakeWordEnabled, voice.isMuted]);
+  }, [settings.enabled, voice.wakeWordOptIn, voice.isMuted]);
 
   const handleSend = useCallback(
     async (userText: string, isVoice = false) => {
+      if (isVoice) voiceRef.current?.notifyProcessingStart?.(true);
       await sendMessage(userText, isVoice, (reply) => {
-        if (voiceRef.current && !voiceRef.current.isMuted && voiceRef.current.speak) {
+        if (isVoice && voiceRef.current && !voiceRef.current.isMuted && voiceRef.current.speak && settings.autoSpeak !== false) {
           voiceRef.current.speak(reply);
+        } else if (isVoice) {
+          voiceRef.current?.notifyProcessingEnd?.();
         }
       });
     },
-    [sendMessage],
+    [sendMessage, settings.autoSpeak],
   );
 
   // If mascot is disabled by store settings, do not render
@@ -148,11 +160,10 @@ const SalesmanProMascotInner: React.FC = () => {
       )}
 
       <div
-        className={`fixed z-[99999] pointer-events-none transition-all duration-300 ${
-          isOpen
-            ? "inset-x-2.5 bottom-2 sm:inset-auto sm:bottom-6 sm:right-6"
-            : "bottom-4 right-4 sm:bottom-6 sm:right-6"
-        }`}
+        className={`fixed z-[99999] pointer-events-none transition-all duration-300 ${isOpen
+          ? "inset-x-2.5 bottom-2 sm:inset-auto sm:bottom-6 sm:right-6"
+          : "bottom-4 right-4 sm:bottom-6 sm:right-6"
+          }`}
       >
         <AnimatePresence>
           {isOpen ? (
@@ -198,9 +209,6 @@ const SalesmanProMascotInner: React.FC = () => {
                 setIsOpen(true);
                 setIsMinimized(false);
                 setUnreadCount(0);
-                if (voice.permissionGranted !== true && voice.requestMicrophoneAccess) {
-                  voice.requestMicrophoneAccess();
-                }
               }}
               className="pointer-events-auto relative group flex items-center justify-center p-1 bg-slate-900/90 hover:bg-slate-900 backdrop-blur-md rounded-3xl border border-slate-700/80 shadow-2xl cursor-pointer transition-shadow hover:shadow-indigo-500/20"
             >
@@ -216,9 +224,8 @@ const SalesmanProMascotInner: React.FC = () => {
               {/* Active Background Tasks Badge */}
               {activeTaskCount > 0 && unreadCount === 0 && (
                 <span
-                  title={`${activeTaskCount} background task${
-                    activeTaskCount > 1 ? "s" : ""
-                  } running`}
+                  title={`${activeTaskCount} background task${activeTaskCount > 1 ? "s" : ""
+                    } running`}
                   className="absolute -top-1 -right-1 px-1.5 py-0.5 bg-indigo-600 text-white font-bold text-[9px] rounded-full flex items-center gap-1 border-2 border-slate-900 shadow animate-pulse"
                 >
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
@@ -226,9 +233,11 @@ const SalesmanProMascotInner: React.FC = () => {
                 </span>
               )}
 
-              {/* Hover Tooltip with Wake-Word Cue */}
+              {/* Hover Tooltip — honest mic/wake-word cue */}
               <div className="absolute right-full mr-3 top-1/2 -translate-y-1/2 px-2.5 py-1 bg-slate-900 text-white text-xs font-semibold rounded-xl shadow-lg border border-slate-800 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap">
-                {settings.name || "Selly"} • Say "{settings.wakePhrases?.[0] || "Hey Selly"}"
+                {voice.lifecycleState === "WAKE_WORD_STANDBY"
+                  ? `${settings.name || "Selly"} • Wake-word standby ("${settings.wakePhrases?.[0] || "Hey Selly"}")`
+                  : `${settings.name || "Selly"} • ${voice.micStatusBadge?.label || "Microphone off"}`}
               </div>
             </motion.div>
           )}

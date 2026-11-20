@@ -136,14 +136,12 @@ export default function MascotSettingsClient({ companyId, storeSlug, storeCatego
           </span>
           <button
             onClick={() => setSettings({ ...settings, enabled: !settings.enabled })}
-            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
-              settings.enabled ? "bg-indigo-600" : "bg-slate-300 dark:bg-slate-700"
-            }`}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${settings.enabled ? "bg-indigo-600" : "bg-slate-300 dark:bg-slate-700"
+              }`}
           >
             <span
-              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                settings.enabled ? "translate-x-5" : "translate-x-0"
-              }`}
+              className={`inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${settings.enabled ? "translate-x-5" : "translate-x-0"
+                }`}
             />
           </button>
           <span className={`text-xs font-extrabold ${settings.enabled ? "text-indigo-600 dark:text-indigo-400" : "text-slate-400"}`}>
@@ -154,11 +152,10 @@ export default function MascotSettingsClient({ companyId, storeSlug, storeCatego
 
       {statusMsg && (
         <div
-          className={`p-4 rounded-2xl flex items-center space-x-2 text-sm font-semibold ${
-            statusMsg.type === "success"
-              ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
-              : "bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
-          }`}
+          className={`p-4 rounded-2xl flex items-center space-x-2 text-sm font-semibold ${statusMsg.type === "success"
+            ? "bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800"
+            : "bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border border-rose-200 dark:border-rose-800"
+            }`}
         >
           {statusMsg.type === "success" ? <CheckCircleIcon className="w-5 h-5 shrink-0" /> : <ExclamationTriangleIcon className="w-5 h-5 shrink-0" />}
           <span>{statusMsg.text}</span>
@@ -239,14 +236,273 @@ export default function MascotSettingsClient({ companyId, storeSlug, storeCatego
             </div>
           </div>
 
-          {/* Card 2: Voice & Speech Synthesis */}
+          {/* Card 2: Voice, Privacy & Battery Lifecycle Controls */}
           <div className="p-6 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-5">
-            <div className="flex items-center space-x-2 text-slate-900 dark:text-white font-bold text-base">
-              <SpeakerWaveIcon className="w-5 h-5 text-sky-500" />
-              <span>Voice Interaction</span>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center space-x-2 text-slate-900 dark:text-white font-bold text-base">
+                <SpeakerWaveIcon className="w-5 h-5 text-sky-500" />
+                <span>Voice, Privacy &amp; Battery Controls</span>
+              </div>
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                Mic Off by Default
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Privacy & Activation Toggles */}
+            <div className="space-y-3">
+              {/* Voice Assistant Master Toggle */}
+              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80">
+                <div>
+                  <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                    Voice Assistant
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Allow Push-to-Talk voice interaction with {settings.name || "Selly"}. Text chat always works even when off.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSettings({ ...settings, voiceEnabled: !settings.voiceEnabled })}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${settings.voiceEnabled ? "bg-indigo-600" : "bg-slate-300 dark:bg-slate-700"
+                    }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${settings.voiceEnabled ? "translate-x-5" : "translate-x-0"
+                      }`}
+                  />
+                </button>
+              </div>
+
+              {/* Spoken Responses Toggle */}
+              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80">
+                <div>
+                  <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                    Voice Feedback (Speak Responses Aloud)
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Read voice-initiated replies aloud using natural speech synthesis.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSettings({ ...settings, autoSpeak: !settings.autoSpeak })}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${settings.autoSpeak ? "bg-indigo-600" : "bg-slate-300 dark:bg-slate-700"
+                    }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${settings.autoSpeak ? "translate-x-5" : "translate-x-0"
+                      }`}
+                  />
+                </button>
+              </div>
+
+              {/* Operating Mode Selector (Normal / Hey Selly / Continuous) */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                      Voice Activation Mode
+                    </div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Choose how {settings.name || "Selly"} listens while preserving battery and privacy.
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  {[
+                    {
+                      id: "NORMAL" as const,
+                      title: "Normal (Push-to-Talk)",
+                      desc: "Mic off until tapped. Best battery.",
+                    },
+                    {
+                      id: "HEY_SELLY" as const,
+                      title: `Hey ${settings.name || "Selly"} Mode`,
+                      desc: "Local wake-word standby, auto-return.",
+                    },
+                    {
+                      id: "CONTINUOUS" as const,
+                      title: "Continuous Conversation",
+                      desc: "Hands-free follow-ups + auto-standby.",
+                    },
+                  ].map((modeOpt) => {
+                    const active = (settings.voiceMode || (settings.wakeWordEnabled ? "HEY_SELLY" : "NORMAL")) === modeOpt.id;
+                    return (
+                      <button
+                        key={modeOpt.id}
+                        type="button"
+                        onClick={() =>
+                          setSettings({
+                            ...settings,
+                            voiceMode: modeOpt.id,
+                            wakeWordEnabled: modeOpt.id === "HEY_SELLY",
+                            continuousListening: modeOpt.id === "CONTINUOUS",
+                            autoListenFollowUp: modeOpt.id !== "NORMAL" ? true : settings.autoListenFollowUp,
+                          })
+                        }
+                        className={`text-left p-2.5 rounded-xl border transition cursor-pointer ${active
+                          ? "bg-indigo-50 dark:bg-indigo-950/60 border-indigo-500 text-indigo-900 dark:text-indigo-200"
+                          : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300"
+                          }`}
+                      >
+                        <div className="text-xs font-bold">{modeOpt.title}</div>
+                        <div className="text-[10px] opacity-80 mt-0.5">{modeOpt.desc}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Opt-In Hands-Free Wake Word Toggle */}
+              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80">
+                <div className="pr-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                      Hands-Free Wake Word (&quot;Hey {settings.name || "Selly"}&quot;)
+                    </span>
+                    <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300">
+                      Local Standby
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Uses local audio VAD pre-filtering (zero continuous cloud streaming). Automatically pauses when backgrounded, locked, or in Battery Saver.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings({
+                      ...settings,
+                      wakeWordEnabled: !settings.wakeWordEnabled,
+                      voiceMode: !settings.wakeWordEnabled ? "HEY_SELLY" : "NORMAL",
+                    })
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${settings.wakeWordEnabled ? "bg-purple-600" : "bg-slate-300 dark:bg-slate-700"
+                    }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${settings.wakeWordEnabled ? "translate-x-5" : "translate-x-0"
+                      }`}
+                  />
+                </button>
+              </div>
+
+              {/* Background Listening Platform Guard Notice */}
+              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80">
+                <div className="pr-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                      Background Listening (Where Supported)
+                    </span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300">
+                      OS-Gated
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Browsers and Android 14+ restrict background microphone capture. Enabled only on native shells that explicitly support low-power background standby.
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSettings({
+                      ...settings,
+                      backgroundListeningEnabled: !settings.backgroundListeningEnabled,
+                    })
+                  }
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ${settings.backgroundListeningEnabled ? "bg-indigo-600" : "bg-slate-300 dark:bg-slate-700"
+                    }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${settings.backgroundListeningEnabled ? "translate-x-5" : "translate-x-0"
+                      }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Configurable Timeouts, Sensitivity & Persona */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Active Voice Inactivity Timeout
+                </label>
+                <select
+                  value={settings.activeInactivityTimeoutSec ?? 45}
+                  onChange={(e) =>
+                    setSettings({ ...settings, activeInactivityTimeoutSec: parseInt(e.target.value, 10) })
+                  }
+                  className="w-full bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm p-2.5 rounded-xl border border-slate-200 dark:border-slate-700"
+                >
+                  <option value={30}>30 seconds (Battery Saver)</option>
+                  <option value={45}>45 seconds (Recommended Default)</option>
+                  <option value={60}>60 seconds (Extended)</option>
+                  <option value={120}>120 seconds (Long Session)</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Wake-Word Sensitivity ({Math.round((settings.wakeWordSensitivity ?? 0.6) * 100)}%)
+                </label>
+                <input
+                  type="range"
+                  min={0.2}
+                  max={0.95}
+                  step={0.05}
+                  value={settings.wakeWordSensitivity ?? 0.6}
+                  onChange={(e) =>
+                    setSettings({ ...settings, wakeWordSensitivity: parseFloat(e.target.value) })
+                  }
+                  className="w-full accent-purple-600 cursor-pointer"
+                />
+                <div className="flex justify-between text-[10px] text-slate-400 mt-0.5">
+                  <span>Strict (Fewest false triggers)</span>
+                  <span>Balanced</span>
+                  <span>High</span>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Post-Response Follow-Up Window
+                </label>
+                <select
+                  value={settings.autoListenFollowUp ? (settings.followUpTimeoutSec ?? 20) : 0}
+                  onChange={(e) => {
+                    const sec = parseInt(e.target.value, 10);
+                    setSettings({
+                      ...settings,
+                      autoListenFollowUp: sec > 0,
+                      followUpTimeoutSec: sec > 0 ? sec : 20,
+                    });
+                  }}
+                  className="w-full bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm p-2.5 rounded-xl border border-slate-200 dark:border-slate-700"
+                >
+                  <option value={0}>Off (Tap mic for each turn)</option>
+                  <option value={15}>15 seconds</option>
+                  <option value={20}>20 seconds (Recommended)</option>
+                  <option value={30}>30 seconds</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                  Auto-Sleep Timeout
+                </label>
+                <select
+                  value={settings.autoSleepSec ?? 60}
+                  onChange={(e) =>
+                    setSettings({ ...settings, autoSleepSec: parseInt(e.target.value, 10) })
+                  }
+                  className="w-full bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm p-2.5 rounded-xl border border-slate-200 dark:border-slate-700"
+                >
+                  <option value={30}>30 seconds</option>
+                  <option value={60}>60 seconds (Recommended)</option>
+                  <option value={120}>2 minutes</option>
+                </select>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Voice Persona Tone
@@ -256,7 +512,7 @@ export default function MascotSettingsClient({ companyId, storeSlug, storeCatego
                   onChange={(e) => setSettings({ ...settings, voiceType: e.target.value as any })}
                   className="w-full bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 text-xs sm:text-sm p-2.5 rounded-xl border border-slate-200 dark:border-slate-700"
                 >
-                  <option value="friendly">Friendly & Helpful</option>
+                  <option value="friendly">Friendly &amp; Helpful</option>
                   <option value="professional">Corporate Professional</option>
                   <option value="executive">Executive Concise</option>
                 </select>
@@ -307,11 +563,10 @@ export default function MascotSettingsClient({ companyId, storeSlug, storeCatego
                   <button
                     key={st}
                     onClick={() => setPreviewState(st)}
-                    className={`py-1.5 px-2 rounded-lg font-bold border transition-colors capitalize ${
-                      previewState === st
-                        ? "bg-indigo-600 text-white border-indigo-500 shadow"
-                        : "bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-750"
-                    }`}
+                    className={`py-1.5 px-2 rounded-lg font-bold border transition-colors capitalize ${previewState === st
+                      ? "bg-indigo-600 text-white border-indigo-500 shadow"
+                      : "bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-750"
+                      }`}
                   >
                     {st.replace("_", " ")}
                   </button>
@@ -341,11 +596,10 @@ export default function MascotSettingsClient({ companyId, storeSlug, storeCatego
               <div
                 key={m.key}
                 onClick={() => handleModuleToggle(m.key)}
-                className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-start justify-between ${
-                  isEnabled
-                    ? "bg-slate-50/80 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700"
-                    : "bg-slate-100/40 dark:bg-slate-900/40 border-slate-200/50 dark:border-slate-800/50 opacity-60"
-                }`}
+                className={`p-4 rounded-2xl border cursor-pointer transition-all flex items-start justify-between ${isEnabled
+                  ? "bg-slate-50/80 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700"
+                  : "bg-slate-100/40 dark:bg-slate-900/40 border-slate-200/50 dark:border-slate-800/50 opacity-60"
+                  }`}
               >
                 <div className="pr-3">
                   <div className="font-bold text-xs sm:text-sm text-slate-900 dark:text-white">
@@ -357,11 +611,10 @@ export default function MascotSettingsClient({ companyId, storeSlug, storeCatego
                 </div>
 
                 <div
-                  className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors shrink-0 mt-0.5 ${
-                    isEnabled
-                      ? "bg-indigo-600 border-indigo-600 text-white"
-                      : "border-slate-300 dark:border-slate-600"
-                  }`}
+                  className={`w-5 h-5 rounded-md flex items-center justify-center border transition-colors shrink-0 mt-0.5 ${isEnabled
+                    ? "bg-indigo-600 border-indigo-600 text-white"
+                    : "border-slate-300 dark:border-slate-600"
+                    }`}
                 >
                   {isEnabled && <CheckCircleIcon className="w-4 h-4" />}
                 </div>

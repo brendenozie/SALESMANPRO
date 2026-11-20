@@ -20,6 +20,11 @@ export type PlatformRuntime =
   | "DESKTOP_APP"
   | "WHATSAPP";
 
+export type WakeWordEngineType =
+  | "NONE"
+  | "LOCAL_VAD_HYBRID"
+  | "NATIVE_BRIDGE";
+
 export interface PlatformCapabilities {
   runtime: PlatformRuntime;
   hasMicrophoneAccess: boolean;
@@ -28,6 +33,13 @@ export interface PlatformCapabilities {
   hasBackgroundListening: boolean;
   supportsShortcuts: boolean;
   restrictedShoppingMode: boolean;
+  /** Phase 14 honest platform voice capability matrix */
+  wakeWordEngine: WakeWordEngineType;
+  supportsTrueLocalOnDeviceWakeWord: boolean;
+  supportsBackgroundWakeWord: boolean;
+  requiresForegroundForMic: boolean;
+  defaultVoiceMode: "NORMAL";
+  platformVoiceNotice: string;
 }
 
 export class MascotCrossPlatformAdapter {
@@ -78,6 +90,10 @@ export class MascotCrossPlatformAdapter {
   public static getPlatformCapabilities(): PlatformCapabilities {
     const runtime = this.detectRuntime();
 
+    const hasNativeWakeBridge =
+      typeof window !== "undefined" &&
+      Boolean((window as any).AndroidBridge?.startLocalWakeWord || (window as any).electronAPI?.startLocalWakeWord);
+
     switch (runtime) {
       case "ANDROID_APP":
         return {
@@ -85,9 +101,16 @@ export class MascotCrossPlatformAdapter {
           hasMicrophoneAccess: true,
           hasLocalWakeWord: true,
           hasNativeTTS: true,
-          hasBackgroundListening: false, // OS restricts continuous mic in background
+          hasBackgroundListening: false, // Android 14-16 (targetSdk 36) restricts background mic foreground services
           supportsShortcuts: false,
           restrictedShoppingMode: false,
+          wakeWordEngine: hasNativeWakeBridge ? "NATIVE_BRIDGE" : "LOCAL_VAD_HYBRID",
+          supportsTrueLocalOnDeviceWakeWord: true,
+          supportsBackgroundWakeWord: false,
+          requiresForegroundForMic: true,
+          defaultVoiceMode: "NORMAL",
+          platformVoiceNotice:
+            "Android restricts background microphone capture (targetSdk 36). Normal (Push-to-Talk) is default; Hey Selly local wake-word standby runs in foreground and pauses automatically when backgrounded, locked, or in Battery Saver.",
         };
 
       case "DESKTOP_APP":
@@ -96,9 +119,16 @@ export class MascotCrossPlatformAdapter {
           hasMicrophoneAccess: true,
           hasLocalWakeWord: true,
           hasNativeTTS: true,
-          hasBackgroundListening: true, // Desktop apps can register global shortcuts
+          hasBackgroundListening: hasNativeWakeBridge,
           supportsShortcuts: true,
           restrictedShoppingMode: false,
+          wakeWordEngine: hasNativeWakeBridge ? "NATIVE_BRIDGE" : "LOCAL_VAD_HYBRID",
+          supportsTrueLocalOnDeviceWakeWord: true,
+          supportsBackgroundWakeWord: hasNativeWakeBridge,
+          requiresForegroundForMic: !hasNativeWakeBridge,
+          defaultVoiceMode: "NORMAL",
+          platformVoiceNotice:
+            "Desktop supports Push-to-Talk and low-power local Hey Selly wake-word standby with automatic inactivity return to standby and guaranteed microphone cleanup on exit.",
         };
 
       case "STOREFRONT":
@@ -110,6 +140,13 @@ export class MascotCrossPlatformAdapter {
           hasBackgroundListening: false,
           supportsShortcuts: false,
           restrictedShoppingMode: true, // Only Level 1 catalog search permitted
+          wakeWordEngine: "LOCAL_VAD_HYBRID",
+          supportsTrueLocalOnDeviceWakeWord: true,
+          supportsBackgroundWakeWord: false,
+          requiresForegroundForMic: true,
+          defaultVoiceMode: "NORMAL",
+          platformVoiceNotice:
+            "Storefronts default to Push-to-Talk and automatically release the microphone when idle or hidden.",
         };
 
       case "GHUBA_MARKETPLACE":
@@ -121,6 +158,13 @@ export class MascotCrossPlatformAdapter {
           hasBackgroundListening: false,
           supportsShortcuts: false,
           restrictedShoppingMode: false,
+          wakeWordEngine: "LOCAL_VAD_HYBRID",
+          supportsTrueLocalOnDeviceWakeWord: true,
+          supportsBackgroundWakeWord: false,
+          requiresForegroundForMic: true,
+          defaultVoiceMode: "NORMAL",
+          platformVoiceNotice:
+            "Browser microphone access requires foreground tab focus. Push-to-Talk is default; Hey Selly local standby pauses automatically when the tab is hidden.",
         };
 
       case "WEB_DASHBOARD":
@@ -130,9 +174,16 @@ export class MascotCrossPlatformAdapter {
           hasMicrophoneAccess: typeof window !== "undefined" && Boolean((window as any).webkitSpeechRecognition || (window as any).SpeechRecognition),
           hasLocalWakeWord: true,
           hasNativeTTS: typeof window !== "undefined" && "speechSynthesis" in window,
-          hasBackgroundListening: false, // Browsers sleep background tabs
+          hasBackgroundListening: false, // Browsers sleep background tabs and cannot reliably run background wake-word
           supportsShortcuts: true,
           restrictedShoppingMode: false,
+          wakeWordEngine: "LOCAL_VAD_HYBRID",
+          supportsTrueLocalOnDeviceWakeWord: true,
+          supportsBackgroundWakeWord: false,
+          requiresForegroundForMic: true,
+          defaultVoiceMode: "NORMAL",
+          platformVoiceNotice:
+            "Browsers pause background tabs. Push-to-Talk is default; Hey Selly uses zero-cloud local VAD standby while this tab is visible and releases the microphone immediately when hidden.",
         };
     }
   }

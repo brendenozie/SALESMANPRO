@@ -17,7 +17,9 @@ export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
   defaultPosition: "bottom-right",
   animationLevel: "dynamic",
   voiceEnabled: true,
-  wakeWordEnabled: true,
+  voiceMode: "NORMAL", // Phase 14: NORMAL (Push-to-Talk) default; HEY_SELLY (Local Standby) & CONTINUOUS opt-in
+  wakeWordEnabled: false, // Phase 14: Opt-in only (battery & privacy friendly default)
+  wakeWordSensitivity: 0.6, // 0.1 (strict) - 1.0 (high sensitivity)
   wakePhrases: [
     "hey selly",
     "hi selly",
@@ -34,9 +36,14 @@ export const DEFAULT_MASCOT_SETTINGS: MascotSettings = {
     "sellie",
   ],
   language: "en-US",
-  continuousListening: true,
+  continuousListening: false, // Phase 14: Off by default — mic starts OFF/IDLE
+  backgroundListeningEnabled: false, // Phase 14: Never forced; gated by OS capability
   autoListenFollowUp: true,
-  followUpTimeoutSec: 8,
+  followUpTimeoutSec: 20, // 15-30s post-response follow-up window
+  activeInactivityTimeoutSec: 45, // Phase 14: 45s default active inactivity timeout (30/45/60/120s)
+  autoSleepSec: 60, // 60s overall auto-sleep timeout
+  maxVoiceSessionSec: 300, // 5 min max single active voice session
+  wakeWordForegroundOnly: true,
   interruptionEnabled: true,
   voiceType: "friendly",
   voiceSpeed: 1.0,
@@ -140,7 +147,7 @@ export class MascotSettingsService {
     }
 
     const current = await this.getSettings(companyId);
-    
+
     // Dynamically derive wake phrases if mascot name is updated
     let derivedWakePhrases = updates.wakePhrases || current.wakePhrases;
     if (updates.name && (!updates.wakePhrases || updates.wakePhrases.length === 0)) {

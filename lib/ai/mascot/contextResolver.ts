@@ -14,7 +14,7 @@ import { MascotCapabilityRegistry } from "./capabilityRegistry";
 import { MascotSettingsService } from "./settingsService";
 import { creditLedger } from "@/lib/ai/creditLedger";
 import { canAccessCompanyAdmin, isConsumerOnlyAccount, normalizeRole } from "@/lib/auth/authorization";
-import { CATEGORY_MENUS } from "@/constant/CATEGORY_MENUS";
+import { getCategoryMenus } from "@/constant/CATEGORY_MENUS";
 
 export class MascotContextResolver {
   /**
@@ -323,7 +323,7 @@ export class MascotContextResolver {
     subscriptionTier = "Ghuba Enterprise",
   ): Array<{ label: string; href: string; minTier?: string }> {
     try {
-      const menus = CATEGORY_MENUS(storeSlug || "store", "ADMIN", subscriptionTier, true);
+      const menus = getCategoryMenus(storeSlug || "store", "ADMIN", subscriptionTier, true);
       const exactKey =
         Object.keys(menus).find((k) => k.toLowerCase() === (storeCategory || "").toLowerCase()) ||
         Object.keys(menus).find((k) => (storeCategory || "").toLowerCase().includes(k.toLowerCase())) ||
