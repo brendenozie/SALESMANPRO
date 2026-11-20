@@ -37,6 +37,8 @@
     "test:mascot-voice-lifecycle": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/mascot-voice-lifecycle.test.ts",
     "test:agents-cert": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ai-agents-certification-benchmark.test.ts --output=results",
     "test:agents-ops": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ai-workforce-operational-assurance.test.ts",
+    "test:agents-p14": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ai-workforce-phase14-governance.test.ts",
+    "test:agents-p14-live": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ai-workforce-phase14-live-db.test.ts",
     "test:mascot": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ai-mascot.test.ts && ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/ai-mascot-voice-intelligence.test.ts && npm run test:mascot-ui && npm run test:mascot-voice-lifecycle && npm run test:mascot-benchmark"
   },
   "dependencies": {

@@ -15,6 +15,7 @@ import prisma from "@/server/db/prismadb";
 import { resolveAIAuth } from "@/lib/ai/authHelper";
 import { creditLedger } from "@/lib/ai/creditLedger";
 import { AgentTaskStatus, AgentApprovalStatus } from "@/lib/ai/workforce/types";
+import { superAdminAIService } from "@/lib/ai/superAdminService";
 
 export async function GET(req: NextRequest) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -37,6 +38,10 @@ export async function GET(req: NextRequest) {
       activeAgents,
       escalationCount,
       creditBalance,
+      globalKillSwitch,
+      executionLatencyAgg,
+      agentsList,
+      agentTaskRollup,
     ] = await Promise.all([
       prisma.aIAgentTask.count({ where: companyWhere }),
       prisma.aIAgentTask.count({ where: { ...companyWhere, status: AgentTaskStatus.COMPLETED } }),
@@ -46,6 +51,28 @@ export async function GET(req: NextRequest) {
       prisma.aIAgent.count({ where: { ...companyWhere, enabled: true } }),
       prisma.aIAgentEscalation.count({ where: { ...companyWhere, status: { in: ["OPEN", "PENDING"] } } }).catch(() => 0),
       auth.companyId ? creditLedger.getBalance(auth.companyId).catch(() => 0) : 0,
+      superAdminAIService.getGlobalKillSwitch().catch(() => false),
+      prisma.aIAgentExecution
+        .aggregate({
+          where: isSuperAdmin ? {} : { task: { companyId: auth.companyId } },
+          _avg: { latencyMs: true },
+        })
+        .catch(() => ({ _avg: { latencyMs: 0 } })),
+      prisma.aIAgent
+        .findMany({
+          where: companyWhere,
+          select: { id: true, agentKey: true, name: true, level: true, enabled: true },
+          take: 50,
+        })
+        .catch(() => []),
+      prisma.aIAgentTask
+        .findMany({
+          where: companyWhere,
+          select: { agentId: true, status: true, creditsUsed: true },
+          orderBy: { createdAt: "desc" },
+          take: 500,
+        })
+        .catch(() => []),
     ]);
 
     // Aggregate credit usage across all workforce tasks
@@ -57,6 +84,51 @@ export async function GET(req: NextRequest) {
     });
 
     const totalCreditsUsed = taskCreditsAggregate._sum.creditsUsed || 0;
+    const avgLatencyMs = Math.round(executionLatencyAgg?._avg?.latencyMs || 0);
+
+    // Per-agent operational telemetry & cost intelligence
+    const perAgentMap = new Map<
+      string,
+      {
+        agentKey: string;
+        name: string;
+        level: string;
+        enabled: boolean;
+        totalTasks: number;
+        completedTasks: number;
+        failedTasks: number;
+        runningTasks: number;
+        creditsUsed: number;
+      }
+    >();
+    for (const ag of agentsList) {
+      perAgentMap.set(ag.id, {
+        agentKey: ag.agentKey,
+        name: ag.name,
+        level: ag.level,
+        enabled: ag.enabled,
+        totalTasks: 0,
+        completedTasks: 0,
+        failedTasks: 0,
+        runningTasks: 0,
+        creditsUsed: 0,
+      });
+    }
+    for (const t of agentTaskRollup) {
+      const entry = perAgentMap.get(t.agentId);
+      if (!entry) continue;
+      entry.totalTasks += 1;
+      entry.creditsUsed += Number(t.creditsUsed || 0);
+      if (t.status === AgentTaskStatus.COMPLETED) entry.completedTasks += 1;
+      else if (t.status === AgentTaskStatus.FAILED) entry.failedTasks += 1;
+      else if (t.status === AgentTaskStatus.RUNNING) entry.runningTasks += 1;
+    }
+    const perAgentMetrics = Array.from(perAgentMap.values()).map((a) => ({
+      ...a,
+      creditsUsed: Number(a.creditsUsed.toFixed(2)),
+      costPerTask: a.completedTasks > 0 ? Number((a.creditsUsed / a.completedTasks).toFixed(2)) : 0,
+      successRatePct: a.totalTasks > 0 ? Math.round((a.completedTasks / a.totalTasks) * 100) : 100,
+    }));
 
     // ROI estimation:
     // Average operational task handled by an AI agent saves ~8 minutes of human staff labor
@@ -82,6 +154,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       success: true,
       metrics: {
+        globalKillSwitch,
         totalTasks,
         completedTasks,
         pendingApprovals,
@@ -91,6 +164,7 @@ export async function GET(req: NextRequest) {
         escalationCount,
         creditBalance,
         totalCreditsUsed,
+        avgLatencyMs,
         estimatedHoursSaved: Number(hoursSaved),
         successRatePercentage: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 100,
         taskCompletionRate: totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 100,
@@ -99,6 +173,7 @@ export async function GET(req: NextRequest) {
         costPerCompletedTask: completedTasks > 0 ? (totalCreditsUsed / completedTasks).toFixed(2) : "0.00",
         toolExecutionAccuracy: totalTasks > 0 ? Math.round(((totalTasks - failedTasks) / totalTasks) * 100) : 100,
       },
+      perAgentMetrics,
       recentTasks,
     });
   } catch (error: any) {

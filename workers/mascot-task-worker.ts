@@ -13,6 +13,7 @@ import { MASCOT_TASK_QUEUE_NAME, MascotJobData } from "@/lib/ai/mascot/mascotQue
 import { MascotTaskService } from "@/lib/ai/mascot/taskService";
 import { MascotTaskOrchestrator } from "@/lib/ai/mascot/taskOrchestrator";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { superAdminAIService } from "@/lib/ai/superAdminService";
 
 console.log("🚀 Starting SalesmanPro AI Mascot Background Task Worker...");
 
@@ -22,6 +23,13 @@ export function createMascotTaskWorker() {
     async (job: Job<MascotJobData>) => {
       const { taskId, companyId } = job.data;
       console.log(`[MASCOT_WORKER_JOB_START] Job ${job.id} - Processing Task #${taskId}`);
+
+      // Global Kill Switch Enforcement (Phase 14 Emergency Governance)
+      const isGlobalKilled = await superAdminAIService.getGlobalKillSwitch().catch(() => false);
+      if (isGlobalKilled) {
+        console.warn(`[MASCOT_WORKER] Global AI Kill Switch is ACTIVE. Deferring Task #${taskId}.`);
+        return { aborted: true, reason: "AI_KILLED" };
+      }
 
       const task = await MascotTaskService.getTaskById(taskId, companyId, true);
       if (!task) {

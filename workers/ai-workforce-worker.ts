@@ -19,6 +19,7 @@ import {
   reconcilePendingPayments,
 } from "@/lib/ai/workforce/scheduler";
 import { AgentTaskWatchdog } from "@/lib/ai/lifecycle/taskWatchdog";
+import { superAdminAIService } from "@/lib/ai/superAdminService";
 
 console.log("🚀 Starting SalesmanPro AI Workforce Background Worker...");
 
@@ -28,6 +29,13 @@ export function createWorkforceWorker() {
   const worker = new Worker<WorkforceJobData>(
     WORKFORCE_QUEUE_NAME,
     async (job: Job<WorkforceJobData>) => {
+      // 0. Global Kill Switch Enforcement (Phase 14 Emergency Governance)
+      const isGlobalKilled = await superAdminAIService.getGlobalKillSwitch().catch(() => false);
+      if (isGlobalKilled) {
+        console.warn(`[WORKFORCE_WORKER] Global AI Kill Switch is ACTIVE. Skipping job ${job.id} (${job.name}).`);
+        return { aborted: true, reason: "AI_KILLED" };
+      }
+
       // 1. Handle Scheduled Daily Store Briefing (07:00 EAT)
       if (job.name === "daily-store-briefing-cron") {
         console.log(`[WORKFORCE_CRON_JOB] Executing 07:00 EAT Daily Store Briefings...`);

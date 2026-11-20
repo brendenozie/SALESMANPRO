@@ -14,6 +14,7 @@ import SendMail from "@/service/mailservice";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { superAdminAIService } from "@/lib/ai/superAdminService";
 
 const payloadSchema = z.object({}).passthrough();
 export async function POST(
@@ -68,38 +69,62 @@ export async function POST(
     if (approval.status !== AgentApprovalStatus.PENDING) {
       return NextResponse.json(
         { success: false, error: `Approval already resolved as ${approval.status}.` },
-        { status: 400 },
+        { status: 409 },
       );
     }
 
-    // Update approval record
-    const updatedApproval = await prisma.aIAgentApproval.update({
-      where: { id },
+    // Global Kill Switch Enforcement: block APPROVED live dispatches while AI is paused platform-wide
+    if (status === AgentApprovalStatus.APPROVED) {
+      const isGlobalKilled = await superAdminAIService.getGlobalKillSwitch().catch(() => false);
+      if (isGlobalKilled) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "AI operations are temporarily paused platform-wide by Super Admin. Approval remains pending until resumed.",
+          },
+          { status: 503 },
+        );
+      }
+    }
+
+    // Atomic claim to prevent TOCTOU double-approval race conditions
+    const reviewedAt = new Date();
+    const claim = await prisma.aIAgentApproval.updateMany({
+      where: {
+        id,
+        status: AgentApprovalStatus.PENDING,
+      },
       data: {
         status,
         rejectionReason: status === AgentApprovalStatus.REJECTED ? rejectionReason : undefined,
         reviewedBy: auth.userId,
-        reviewedAt: new Date(),
+        reviewedAt,
       },
     });
 
-    // If associated task exists, update task state
-    if (approval.taskId) {
-      await prisma.aIAgentTask.update({
-        where: { id: approval.taskId },
-        data: {
-          status: status === AgentApprovalStatus.APPROVED ? AgentTaskStatus.COMPLETED : AgentTaskStatus.FAILED,
-          failureReason: status === AgentApprovalStatus.REJECTED ? (rejectionReason || "Action rejected by reviewer") : undefined,
-          approvedBy: status === AgentApprovalStatus.APPROVED ? auth.userId : undefined,
-          approvedAt: status === AgentApprovalStatus.APPROVED ? new Date() : undefined,
-          completedAt: new Date(),
-        },
-      });
+    if (claim.count === 0) {
+      return NextResponse.json(
+        { success: false, error: "Approval was already resolved by another concurrent request." },
+        { status: 409 },
+      );
     }
 
-    // Automated Outbound Dispatch on Approval
-    let dispatchResult: { dispatched: boolean; channel?: string; recipient?: string; error?: string } = {
+    const updatedApproval = await prisma.aIAgentApproval.findUnique({
+      where: { id },
+    });
+
+    // Automated Outbound & Mutation Dispatch on Approval (with Post-Write Reconciliation)
+    let dispatchResult: {
+      dispatched: boolean;
+      channel?: string;
+      recipient?: string;
+      error?: string;
+      reconciled?: boolean;
+      outcomeState?: "COMPLETED" | "PARTIALLY_COMPLETED" | "FAILED" | "REJECTED";
+      reconciliation?: Record<string, any>;
+    } = {
       dispatched: false,
+      outcomeState: status === AgentApprovalStatus.REJECTED ? "REJECTED" : undefined,
     };
 
     if (status === AgentApprovalStatus.APPROVED) {
@@ -404,30 +429,48 @@ export async function POST(
             if (!product) {
               throw new Error("Product not found in authorized store.");
             }
+            const previousQuantity = product.quantity || 0;
             const nextQty =
               typeof proposed.newQuantity === "number"
                 ? Math.max(0, proposed.newQuantity)
-                : Math.max(0, (product.quantity || 0) + Number(proposed.deltaQuantity || 0));
+                : Math.max(0, previousQuantity + Number(proposed.deltaQuantity || 0));
             await prisma.product.update({
               where: { id: product.id },
               data: { quantity: nextQty, isAvailable: nextQty > 0 },
             });
+            // Post-write database reconciliation check
+            const verifiedProduct = await prisma.product.findFirst({
+              where: { id: product.id, companyId: invCompanyId },
+              select: { id: true, quantity: true, isAvailable: true },
+            });
+            const reconciled = verifiedProduct?.quantity === nextQty;
             dispatchResult = {
               dispatched: true,
               channel: "INVENTORY",
               recipient: `${product.name} -> ${nextQty} units`,
+              reconciled,
+              outcomeState: reconciled ? "COMPLETED" : "PARTIALLY_COMPLETED",
+              reconciliation: {
+                productId: product.id,
+                previousQuantity,
+                requestedQuantity: nextQty,
+                verifiedQuantity: verifiedProduct?.quantity ?? null,
+                reconciledAt: new Date().toISOString(),
+              },
             };
           } catch (invErr: any) {
             dispatchResult = {
               dispatched: false,
               channel: "INVENTORY",
               error: invErr.message || "Failed to apply stock adjustment",
+              reconciled: false,
+              outcomeState: "FAILED",
             };
           }
         }
       }
 
-      // 8. Purchase Order Creation on Approval
+      // 8. Purchase Order Creation on Approval (with line-item persistence & reconciliation)
       else if (
         approval.actionType === "CREATE_PURCHASE_ORDER" ||
         approval.actionType === "preparePurchaseOrder"
@@ -439,6 +482,24 @@ export async function POST(
             const subtotal = Number(proposed.estimatedSubtotal || 0);
             if (proposed.supplierId && /^[0-9a-fA-F]{24}$/.test(String(proposed.supplierId))) {
               const poNumber = `PO-AI-${Date.now().toString().slice(-6)}`;
+              const lineItemsToCreate = poItems
+                .filter((item) => item && (item.name || item.description || item.productName))
+                .map((item) => {
+                  const qty = Math.max(1, Number(item.quantityOrdered ?? item.orderQty ?? item.quantity ?? 1));
+                  const unitCost = Math.max(0, Number(item.unitCost ?? item.estimatedUnitCost ?? 0));
+                  const validProductId =
+                    item.productId && /^[0-9a-fA-F]{24}$/.test(String(item.productId))
+                      ? String(item.productId)
+                      : undefined;
+                  return {
+                    description: String(item.description || item.name || item.productName).slice(0, 200),
+                    quantityOrdered: qty,
+                    unitCost,
+                    totalCost: Number((qty * unitCost).toFixed(2)),
+                    ...(validProductId ? { productId: validProductId } : {}),
+                  };
+                });
+
               const createdPo = await prisma.purchaseOrder.create({
                 data: {
                   poNumber,
@@ -449,18 +510,39 @@ export async function POST(
                   totalAmount: subtotal,
                   notes: proposed.notes || "Approved AI restock purchase order",
                   approvedBy: auth.userId,
+                  ...(lineItemsToCreate.length > 0 ? { items: { create: lineItemsToCreate } } : {}),
+                },
+                include: {
+                  items: { select: { id: true } },
                 },
               });
+              const reconciled = createdPo.items.length === lineItemsToCreate.length;
               dispatchResult = {
                 dispatched: true,
                 channel: "PROCUREMENT",
-                recipient: `PO #${createdPo.poNumber} (${poItems.length} SKUs)`,
+                recipient: `PO #${createdPo.poNumber} (${createdPo.items.length} persisted line items)`,
+                reconciled,
+                outcomeState: reconciled ? "COMPLETED" : "PARTIALLY_COMPLETED",
+                reconciliation: {
+                  purchaseOrderId: createdPo.id,
+                  poNumber: createdPo.poNumber,
+                  requestedItems: lineItemsToCreate.length,
+                  persistedItems: createdPo.items.length,
+                  totalAmount: createdPo.totalAmount,
+                  reconciledAt: new Date().toISOString(),
+                },
               };
             } else {
               dispatchResult = {
                 dispatched: true,
                 channel: "PROCUREMENT",
                 recipient: `Approved restock plan (${poItems.length} SKUs — assign supplier in Procurement)`,
+                reconciled: true,
+                outcomeState: "PARTIALLY_COMPLETED",
+                reconciliation: {
+                  requiresSupplierAssignment: true,
+                  plannedSkuCount: poItems.length,
+                },
               };
             }
           } catch (poErr: any) {
@@ -468,10 +550,48 @@ export async function POST(
               dispatched: false,
               channel: "PROCUREMENT",
               error: poErr.message || "Failed to create purchase order",
+              reconciled: false,
+              outcomeState: "FAILED",
             };
           }
         }
       }
+    }
+
+    // Reconcile parent AIAgentTask status & outcome audit metadata AFTER dispatch completes
+    if (approval.taskId) {
+      const dispatchFailed = status === AgentApprovalStatus.APPROVED && dispatchResult.error;
+      const resolvedTaskStatus =
+        status === AgentApprovalStatus.REJECTED || dispatchFailed
+          ? AgentTaskStatus.FAILED
+          : AgentTaskStatus.COMPLETED;
+
+      await prisma.aIAgentTask.update({
+        where: { id: approval.taskId },
+        data: {
+          status: resolvedTaskStatus,
+          failureReason:
+            status === AgentApprovalStatus.REJECTED
+              ? rejectionReason || "Action rejected by reviewer"
+              : dispatchFailed
+                ? dispatchResult.error
+                : undefined,
+          approvedBy: status === AgentApprovalStatus.APPROVED ? auth.userId : undefined,
+          approvedAt: status === AgentApprovalStatus.APPROVED ? reviewedAt : undefined,
+          completedAt: new Date(),
+          output: {
+            approvalStatus: status,
+            outcomeState:
+              dispatchResult.outcomeState ||
+              (status === AgentApprovalStatus.REJECTED
+                ? "REJECTED"
+                : dispatchFailed
+                  ? "FAILED"
+                  : "COMPLETED"),
+            dispatch: dispatchResult,
+          } as any,
+        },
+      });
     }
 
     return NextResponse.json({

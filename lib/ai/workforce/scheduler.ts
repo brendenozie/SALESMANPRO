@@ -15,6 +15,7 @@ import { workforceQueue } from "./queue";
 import { WorkforceOrchestrator } from "./orchestrator";
 import { WorkforceMemoryManager } from "./memoryManager";
 import { AgentWorkforceLevel, AgentMemoryScope } from "./types";
+import { superAdminAIService } from "@/lib/ai/superAdminService";
 
 const orchestrator = new WorkforceOrchestrator();
 
@@ -34,6 +35,11 @@ export async function triggerDailyStoreBriefings(): Promise<{
   skipped: number;
   errors: Array<{ companyId: string; error: string }>;
 }> {
+  if (await superAdminAIService.getGlobalKillSwitch().catch(() => false)) {
+    console.warn("[WORKFORCE_CRON] Global AI Kill Switch is ACTIVE. Skipping Daily Store Briefings.");
+    return { totalStores: 0, briefingsGenerated: 0, skipped: 0, errors: [] };
+  }
+
   const todayStr = new Date().toISOString().split("T")[0];
   console.log(`[WORKFORCE_CRON] Starting Daily Store Briefings for date: ${todayStr} (07:00 EAT)`);
 
@@ -171,6 +177,9 @@ export async function checkOverdueOrdersAndFulfillmentExceptions(): Promise<{
   overdueCount: number;
   storesAlerted: number;
 }> {
+  if (await superAdminAIService.getGlobalKillSwitch().catch(() => false)) {
+    return { overdueCount: 0, storesAlerted: 0 };
+  }
   const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
   const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
 
@@ -246,6 +255,9 @@ export async function monitorLowStockAndCatalogueHealth(): Promise<{
   lowStockItemsCount: number;
   storesNotified: number;
 }> {
+  if (await superAdminAIService.getGlobalKillSwitch().catch(() => false)) {
+    return { lowStockItemsCount: 0, storesNotified: 0 };
+  }
   const lowStockProducts = await prisma.product.findMany({
     where: {
       isAvailable: true,
@@ -313,6 +325,9 @@ export async function monitorLowStockAndCatalogueHealth(): Promise<{
 export async function reconcilePendingPayments(): Promise<{
   reconciledCount: number;
 }> {
+  if (await superAdminAIService.getGlobalKillSwitch().catch(() => false)) {
+    return { reconciledCount: 0 };
+  }
   const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
   const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
 

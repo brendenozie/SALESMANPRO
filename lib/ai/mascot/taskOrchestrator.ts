@@ -366,6 +366,7 @@ export class MascotTaskOrchestrator {
     await MascotTaskService.finalizeTask(taskId, companyId, {
       summary,
       data: {
+        mode: "READINESS_AUDIT_ONLY",
         liveListingsCount: existingListingsCount,
         readyCount: readyProducts.length,
         missingCount: missingInfoProducts.length,

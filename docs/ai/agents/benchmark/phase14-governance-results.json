@@ -1,0 +1,68 @@
+{
+  "suite": "PHASE_14_PRODUCTION_OPERATIONS_GOVERNANCE",
+  "generatedAt": "2026-11-20T12:50:07.454Z",
+  "summary": {
+    "total": 7,
+    "passed": 7,
+    "failed": 0,
+    "passRatePct": 100
+  },
+  "checks": [
+    {
+      "id": "P14-KS-01",
+      "workstream": "GLOBAL_KILL_SWITCH",
+      "description": "MascotActionEngine.executeAction() fails closed with AI_KILLED when Global Kill Switch is active",
+      "passed": true,
+      "latencyMs": 161.37,
+      "evidence": "success=false, error=AI_KILLED"
+    },
+    {
+      "id": "P14-KS-02",
+      "workstream": "GLOBAL_KILL_SWITCH",
+      "description": "All 4 scheduled cron monitors abort immediately without DB scans when Global Kill Switch is active",
+      "passed": true,
+      "latencyMs": 1.81,
+      "evidence": "briefings=0, overdue=0, lowStock=0, payments=0"
+    },
+    {
+      "id": "P14-KS-03",
+      "workstream": "GLOBAL_KILL_SWITCH",
+      "description": "All 8 AI execution, worker, scheduler, and approval dispatch entry points enforce getGlobalKillSwitch()",
+      "passed": true,
+      "latencyMs": 1.98,
+      "evidence": "8/8 entry points verified"
+    },
+    {
+      "id": "P14-ATOMIC-01",
+      "workstream": "CONCURRENCY_SAFETY",
+      "description": "Approval resolution uses atomic PENDING claim (409 on race) and blocks live dispatch on Kill Switch (503)",
+      "passed": true,
+      "latencyMs": 0.18,
+      "evidence": "atomicUpdateMany=true, conflict409=true, killSwitch503=true"
+    },
+    {
+      "id": "P14-RECON-01",
+      "workstream": "OUTCOME_RECONCILIATION",
+      "description": "Inventory & PO mutations verify persisted DB state and reconcile parent task outcome AFTER dispatch",
+      "passed": true,
+      "latencyMs": 0.21,
+      "evidence": "invReconcile=true, poLineItems=true, postDispatchTaskState=true"
+    },
+    {
+      "id": "P14-OBS-01",
+      "workstream": "LIVE_OBSERVABILITY",
+      "description": "/api/ai/workforce/metrics exposes globalKillSwitch, avgLatencyMs, and perAgentMetrics cost/success telemetry",
+      "passed": true,
+      "latencyMs": 0.13,
+      "evidence": "killSwitch=true, avgLatency=true, perAgentMetrics=true"
+    },
+    {
+      "id": "P14-ZOD-01",
+      "workstream": "CONTINUOUS_CERTIFICATION",
+      "description": "100% of registered workforce tools enforce Zod inputSchema and 0/33 agents have permission mismatches",
+      "passed": true,
+      "latencyMs": 1.15,
+      "evidence": "tools=50, missingZod=0, permMismatches=0"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "suite": "PHASE_14_LIVE_MONGODB_VERIFICATION",
+  "generatedAt": "2026-11-20T12:58:10.758Z",
+  "database": "127.0.0.1:27017/SALESMANDB",
+  "summary": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "passRatePct": 100
+  },
+  "checks": [
+    {
+      "id": "LIVE-CONC-01",
+      "name": "Concurrent POST /api/ai/workforce/approvals/:id returns exactly one 200 and one 409 Conflict with single DB increment",
+      "passed": true,
+      "latencyMs": 3407.45,
+      "details": {
+        "httpStatuses": [
+          200,
+          409
+        ],
+        "initialQty": 20,
+        "expectedQty": 25,
+        "persistedQty": 25,
+        "reconciled": true,
+        "taskStatus": "COMPLETED",
+        "outcomeState": "COMPLETED"
+      }
+    },
+    {
+      "id": "LIVE-KS-01",
+      "name": "Live Global Kill Switch blocks approval dispatch (503, remains PENDING), Mascot actions (AI_KILLED), and all 4 cron monitors",
+      "passed": true,
+      "latencyMs": 640.78,
+      "details": {
+        "ksActive": true,
+        "approvalHttpStatus": 503,
+        "approvalStatusAfter": "PENDING",
+        "mascotError": "AI_KILLED",
+        "cronMonitorsZeroed": true,
+        "ksRestoredToOriginal": true
+      }
+    },
+    {
+      "id": "LIVE-OBS-01",
+      "name": "Live GET /api/ai/workforce/metrics returns globalKillSwitch, avgLatencyMs, and perAgentMetrics from MongoDB",
+      "passed": true,
+      "latencyMs": 891.94,
+      "details": {
+        "httpStatus": 200,
+        "globalKillSwitch": false,
+        "activeAgents": 3,
+        "totalTasks": 3,
+        "completedTasks": 1,
+        "failedTasks": 0,
+        "avgLatencyMs": 0,
+        "totalCreditsUsed": 0,
+        "perAgentCount": 3,
+        "sampleAgents": [
+          {
+            "agentKey": "STORE_MANAGER",
+            "level": "STORE",
+            "totalTasks": 1,
+            "completedTasks": 0,
+            "costPerTask": 0,
+            "successRatePct": 0
+          },
+          {
+            "agentKey": "STORE_MANAGER",
+            "level": "STORE",
+            "totalTasks": 0,
+            "completedTasks": 0,
+            "costPerTask": 0,
+            "successRatePct": 100
+          },
+          {
+            "agentKey": "INVENTORY_MANAGER",
+            "level": "STORE",
+            "totalTasks": 2,
+            "completedTasks": 1,
+            "costPerTask": 0,
+            "successRatePct": 50
+          }
+        ]
+      }
+    }
+  ]
+}

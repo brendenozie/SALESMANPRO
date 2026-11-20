@@ -31,6 +31,7 @@ import { MascotConversationIntelligence } from "./conversationIntelligence";
 import { StoreCreationWorkflow } from "./storeCreationWorkflow";
 import { MascotContextResolver } from "./contextResolver";
 import { PromptGuard } from "@/lib/ai/promptGuard";
+import { superAdminAIService } from "@/lib/ai/superAdminService";
 
 export class MascotActionEngine {
   /**
@@ -46,6 +47,16 @@ export class MascotActionEngine {
   }): Promise<MascotExecutionResult> {
     const { capability, entities, context, approved, approvalId, idempotencyKey } = params;
     const { companyId, storeSlug, userId } = context;
+
+    // 0. Global Kill Switch Enforcement (Phase 14 Emergency Governance)
+    const isGlobalKilled = await superAdminAIService.getGlobalKillSwitch().catch(() => false);
+    if (isGlobalKilled) {
+      return {
+        success: false,
+        summary: "AI operations are temporarily paused platform-wide by Super Admin.",
+        error: "AI_KILLED",
+      };
+    }
 
     // 1. Approval Enforcement:
     // If the capability requires approval and it has not yet been approved,
