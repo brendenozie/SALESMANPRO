@@ -114,7 +114,7 @@ const SalesmanProMascotInner: React.FC = () => {
   voiceRef.current = voice;
 
   // Phase 14: Microphone starts OFF/IDLE by default — NEVER auto-starts on mount.
-  // Only enters local wake-word standby if the user explicitly enabled Hey Selly mode.
+  // Only enters wake-word standby if the user explicitly enabled Hey Selly mode.
   useEffect(() => {
     if (
       settings.enabled &&
@@ -124,7 +124,7 @@ const SalesmanProMascotInner: React.FC = () => {
     ) {
       voice.startListeningForWakeWord();
     }
-  }, [settings.enabled, voice.wakeWordOptIn, voice.isMuted]);
+  }, [settings.enabled, voice.wakeWordOptIn, voice.isMuted, voice.lifecycleState, voice.startListeningForWakeWord]);
 
   const handleSend = useCallback(
     async (userText: string, isVoice = false) => {

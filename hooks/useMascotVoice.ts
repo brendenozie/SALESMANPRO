@@ -136,11 +136,34 @@ export function useMascotVoice({
   const localStandbyRef = useRef<LocalWakeWordStandbyController | null>(null);
   const wakeVerifyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Sync voiceMode when store settings load asynchronously from /api/ai/mascot/settings
+  const userOverrodeModeRef = useRef(false);
+  useEffect(() => {
+    if (userOverrodeModeRef.current) return;
+    let hasLocalOverride = false;
+    try {
+      hasLocalOverride = localStorage.getItem(VOICE_MODE_STORAGE_KEY) !== null;
+    } catch {}
+    if (hasLocalOverride) return;
+
+    const settingsMode: MascotVoiceMode =
+      settings.voiceMode || (settings.wakeWordEnabled ? "HEY_SELLY" : "NORMAL");
+    if (settingsMode !== voiceMode) {
+      setVoiceModeState(settingsMode);
+      wakeWordOptInRef.current = settingsMode === "HEY_SELLY";
+      machineRef.current.updateConfig({
+        voiceMode: settingsMode,
+        wakeWordOptIn: settingsMode === "HEY_SELLY" && settings.voiceEnabled !== false,
+      });
+    }
+  }, [settings.voiceMode, settings.wakeWordEnabled, settings.voiceEnabled, voiceMode]);
+
   // Sync settings into state machine whenever settings change
   useEffect(() => {
     const sensitivity = settings.wakeWordSensitivity ?? 0.6;
     localStandbyRef.current?.setSensitivity(sensitivity);
     machineRef.current.updateConfig({
+      voiceMode,
       activeInactivityTimeoutSec: settings.activeInactivityTimeoutSec ?? 45,
       postResponseWindowSec: settings.followUpTimeoutSec ?? 20,
       maxVoiceSessionSec: settings.maxVoiceSessionSec ?? 300,
@@ -153,6 +176,7 @@ export function useMascotVoice({
       interruptionEnabled: settings.interruptionEnabled ?? true,
     });
   }, [
+    voiceMode,
     settings.activeInactivityTimeoutSec,
     settings.followUpTimeoutSec,
     settings.maxVoiceSessionSec,
@@ -450,116 +474,13 @@ export function useMascotVoice({
   }, [dispatchEvent, syncStateFromMachine]);
 
   /**
-   * Stage 2 Short-Burst Phrase Verifier:
-   * Triggered ONLY when Stage 1 Local Acoustic VAD detects human speech onset.
-   * Bounded to 2.6 seconds, single utterance (continuous=false). Zero continuous cloud streaming!
-   */
-  const runShortBurstWakeVerification = useCallback(() => {
-    if (typeof window === "undefined") return;
-    if (machineRef.current.getState() !== "WAKE_WORD_STANDBY") return;
-    if (recognitionActiveRef.current) return;
-
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!SpeechRecognition) return;
-
-    localStandbyRef.current?.setPaused(true);
-
-    try {
-      const verifier = new SpeechRecognition();
-      const langConfig =
-        SUPPORTED_VOICE_LANGUAGES[settings.language] || SUPPORTED_VOICE_LANGUAGES["en-US"];
-      verifier.lang = langConfig.speechRecognitionLang;
-      verifier.interimResults = true;
-      verifier.continuous = false; // Strictly single short burst — never continuous cloud stream
-      recognitionRef.current = verifier;
-      recognitionActiveRef.current = true;
-
-      let matchedWake = false;
-
-      const finishBurst = () => {
-        if (wakeVerifyTimerRef.current) {
-          clearTimeout(wakeVerifyTimerRef.current);
-          wakeVerifyTimerRef.current = null;
-        }
-        stopSpeechRecognitionOnly();
-        if (!matchedWake && machineRef.current.getState() === "WAKE_WORD_STANDBY") {
-          localStandbyRef.current?.setPaused(false);
-        }
-      };
-
-      // Hard upper bound on short-burst verification window
-      wakeVerifyTimerRef.current = setTimeout(() => {
-        if (!matchedWake) {
-          finishBurst();
-        }
-      }, WAKE_VERIFY_BURST_MS);
-
-      verifier.onresult = (event: any) => {
-        const lastResult = event.results[event.results.length - 1];
-        const transcript = (lastResult?.[0]?.transcript || "").trim();
-        if (!transcript) return;
-
-        const match = MascotVoiceEngine.evaluateWakeWord(transcript, {
-          name: settings.name,
-          wakePhrases: settings.wakePhrases,
-          language: settings.language,
-          wakeWordSensitivity: settings.wakeWordSensitivity ?? 0.6,
-        });
-
-        if (!match.matched) return;
-
-        matchedWake = true;
-        finishBurst();
-        localStandbyRef.current?.stop();
-
-        MascotVoiceEngine.playWakeChime();
-        if (onWakeWordDetected) onWakeWordDetected();
-        dispatchEvent("WAKE_WORD_DETECTED");
-
-        if (match.commandSnippet && match.commandSnippet.length > 2) {
-          const now = Date.now();
-          const normalized = match.commandSnippet.trim().toLowerCase();
-          if (
-            lastDispatchedRef.current.text === normalized &&
-            now - lastDispatchedRef.current.at < 2000
-          ) {
-            return;
-          }
-          lastDispatchedRef.current = { text: normalized, at: now };
-          dispatchEvent("TRANSCRIPT_FINALIZED", { isVoiceTurn: true });
-          if (onTranscriptReady) onTranscriptReady(match.commandSnippet, true);
-        } else {
-          dispatchEvent("WAKE_WORD_CONFIRMED");
-        }
-      };
-
-      verifier.onerror = (err: any) => {
-        const code = err?.error || "";
-        if (code === "not-allowed" || code === "service-not-allowed") {
-          permissionRef.current = false;
-          setPermissionGranted(false);
-          setPermissionStatusLabel("denied");
-          dispatchEvent("PERMISSION_DENIED", { errorReason: "Microphone permission denied" });
-        } else {
-          finishBurst();
-        }
-      };
-
-      verifier.onend = () => {
-        finishBurst();
-      };
-
-      verifier.start();
-    } catch {
-      localStandbyRef.current?.setPaused(false);
-    }
-  }, [settings, stopSpeechRecognitionOnly, dispatchEvent, onWakeWordDetected, onTranscriptReady]);
-
-  /**
-   * Stage 1 Local Wake-Word Standby Starter:
-   * Uses LocalWakeWordStandbyController (Web Audio API AnalyserNode + LocalAcousticVadProcessor).
-   * Zero bytes transmitted over network while in WAKE_WORD_STANDBY.
+   * Wake-Word Standby Starter ("Hey Selly"):
+   * - Uses native on-device KWS bridge when available (AndroidBridge / electronAPI).
+   * - Otherwise runs foreground-only wake-word phrase standby with zero competing
+   *   getUserMedia streams and immediate interim+final "Hey Selly" matching (so the
+   *   phrase is never clipped by SpeechRecognition cold-start latency).
+   * - Never invokes the AI engine until "Hey Selly" is matched; immediately releases
+   *   the microphone when backgrounded, screen-locked, in Battery Saver, or disabled.
    */
   const startLocalWakeWordStandby = useCallback(() => {
     if (typeof window === "undefined") return;
@@ -573,39 +494,181 @@ export function useMascotVoice({
       return;
     }
 
-    if (!localStandbyRef.current) {
-      localStandbyRef.current = new LocalWakeWordStandbyController(
-        settings.wakeWordSensitivity ?? 0.6,
-      );
-    } else {
-      localStandbyRef.current.setSensitivity(settings.wakeWordSensitivity ?? 0.6);
+    // Ensure no competing getUserMedia stream holds the mic hardware
+    localStandbyRef.current?.stop();
+    stopSpeechRecognitionOnly();
+
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      dispatchEvent("DEVICE_UNAVAILABLE", {
+        errorReason: "Speech recognition unavailable in this browser",
+      });
+      return;
     }
 
-    void localStandbyRef.current.start({
-      onSpeechOnset: () => {
-        if (machineRef.current.getState() === "WAKE_WORD_STANDBY") {
-          runShortBurstWakeVerification();
+    try {
+      const recognition = new SpeechRecognition();
+      const langConfig =
+        SUPPORTED_VOICE_LANGUAGES[settings.language] || SUPPORTED_VOICE_LANGUAGES["en-US"];
+      recognition.lang = langConfig.speechRecognitionLang;
+      recognition.interimResults = true;
+      recognition.continuous = true;
+      recognitionRef.current = recognition;
+
+      let triggeredThisSession = false;
+      let pendingWakeTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const clearPendingWake = () => {
+        if (pendingWakeTimer) {
+          clearTimeout(pendingWakeTimer);
+          pendingWakeTimer = null;
         }
-      },
-      onAudioLevel: (lvl) => {
-        setAudioLevel(lvl);
-      },
-      onPermissionDenied: (reason) => {
-        permissionRef.current = false;
-        setPermissionGranted(false);
-        setPermissionStatusLabel("denied");
-        dispatchEvent("PERMISSION_DENIED", { errorReason: reason });
-      },
-      onDeviceUnavailable: (reason) => {
-        dispatchEvent("DEVICE_UNAVAILABLE", { errorReason: reason });
-      },
-    });
+      };
+
+      const activateFromWake = (commandSnippet?: string) => {
+        if (triggeredThisSession) return;
+        triggeredThisSession = true;
+        clearPendingWake();
+        stopSpeechRecognitionOnly();
+
+        MascotVoiceEngine.playWakeChime();
+        if (onWakeWordDetected) onWakeWordDetected();
+        dispatchEvent("WAKE_WORD_DETECTED");
+
+        const cleanedCmd = (commandSnippet || "").trim();
+        if (cleanedCmd.length > 2) {
+          const now = Date.now();
+          const normalized = cleanedCmd.toLowerCase();
+          if (
+            lastDispatchedRef.current.text === normalized &&
+            now - lastDispatchedRef.current.at < 2000
+          ) {
+            dispatchEvent("WAKE_WORD_CONFIRMED");
+            return;
+          }
+          lastDispatchedRef.current = { text: normalized, at: now };
+          dispatchEvent("TRANSCRIPT_FINALIZED", { isVoiceTurn: true });
+          if (onTranscriptReady) onTranscriptReady(cleanedCmd, true);
+        } else {
+          // User said "Hey Selly" -> brief 180ms handoff so browser releases wake recognizer cleanly before opening command capture
+          setTimeout(() => {
+            if (machineRef.current.getState() === "WAKE_WORD_DETECTED") {
+              dispatchEvent("WAKE_WORD_CONFIRMED");
+            }
+          }, 180);
+        }
+      };
+
+      recognition.onstart = () => {
+        recognitionActiveRef.current = true;
+        permissionRef.current = true;
+        setPermissionGranted(true);
+        setPermissionStatusLabel("granted");
+        machineRef.current.updateConfig({ permissionGranted: true });
+      };
+
+      recognition.onspeechstart = () => {
+        setAudioLevel(0.45);
+      };
+
+      recognition.onspeechend = () => {
+        setAudioLevel(0);
+      };
+
+      recognition.onresult = (event: any) => {
+        if (triggeredThisSession || machineRef.current.getState() !== "WAKE_WORD_STANDBY") {
+          return;
+        }
+
+        const lastResult = event.results[event.results.length - 1];
+        const transcript = (lastResult?.[0]?.transcript || "").trim();
+        if (!transcript) return;
+
+        const match = MascotVoiceEngine.evaluateWakeWord(transcript, {
+          name: settings.name,
+          wakePhrases: settings.wakePhrases,
+          language: settings.language,
+          wakeWordSensitivity: settings.wakeWordSensitivity ?? 0.6,
+        });
+
+        if (!match.matched) return;
+
+        if (lastResult.isFinal) {
+          activateFromWake(match.commandSnippet);
+          return;
+        }
+
+        // Interim match: give user 700ms in case they are saying a command in the same breath
+        // ("Hey Selly what are my sales?"), otherwise immediately chime & start ACTIVE_LISTENING!
+        clearPendingWake();
+        pendingWakeTimer = setTimeout(() => {
+          activateFromWake(match.commandSnippet);
+        }, match.commandSnippet && match.commandSnippet.length > 0 ? 950 : 450);
+      };
+
+      recognition.onerror = (err: any) => {
+        clearPendingWake();
+        recognitionActiveRef.current = false;
+        setAudioLevel(0);
+        const code = err?.error || "";
+        if (code === "not-allowed" || code === "service-not-allowed") {
+          permissionRef.current = false;
+          setPermissionGranted(false);
+          setPermissionStatusLabel("denied");
+          dispatchEvent("PERMISSION_DENIED", { errorReason: "Microphone permission denied" });
+        } else if (code === "audio-capture") {
+          dispatchEvent("DEVICE_UNAVAILABLE", { errorReason: "No microphone hardware detected" });
+        }
+        // Ignore transient "no-speech" / "aborted" in standby; onend handles clean restart if still in standby
+      };
+
+      recognition.onend = () => {
+        clearPendingWake();
+        recognitionActiveRef.current = false;
+        setAudioLevel(0);
+
+        // Restart standby ONLY if still explicitly in WAKE_WORD_STANDBY, foreground visible, unmuted, and permitted
+        if (
+          !triggeredThisSession &&
+          machineRef.current.getState() === "WAKE_WORD_STANDBY" &&
+          wakeWordOptInRef.current &&
+          !isMutedRef.current &&
+          !isSpeakingRef.current &&
+          permissionRef.current !== false &&
+          (typeof document === "undefined" || !document.hidden)
+        ) {
+          setTimeout(() => {
+            if (
+              machineRef.current.getState() === "WAKE_WORD_STANDBY" &&
+              wakeWordOptInRef.current &&
+              !isMutedRef.current &&
+              !recognitionActiveRef.current &&
+              (typeof document === "undefined" || !document.hidden)
+            ) {
+              startLocalWakeWordStandbyRef.current();
+            }
+          }, 300);
+        }
+      };
+
+      recognition.start();
+    } catch {
+      dispatchEvent("DEVICE_UNAVAILABLE", {
+        errorReason: "Failed to start wake-word standby",
+      });
+    }
   }, [
     settings.voiceEnabled,
+    settings.language,
+    settings.name,
+    settings.wakePhrases,
     settings.wakeWordSensitivity,
     platformCapabilities.supportsBackgroundWakeWord,
+    stopSpeechRecognitionOnly,
     dispatchEvent,
-    runShortBurstWakeVerification,
+    onWakeWordDetected,
+    onTranscriptReady,
   ]);
 
   startLocalWakeWordStandbyRef.current = startLocalWakeWordStandby;
@@ -1023,6 +1086,7 @@ export function useMascotVoice({
         toast.error("Enable Voice Assistant in Mascot Settings first.");
         return;
       }
+      userOverrodeModeRef.current = true;
       setVoiceModeState(mode);
       wakeWordOptInRef.current = mode === "HEY_SELLY";
       try {
@@ -1068,6 +1132,7 @@ export function useMascotVoice({
 
   // Immediate privacy kill-switch: disables mic & wake-word standby completely (OFF)
   const disableMicrophoneNow = useCallback(() => {
+    userOverrodeModeRef.current = true;
     setVoiceModeState("NORMAL");
     wakeWordOptInRef.current = false;
     try {
