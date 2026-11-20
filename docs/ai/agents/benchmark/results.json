@@ -1,8 +1,8 @@
 {
-  "timestamp": "2026-11-20T10:14:22.788Z",
+  "timestamp": "2026-11-20T10:37:22.786Z",
   "mode": "results",
-  "totalChecks": 37,
-  "passed": 37,
+  "totalChecks": 45,
+  "passed": 45,
   "failed": 0,
   "passRatePct": 100,
   "p0Failures": 0,
@@ -22,7 +22,7 @@
       "severity": "P1",
       "title": "Zero orphaned tools in WorkforceToolRegistry (every registered tool assigned to >=1 agent)",
       "passed": true,
-      "evidence": "All 40 registered tools are assigned to at least one agent."
+      "evidence": "All 50 registered tools are assigned to at least one agent."
     },
     {
       "id": "INV-03",
@@ -134,7 +134,7 @@
       "severity": "P1",
       "title": "Core write/operational tools define Zod inputSchema validation",
       "passed": true,
-      "evidence": "8/40 tools define runtime Zod inputSchema validation."
+      "evidence": "18/50 tools define runtime Zod inputSchema validation."
     },
     {
       "id": "TOOL-02",
@@ -303,6 +303,70 @@
       "title": "POST /api/ai/workforce/simulate uses valid resolveAIAuth fields and reads toolCallsExecuted",
       "passed": true,
       "evidence": "simulate/route.ts validates auth.userId/companyId properly and reads result.toolCallsExecuted."
+    },
+    {
+      "id": "UPG-01",
+      "category": "STORE_AGENT_COVERAGE",
+      "severity": "P1",
+      "title": "LEAD_CRM_AGENT equipped with Zod-validated searchLeadsAndInquiries & updateLeadStage",
+      "passed": true,
+      "evidence": "LEAD_CRM_AGENT tools: searchLeadsAndInquiries, updateLeadStage, lookupOrders, searchCatalog"
+    },
+    {
+      "id": "UPG-02",
+      "category": "STORE_AGENT_COVERAGE",
+      "severity": "P1",
+      "title": "STORE_ONBOARDING_AGENT & STORE_MANAGER equipped with auditStoreLaunchReadiness",
+      "passed": true,
+      "evidence": "auditStoreLaunchReadiness registered and assigned to STORE_ONBOARDING_AGENT & STORE_MANAGER."
+    },
+    {
+      "id": "UPG-03",
+      "category": "STORE_AGENT_COVERAGE",
+      "severity": "P1",
+      "title": "FINANCE_ASSISTANT equipped with read-only getInvoiceAndExpenseSummary & getPaymentReconciliationReport",
+      "passed": true,
+      "evidence": "FINANCE_ASSISTANT (READ) tools: getStoreOperationalSummary, lookupOrders, getInvoiceAndExpenseSummary, getPaymentReconciliationReport"
+    },
+    {
+      "id": "UPG-04",
+      "category": "STORE_AGENT_COVERAGE",
+      "severity": "P1",
+      "title": "INVENTORY_MANAGER equipped with HITL-gated adjustInventoryStock & preparePurchaseOrder + approval handlers",
+      "passed": true,
+      "evidence": "INVENTORY_MANAGER tools: checkInventoryLevels, searchCatalog, adjustInventoryStock, preparePurchaseOrder (both HITL-gated and wired in approvals/[id]/route.ts)."
+    },
+    {
+      "id": "UPG-05",
+      "category": "UI_AND_MASCOT_COMPLETENESS",
+      "severity": "P1",
+      "title": "SuperAdminWorkforceCenter Global Kill Switch wired to /api/super-admin/ai/config",
+      "passed": true,
+      "evidence": "Global Kill Switch fetches & persists state via /api/super-admin/ai/config."
+    },
+    {
+      "id": "UPG-06",
+      "category": "UI_AND_MASCOT_COMPLETENESS",
+      "severity": "P1",
+      "title": "MascotActionEngine fixes handleBulkPriceAdjustment and implements update/delete product, single price & order status",
+      "passed": true,
+      "evidence": "All 4 missing Mascot handlers implemented and handleBulkPriceAdjustment respects direction & category."
+    },
+    {
+      "id": "UPG-07",
+      "category": "UI_AND_MASCOT_COMPLETENESS",
+      "severity": "P1",
+      "title": "MascotTaskOrchestrator replaces stubbed background tasks with real Prisma queries & draft persistence",
+      "passed": true,
+      "evidence": "MARKETPLACE_SYNC, MARKETING_CAMPAIGN, DEAD_STOCK_AUDIT, and STUDENT_ASSESSMENT use real DB reads/writes."
+    },
+    {
+      "id": "UPG-08",
+      "category": "PLATFORM_AND_MARKETPLACE_TELEMETRY",
+      "severity": "P1",
+      "title": "Platform & Marketplace agents equipped with store activation, churn, and liquidity telemetry tools",
+      "passed": true,
+      "evidence": "Activation, churn, and liquidity telemetry tools registered and wired to Level 2 & 3 agents."
     }
   ]
 }

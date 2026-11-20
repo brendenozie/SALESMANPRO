@@ -104,6 +104,35 @@ export default function SuperAdminWorkforceCenter() {
   const [approvals, setApprovals] = useState<ApprovalItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [killSwitchActive, setKillSwitchActive] = useState(false);
+  const [togglingKillSwitch, setTogglingKillSwitch] = useState(false);
+
+  const handleToggleKillSwitch = async () => {
+    const nextState = !killSwitchActive;
+    const confirmed = window.confirm(
+      nextState
+        ? "Pause ALL AI agents and generation platform-wide?"
+        : "Resume platform-wide AI agent operations?",
+    );
+    if (!confirmed) return;
+    try {
+      setTogglingKillSwitch(true);
+      const res = await fetch("/api/super-admin/ai/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ globalKillSwitch: nextState }),
+      });
+      const data = await res.json();
+      if (res.ok && (data.success !== false)) {
+        setKillSwitchActive(nextState);
+      } else {
+        alert("Failed to update global AI kill switch: " + (data.error || "Unknown error"));
+      }
+    } catch (err: any) {
+      alert("Error updating global AI kill switch: " + (err?.message || "Network error"));
+    } finally {
+      setTogglingKillSwitch(false);
+    }
+  };
   const [statusCounts, setStatusCounts] = useState<Record<string, number>>({});
 
   // Growth & Search API State
@@ -229,20 +258,22 @@ export default function SuperAdminWorkforceCenter() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [agentsRes, prospectsRes, gapsRes, tasksRes, approvalsRes] = await Promise.all([
+      const [agentsRes, prospectsRes, gapsRes, tasksRes, approvalsRes, configRes] = await Promise.all([
         fetch("/api/ai/workforce/agents"),
         fetch("/api/ai/workforce/growth/prospects"),
         fetch("/api/ai/workforce/marketplace/gaps"),
         fetch("/api/ai/workforce/tasks?limit=25"),
         fetch("/api/ai/workforce/approvals?status=PENDING"),
+        fetch("/api/super-admin/ai/config").catch(() => null),
       ]);
 
-      const [agentsData, prospectsData, gapsData, tasksData, approvalsData] = await Promise.all([
+      const [agentsData, prospectsData, gapsData, tasksData, approvalsData, configData] = await Promise.all([
         agentsRes.json(),
         prospectsRes.json(),
         gapsRes.json(),
         tasksRes.json(),
         approvalsRes.json(),
+        configRes ? configRes.json().catch(() => null) : Promise.resolve(null),
       ]);
 
       if (agentsData.success) setAgents(agentsData.agents || []);
@@ -253,6 +284,11 @@ export default function SuperAdminWorkforceCenter() {
       if (gapsData.success) setSupplyGaps(gapsData.gaps || []);
       if (tasksData.success) setTasks(tasksData.tasks || []);
       if (approvalsData.success) setApprovals(approvalsData.approvals || []);
+      if (configData && typeof configData.globalKillSwitch === "boolean") {
+        setKillSwitchActive(configData.globalKillSwitch);
+      } else if (configData?.data && typeof configData.data.globalKillSwitch === "boolean") {
+        setKillSwitchActive(configData.data.globalKillSwitch);
+      }
       await fetchGrowthSettings();
     } catch (err) {
       console.error("Failed to load Super Admin Workforce data", err);
@@ -415,8 +451,9 @@ export default function SuperAdminWorkforceCenter() {
 
           {/* Global Kill Switch */}
           <button
-            onClick={() => setKillSwitchActive(!killSwitchActive)}
-            className={`px-4 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-colors ${
+            onClick={handleToggleKillSwitch}
+            disabled={togglingKillSwitch}
+            className={`px-4 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition-colors disabled:opacity-60 ${
               killSwitchActive
                 ? "bg-rose-600 text-white border-rose-500 hover:bg-rose-500"
                 : "bg-slate-900 text-slate-300 border-slate-800 hover:bg-slate-800"

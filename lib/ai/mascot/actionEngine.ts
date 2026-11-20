@@ -144,8 +144,24 @@ export class MascotActionEngine {
           result = await this.handleViewOrders(companyId, storeSlug, entities);
           break;
 
+        case "orders:update_order_status":
+          result = await this.handleUpdateOrderStatus(companyId, storeSlug, entities);
+          break;
+
         case "products:create_product":
           result = await this.handleCreateProduct(companyId, storeSlug, entities, userId);
+          break;
+
+        case "products:update_product":
+          result = await this.handleUpdateProduct(companyId, storeSlug, entities);
+          break;
+
+        case "products:delete_product":
+          result = await this.handleDeleteProduct(companyId, storeSlug, entities);
+          break;
+
+        case "pricing:update_single_price":
+          result = await this.handleUpdateSinglePrice(companyId, storeSlug, entities);
           break;
 
         case "inventory:adjust_stock_quantity":
@@ -804,21 +820,37 @@ export class MascotActionEngine {
     storeSlug: string,
     entities: Record<string, any>,
   ): Promise<MascotExecutionResult> {
-    const percentage = Number(entities.percentage) || 5;
-    const multiplier = 1 + (percentage / 100);
+    const rawPct = Number(entities.percentage);
+    if (!rawPct || isNaN(rawPct)) {
+      throw new Error("A non-zero percentage is required for bulk price adjustment.");
+    }
+    // Respect explicit isIncrease === false (discount/decrease) if percentage was passed as positive magnitude
+    const signedPercentage =
+      entities.isIncrease === false && rawPct > 0 ? -Math.abs(rawPct) : rawPct;
+    const multiplier = Math.max(0.05, 1 + signedPercentage / 100);
+    const categoryFilter = (entities.categoryTarget || entities.category || "").toString().trim();
 
     const products = await prisma.product.findMany({
-      where: { companyId },
+      where: {
+        companyId,
+        ...(categoryFilter
+          ? { category: { contains: categoryFilter, mode: "insensitive" } }
+          : {}),
+      },
       take: 50,
-      select: { id: true, name: true, sellingPrice: true },
+      select: { id: true, name: true, sellingPrice: true, category: true },
     });
 
     if (products.length === 0) {
-      throw new Error("No products found in store catalog to adjust prices.");
+      throw new Error(
+        categoryFilter
+          ? `No products found in category '${categoryFilter}' to adjust prices.`
+          : "No products found in store catalog to adjust prices.",
+      );
     }
 
     const updates = products.map((p) => {
-      const newPrice = Math.round((p.sellingPrice || 0) * multiplier);
+      const newPrice = Math.max(1, Math.round((p.sellingPrice || 0) * multiplier));
       return prisma.product.update({
         where: { id: p.id },
         data: {
@@ -831,10 +863,10 @@ export class MascotActionEngine {
     await prisma.$transaction(updates);
 
     const summary = `### ✅ Bulk Price Adjustment Executed\n\n` +
-      `* **Adjustment:** ${percentage > 0 ? "+" : ""}${percentage}%\n` +
+      `* **Adjustment:** ${signedPercentage > 0 ? "+" : ""}${signedPercentage}%${categoryFilter ? ` (Category: ${categoryFilter})` : " (All Products)"}\n` +
       `* **Products Updated:** ${products.length} items\n` +
       `* **Sample Changes:**\n` +
-      products.slice(0, 3).map((p) => `  - **${p.name}**: KES ${(p.sellingPrice || 0).toLocaleString()} → KES ${Math.round((p.sellingPrice || 0) * multiplier).toLocaleString()}`).join("\n") +
+      products.slice(0, 3).map((p) => `  - **${p.name}**: KES ${(p.sellingPrice || 0).toLocaleString()} → KES ${Math.max(1, Math.round((p.sellingPrice || 0) * multiplier)).toLocaleString()}`).join("\n") +
       `\n\nAll modifications are committed to the authoritative price ledger and logged.`;
 
     return {
@@ -843,7 +875,164 @@ export class MascotActionEngine {
       deepLinks: [
         { label: "View Catalog Pricing", href: `/admin/${storeSlug}/inventory` },
       ],
-      data: { affectedCount: products.length },
+      data: { affectedCount: products.length, signedPercentage, categoryFilter: categoryFilter || null },
+    };
+  }
+
+  private static async handleUpdateProduct(
+    companyId: string,
+    storeSlug: string,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const productId = entities.productId;
+    const productName = entities.productName || entities.name;
+    const product = productId && /^[0-9a-fA-F]{24}$/.test(String(productId))
+      ? await prisma.product.findFirst({ where: { id: String(productId), companyId } })
+      : productName
+      ? await prisma.product.findFirst({
+          where: { companyId, name: { contains: String(productName), mode: "insensitive" } },
+        })
+      : null;
+
+    if (!product) {
+      return {
+        success: false,
+        summary: "I couldn't locate the specified product in your catalog. Please provide the exact product name or ID.",
+      };
+    }
+
+    const updateData: Record<string, any> = {};
+    if (entities.newName) updateData.name = String(entities.newName).trim();
+    if (entities.description) updateData.description = String(entities.description).trim();
+    if (entities.category) updateData.category = String(entities.category).trim();
+    if (entities.brand) updateData.brand = String(entities.brand).trim();
+
+    if (Object.keys(updateData).length === 0) {
+      return {
+        success: false,
+        summary: `Found **${product.name}**, but no fields (description, category, name, brand) were specified to update.`,
+      };
+    }
+
+    const updated = await prisma.product.update({
+      where: { id: product.id },
+      data: updateData,
+      select: { id: true, name: true, category: true, description: true },
+    });
+
+    return {
+      success: true,
+      summary: `### ✅ Product Updated\n\nUpdated **${updated.name}** (${Object.keys(updateData).join(", ")}).`,
+      deepLinks: [{ label: "View Inventory", href: `/admin/${storeSlug}/inventory` }],
+      data: { product: updated },
+    };
+  }
+
+  private static async handleDeleteProduct(
+    companyId: string,
+    storeSlug: string,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const productId = entities.productId;
+    const productName = entities.productName || entities.name;
+    const product = productId && /^[0-9a-fA-F]{24}$/.test(String(productId))
+      ? await prisma.product.findFirst({ where: { id: String(productId), companyId } })
+      : productName
+      ? await prisma.product.findFirst({
+          where: { companyId, name: { contains: String(productName), mode: "insensitive" } },
+        })
+      : null;
+
+    if (!product) {
+      return {
+        success: false,
+        summary: "Could not find a matching product to archive in this store.",
+      };
+    }
+
+    await prisma.product.update({
+      where: { id: product.id },
+      data: { isAvailable: false, status: "ARCHIVED" },
+    });
+
+    return {
+      success: true,
+      summary: `### 🗄️ Product Archived\n\n**${product.name}** has been safely archived and hidden from your live storefront.`,
+      deepLinks: [{ label: "View Inventory", href: `/admin/${storeSlug}/inventory` }],
+      data: { productId: product.id, name: product.name, status: "ARCHIVED" },
+    };
+  }
+
+  private static async handleUpdateSinglePrice(
+    companyId: string,
+    storeSlug: string,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const newPrice = Number(entities.newPrice ?? entities.price);
+    if (!newPrice || isNaN(newPrice) || newPrice <= 0) {
+      return { success: false, summary: "Please specify a valid positive price to update." };
+    }
+    const productId = entities.productId;
+    const productName = entities.productName || entities.name;
+    const product = productId && /^[0-9a-fA-F]{24}$/.test(String(productId))
+      ? await prisma.product.findFirst({ where: { id: String(productId), companyId } })
+      : productName
+      ? await prisma.product.findFirst({
+          where: { companyId, name: { contains: String(productName), mode: "insensitive" } },
+        })
+      : null;
+
+    if (!product) {
+      return { success: false, summary: "Could not find the specified product in your store catalog." };
+    }
+
+    const oldPrice = product.sellingPrice || 0;
+    await prisma.product.update({
+      where: { id: product.id },
+      data: { sellingPrice: newPrice, finalPrice: newPrice },
+    });
+
+    return {
+      success: true,
+      summary: `### ✅ Price Updated\n\n**${product.name}**: KES ${oldPrice.toLocaleString()} → **KES ${newPrice.toLocaleString()}**.`,
+      deepLinks: [{ label: "View Inventory", href: `/admin/${storeSlug}/inventory` }],
+      data: { productId: product.id, oldPrice, newPrice },
+    };
+  }
+
+  private static async handleUpdateOrderStatus(
+    companyId: string,
+    storeSlug: string,
+    entities: Record<string, any>,
+  ): Promise<MascotExecutionResult> {
+    const validStatuses = ["PENDING", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
+    const targetStatus = String(entities.status || entities.newStatus || "").toUpperCase();
+    if (!validStatuses.includes(targetStatus)) {
+      return {
+        success: false,
+        summary: `Invalid order status '${targetStatus}'. Valid statuses: ${validStatuses.join(", ")}.`,
+      };
+    }
+
+    const orderId = entities.orderId;
+    const order = orderId && /^[0-9a-fA-F]{24}$/.test(String(orderId))
+      ? await prisma.customerOrder.findFirst({ where: { id: String(orderId), companyId } })
+      : null;
+
+    if (!order) {
+      return { success: false, summary: "Please provide a valid order ID belonging to this store." };
+    }
+
+    await prisma.customerOrder.update({
+      where: { id: order.id },
+      data: { status: targetStatus as any },
+    });
+
+    return {
+      success: true,
+      summary: `### ✅ Order Status Updated\n\nOrder **#ORD-${order.id.slice(-6).toUpperCase()}** transitioned from \`${order.status}\` to \`${targetStatus}\`.`,
+      deepLinks: [{ label: "View Orders", href: `/admin/${storeSlug}/customerorders` }],
+      data: { orderId: order.id, previousStatus: order.status, status: targetStatus },
     };
   }
 

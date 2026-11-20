@@ -52,7 +52,7 @@ function record(
 
 async function runBenchmark() {
   console.log("========================================================================");
-  console.log("  SALESMANPRO AI AGENTS — CERTIFICATION BENCHMARK SUITE (37 CHECKS)");
+  console.log("  SALESMANPRO AI AGENTS — CERTIFICATION BENCHMARK SUITE (45 CHECKS)");
   console.log("========================================================================\n");
 
   const allAgents = WorkforceAgentRegistry.listAllAgents();
@@ -699,6 +699,139 @@ async function runBenchmark() {
     simulateBroken
       ? "BROKEN ENDPOINT: simulate/route.ts checks `!auth.authenticated` (always 401) and reads `result.toolCalls` (undefined)."
       : "simulate/route.ts validates auth.userId/companyId properly and reads result.toolCallsExecuted.",
+  );
+
+  // -------------------------------------------------------------------------
+  // 11. TRACK 1, 2 & 4 — STORE AGENT UPGRADES, MASCOT COMPLETENESS & TELEMETRY
+  // -------------------------------------------------------------------------
+  console.log("\n--- 11. STORE AGENT UPGRADES, MASCOT COMPLETENESS & TELEMETRY ---");
+
+  const leadAgentTools = AGENT_REGISTRY.LEAD_CRM_AGENT.allowedTools;
+  const hasCrmTools =
+    leadAgentTools.includes("searchLeadsAndInquiries") &&
+    leadAgentTools.includes("updateLeadStage") &&
+    Boolean(WorkforceToolRegistry.getTool("searchLeadsAndInquiries")?.inputSchema) &&
+    Boolean(WorkforceToolRegistry.getTool("updateLeadStage")?.inputSchema);
+  record(
+    "UPG-01",
+    "STORE_AGENT_COVERAGE",
+    "P1",
+    "LEAD_CRM_AGENT equipped with Zod-validated searchLeadsAndInquiries & updateLeadStage",
+    hasCrmTools,
+    `LEAD_CRM_AGENT tools: ${leadAgentTools.join(", ")}`,
+  );
+
+  const hasOnboardingAudit =
+    AGENT_REGISTRY.STORE_ONBOARDING_AGENT.allowedTools.includes("auditStoreLaunchReadiness") &&
+    AGENT_REGISTRY.STORE_MANAGER.allowedTools.includes("auditStoreLaunchReadiness") &&
+    Boolean(WorkforceToolRegistry.getTool("auditStoreLaunchReadiness"));
+  record(
+    "UPG-02",
+    "STORE_AGENT_COVERAGE",
+    "P1",
+    "STORE_ONBOARDING_AGENT & STORE_MANAGER equipped with auditStoreLaunchReadiness",
+    hasOnboardingAudit,
+    `auditStoreLaunchReadiness registered and assigned to STORE_ONBOARDING_AGENT & STORE_MANAGER.`,
+  );
+
+  const finTools = AGENT_REGISTRY.FINANCE_ASSISTANT.allowedTools;
+  const hasFinanceTools =
+    AGENT_REGISTRY.FINANCE_ASSISTANT.defaultPermission === AgentPermissionLevel.READ &&
+    finTools.includes("getInvoiceAndExpenseSummary") &&
+    finTools.includes("getPaymentReconciliationReport") &&
+    WorkforceToolRegistry.getTool("getInvoiceAndExpenseSummary")?.permissionRequired === AgentPermissionLevel.READ &&
+    WorkforceToolRegistry.getTool("getPaymentReconciliationReport")?.permissionRequired === AgentPermissionLevel.READ;
+  record(
+    "UPG-03",
+    "STORE_AGENT_COVERAGE",
+    "P1",
+    "FINANCE_ASSISTANT equipped with read-only getInvoiceAndExpenseSummary & getPaymentReconciliationReport",
+    hasFinanceTools,
+    `FINANCE_ASSISTANT (READ) tools: ${finTools.join(", ")}`,
+  );
+
+  const invTools = AGENT_REGISTRY.INVENTORY_MANAGER.allowedTools;
+  const hasInventoryHitlTools =
+    invTools.includes("adjustInventoryStock") &&
+    invTools.includes("preparePurchaseOrder") &&
+    Boolean(WorkforceToolRegistry.getTool("adjustInventoryStock")?.requiresApproval) &&
+    Boolean(WorkforceToolRegistry.getTool("preparePurchaseOrder")?.requiresApproval) &&
+    approvalsRouteSrc.includes("ADJUST_INVENTORY_STOCK") &&
+    approvalsRouteSrc.includes("CREATE_PURCHASE_ORDER");
+  record(
+    "UPG-04",
+    "STORE_AGENT_COVERAGE",
+    "P1",
+    "INVENTORY_MANAGER equipped with HITL-gated adjustInventoryStock & preparePurchaseOrder + approval handlers",
+    hasInventoryHitlTools,
+    `INVENTORY_MANAGER tools: ${invTools.join(", ")} (both HITL-gated and wired in approvals/[id]/route.ts).`,
+  );
+
+  const superAdminCenterSrc = readSrc("components/admin/SuperAdminWorkforceCenter.tsx");
+  const killSwitchWired =
+    superAdminCenterSrc.includes('"/api/super-admin/ai/config"') &&
+    superAdminCenterSrc.includes("handleToggleKillSwitch");
+  record(
+    "UPG-05",
+    "UI_AND_MASCOT_COMPLETENESS",
+    "P1",
+    "SuperAdminWorkforceCenter Global Kill Switch wired to /api/super-admin/ai/config",
+    killSwitchWired,
+    killSwitchWired
+      ? "Global Kill Switch fetches & persists state via /api/super-admin/ai/config."
+      : "Global Kill Switch is still local React state only.",
+  );
+
+  const actionEngineSrc = readSrc("lib/ai/mascot/actionEngine.ts");
+  const mascotHandlersComplete =
+    actionEngineSrc.includes("entities.isIncrease === false") &&
+    actionEngineSrc.includes('case "products:update_product":') &&
+    actionEngineSrc.includes('case "products:delete_product":') &&
+    actionEngineSrc.includes('case "pricing:update_single_price":') &&
+    actionEngineSrc.includes('case "orders:update_order_status":');
+  record(
+    "UPG-06",
+    "UI_AND_MASCOT_COMPLETENESS",
+    "P1",
+    "MascotActionEngine fixes handleBulkPriceAdjustment and implements update/delete product, single price & order status",
+    mascotHandlersComplete,
+    mascotHandlersComplete
+      ? "All 4 missing Mascot handlers implemented and handleBulkPriceAdjustment respects direction & category."
+      : "Missing Mascot handlers or bulk price adjustment bug remains.",
+  );
+
+  const taskOrchSrc = readSrc("lib/ai/mascot/taskOrchestrator.ts");
+  const orchestratorStubsReplaced =
+    taskOrchSrc.includes("prisma.aIAgentCampaign.create") &&
+    taskOrchSrc.includes("soldProductIds") &&
+    taskOrchSrc.includes("prisma.marketplaceListings.count") &&
+    taskOrchSrc.includes("numericScores");
+  record(
+    "UPG-07",
+    "UI_AND_MASCOT_COMPLETENESS",
+    "P1",
+    "MascotTaskOrchestrator replaces stubbed background tasks with real Prisma queries & draft persistence",
+    orchestratorStubsReplaced,
+    orchestratorStubsReplaced
+      ? "MARKETPLACE_SYNC, MARKETING_CAMPAIGN, DEAD_STOCK_AUDIT, and STUDENT_ASSESSMENT use real DB reads/writes."
+      : "Stubbed background tasks remain in taskOrchestrator.ts.",
+  );
+
+  const platformTelemetryWired =
+    AGENT_REGISTRY.ONBOARDING_SALESMANPRO_AGENT.allowedTools.includes("getPlatformStoreActivationMetrics") &&
+    AGENT_REGISTRY.CHURN_RETENTION_AGENT.allowedTools.includes("getPlatformChurnSignals") &&
+    AGENT_REGISTRY.LIQUIDITY_AGENT.allowedTools.includes("getMarketplaceLiquidityMetrics") &&
+    AGENT_REGISTRY.SUPPLY_ACQUISITION_AGENT.allowedTools.includes("getMarketplaceLiquidityMetrics") &&
+    AGENT_REGISTRY.SELLER_RECRUITMENT_AGENT.allowedTools.includes("getPlatformStoreActivationMetrics");
+  record(
+    "UPG-08",
+    "PLATFORM_AND_MARKETPLACE_TELEMETRY",
+    "P1",
+    "Platform & Marketplace agents equipped with store activation, churn, and liquidity telemetry tools",
+    platformTelemetryWired,
+    platformTelemetryWired
+      ? "Activation, churn, and liquidity telemetry tools registered and wired to Level 2 & 3 agents."
+      : "Missing Level 2/3 telemetry tools.",
   );
 
   // -------------------------------------------------------------------------

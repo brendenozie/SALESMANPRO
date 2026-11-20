@@ -388,6 +388,90 @@ export async function POST(
           };
         }
       }
+
+      // 7. Inventory Stock Adjustment on Approval
+      else if (
+        (approval.actionType === "ADJUST_INVENTORY_STOCK" || approval.actionType === "adjustInventoryStock") &&
+        proposed.productId
+      ) {
+        const invCompanyId = proposed.companyId || approval.companyId || auth.companyId;
+        if (invCompanyId) {
+          try {
+            const product = await prisma.product.findFirst({
+              where: { id: proposed.productId, companyId: invCompanyId },
+              select: { id: true, name: true, quantity: true },
+            });
+            if (!product) {
+              throw new Error("Product not found in authorized store.");
+            }
+            const nextQty =
+              typeof proposed.newQuantity === "number"
+                ? Math.max(0, proposed.newQuantity)
+                : Math.max(0, (product.quantity || 0) + Number(proposed.deltaQuantity || 0));
+            await prisma.product.update({
+              where: { id: product.id },
+              data: { quantity: nextQty, isAvailable: nextQty > 0 },
+            });
+            dispatchResult = {
+              dispatched: true,
+              channel: "INVENTORY",
+              recipient: `${product.name} -> ${nextQty} units`,
+            };
+          } catch (invErr: any) {
+            dispatchResult = {
+              dispatched: false,
+              channel: "INVENTORY",
+              error: invErr.message || "Failed to apply stock adjustment",
+            };
+          }
+        }
+      }
+
+      // 8. Purchase Order Creation on Approval
+      else if (
+        approval.actionType === "CREATE_PURCHASE_ORDER" ||
+        approval.actionType === "preparePurchaseOrder"
+      ) {
+        const poCompanyId = proposed.companyId || approval.companyId || auth.companyId;
+        if (poCompanyId) {
+          try {
+            const poItems: any[] = Array.isArray(proposed.items) ? proposed.items : [];
+            const subtotal = Number(proposed.estimatedSubtotal || 0);
+            if (proposed.supplierId && /^[0-9a-fA-F]{24}$/.test(String(proposed.supplierId))) {
+              const poNumber = `PO-AI-${Date.now().toString().slice(-6)}`;
+              const createdPo = await prisma.purchaseOrder.create({
+                data: {
+                  poNumber,
+                  companyId: poCompanyId,
+                  supplierId: String(proposed.supplierId),
+                  status: "DRAFT",
+                  subtotal,
+                  totalAmount: subtotal,
+                  notes: proposed.notes || "Approved AI restock purchase order",
+                  approvedBy: auth.userId,
+                },
+              });
+              dispatchResult = {
+                dispatched: true,
+                channel: "PROCUREMENT",
+                recipient: `PO #${createdPo.poNumber} (${poItems.length} SKUs)`,
+              };
+            } else {
+              dispatchResult = {
+                dispatched: true,
+                channel: "PROCUREMENT",
+                recipient: `Approved restock plan (${poItems.length} SKUs — assign supplier in Procurement)`,
+              };
+            }
+          } catch (poErr: any) {
+            dispatchResult = {
+              dispatched: false,
+              channel: "PROCUREMENT",
+              error: poErr.message || "Failed to create purchase order",
+            };
+          }
+        }
+      }
     }
 
     return NextResponse.json({

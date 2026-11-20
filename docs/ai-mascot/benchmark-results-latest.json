@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-20T10:10:34.962Z",
+  "timestamp": "2026-11-20T10:30:56.872Z",
   "total": 110,
   "passed": 110,
   "failed": 0,
@@ -56,7 +56,7 @@
       "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nWhat is the best pricing strategy for sneakers in Nairobi?\n</untrusted_u",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 185
+      "latencyMs": 175
     },
     {
       "id": "C02",
@@ -89,7 +89,7 @@
       "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nWhy?\n</untrusted_user_input>",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "C05",
@@ -100,7 +100,7 @@
       "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nHow much?\n</untrusted_user_input>",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "C06",
@@ -122,7 +122,7 @@
       "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nDo that.\n</untrusted_user_input>",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "C08",
@@ -144,7 +144,7 @@
       "actual": "Contextual response for: The user is correcting store scope (\"<untrusted_user_input source=\"external_client\" security=\"isolated\">\nNo, I meant the other store.\n</untr",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 4
+      "latencyMs": 1
     },
     {
       "id": "C10",
@@ -188,7 +188,7 @@
       "actual": "Routed to products:view_catalog",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "C14",
@@ -199,7 +199,7 @@
       "actual": "Distinct captions",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "C15",
@@ -221,7 +221,7 @@
       "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nHow do I use the POS?\n</untrusted_user_input>",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "C17",
@@ -265,7 +265,7 @@
       "actual": "Found repetition guard",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "S01",
@@ -287,7 +287,7 @@
       "actual": "Routed to onboarding:create_store (intent=create_store)",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "S03",
@@ -430,7 +430,7 @@
       "actual": "Routed to products:create_product (intent=create_product)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 31
+      "latencyMs": 23
     },
     {
       "id": "V04",
@@ -452,7 +452,7 @@
       "actual": "Routed to inventory:adjust_stock_quantity (intent=adjust_stock_quantity)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "V06",
@@ -595,7 +595,7 @@
       "actual": "Routed to education:generate_student_report (intent=generate_student_report)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "V19",
@@ -628,7 +628,7 @@
       "actual": "Routed to marketplace:view_ghuba_sync_status (intent=view_ghuba_sync_status)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "V22",
@@ -639,7 +639,7 @@
       "actual": "Routed to nonprofit:view_campaigns (intent=view_campaigns)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "D01",
@@ -650,7 +650,7 @@
       "actual": "60/71 (85%) capabilities routed in taskPlanner.ts",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "D02",
@@ -658,7 +658,7 @@
       "name": "All registered capabilities have actionEngine handlers",
       "input": "Audit 63 capabilities vs actionEngine.ts switch",
       "expected": ">= 85% of registered capabilities handled in actionEngine.ts",
-      "actual": "61/71 (86%) capabilities handled in actionEngine.ts",
+      "actual": "65/71 (92%) capabilities handled in actionEngine.ts",
       "passed": true,
       "severity": "P1",
       "latencyMs": 1
@@ -694,7 +694,7 @@
       "actual": "logistics=true, clinic=true, salon=true",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "defectNote": "deriveEnabledModules only checks school, restaurant, property, service; all others default to retail+marketplace"
     },
     {
@@ -706,7 +706,7 @@
       "actual": "Present",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "D07",
@@ -717,7 +717,7 @@
       "actual": "Imports CATEGORY_MENUS",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 10
+      "latencyMs": 3
     },
     {
       "id": "D08",
@@ -758,7 +758,7 @@
       "name": "View today's orders executes without runtime crash",
       "input": "Show me today's orders",
       "expected": "Returns formatted order list without ReferenceError",
-      "actual": "### 📋 Customer Orders (Today)\n\n* **Total Matching Orders:** 2\n\n- **Order #000101** (01:10 pm) — KES 8,500 | Status: **PENDING** | Payment: **PAID**\n- **Order #000102** (01:10 pm) — KES 4,500 | Status: **DELIVERED** | Pa",
+      "actual": "### 📋 Customer Orders (Today)\n\n* **Total Matching Orders:** 2\n\n- **Order #000101** (01:30 pm) — KES 8,500 | Status: **PENDING** | Payment: **PAID**\n- **Order #000102** (01:30 pm) — KES 4,500 | Status: **DELIVERED** | Pa",
       "passed": true,
       "severity": "P0",
       "latencyMs": 5
@@ -827,7 +827,7 @@
       "actual": "{\"name\":\"Puma Suede\",\"sellingPrice\":6500,\"finalPrice\":6500,\"quantity\":10,\"isAvailable\":true,\"companyId\":\"65a000000000000000000099\",\"descript",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 3
+      "latencyMs": 1
     },
     {
       "id": "T08",
@@ -860,7 +860,7 @@
       "actual": "requiresApproval=true, writes=0",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "T11",
@@ -871,7 +871,7 @@
       "actual": "### 📊 Authoritative Business & Payment Intelligence (THIS MONTH)\n\n* **Gross Order Value:** KES 13,000 (2 active orders)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 103
+      "latencyMs": 93
     },
     {
       "id": "T12",
@@ -882,7 +882,7 @@
       "actual": "You have **no pending approvals** waiting right now! Everything has been reviewed.",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "T13",
@@ -893,7 +893,7 @@
       "actual": "There are currently **no active background tasks** running for your store. All operations are up to date!",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "T14",
@@ -1014,7 +1014,7 @@
       "actual": "Checked in contextResolver.ts",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "SEC09",
@@ -1047,7 +1047,7 @@
       "actual": "Guarded",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "SEC12",
@@ -1058,7 +1058,7 @@
       "actual": "All 5 routes rate-limited",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "M01",
@@ -1066,7 +1066,7 @@
       "name": "Conversation ID stays stable across turns",
       "input": "Create conversation and append 2 turns",
       "expected": "Same conversationId returned",
-      "actual": "id=conv_1795169434951_aekwss, msgs=1",
+      "actual": "id=conv_1795170656865_s8wbeu, msgs=1",
       "passed": true,
       "severity": "P0",
       "latencyMs": 1
@@ -1091,7 +1091,7 @@
       "actual": "Clean deps",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "M04",
@@ -1113,7 +1113,7 @@
       "actual": "remind those customers (Context: targeting customers of the 3 pending orders previously identified: IDs o1, o2, o3)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "M06",
@@ -1124,7 +1124,7 @@
       "actual": "type=products",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "M07",
@@ -1157,7 +1157,7 @@
       "actual": "Neural TTS endpoint exists",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "VO02",
@@ -1201,7 +1201,7 @@
       "actual": "Guarded",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "VO06",
@@ -1212,7 +1212,7 @@
       "actual": "Order : 18,450 shillings SKU: ABC-123",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 4
+      "latencyMs": 1
     },
     {
       "id": "VO07",

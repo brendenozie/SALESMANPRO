@@ -2397,4 +2397,664 @@ WorkforceToolRegistry.registerTool({
   },
 });
 
+// ============================================================================
+// TRACK 1: HIGH-IMPACT STORE DOMAIN TOOLS (CRM, ONBOARDING, FINANCE, INVENTORY)
+// ============================================================================
+
+WorkforceToolRegistry.registerTool({
+  name: "searchLeadsAndInquiries",
+  description: "Search CRM sales leads and customer inquiries for the store by stage, keyword, or status.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0.5,
+  inputSchema: z.object({
+    query: z.string().optional(),
+    stage: z.string().optional(),
+    limit: z.number().int().min(1).max(25).optional(),
+  }),
+  parameters: {
+    query: "optional string (name, phone, email, or message keyword)",
+    stage: "optional string (cold, warm, hot, qualified, negotiating, converted, lost)",
+    limit: "optional number (default 10, max 25)",
+  },
+  execute: async (args, context) => {
+    const limit = Math.min(args.limit || 10, 25);
+    const query = args.query?.trim();
+    const stage = args.stage?.trim();
+
+    const [leads, inquiries] = await Promise.all([
+      prisma.lead
+        .findMany({
+          where: {
+            companyId: context.companyId!,
+            ...(stage ? { stage: { equals: stage, mode: "insensitive" } } : {}),
+            ...(query
+              ? {
+                  OR: [
+                    { name: { contains: query, mode: "insensitive" } },
+                    { phone: { contains: query, mode: "insensitive" } },
+                    { email: { contains: query, mode: "insensitive" } },
+                    { notes: { contains: query, mode: "insensitive" } },
+                  ],
+                }
+              : {}),
+          },
+          orderBy: { createdAt: "desc" },
+          take: limit,
+          select: {
+            id: true,
+            name: true,
+            phone: true,
+            email: true,
+            stage: true,
+            preferredChannel: true,
+            notes: true,
+            lastMessageAt: true,
+            createdAt: true,
+          },
+        })
+        .catch(() => []),
+      prisma.inquiry
+        .findMany({
+          where: {
+            companyId: context.companyId!,
+            ...(query
+              ? {
+                  OR: [
+                    { clientName: { contains: query, mode: "insensitive" } },
+                    { clientEmail: { contains: query, mode: "insensitive" } },
+                    { message: { contains: query, mode: "insensitive" } },
+                  ],
+                }
+              : {}),
+          },
+          orderBy: { receivedAt: "desc" },
+          take: limit,
+          select: {
+            id: true,
+            clientName: true,
+            clientEmail: true,
+            clientPhone: true,
+            message: true,
+            status: true,
+            receivedAt: true,
+          },
+        })
+        .catch(() => []),
+    ]);
+
+    return {
+      success: true,
+      data: {
+        leadsCount: leads.length,
+        inquiriesCount: inquiries.length,
+        leads,
+        inquiries,
+      },
+      summaryForAgent: `CRM Lookup: Found ${leads.length} lead(s) and ${inquiries.length} customer inquiry(ies). ${
+        leads.length > 0
+          ? `Recent leads: ${leads.slice(0, 3).map((l) => `${l.name || l.phone} [${l.stage}]`).join(", ")}.`
+          : ""
+      }`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "updateLeadStage",
+  description: "Update a CRM lead's pipeline stage and append follow-up notes within the store tenant.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.EXECUTE,
+  costCredits: 0.5,
+  inputSchema: z.object({
+    leadId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Valid 24-hex leadId required"),
+    stage: z.enum(["cold", "warm", "hot", "qualified", "negotiating", "converted", "lost"]),
+    notes: z.string().max(1000).optional(),
+  }),
+  parameters: {
+    leadId: "string (24-hex Lead ID)",
+    stage: "string (cold, warm, hot, qualified, negotiating, converted, lost)",
+    notes: "optional string (CRM follow-up notes)",
+  },
+  execute: async (args, context) => {
+    const existing = await prisma.lead.findFirst({
+      where: { id: args.leadId, companyId: context.companyId! },
+      select: { id: true, name: true, phone: true, stage: true, notes: true },
+    });
+
+    if (!existing) {
+      return { success: false, error: `Lead '${args.leadId}' not found in this store.` };
+    }
+
+    const updatedNotes = args.notes
+      ? [existing.notes, `[${new Date().toISOString().split("T")[0]}] ${args.notes}`].filter(Boolean).join("\n")
+      : existing.notes;
+
+    const updated = await prisma.lead.update({
+      where: { id: existing.id },
+      data: {
+        stage: args.stage,
+        notes: updatedNotes,
+      },
+      select: { id: true, name: true, phone: true, stage: true },
+    });
+
+    return {
+      success: true,
+      data: {
+        leadId: updated.id,
+        previousStage: existing.stage,
+        newStage: updated.stage,
+      },
+      summaryForAgent: `Lead '${updated.name || updated.phone}' stage updated from '${existing.stage}' to '${updated.stage}'.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "auditStoreLaunchReadiness",
+  description: "Comprehensive store launch-readiness audit checking catalog, product photos/descriptions, payment gateways, WhatsApp, website publication, and store profile.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0.5,
+  inputSchema: z.object({}),
+  parameters: {},
+  execute: async (_args, context) => {
+    const companyId = context.companyId!;
+    const [company, totalProducts, missingImageProducts, website, whatsapp] = await Promise.all([
+      prisma.company.findUnique({
+        where: { id: companyId },
+        select: {
+          id: true,
+          name: true,
+          slug: true,
+          category: true,
+          description: true,
+          contactEmail: true,
+          contactPhone: true,
+          currency: true,
+          PaymentSettings: {
+            select: {
+              isMpesaEnabled: true,
+              mpesaShortcode: true,
+              isStripeEnabled: true,
+              stripePublishableKey: true,
+            },
+          },
+        },
+      }),
+      prisma.product.count({ where: { companyId } }),
+      prisma.product.count({ where: { companyId, images: { isEmpty: true } } }).catch(() => 0),
+      prisma.website.findUnique({
+        where: { companyId },
+        select: { id: true, status: true, publishedAt: true, templateKey: true },
+      }).catch(() => null),
+      (prisma as any).whatsAppAccount
+        .findFirst({ where: { companyId, status: "CONNECTED" }, select: { id: true } })
+        .catch(() => null),
+    ]);
+
+    if (!company) {
+      return { success: false, error: "Store company record not found." };
+    }
+
+    const checks = [
+      {
+        area: "Store Profile",
+        passed: Boolean(company.name && company.contactPhone && company.description),
+        detail: company.description ? "Store identity & contact configured" : "Missing store description or contact phone",
+      },
+      {
+        area: "Product Catalog",
+        passed: totalProducts > 0,
+        detail: totalProducts > 0 ? `${totalProducts} product(s) in catalog (${missingImageProducts} missing photos)` : "No products added yet",
+      },
+      {
+        area: "Payment Gateway",
+        passed: Boolean(company.PaymentSettings?.isMpesaEnabled || company.PaymentSettings?.isStripeEnabled),
+        detail:
+          company.PaymentSettings?.isMpesaEnabled || company.PaymentSettings?.isStripeEnabled
+            ? "M-Pesa / Card payments configured"
+            : "No online payment gateway enabled (configure M-Pesa or Card in Payments)",
+      },
+      {
+        area: "Website Storefront",
+        passed: website?.status === "PUBLISHED",
+        detail: website?.status === "PUBLISHED" ? "Website is published live" : "Website is still in DRAFT or not initialized",
+      },
+      {
+        area: "WhatsApp Commerce",
+        passed: Boolean(whatsapp),
+        detail: whatsapp ? "WhatsApp Business connected" : "WhatsApp not connected (optional but recommended)",
+      },
+    ];
+
+    const passedCount = checks.filter((c) => c.passed).length;
+    const readinessScore = Math.round((passedCount / checks.length) * 100);
+    const blockers = checks.filter((c) => !c.passed).map((c) => `${c.area}: ${c.detail}`);
+
+    return {
+      success: true,
+      data: {
+        storeName: company.name,
+        storeSlug: company.slug,
+        readinessScore,
+        passedChecks: passedCount,
+        totalChecks: checks.length,
+        checks,
+        blockers,
+      },
+      summaryForAgent: `Store Launch Readiness for '${company.name}': ${readinessScore}/100 (${passedCount}/${checks.length} checks passed). ${
+        blockers.length > 0 ? `Action required: ${blockers.join("; ")}` : "All launch prerequisites are complete!"
+      }`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "getInvoiceAndExpenseSummary",
+  description: "Read-only financial summary of store invoices (billed, paid, overdue) and recorded business expenses over a period.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0.5,
+  inputSchema: z.object({
+    days: z.number().int().min(1).max(365).optional(),
+  }),
+  parameters: {
+    days: "optional number of lookback days (default 30, max 365)",
+  },
+  execute: async (args, context) => {
+    const days = Math.min(args.days || 30, 365);
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const companyId = context.companyId!;
+
+    const [invoices, expenses] = await Promise.all([
+      prisma.invoice
+        .findMany({
+          where: { companyId, issueDate: { gte: since } },
+          select: { id: true, invoiceNumber: true, amount: true, amountPaid: true, amountDue: true, status: true, dueDate: true },
+          take: 100,
+        })
+        .catch(() => [] as any[]),
+      prisma.expense
+        .findMany({
+          where: { companyId, date: { gte: since } },
+          select: { id: true, category: true, amount: true, status: true, vendor: true },
+          take: 100,
+        })
+        .catch(() => [] as any[]),
+    ]);
+
+    const totalInvoiced = (invoices as any[]).reduce((s: number, i: any) => s + (i.amount || 0), 0);
+    const totalCollected = (invoices as any[]).reduce((s: number, i: any) => s + (i.amountPaid || 0), 0);
+    const totalOutstanding = (invoices as any[]).reduce((s: number, i: any) => s + (i.amountDue || 0), 0);
+    const overdueCount = (invoices as any[]).filter((i: any) => i.status === "OVERDUE" || (i.amountDue > 0 && i.dueDate < new Date())).length;
+
+    const totalExpenses = (expenses as any[]).reduce((s: number, e: any) => s + (e.amount || 0), 0);
+    const expensesByCategory: Record<string, number> = {};
+    for (const exp of expenses) {
+      expensesByCategory[exp.category] = (expensesByCategory[exp.category] || 0) + (exp.amount || 0);
+    }
+
+    return {
+      success: true,
+      data: {
+        periodDays: days,
+        invoiceCount: invoices.length,
+        totalInvoiced,
+        totalCollected,
+        totalOutstanding,
+        overdueCount,
+        expenseCount: expenses.length,
+        totalExpenses,
+        netCashFlow: totalCollected - totalExpenses,
+        expensesByCategory,
+      },
+      summaryForAgent: `Financial Summary (${days}d): ${invoices.length} invoice(s) totaling KES ${totalInvoiced.toLocaleString()} (Collected: KES ${totalCollected.toLocaleString()}, Outstanding: KES ${totalOutstanding.toLocaleString()}, Overdue: ${overdueCount}). Expenses: KES ${totalExpenses.toLocaleString()} across ${expenses.length} record(s). Net Cash Position: KES ${(totalCollected - totalExpenses).toLocaleString()}.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "getPaymentReconciliationReport",
+  description: "Read-only payment reconciliation audit identifying unpaid orders, payment discrepancies, and payment exceptions.",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0.5,
+  inputSchema: z.object({
+    days: z.number().int().min(1).max(90).optional(),
+  }),
+  parameters: {
+    days: "optional number of lookback days (default 30, max 90)",
+  },
+  execute: async (args, context) => {
+    const days = Math.min(args.days || 30, 90);
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const companyId = context.companyId!;
+
+    const [orders, exceptions] = await Promise.all([
+      prisma.customerOrder.findMany({
+        where: { companyId, createdAt: { gte: since } },
+        select: { id: true, totalPrice: true, totalFinalPrice: true, status: true, paymentStatus: true, paymentOption: true },
+        take: 150,
+      }),
+      (prisma as any).paymentException
+        ?.findMany({
+          where: { companyId, createdAt: { gte: since } },
+          take: 25,
+        })
+        .catch(() => []) ?? [],
+    ]);
+
+    const paidOrders = orders.filter((o) => o.paymentStatus === "COMPLETED" || (o.paymentStatus as any) === "PAID");
+    const unpaidOrders = orders.filter((o) => o.paymentStatus !== "COMPLETED" && (o.paymentStatus as any) !== "PAID" && o.status !== "CANCELLED");
+    const paidTotal = paidOrders.reduce((s, o) => s + (o.totalFinalPrice || o.totalPrice || 0), 0);
+    const unpaidTotal = unpaidOrders.reduce((s, o) => s + (o.totalFinalPrice || o.totalPrice || 0), 0);
+
+    return {
+      success: true,
+      data: {
+        periodDays: days,
+        totalOrders: orders.length,
+        paidOrdersCount: paidOrders.length,
+        paidTotalKES: paidTotal,
+        unpaidOrdersCount: unpaidOrders.length,
+        unpaidTotalKES: unpaidTotal,
+        paymentExceptionsCount: Array.isArray(exceptions) ? exceptions.length : 0,
+      },
+      summaryForAgent: `Payment Reconciliation (${days}d): ${paidOrders.length} paid orders (KES ${paidTotal.toLocaleString()}), ${unpaidOrders.length} unpaid/pending orders (KES ${unpaidTotal.toLocaleString()}), ${Array.isArray(exceptions) ? exceptions.length : 0} payment exception(s).`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "adjustInventoryStock",
+  description: "Propose an auditable stock quantity adjustment for a store product (Mandates Human Approval before mutating inventory).",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
+  requiresApproval: true,
+  costCredits: 0.5,
+  inputSchema: z.object({
+    productId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Valid 24-hex productId required"),
+    deltaQuantity: z.number().int().refine((n) => n !== 0, "deltaQuantity must be non-zero"),
+    reason: z.string().min(3),
+  }),
+  parameters: {
+    productId: "string (24-hex Product ID)",
+    deltaQuantity: "integer (positive to restock, negative to deduct)",
+    reason: "string (audit reason, e.g. 'Supplier delivery received' or 'Stock count correction')",
+  },
+  execute: async (args, context) => {
+    const product = await prisma.product.findFirst({
+      where: { id: args.productId, companyId: context.companyId! },
+      select: { id: true, name: true, quantity: true },
+    });
+
+    if (!product) {
+      return { success: false, error: `Product '${args.productId}' not found in store catalog.` };
+    }
+
+    const currentQty = product.quantity || 0;
+    const proposedQty = Math.max(0, currentQty + args.deltaQuantity);
+
+    return {
+      success: true,
+      requiresApproval: true,
+      approvalPayload: {
+        actionType: "ADJUST_INVENTORY_STOCK",
+        title: `Adjust Stock: ${product.name} (${args.deltaQuantity > 0 ? "+" : ""}${args.deltaQuantity})`,
+        description: `Change '${product.name}' stock from ${currentQty} to ${proposedQty}. Reason: ${args.reason}`,
+        proposedAction: {
+          companyId: context.companyId,
+          productId: product.id,
+          productName: product.name,
+          previousQuantity: currentQty,
+          deltaQuantity: args.deltaQuantity,
+          newQuantity: proposedQty,
+          reason: args.reason,
+        },
+      },
+      data: {
+        productId: product.id,
+        productName: product.name,
+        previousQuantity: currentQty,
+        proposedQuantity: proposedQty,
+        status: "PENDING_APPROVAL",
+      },
+      summaryForAgent: `Stock adjustment for '${product.name}' (${currentQty} -> ${proposedQty}) queued for manager approval.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "preparePurchaseOrder",
+  description: "Prepare a draft supplier purchase order for low-stock products (Mandates Human Approval before creating PO).",
+  levelScope: [AgentWorkforceLevel.STORE],
+  permissionRequired: AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
+  requiresApproval: true,
+  costCredits: 1.0,
+  inputSchema: z.object({
+    supplierId: z.string().optional(),
+    lowStockThreshold: z.number().int().min(1).max(100).optional(),
+    reorderTargetQuantity: z.number().int().min(1).max(500).optional(),
+    notes: z.string().optional(),
+  }),
+  parameters: {
+    supplierId: "optional string (24-hex Supplier ID)",
+    lowStockThreshold: "optional integer (default 5)",
+    reorderTargetQuantity: "optional integer (default 20 units per SKU)",
+    notes: "optional string",
+  },
+  execute: async (args, context) => {
+    const companyId = context.companyId!;
+    const threshold = args.lowStockThreshold || 5;
+    const targetQty = args.reorderTargetQuantity || 20;
+
+    const [lowStock, supplier] = await Promise.all([
+      prisma.product.findMany({
+        where: { companyId, quantity: { lte: threshold } },
+        select: { id: true, name: true, quantity: true, sellingPrice: true },
+        take: 15,
+      }),
+      args.supplierId && /^[0-9a-fA-F]{24}$/.test(args.supplierId)
+        ? prisma.supplier.findFirst({ where: { id: args.supplierId, companyId }, select: { id: true, name: true } }).catch(() => null)
+        : prisma.supplier.findFirst({ where: { companyId }, select: { id: true, name: true } }).catch(() => null),
+    ]);
+
+    if (lowStock.length === 0) {
+      return {
+        success: true,
+        requiresApproval: false,
+        data: { itemsCount: 0 },
+        summaryForAgent: `No products are currently at or below threshold (${threshold}). No purchase order needed.`,
+      };
+    }
+
+    const lineItems = lowStock.map((p) => {
+      const qtyToOrder = Math.max(1, targetQty - (p.quantity || 0));
+      const unitCost = Math.round((p.sellingPrice || 0) * 0.65);
+      return {
+        productId: p.id,
+        name: p.name,
+        currentQty: p.quantity || 0,
+        orderQty: qtyToOrder,
+        unitCost,
+        lineTotal: qtyToOrder * unitCost,
+      };
+    });
+
+    const estimatedSubtotal = lineItems.reduce((s, it) => s + it.lineTotal, 0);
+
+    return {
+      success: true,
+      requiresApproval: true,
+      approvalPayload: {
+        actionType: "CREATE_PURCHASE_ORDER",
+        title: `Draft Purchase Order (${lineItems.length} SKUs — Est. KES ${estimatedSubtotal.toLocaleString()})`,
+        description: `Replenish ${lineItems.length} low-stock SKU(s)${supplier ? ` via supplier ${supplier.name}` : ""}.`,
+        proposedAction: {
+          companyId,
+          supplierId: supplier?.id || null,
+          supplierName: supplier?.name || "Unassigned Supplier",
+          items: lineItems,
+          estimatedSubtotal,
+          notes: args.notes || "AI Inventory Controller automated restock proposal",
+        },
+      },
+      data: {
+        supplierName: supplier?.name || "Unassigned Supplier",
+        itemsCount: lineItems.length,
+        estimatedSubtotal,
+        status: "PENDING_APPROVAL",
+      },
+      summaryForAgent: `Purchase Order proposal prepared for ${lineItems.length} low-stock SKU(s) (Est. KES ${estimatedSubtotal.toLocaleString()}) and submitted for manager approval.`,
+    };
+  },
+});
+
+// ============================================================================
+// TRACK 4: PLATFORM & MARKETPLACE TELEMETRY TOOLS (ACTIVATION, CHURN, LIQUIDITY)
+// ============================================================================
+
+WorkforceToolRegistry.registerTool({
+  name: "getPlatformStoreActivationMetrics",
+  description: "Identify recently registered SalesmanPro stores that have not added products or published their storefront.",
+  levelScope: [AgentWorkforceLevel.PLATFORM, AgentWorkforceLevel.MARKETPLACE],
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0,
+  inputSchema: z.object({
+    lookbackDays: z.number().int().min(1).max(90).optional(),
+  }),
+  parameters: {
+    lookbackDays: "optional integer (default 14 days)",
+  },
+  execute: async (args) => {
+    const days = Math.min(args.lookbackDays || 14, 90);
+    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+    const recentStores = await prisma.company.findMany({
+      where: { createdAt: { gte: since }, deletedAt: null },
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        category: true,
+        createdAt: true,
+        _count: { select: { Product: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+
+    const stalledStores = recentStores.filter((s) => s._count.Product === 0);
+    const activatedStores = recentStores.filter((s) => s._count.Product > 0);
+    const activationRatePct = recentStores.length > 0 ? Math.round((activatedStores.length / recentStores.length) * 100) : 100;
+
+    return {
+      success: true,
+      data: {
+        lookbackDays: days,
+        totalNewStores: recentStores.length,
+        activatedCount: activatedStores.length,
+        stalledCount: stalledStores.length,
+        activationRatePct,
+        stalledSample: stalledStores.slice(0, 10).map((s) => ({
+          id: s.id,
+          name: s.name,
+          category: s.category,
+          createdAt: s.createdAt,
+        })),
+      },
+      summaryForAgent: `Store Activation (${days}d): ${recentStores.length} new stores registered; ${activatedStores.length} activated (${activationRatePct}%), ${stalledStores.length} stalled with 0 products.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "getPlatformChurnSignals",
+  description: "Detect active SalesmanPro stores showing declining or zero order activity over the past 30 days.",
+  levelScope: [AgentWorkforceLevel.PLATFORM],
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0,
+  inputSchema: z.object({
+    inactiveDays: z.number().int().min(7).max(180).optional(),
+  }),
+  parameters: {
+    inactiveDays: "optional integer (default 30 days)",
+  },
+  execute: async (args) => {
+    const inactiveDays = Math.min(args.inactiveDays || 30, 180);
+    const cutoff = new Date(Date.now() - inactiveDays * 24 * 60 * 60 * 1000);
+
+    const [totalActiveStores, activeOrderingStores] = await Promise.all([
+      prisma.company.count({ where: { deletedAt: null } }),
+      prisma.customerOrder
+        .groupBy({
+          by: ["companyId"],
+          where: { createdAt: { gte: cutoff } },
+          _count: { id: true },
+        })
+        .catch(() => []),
+    ]);
+
+    const activeStoreCount = activeOrderingStores.length;
+    const atRiskCount = Math.max(0, totalActiveStores - activeStoreCount);
+
+    return {
+      success: true,
+      data: {
+        inactiveDays,
+        totalActiveStores,
+        storesWithRecentOrders: activeStoreCount,
+        atRiskInactiveStores: atRiskCount,
+        retentionRatePct: totalActiveStores > 0 ? Math.round((activeStoreCount / totalActiveStores) * 100) : 100,
+      },
+      summaryForAgent: `SaaS Churn Audit (${inactiveDays}d): ${activeStoreCount}/${totalActiveStores} stores recorded orders; ${atRiskCount} store(s) had zero orders and may require retention outreach.`,
+    };
+  },
+});
+
+WorkforceToolRegistry.registerTool({
+  name: "getMarketplaceLiquidityMetrics",
+  description: "Analyze Ghuba marketplace supply vs demand balance, active listing counts, open supply gaps, and order volume.",
+  levelScope: [AgentWorkforceLevel.MARKETPLACE],
+  permissionRequired: AgentPermissionLevel.READ,
+  costCredits: 0,
+  inputSchema: z.object({}),
+  parameters: {},
+  execute: async () => {
+    const [activeListings, openGaps, recentOrders] = await Promise.all([
+      prisma.marketplaceListings.count({ where: { isAvailable: true } }).catch(() => 0),
+      prisma.marketplaceSupplyGap.findMany({
+        where: { status: "OPEN" },
+        orderBy: { unmetSearchVolume: "desc" },
+        take: 10,
+      }).catch(() => [] as any[]),
+      prisma.customerOrder.count({
+        where: { createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } },
+      }).catch(() => 0),
+    ]);
+
+    const totalUnmetSearches = (openGaps as any[]).reduce((s: number, g: any) => s + (g.unmetSearchVolume || 0), 0);
+
+    return {
+      success: true,
+      data: {
+        activeListingsCount: activeListings,
+        openSupplyGapsCount: openGaps.length,
+        totalUnmetSearchVolume: totalUnmetSearches,
+        ordersLast30Days: recentOrders,
+        topGaps: openGaps.slice(0, 5).map((g) => ({
+          category: g.category,
+          location: g.location,
+          unmetSearchVolume: g.unmetSearchVolume,
+          activeListingCount: g.activeListingCount,
+        })),
+      },
+      summaryForAgent: `Ghuba Liquidity Audit: ${activeListings} active listings, ${recentOrders} platform orders (30d), ${openGaps.length} open supply gaps totaling ${totalUnmetSearches} unmet buyer searches.`,
+    };
+  },
+});
+
+
 
