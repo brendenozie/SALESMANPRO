@@ -131,6 +131,10 @@ fun MainWebViewScreen(
     var loadProgress by remember { mutableIntStateOf(0) }
     var showMicSettings by remember { mutableStateOf(false) }
     var micEnabledState by remember(microphoneEnabled) { mutableStateOf(microphoneEnabled) }
+    var liveVoiceState by remember { mutableStateOf("IDLE") }
+    var liveVoiceLabel by remember { mutableStateOf("Microphone off") }
+    var liveMicActive by remember { mutableStateOf(false) }
+    var liveStandbyActive by remember { mutableStateOf(false) }
     var systemMicGranted by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
@@ -145,6 +149,12 @@ fun MainWebViewScreen(
                 Manifest.permission.RECORD_AUDIO
             ) == PackageManager.PERMISSION_GRANTED
             showMicSettings = true
+        }
+        webInterface.onVoiceStateChanged = { state, label, micActive, standbyActive ->
+            liveVoiceState = state
+            liveVoiceLabel = label
+            liveMicActive = micActive
+            liveStandbyActive = standbyActive
         }
     }
 
@@ -259,6 +269,7 @@ fun MainWebViewScreen(
                                     databaseEnabled = true
                                     allowFileAccess = true
                                     allowContentAccess = true
+                                    mediaPlaybackRequiresUserGesture = false
                                     cacheMode = if (isOnline) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
                                     userAgentString = appUA
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -586,8 +597,32 @@ fun MainWebViewScreen(
                     )
                 }
             }
-            /* -------- Floating Microphone Settings Pill -------- */
+            /* -------- Live Authoritative Voice Lifecycle Pill -------- */
             if (!isLoading && errorMessage == null) {
+                val pillColor = when {
+                    !micEnabledState || !systemMicGranted -> Color(0xFF7F1D1D)
+                    liveVoiceState == "ACTIVE_LISTENING" || liveVoiceState == "WAKE_WORD_DETECTED" || liveVoiceState == "CONTINUOUS_CONVERSATION" -> Color(0xFF065F46)
+                    liveVoiceState == "WAKE_WORD_STANDBY" || liveVoiceState == "STANDBY" -> Color(0xFF581C87)
+                    liveVoiceState == "PROCESSING" || liveVoiceState == "TRANSCRIBING" || liveVoiceState == "EXECUTING_ACTION" -> Color(0xFF0369A1)
+                    liveVoiceState == "SPEAKING" -> Color(0xFF3730A3)
+                    liveVoiceState == "WAITING_FOR_APPROVAL" || liveVoiceState == "PAUSED" -> Color(0xFF92400E)
+                    liveVoiceState == "PERMISSION_DENIED" || liveVoiceState == "PERMISSION_REQUIRED" || liveVoiceState == "UNAVAILABLE" || liveVoiceState == "ERROR" -> Color(0xFF991B1B)
+                    else -> Color(0xFF0F172A)
+                }
+                val pillText = when {
+                    !micEnabledState -> "🎙 Mic Disabled"
+                    !systemMicGranted -> "⚠️ Mic Permission Needed"
+                    liveVoiceState == "ACTIVE_LISTENING" || liveVoiceState == "WAKE_WORD_DETECTED" || liveVoiceState == "CONTINUOUS_CONVERSATION" -> "🟢 Listening..."
+                    liveVoiceState == "WAKE_WORD_STANDBY" || liveVoiceState == "STANDBY" -> "🟣 Standby: \"Hey Selly\""
+                    liveVoiceState == "TRANSCRIBING" -> "🔵 Transcribing..."
+                    liveVoiceState == "PROCESSING" || liveVoiceState == "EXECUTING_ACTION" -> "🔵 Processing..."
+                    liveVoiceState == "WAITING_FOR_APPROVAL" -> "🟠 Approval Needed"
+                    liveVoiceState == "SPEAKING" -> "🔊 Speaking..."
+                    liveVoiceState == "PAUSED" -> "⏸ Voice Paused"
+                    liveVoiceState == "PERMISSION_DENIED" || liveVoiceState == "PERMISSION_REQUIRED" || liveVoiceState == "UNAVAILABLE" || liveVoiceState == "ERROR" -> "⚠️ Voice Unavailable"
+                    else -> "🎙 Mic Off (Idle)"
+                }
+
                 SmallFloatingActionButton(
                     onClick = {
                         systemMicGranted = ContextCompat.checkSelfPermission(
@@ -596,14 +631,14 @@ fun MainWebViewScreen(
                         ) == PackageManager.PERMISSION_GRANTED
                         showMicSettings = true
                     },
-                    containerColor = if (micEnabledState && systemMicGranted) Color(0xFF0F172A) else Color(0xFF7F1D1D),
+                    containerColor = pillColor,
                     contentColor = Color.White,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(12.dp)
                 ) {
                     Text(
-                        text = if (micEnabledState && systemMicGranted) "🎙 Mic On" else "🎙 Mic Off",
+                        text = pillText,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp)

@@ -35,6 +35,7 @@ import site.salesmanpro.android.hardware.UnifiedPrinterManager
 import site.salesmanpro.android.hardware.bluetooth.BluetoothPrinterService
 import site.salesmanpro.android.hardware.biometrics.BiometricAuthManager
 import site.salesmanpro.android.hardware.nfc.NfcReaderManager
+import site.salesmanpro.android.hardware.voice.NativeVoiceEngine
 import site.salesmanpro.android.ui.screens.LoginScreen
 import site.salesmanpro.android.ui.screens.MainWebViewScreen
 import site.salesmanpro.android.ui.viewmodels.BluetoothViewModel
@@ -46,6 +47,7 @@ class MainActivity : FragmentActivity() {
     private var micPermissionCallback: ((Boolean) -> Unit)? = null
     private var nfcManager: NfcReaderManager? = null
     private var activeWebAppInterface: WebAppInterface? = null
+    private var activeNativeVoiceEngine: NativeVoiceEngine? = null
     private var deviceStateReceiver: BroadcastReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,17 +60,28 @@ class MainActivity : FragmentActivity() {
         val bluetoothPrinterService = BluetoothPrinterService(this)
         val unifiedPrinterManager = UnifiedPrinterManager(this, sessionManager, bluetoothPrinterService, offlineDb)
         val webAppInterface = WebAppInterface(unifiedPrinterManager, offlineDb)
+        val nativeVoiceEngine = NativeVoiceEngine(this) { eventJson ->
+            webAppInterface.dispatchNativeVoiceEvent(eventJson)
+        }
+        webAppInterface.nativeVoiceEngine = nativeVoiceEngine
         activeWebAppInterface = webAppInterface
+        activeNativeVoiceEngine = nativeVoiceEngine
 
-        // Phase 14: Observe screen lock & Battery Saver changes so Selly immediately releases mic
+        // Phase 14 & 15: Observe screen lock & Battery Saver changes so Selly immediately releases mic
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context?, intent: Intent?) {
                 when (intent?.action) {
-                    Intent.ACTION_SCREEN_OFF -> webAppInterface.dispatchAndroidLifecycle("screen_locked")
+                    Intent.ACTION_SCREEN_OFF -> {
+                        nativeVoiceEngine.releaseAllResources()
+                        webAppInterface.dispatchAndroidLifecycle("screen_locked")
+                    }
                     Intent.ACTION_USER_PRESENT -> webAppInterface.dispatchAndroidLifecycle("screen_unlocked")
                     PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> {
                         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                         val isPowerSave = pm?.isPowerSaveMode == true
+                        if (isPowerSave) {
+                            nativeVoiceEngine.releaseAllResources()
+                        }
                         webAppInterface.dispatchAndroidLifecycle(
                             if (isPowerSave) "battery_saver_on" else "battery_saver_off"
                         )
@@ -134,6 +147,7 @@ class MainActivity : FragmentActivity() {
         setContent {
             var currentSession by remember { mutableStateOf<AppSession?>(sessionManager.getSession()) }
             webAppInterface.onLogout = {
+                nativeVoiceEngine.releaseAllResources()
                 sessionManager.clearSession()
                 currentSession = null
             }
@@ -314,7 +328,10 @@ class MainActivity : FragmentActivity() {
                         onToggleMicrophone = { enabled ->
                             sessionManager.setMicrophoneEnabled(enabled)
                             if (!enabled) {
+                                nativeVoiceEngine.releaseAllResources()
                                 webAppInterface.dispatchAndroidLifecycle("mic_revoked")
+                            } else {
+                                webAppInterface.dispatchAndroidLifecycle("mic_enabled")
                             }
                         },
                         onRequestMicrophonePermission = { callback ->
@@ -345,7 +362,8 @@ class MainActivity : FragmentActivity() {
     override fun onPause() {
         super.onPause()
         nfcManager?.stopListening()
-        // Phase 14: Respect Android 14-16 background mic restrictions — release mic immediately on background
+        // Phase 14 & 15: Respect Android 14-16 background mic restrictions — release mic immediately on background
+        activeNativeVoiceEngine?.releaseAllResources()
         activeWebAppInterface?.dispatchAndroidLifecycle("backgrounded")
     }
 
@@ -353,6 +371,7 @@ class MainActivity : FragmentActivity() {
         super.onResume()
         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
         if (pm?.isPowerSaveMode == true) {
+            activeNativeVoiceEngine?.releaseAllResources()
             activeWebAppInterface?.dispatchAndroidLifecycle("battery_saver_on")
         } else {
             activeWebAppInterface?.dispatchAndroidLifecycle("foregrounded")
@@ -360,6 +379,8 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
+        activeNativeVoiceEngine?.shutdown()
+        activeNativeVoiceEngine = null
         deviceStateReceiver?.let {
             try {
                 unregisterReceiver(it)
@@ -372,6 +393,10 @@ class MainActivity : FragmentActivity() {
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_VIEW && intent.data != null) {
             deepLinkUri = intent.data
+        }
+        val simulatedVoice = intent?.getStringExtra("SIMULATE_VOICE_UTTERANCE")
+        if (!simulatedVoice.isNullOrBlank()) {
+            activeNativeVoiceEngine?.simulateUtteranceForTest(simulatedVoice)
         }
     }
 }

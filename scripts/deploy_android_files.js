@@ -14,6 +14,7 @@ const files = [
   { src: 'scripts/WebAppInterface.kt', dest: `${androidBase}/webbridge/WebAppInterface.kt` },
   { src: 'scripts/UnifiedPrinterManager.kt', dest: `${androidBase}/hardware/UnifiedPrinterManager.kt` },
   { src: 'scripts/BluetoothPrinterService.kt', dest: `${androidBase}/hardware/bluetooth/BluetoothPrinterService.kt` },
+  { src: 'scripts/NativeVoiceEngine.kt', dest: `${androidBase}/hardware/voice/NativeVoiceEngine.kt` },
   { src: 'scripts/NormalizedPrintPayload.kt', dest: `${androidBase}/data/models/NormalizedPrintPayload.kt` },
 ];
 

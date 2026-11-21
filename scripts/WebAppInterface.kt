@@ -22,17 +22,20 @@ import site.salesmanpro.android.data.models.NormalizedPrintItem
 import site.salesmanpro.android.data.models.NormalizedPrintPayload
 import site.salesmanpro.android.data.models.NormalizedPrintTotals
 import site.salesmanpro.android.hardware.UnifiedPrinterManager
+import site.salesmanpro.android.hardware.voice.NativeVoiceEngine
 import java.util.UUID
 
 class WebAppInterface(
     private val printerManager: UnifiedPrinterManager,
     private val offlineDb: OfflineDatabaseHelper? = null,
+    var nativeVoiceEngine: NativeVoiceEngine? = null,
     var webViewGetter: (() -> android.webkit.WebView?)? = null,
     var onLogout: (() -> Unit)? = null,
     var onTriggerBiometric: ((title: String, subtitle: String) -> Unit)? = null,
     var onStartNfc: (() -> Unit)? = null,
     var onStopNfc: (() -> Unit)? = null,
-    var onOpenMicrophoneSettings: (() -> Unit)? = null
+    var onOpenMicrophoneSettings: (() -> Unit)? = null,
+    var onVoiceStateChanged: ((state: String, label: String, micActive: Boolean, standbyActive: Boolean) -> Unit)? = null
 ) {
     private val gson = Gson()
     private val scope = CoroutineScope(Dispatchers.Main)
@@ -168,8 +171,13 @@ class WebAppInterface(
                 Log.d("WebAppInterface", "Displaying native Android notification: $title - $message")
             } else if (msgType == "VOICE_STATE_CHANGED") {
                 val voiceState = root["state"] as? String ?: "OFF"
+                val label = root["label"] as? String ?: "Microphone off"
                 val micActive = root["micActive"] as? Boolean ?: false
-                Log.d("WebAppInterface", "Selly voice state changed: state=$voiceState micActive=$micActive")
+                val standbyActive = root["standbyActive"] as? Boolean ?: false
+                Log.d("WebAppInterface", "Selly voice state changed: state=$voiceState label=$label micActive=$micActive standby=$standbyActive")
+                scope.launch {
+                    onVoiceStateChanged?.invoke(voiceState, label, micActive, standbyActive)
+                }
             }
         } catch (e: Exception) {
             Log.e("WebAppInterface", "Error parsing postMessage: ${e.message}", e)
@@ -251,9 +259,88 @@ class WebAppInterface(
         }
     }
 
+    fun dispatchNativeVoiceEvent(eventJson: String) {
+        scope.launch {
+            val js = "window.dispatchEvent(new CustomEvent('SalesmanProNativeVoiceEvent', { detail: $eventJson }));"
+            webViewGetter?.invoke()?.evaluateJavascript(js, null)
+        }
+    }
+
     @JavascriptInterface
     fun getVoiceCapabilities(): String {
-        return """{"platform":"ANDROID","targetSdk":36,"supportsBackgroundMic":false,"supportsForegroundLocalStandby":true}"""
+        return """{"platform":"ANDROID","targetSdk":36,"supportsBackgroundMic":false,"supportsForegroundLocalStandby":true,"supportsNativeAudioRecordVad":true,"supportsNativeSpeechRecognizer":true,"supportsNativeTts":true}"""
+    }
+
+    @JavascriptInterface
+    fun startLocalWakeWord(configJson: String?): Boolean {
+        return startNativeWakeWordStandby(configJson)
+    }
+
+    @JavascriptInterface
+    fun startNativeWakeWordStandby(configJson: String?): Boolean {
+        return try {
+            val map = if (!configJson.isNullOrBlank()) gson.fromJson(configJson, Map::class.java) else emptyMap<String, Any>()
+            val name = (map["name"] as? String) ?: "Selly"
+            val lang = (map["language"] as? String) ?: "en-US"
+            val sens = (map["sensitivity"] as? Number)?.toDouble() ?: 0.6
+            nativeVoiceEngine?.startWakeWordStandby(name, lang, sens) ?: false
+        } catch (e: Exception) {
+            Log.e("WebAppInterface", "startNativeWakeWordStandby failed", e)
+            false
+        }
+    }
+
+    @JavascriptInterface
+    fun stopLocalWakeWord() {
+        nativeVoiceEngine?.stopWakeWordStandby()
+    }
+
+    @JavascriptInterface
+    fun stopNativeWakeWordStandby() {
+        nativeVoiceEngine?.stopWakeWordStandby()
+    }
+
+    @JavascriptInterface
+    fun startNativeCommandCapture(configJson: String?): Boolean {
+        return try {
+            val map = if (!configJson.isNullOrBlank()) gson.fromJson(configJson, Map::class.java) else emptyMap<String, Any>()
+            val lang = (map["language"] as? String) ?: "en-US"
+            val correlationId = map["correlationId"] as? String
+            nativeVoiceEngine?.startCommandCapture(lang, correlationId) ?: false
+        } catch (e: Exception) {
+            Log.e("WebAppInterface", "startNativeCommandCapture failed", e)
+            false
+        }
+    }
+
+    @JavascriptInterface
+    fun stopNativeCommandCapture() {
+        nativeVoiceEngine?.stopCommandCapture()
+    }
+
+    @JavascriptInterface
+    fun speakNativeTts(text: String, language: String?, rate: Float, pitch: Float): Boolean {
+        return nativeVoiceEngine?.speak(text, language ?: "en-US", rate, pitch) ?: false
+    }
+
+    @JavascriptInterface
+    fun stopNativeTts() {
+        nativeVoiceEngine?.stopSpeaking()
+    }
+
+    @JavascriptInterface
+    fun releaseAllVoiceResources() {
+        nativeVoiceEngine?.releaseAllResources()
+    }
+
+    @JavascriptInterface
+    fun getNativeVoiceDiagnostics(): String {
+        return nativeVoiceEngine?.getDiagnosticsJson() ?: "{}"
+    }
+
+    @JavascriptInterface
+    fun simulateUtteranceForTest(utterance: String) {
+        nativeVoiceEngine?.simulateUtteranceForTest(utterance)
     }
 
     @JavascriptInterface

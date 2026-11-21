@@ -43,6 +43,7 @@ import { MascotAvatar } from "./MascotAvatar";
 import { MascotTaskCenter } from "./MascotTaskCenter";
 import { DocumentReviewModal } from "./DocumentReviewModal";
 import { MascotRichMessage } from "./MascotRichMessage";
+import { VoiceDiagnosticsModal } from "./VoiceDiagnosticsModal";
 import {
   MascotState,
   MascotContext,
@@ -87,6 +88,7 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
   const [localExpandedFull, setLocalExpandedFull] = useState(false);
   const [localPanelTab, setLocalPanelTab] = useState<"CHAT" | "TASKS">("CHAT");
   const [showThreadHistory, setShowThreadHistory] = useState(false);
+  const [showVoiceDiagnostics, setShowVoiceDiagnostics] = useState(false);
 
   const inputText = mascotSession ? mascotSession.inputText : localInputText;
   const setInputText = mascotSession ? mascotSession.setInputText : setLocalInputText;
@@ -830,6 +832,29 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               </div>
             )}
 
+            {/* Phase 15 (Phase 7): Clear Speech Recognition Failure & Recovery Banner */}
+            {voiceController?.lastVoiceError && !isCurrentlyListening && (
+              <div className="mb-2 px-2.5 py-2 bg-rose-50 dark:bg-rose-950/50 rounded-xl border border-rose-200 dark:border-rose-800 flex items-center justify-between gap-2 text-[11px] text-rose-800 dark:text-rose-200">
+                <span className="truncate">{voiceController.lastVoiceError}</span>
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => voiceController.startListeningForCommand?.()}
+                    className="px-2 py-0.5 rounded bg-rose-600 hover:bg-rose-700 text-white font-bold text-[10px] transition cursor-pointer"
+                  >
+                    Retry Voice
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => voiceController.clearVoiceError?.()}
+                    className="px-1.5 py-0.5 rounded bg-rose-200/60 dark:bg-rose-900/60 text-rose-900 dark:text-rose-100 font-semibold text-[10px] transition cursor-pointer"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Quick Voice Mode & Instant Mic-Off Controls Bar */}
             {voiceController && (
               <div className="mb-2 flex items-center justify-between gap-1.5 text-[10px]">
@@ -855,6 +880,14 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                       Mic Off
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setShowVoiceDiagnostics(true)}
+                    title="Open Voice Lifecycle Diagnostics"
+                    className="px-2 py-0.5 rounded-md font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
+                  >
+                    Diagnostics
+                  </button>
                 </div>
                 <span className="text-slate-400 dark:text-slate-500 truncate">
                   {voiceController.micStatusBadge?.label || "Microphone off"}
@@ -950,6 +983,22 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
           storeSlug={context?.storeSlug}
           onSuccess={(result) => {
             onSend(`I have approved and booked expense record ${result?.record?.expenseId || "Voucher"} for KES ${result?.record?.amount?.toLocaleString() || ""}.`);
+          }}
+        />
+      )}
+
+      {/* Phase 15 (Phase 11): Developer Voice Lifecycle Diagnostics Modal */}
+      {showVoiceDiagnostics && voiceController?.getVoiceDiagnosticsSnapshot && (
+        <VoiceDiagnosticsModal
+          isOpen={showVoiceDiagnostics}
+          onClose={() => setShowVoiceDiagnostics(false)}
+          snapshot={voiceController.getVoiceDiagnosticsSnapshot()}
+          onTestWakeWord={() => {
+            setShowVoiceDiagnostics(false);
+            voiceController.startListeningForCommand?.();
+          }}
+          onForceReleaseMic={() => {
+            voiceController.disableMicrophoneNow?.();
           }}
         />
       )}

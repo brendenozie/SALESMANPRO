@@ -37,18 +37,60 @@
 import type { VoiceState } from "./voiceService";
 import type { MascotVoiceMode } from "./types";
 
+export type Phase15VoiceState =
+  | "DISABLED"
+  | "PERMISSION_REQUIRED"
+  | "INITIALIZING"
+  | "STANDBY"
+  | "WAKE_WORD_DETECTED"
+  | "ACTIVE_LISTENING"
+  | "TRANSCRIBING"
+  | "PROCESSING"
+  | "EXECUTING_ACTION"
+  | "WAITING_FOR_APPROVAL"
+  | "SPEAKING"
+  | "RETURNING_TO_STANDBY"
+  | "ERROR"
+  | "PAUSED";
+
+export const ALL_PHASE15_VOICE_STATES: readonly Phase15VoiceState[] = [
+  "DISABLED",
+  "PERMISSION_REQUIRED",
+  "INITIALIZING",
+  "STANDBY",
+  "WAKE_WORD_DETECTED",
+  "ACTIVE_LISTENING",
+  "TRANSCRIBING",
+  "PROCESSING",
+  "EXECUTING_ACTION",
+  "WAITING_FOR_APPROVAL",
+  "SPEAKING",
+  "RETURNING_TO_STANDBY",
+  "ERROR",
+  "PAUSED",
+] as const;
+
 export type VoiceLifecycleState =
   | "OFF"
+  | "DISABLED"
   | "IDLE"
+  | "INITIALIZING"
+  | "STANDBY"
   | "WAKE_WORD_STANDBY"
   | "WAKE_WORD_DETECTED"
   | "ACTIVE_LISTENING"
+  | "TRANSCRIBING"
   | "PROCESSING"
+  | "EXECUTING_ACTION"
+  | "WAITING_FOR_APPROVAL"
   | "SPEAKING"
   | "CONTINUOUS_CONVERSATION"
   | "RETURNING_TO_STANDBY"
   | "PERMISSION_DENIED"
-  | "UNAVAILABLE";
+  | "PERMISSION_REQUIRED"
+  | "UNAVAILABLE"
+  | "ERROR"
+  | "PAUSED";
 
 export const ALL_VOICE_LIFECYCLE_STATES: readonly VoiceLifecycleState[] = [
   "OFF",
@@ -64,8 +106,51 @@ export const ALL_VOICE_LIFECYCLE_STATES: readonly VoiceLifecycleState[] = [
   "UNAVAILABLE",
 ] as const;
 
+/**
+ * Maps any VoiceLifecycleState to the authoritative 14-state Phase 15 canonical state.
+ */
+export function toPhase15CanonicalState(state: VoiceLifecycleState): Phase15VoiceState {
+  switch (state) {
+    case "OFF":
+    case "DISABLED":
+      return "DISABLED";
+    case "PERMISSION_DENIED":
+    case "PERMISSION_REQUIRED":
+      return "PERMISSION_REQUIRED";
+    case "INITIALIZING":
+      return "INITIALIZING";
+    case "IDLE":
+    case "STANDBY":
+    case "WAKE_WORD_STANDBY":
+      return "STANDBY";
+    case "WAKE_WORD_DETECTED":
+      return "WAKE_WORD_DETECTED";
+    case "ACTIVE_LISTENING":
+    case "CONTINUOUS_CONVERSATION":
+      return "ACTIVE_LISTENING";
+    case "TRANSCRIBING":
+      return "TRANSCRIBING";
+    case "PROCESSING":
+      return "PROCESSING";
+    case "EXECUTING_ACTION":
+      return "EXECUTING_ACTION";
+    case "WAITING_FOR_APPROVAL":
+      return "WAITING_FOR_APPROVAL";
+    case "SPEAKING":
+      return "SPEAKING";
+    case "RETURNING_TO_STANDBY":
+      return "RETURNING_TO_STANDBY";
+    case "PAUSED":
+      return "PAUSED";
+    case "UNAVAILABLE":
+    case "ERROR":
+      return "ERROR";
+  }
+}
+
 export type VoiceLifecycleEvent =
   | "INITIALIZE"
+  | "INITIALIZING_STARTED"
   | "SET_MODE"
   | "USER_TAP_MIC"
   | "USER_START_ACTIVE_SESSION"
@@ -78,8 +163,11 @@ export type VoiceLifecycleEvent =
   | "WAKE_WORD_CONFIRMED"
   | "SPEECH_ACTIVITY"
   | "SPEECH_END"
+  | "TRANSCRIBING_STARTED"
   | "TRANSCRIPT_FINALIZED"
   | "PROCESSING_STARTED"
+  | "EXECUTING_ACTION_STARTED"
+  | "WAITING_FOR_APPROVAL_STARTED"
   | "PROCESSING_COMPLETE"
   | "SPEAKING_STARTED"
   | "SPEAKING_FINISHED"
@@ -93,6 +181,8 @@ export type VoiceLifecycleEvent =
   | "SCREEN_UNLOCKED"
   | "BATTERY_SAVER_ON"
   | "BATTERY_SAVER_OFF"
+  | "PAUSE_VOICE"
+  | "RESUME_VOICE"
   | "NAVIGATE_AWAY"
   | "APP_EXIT"
   | "AUDIO_INTERRUPTION"
@@ -101,105 +191,143 @@ export type VoiceLifecycleEvent =
   | "PERMISSION_REVOKED"
   | "DEVICE_UNAVAILABLE"
   | "DEVICE_AVAILABLE"
+  | "RECOGNITION_ERROR"
   | "NETWORK_ERROR"
   | "ERROR_RECOVERED";
 
 /**
- * Valid directed transitions for the 11-state Voice Activation State Machine.
+ * Valid directed transitions for the Voice Activation State Machine.
  */
+const UNIVERSAL_TARGETS: VoiceLifecycleState[] = [
+  "OFF",
+  "DISABLED",
+  "IDLE",
+  "STANDBY",
+  "WAKE_WORD_STANDBY",
+  "PAUSED",
+  "PERMISSION_DENIED",
+  "PERMISSION_REQUIRED",
+  "UNAVAILABLE",
+  "ERROR",
+];
+
 export const ALLOWED_TRANSITIONS: Readonly<
   Record<VoiceLifecycleState, ReadonlySet<VoiceLifecycleState>>
 > = {
   OFF: new Set<VoiceLifecycleState>([
-    "IDLE",
+    ...UNIVERSAL_TARGETS,
+    "INITIALIZING",
     "ACTIVE_LISTENING",
-    "WAKE_WORD_STANDBY",
-    "PERMISSION_DENIED",
-    "UNAVAILABLE",
+  ]),
+  DISABLED: new Set<VoiceLifecycleState>([
+    ...UNIVERSAL_TARGETS,
+    "INITIALIZING",
+    "ACTIVE_LISTENING",
+  ]),
+  INITIALIZING: new Set<VoiceLifecycleState>([
+    ...UNIVERSAL_TARGETS,
+    "ACTIVE_LISTENING",
   ]),
   IDLE: new Set<VoiceLifecycleState>([
-    "OFF",
-    "WAKE_WORD_STANDBY",
+    ...UNIVERSAL_TARGETS,
+    "INITIALIZING",
     "ACTIVE_LISTENING",
+    "TRANSCRIBING",
     "PROCESSING",
     "SPEAKING",
-    "PERMISSION_DENIED",
-    "UNAVAILABLE",
   ]),
-  WAKE_WORD_STANDBY: new Set<VoiceLifecycleState>([
-    "OFF",
-    "IDLE",
+  STANDBY: new Set<VoiceLifecycleState>([
+    ...UNIVERSAL_TARGETS,
     "WAKE_WORD_DETECTED",
     "ACTIVE_LISTENING",
-    "PERMISSION_DENIED",
-    "UNAVAILABLE",
+  ]),
+  WAKE_WORD_STANDBY: new Set<VoiceLifecycleState>([
+    ...UNIVERSAL_TARGETS,
+    "WAKE_WORD_DETECTED",
+    "ACTIVE_LISTENING",
   ]),
   WAKE_WORD_DETECTED: new Set<VoiceLifecycleState>([
-    "OFF",
-    "IDLE",
+    ...UNIVERSAL_TARGETS,
     "ACTIVE_LISTENING",
+    "TRANSCRIBING",
     "PROCESSING",
     "RETURNING_TO_STANDBY",
-    "PERMISSION_DENIED",
-    "UNAVAILABLE",
   ]),
   ACTIVE_LISTENING: new Set<VoiceLifecycleState>([
-    "OFF",
-    "IDLE",
+    ...UNIVERSAL_TARGETS,
+    "TRANSCRIBING",
     "PROCESSING",
     "RETURNING_TO_STANDBY",
-    "PERMISSION_DENIED",
-    "UNAVAILABLE",
+  ]),
+  TRANSCRIBING: new Set<VoiceLifecycleState>([
+    ...UNIVERSAL_TARGETS,
+    "PROCESSING",
+    "ACTIVE_LISTENING",
+    "RETURNING_TO_STANDBY",
   ]),
   PROCESSING: new Set<VoiceLifecycleState>([
-    "OFF",
-    "IDLE",
+    ...UNIVERSAL_TARGETS,
+    "EXECUTING_ACTION",
+    "WAITING_FOR_APPROVAL",
     "SPEAKING",
     "CONTINUOUS_CONVERSATION",
     "RETURNING_TO_STANDBY",
-    "WAKE_WORD_STANDBY",
-    "PERMISSION_DENIED",
-    "UNAVAILABLE",
+  ]),
+  EXECUTING_ACTION: new Set<VoiceLifecycleState>([
+    ...UNIVERSAL_TARGETS,
+    "WAITING_FOR_APPROVAL",
+    "SPEAKING",
+    "CONTINUOUS_CONVERSATION",
+    "RETURNING_TO_STANDBY",
+  ]),
+  WAITING_FOR_APPROVAL: new Set<VoiceLifecycleState>([
+    ...UNIVERSAL_TARGETS,
+    "EXECUTING_ACTION",
+    "PROCESSING",
+    "SPEAKING",
+    "ACTIVE_LISTENING",
+    "RETURNING_TO_STANDBY",
   ]),
   SPEAKING: new Set<VoiceLifecycleState>([
-    "OFF",
-    "IDLE",
+    ...UNIVERSAL_TARGETS,
     "ACTIVE_LISTENING",
     "CONTINUOUS_CONVERSATION",
     "RETURNING_TO_STANDBY",
-    "WAKE_WORD_STANDBY",
-    "PERMISSION_DENIED",
-    "UNAVAILABLE",
   ]),
   CONTINUOUS_CONVERSATION: new Set<VoiceLifecycleState>([
-    "OFF",
-    "IDLE",
+    ...UNIVERSAL_TARGETS,
+    "TRANSCRIBING",
     "PROCESSING",
     "RETURNING_TO_STANDBY",
-    "PERMISSION_DENIED",
-    "UNAVAILABLE",
   ]),
   RETURNING_TO_STANDBY: new Set<VoiceLifecycleState>([
-    "OFF",
-    "IDLE",
-    "WAKE_WORD_STANDBY",
+    ...UNIVERSAL_TARGETS,
     "ACTIVE_LISTENING",
-    "PERMISSION_DENIED",
-    "UNAVAILABLE",
+  ]),
+  PAUSED: new Set<VoiceLifecycleState>([
+    ...UNIVERSAL_TARGETS,
+    "INITIALIZING",
+    "ACTIVE_LISTENING",
   ]),
   PERMISSION_DENIED: new Set<VoiceLifecycleState>([
-    "OFF",
-    "IDLE",
+    ...UNIVERSAL_TARGETS,
+    "INITIALIZING",
     "ACTIVE_LISTENING",
-    "WAKE_WORD_STANDBY",
-    "UNAVAILABLE",
+  ]),
+  PERMISSION_REQUIRED: new Set<VoiceLifecycleState>([
+    ...UNIVERSAL_TARGETS,
+    "INITIALIZING",
+    "ACTIVE_LISTENING",
   ]),
   UNAVAILABLE: new Set<VoiceLifecycleState>([
-    "OFF",
-    "IDLE",
+    ...UNIVERSAL_TARGETS,
+    "INITIALIZING",
     "ACTIVE_LISTENING",
-    "WAKE_WORD_STANDBY",
-    "PERMISSION_DENIED",
+  ]),
+  ERROR: new Set<VoiceLifecycleState>([
+    ...UNIVERSAL_TARGETS,
+    "INITIALIZING",
+    "ACTIVE_LISTENING",
   ]),
 };
 
@@ -303,6 +431,7 @@ export const FULL_CAPTURE_STATES: ReadonlySet<VoiceLifecycleState> = new Set([
 
 /** States where ANY microphone audio input is open (local standby OR active capture) */
 export const MIC_ACTIVE_STATES: ReadonlySet<VoiceLifecycleState> = new Set([
+  "STANDBY",
   "WAKE_WORD_STANDBY",
   "WAKE_WORD_DETECTED",
   "ACTIVE_LISTENING",
@@ -310,9 +439,9 @@ export const MIC_ACTIVE_STATES: ReadonlySet<VoiceLifecycleState> = new Set([
 ]);
 
 /**
- * Maps Phase 14 canonical states to clear, honest user-facing status badges.
- * Matches Phase 8 required labels:
- *   Microphone off | Wake-word standby | Listening | Processing | Speaking | Unavailable
+ * Maps Phase 14 & Phase 15 canonical states to clear, honest user-facing status badges.
+ * Matches Phase 8 & Phase 15 required labels:
+ *   Microphone off | Initializing | Wake-word standby | Listening | Transcribing | Processing | Executing | Approval Required | Speaking | Paused | Unavailable
  */
 export function getMicStatusBadge(state: VoiceLifecycleState): {
   label: string;
@@ -323,6 +452,7 @@ export function getMicStatusBadge(state: VoiceLifecycleState): {
 } {
   switch (state) {
     case "OFF":
+    case "DISABLED":
       return {
         label: "Microphone off",
         description: "Microphone disabled — zero audio capture",
@@ -338,6 +468,15 @@ export function getMicStatusBadge(state: VoiceLifecycleState): {
         micActive: false,
         standbyActive: false,
       };
+    case "INITIALIZING":
+      return {
+        label: "Initializing",
+        description: "Starting local voice engine...",
+        tone: "amber",
+        micActive: false,
+        standbyActive: false,
+      };
+    case "STANDBY":
     case "WAKE_WORD_STANDBY":
       return {
         label: "Wake-word standby",
@@ -370,11 +509,35 @@ export function getMicStatusBadge(state: VoiceLifecycleState): {
         micActive: true,
         standbyActive: false,
       };
+    case "TRANSCRIBING":
+      return {
+        label: "Processing",
+        description: "Transcribing voice command...",
+        tone: "sky",
+        micActive: false,
+        standbyActive: false,
+      };
     case "PROCESSING":
       return {
         label: "Processing",
         description: "Selly is thinking",
         tone: "sky",
+        micActive: false,
+        standbyActive: false,
+      };
+    case "EXECUTING_ACTION":
+      return {
+        label: "Processing",
+        description: "Selly is executing store action",
+        tone: "sky",
+        micActive: false,
+        standbyActive: false,
+      };
+    case "WAITING_FOR_APPROVAL":
+      return {
+        label: "Approval required",
+        description: "Waiting for human approval",
+        tone: "amber",
         micActive: false,
         standbyActive: false,
       };
@@ -394,7 +557,16 @@ export function getMicStatusBadge(state: VoiceLifecycleState): {
         micActive: false,
         standbyActive: false,
       };
+    case "PAUSED":
+      return {
+        label: "Microphone off",
+        description: "Voice monitoring paused (backgrounded or battery saver)",
+        tone: "amber",
+        micActive: false,
+        standbyActive: false,
+      };
     case "PERMISSION_DENIED":
+    case "PERMISSION_REQUIRED":
       return {
         label: "Unavailable",
         description: "Microphone permission denied",
@@ -403,6 +575,7 @@ export function getMicStatusBadge(state: VoiceLifecycleState): {
         standbyActive: false,
       };
     case "UNAVAILABLE":
+    case "ERROR":
       return {
         label: "Unavailable",
         description: "Microphone hardware or speech service unavailable",
@@ -414,14 +587,17 @@ export function getMicStatusBadge(state: VoiceLifecycleState): {
 }
 
 /**
- * Maps canonical 11-state VoiceLifecycleState to legacy VoiceState for MascotAvatar compatibility.
+ * Maps canonical VoiceLifecycleState to legacy VoiceState for MascotAvatar compatibility.
  */
 export function toLegacyVoiceState(state: VoiceLifecycleState): VoiceState {
   switch (state) {
     case "OFF":
+    case "DISABLED":
     case "IDLE":
+    case "INITIALIZING":
     case "RETURNING_TO_STANDBY":
       return "idle";
+    case "STANDBY":
     case "WAKE_WORD_STANDBY":
       return "listening_wake_word";
     case "WAKE_WORD_DETECTED":
@@ -429,12 +605,22 @@ export function toLegacyVoiceState(state: VoiceLifecycleState): VoiceState {
     case "ACTIVE_LISTENING":
     case "CONTINUOUS_CONVERSATION":
       return "capturing_speech";
+    case "TRANSCRIBING":
+      return "transcribing";
     case "PROCESSING":
       return "understanding";
+    case "EXECUTING_ACTION":
+      return "executing";
+    case "WAITING_FOR_APPROVAL":
+      return "waiting_approval";
     case "SPEAKING":
       return "speaking";
+    case "PAUSED":
+      return "paused";
     case "PERMISSION_DENIED":
+    case "PERMISSION_REQUIRED":
     case "UNAVAILABLE":
+    case "ERROR":
       return "error";
   }
 }
@@ -840,6 +1026,33 @@ export class VoiceLifecycleMachine {
         break;
       }
 
+      case "INITIALIZING_STARTED": {
+        if (!this.config.deviceAvailable) {
+          nextState = "UNAVAILABLE";
+          reason = "Voice hardware unavailable";
+        } else if (this.config.permissionGranted === false) {
+          nextState = "PERMISSION_DENIED";
+          reason = "Microphone permission required";
+        } else {
+          nextState = "INITIALIZING";
+          reason = "Initializing voice engine";
+        }
+        break;
+      }
+
+      case "TRANSCRIBING_STARTED": {
+        if (
+          prevState === "ACTIVE_LISTENING" ||
+          prevState === "CONTINUOUS_CONVERSATION" ||
+          prevState === "WAKE_WORD_DETECTED"
+        ) {
+          nextState = "TRANSCRIBING";
+          nextTimeoutSec = null;
+          reason = "Transcribing captured voice command";
+        }
+        break;
+      }
+
       case "TRANSCRIPT_FINALIZED":
       case "PROCESSING_STARTED": {
         if (meta?.isVoiceTurn !== undefined) {
@@ -849,6 +1062,7 @@ export class VoiceLifecycleMachine {
           prevState === "ACTIVE_LISTENING" ||
           prevState === "CONTINUOUS_CONVERSATION" ||
           prevState === "WAKE_WORD_DETECTED" ||
+          prevState === "TRANSCRIBING" ||
           (prevState === "IDLE" && meta?.isVoiceTurn)
         ) {
           nextState = "PROCESSING";
@@ -858,8 +1072,30 @@ export class VoiceLifecycleMachine {
         break;
       }
 
+      case "EXECUTING_ACTION_STARTED": {
+        if (prevState === "PROCESSING" || prevState === "WAITING_FOR_APPROVAL") {
+          nextState = "EXECUTING_ACTION";
+          nextTimeoutSec = null;
+          reason = "Executing canonical store operation";
+        }
+        break;
+      }
+
+      case "WAITING_FOR_APPROVAL_STARTED": {
+        if (prevState === "PROCESSING" || prevState === "EXECUTING_ACTION") {
+          nextState = "WAITING_FOR_APPROVAL";
+          nextTimeoutSec = null;
+          reason = "Awaiting human approval for sensitive operation";
+        }
+        break;
+      }
+
       case "PROCESSING_COMPLETE": {
-        if (prevState === "PROCESSING") {
+        if (
+          prevState === "PROCESSING" ||
+          prevState === "EXECUTING_ACTION" ||
+          prevState === "WAITING_FOR_APPROVAL"
+        ) {
           if (
             this.voiceInitiatedTurn &&
             this.config.autoListenFollowUp &&
@@ -881,7 +1117,12 @@ export class VoiceLifecycleMachine {
       }
 
       case "SPEAKING_STARTED": {
-        if (prevState === "PROCESSING" || prevState === "IDLE") {
+        if (
+          prevState === "PROCESSING" ||
+          prevState === "EXECUTING_ACTION" ||
+          prevState === "WAITING_FOR_APPROVAL" ||
+          prevState === "IDLE"
+        ) {
           nextState = "SPEAKING";
           nextTimeoutSec = null; // Never timeout while speaking
           reason = "Selly speaking response — timer paused";
@@ -1123,6 +1364,50 @@ export class VoiceLifecycleMachine {
         if (prevState === "UNAVAILABLE") {
           nextState = this.canEnterWakeWordStandby() ? "WAKE_WORD_STANDBY" : "IDLE";
           reason = "Microphone hardware restored";
+        }
+        break;
+      }
+
+      case "PAUSE_VOICE": {
+        shouldStopSpeaking = prevState === "SPEAKING";
+        this.suspendedFromWakeWord =
+          prevState === "WAKE_WORD_STANDBY" ||
+          prevState === "STANDBY" ||
+          this.config.wakeWordOptIn ||
+          this.config.voiceMode === "HEY_SELLY";
+        this.sessionStartedAt = null;
+        this.voiceInitiatedTurn = false;
+        nextState = "PAUSED";
+        reason = meta?.errorReason || "Voice monitoring paused";
+        break;
+      }
+
+      case "RESUME_VOICE": {
+        if (prevState === "PAUSED") {
+          if (this.canEnterWakeWordStandby()) {
+            this.suspendedFromWakeWord = false;
+            nextState = "WAKE_WORD_STANDBY";
+            reason = "Resumed voice monitoring to local wake-word standby";
+          } else {
+            nextState = "IDLE";
+            reason = "Resumed voice monitoring to IDLE";
+          }
+        }
+        break;
+      }
+
+      case "RECOGNITION_ERROR": {
+        this.sessionStartedAt = null;
+        this.voiceInitiatedTurn = false;
+        this.lastErrorReason = meta?.errorReason || "Speech recognition failed";
+        if (
+          prevState === "ACTIVE_LISTENING" ||
+          prevState === "CONTINUOUS_CONVERSATION" ||
+          prevState === "WAKE_WORD_DETECTED" ||
+          prevState === "TRANSCRIBING"
+        ) {
+          nextState = this.canEnterWakeWordStandby() ? "RETURNING_TO_STANDBY" : "IDLE";
+          reason = meta?.errorReason || "Speech recognition failed — returning to standby";
         }
         break;
       }

@@ -29,6 +29,7 @@ const SalesmanProMascotInner: React.FC = () => {
     isOpen,
     setIsOpen,
     setIsMinimized,
+    conversationId,
     mascotState,
     setMascotState,
     settings,
@@ -84,9 +85,10 @@ const SalesmanProMascotInner: React.FC = () => {
 
   const voiceRef = useRef<any>(null);
 
-  // Initialize Voice Controller with wake-word and hands-free loop
+  // Initialize Single Authoritative Voice Controller
   const voice = useMascotVoice({
     settings,
+    conversationId,
     onWakeWordDetected: () => {
       setIsOpen(true);
       setIsMinimized(false);
@@ -107,24 +109,21 @@ const SalesmanProMascotInner: React.FC = () => {
       else if (vs === "capturing_speech") setMascotState("capturing_speech");
       else if (vs === "listening_wake_word") setMascotState("listening_wake_word");
       else if (vs === "wake_word_detected") setMascotState("wake_word_detected");
-      else if (vs === "transcribing" || vs === "understanding") setMascotState("thinking");
+      else if (vs === "transcribing" || vs === "understanding" || vs === "executing") setMascotState("thinking");
+      else if (vs === "waiting_approval") setMascotState("needs_approval");
       else if (vs === "idle") setMascotState("idle");
     },
   });
   voiceRef.current = voice;
 
-  // Phase 14: Microphone starts OFF/IDLE by default — NEVER auto-starts on mount.
-  // Only enters wake-word standby if the user explicitly enabled Hey Selly mode.
+  // Sync approval / action states into the single voice state machine
   useEffect(() => {
-    if (
-      settings.enabled &&
-      voice.wakeWordOptIn &&
-      !voice.isMuted &&
-      (voice.lifecycleState === "IDLE" || voice.lifecycleState === "OFF")
-    ) {
-      voice.startListeningForWakeWord();
+    if (mascotState === "needs_approval") {
+      voiceRef.current?.notifyWaitingApproval?.();
+    } else if (mascotState === "processing") {
+      voiceRef.current?.notifyExecutingAction?.();
     }
-  }, [settings.enabled, voice.wakeWordOptIn, voice.isMuted, voice.lifecycleState, voice.startListeningForWakeWord]);
+  }, [mascotState]);
 
   const handleSend = useCallback(
     async (userText: string, isVoice = false) => {
