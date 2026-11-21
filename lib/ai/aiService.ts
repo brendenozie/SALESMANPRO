@@ -44,9 +44,9 @@ export class CentralAIService {
       context.actionId === "AGENT_TASK_EXECUTION" && context.stage === "FINAL_SYNTHESIS";
     const isFreeTier = Boolean(
       context.bypassCredits ||
-        context.isFirstStore ||
-        context.skipCreditAccounting ||
-        isAgentFollowUpStep,
+      context.isFirstStore ||
+      context.skipCreditAccounting ||
+      isAgentFollowUpStep,
     );
     if (!isFreeTier && !context.companyId) {
       throw new AIPlatformError("TENANT_NOT_FOUND", "A valid tenant company ID is required", 400);
@@ -157,15 +157,20 @@ export class CentralAIService {
     };
 
     try {
+      const triedProviders = new Set<string>();
       // Step A: Attempt winning model resolved by router
+      triedProviders.add(model.provider);
       output = await tryExecute(model);
 
-      // Step B: Iterate through ordered real-LLM fallback chain (Gemini -> Groq -> OpenAI) if primary fails
+      // Step B: Iterate through ordered real-LLM fallback chain (skipping providers that already failed in this request)
       if (!output && routingDecision.fallbackChain.length > 0) {
         fallbackOccurred = true;
         for (const fallbackModelId of routingDecision.fallbackChain) {
           if (fallbackModelId === model.id || fallbackModelId === "salesmanpro-deterministic-v1") continue;
           const fallbackModel = await modelRegistry.resolveModel(fallbackModelId);
+          // Do not call the exact same provider 4 times in a row when it just failed (e.g. Gemini 429 quota or Groq 401)
+          if (triedProviders.has(fallbackModel.provider)) continue;
+          triedProviders.add(fallbackModel.provider);
           output = await tryExecute(fallbackModel);
           if (output) break;
         }
@@ -286,7 +291,7 @@ export class CentralAIService {
           reservationId,
           description: `Refund for failed AI text generation: ${error.message || "Unknown error"}`,
           idempotencyKey: context.idempotencyKey ? `refund_${context.idempotencyKey}` : undefined,
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       if (error instanceof AIPlatformError) throw error;

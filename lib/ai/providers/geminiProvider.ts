@@ -14,6 +14,66 @@ import {
   AIPlatformError,
 } from "../types";
 
+function normalizeGeminiToolParameters(rawParams: Record<string, any> | undefined): Record<string, any> {
+  if (!rawParams || typeof rawParams !== "object" || Object.keys(rawParams).length === 0) {
+    return { type: "OBJECT", properties: {} };
+  }
+
+  // If already a JSON Schema with type: "object" / "OBJECT" and properties
+  if (
+    (rawParams.type === "object" || rawParams.type === "OBJECT") &&
+    rawParams.properties &&
+    typeof rawParams.properties === "object"
+  ) {
+    const cleanProps: Record<string, any> = {};
+    const reqList: string[] = Array.isArray(rawParams.required) ? [...rawParams.required] : [];
+    for (const [k, v] of Object.entries<any>(rawParams.properties)) {
+      if (!v || typeof v !== "object") continue;
+      if (v.required === true && !reqList.includes(k)) reqList.push(k);
+      const rawType = String(v.type || "STRING").toUpperCase();
+      cleanProps[k] = {
+        type: ["STRING", "NUMBER", "INTEGER", "BOOLEAN", "ARRAY", "OBJECT"].includes(rawType)
+          ? rawType
+          : "STRING",
+        description: v.description || k,
+        ...(Array.isArray(v.enum) ? { enum: v.enum } : {}),
+      };
+    }
+    return {
+      type: "OBJECT",
+      properties: cleanProps,
+      ...(reqList.length > 0 ? { required: reqList } : {}),
+    };
+  }
+
+  // Flat map of { paramName: { type: "string", description: "...", required?: boolean } }
+  const properties: Record<string, any> = {};
+  const required: string[] = [];
+
+  for (const [key, def] of Object.entries<any>(rawParams)) {
+    if (!def || typeof def !== "object") continue;
+    const rawType = String(def.type || "STRING").toUpperCase();
+    const mappedType = ["STRING", "NUMBER", "INTEGER", "BOOLEAN", "ARRAY", "OBJECT"].includes(rawType)
+      ? rawType
+      : "STRING";
+    properties[key] = {
+      type: mappedType,
+      description: def.description || key,
+      ...(Array.isArray(def.enum) ? { enum: def.enum } : {}),
+      ...(mappedType === "ARRAY" ? { items: { type: "STRING" } } : {}),
+    };
+    if (def.required === true) {
+      required.push(key);
+    }
+  }
+
+  return {
+    type: "OBJECT",
+    properties,
+    ...(required.length > 0 ? { required } : {}),
+  };
+}
+
 export class CentralGeminiProvider implements IAIProvider {
   public name = "GEMINI" as const;
 
@@ -78,8 +138,8 @@ export class CentralGeminiProvider implements IAIProvider {
 
     const systemInstruction = input.systemPrompt
       ? {
-          parts: [{ text: input.systemPrompt }],
-        }
+        parts: [{ text: input.systemPrompt }],
+      }
       : undefined;
 
     const generationConfig: any = {
@@ -89,12 +149,12 @@ export class CentralGeminiProvider implements IAIProvider {
 
     const geminiTools = input.tools && input.tools.length > 0
       ? [{
-          functionDeclarations: input.tools.map((t) => ({
-            name: t.name,
-            description: t.description,
-            parameters: t.parameters as Record<string, any>,
-          })),
-        }]
+        functionDeclarations: input.tools.map((t) => ({
+          name: t.name,
+          description: t.description,
+          parameters: normalizeGeminiToolParameters(t.parameters as Record<string, any>),
+        })),
+      }]
       : undefined;
 
     if (input.jsonSchema && !geminiTools) {
@@ -102,7 +162,7 @@ export class CentralGeminiProvider implements IAIProvider {
     }
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 45_000);
+    const timeoutId = setTimeout(() => controller.abort(), 15_000);
 
     const requestBody: Record<string, any> = {
       contents,

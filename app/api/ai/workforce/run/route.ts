@@ -107,7 +107,12 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error("[WORKFORCE_RUN_ERROR]", error);
     return NextResponse.json(
-      { success: false, error: "Failed to execute agent task" },
+      {
+        success: false,
+        error: error?.message || "Failed to execute agent task",
+        code: error?.code || "WORKFORCE_RUN_ERROR",
+        details: error?.details,
+      },
       { status: error.statusCode || 500 },
     );
   }

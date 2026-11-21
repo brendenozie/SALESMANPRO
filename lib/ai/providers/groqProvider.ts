@@ -20,8 +20,8 @@ const PROVIDER_TIMEOUT_MS = 45_000;
 export class CentralGroqProvider implements IAIProvider {
   public name = "GROQ" as const;
 
-  private async getClient(): Promise<Groq> {
-    const dbKey = await superAdminAIService.getDecryptedApiKey("GROQ");
+  private async getClient(preferEnv = false): Promise<Groq> {
+    const dbKey = preferEnv ? null : await superAdminAIService.getDecryptedApiKey("GROQ").catch(() => null);
     const apiKey = dbKey || process.env.GROQ_API_KEY;
     if (!apiKey) {
       throw new AIPlatformError(

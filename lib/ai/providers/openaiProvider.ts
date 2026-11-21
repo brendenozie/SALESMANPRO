@@ -79,15 +79,41 @@ export class CentralOpenAIProvider implements IAIProvider {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
 
+    const normalizeOpenAiParams = (raw: Record<string, any> | undefined) => {
+      if (!raw || typeof raw !== "object" || Object.keys(raw).length === 0) {
+        return { type: "object", properties: {} };
+      }
+      if ((raw.type === "object" || raw.type === "OBJECT") && raw.properties) {
+        return raw;
+      }
+      const properties: Record<string, any> = {};
+      const required: string[] = [];
+      for (const [k, def] of Object.entries<any>(raw)) {
+        if (!def || typeof def !== "object") continue;
+        const t = String(def.type || "string").toLowerCase();
+        properties[k] = {
+          type: ["string", "number", "integer", "boolean", "array", "object"].includes(t) ? t : "string",
+          description: def.description || k,
+          ...(Array.isArray(def.enum) ? { enum: def.enum } : {}),
+        };
+        if (def.required === true) required.push(k);
+      }
+      return {
+        type: "object",
+        properties,
+        ...(required.length > 0 ? { required } : {}),
+      };
+    };
+
     const openAiTools = input.tools && input.tools.length > 0
       ? input.tools.map((t) => ({
-          type: "function" as const,
-          function: {
-            name: t.name,
-            description: t.description,
-            parameters: t.parameters as Record<string, any>,
-          },
-        }))
+        type: "function" as const,
+        function: {
+          name: t.name,
+          description: t.description,
+          parameters: normalizeOpenAiParams(t.parameters as Record<string, any>),
+        },
+      }))
       : undefined;
 
     try {
