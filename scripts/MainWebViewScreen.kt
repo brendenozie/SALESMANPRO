@@ -110,6 +110,7 @@ fun MainWebViewScreen(
     microphoneEnabled: Boolean = true,
     onToggleMicrophone: ((Boolean) -> Unit)? = null,
     onRequestMicrophonePermission: (((Boolean) -> Unit) -> Unit)? = null,
+    onRequestCameraPermission: (((Boolean) -> Unit) -> Unit)? = null,
     onOpenAppSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     onPickFiles: (
@@ -306,45 +307,87 @@ fun MainWebViewScreen(
                                         return true
                                     }
 
-                                    override fun onPermissionRequest(request: PermissionRequest?) {
+                                        override fun getDefaultVideoPoster(): android.graphics.Bitmap? {
+                                            return android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+                                        }
+
+                                        override fun onPermissionRequest(request: PermissionRequest?) {
                                         if (request == null) return
                                         val resources = request.resources ?: emptyArray()
+                                        val wantsVideo = resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)
                                         val wantsAudio = resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
-                                        if (wantsAudio) {
-                                            if (!micEnabledState) {
-                                                val nonAudio = resources.filter { it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray()
-                                                if (nonAudio.isNotEmpty()) {
-                                                    request.grant(nonAudio)
-                                                } else {
-                                                    request.deny()
-                                                }
+
+                                        fun resolveAudioAndGrant(videoAvailable: Boolean) {
+                                            val candidateResources = if (videoAvailable) {
+                                                resources
+                                            } else {
+                                                resources.filter { it != PermissionRequest.RESOURCE_VIDEO_CAPTURE }.toTypedArray()
+                                            }
+
+                                            if (candidateResources.isEmpty()) {
+                                                request.deny()
                                                 return
                                             }
-                                            val hasRecordAudio = ContextCompat.checkSelfPermission(
-                                                ctx,
-                                                Manifest.permission.RECORD_AUDIO
-                                            ) == PackageManager.PERMISSION_GRANTED
-                                            if (hasRecordAudio) {
-                                                request.grant(resources)
-                                            } else if (onRequestMicrophonePermission != null) {
-                                                onRequestMicrophonePermission { granted ->
-                                                    systemMicGranted = granted
-                                                    if (granted) {
-                                                        request.grant(resources)
+
+                                            if (wantsAudio) {
+                                                if (!micEnabledState) {
+                                                    val nonAudio = candidateResources.filter { it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray()
+                                                    if (nonAudio.isNotEmpty()) {
+                                                        request.grant(nonAudio)
                                                     } else {
-                                                        val nonAudio = resources.filter { it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray()
-                                                        if (nonAudio.isNotEmpty()) {
-                                                            request.grant(nonAudio)
+                                                        request.deny()
+                                                    }
+                                                    return
+                                                }
+                                                val hasRecordAudio = ContextCompat.checkSelfPermission(
+                                                    ctx,
+                                                    Manifest.permission.RECORD_AUDIO
+                                                ) == PackageManager.PERMISSION_GRANTED
+                                                if (hasRecordAudio) {
+                                                    request.grant(candidateResources)
+                                                } else if (onRequestMicrophonePermission != null) {
+                                                    onRequestMicrophonePermission { granted ->
+                                                        systemMicGranted = granted
+                                                        if (granted) {
+                                                            request.grant(candidateResources)
                                                         } else {
-                                                            request.deny()
+                                                            val nonAudio = candidateResources.filter { it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray()
+                                                            if (nonAudio.isNotEmpty()) {
+                                                                request.grant(nonAudio)
+                                                            } else {
+                                                                request.deny()
+                                                            }
                                                         }
+                                                    }
+                                                } else {
+                                                    val nonAudio = candidateResources.filter { it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray()
+                                                    if (nonAudio.isNotEmpty()) {
+                                                        request.grant(nonAudio)
+                                                    } else {
+                                                        request.deny()
                                                     }
                                                 }
                                             } else {
-                                                request.deny()
+                                                request.grant(candidateResources)
+                                            }
+                                        }
+
+                                        if (wantsVideo) {
+                                            val hasCamera = ContextCompat.checkSelfPermission(
+                                                ctx,
+                                                Manifest.permission.CAMERA
+                                            ) == PackageManager.PERMISSION_GRANTED
+                                            if (hasCamera) {
+                                                resolveAudioAndGrant(true)
+                                            } else if (onRequestCameraPermission != null) {
+                                                onRequestCameraPermission { granted ->
+                                                    resolveAudioAndGrant(granted)
+                                                }
+                                            } else {
+                                                resolveAudioAndGrant(false)
                                             }
                                         } else {
-                                            request.grant(resources)
+                                            resolveAudioAndGrant(true)
                                         }
                                     }
                                 }

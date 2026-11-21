@@ -35,6 +35,7 @@ class WebAppInterface(
     var onStartNfc: (() -> Unit)? = null,
     var onStopNfc: (() -> Unit)? = null,
     var onOpenMicrophoneSettings: (() -> Unit)? = null,
+    var onRequestCameraPermission: (() -> Unit)? = null,
     var onVoiceStateChanged: ((state: String, label: String, micActive: Boolean, standbyActive: Boolean) -> Unit)? = null
 ) {
     private val gson = Gson()
@@ -347,6 +348,13 @@ class WebAppInterface(
     fun openMicrophoneSettings() {
         scope.launch {
             onOpenMicrophoneSettings?.invoke()
+        }
+    }
+
+    @JavascriptInterface
+    fun ensureCameraPermission() {
+        scope.launch {
+            onRequestCameraPermission?.invoke()
         }
     }
 

@@ -45,6 +45,7 @@ class MainActivity : FragmentActivity() {
     private var deepLinkUri by mutableStateOf<Uri?>(null)
     private var filePickerCallback: ((Array<Uri>) -> Unit)? = null
     private var micPermissionCallback: ((Boolean) -> Unit)? = null
+    private var cameraPermissionCallback: ((Boolean) -> Unit)? = null
     private var nfcManager: NfcReaderManager? = null
     private var activeWebAppInterface: WebAppInterface? = null
     private var activeNativeVoiceEngine: NativeVoiceEngine? = null
@@ -264,6 +265,25 @@ class MainActivity : FragmentActivity() {
                 micPermissionCallback = null
             }
 
+            val cameraPermissionLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission()
+            ) { granted ->
+                cameraPermissionCallback?.invoke(granted)
+                cameraPermissionCallback = null
+            }
+
+            LaunchedEffect(webAppInterface) {
+                webAppInterface.onRequestCameraPermission = {
+                    val hasCam = androidx.core.content.ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.CAMERA
+                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                    if (!hasCam) {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                }
+            }
+
             val filePickerLauncher = rememberLauncherForActivityResult(
                 ActivityResultContracts.OpenMultipleDocuments()
             ) { uris ->
@@ -337,6 +357,10 @@ class MainActivity : FragmentActivity() {
                         onRequestMicrophonePermission = { callback ->
                             micPermissionCallback = callback
                             micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        },
+                        onRequestCameraPermission = { callback ->
+                            cameraPermissionCallback = callback
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                         },
                         onOpenAppSettings = {
                             val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
