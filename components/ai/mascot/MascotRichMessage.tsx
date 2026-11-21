@@ -463,3 +463,5 @@ export const MascotRichMessage: React.FC<MascotRichMessageProps> = React.memo(
 );
 
 MascotRichMessage.displayName = "MascotRichMessage";
+
+export default MascotRichMessage;
