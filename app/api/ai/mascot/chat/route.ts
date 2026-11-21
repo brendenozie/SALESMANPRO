@@ -74,6 +74,61 @@ export async function POST(req: NextRequest) {
       conversationId: requestedConversationId,
     });
 
+    // Guard against duplicate re-submission of the exact same prompt within 8 seconds
+    const existingMsgs = Array.isArray(activeConv.messages) ? activeConv.messages : [];
+    if (existingMsgs.length >= 2) {
+      const prevUserMsg = existingMsgs[existingMsgs.length - 2];
+      const prevMascotMsg = existingMsgs[existingMsgs.length - 1];
+      const prevCreatedAt = prevUserMsg?.createdAt ? new Date(prevUserMsg.createdAt).getTime() : 0;
+      if (
+        prevUserMsg?.sender === "user" &&
+        prevMascotMsg?.sender === "mascot" &&
+        prevUserMsg.text.trim().toLowerCase() === message.trim().toLowerCase() &&
+        prevCreatedAt > 0 &&
+        Date.now() - prevCreatedAt < 8_000
+      ) {
+        const dedupedPayload = {
+          success: true,
+          idempotentHit: true,
+          conversationId: activeConv.conversationId,
+          reply: prevMascotMsg.text,
+          state: prevMascotMsg.state || "idle",
+          data: prevMascotMsg.data,
+          deepLinks: prevMascotMsg.deepLinks,
+          actionCard: prevMascotMsg.actionCard,
+          suggestedActions,
+          creditCost: 0,
+          creditsConsumed: 0,
+          creditBalance: context.aiCreditBalance,
+          userMessage: prevUserMsg,
+          mascotMessage: prevMascotMsg,
+          messages: existingMsgs,
+        };
+        if (wantStream) {
+          const encoder = new TextEncoder();
+          const stream = new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                encoder.encode(`data: ${JSON.stringify({ type: "delta", delta: prevMascotMsg.text })}\n\n`),
+              );
+              controller.enqueue(
+                encoder.encode(`data: ${JSON.stringify({ type: "done", payload: dedupedPayload })}\n\n`),
+              );
+              controller.close();
+            },
+          });
+          return new Response(stream, {
+            headers: {
+              "Content-Type": "text/event-stream; charset=utf-8",
+              "Cache-Control": "no-cache, no-transform",
+              Connection: "keep-alive",
+            },
+          });
+        }
+        return NextResponse.json(dedupedPayload);
+      }
+    }
+
     const nowTimeStr = new Date().toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",

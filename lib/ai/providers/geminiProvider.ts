@@ -76,6 +76,7 @@ function normalizeGeminiToolParameters(rawParams: Record<string, any> | undefine
 
 export class CentralGeminiProvider implements IAIProvider {
   public name = "GEMINI" as const;
+  private static cooldownUntil = 0;
 
   private async getApiKey(): Promise<string> {
     const envKey = process.env.GOOGLE_GENAI_API_KEY || process.env.GEMINI_API_KEY;
@@ -93,10 +94,12 @@ export class CentralGeminiProvider implements IAIProvider {
   }
 
   public isConfigured(): boolean {
+    if (Date.now() < CentralGeminiProvider.cooldownUntil) return false;
     return Boolean(process.env.GOOGLE_GENAI_API_KEY || process.env.GEMINI_API_KEY);
   }
 
   public async isReady(): Promise<boolean> {
+    if (Date.now() < CentralGeminiProvider.cooldownUntil) return false;
     if (this.isConfigured()) return true;
     const dbKey = await superAdminAIService.getDecryptedApiKey("GEMINI").catch(() => null);
     return Boolean(dbKey);
@@ -261,7 +264,18 @@ export class CentralGeminiProvider implements IAIProvider {
         executionTimeMs: Date.now() - startTime,
       };
     } catch (error: any) {
-      console.error("[GEMINI_PROVIDER_ERROR]", error);
+      const errMsg = String(error?.message || "");
+      if (
+        errMsg.includes("exceeded your current quota") ||
+        errMsg.includes("Quota exceeded") ||
+        errMsg.includes("status: 429")
+      ) {
+        // Cooldown quota-exhausted provider for 3 minutes so chat turns don't wait on failing HTTP calls
+        CentralGeminiProvider.cooldownUntil = Date.now() + 3 * 60_000;
+      } else if (errMsg.includes("API key not valid") || errMsg.includes("status: 401") || errMsg.includes("status: 403")) {
+        CentralGeminiProvider.cooldownUntil = Date.now() + 10 * 60_000;
+      }
+      console.error("[GEMINI_PROVIDER_ERROR]", errMsg || error);
       throw new AIPlatformError(
         "GENERATION_FAILED",
         error.message || "Gemini generation failed",

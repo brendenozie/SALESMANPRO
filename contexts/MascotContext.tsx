@@ -130,10 +130,42 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
 
   const hydratedScopeRef = useRef<string>("");
   const conversationIdRef = useRef<string | null>(conversationId);
+  const inFlightRequestsRef = useRef<number>(0);
+  const lastSubmittedPromptRef = useRef<{ text: string; at: number }>({ text: "", at: 0 });
   useEffect(() => {
     conversationIdRef.current = conversationId;
   }, [conversationId]);
   const activeCompanyId = resolvedCompanyId || context?.companyId || "platform";
+
+  const sanitizeAndDedupeMessages = useCallback((rawMessages: MascotMessage[]): MascotMessage[] => {
+    if (!Array.isArray(rawMessages)) return [];
+    const nonEmpty = rawMessages.filter(
+      (m) => m && typeof m.text === "string" && (m.text.trim().length > 0 || !String(m.id || "").endsWith("_stream")),
+    );
+    const seenIds = new Set<string>();
+    const result: MascotMessage[] = [];
+    for (const msg of nonEmpty) {
+      if (msg.id && seenIds.has(msg.id)) continue;
+      if (msg.id) seenIds.add(msg.id);
+
+      const prev = result[result.length - 1];
+      if (
+        prev &&
+        prev.sender === msg.sender &&
+        prev.text.trim() === msg.text.trim()
+      ) {
+        const prevTime = prev.createdAt ? new Date(prev.createdAt).getTime() : 0;
+        const currTime = msg.createdAt ? new Date(msg.createdAt).getTime() : 0;
+        if (!prevTime || !currTime || Math.abs(currTime - prevTime) < 20_000) {
+          // Replace streaming placeholder or duplicate consecutive bubble with the authoritative message
+          result[result.length - 1] = msg;
+          continue;
+        }
+      }
+      result.push(msg);
+    }
+    return result;
+  }, []);
 
   const updateCreditBalance = useCallback((balance: number) => {
     setCreditBalance(balance);
@@ -158,8 +190,19 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
       const raw = sessionStorage.getItem(scopeKey) || localStorage.getItem(scopeKey);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed.conversationId) setConversationId(parsed.conversationId);
-        if (Array.isArray(parsed.messages)) setMessages(parsed.messages);
+        if (inFlightRequestsRef.current === 0) {
+          if (parsed.conversationId) {
+            conversationIdRef.current = parsed.conversationId;
+            setConversationId(parsed.conversationId);
+          }
+          if (Array.isArray(parsed.messages) && parsed.messages.length > 0) {
+            setMessages((prev) =>
+              prev.length > parsed.messages.length
+                ? prev
+                : sanitizeAndDedupeMessages(parsed.messages),
+            );
+          }
+        }
         if (typeof parsed.isOpen === "boolean") setIsOpen(parsed.isOpen);
         if (typeof parsed.isMinimized === "boolean") setIsMinimized(parsed.isMinimized);
         if (typeof parsed.inputText === "string") setInputText(parsed.inputText);
@@ -179,7 +222,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
     } catch {
       // Ignore storage parse errors
     }
-  }, [resolvedCompanyId]);
+  }, [resolvedCompanyId, sanitizeAndDedupeMessages]);
 
   // 2. Write-through persistence to sessionStorage whenever session state changes
   useEffect(() => {
@@ -234,14 +277,18 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
           if (typeof data.context.aiCreditBalance === "number") {
             updateCreditBalance(data.context.aiCreditBalance);
           }
-          if (data.activeConversation?.conversationId) {
-            setConversationId(data.activeConversation.conversationId);
-            if (Array.isArray(data.activeConversation.messages)) {
-              setMessages((prev) =>
-                data.activeConversation.messages.length >= prev.length
-                  ? data.activeConversation.messages
-                  : prev,
-              );
+          if (inFlightRequestsRef.current === 0 && data.activeConversation?.conversationId) {
+            const incomingConvId = data.activeConversation.conversationId;
+            if (!conversationIdRef.current || conversationIdRef.current === incomingConvId) {
+              conversationIdRef.current = incomingConvId;
+              setConversationId(incomingConvId);
+              if (Array.isArray(data.activeConversation.messages)) {
+                setMessages((prev) =>
+                  data.activeConversation.messages.length >= prev.length
+                    ? sanitizeAndDedupeMessages(data.activeConversation.messages)
+                    : prev,
+                );
+              }
             }
           }
           if (Array.isArray(data.conversations)) {
@@ -262,7 +309,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
     } catch (err) {
       console.warn("[MASCOT_CONTEXT_HYDRATION_WARNING]", err);
     }
-  }, [resolvedCompanyId, pathname, selectedAgentKey, updateCreditBalance]);
+  }, [resolvedCompanyId, pathname, selectedAgentKey, updateCreditBalance, sanitizeAndDedupeMessages]);
 
   useEffect(() => {
     fetchContextAndHydrate();
@@ -293,12 +340,12 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
     return () => clearInterval(interval);
   }, [context?.companyId, resolvedCompanyId]);
 
-  const refreshConversations = useCallback(async () => {
+  const refreshConversations = useCallback(async (explicitConvId?: string, syncMessages = true) => {
     try {
       const cid = context?.companyId || resolvedCompanyId || "";
+      const targetConvId = explicitConvId || conversationIdRef.current || conversationId || "";
       const res = await fetch(
-        `/api/ai/mascot/conversations?companyId=${cid}&conversationId=${conversationId || ""
-        }&agentKey=${selectedAgentKey}`,
+        `/api/ai/mascot/conversations?companyId=${cid}&conversationId=${targetConvId}&agentKey=${selectedAgentKey}`,
       );
       if (res.ok) {
         const data = await res.json();
@@ -306,10 +353,19 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
           if (Array.isArray(data.conversations)) {
             setConversations(data.conversations);
           }
-          if (data.activeConversation?.conversationId) {
+          if (
+            syncMessages &&
+            inFlightRequestsRef.current === 0 &&
+            data.activeConversation?.conversationId
+          ) {
+            conversationIdRef.current = data.activeConversation.conversationId;
             setConversationId(data.activeConversation.conversationId);
             if (Array.isArray(data.activeConversation.messages)) {
-              setMessages(data.activeConversation.messages);
+              setMessages((prev) =>
+                data.activeConversation.messages.length >= prev.length
+                  ? sanitizeAndDedupeMessages(data.activeConversation.messages)
+                  : prev,
+              );
             }
           }
         }
@@ -317,7 +373,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
     } catch {
       // silent
     }
-  }, [context?.companyId, resolvedCompanyId, conversationId, selectedAgentKey]);
+  }, [context?.companyId, resolvedCompanyId, conversationId, selectedAgentKey, sanitizeAndDedupeMessages]);
 
   const startNewConversation = useCallback(
     async (title?: string) => {
@@ -416,13 +472,27 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
       isVoice = false,
       onSpeakReply?: (reply: string) => void,
     ) => {
-      if (!userText.trim()) return;
+      const trimmed = userText.trim();
+      if (!trimmed) return;
+
+      // Guard against duplicate rapid submission of the same prompt while a request is already in-flight
+      const nowMs = Date.now();
+      if (
+        inFlightRequestsRef.current > 0 &&
+        lastSubmittedPromptRef.current.text.toLowerCase() === trimmed.toLowerCase() &&
+        nowMs - lastSubmittedPromptRef.current.at < 4000
+      ) {
+        return;
+      }
+      lastSubmittedPromptRef.current = { text: trimmed, at: nowMs };
+
+      const currentConvId = conversationIdRef.current || conversationId || undefined;
       const optimisticUserMsg: MascotMessage = {
-        id: `msg_${Date.now()}_u`,
-        conversationId: conversationId || undefined,
+        id: `msg_${nowMs}_u`,
+        conversationId: currentConvId,
         sender: "user",
         role: "user",
-        text: userText,
+        text: trimmed,
         timestamp: new Date().toLocaleTimeString([], {
           hour: "2-digit",
           minute: "2-digit",
@@ -430,9 +500,12 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
         createdAt: new Date().toISOString(),
       };
 
-      setMessages((prev) => [...prev, optimisticUserMsg]);
+      inFlightRequestsRef.current += 1;
+      setMessages((prev) => sanitizeAndDedupeMessages([...prev, optimisticUserMsg]));
       setLoading(true);
       setMascotState("thinking");
+
+      let activeStreamMsgId: string | null = null;
 
       try {
         const cid = context?.companyId || resolvedCompanyId || undefined;
@@ -440,11 +513,11 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            message: userText,
+            message: trimmed,
             companyId: cid,
             currentPath: pathname,
             isVoice,
-            conversationId: conversationId || undefined,
+            conversationId: currentConvId,
             agentKey: selectedAgentKey,
             stream: true,
           }),
@@ -454,6 +527,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
         const contentType = res.headers.get("content-type") || "";
         if (contentType.includes("text/event-stream") && res.body) {
           const streamMsgId = `msg_${Date.now()}_stream`;
+          activeStreamMsgId = streamMsgId;
           const streamTimestamp = new Date().toLocaleTimeString([], {
             hour: "2-digit",
             minute: "2-digit",
@@ -462,7 +536,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
             ...prev,
             {
               id: streamMsgId,
-              conversationId: conversationId || undefined,
+              conversationId: currentConvId,
               sender: "mascot",
               role: "mascot",
               text: "",
@@ -509,13 +583,15 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
           data = await res.json();
         }
 
-        if (data.conversationId && data.conversationId !== conversationId) {
-          setConversationId(data.conversationId);
+        const resolvedConvId = data.conversationId || currentConvId;
+        if (resolvedConvId && resolvedConvId !== conversationIdRef.current) {
+          conversationIdRef.current = resolvedConvId;
+          setConversationId(resolvedConvId);
         }
 
         const mascotMsg: MascotMessage = data.mascotMessage || {
           id: `msg_${Date.now()}_m`,
-          conversationId: data.conversationId || conversationId || undefined,
+          conversationId: resolvedConvId,
           sender: "mascot",
           role: "mascot",
           text: data.reply || "I've processed your request.",
@@ -531,9 +607,15 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
         };
 
         if (Array.isArray(data.messages) && data.messages.length > 0) {
-          setMessages(data.messages);
+          setMessages(sanitizeAndDedupeMessages(data.messages));
+        } else if (activeStreamMsgId) {
+          setMessages((prev) =>
+            sanitizeAndDedupeMessages(
+              prev.map((m) => (m.id === activeStreamMsgId ? mascotMsg : m)),
+            ),
+          );
         } else {
-          setMessages((prev) => [...prev, mascotMsg]);
+          setMessages((prev) => sanitizeAndDedupeMessages([...prev, mascotMsg]));
         }
 
         setMascotState(data.state || "idle");
@@ -546,7 +628,8 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
           onSpeakReply(data.reply);
         }
 
-        refreshConversations();
+        // Refresh conversation list metadata ONLY without overwriting the active messages array
+        refreshConversations(resolvedConvId, false);
       } catch (err: any) {
         setMascotState("error");
         const errorMsg: MascotMessage = {
@@ -560,9 +643,16 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
           }),
           state: "error",
         };
-        setMessages((prev) => [...prev, errorMsg]);
+        setMessages((prev) =>
+          activeStreamMsgId
+            ? prev.map((m) => (m.id === activeStreamMsgId ? errorMsg : m))
+            : [...prev, errorMsg],
+        );
       } finally {
-        setLoading(false);
+        inFlightRequestsRef.current = Math.max(0, inFlightRequestsRef.current - 1);
+        if (inFlightRequestsRef.current === 0) {
+          setLoading(false);
+        }
       }
     },
     [
@@ -574,6 +664,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
       settings.autoSpeak,
       updateCreditBalance,
       refreshConversations,
+      sanitizeAndDedupeMessages,
     ],
   );
 
