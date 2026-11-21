@@ -204,7 +204,11 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
   }, [onSend]);
 
   const activeVoiceState = voiceController?.voiceState || (isListening ? "capturing_speech" : state);
-  const isCurrentlyListening = activeVoiceState === "capturing_speech" || activeVoiceState === "listening" || isListening;
+  const isCurrentlyListening =
+    activeVoiceState === "capturing_speech" ||
+    activeVoiceState === "wake_word_detected" ||
+    activeVoiceState === "listening" ||
+    isListening;
   const isWakeWordActive = activeVoiceState === "listening_wake_word";
   const isSpeakingNow = activeVoiceState === "speaking" || state === "speaking";
 
@@ -298,24 +302,24 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                   <span
                     title={voiceController.micStatusBadge.description}
                     className={`inline-flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full border ${voiceController.micStatusBadge.tone === "emerald"
-                        ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
-                        : voiceController.micStatusBadge.tone === "purple"
-                          ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
-                          : voiceController.micStatusBadge.tone === "sky"
-                            ? "bg-sky-500/20 text-sky-300 border-sky-500/40"
-                            : voiceController.micStatusBadge.tone === "amber"
-                              ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
-                              : voiceController.micStatusBadge.tone === "rose"
-                                ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
-                                : "bg-slate-700/60 text-slate-300 border-slate-600/60"
+                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                      : voiceController.micStatusBadge.tone === "purple"
+                        ? "bg-purple-500/20 text-purple-300 border-purple-500/40"
+                        : voiceController.micStatusBadge.tone === "sky"
+                          ? "bg-sky-500/20 text-sky-300 border-sky-500/40"
+                          : voiceController.micStatusBadge.tone === "amber"
+                            ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
+                            : voiceController.micStatusBadge.tone === "rose"
+                              ? "bg-rose-500/20 text-rose-300 border-rose-500/40"
+                              : "bg-slate-700/60 text-slate-300 border-slate-600/60"
                       }`}
                   >
                     <span
                       className={`w-1.5 h-1.5 rounded-full ${voiceController.micStatusBadge.micActive
-                          ? "bg-emerald-400 animate-pulse"
-                          : voiceController.micStatusBadge.tone === "rose"
-                            ? "bg-rose-400"
-                            : "bg-slate-400"
+                        ? "bg-emerald-400 animate-pulse"
+                        : voiceController.micStatusBadge.tone === "rose"
+                          ? "bg-rose-400"
+                          : "bg-slate-400"
                         }`}
                     />
                     {voiceController.micStatusBadge.label}
@@ -358,8 +362,8 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               title={(voiceController ? voiceController.isMuted : voiceMuted) ? "Unmute Voice Responses" : "Mute Voice Responses"}
               aria-pressed={Boolean(voiceController ? voiceController.isMuted : voiceMuted)}
               className={`p-1.5 rounded-lg transition-colors ${(voiceController ? voiceController.isMuted : voiceMuted)
-                  ? "bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
-                  : "text-slate-400 hover:text-white hover:bg-white/10"
+                ? "bg-rose-500/20 text-rose-300 hover:bg-rose-500/30"
+                : "text-slate-400 hover:text-white hover:bg-white/10"
                 }`}
             >
               {(voiceController ? voiceController.isMuted : voiceMuted) ? (
@@ -788,15 +792,19 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
 
             {/* Capturing Speech Banner */}
             {isCurrentlyListening && (
-              <div className="mb-2 p-2 bg-pink-50 dark:bg-pink-950/40 rounded-xl border border-pink-200 dark:border-pink-800 flex items-center justify-between text-xs text-pink-700 dark:text-pink-300 animate-pulse">
-                <span className="flex items-center space-x-1.5">
-                  <span className="w-2 h-2 rounded-full bg-pink-500 animate-ping" />
-                  <span>Listening to your command... Speak clearly</span>
+              <div className="mb-2 p-2 bg-pink-50 dark:bg-pink-950/40 rounded-xl border border-pink-200 dark:border-pink-800 flex items-center justify-between gap-2 text-xs text-pink-700 dark:text-pink-300 animate-pulse">
+                <span className="flex items-center space-x-1.5 truncate">
+                  <span className="w-2 h-2 rounded-full bg-pink-500 animate-ping shrink-0" />
+                  <span className="truncate">
+                    {voiceController?.liveTranscript
+                      ? `Hearing: "${voiceController.liveTranscript}"`
+                      : `Listening to your command... Speak clearly`}
+                  </span>
                 </span>
                 <button
                   type="button"
                   onClick={toggleVoiceInput}
-                  className="text-[11px] font-bold text-pink-800 dark:text-pink-200 underline"
+                  className="text-[11px] font-bold text-pink-800 dark:text-pink-200 underline shrink-0"
                 >
                   Done
                 </button>

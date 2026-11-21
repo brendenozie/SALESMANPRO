@@ -86,9 +86,23 @@ export class MascotVoiceEngine {
     const cleaned = transcript.trim().toLowerCase().replace(/[.,!?;:]/g, "");
     const mascotName = (settings.name || "Selly").trim().toLowerCase();
 
-    // Phonetic aliases map for speech-to-text engines that mishear names (e.g., Chrome acoustic models transcribing "Selly" as "Sally")
+    // Phonetic aliases map for speech-to-text engines that mishear names (e.g., Chrome acoustic models transcribing "Selly" as "Sally", "Shelly", "Selling", "Silly")
     const PHONETIC_MAP: Record<string, string[]> = {
-      selly: ["sally", "sellie", "selli", "celly", "celli", "solly", "seley"],
+      selly: [
+        "sally",
+        "sellie",
+        "selli",
+        "celly",
+        "celli",
+        "solly",
+        "seley",
+        "shelly",
+        "sheli",
+        "sali",
+        "celi",
+        "selling",
+        "silly",
+      ],
     };
     // Only expand phonetic aliases when sensitivity >= 0.45 to keep false activations low in strict mode
     const phoneticAliases = sensitivity >= 0.45 ? (PHONETIC_MAP[mascotName] || []) : [];
@@ -99,10 +113,20 @@ export class MascotVoiceEngine {
       : [
         `hey ${mascotName}`,
         `hi ${mascotName}`,
+        `hello ${mascotName}`,
         `okay ${mascotName}`,
         `ok ${mascotName}`,
+        `hay ${mascotName}`,
+        `he ${mascotName}`,
         "hey mascot",
       ];
+    // Always ensure core greeting variants are included even if custom wakePhrases array is short
+    for (const prefix of ["hey", "hi", "hello", "okay", "ok", "hay"]) {
+      const candidate = `${prefix} ${mascotName}`;
+      if (!baseWakePhrases.includes(candidate)) {
+        baseWakePhrases.push(candidate);
+      }
+    }
 
     // Automatically expand base wake phrases with phonetic variants
     const wakePhrasesSet = new Set<string>(baseWakePhrases);
