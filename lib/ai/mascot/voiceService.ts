@@ -138,7 +138,7 @@ export class MascotVoiceEngine {
           }
         }
       }
-      if (sensitivity >= 0.75) {
+      if (sensitivity >= 0.55) {
         for (const alias of phoneticAliases) {
           wakePhrasesSet.add(alias);
         }

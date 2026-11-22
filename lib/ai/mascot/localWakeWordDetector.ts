@@ -227,8 +227,10 @@ export class LocalWakeWordStandbyController {
   private sampleBuffer: Float32Array<ArrayBuffer> | null = null;
   private running = false;
   private pausedForVerification = false;
+  private sensitivity = 0.6;
 
   constructor(sensitivity = 0.6) {
+    this.sensitivity = sensitivity;
     this.vad = new LocalAcousticVadProcessor({
       sampleRate: 16000,
       sensitivity,
@@ -240,6 +242,7 @@ export class LocalWakeWordStandbyController {
   }
 
   public setSensitivity(sensitivity: number): void {
+    this.sensitivity = sensitivity;
     this.vad.updateSensitivity(sensitivity);
   }
 
@@ -278,7 +281,7 @@ export class LocalWakeWordStandbyController {
 
       const audioCtx = new AudioCtx({ sampleRate: 16000 });
       if (audioCtx.state === "suspended") {
-        await audioCtx.resume().catch(() => {});
+        await audioCtx.resume().catch(() => { });
       }
 
       const sourceNode = audioCtx.createMediaStreamSource(stream);
@@ -290,7 +293,7 @@ export class LocalWakeWordStandbyController {
       // Update VAD sample rate to actual hardware AudioContext sample rate
       this.vad = new LocalAcousticVadProcessor({
         sampleRate: audioCtx.sampleRate || 16000,
-        sensitivity: 0.6,
+        sensitivity: this.sensitivity,
       });
 
       this.stream = stream;
@@ -342,25 +345,25 @@ export class LocalWakeWordStandbyController {
     if (this.sourceNode) {
       try {
         this.sourceNode.disconnect();
-      } catch {}
+      } catch { }
       this.sourceNode = null;
     }
     if (this.analyser) {
       try {
         this.analyser.disconnect();
-      } catch {}
+      } catch { }
       this.analyser = null;
     }
     if (this.stream) {
       try {
         this.stream.getTracks().forEach((track) => track.stop());
-      } catch {}
+      } catch { }
       this.stream = null;
     }
     if (this.audioCtx) {
       try {
         void this.audioCtx.close();
-      } catch {}
+      } catch { }
       this.audioCtx = null;
     }
     this.sampleBuffer = null;

@@ -74,7 +74,7 @@ export function useMascotVoice({
     [],
   );
 
-  // Respect user's explicit mode or default to NORMAL (Push-to-Talk) unless wakeWordEnabled/HEY_SELLY is set
+  // Respect user's explicit mode or default to HEY_SELLY ("Hey Selly" wake-word standby) unless explicitly turned off
   const [voiceMode, setVoiceModeState] = useState<MascotVoiceMode>(() => {
     if (typeof window !== "undefined") {
       try {
@@ -93,7 +93,6 @@ export function useMascotVoice({
       }
     }
     if (settings.voiceMode === "CONTINUOUS") return "CONTINUOUS";
-    if (settings.voiceMode === "NORMAL" && settings.wakeWordEnabled === false) return "NORMAL";
     return "HEY_SELLY";
   });
 
@@ -174,9 +173,7 @@ export function useMascotVoice({
     const targetMode: MascotVoiceMode =
       settings.voiceMode === "CONTINUOUS"
         ? "CONTINUOUS"
-        : settings.voiceMode === "NORMAL" && settings.wakeWordEnabled === false
-          ? "NORMAL"
-          : "HEY_SELLY";
+        : "HEY_SELLY";
     if (targetMode !== voiceMode) {
       setVoiceModeState(targetMode);
       wakeWordOptInRef.current = targetMode === "HEY_SELLY";
@@ -670,7 +667,10 @@ export function useMascotVoice({
       }
     }
 
-    // 2. WEB & DESKTOP TWO-STAGE LOCAL VAD STANDBY PATH
+    // 2. WEB & DESKTOP WAKE-WORD STANDBY PATH
+    // Keep LocalWakeWordStandbyController reference available while running direct wake-phrase
+    // recognition during WAKE_WORD_STANDBY so the first syllable ("Hey") is never clipped by a
+    // 160ms VAD delay + 400ms SpeechRecognition cold-start or simultaneous getUserMedia mic contention.
     stopSpeechRecognitionOnly();
     if (!localStandbyRef.current) {
       localStandbyRef.current = new LocalWakeWordStandbyController(
@@ -678,24 +678,23 @@ export function useMascotVoice({
       );
     } else {
       localStandbyRef.current.setSensitivity(settings.wakeWordSensitivity ?? 0.6);
+      localStandbyRef.current.stop();
     }
 
-    // Helper that runs a SINGLE bounded 3.2s phrase-verification burst when Stage-1 local VAD detects speech onset
-    const runBoundedWakePhraseVerificationBurst = () => {
+    const startWakePhraseStandbySession = () => {
       if (
         machineRef.current.getState() !== "WAKE_WORD_STANDBY" ||
         isMutedRef.current ||
         isSpeakingRef.current ||
-        recognitionActiveRef.current
+        recognitionActiveRef.current ||
+        (typeof document !== "undefined" && document.hidden)
       ) {
-        localStandbyRef.current?.setPaused(false);
         return;
       }
 
       const SpeechRecognition =
         (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
       if (!SpeechRecognition) {
-        localStandbyRef.current?.setPaused(false);
         return;
       }
 
@@ -705,10 +704,11 @@ export function useMascotVoice({
           SUPPORTED_VOICE_LANGUAGES[settings.language] || SUPPORTED_VOICE_LANGUAGES["en-US"];
         recognition.lang = langConfig.speechRecognitionLang;
         recognition.interimResults = true;
-        recognition.continuous = false; // Single burst only — NEVER continuous cloud streaming
+        recognition.continuous = false;
         recognitionRef.current = recognition;
 
         let triggeredThisBurst = false;
+        let hadFatalStandbyError = false;
 
         const activateFromWake = (commandSnippet?: string, confidence = 0.95) => {
           if (triggeredThisBurst) return;
@@ -755,8 +755,15 @@ export function useMascotVoice({
 
         recognition.onstart = () => {
           recognitionActiveRef.current = true;
+          consecutiveStandbyErrorsRef.current = 0;
+          permissionRef.current = true;
+          setPermissionGranted(true);
+          setPermissionStatusLabel("granted");
+          machineRef.current.updateConfig({ permissionGranted: true });
+          voiceDiagnostics.setWakeWordDetectorInitialized(true);
           voiceDiagnostics.setActiveListenerCount(1);
           voiceDiagnostics.setActiveAudioSessionCount(1);
+          voiceDiagnostics.startMicSession("web_vad");
         };
 
         recognition.onresult = (event: any) => {
@@ -797,86 +804,68 @@ export function useMascotVoice({
           recognitionActiveRef.current = false;
           const code = err?.error || "";
           if (code === "not-allowed" || code === "service-not-allowed") {
+            hadFatalStandbyError = true;
             consecutiveStandbyErrorsRef.current += 1;
             localStandbyRef.current?.stop();
+            if (permissionRef.current !== false && permissionStatusLabel !== "denied") {
+              const retryOnGesture = () => {
+                window.removeEventListener("pointerdown", retryOnGesture);
+                window.removeEventListener("keydown", retryOnGesture);
+                if (wakeWordOptInRef.current && !isMutedRef.current) {
+                  machineRef.current.updateConfig({ permissionGranted: true });
+                  dispatchEvent("USER_ENABLE_WAKE_WORD");
+                }
+              };
+              window.addEventListener("pointerdown", retryOnGesture, { once: true });
+              window.addEventListener("keydown", retryOnGesture, { once: true });
+              return;
+            }
             permissionRef.current = false;
             setPermissionGranted(false);
             setPermissionStatusLabel("denied");
             dispatchEvent("PERMISSION_DENIED", { errorReason: "Microphone permission denied" });
             return;
           }
-          localStandbyRef.current?.setPaused(false);
+          if (code === "audio-capture" || code === "network") {
+            hadFatalStandbyError = true;
+            consecutiveStandbyErrorsRef.current += 1;
+          }
         };
 
         recognition.onend = () => {
           recognitionActiveRef.current = false;
           if (!triggeredThisBurst) {
             setLiveTranscript("");
-            // Resume Stage-1 local WebAudio VAD standby without re-opening SpeechRecognition
-            localStandbyRef.current?.setPaused(false);
+            if (
+              !hadFatalStandbyError &&
+              machineRef.current.getState() === "WAKE_WORD_STANDBY" &&
+              !isMutedRef.current &&
+              !isSpeakingRef.current &&
+              permissionRef.current !== false &&
+              (typeof document === "undefined" || !document.hidden)
+            ) {
+              setTimeout(() => {
+                if (
+                  machineRef.current.getState() === "WAKE_WORD_STANDBY" &&
+                  !isMutedRef.current &&
+                  !isSpeakingRef.current &&
+                  !recognitionActiveRef.current &&
+                  (typeof document === "undefined" || !document.hidden)
+                ) {
+                  startWakePhraseStandbySession();
+                }
+              }, 600);
+            }
           }
         };
 
         recognition.start();
       } catch {
         recognitionActiveRef.current = false;
-        localStandbyRef.current?.setPaused(false);
       }
     };
 
-    void localStandbyRef.current
-      .start({
-        onSpeechOnset: () => {
-          if (
-            machineRef.current.getState() === "WAKE_WORD_STANDBY" &&
-            !isMutedRef.current &&
-            !isSpeakingRef.current &&
-            !recognitionActiveRef.current
-          ) {
-            localStandbyRef.current?.setPaused(true);
-            runBoundedWakePhraseVerificationBurst();
-          }
-        },
-        onAudioLevel: (lvl) => {
-          setAudioLevel(lvl);
-        },
-        onPermissionDenied: (reason) => {
-          if (permissionRef.current !== false && permissionStatusLabel !== "denied") {
-            const retryOnGesture = () => {
-              window.removeEventListener("pointerdown", retryOnGesture);
-              window.removeEventListener("keydown", retryOnGesture);
-              if (wakeWordOptInRef.current && !isMutedRef.current) {
-                machineRef.current.updateConfig({ permissionGranted: true });
-                dispatchEvent("USER_ENABLE_WAKE_WORD");
-              }
-            };
-            window.addEventListener("pointerdown", retryOnGesture, { once: true });
-            window.addEventListener("keydown", retryOnGesture, { once: true });
-            return;
-          }
-          permissionRef.current = false;
-          setPermissionGranted(false);
-          setPermissionStatusLabel("denied");
-          dispatchEvent("PERMISSION_DENIED", { errorReason: reason });
-        },
-        onDeviceUnavailable: () => {
-          // If WebAudio MediaDevices is mocked/unavailable, run single-burst verifier only on explicit gesture
-          voiceDiagnostics.setWakeWordDetectorInitialized(false);
-        },
-      })
-      .then((started) => {
-        if (started) {
-          consecutiveStandbyErrorsRef.current = 0;
-          permissionRef.current = true;
-          setPermissionGranted(true);
-          setPermissionStatusLabel("granted");
-          machineRef.current.updateConfig({ permissionGranted: true });
-          voiceDiagnostics.setWakeWordDetectorInitialized(true);
-          voiceDiagnostics.setActiveListenerCount(1);
-          voiceDiagnostics.setActiveAudioSessionCount(1);
-          voiceDiagnostics.startMicSession("web_vad");
-        }
-      });
+    startWakePhraseStandbySession();
   }, [
     settings.voiceEnabled,
     settings.language,
