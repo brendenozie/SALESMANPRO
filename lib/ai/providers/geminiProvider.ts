@@ -165,9 +165,6 @@ export class CentralGeminiProvider implements IAIProvider {
       generationConfig.responseMimeType = "application/json";
     }
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 15_000);
-
     const requestBody: Record<string, any> = {
       contents,
       systemInstruction,
@@ -177,25 +174,44 @@ export class CentralGeminiProvider implements IAIProvider {
       requestBody.tools = geminiTools;
     }
 
-    try {
-      let response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": apiKey,
-        },
-        signal: controller.signal,
-        body: JSON.stringify(requestBody),
-      });
+    const fetchWithTimeout = async (url: string, timeoutMs: number): Promise<Response> => {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+      try {
+        return await fetch(url, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey,
+          },
+          signal: ctrl.signal,
+          body: JSON.stringify(requestBody),
+        });
+      } finally {
+        clearTimeout(timer);
+      }
+    };
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        const errMsg = errorData.error?.message || "";
+    try {
+      let response: Response | null = null;
+      let initErrMsg = "";
+      try {
+        response = await fetchWithTimeout(endpoint, 10_000);
+      } catch (err: any) {
+        initErrMsg = String(err?.message || "timeout");
+      }
+
+      if (!response || !response.ok) {
+        const errorData = response ? await response.json().catch(() => ({})) : {};
+        const errMsg = errorData.error?.message || initErrMsg || "";
         const isTransientOverload =
+          !response ||
           response.status === 503 ||
           errMsg.includes("high demand") ||
           errMsg.includes("overloaded") ||
-          errMsg.includes("UNAVAILABLE");
+          errMsg.includes("UNAVAILABLE") ||
+          errMsg.includes("aborted") ||
+          errMsg.includes("timeout");
 
         if (isTransientOverload) {
           const fallbackModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest"].filter(
@@ -203,17 +219,9 @@ export class CentralGeminiProvider implements IAIProvider {
           );
           let recovered = false;
           for (const fbModel of fallbackModels) {
-            console.warn(`[GEMINI] ${targetModel} experiencing high demand, falling back to ${fbModel}...`);
+            console.warn(`[GEMINI] ${targetModel} experiencing high demand/timeout, falling back to ${fbModel}...`);
             const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${fbModel}:generateContent`;
-            const fallbackRes = await fetch(fallbackEndpoint, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": apiKey,
-              },
-              signal: controller.signal,
-              body: JSON.stringify(requestBody),
-            }).catch(() => null);
+            const fallbackRes = await fetchWithTimeout(fallbackEndpoint, 12_000).catch(() => null);
             if (fallbackRes && fallbackRes.ok) {
               response = fallbackRes;
               targetModel = fbModel;
@@ -221,8 +229,8 @@ export class CentralGeminiProvider implements IAIProvider {
               break;
             }
           }
-          if (!recovered) {
-            throw new Error(errMsg || `Gemini API error status: ${response.status}`);
+          if (!recovered || !response) {
+            throw new Error(errMsg || `Gemini API error status: ${response?.status || 503}`);
           }
         } else {
           throw new Error(errMsg || `Gemini API error status: ${response.status}`);
@@ -299,8 +307,6 @@ export class CentralGeminiProvider implements IAIProvider {
         502,
         error,
       );
-    } finally {
-      clearTimeout(timeoutId);
     }
   }
 }
