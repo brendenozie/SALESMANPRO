@@ -12,6 +12,7 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { trackRequest } from "@/lib/observability/tracker";
 import { resolveCorsHeaders } from "@/lib/cors";
+import { enforceApiRouteAccess } from "@/lib/route-access/enforcement";
 
 export type HandlerContext = {
   params: any;
@@ -34,6 +35,11 @@ export interface ApiHandlerOptions {
   allowedRoles?: string[]; // Optional: Restrict access to specific roles
   roles?: string[]; // Alias for allowedRoles
   timeoutMs?: number; // Optional request timeout (default: 15,000ms)
+  routeAccess?: {
+    routeId?: string;
+    requiredFeatureFlag?: string;
+    skipPolicyCheck?: boolean;
+  };
 }
 
 /* -----------------------------------------
@@ -291,6 +297,33 @@ export function withApiHandler(
         }
 
         context.companyId = tenantResolution.companyId;
+      }
+
+      // --- Centralized Route & Feature Access Enforcement ---
+      if (!options.routeAccess?.skipPolicyCheck) {
+        const unverifiedTenantHint =
+          url.searchParams.get("companyId") ||
+          request.headers.get("x-company-id") ||
+          undefined;
+        const accessDenial = await enforceApiRouteAccess(request, {
+          pathname: requestPath,
+          method: request.method,
+          user: context.user,
+          authoritativeCompanyId:
+            context.companyId ||
+            (shouldRequireTenant ? undefined : (context.user?.companyId as string | undefined)),
+          unverifiedCompanyId: unverifiedTenantHint,
+          routeId: options.routeAccess?.routeId,
+          requiredFeatureFlag: options.routeAccess?.requiredFeatureFlag,
+          requestId,
+        });
+        if (accessDenial) {
+          return sendResponse(
+            accessDenial,
+            Date.now() - startTime,
+            requestId,
+          );
+        }
       }
 
       // --- Idempotency Guard (for Mutations) ---

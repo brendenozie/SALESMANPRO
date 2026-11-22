@@ -1,0 +1,315 @@
+{
+  "generatedAt": "2026-11-22T21:44:22.957Z",
+  "totals": {
+    "totalRoutes": 3721,
+    "pages": 1400,
+    "apiRouteFiles": 1400,
+    "apiMethodHandlers": 2318,
+    "serverActionFiles": 3,
+    "serverActionHandlers": 3,
+    "layoutsCount": 38,
+    "pagesRouterCount": 0
+  },
+  "criticalRouteIds": [
+    {
+      "routeId": "page:/desktop-login",
+      "pathPattern": "/desktop-login",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "page:/failure",
+      "pathPattern": "/failure",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "page:/logout",
+      "pathPattern": "/logout",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "page:/offline",
+      "pathPattern": "/offline",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "page:/redirecting",
+      "pathPattern": "/redirecting",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "page:/signin",
+      "pathPattern": "/signin",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "page:/signup",
+      "pathPattern": "/signup",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "page:/super-admin/system/route-access",
+      "pathPattern": "/super-admin/system/route-access",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "page:/unauthorized",
+      "pathPattern": "/unauthorized",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "page:/verify-email",
+      "pathPattern": "/verify-email",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:GET:/api/auth/[...nextauth]",
+      "pathPattern": "/api/auth/[...nextauth]",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/auth/[...nextauth]",
+      "pathPattern": "/api/auth/[...nextauth]",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:OPTIONS:/api/auth/app-login",
+      "pathPattern": "/api/auth/app-login",
+      "httpMethod": "OPTIONS"
+    },
+    {
+      "routeId": "api:GET:/api/auth/app-login",
+      "pathPattern": "/api/auth/app-login",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/auth/app-login",
+      "pathPattern": "/api/auth/app-login",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/auth/handover",
+      "pathPattern": "/api/auth/handover",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/auth/handover",
+      "pathPattern": "/api/auth/handover",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:POST:/api/auth/resend-verification",
+      "pathPattern": "/api/auth/resend-verification",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/auth/vcallbackv",
+      "pathPattern": "/api/auth/vcallbackv",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:GET:/api/auth/verify-email",
+      "pathPattern": "/api/auth/verify-email",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/auth/verify-email",
+      "pathPattern": "/api/auth/verify-email",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/health",
+      "pathPattern": "/api/health",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/pos/mpesa/callback",
+      "pathPattern": "/api/pos/mpesa/callback",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:OPTIONS:/api/register",
+      "pathPattern": "/api/register",
+      "httpMethod": "OPTIONS"
+    },
+    {
+      "routeId": "api:POST:/api/register",
+      "pathPattern": "/api/register",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/audit",
+      "pathPattern": "/api/super-admin/route-access/audit",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/config",
+      "pathPattern": "/api/super-admin/route-access/config",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:PATCH:/api/super-admin/route-access/config",
+      "pathPattern": "/api/super-admin/route-access/config",
+      "httpMethod": "PATCH"
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/route-access/emergency-rollback",
+      "pathPattern": "/api/super-admin/route-access/emergency-rollback",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/flags/[flagKey]",
+      "pathPattern": "/api/super-admin/route-access/flags/[flagKey]",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:PATCH:/api/super-admin/route-access/flags/[flagKey]",
+      "pathPattern": "/api/super-admin/route-access/flags/[flagKey]",
+      "httpMethod": "PATCH"
+    },
+    {
+      "routeId": "api:DELETE:/api/super-admin/route-access/flags/[flagKey]",
+      "pathPattern": "/api/super-admin/route-access/flags/[flagKey]",
+      "httpMethod": "DELETE"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/flags",
+      "pathPattern": "/api/super-admin/route-access/flags",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/route-access/flags",
+      "pathPattern": "/api/super-admin/route-access/flags",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/overview",
+      "pathPattern": "/api/super-admin/route-access/overview",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/reconcile",
+      "pathPattern": "/api/super-admin/route-access/reconcile",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/route-access/reconcile",
+      "pathPattern": "/api/super-admin/route-access/reconcile",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/routes/[routeId]",
+      "pathPattern": "/api/super-admin/route-access/routes/[routeId]",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:PATCH:/api/super-admin/route-access/routes/[routeId]",
+      "pathPattern": "/api/super-admin/route-access/routes/[routeId]",
+      "httpMethod": "PATCH"
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/route-access/routes/bulk",
+      "pathPattern": "/api/super-admin/route-access/routes/bulk",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/routes",
+      "pathPattern": "/api/super-admin/route-access/routes",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/route-access/simulate",
+      "pathPattern": "/api/super-admin/route-access/simulate",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/snapshots",
+      "pathPattern": "/api/super-admin/route-access/snapshots",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/route-access/snapshots",
+      "pathPattern": "/api/super-admin/route-access/snapshots",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/stores",
+      "pathPattern": "/api/super-admin/route-access/stores",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:PATCH:/api/super-admin/route-access/whitelists/[id]",
+      "pathPattern": "/api/super-admin/route-access/whitelists/[id]",
+      "httpMethod": "PATCH"
+    },
+    {
+      "routeId": "api:DELETE:/api/super-admin/route-access/whitelists/[id]",
+      "pathPattern": "/api/super-admin/route-access/whitelists/[id]",
+      "httpMethod": "DELETE"
+    },
+    {
+      "routeId": "api:GET:/api/super-admin/route-access/whitelists",
+      "pathPattern": "/api/super-admin/route-access/whitelists",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/super-admin/route-access/whitelists",
+      "pathPattern": "/api/super-admin/route-access/whitelists",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/ghuba",
+      "pathPattern": "/api/webhooks/ghuba",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/mpesa",
+      "pathPattern": "/api/webhooks/mpesa",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/mpesav1",
+      "pathPattern": "/api/webhooks/mpesav1",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/paypal",
+      "pathPattern": "/api/webhooks/paypal",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/paystack/order",
+      "pathPattern": "/api/webhooks/paystack/order",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/paystack",
+      "pathPattern": "/api/webhooks/paystack",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/webhooks/sms",
+      "pathPattern": "/api/webhooks/sms",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/sms",
+      "pathPattern": "/api/webhooks/sms",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/stripe",
+      "pathPattern": "/api/webhooks/stripe",
+      "httpMethod": "POST"
+    },
+    {
+      "routeId": "api:GET:/api/webhooks/whatsapp",
+      "pathPattern": "/api/webhooks/whatsapp",
+      "httpMethod": "GET"
+    },
+    {
+      "routeId": "api:POST:/api/webhooks/whatsapp",
+      "pathPattern": "/api/webhooks/whatsapp",
+      "httpMethod": "POST"
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { revalidatePath } from "next/cache";
 import { getAuthSession } from "@/lib/auth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { enforceServerActionAccess } from "@/lib/route-access/enforcement";
 
 export async function addStaffMember(formData: any, companyId: string) {
   try {
@@ -18,6 +19,17 @@ export async function addStaffMember(formData: any, companyId: string) {
     }
 
     const authorizedCompanyId = tenantScope.companyId;
+
+    const actionAccess = await enforceServerActionAccess({
+      actionId: "action:actions:staff:addStaffMember",
+      pathname: "/__action/actions/staff/addStaffMember",
+      user: session.user as any,
+      authoritativeCompanyId: authorizedCompanyId,
+      unverifiedCompanyId: companyId,
+    });
+    if (!actionAccess.allowed) {
+      return { success: false, code: actionAccess.code, error: actionAccess.error };
+    }
     const { name, email, jobTitle, department, role } = formData;
     const safeRole = role && ["STAFF", "MANAGER", "ADMIN"].includes(String(role).toUpperCase())
       ? String(role).toUpperCase()

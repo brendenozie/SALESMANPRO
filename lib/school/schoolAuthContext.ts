@@ -550,6 +550,31 @@ export async function resolveSchoolActorContext(
         .filter((id): id is string => Boolean(id))
       : [];
 
+  if (input.req) {
+    try {
+      const { evaluateRouteAccess } = await import("@/lib/route-access/evaluator");
+      const reqUrl = new URL(input.req.url);
+      const decision = await evaluateRouteAccess({
+        pathname: reqUrl.pathname,
+        httpMethod: input.req.method || "GET",
+        user: {
+          id: dbUser.id,
+          email: dbUser.email,
+          role: resolvedRole,
+          companyId: company.id,
+        },
+        authoritativeCompanyId: company.id,
+        authoritativeCompanySlug: company.slug,
+        unverifiedCompanyId: headerCompanyId,
+      });
+      if (!decision.allowed) {
+        throw new SchoolAuthorizationError(decision.publicMessage, decision.httpStatus);
+      }
+    } catch (err) {
+      if (err instanceof SchoolAuthorizationError) throw err;
+    }
+  }
+
   return {
     companyId: company.id,
     companySlug: company.slug,

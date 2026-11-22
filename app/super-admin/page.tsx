@@ -18,6 +18,7 @@ import {
   ShoppingBagIcon,
   ArrowRightIcon,
   SparklesIcon,
+  AdjustmentsHorizontalIcon,
 } from "@heroicons/react/24/outline";
 
 export const dynamic = "force-dynamic";
@@ -108,6 +109,13 @@ export default async function SuperAdminOverviewPage() {
       href: "/super-admin/email",
       icon: EnvelopeIcon,
       color: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-500/10 border-blue-200 dark:border-blue-500/20",
+    },
+    {
+      title: "Route & Feature Access",
+      description: "Centralized URL/API access control, feature flags, tenant testing whitelists, and audit trail.",
+      href: "/super-admin/system/route-access",
+      icon: AdjustmentsHorizontalIcon,
+      color: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20",
     },
   ];
 

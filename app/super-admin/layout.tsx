@@ -4,9 +4,12 @@
 import React from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
+import { enforcePageRouteAccess } from "@/lib/route-access/enforcement";
 import {
   ShieldCheckIcon,
+  AdjustmentsHorizontalIcon,
   BanknotesIcon,
   CpuChipIcon,
   CommandLineIcon,
@@ -55,6 +58,10 @@ const navigation = [
   { name: "Email Relay", href: "/super-admin/email", icon: EnvelopeIcon },
 ];
 
+const systemManagementNav = [
+  { name: "Route & Feature Access", href: "/super-admin/system/route-access", icon: AdjustmentsHorizontalIcon },
+];
+
 export default async function SuperAdminLayout({
   children,
 }: {
@@ -86,6 +93,32 @@ export default async function SuperAdminLayout({
   if (!isAuthorizedRootOrGhuba) {
     redirect("/unauthorized?reason=super_admin_required");
   }
+
+  let currentPathname = "/super-admin";
+  try {
+    const h = await headers();
+    currentPathname = h.get("x-route-pathname") || currentPathname;
+  } catch {}
+
+  if (
+    currentPathname.startsWith("/super-admin/system/route-access") &&
+    role !== "SUPER_ADMIN"
+  ) {
+    redirect("/unauthorized?reason=super_admin_required");
+  }
+
+  await enforcePageRouteAccess({
+    pathname: currentPathname,
+    user: {
+      id: user.id,
+      email: user.email,
+      role: role,
+      companyId: user.companyId,
+      emailVerified: user.emailVerified,
+      isActive: user.isActive,
+    },
+    authoritativeCompanyId: user.companyId || null,
+  });
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col md:flex-row font-sans transition-colors duration-200">
@@ -128,6 +161,22 @@ export default async function SuperAdminLayout({
                 <span>{item.name}</span>
               </Link>
             ))}
+
+            <div className="pt-4 mt-4 border-t border-slate-200 dark:border-slate-800/80">
+              <p className="px-3.5 pb-2 text-[10px] font-black uppercase tracking-widest text-amber-600 dark:text-amber-500">
+                System Management
+              </p>
+              {systemManagementNav.map((item) => (
+                <Link
+                  key={item.name}
+                  href={item.href}
+                  className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/20 transition-all"
+                >
+                  <item.icon className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span>{item.name}</span>
+                </Link>
+              ))}
+            </div>
           </nav>
         </div>
 

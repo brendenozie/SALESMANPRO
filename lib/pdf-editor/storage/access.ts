@@ -18,7 +18,7 @@ export async function getPDFSessionIdentity(
   } catch {
     try {
       session = await getServerSession(authOptions as any);
-    } catch {}
+    } catch { }
   }
 
   let user = session?.user as { id?: string; email?: string; companyId?: string; role?: string } | undefined;
@@ -32,10 +32,12 @@ export async function getPDFSessionIdentity(
       if (u) {
         user = { ...user, id: u.id, companyId: u.companyId || user.companyId, role: u.role || user.role };
       }
-    } catch {}
+    } catch { }
   }
 
-  const isSuperAdmin = user?.role === "SUPER_ADMIN" || user?.role === "ADMIN";
+  // Strictly restrict cross-tenant PDF Super Admin authority to SUPER_ADMIN only.
+  // Ordinary store ADMINs remain strictly isolated to their own companyId.
+  const isSuperAdmin = user?.role === "SUPER_ADMIN";
 
   if (user?.id) {
     let resolvedCompanyId: string | undefined;
@@ -51,7 +53,7 @@ export async function getPDFSessionIdentity(
             select: { id: true },
           });
           if (member?.id) resolvedCompanyId = member.id;
-        } catch {}
+        } catch { }
       }
     }
 
@@ -64,7 +66,7 @@ export async function getPDFSessionIdentity(
           select: { id: true },
         });
         if (owned?.id) resolvedCompanyId = owned.id;
-      } catch {}
+      } catch { }
     }
 
     return {

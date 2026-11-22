@@ -16247,3 +16247,286 @@ model IngredientStockLog {
   @@index([ingredientId, createdAt])
   @@index([orderId])
 }
+
+// ============================================================================
+// CENTRALIZED ROUTE, PATH, FEATURE FLAG & TENANT ACCESS MANAGEMENT
+// ============================================================================
+
+enum RouteAvailabilityStatus {
+  ACTIVE
+  DEVELOPMENT
+  TESTING
+  RESTRICTED
+  DISABLED
+}
+
+enum RouteAccessScope {
+  PUBLIC
+  AUTHENTICATED
+  AUTHORIZED_ROLES
+  SUPER_ADMIN_ONLY
+  ADMIN_ONLY
+  SELECTED_TENANTS
+  SELECTED_STORES
+  SELECTED_USERS
+  SELECTED_ENVIRONMENTS
+  SELECTED_PLANS
+  FEATURE_GROUP
+}
+
+enum RouteClassification {
+  PUBLIC
+  AUTHENTICATED_USER
+  STORE_TENANT
+  ADMIN
+  SUPER_ADMIN
+  API
+  INTERNAL_SYSTEM
+  DEVELOPMENT_TESTING
+  MOBILE_DESKTOP
+  AUTH_INFRASTRUCTURE
+}
+
+enum RouteEntryType {
+  PAGE
+  API
+  SERVER_ACTION
+  INTERNAL
+}
+
+enum RouteRiskLevel {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum RouteApprovalStatus {
+  APPROVED
+  PENDING_REVIEW
+  IN_TESTING
+  DEPRECATED
+  REJECTED
+}
+
+enum RouteTestStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  PASSED
+  FAILED
+  BLOCKED
+}
+
+enum WhitelistTargetType {
+  ROUTE
+  FEATURE_FLAG
+  MODULE
+}
+
+enum SuperAdminStorePolicy {
+  EXPLICIT_OPT_IN
+  ALLOW_IN_NON_PROD
+  ALLOW_ALL_SUPER_ADMIN_STORES
+}
+
+model RouteRegistryEntry {
+  id                       String                  @id @default(auto()) @map("_id") @db.ObjectId
+  routeId                  String                  @unique
+  pathPattern              String
+  httpMethod               String                  @default("GET")
+  name                     String
+  description              String?
+  routeType                RouteEntryType          @default(PAGE)
+  routeClass               RouteClassification     @default(PUBLIC)
+  module                   String
+  vertical                 String                  @default("platform")
+  sourceFile               String
+
+  // Discovery metadata
+  isDynamic                Boolean                 @default(false)
+  dynamicSegments          String[]                @default([])
+  middlewareProtected      Boolean                 @default(false)
+  serverProtected          Boolean                 @default(false)
+  existingAuthMechanisms   String[]                @default([])
+  existingFeatureFlags     String[]                @default([])
+  authSignatureHash        String?
+  discoveryState           String                  @default("SYNCED")
+  isOrphaned               Boolean                 @default(false)
+  isManaged                Boolean                 @default(true)
+  isProtectedCritical      Boolean                 @default(false)
+
+  // Global availability & access policy
+  status                   RouteAvailabilityStatus @default(ACTIVE)
+  accessScope              RouteAccessScope        @default(PUBLIC)
+  requiredRoles            String[]                @default([])
+  requiredPermissions      String[]                @default([])
+  requiresTenant           Boolean                 @default(false)
+  requiredPlanTier         String?
+  requiredSubscriptionGate String?
+  allowedEnvironments      String[]                @default(["development", "staging", "production"])
+  featureGroup             String?
+  linkedFeatureFlagKey     String?
+  dependencies             String[]                @default([])
+
+  // Development & rollout metadata
+  rolloutPercentage        Int?
+  developmentVersion       String?
+  featureOwner             String?
+  testStatus               RouteTestStatus         @default(PASSED)
+  approvalStatus           RouteApprovalStatus     @default(APPROVED)
+  testingNotes             String?
+  expiresAt                DateTime?
+
+  // Audit & governance
+  riskLevel                RouteRiskLevel          @default(LOW)
+  recommendedPolicy        String                  @default("")
+  tags                     String[]                @default([])
+  lastModifiedById         String?                 @db.ObjectId
+  lastModifiedByEmail      String?
+  lastAuditedAt            DateTime?
+  createdAt                DateTime                @default(now())
+  updatedAt                DateTime                @updatedAt
+
+  @@index([pathPattern, httpMethod])
+  @@index([status])
+  @@index([module])
+  @@index([vertical])
+  @@index([routeClass])
+  @@index([isManaged])
+  @@index([expiresAt])
+  @@index([discoveryState])
+}
+
+model FeatureFlagEntry {
+  id                       String                  @id @default(auto()) @map("_id") @db.ObjectId
+  flagKey                  String                  @unique
+  name                     String
+  description              String?
+  module                   String
+  vertical                 String                  @default("platform")
+  status                   RouteAvailabilityStatus @default(ACTIVE)
+  accessScope              RouteAccessScope        @default(AUTHENTICATED)
+  allowedRoles             String[]                @default([])
+  requiredPermissions      String[]                @default([])
+  allowedEnvironments      String[]                @default(["development", "staging", "production"])
+  requiredPlanTier         String?
+  requiredSubscriptionGate String?
+  dependencies             String[]                @default([])
+  linkedRouteIds           String[]                @default([])
+  rolloutPercentage        Int?
+  developmentVersion       String?
+  featureOwner             String?
+  testStatus               RouteTestStatus         @default(PASSED)
+  approvalStatus           RouteApprovalStatus     @default(APPROVED)
+  testingNotes             String?
+  expiresAt                DateTime?
+  isProtectedCritical      Boolean                 @default(false)
+  lastModifiedById         String?                 @db.ObjectId
+  lastModifiedByEmail      String?
+  createdAt                DateTime                @default(now())
+  updatedAt                DateTime                @updatedAt
+
+  @@index([module])
+  @@index([status])
+  @@index([vertical])
+  @@index([expiresAt])
+}
+
+model TenantAccessWhitelist {
+  id                    String              @id @default(auto()) @map("_id") @db.ObjectId
+  targetType            WhitelistTargetType @default(ROUTE)
+  targetKey             String
+  companyId             String              @db.ObjectId
+  companySlug           String?
+  companyName           String?
+  isSuperAdminOwnedStore Boolean            @default(false)
+  allowedUserIds        String[]            @default([])
+  allowedRoles          String[]            @default([])
+  allowedEnvironments   String[]            @default(["development", "staging", "production"])
+  isActive              Boolean             @default(true)
+  startsAt              DateTime            @default(now())
+  expiresAt             DateTime?
+  testingReason         String?
+  featureVersion        String?
+  approvalStatus        RouteApprovalStatus @default(APPROVED)
+  grantedById           String?             @db.ObjectId
+  grantedByEmail        String?
+  revokedById           String?             @db.ObjectId
+  revokedAt             DateTime?
+  revokeReason          String?
+  createdAt             DateTime            @default(now())
+  updatedAt             DateTime            @updatedAt
+
+  @@index([targetType, targetKey, companyId])
+  @@index([companyId, isActive])
+  @@index([expiresAt])
+  @@index([isActive])
+}
+
+model RouteAccessAuditLog {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  actorId         String
+  actorEmail      String
+  actorRole       String
+  action          String
+  targetType      String
+  targetId        String
+  targetPath      String?
+  previousConfig  Json?
+  newConfig       Json?
+  targetCompanyId String?
+  targetUserId    String?
+  targetRole      String?
+  reason          String?
+  expiresAt       DateTime?
+  ipAddress       String?
+  userAgent       String?
+  correlationId   String?
+  requestPath     String?
+  checksum        String
+  createdAt       DateTime @default(now())
+
+  @@index([targetId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetCompanyId, createdAt])
+  @@index([createdAt])
+}
+
+model RouteAccessConfig {
+  id                          String                @id @default(auto()) @map("_id") @db.ObjectId
+  key                         String                @unique @default("default")
+  policyVersion               Int                   @default(1)
+  superAdminOwnedStoresPolicy SuperAdminStorePolicy @default(EXPLICIT_OPT_IN)
+  superAdminStoreIds          String[]              @default([])
+  unmanagedRouteMode          String                @default("ALLOW_AND_LOG")
+  failClosedForPrivileged     Boolean               @default(true)
+  failOpenForPublic           Boolean               @default(true)
+  emergencyFreezeMode         Boolean               @default(false)
+  lastReconciledAt            DateTime?
+  lastReconciledSummary       Json?
+  updatedById                 String?               @db.ObjectId
+  updatedByEmail              String?
+  createdAt                   DateTime              @default(now())
+  updatedAt                   DateTime              @updatedAt
+}
+
+model RoutePolicySnapshot {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  label              String
+  reason             String?
+  createdById        String
+  createdByEmail     String
+  policyVersion      Int
+  routesCount        Int      @default(0)
+  flagsCount         Int      @default(0)
+  whitelistsCount    Int      @default(0)
+  routesSnapshot     Json
+  flagsSnapshot      Json
+  whitelistsSnapshot Json
+  configSnapshot     Json
+  createdAt          DateTime @default(now())
+
+  @@index([createdAt])
+}
+

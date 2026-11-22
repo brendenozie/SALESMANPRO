@@ -1,5 +1,4 @@
 
-"use server";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -13,24 +12,15 @@ const getStartOfDay = (date: Date) => {
 };
 
 export const GET = withApiHandler(
-  async (_request, { params }) => {
-    const slugOrId = params?.slug as string;
+  async (_request, context) => {
+    const slugOrId = context.params?.slug as string;
 
     if (!slugOrId) {
-        return formatResponse(false, { message: "Company ID is required" });
+        return formatResponse(false, null, "Company ID is required", 400);
     }
 
     try {
-      // Find the company by its ID to ensure it exists
-      
-    const cacheKey = buildTenantCacheKey(slugOrId, "booking", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-
-        const isObjectId = /^[0-9a-fA-F]{24}$/.test(slugOrId);
+      const isObjectId = /^[0-9a-fA-F]{24}$/.test(slugOrId);
       const company = await prisma.company.findFirst({
         where: {
           OR: [
@@ -42,10 +32,24 @@ export const GET = withApiHandler(
       });
 
       if (!company) {
-        return formatResponse(false, { message: "Company not found" });
+        return formatResponse(false, null, "Company not found", 404);
+      }
+
+      if (
+        context.user?.role !== "SUPER_ADMIN" &&
+        context.companyId &&
+        company.id !== context.companyId
+      ) {
+        return formatResponse(false, null, "Forbidden: Cross-tenant dashboard access denied", 403);
       }
 
       const companyId = company.id;
+      const cacheKey = buildTenantCacheKey(companyId, "booking", {});
+
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) {}
 
       const now = new Date();
       const todayStart = getStartOfDay(now);

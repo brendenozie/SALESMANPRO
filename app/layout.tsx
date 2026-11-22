@@ -18,6 +18,7 @@ import ClientSecurityGuard from "@/components/security/ClientSecurityGuard";
 import NavigationProgressBar from "@/components/site/NavigationProgressBar";
 import { headers } from "next/headers";
 import { classifyHost } from "@/lib/auth/domain";
+import { enforcePageRouteAccess } from "@/lib/route-access/enforcement";
 import GhubaMarketplaceInstallBanner from "@/components/ghuba/GhubaMarketplaceInstallBanner";
 import ServiceWorkerRegistrar from "@/components/offline/ServiceWorkerRegistrar";
 import GlobalOfflineBanner from "@/components/offline/GlobalOfflineBanner";
@@ -139,6 +140,41 @@ export default async function RootLayout({
 
   const headersList = await headers();
   const host = headersList.get("host") || "";
+  const routePathname = headersList.get("x-route-pathname") || "/";
+  const hasDedicatedLayout = [
+    "/admin",
+    "/agents",
+    "/site",
+    "/super-admin",
+    "/dashboards",
+    "/stores",
+    "/clients",
+    "/doctor",
+    "/patient",
+    "/pos",
+    "/school",
+  ].some((p) => routePathname === p || routePathname.startsWith(`${p}/`));
+
+  if (!hasDedicatedLayout) {
+    const sUser = session?.user as any;
+    await enforcePageRouteAccess({
+      pathname: routePathname,
+      host,
+      user: sUser?.id
+        ? {
+            id: sUser.id,
+            email: sUser.email,
+            role: sUser.role,
+            companyId: sUser.companyId,
+            emailVerified: sUser.emailVerified,
+            isActive: sUser.isActive,
+            hasTenantAccess: sUser.hasTenantAccess,
+          }
+        : null,
+      authoritativeCompanyId: sUser?.companyId || null,
+    });
+  }
+
   const classified = classifyHost(host);
   const isHubDomain =
     classified.kind === "hub" ||

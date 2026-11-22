@@ -1,11 +1,13 @@
-// app/[slug]/layout.tsx
+// app/clients/[slug]/layout.tsx
 import prisma from '@/server/db/prismadb';
 import { StoreContextProvider } from '@/contexts/StoreContext';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { headers } from 'next/headers';
 import { ReactNode } from 'react';
 import { StoreForm, SocialChannel, PolicyType } from '@/types/typings';
-// import Header from '@/components/site/header/Header';
-// import Footer from '../../components/site/footer/Footer';
+import { getAuthSession } from '@/lib/auth';
+import { canAccessCompanyAdmin } from '@/lib/auth/authorization';
+import { enforcePageRouteAccess } from '@/lib/route-access/enforcement';
 
 export default async function StoreLayout({
   params,
@@ -16,6 +18,12 @@ export default async function StoreLayout({
 }) {
 
   const { slug } = await params;
+  const session = await getAuthSession();
+  const user = session?.user as any;
+
+  if (!user?.id) {
+    redirect(`/signin?callbackUrl=${encodeURIComponent(`/clients/${slug}`)}`);
+  }
 
   const raw = await prisma.company.findUnique({
     where: { slug: String(slug) },
@@ -54,6 +62,48 @@ export default async function StoreLayout({
   });
 
   if (!raw) return notFound();
+
+  const staff = await prisma.staffProfile
+    .findUnique({ where: { userId: user.id }, select: { companyId: true } })
+    .catch(() => null);
+
+  const authorizedForCompany = canAccessCompanyAdmin({
+    user: {
+      id: user.id,
+      role: user.role,
+      companyId: user.companyId,
+      emailVerified: user.emailVerified,
+      isActive: user.isActive,
+    },
+    company: { id: raw.id, userId: raw.userId },
+    staffCompanyId: staff?.companyId,
+  });
+
+  if (!authorizedForCompany) {
+    redirect("/unauthorized?reason=forbidden");
+  }
+
+  let currentPathname = `/clients/${slug}`;
+  try {
+    const h = await headers();
+    currentPathname = h.get("x-route-pathname") || currentPathname;
+  } catch {}
+
+  await enforcePageRouteAccess({
+    pathname: currentPathname,
+    user: {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      companyId: user.companyId,
+      emailVerified: user.emailVerified,
+      isActive: user.isActive,
+      hasTenantAccess: user.hasTenantAccess,
+    },
+    authoritativeCompanyId: raw.id,
+    authoritativeCompanySlug: raw.slug,
+    companyOwnerId: raw.userId,
+  });
 
   const store = {
     id: raw.id,

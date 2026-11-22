@@ -5,8 +5,31 @@ import { canAccessDashboard } from "@/lib/auth/authorization";
 import { attachAuthContextFromRequest } from "@/lib/auth/context";
 import { getTrustedHost, getTrustedProtocol } from "@/lib/requestIdentity";
 import { resolveDestinationFromToken } from "@/lib/auth/destinationResolver";
+import { isRouteAccessAdminApi, isValidHandoverTokenFormat } from "@/lib/route-access/edge";
 
 const PRIMARY_HOST_NAME = process.env.PLATFORM_BASE_DOMAIN || "salesmanpro.store";
+
+function nextWithRouteHeaders(
+  request: NextRequest,
+  routePathname: string,
+  originalPathname: string,
+  meta: { host: string; proto: string; requestId: string; hostKind?: string }
+) {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-route-pathname", routePathname);
+  requestHeaders.set("x-original-pathname", originalPathname);
+  requestHeaders.set("x-requested-host", meta.host);
+  requestHeaders.set("x-forwarded-proto", meta.proto);
+  requestHeaders.set("x-request-id", meta.requestId);
+  if (meta.hostKind) {
+    requestHeaders.set("x-host-kind", meta.hostKind);
+  }
+  const res = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
+  res.headers.set("x-request-id", meta.requestId);
+  return res;
+}
 
 export const config = {
   matcher: ["/((?!_next/|.*\\..*).*)"],
@@ -80,8 +103,12 @@ export default async function middleware(
     fullHost.includes("127.0.0.1");
 
   if (pathname.startsWith("/signin") || pathname.startsWith("/signup")) {
-    const res = NextResponse.next();
-    res.headers.set("x-request-id", requestId);
+    const res = nextWithRouteHeaders(request, pathname, pathname, {
+      host,
+      proto,
+      requestId,
+      hostKind: classifyHost(host).kind,
+    });
     await attachAuthContextFromRequest(request, res);
     return res;
   }
@@ -89,6 +116,7 @@ export default async function middleware(
   if (pathname.startsWith("/api/")) {
     const isAdminApi = pathname.startsWith("/api/admin/") || pathname === "/api/admin";
     const isSuperAdminApi = pathname.startsWith("/api/super-admin/") || pathname === "/api/super-admin";
+    const isRouteAccessApi = isRouteAccessAdminApi(pathname);
 
     if ((isAdminApi || isSuperAdminApi) && request.method !== "OPTIONS") {
       const isPublicAdminForm =
@@ -128,6 +156,13 @@ export default async function middleware(
             );
           }
 
+          if (isRouteAccessApi && apiToken.role !== "SUPER_ADMIN") {
+            return NextResponse.json(
+              { success: false, error: "Forbidden: Platform SUPER_ADMIN access required" },
+              { status: 403, headers: { "x-request-id": requestId } },
+            );
+          }
+
           if (
             isSuperAdminApi &&
             apiToken.role !== "SUPER_ADMIN" &&
@@ -159,6 +194,8 @@ export default async function middleware(
     }
 
     const requestHeaders = new Headers(request.headers);
+    requestHeaders.set("x-route-pathname", pathname);
+    requestHeaders.set("x-original-pathname", pathname);
     requestHeaders.set("x-requested-host", host);
     requestHeaders.set("x-forwarded-proto", proto);
     requestHeaders.set("x-request-id", requestId);
@@ -209,13 +246,21 @@ export default async function middleware(
   const isHub = classified.kind === "hub" || isLocalHost || host === AUTH_HOST;
 
   if (isHub && isOperatorPath(pathname) && !isPublicAuthPath(pathname)) {
-    // If an in-flight handover token is present, allow request through to establish the session
+    // Only allow genuine formatted handover tokens (never blind bypasses like ?token=1 or on /super-admin)
+    const rawHandoverToken =
+      url.searchParams.get("auth_token") || url.searchParams.get("token");
     const hasHandoverToken =
-      url.searchParams.has("auth_token") || url.searchParams.has("token");
+      !pathname.startsWith("/super-admin") &&
+      isValidHandoverTokenFormat(rawHandoverToken);
 
     if (!session && !hasHandoverToken) {
       if (isLocalHost && pathname.includes("/website-builder")) {
-        return NextResponse.next();
+        return nextWithRouteHeaders(request, pathname, pathname, {
+          host,
+          proto,
+          requestId,
+          hostKind: classified.kind,
+        });
       }
       if (isLocalHost) {
         const localSignInUrl = new URL("/signin", request.url);
@@ -236,6 +281,12 @@ export default async function middleware(
       }
       if (session.isActive === false) {
         return NextResponse.redirect(new URL("/unauthorized?reason=forbidden", request.url));
+      }
+      if (
+        pathname.startsWith("/super-admin/system/route-access") &&
+        session.role !== "SUPER_ADMIN"
+      ) {
+        return NextResponse.redirect(new URL("/unauthorized?reason=super_admin_required", request.url));
       }
       if (
         pathname.startsWith("/super-admin") &&
@@ -282,7 +333,12 @@ export default async function middleware(
     AUTH_HOSTS.has(host) ||
     host === AUTH_HOST
   ) {
-    return NextResponse.next();
+    return nextWithRouteHeaders(request, pathname, pathname, {
+      host,
+      proto,
+      requestId,
+      hostKind: classified.kind,
+    });
   }
 
   // Ghuba Marketplace Domain Handler
@@ -307,7 +363,12 @@ export default async function middleware(
   }
 
   if (pathname.startsWith("/signin") || pathname.startsWith("/signup")) {
-    return NextResponse.next();
+    return nextWithRouteHeaders(request, pathname, pathname, {
+      host,
+      proto,
+      requestId,
+      hostKind: classified.kind,
+    });
   }
 
   if (
@@ -333,6 +394,7 @@ export default async function middleware(
   if (host.endsWith(".salesmanpro.store") || host.endsWith(".salesmanpro.site")) {
     const subdomain = host.replace(/\.salesmanpro\.(store|site)$/, "");
     if (subdomain && subdomain !== "www" && subdomain !== "auth") {
+      const originalPathname = pathname;
       if (!pathname.startsWith("/site/")) {
         url.pathname =
           pathname === "/" || pathname === ""
@@ -343,6 +405,10 @@ export default async function middleware(
       const requestHeaders = new Headers(request.headers);
       requestHeaders.set("x-requested-subdomain", subdomain);
       requestHeaders.set("x-requested-host", host);
+      requestHeaders.set("x-route-pathname", url.pathname);
+      requestHeaders.set("x-original-pathname", originalPathname);
+      requestHeaders.set("x-host-kind", "store_subdomain");
+      requestHeaders.set("x-request-id", requestId);
 
       const res = NextResponse.rewrite(url, {
         request: {
@@ -365,6 +431,7 @@ export default async function middleware(
     host !== AUTH_HOST
   ) {
     const normalizedHost = host.replace(/^www\./, "").toLowerCase();
+    const originalPathname = pathname;
 
     if (!pathname.startsWith("/site/")) {
       url.pathname =
@@ -376,6 +443,10 @@ export default async function middleware(
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set("x-requested-host", host);
     requestHeaders.set("x-rewritten-slug", normalizedHost);
+    requestHeaders.set("x-route-pathname", url.pathname);
+    requestHeaders.set("x-original-pathname", originalPathname);
+    requestHeaders.set("x-host-kind", classified.kind);
+    requestHeaders.set("x-request-id", requestId);
 
     const res = NextResponse.rewrite(url, {
       request: {
@@ -387,5 +458,10 @@ export default async function middleware(
     return res;
   }
 
-  return NextResponse.next();
+  return nextWithRouteHeaders(request, pathname, pathname, {
+    host,
+    proto,
+    requestId,
+    hostKind: classified.kind,
+  });
 }

@@ -1,11 +1,13 @@
 import React, { ReactNode } from "react";
 import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
 import AdminLayout from "@/components/AdminLayout";
 import { StoreContextProvider } from "@/contexts/StoreContext";
 import { transformCompanyToStoreForm } from "@/utils/transformPrismaToStoreForm";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { canAccessCompanyAdmin } from "@/lib/auth/authorization";
+import { enforcePageRouteAccess } from "@/lib/route-access/enforcement";
 import prisma from "@/server/db/prismadb";
 import ImpersonationBanner from "@/components/admin/ImpersonationBanner";
 
@@ -114,6 +116,28 @@ export default async function AdminStoreLayout({ params, children }: Props) {
   if (!related) {
     redirect("/unauthorized?reason=forbidden");
   }
+
+  let currentPathname = `/admin/${slug}`;
+  try {
+    const h = await headers();
+    currentPathname = h.get("x-route-pathname") || currentPathname;
+  } catch {}
+
+  await enforcePageRouteAccess({
+    pathname: currentPathname,
+    user: {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      companyId: user.companyId,
+      emailVerified: user.emailVerified,
+      isActive: user.isActive,
+      hasTenantAccess: user.hasTenantAccess,
+    },
+    authoritativeCompanyId: rawCompany.id,
+    authoritativeCompanySlug: rawCompany.slug,
+    companyOwnerId: rawCompany.userId,
+  });
 
   const storeFormData = transformCompanyToStoreForm(rawCompany);
   const serializedStoreForm = JSON.parse(JSON.stringify(storeFormData));

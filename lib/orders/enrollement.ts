@@ -4,6 +4,8 @@
 
 import prisma from "@/server/db/prismadb";
 import { revalidatePath } from "next/cache";
+import { getAuthSession } from "@/lib/auth";
+import { enforceServerActionAccess } from "@/lib/route-access/enforcement";
 
 import { getCompanyPaymentConfig } from "@/lib/paymentsv2";
 import { initiateMpesaPayment } from "@/lib/paymentsv2/mpesa";
@@ -42,10 +44,42 @@ export async function checkoutAndEnrollStudent({
   mpesaPhone,
 }: CheckoutEnrollmentPayload) {
   try {
+    const session = await getAuthSession().catch(() => null);
+    const sessionUser = session?.user as any;
+
+    if (!sessionUser?.id) {
+      return {
+        success: false,
+        error: "Unauthorized: Please sign in to enroll in a course.",
+      };
+    }
+
+    if (userId && userId !== sessionUser.id && sessionUser.role !== "SUPER_ADMIN" && sessionUser.role !== "ADMIN") {
+      return {
+        success: false,
+        error: "Forbidden: Cannot enroll on behalf of another user account.",
+      };
+    }
+
+    const effectiveUserId = userId || sessionUser.id;
+    const actionAccess = await enforceServerActionAccess({
+      actionId: "action:lib:orders:enrollement:checkoutAndEnrollStudent",
+      pathname: "/__action/lib/orders/enrollement/checkoutAndEnrollStudent",
+      user: sessionUser,
+      authoritativeCompanyId: companyId,
+    });
+    if (!actionAccess.allowed) {
+      return {
+        success: false,
+        code: actionAccess.code,
+        error: actionAccess.error,
+      };
+    }
+
     // -----------------------------------
     // VALIDATION
     // -----------------------------------
-    if (!courseId || !companyId || (!studentId && !userId && !consumerId)) {
+    if (!courseId || !companyId || (!studentId && !effectiveUserId && !consumerId)) {
       return {
         success: false,
         error: "Missing required enrollment metadata (courseId, companyId, and learner ID).",

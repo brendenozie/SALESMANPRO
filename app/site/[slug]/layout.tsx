@@ -21,6 +21,8 @@ import { isGhubaMarketplace } from '@/lib/ghuba-helpers';
 import { SEOService } from '@/lib/seo';
 import TenantStoreBottomNav from '@/components/search/TenantStoreBottomNav';
 import { applyWebsiteConfigToStoreData } from '@/lib/website-builder/applyWebsiteConfigToStoreData';
+import { getAuthSession } from '@/lib/auth';
+import { enforcePageRouteAccess } from '@/lib/route-access/enforcement';
 
 export const revalidate = 300;
 
@@ -164,6 +166,35 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
   if (!raw) {
     notFound();
   }
+
+  // Server-side Route & Feature Access enforcement (covers custom domains, subdomains, and /site/[slug]/*)
+  let currentPathname = `/site/${slug}`;
+  let requestedHost: string | null = null;
+  try {
+    const h = await headers();
+    currentPathname = h.get("x-route-pathname") || currentPathname;
+    requestedHost = h.get("x-requested-host") || h.get("host");
+  } catch {}
+  const session = await getAuthSession().catch(() => null);
+  const sessionUser = session?.user as any;
+
+  await enforcePageRouteAccess({
+    pathname: currentPathname,
+    host: requestedHost,
+    user: sessionUser?.id
+      ? {
+          id: sessionUser.id,
+          email: sessionUser.email,
+          role: sessionUser.role,
+          companyId: sessionUser.companyId,
+          emailVerified: sessionUser.emailVerified,
+          isActive: sessionUser.isActive,
+        }
+      : null,
+    authoritativeCompanyId: raw.id,
+    authoritativeCompanySlug: raw.slug || slug,
+    companyOwnerId: raw.userId,
+  });
 
   const subStatus = raw.subscription?.status?.toLowerCase() || 'inactive';
   const renewalDate = raw.subscription?.renewalDate || null;

@@ -147,6 +147,28 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
     if (company?.name) companyName = company.name;
   }
 
+  if (req) {
+    try {
+      const { evaluateRouteAccess } = await import("@/lib/route-access/evaluator");
+      const reqUrl = new URL(req.url);
+      const requestedCompanyId =
+        reqUrl.searchParams.get("companyId") || req.headers.get("x-company-id") || undefined;
+      const decision = await evaluateRouteAccess({
+        pathname: reqUrl.pathname,
+        httpMethod: req.method || "GET",
+        user: { id: user.id, email: user.email, role: user.role || "USER", companyId: user.companyId },
+        authoritativeCompanyId:
+          targetCompanyId && targetCompanyId !== "first_store_onboarding" ? targetCompanyId : undefined,
+        unverifiedCompanyId: requestedCompanyId,
+      });
+      if (!decision.allowed) {
+        throw new AIPlatformError(decision.code, decision.publicMessage, decision.httpStatus);
+      }
+    } catch (err) {
+      if (err instanceof AIPlatformError) throw err;
+    }
+  }
+
   return {
     userId: user.id,
     userEmail: user.email,
