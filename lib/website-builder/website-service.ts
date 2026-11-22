@@ -6,13 +6,17 @@
  */
 
 import prisma from "@/server/db/prismadb";
-import { revalidatePath, revalidateTag } from "next/cache";
 import {
   CompiledWebsiteConfig,
   CompiledWebsiteConfigSchema,
 } from "@/types/website-builder";
 import { compileWebsiteFromCompany } from "./template-compiler";
 import { resolveCanonicalTemplate } from "./template-registry";
+import {
+  syncWebsiteConfigToCompany,
+  hasUnpublishedDraftChanges,
+  invalidateAllStoreAndWebsiteCaches,
+} from "./store-website-sync";
 
 /**
  * Get or automatically synthesize a tenant's editable Website configuration.
@@ -22,6 +26,7 @@ export async function getOrCreateWebsite(companySlugOrId: string): Promise<{
   website: any;
   config: CompiledWebsiteConfig;
   isNew: boolean;
+  hasUnpublishedDraft: boolean;
 }> {
   // 1. Fetch Company with all necessary relations for compilation
   const company = await prisma.company.findFirst({
@@ -104,6 +109,10 @@ export async function getOrCreateWebsite(companySlugOrId: string): Promise<{
           website: company.website,
           config: parsed,
           isNew: false,
+          hasUnpublishedDraft: hasUnpublishedDraftChanges(
+            company.website.draftConfig,
+            company.website.publishedConfig
+          ),
         };
       } catch (err) {
         console.warn("Stored website config was malformed, regenerating...", err);
@@ -151,6 +160,7 @@ export async function getOrCreateWebsite(companySlugOrId: string): Promise<{
     website: createdWebsite,
     config: compiledConfig,
     isNew: true,
+    hasUnpublishedDraft: false,
   };
 }
 
@@ -210,20 +220,26 @@ export async function saveWebsiteDraft(
 
 /**
  * Publish the current draft configuration atomically.
- * Updates publishedConfig, creates a new WebsiteRevision, and busts storefront cache.
+ * 1. Optionally saves draftConfigOverride if provided (atomic save+publish).
+ * 2. Updates Website.publishedConfig & creates a WebsiteRevision.
+ * 3. Synchronizes overlapping canonical content back to Company & its child models
+ *    so Store Edit, SEO, Store Cards, and Storefront all share the exact same source of truth.
+ * 4. Invalidates ALL storefront, Redis/LRU, Next.js tag, and Store Edit caches.
  */
 export async function publishWebsite(
   companyId: string,
   changeSummary = "Published website updates",
-  userId?: string
+  userId?: string,
+  draftConfigOverride?: CompiledWebsiteConfig
 ): Promise<{
   publishedConfig: CompiledWebsiteConfig;
   versionNumber: number;
+  companyUpdatedAt?: Date;
 }> {
   const website = await prisma.website.findUnique({
     where: { companyId },
     include: {
-      company: { select: { slug: true } },
+      company: { select: { slug: true, domain: true, userId: true } },
       revisions: {
         orderBy: { versionNumber: "desc" },
         take: 1,
@@ -231,26 +247,31 @@ export async function publishWebsite(
     },
   });
 
-  if (!website || !website.draftConfig) {
+  const sourceDraft = draftConfigOverride || website?.draftConfig;
+  if (!website || !sourceDraft) {
     throw new Error("No draft website configuration found to publish.");
   }
 
   // Validate the draft config
-  const validatedConfig = CompiledWebsiteConfigSchema.parse(website.draftConfig);
+  const validatedConfig = CompiledWebsiteConfigSchema.parse(sourceDraft);
   validatedConfig.publishedAt = new Date().toISOString();
 
   const nextVersion = (website.revisions?.[0]?.versionNumber || 0) + 1;
+  const now = new Date();
 
-  // Atomic database transaction
+  // Atomic Website publish + revision creation
   await prisma.$transaction([
     prisma.website.update({
       where: { companyId },
       data: {
         templateKey: validatedConfig.templateKey,
+        theme: validatedConfig.theme as any,
+        navigation: validatedConfig.navigation as any,
+        draftConfig: validatedConfig as any,
         publishedConfig: validatedConfig as any,
         status: "PUBLISHED",
-        publishedAt: new Date(),
-        updatedAt: new Date(),
+        publishedAt: now,
+        updatedAt: now,
       },
     }),
     prisma.websiteRevision.create({
@@ -266,21 +287,31 @@ export async function publishWebsite(
     }),
   ]);
 
-  // Invalidate Next.js cache for this tenant's storefront
-  if (website.company?.slug) {
-    try {
-      revalidatePath(`/site/${website.company.slug}`);
-      revalidatePath(`/site/${website.company.slug}/[...pageSlug]`);
-      revalidatePath(`/${website.company.slug}`);
-      revalidatePath(`/${website.company.slug}/[...pageSlug]`);
-    } catch (e) {
-      // Ignore during build / SSR edge
-    }
+  // Synchronize published website content back to authoritative Company & child models
+  let companyUpdatedAt: Date | undefined;
+  try {
+    const syncResult = await syncWebsiteConfigToCompany(companyId, validatedConfig, prisma);
+    companyUpdatedAt = syncResult.updatedCompany?.updatedAt || now;
+  } catch (syncErr) {
+    console.error("Failed to sync published website config back to Company:", syncErr);
+  }
+
+  // Purge ALL cache layers (Next.js tags/paths, Redis/LRU company_details, store_details, user companies)
+  try {
+    await invalidateAllStoreAndWebsiteCaches({
+      companyId,
+      slug: website.company?.slug,
+      domain: website.company?.domain,
+      userId: website.company?.userId || userId,
+    });
+  } catch (e) {
+    console.warn("Cache invalidation warning after website publish:", e);
   }
 
   return {
     publishedConfig: validatedConfig,
     versionNumber: nextVersion,
+    companyUpdatedAt,
   };
 }
 

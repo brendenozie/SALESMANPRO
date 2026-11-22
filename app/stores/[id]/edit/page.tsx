@@ -3,8 +3,11 @@
 import React, { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import dynamic from "next/dynamic";
+import nextDynamic from "next/dynamic";
 import prisma from "@/server/db/prismadb";
+import { hasUnpublishedDraftChanges } from "@/lib/website-builder/store-website-sync";
+
+export const dynamic = "force-dynamic";
 
 // 1. Ingest ultra-fast data services directly (Bypasses local HTTP loops)
 import {
@@ -24,7 +27,7 @@ import {
 } from "@/types/typings";
 
 // 2. Progressive Code Splitting: Lazy load the heavy client-side multi-step form UI shell
-const CreateStoreForm = dynamic(
+const CreateStoreForm = nextDynamic(
   () => import("@/components/stores/create/CreateStoreForm/CreateStoreForm"),
   {
     ssr: true,
@@ -72,16 +75,16 @@ export default async function EditStorePage({ params }: PageProps) {
     prisma.company.findFirst({
       where: isSuperAdmin
         ? (isObjectId
-            ? { OR: [{ id: identifier }, { slug: identifier }] }
-            : { slug: identifier })
+          ? { OR: [{ id: identifier }, { slug: identifier }] }
+          : { slug: identifier })
         : (isObjectId
-            ? {
-                OR: [
-                  { id: identifier, userId: session.user.id },
-                  { slug: identifier, userId: session.user.id },
-                ],
-              }
-            : { slug: identifier, userId: session.user.id }),
+          ? {
+            OR: [
+              { id: identifier, userId: session.user.id },
+              { slug: identifier, userId: session.user.id },
+            ],
+          }
+          : { slug: identifier, userId: session.user.id }),
       include: {
         socialLinks: true,
         policies: true,
@@ -110,6 +113,17 @@ export default async function EditStorePage({ params }: PageProps) {
         StoreCategory: { include: { category: true } },
         CompanyLocation: { include: { location: true } },
         addresses: true,
+        website: {
+          select: {
+            id: true,
+            status: true,
+            templateKey: true,
+            publishedAt: true,
+            updatedAt: true,
+            draftConfig: true,
+            publishedConfig: true,
+          },
+        },
       },
     }),
     // Cached global lists
@@ -289,6 +303,11 @@ export default async function EditStorePage({ params }: PageProps) {
     subscription: null
   };
 
+  const hasUnpublishedWebsiteDraft = Boolean(
+    store.website &&
+    hasUnpublishedDraftChanges(store.website.draftConfig, store.website.publishedConfig)
+  );
+
   // --------------------
   // 4. Render Layout 
   // --------------------
@@ -302,11 +321,24 @@ export default async function EditStorePage({ params }: PageProps) {
                 ✨
               </div>
               <div>
-                <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
-                  Visual AI Website Builder
-                </h3>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                  Customize your storefront visually with sections, multi-page layouts, design tokens, and Gemini AI assistant.
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                    Visual AI Website Builder
+                  </h3>
+                  {hasUnpublishedWebsiteDraft ? (
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-300/60 dark:border-amber-700/60">
+                      Unpublished Draft in Builder
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-300/60 dark:border-emerald-700/60">
+                      Synced with Live Website
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-zinc-600 dark:text-zinc-400 mt-0.5">
+                  {hasUnpublishedWebsiteDraft
+                    ? "You have unpublished draft edits in Website Builder. This form edits your live published store profile; saving here updates both your live storefront and builder draft."
+                    : "Customize your storefront visually with sections, multi-page layouts, design tokens, and Gemini AI assistant. Published changes stay automatically synced with this form."}
                 </p>
               </div>
             </div>

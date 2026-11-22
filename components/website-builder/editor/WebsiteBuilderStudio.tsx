@@ -334,7 +334,7 @@ function ComponentEditableElementsPanel({
   }, [elements, adapter, sectionId, componentKey, config]);
 
   const rawStatus = adapter?.status || ((elements.length > 0 || fallbackElements.length > 0) ? "EDITABLE" : "UNWRAPPED");
-  const editabilityStatus: ComponentEditabilityStatus = 
+  const editabilityStatus: ComponentEditabilityStatus =
     rawStatus === "FULLY_EDITABLE" ? "EDITABLE" : rawStatus as ComponentEditabilityStatus;
 
   const activeElements = React.useMemo(() => {
@@ -999,31 +999,31 @@ function cloneConfig(prev: CompiledWebsiteConfig): CompiledWebsiteConfig {
     theme: prev.theme ? { ...prev.theme } : ({} as any),
     navigation: prev.navigation
       ? {
-          ...prev.navigation,
-          headerSettings: prev.navigation.headerSettings ? { ...prev.navigation.headerSettings } : ({} as any),
-          footerSettings: prev.navigation.footerSettings ? { ...prev.navigation.footerSettings } : ({} as any),
-          headerItems: prev.navigation.headerItems ? prev.navigation.headerItems.map((item) => ({ ...item })) : [],
-          footerColumns: prev.navigation.footerColumns
-            ? prev.navigation.footerColumns.map((col) => ({
-                ...col,
-                items: col.items ? col.items.map((it) => ({ ...it })) : [],
-              }))
-            : [],
-        }
+        ...prev.navigation,
+        headerSettings: prev.navigation.headerSettings ? { ...prev.navigation.headerSettings } : ({} as any),
+        footerSettings: prev.navigation.footerSettings ? { ...prev.navigation.footerSettings } : ({} as any),
+        headerItems: prev.navigation.headerItems ? prev.navigation.headerItems.map((item) => ({ ...item })) : [],
+        footerColumns: prev.navigation.footerColumns
+          ? prev.navigation.footerColumns.map((col) => ({
+            ...col,
+            items: col.items ? col.items.map((it) => ({ ...it })) : [],
+          }))
+          : [],
+      }
       : prev.navigation,
     pages: prev.pages
       ? prev.pages.map((p) => ({
-          ...p,
-          sections: p.sections
-            ? p.sections.map((s) => ({
-                ...s,
-                content: s.content ? (Array.isArray(s.content) ? [...s.content] : { ...s.content }) : s.content,
-                styles: s.styles ? { ...s.styles } : s.styles,
-                responsive: s.responsive ? { ...s.responsive } : s.responsive,
-                dataSource: s.dataSource ? { ...s.dataSource } : s.dataSource,
-              }))
-            : [],
-        }))
+        ...p,
+        sections: p.sections
+          ? p.sections.map((s) => ({
+            ...s,
+            content: s.content ? (Array.isArray(s.content) ? [...s.content] : { ...s.content }) : s.content,
+            styles: s.styles ? { ...s.styles } : s.styles,
+            responsive: s.responsive ? { ...s.responsive } : s.responsive,
+            dataSource: s.dataSource ? { ...s.dataSource } : s.dataSource,
+          }))
+          : [],
+      }))
       : [],
   };
 }
@@ -1056,6 +1056,8 @@ export default function WebsiteBuilderStudio({
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [lastSaveError, setLastSaveError] = useState<string | null>(null);
   const [revisions, setRevisions] = useState<any[]>(initialRevisions);
   const [templateSearch, setTemplateSearch] = useState("");
   const [templateCategoryFilter, setTemplateCategoryFilter] = useState("all");
@@ -1275,6 +1277,17 @@ export default function WebsiteBuilderStudio({
     [historyIndex, pushHistorySnapshot]
   );
 
+  // Warn user before leaving page with unsaved builder changes
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [hasUnsavedChanges]);
+
   // Handle element-level property override updates and sync with tenant structured section content
   const handleUpdateOverride = useCallback(
     (targetId: string, value: any) => {
@@ -1283,6 +1296,15 @@ export default function WebsiteBuilderStudio({
           prev.componentOverrides = {};
         }
         prev.componentOverrides[targetId] = value;
+
+        // Keep top-level storeName in sync when brand/store name override is edited
+        if (
+          /(?:^|\.)(?:storeName|brandName)$/i.test(targetId) &&
+          typeof value === "string" &&
+          value.trim().length > 0
+        ) {
+          prev.storeName = value.trim();
+        }
 
         // Synchronize directly into structured tenant section content
         const targetPage =
@@ -1324,38 +1346,43 @@ export default function WebsiteBuilderStudio({
             heroSection.content[rawField] = value;
             heroSection.content[fieldKey] = value;
 
-            const slideMatch = targetId.match(/slide(\d+)/i);
+            // Match slides.0, slide-0, or slide0 deterministically
+            const slideMatch = targetId.match(/(?:^|\.)(?:slides\.|slide-?)(\d+)(?:\.|$)/i);
             const slideIdx = slideMatch ? parseInt(slideMatch[1], 10) : 0;
 
             if (!Array.isArray(heroSection.content.slides) || heroSection.content.slides.length === 0) {
-              heroSection.content.slides = [
-                {
-                  id: "slide-1",
-                  headline: "The Art of Gourmet Dining",
-                  title: "The Art of Gourmet Dining",
-                  subline: "Experience an explosion of flavors crafted by world-class chefs in the heart of the city.",
-                  eyebrow: "Experience an explosion of flavors crafted by world-class chefs in the heart of the city.",
-                  badgeText: "Experience Excellence",
-                  ctaText: "Reserve a Table",
-                  primaryButtonText: "Reserve a Table",
-                  ctaLink: "/restaurent/products",
-                  primaryButtonUrl: "/restaurent/products",
-                  imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?q=80&w=2670",
-                },
-                {
-                  id: "slide-2",
-                  headline: "Savor Every Moment",
-                  title: "Savor Every Moment",
-                  subline: "From farm to fork, we bring you the freshest seasonal ingredients prepared with passion.",
-                  eyebrow: "From farm to fork, we bring you the freshest seasonal ingredients prepared with passion.",
-                  badgeText: "Seasonal Specials",
-                  ctaText: "Explore Menu",
-                  primaryButtonText: "Explore Menu",
-                  ctaLink: "/restaurent/products",
-                  primaryButtonUrl: "/restaurent/products",
-                  imageUrl: "https://images.unsplash.com/photo-1559339352-11d035aa65de?q=80&w=2670",
-                },
-              ];
+              // Seed from authentic storeFormData.heroSlides if available; otherwise neutral store slide
+              const baseSlides =
+                Array.isArray(storeFormData?.heroSlides) && storeFormData.heroSlides.length > 0
+                  ? storeFormData.heroSlides.map((s: any, i: number) => ({
+                    id: s.id || `slide-${i + 1}`,
+                    headline: s.headline || storeName || "",
+                    title: s.headline || storeName || "",
+                    subline: s.subline || "",
+                    eyebrow: s.subline || "",
+                    badgeText: s.badgeText || "",
+                    ctaText: s.ctaText || "Explore",
+                    primaryButtonText: s.ctaText || "Explore",
+                    ctaLink: s.ctaLink || "/products",
+                    primaryButtonUrl: s.ctaLink || "/products",
+                    imageUrl: s.imageUrl || storeFormData?.bannerUrl || "",
+                  }))
+                  : [
+                    {
+                      id: "slide-1",
+                      headline: storeName || "Official Store",
+                      title: storeName || "Official Store",
+                      subline: storeFormData?.tagline || storeFormData?.description || "",
+                      eyebrow: storeFormData?.tagline || "",
+                      badgeText: "",
+                      ctaText: "Explore",
+                      primaryButtonText: "Explore",
+                      ctaLink: "/products",
+                      primaryButtonUrl: "/products",
+                      imageUrl: storeFormData?.bannerUrl || "",
+                    },
+                  ];
+              heroSection.content.slides = baseSlides;
             }
 
             while (heroSection.content.slides.length <= slideIdx) {
@@ -1519,11 +1546,11 @@ export default function WebsiteBuilderStudio({
         const attrVal = editableEl.getAttribute("data-editor-value");
         const attrDef = editableEl.getAttribute("data-editor-default");
         const domText = (editableEl.textContent || "").trim();
-        const effectiveVal = overrideVal !== undefined 
-          ? overrideVal 
-          : (attrVal !== null && attrVal !== "" 
-              ? attrVal 
-              : (attrDef !== null && attrDef !== "" ? attrDef : domText));
+        const effectiveVal = overrideVal !== undefined
+          ? overrideVal
+          : (attrVal !== null && attrVal !== ""
+            ? attrVal
+            : (attrDef !== null && attrDef !== "" ? attrDef : domText));
 
         setSelectedTargetId(targetId);
         setSelectedElement({
@@ -1714,6 +1741,8 @@ export default function WebsiteBuilderStudio({
   // Save Draft
   const handleSaveDraft = async () => {
     setIsSaving(true);
+    setSaveStatus("saving");
+    setLastSaveError(null);
     try {
       const res = await fetch(`/api/website-builder/${storeSlug}`, {
         method: "POST",
@@ -1724,49 +1753,46 @@ export default function WebsiteBuilderStudio({
         }),
       });
       const json = await res.json();
-      if (!json.success) throw new Error(json.message || "Failed to save draft");
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to save draft");
       setHasUnsavedChanges(false);
+      setSaveStatus("saved");
       toast.success("Draft saved successfully!");
     } catch (err: any) {
+      setSaveStatus("error");
+      setLastSaveError(err.message || "Could not save draft");
       toast.error(err.message || "Could not save draft");
     } finally {
       setIsSaving(false);
     }
   };
 
-  // Publish Website
+  // Publish Website (atomic save + publish + Company profile sync in a single request)
   const handlePublish = async () => {
     setIsPublishing(true);
+    setSaveStatus("saving");
+    setLastSaveError(null);
     try {
-      // First save draft if modified
-      if (hasUnsavedChanges) {
-        await fetch(`/api/website-builder/${storeSlug}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "SAVE_DRAFT",
-            draftConfig: config,
-          }),
-        });
-      }
-
       const res = await fetch(`/api/website-builder/${storeSlug}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "PUBLISH",
+          draftConfig: config,
           changeSummary: `Website published via Visual Builder`,
         }),
       });
       const json = await res.json();
-      if (!json.success) throw new Error(json.message || "Failed to publish website");
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to publish website");
 
       setHasUnsavedChanges(false);
+      setSaveStatus("saved");
       if (json.data?.revisions) {
         setRevisions(json.data.revisions);
       }
-      toast.success(`🎉 Website published live (v${json.data.versionNumber})!`);
+      toast.success(`🎉 Website published & synced with store profile (v${json.data.versionNumber})!`);
     } catch (err: any) {
+      setSaveStatus("error");
+      setLastSaveError(err.message || "Could not publish website");
       toast.error(err.message || "Could not publish website");
     } finally {
       setIsPublishing(false);
@@ -1842,11 +1868,10 @@ export default function WebsiteBuilderStudio({
                 toast.success("Edit Mode: Tap element to customize", { id: "mode-toast", duration: 1200 });
               }}
               title="Edit Mode"
-              className={`p-1.5 rounded-lg transition ${
-                !isPreviewMode
+              className={`p-1.5 rounded-lg transition ${!isPreviewMode
                   ? "bg-rose-600 text-white shadow-xs"
                   : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
+                }`}
             >
               <PencilSquareIcon className="w-4 h-4" />
             </button>
@@ -1857,11 +1882,10 @@ export default function WebsiteBuilderStudio({
                 toast.success("Preview Mode: Real storefront navigation", { id: "mode-toast", duration: 1200 });
               }}
               title="Preview / Interact Mode"
-              className={`p-1.5 rounded-lg transition ${
-                isPreviewMode
+              className={`p-1.5 rounded-lg transition ${isPreviewMode
                   ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-xs"
                   : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
+                }`}
             >
               <EyeIcon className="w-4 h-4" />
             </button>
@@ -1875,11 +1899,10 @@ export default function WebsiteBuilderStudio({
                 setIsPreviewMode(false);
                 toast.success("Edit Mode: Click any element to select & customize", { id: "mode-toast", duration: 1500 });
               }}
-              className={`p-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-                !isPreviewMode
+              className={`p-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${!isPreviewMode
                   ? "bg-rose-600 text-white shadow-xs"
                   : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
+                }`}
             >
               <PencilSquareIcon className="w-3.5 h-3.5" />
               <span>Edit</span>
@@ -1890,11 +1913,10 @@ export default function WebsiteBuilderStudio({
                 setIsPreviewMode(true);
                 toast.success("Preview Mode: Real link navigation & interaction active", { id: "mode-toast", duration: 1500 });
               }}
-              className={`p-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-                isPreviewMode
+              className={`p-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${isPreviewMode
                   ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-xs"
                   : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
+                }`}
             >
               <EyeIcon className="w-3.5 h-3.5" />
               <span>Preview / Interact</span>
@@ -1906,11 +1928,10 @@ export default function WebsiteBuilderStudio({
             <button
               type="button"
               onClick={() => setViewport("desktop")}
-              className={`p-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-                viewport === "desktop"
+              className={`p-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${viewport === "desktop"
                   ? "bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-xs"
                   : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
+                }`}
             >
               <ComputerDesktopIcon className="w-4 h-4" />
               <span>Desktop</span>
@@ -1918,11 +1939,10 @@ export default function WebsiteBuilderStudio({
             <button
               type="button"
               onClick={() => setViewport("tablet")}
-              className={`p-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-                viewport === "tablet"
+              className={`p-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${viewport === "tablet"
                   ? "bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-xs"
                   : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
+                }`}
             >
               <DeviceTabletIcon className="w-4 h-4" />
               <span>Tablet</span>
@@ -1930,11 +1950,10 @@ export default function WebsiteBuilderStudio({
             <button
               type="button"
               onClick={() => setViewport("mobile")}
-              className={`p-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${
-                viewport === "mobile"
+              className={`p-1.5 px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition ${viewport === "mobile"
                   ? "bg-white dark:bg-zinc-900 text-zinc-900 dark:text-white shadow-xs"
                   : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-              }`}
+                }`}
             >
               <DevicePhoneMobileIcon className="w-4 h-4" />
               <span>Mobile</span>
@@ -1950,11 +1969,10 @@ export default function WebsiteBuilderStudio({
             onClick={handleUndo}
             disabled={!canUndo}
             title="Undo (Ctrl+Z)"
-            className={`hidden xs:flex p-1.5 sm:p-2 rounded-xl border transition ${
-              canUndo
+            className={`hidden xs:flex p-1.5 sm:p-2 rounded-xl border transition ${canUndo
                 ? "text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                 : "text-zinc-300 dark:text-zinc-600 border-zinc-100 dark:border-zinc-800 cursor-not-allowed opacity-50"
-            }`}
+              }`}
           >
             <ArrowUturnLeftIcon className="w-4 h-4" />
           </button>
@@ -1965,11 +1983,10 @@ export default function WebsiteBuilderStudio({
             onClick={handleRedo}
             disabled={!canRedo}
             title="Redo (Ctrl+Y)"
-            className={`hidden xs:flex p-1.5 sm:p-2 rounded-xl border transition ${
-              canRedo
+            className={`hidden xs:flex p-1.5 sm:p-2 rounded-xl border transition ${canRedo
                 ? "text-zinc-700 dark:text-zinc-200 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                 : "text-zinc-300 dark:text-zinc-600 border-zinc-100 dark:border-zinc-800 cursor-not-allowed opacity-50"
-            }`}
+              }`}
           >
             <ArrowUturnRightIcon className="w-4 h-4" />
           </button>
@@ -2010,31 +2027,38 @@ export default function WebsiteBuilderStudio({
               }
             }}
             title={isInspectorOpen ? "Hide Inspector Panel" : "Show Inspector Panel"}
-            className={`p-1.5 sm:p-2 rounded-xl border transition ${
-              isInspectorOpen
+            className={`p-1.5 sm:p-2 rounded-xl border transition ${isInspectorOpen
                 ? "text-rose-600 bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800"
                 : "text-zinc-600 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            }`}
+              }`}
           >
             <AdjustmentsHorizontalIcon className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
 
-          {/* Save Draft */}
+          {/* Save Draft / Error Retry */}
           <button
             type="button"
             onClick={handleSaveDraft}
-            disabled={isSaving}
-            className={`px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold border transition ${
-              hasUnsavedChanges
-                ? "bg-amber-500 text-white border-amber-500 shadow-sm"
-                : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700"
-            }`}
+            disabled={isSaving || isPublishing}
+            title={saveStatus === "error" && lastSaveError ? `Save failed: ${lastSaveError} (Click to retry)` : undefined}
+            className={`px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs font-bold border transition ${saveStatus === "error"
+                ? "bg-red-600 text-white border-red-600 shadow-sm hover:bg-red-500"
+                : hasUnsavedChanges
+                  ? "bg-amber-500 text-white border-amber-500 shadow-sm"
+                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700"
+              }`}
           >
             <span className="hidden sm:inline">
-              {isSaving ? "Saving..." : hasUnsavedChanges ? "Save Draft *" : "Draft Saved"}
+              {isSaving
+                ? "Saving..."
+                : saveStatus === "error"
+                  ? "Save Failed · Retry"
+                  : hasUnsavedChanges
+                    ? "Save Draft *"
+                    : "Draft Saved"}
             </span>
             <span className="sm:hidden">
-              {isSaving ? "..." : hasUnsavedChanges ? "Save *" : "Saved"}
+              {isSaving ? "..." : saveStatus === "error" ? "Retry" : hasUnsavedChanges ? "Save *" : "Saved"}
             </span>
           </button>
 
@@ -2087,55 +2111,50 @@ export default function WebsiteBuilderStudio({
               <button
                 type="button"
                 onClick={() => setActiveTab("sections")}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
-                  activeTab === "sections"
+                className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${activeTab === "sections"
                     ? "bg-white dark:bg-zinc-800 text-rose-600 dark:text-rose-400 shadow-xs"
                     : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                }`}
+                  }`}
               >
                 Sections
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("pages")}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
-                  activeTab === "pages"
+                className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${activeTab === "pages"
                     ? "bg-white dark:bg-zinc-800 text-rose-600 dark:text-rose-400 shadow-xs"
                     : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                }`}
+                  }`}
               >
                 Pages
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("theme")}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
-                  activeTab === "theme"
+                className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${activeTab === "theme"
                     ? "bg-white dark:bg-zinc-800 text-rose-600 dark:text-rose-400 shadow-xs"
                     : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                }`}
+                  }`}
               >
                 Design
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("navigation")}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
-                  activeTab === "navigation"
+                className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${activeTab === "navigation"
                     ? "bg-white dark:bg-zinc-800 text-rose-600 dark:text-rose-400 shadow-xs"
                     : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                }`}
+                  }`}
               >
                 Nav
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab("templates")}
-                className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${
-                  activeTab === "templates"
+                className={`flex-1 py-2 text-xs font-bold rounded-lg transition ${activeTab === "templates"
                     ? "bg-white dark:bg-zinc-800 text-rose-600 dark:text-rose-400 shadow-xs"
                     : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-                }`}
+                  }`}
               >
                 Template
               </button>
@@ -2183,11 +2202,10 @@ export default function WebsiteBuilderStudio({
                           document.querySelector('[data-editor-section="header"]');
                         if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
                       }}
-                      className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${
-                        selectedElement?.componentKey === "Header" || selectedSectionId === "header"
+                      className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${selectedElement?.componentKey === "Header" || selectedSectionId === "header"
                           ? "border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/20 shadow-xs"
                           : "border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-5 h-5 rounded-md bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center text-[10px] font-black">
@@ -2249,11 +2267,10 @@ export default function WebsiteBuilderStudio({
                               el.scrollIntoView({ behavior: "smooth", block: "start" });
                             }
                           }}
-                          className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${
-                            isSelected
+                          className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${isSelected
                               ? "border-rose-500 bg-rose-50/50 dark:bg-rose-950/20 shadow-xs"
                               : "border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
-                          } ${!sec.isVisible ? "opacity-50" : ""}`}
+                            } ${!sec.isVisible ? "opacity-50" : ""}`}
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <span className="text-xs font-mono text-zinc-400">
@@ -2343,11 +2360,10 @@ export default function WebsiteBuilderStudio({
                           document.querySelector('[data-editor-section="footer"]');
                         if (el) el.scrollIntoView({ behavior: "smooth", block: "end" });
                       }}
-                      className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${
-                        selectedElement?.componentKey === "Footer" || selectedSectionId === "footer"
+                      className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${selectedElement?.componentKey === "Footer" || selectedSectionId === "footer"
                           ? "border-purple-500 bg-purple-50/50 dark:bg-purple-950/20 shadow-xs"
                           : "border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-5 h-5 rounded-md bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 flex items-center justify-center text-[10px] font-black">
@@ -2427,11 +2443,10 @@ export default function WebsiteBuilderStudio({
                           setActivePageSlug(p.slug);
                           setSelectedSectionId(null);
                         }}
-                        className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${
-                          activePageSlug === p.slug
+                        className={`flex items-center justify-between p-3 rounded-xl border transition cursor-pointer ${activePageSlug === p.slug
                             ? "border-rose-500 bg-rose-50/50 dark:bg-rose-950/20 shadow-xs"
                             : "border-zinc-200/80 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
-                        }`}
+                          }`}
                       >
                         <div>
                           <div className="flex items-center gap-2">
@@ -3017,11 +3032,10 @@ export default function WebsiteBuilderStudio({
                         return (
                           <div
                             key={tpl.id}
-                            className={`p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${
-                              isCurrent
+                            className={`p-3 rounded-xl border transition flex flex-col justify-between gap-2 ${isCurrent
                                 ? "border-rose-500 bg-rose-50/30 dark:bg-rose-950/20"
                                 : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 bg-white dark:bg-zinc-900"
-                            }`}
+                              }`}
                           >
                             <div>
                               <div className="flex items-center justify-between">
@@ -3204,11 +3218,10 @@ export default function WebsiteBuilderStudio({
                               }
                             }}
                             disabled={isLast}
-                            className={`font-semibold shrink-0 transition ${
-                              isLast
+                            className={`font-semibold shrink-0 transition ${isLast
                                 ? "text-rose-600 dark:text-rose-400 font-bold"
                                 : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200 hover:underline cursor-pointer"
-                            }`}
+                              }`}
                           >
                             {item.label}
                           </button>
@@ -3224,34 +3237,32 @@ export default function WebsiteBuilderStudio({
                   {selectedElement.editabilityStatus && (
                     <div className="flex items-center gap-1.5">
                       <span
-                        className={`inline-flex items-center gap-1 text-[9px] uppercase font-bold px-2 py-0.5 rounded-full border ${
-                          selectedElement.editabilityStatus === "FULLY_EDITABLE"
+                        className={`inline-flex items-center gap-1 text-[9px] uppercase font-bold px-2 py-0.5 rounded-full border ${selectedElement.editabilityStatus === "FULLY_EDITABLE"
                             ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
                             : selectedElement.editabilityStatus === "PARTIALLY_EDITABLE"
-                            ? "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-                            : selectedElement.editabilityStatus === "REGISTERED_SCHEMA_FIELD"
-                            ? "bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800"
-                            : "bg-zinc-100 text-zinc-600 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700"
-                        }`}
+                              ? "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                              : selectedElement.editabilityStatus === "REGISTERED_SCHEMA_FIELD"
+                                ? "bg-indigo-50 text-indigo-700 border-indigo-300 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800"
+                                : "bg-zinc-100 text-zinc-600 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-400 dark:border-zinc-700"
+                          }`}
                       >
                         <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            selectedElement.editabilityStatus === "FULLY_EDITABLE"
+                          className={`w-1.5 h-1.5 rounded-full ${selectedElement.editabilityStatus === "FULLY_EDITABLE"
                               ? "bg-emerald-500"
                               : selectedElement.editabilityStatus === "PARTIALLY_EDITABLE"
-                              ? "bg-amber-500"
-                              : selectedElement.editabilityStatus === "REGISTERED_SCHEMA_FIELD"
-                              ? "bg-indigo-500"
-                              : "bg-zinc-400"
-                          }`}
+                                ? "bg-amber-500"
+                                : selectedElement.editabilityStatus === "REGISTERED_SCHEMA_FIELD"
+                                  ? "bg-indigo-500"
+                                  : "bg-zinc-400"
+                            }`}
                         />
                         {selectedElement.editabilityStatus === "FULLY_EDITABLE"
                           ? "Verified Render Binding"
                           : selectedElement.editabilityStatus === "PARTIALLY_EDITABLE"
-                          ? "Partially Editable"
-                          : selectedElement.editabilityStatus === "REGISTERED_SCHEMA_FIELD"
-                          ? "Defined in Schema (No Render Binding)"
-                          : "View Only (Read Only)"}
+                            ? "Partially Editable"
+                            : selectedElement.editabilityStatus === "REGISTERED_SCHEMA_FIELD"
+                              ? "Defined in Schema (No Render Binding)"
+                              : "View Only (Read Only)"}
                       </span>
                     </div>
                   )}
@@ -3631,8 +3642,8 @@ export default function WebsiteBuilderStudio({
                 companyId={companyId}
               />
             ) : null}
-      </aside>
-    )}
+          </aside>
+        )}
       </div>
 
       {/* 3. MODALS */}

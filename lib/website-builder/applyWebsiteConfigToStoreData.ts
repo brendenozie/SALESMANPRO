@@ -1,5 +1,12 @@
 import { StoreForm, HeroSlide } from '@/types/typings';
 import { CompiledWebsiteConfig } from '@/types/website-builder';
+import {
+  findOverrideValue,
+  findHeroSlideOverride,
+  getMaxOverrideSlideIndex,
+  isGenericPlaceholderHeadline,
+  isGenericPlaceholderSubline,
+} from './store-website-sync';
 
 /**
  * Bridges website builder configuration and section edits into StoreForm.
@@ -45,32 +52,96 @@ export function applyWebsiteConfigToStoreData(
     };
   }
 
-  // 2. Component overrides (Header, Footer, Brand, Hero)
+  // 2. Component overrides (Header, Footer, Brand, Hero) — unified canonical & legacy resolution
   const ov = config.componentOverrides || {};
-  const headerBrand =
-    ov['Header.brandName'] ||
-    ov['Header.storeName'] ||
-    ov['header.brandName'] ||
-    ov['header.storeName'] ||
-    ov['header.title'];
+  const headerBrand = findOverrideValue(
+    ov,
+    [
+      'Header.brandName',
+      'Header.storeName',
+      'header.brandName',
+      'header.storeName',
+      'header.title',
+      'global.global.header.Header.main.storeName',
+      'global.global.header.Header.main.brandName',
+    ],
+    [/\.header\.[^.]+\.[^.]+\.(?:storeName|brandName)$/i]
+  );
   if (headerBrand) data.name = headerBrand;
 
-  const headerLogo = ov['Header.logoUrl'] || ov['header.logoUrl'];
+  const headerLogo = findOverrideValue(
+    ov,
+    [
+      'Header.logoUrl',
+      'header.logoUrl',
+      'global.global.header.Header.main.logoUrl',
+    ],
+    [/\.header\.[^.]+\.[^.]+\.logoUrl$/i, /(?:^|\.)logoUrl$/i]
+  );
   if (headerLogo) data.logoUrl = headerLogo;
 
-  const footerBio = ov['Footer.bio'] || ov['footer.bio'] || ov['footer.description'];
+  const footerBio = findOverrideValue(
+    ov,
+    [
+      'Footer.bio',
+      'footer.bio',
+      'footer.description',
+      'Footer.description',
+      'global.global.footer.Footer.main.description',
+      'global.global.footer.Footer.main.bio',
+    ],
+    [/\.footer\.[^.]+\.[^.]+\.(?:bio|description)$/i]
+  );
   if (footerBio) data.description = footerBio;
 
-  const footerPhone = ov['Footer.contactPhone'] || ov['footer.contactPhone'] || ov['footer.phone'];
+  const footerPhone = findOverrideValue(
+    ov,
+    [
+      'Footer.contactPhone',
+      'footer.contactPhone',
+      'footer.phone',
+      'Footer.phone',
+      'global.global.footer.Footer.main.contactPhone',
+      'global.global.footer.Footer.main.phone',
+    ],
+    [/\.footer\.[^.]+\.[^.]+\.(?:contactPhone|phone)$/i]
+  );
   if (footerPhone) (data as any).contactPhone = footerPhone;
 
-  const footerEmail = ov['Footer.contactEmail'] || ov['footer.contactEmail'] || ov['footer.email'];
+  const footerEmail = findOverrideValue(
+    ov,
+    [
+      'Footer.contactEmail',
+      'footer.contactEmail',
+      'footer.email',
+      'Footer.email',
+      'global.global.footer.Footer.main.contactEmail',
+      'global.global.footer.Footer.main.email',
+    ],
+    [/\.footer\.[^.]+\.[^.]+\.(?:contactEmail|email)$/i]
+  );
   if (footerEmail) (data as any).contactEmail = footerEmail;
 
-  const footerAddr = ov['Footer.address'] || ov['footer.address'];
+  const footerAddr = findOverrideValue(
+    ov,
+    [
+      'Footer.address',
+      'footer.address',
+      'global.global.footer.Footer.main.address',
+    ],
+    [/\.footer\.[^.]+\.[^.]+\.address$/i]
+  );
   if (footerAddr) (data as any).address = footerAddr;
 
-  const announcement = ov['Header.announcementText'] || ov['header.announcementText'];
+  const announcement = findOverrideValue(
+    ov,
+    [
+      'Header.announcementText',
+      'header.announcementText',
+      'global.global.header.Header.main.announcementText',
+    ],
+    [/\.announcementText$/i]
+  );
   if (announcement) (data as any).tagline = announcement;
 
   // Ensure at least one hero slide exists IF neither data nor baseStoreData has slides
@@ -104,114 +175,57 @@ export function applyWebsiteConfigToStoreData(
     }
   }
 
-  // Apply hero overrides from componentOverrides across all slides
+  // Expand heroSlides array if overrides reference a higher slide index
+  const maxOverrideSlideIdx = getMaxOverrideSlideIndex(ov);
+  while (data.heroSlides.length <= maxOverrideSlideIdx) {
+    const nextIdx = data.heroSlides.length;
+    data.heroSlides.push({
+      id: `slide-${nextIdx + 1}`,
+      imageUrl: data.bannerUrl || '',
+      headline: '',
+      subline: '',
+      type: 'image',
+      companyId: (data as any).companyId || '',
+      productImageUrl: null,
+      ctaText: 'Explore',
+      ctaLink: '/products',
+      videoLink: null,
+      badgeText: '',
+      price: null,
+      endsAt: null,
+      order: nextIdx,
+      iconKey: null,
+      backgroundColor: null,
+      textColor: null,
+      stats: null,
+    });
+  }
+
+  // Apply hero overrides from componentOverrides across all slides using unified pattern resolver
   for (let idx = 0; idx < data.heroSlides.length; idx++) {
     const s = data.heroSlides[idx];
-    const headline =
-      ov[`company-portfolio.home.hero.slide${idx}.headline`] ||
-      ov[`company-portfolio-light.home.hero.slide${idx}.headline`] ||
-      ov[`ghuba.home.hero.slides.${idx}.headline`] ||
-      ov[`home.hero-slider.slides.${idx}.headline`] ||
-      ov[`slides.${idx}.headline`] ||
-      ov[`HeroSlider.slide${idx}.headline`] ||
-      ov[`HeroSlider.slide-${idx}.headline`] ||
-      (idx === 0
-        ? ov['hero.headline'] ||
-          ov['hero.title'] ||
-          ov['Hero.headline'] ||
-          ov['HeroSlider.headline'] ||
-          ov['hero-slider.headline'] ||
-          ov['RestaurantHero.headline'] ||
-          ov['ghuba.home.hero.title']
-        : undefined);
+    const headline = findHeroSlideOverride(ov, idx, ['headline', 'title']);
     if (headline) s.headline = headline;
 
-    const subline =
-      ov[`company-portfolio.home.hero.slide${idx}.subline`] ||
-      ov[`company-portfolio-light.home.hero.slide${idx}.subline`] ||
-      ov[`ghuba.home.hero.slides.${idx}.subline`] ||
-      ov[`home.hero-slider.slides.${idx}.subline`] ||
-      ov[`home.hero-slider.slides.${idx}.badgeText`] ||
-      ov[`slides.${idx}.subline`] ||
-      ov[`HeroSlider.slide${idx}.subline`] ||
-      ov[`HeroSlider.slide-${idx}.subline`] ||
-      (idx === 0
-        ? ov['hero.subline'] ||
-          ov['hero.description'] ||
-          ov['Hero.subline'] ||
-          ov['HeroSlider.subline'] ||
-          ov['hero-slider.subline'] ||
-          ov['RestaurantHero.subline'] ||
-          ov['ghuba.home.hero.subtitle']
-        : undefined);
+    const subline = findHeroSlideOverride(ov, idx, ['subline', 'eyebrow', 'description', 'subtitle']);
     if (subline) s.subline = subline;
 
-    const badgeText =
-      ov[`company-portfolio.home.hero.slide${idx}.badgeText`] ||
-      ov[`company-portfolio-light.home.hero.slide${idx}.badgeText`] ||
-      ov[`ghuba.home.hero.slides.${idx}.badgeText`] ||
-      ov[`home.hero-slider.slides.${idx}.badgeText`] ||
-      ov[`slides.${idx}.badgeText`];
+    const badgeText = findHeroSlideOverride(ov, idx, ['badgeText', 'badge']);
     if (badgeText) s.badgeText = badgeText;
 
-    const price =
-      ov[`ghuba.home.hero.slides.${idx}.price`] ||
-      ov[`home.hero-slider.slides.${idx}.price`] ||
-      ov[`slides.${idx}.price`];
+    const price = findHeroSlideOverride(ov, idx, ['price']);
     if (price) s.price = price;
 
-    const productImageUrl =
-      ov[`ghuba.home.hero.slides.${idx}.productImageUrl`] ||
-      ov[`home.hero-slider.slides.${idx}.productImageUrl`] ||
-      ov[`slides.${idx}.productImageUrl`];
+    const productImageUrl = findHeroSlideOverride(ov, idx, ['productImageUrl']);
     if (productImageUrl) s.productImageUrl = productImageUrl;
 
-    const ctaText =
-      ov[`company-portfolio.home.hero.slide${idx}.ctaText`] ||
-      ov[`company-portfolio-light.home.hero.slide${idx}.ctaText`] ||
-      ov[`ghuba.home.hero.slides.${idx}.ctaText`] ||
-      ov[`home.hero-slider.slides.${idx}.ctaText`] ||
-      ov[`slides.${idx}.ctaText`] ||
-      ov[`HeroSlider.slide${idx}.ctaText`] ||
-      ov[`HeroSlider.slide-${idx}.ctaText`] ||
-      (idx === 0
-        ? ov['hero.ctaText'] ||
-          ov['Hero.ctaText'] ||
-          ov['HeroSlider.ctaText'] ||
-          ov['hero-slider.ctaText']
-        : undefined);
+    const ctaText = findHeroSlideOverride(ov, idx, ['ctaText', 'primaryButtonText', 'buttonText']);
     if (ctaText) s.ctaText = ctaText;
 
-    const ctaLink =
-      ov[`company-portfolio.home.hero.slide${idx}.ctaLink`] ||
-      ov[`company-portfolio-light.home.hero.slide${idx}.ctaLink`] ||
-      ov[`ghuba.home.hero.slides.${idx}.ctaLink`] ||
-      ov[`home.hero-slider.slides.${idx}.ctaLink`] ||
-      ov[`slides.${idx}.ctaLink`] ||
-      ov[`HeroSlider.slide${idx}.ctaLink`] ||
-      ov[`HeroSlider.slide-${idx}.ctaLink`] ||
-      (idx === 0
-        ? ov['hero.ctaLink'] ||
-          ov['Hero.ctaLink'] ||
-          ov['HeroSlider.ctaLink'] ||
-          ov['hero-slider.ctaLink']
-        : undefined);
+    const ctaLink = findHeroSlideOverride(ov, idx, ['ctaLink', 'primaryButtonUrl', 'buttonUrl']);
     if (ctaLink) s.ctaLink = ctaLink;
 
-    const imageUrl =
-      ov[`company-portfolio.home.hero.slide${idx}.imageUrl`] ||
-      ov[`company-portfolio-light.home.hero.slide${idx}.imageUrl`] ||
-      ov[`ghuba.home.hero.slides.${idx}.imageUrl`] ||
-      ov[`home.hero-slider.slides.${idx}.imageUrl`] ||
-      ov[`slides.${idx}.imageUrl`] ||
-      ov[`HeroSlider.slide${idx}.imageUrl`] ||
-      ov[`HeroSlider.slide-${idx}.imageUrl`] ||
-      (idx === 0
-        ? ov['hero.imageUrl'] ||
-          ov['Hero.imageUrl'] ||
-          ov['HeroSlider.imageUrl'] ||
-          ov['hero-slider.imageUrl']
-        : undefined);
+    const imageUrl = findHeroSlideOverride(ov, idx, ['imageUrl', 'image', 'bgImage']);
     if (imageUrl) s.imageUrl = imageUrl;
   }
 
@@ -284,28 +298,86 @@ export function applyWebsiteConfigToStoreData(
             stats: s.stats || dbSlide?.stats || null,
           };
         });
-      } else if (!hasAuthenticDbSlides && (c.headline || c.title || c.subline || c.description || c.ctaText || c.imageUrl)) {
-        // Direct hero properties on section content (Only if store has no authentic DB slides!)
+      } else if (c.headline || c.title || c.subline || c.description || c.ctaText || c.imageUrl) {
+        // Direct hero properties on section content — apply non-generic user edits even when DB slides exist
         if (!data.heroSlides || data.heroSlides.length === 0) {
           data.heroSlides = [{} as any];
         }
-        const isGenericTemplateSample =
-          c.headline === "Driving Sustainable Impact & Innovation" ||
-          c.headline === "Corporate Hero Banner" ||
-          c.subline === "Delivering world-class solutions across sectors.";
+        const rawHeadline = c.headline || c.title;
+        const rawSubline = c.subline || c.eyebrow || c.description;
+        const useDirectHeadline = rawHeadline && !isGenericPlaceholderHeadline(rawHeadline);
+        const useDirectSubline = rawSubline && !isGenericPlaceholderSubline(rawSubline);
 
         data.heroSlides[0] = {
           ...data.heroSlides[0],
           id: data.heroSlides[0].id || 'slide-1',
-          headline: (!isGenericTemplateSample && (c.headline || c.title)) || data.heroSlides[0].headline || (data as any).tagline || data.name || 'Corporate Excellence',
-          subline: (!isGenericTemplateSample && (c.subline || c.eyebrow || c.description)) || data.heroSlides[0].subline || data.description || '',
-          ctaText: c.ctaText || c.primaryButtonText || data.heroSlides[0].ctaText || 'Review Portfolio',
-          ctaLink: c.ctaLink || c.primaryButtonUrl || data.heroSlides[0].ctaLink || '/products',
-          imageUrl: c.imageUrl || data.heroSlides[0].imageUrl || data.bannerUrl,
-          badgeText: c.badgeText || data.heroSlides[0].badgeText || data.name,
-          productImageUrl: c.productImageUrl || data.heroSlides[0].productImageUrl || null,
-          price: c.price || data.heroSlides[0].price || null,
+          headline:
+            findHeroSlideOverride(ov, 0, ['headline', 'title']) ||
+            (useDirectHeadline ? rawHeadline : undefined) ||
+            data.heroSlides[0].headline ||
+            (data as any).tagline ||
+            data.name ||
+            'Corporate Excellence',
+          subline:
+            findHeroSlideOverride(ov, 0, ['subline', 'eyebrow', 'description', 'subtitle']) ||
+            (useDirectSubline ? rawSubline : undefined) ||
+            data.heroSlides[0].subline ||
+            data.description ||
+            '',
+          ctaText:
+            findHeroSlideOverride(ov, 0, ['ctaText', 'primaryButtonText', 'buttonText']) ||
+            c.ctaText ||
+            c.primaryButtonText ||
+            data.heroSlides[0].ctaText ||
+            'Review Portfolio',
+          ctaLink:
+            findHeroSlideOverride(ov, 0, ['ctaLink', 'primaryButtonUrl', 'buttonUrl']) ||
+            c.ctaLink ||
+            c.primaryButtonUrl ||
+            data.heroSlides[0].ctaLink ||
+            '/products',
+          imageUrl:
+            findHeroSlideOverride(ov, 0, ['imageUrl', 'image', 'bgImage']) ||
+            c.imageUrl ||
+            data.heroSlides[0].imageUrl ||
+            data.bannerUrl,
+          badgeText:
+            findHeroSlideOverride(ov, 0, ['badgeText', 'badge']) ||
+            c.badgeText ||
+            data.heroSlides[0].badgeText ||
+            data.name,
+          productImageUrl:
+            findHeroSlideOverride(ov, 0, ['productImageUrl']) ||
+            c.productImageUrl ||
+            data.heroSlides[0].productImageUrl ||
+            null,
+          price:
+            findHeroSlideOverride(ov, 0, ['price']) ||
+            c.price ||
+            data.heroSlides[0].price ||
+            null,
         };
+      }
+
+      // Re-apply explicit slide-level componentOverrides so they always take precedence over section slides
+      for (let idx = 0; idx < data.heroSlides.length; idx++) {
+        const s = data.heroSlides[idx];
+        const hOv = findHeroSlideOverride(ov, idx, ['headline', 'title']);
+        if (hOv) s.headline = hOv;
+        const subOv = findHeroSlideOverride(ov, idx, ['subline', 'eyebrow', 'description', 'subtitle']);
+        if (subOv) s.subline = subOv;
+        const badgeOv = findHeroSlideOverride(ov, idx, ['badgeText', 'badge']);
+        if (badgeOv) s.badgeText = badgeOv;
+        const ctaTextOv = findHeroSlideOverride(ov, idx, ['ctaText', 'primaryButtonText', 'buttonText']);
+        if (ctaTextOv) s.ctaText = ctaTextOv;
+        const ctaLinkOv = findHeroSlideOverride(ov, idx, ['ctaLink', 'primaryButtonUrl', 'buttonUrl']);
+        if (ctaLinkOv) s.ctaLink = ctaLinkOv;
+        const imgOv = findHeroSlideOverride(ov, idx, ['imageUrl', 'image', 'bgImage']);
+        if (imgOv) s.imageUrl = imgOv;
+        const prodImgOv = findHeroSlideOverride(ov, idx, ['productImageUrl']);
+        if (prodImgOv) s.productImageUrl = prodImgOv;
+        const priceOv = findHeroSlideOverride(ov, idx, ['price']);
+        if (priceOv) s.price = priceOv;
       }
 
       // Propagate heroSlides onto section.content so direct child reads find it

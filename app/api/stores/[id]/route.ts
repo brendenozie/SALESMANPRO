@@ -8,7 +8,12 @@ import { revalidateCompanyCache, revalidateStore } from "@/lib/company-fetcher";
 import { encrypt } from "@/lib/crypto/aes";
 import { cacheDel, cacheGet, cacheSet, buildTenantCacheKey } from "@/lib/cache";
 import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
-import { compileWebsiteFromCompany } from "@/lib/website-builder/template-compiler";
+import {
+  syncCompanyToWebsiteConfig,
+  migrateWebsiteConfigToTemplate,
+  invalidateAllStoreAndWebsiteCaches,
+  hasUnpublishedDraftChanges,
+} from "@/lib/website-builder/store-website-sync";
 
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
@@ -49,11 +54,25 @@ async function getCompany(
       ShippingSettings: true,
       socialLinks: true,
       policies: true,
-      faqs: true,
-      testimonials: true,
-      heroSlides: true,
+      faqs: { orderBy: { order: "asc" } },
+      testimonials: { orderBy: { order: "asc" } },
+      heroSlides: { orderBy: { order: "asc" } },
       promotions: true,
+      CoreValues: true,
+      addresses: true,
       StoreCategory: { include: { category: true } },
+      CompanyLocation: { include: { location: true } },
+      website: {
+        select: {
+          id: true,
+          status: true,
+          templateKey: true,
+          publishedAt: true,
+          updatedAt: true,
+          draftConfig: true,
+          publishedConfig: true,
+        },
+      },
     },
   });
 
@@ -61,13 +80,33 @@ async function getCompany(
     return formatResponse(false, null, "Company not found", 404);
   }
 
+  const responseCompany: any = {
+    ...company,
+    websiteSyncStatus: company.website
+      ? {
+          status: company.website.status,
+          templateKey: company.website.templateKey,
+          publishedAt: company.website.publishedAt,
+          updatedAt: company.website.updatedAt,
+          hasUnpublishedDraft: hasUnpublishedDraftChanges(
+            company.website.draftConfig,
+            company.website.publishedConfig
+          ),
+        }
+      : null,
+  };
+  if (responseCompany.website) {
+    delete responseCompany.website.draftConfig;
+    delete responseCompany.website.publishedConfig;
+  }
+
   try {
-    await cacheSet(cacheKey, company, 300); // Cache for 5 minutes
+    await cacheSet(cacheKey, responseCompany, 300); // Cache for 5 minutes
   } catch (e) {
     console.error("Failed to cache company data:", e);
   }
 
-  return formatResponse(true, company, "Company fetched successfully");
+  return formatResponse(true, responseCompany, "Company fetched successfully");
 }
 
 
@@ -121,9 +160,17 @@ async function updateCompany(
     ...companyData
   } = parseResult.data;
 
-  // ⚡ Get old values first to clear out historical domains from cache if changed
+  // ⚡ Get old values + relations first for diff-based Website sync & optimistic concurrency check
   const companyToUpdate = await prisma.company.findFirst({
     where: { id, userId: session.user.id },
+    include: {
+      heroSlides: { orderBy: { order: "asc" } },
+      CoreValues: true,
+      faqs: { orderBy: { order: "asc" } },
+      testimonials: { orderBy: { order: "asc" } },
+      promotions: true,
+      SEO: true,
+    },
   });
 
   if (!companyToUpdate) {
@@ -133,6 +180,26 @@ async function updateCompany(
       "Company not found or unauthorized",
       404,
     );
+  }
+
+  // Optimistic concurrency guard: prevent stale Store Edit tabs from silently overwriting newer Website Builder publishes
+  const expectedUpdatedAt = body?.expectedUpdatedAt;
+  const forceOverwrite = Boolean(body?.forceOverwrite);
+  if (expectedUpdatedAt && !forceOverwrite && companyToUpdate.updatedAt) {
+    const clientTs = new Date(expectedUpdatedAt).getTime();
+    const serverTs = new Date(companyToUpdate.updatedAt).getTime();
+    if (!isNaN(clientTs) && !isNaN(serverTs) && serverTs - clientTs > 2000) {
+      return formatResponse(
+        false,
+        {
+          code: "STALE_STORE_DATA",
+          serverUpdatedAt: companyToUpdate.updatedAt.toISOString(),
+          clientUpdatedAt: new Date(clientTs).toISOString(),
+        },
+        "This store was recently updated (for example via the Website Builder or another tab). Reload to view the latest changes before saving, or confirm to overwrite.",
+        409,
+      );
+    }
   }
 
   const cacheKey = `company:${id}`;
@@ -338,117 +405,133 @@ async function updateCompany(
     },
   });
 
-  // Sync website draft and published configs with updated heroSlides if a website exists
-  if (heroSlides) {
-    try {
-      const website = await prisma.website.findUnique({
-        where: { companyId: id },
-      });
-      if (website) {
-        const syncHeroSection = (config: any) => {
-          if (!config || !Array.isArray(config.sections)) return config;
-          const updatedSections = config.sections.map((sec: any) => {
-            const key = `${sec.type || ''} ${sec.id || ''} ${sec.component || ''}`.toLowerCase();
-            if (key.includes('hero')) {
-              return {
-                ...sec,
-                content: {
-                  ...(sec.content || {}),
-                  slides: heroSlides.map((h: any, idx: number) => ({
-                    id: h.id || `slide-${idx + 1}`,
-                    headline: h.headline || '',
-                    subline: h.subline || '',
-                    imageUrl: h.imageUrl || '',
-                    productImageUrl: h.productImageUrl || null,
-                    badgeText: h.badgeText || '',
-                    price: h.price || null,
-                    ctaText: h.ctaText || 'Shop Now',
-                    ctaLink: h.ctaLink || '/products',
-                    videoLink: h.videoLink || null,
-                    type: h.type || 'image',
-                  })),
-                  heroSlides: heroSlides,
-                },
-              };
-            }
-            return sec;
-          });
-          return { ...config, sections: updatedSections };
-        };
-
-        const updatedDraft = website.draftConfig ? syncHeroSection(website.draftConfig) : undefined;
-        const updatedPublished = website.publishedConfig ? syncHeroSection(website.publishedConfig) : undefined;
-
-        await prisma.website.update({
-          where: { id: website.id },
-          data: {
-            ...(updatedDraft ? { draftConfig: updatedDraft } : {}),
-            ...(updatedPublished ? { publishedConfig: updatedPublished } : {}),
-          },
-        });
-      }
-    } catch (e) {
-      console.error("Failed to sync website hero slides config:", e);
-    }
-  }
-
-  // 🔄 Sync website templateKey and recompile config if category or variant changed
+  // ==========================================
+  // 🔄 BIDIRECTIONAL SYNC: COMPANY -> WEBSITE (DRAFT + PUBLISHED)
+  // ==========================================
   try {
-    const newCanonical = resolveCanonicalTemplate(
-      updatedCompany.category,
-      updatedCompany.variant
-    );
     const existingWebsite = await prisma.website.findUnique({
       where: { companyId: id },
+      include: {
+        revisions: {
+          orderBy: { versionNumber: "desc" },
+          take: 1,
+        },
+      },
     });
-    if (existingWebsite && existingWebsite.templateKey !== newCanonical.id) {
-      const fullCompany = await prisma.company.findUnique({
+
+    if (existingWebsite) {
+      const fullUpdatedCompany = await prisma.company.findUnique({
         where: { id },
         include: {
-          heroSlides: true,
+          heroSlides: { orderBy: { order: "asc" } },
+          CoreValues: true,
+          faqs: { orderBy: { order: "asc" } },
+          testimonials: { orderBy: { order: "asc" } },
+          promotions: true,
           socialLinks: true,
           policies: true,
-          testimonials: true,
+          addresses: true,
+          SEO: true,
           StoreCategory: { include: { category: true } },
           CompanyLocation: { include: { location: true } },
         },
       });
-      if (fullCompany) {
-        const recompiled = compileWebsiteFromCompany(fullCompany);
-        await prisma.website.update({
-          where: { id: existingWebsite.id },
-          data: {
-            templateKey: newCanonical.id,
-            draftConfig: recompiled as any,
-            publishedConfig: recompiled as any,
-          },
-        });
+
+      if (fullUpdatedCompany) {
+        const newCanonical = resolveCanonicalTemplate(
+          fullUpdatedCompany.category,
+          fullUpdatedCompany.variant
+        );
+        const categoryOrVariantChanged =
+          fullUpdatedCompany.category !== companyToUpdate.category ||
+          fullUpdatedCompany.variant !== companyToUpdate.variant;
+        const templateChanged =
+          categoryOrVariantChanged && existingWebsite.templateKey !== newCanonical.id;
+
+        const nextDraft = existingWebsite.draftConfig
+          ? templateChanged
+            ? migrateWebsiteConfigToTemplate(
+                existingWebsite.draftConfig as any,
+                fullUpdatedCompany,
+                newCanonical
+              )
+            : syncCompanyToWebsiteConfig(
+                existingWebsite.draftConfig as any,
+                fullUpdatedCompany,
+                companyToUpdate
+              )
+          : undefined;
+
+        const nextPublished = existingWebsite.publishedConfig
+          ? templateChanged
+            ? migrateWebsiteConfigToTemplate(
+                existingWebsite.publishedConfig as any,
+                fullUpdatedCompany,
+                newCanonical
+              )
+            : syncCompanyToWebsiteConfig(
+                existingWebsite.publishedConfig as any,
+                fullUpdatedCompany,
+                companyToUpdate
+              )
+          : undefined;
+
+        const nextVersion = (existingWebsite.revisions?.[0]?.versionNumber || 0) + 1;
+        const snapshotConfig = nextPublished || nextDraft;
+
+        await prisma.$transaction([
+          prisma.website.update({
+            where: { id: existingWebsite.id },
+            data: {
+              name: fullUpdatedCompany.name || existingWebsite.name,
+              ...(templateChanged ? { templateKey: newCanonical.id } : {}),
+              ...(nextDraft
+                ? {
+                    draftConfig: nextDraft as any,
+                    theme: nextDraft.theme as any,
+                    navigation: nextDraft.navigation as any,
+                  }
+                : {}),
+              ...(nextPublished ? { publishedConfig: nextPublished as any } : {}),
+              updatedAt: new Date(),
+            },
+          }),
+          ...(snapshotConfig
+            ? [
+                prisma.websiteRevision.create({
+                  data: {
+                    websiteId: existingWebsite.id,
+                    companyId: id,
+                    versionNumber: nextVersion,
+                    changeSummary: templateChanged
+                      ? `Store profile & template (${newCanonical.name}) updated via Store Edit`
+                      : "Store profile content synced via Store Edit",
+                    source: "STORE_EDIT",
+                    snapshot: snapshotConfig as any,
+                    publishedBy: session.user.id,
+                  },
+                }),
+              ]
+            : []),
+        ]);
       }
     }
   } catch (e) {
-    console.error("Failed to sync website template on store update:", e);
+    console.error("Failed to synchronize Website config on Store Edit update:", e);
   }
 
   // ==========================================
-  // ♻️ PRUNING NEXT.JS & REDIS/KV CACHE LAYERS
+  // ♻️ UNIFIED CACHE INVALIDATION (ALL LAYERS)
   // ==========================================
   try {
-    // 1️⃣ Purge Next.js framework-level tags for both slug & custom domain variants
-    if (updatedCompany.slug) await revalidateCompanyCache(updatedCompany.slug);
-    if (updatedCompany.domain)
-      await revalidateCompanyCache(updatedCompany.domain);
-
-    // Fallback security if handles changed: purge historic records
-    if (oldSlug && oldSlug !== updatedCompany.slug)
-      await revalidateCompanyCache(oldSlug);
-    if (oldDomain && oldDomain !== updatedCompany.domain)
-      await revalidateCompanyCache(oldDomain);
-
-    // 2️⃣ Purge sub-caches using your helper function (products, items, categories)
-    revalidateStore(updatedCompany.id);
-
-    // 3️⃣ Kill runtime key-value store instances
-    await cacheDel(`user:${session.user.id}:companies`);
+    await invalidateAllStoreAndWebsiteCaches({
+      companyId: updatedCompany.id,
+      slug: updatedCompany.slug,
+      domain: updatedCompany.domain,
+      oldSlug,
+      oldDomain,
+      userId: session.user.id,
+    });
     await cacheDel(cacheKey);
   } catch (e) {
     console.error("Failed to fully invalidate company cache pipelines:", e);

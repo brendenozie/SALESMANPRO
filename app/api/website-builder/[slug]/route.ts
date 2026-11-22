@@ -53,7 +53,7 @@ export async function GET(req: Request, { params }: RouteParams) {
       return formatResponse(false, null, "Forbidden: You do not have access to this store's website configuration", 403);
     }
 
-    const { website, config, isNew } = await getOrCreateWebsite(slug);
+    const { website, config, isNew, hasUnpublishedDraft } = await getOrCreateWebsite(slug);
     const revisions = await getWebsiteRevisions(company.id);
 
     return NextResponse.json({
@@ -67,6 +67,8 @@ export async function GET(req: Request, { params }: RouteParams) {
         contactEmail: company.contactEmail,
         status: website.status,
         publishedAt: website.publishedAt,
+        websiteUpdatedAt: website.updatedAt,
+        hasUnpublishedDraft,
         config,
         revisions,
         isNew,
@@ -131,15 +133,18 @@ export async function POST(req: Request, { params }: RouteParams) {
       const publishResult = await publishWebsite(
         company.id,
         changeSummary || "Published updates from Website Builder",
-        (session.user as any)?.id
+        (session.user as any)?.id,
+        draftConfig || undefined
       );
       const revisions = await getWebsiteRevisions(company.id);
       return NextResponse.json({
         success: true,
-        message: `Website published successfully (v${publishResult.versionNumber})`,
+        message: `Website published and synced with store profile (v${publishResult.versionNumber})`,
         data: {
           config: publishResult.publishedConfig,
           versionNumber: publishResult.versionNumber,
+          companyUpdatedAt: publishResult.companyUpdatedAt,
+          syncedToStore: true,
           revisions,
         },
       });

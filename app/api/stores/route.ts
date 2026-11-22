@@ -9,6 +9,9 @@ import { encrypt } from "@/lib/crypto/aes";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { creditLedger } from "@/lib/ai/creditLedger";
 import { AUTHORITATIVE_PLANS } from "@/lib/subscriptions/subscription-plans";
+import { compileWebsiteFromCompany } from "@/lib/website-builder/template-compiler";
+import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
+import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -329,6 +332,7 @@ async function getCompanies(req: Request, context: HandlerContext) {
 // POST a new company
 // =======================
 async function createCompany(req: Request, context: HandlerContext) {
+  const { user } = context;
   const body = await req.json();
   const companyId = context.companyId || (context as any).user?.companyId || body.companyId;
   const parseResult = companySchema.safeParse(body);
@@ -612,14 +616,66 @@ async function createCompany(req: Request, context: HandlerContext) {
       console.error("⚠️ Failed to grant welcome AI credits:", creditErr);
     }
 
-    await cacheDel(`user:${user.id}:companies*`);
+    // Deterministically initialize Website configuration in sync with newly created Company
+    try {
+      const fullNewCompany = await prisma.company.findUnique({
+        where: { id: newCompany.id },
+        include: {
+          socialLinks: true,
+          policies: true,
+          faqs: true,
+          testimonials: true,
+          heroSlides: { orderBy: { order: "asc" } },
+          promotions: true,
+          CoreValues: true,
+          addresses: true,
+          SEO: true,
+        },
+      });
+      if (fullNewCompany) {
+        const canonical = resolveCanonicalTemplate(
+          fullNewCompany.category,
+          fullNewCompany.variant
+        );
+        const compiledConfig = compileWebsiteFromCompany(fullNewCompany);
+        compiledConfig.templateKey = canonical.id;
 
-    if (newCompany.slug) {
-      await revalidateCompanyCache(newCompany.slug);
+        await prisma.website.upsert({
+          where: { companyId: newCompany.id },
+          create: {
+            companyId: newCompany.id,
+            name: fullNewCompany.name || "Store Website",
+            templateKey: canonical.id,
+            theme: compiledConfig.theme as any,
+            navigation: compiledConfig.navigation as any,
+            draftConfig: compiledConfig as any,
+            publishedConfig: compiledConfig as any,
+            status: "PUBLISHED",
+            publishedAt: new Date(),
+            revisions: {
+              create: {
+                companyId: newCompany.id,
+                versionNumber: 1,
+                changeSummary: "Initial website configuration created during store onboarding",
+                source: "INITIAL",
+                snapshot: compiledConfig as any,
+                publishedBy: user.id,
+              },
+            },
+          },
+          update: {},
+        });
+      }
+    } catch (websiteInitErr) {
+      console.error("⚠️ Failed to initialize Website during store creation (will lazily synthesize on builder open):", websiteInitErr);
     }
-    if (newCompany.domain) {
-      await revalidateCompanyCache(newCompany.domain);
-    }
+
+    await invalidateAllStoreAndWebsiteCaches({
+      companyId: newCompany.id,
+      slug: newCompany.slug,
+      domain: newCompany.domain,
+      userId: user.id,
+    });
 
     const responsePayload = {
       ...newCompany,

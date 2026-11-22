@@ -2089,18 +2089,59 @@ export default function CreateStoreForm({
         isGhubaEnabled: ps.isGhubaEnabled ?? (!hasCustomGateway ? true : false),
       };
 
-      const toSend = {
+      const toSend: any = {
         ...payload,
         paymentSettings: finalPaymentSettings,
         StoreCategory: selectedCategoriesArray,
         userId: session.user.id,
+        ...(isEdit && initialData?.updatedAt
+          ? { expectedUpdatedAt: initialData.updatedAt }
+          : {}),
       };
 
-      const res = await fetch(apiStoresUrl, {
+      let res = await fetch(apiStoresUrl, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(toSend),
       });
+
+      // Handle optimistic concurrency conflict (e.g. Website Builder published newer changes while this form was open)
+      if (res.status === 409) {
+        const conflictText = await res.text();
+        let conflictJson: any = null;
+        try {
+          conflictJson = JSON.parse(conflictText);
+        } catch {}
+
+        if (conflictJson?.data?.code === "STALE_STORE_DATA") {
+          const shouldOverwrite =
+            typeof window !== "undefined" &&
+            window.confirm(
+              "This store was recently updated in the Website Builder or another tab.\n\nClick Cancel to reload the latest changes (recommended), or OK to overwrite with this form."
+            );
+
+          if (!shouldOverwrite) {
+            setIsSubmitting(false);
+            toast("Reloading latest store data...", { icon: "🔄" });
+            if (typeof window !== "undefined") {
+              window.location.reload();
+            }
+            return;
+          }
+
+          res = await fetch(apiStoresUrl, {
+            method,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...toSend, forceOverwrite: true }),
+          });
+        } else {
+          setIsSubmitting(false);
+          const msg = conflictJson?.message || "Conflict saving store.";
+          toast.error(msg);
+          setSubmissionError(msg);
+          return;
+        }
+      }
 
       if (!res.ok) {
         const text = await res.text();
