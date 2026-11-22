@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-11-22T21:44:22.957Z",
+  "generatedAt": "2026-11-22T22:40:06.120Z",
   "totals": {
-    "totalRoutes": 3721,
-    "pages": 1400,
+    "totalRoutes": 3707,
+    "pages": 1386,
     "apiRouteFiles": 1400,
     "apiMethodHandlers": 2318,
     "serverActionFiles": 3,
     "serverActionHandlers": 3,
-    "layoutsCount": 38,
+    "layoutsCount": 36,
     "pagesRouterCount": 0
   },
   "criticalRouteIds": [

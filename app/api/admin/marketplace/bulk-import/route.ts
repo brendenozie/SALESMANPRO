@@ -109,7 +109,9 @@ async function handlePost(req: Request, context: any) {
 
 export const GET = withApiHandler(handleGet, {
   requireAuth: true,
-  requireTenant: false,
+  requireTenant: true,
+  requireRateLimit: true,
+  allowedRoles: ["SUPER_ADMIN", "ADMIN", "COMPANY_ADMIN", "MANAGER", "STAFF"],
 });
 
 export const POST = withApiHandler(handlePost, {

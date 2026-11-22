@@ -3,15 +3,41 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { NextRequest, NextResponse } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
   export const GET = withApiHandler(
-    async (request: NextRequest, context) => {
+    async (
+      request: NextRequest,
+      context,
+      routeContext: { params: Promise<{ slug: string }> | { slug: string } }
+    ) => {
+      const resolvedParams = await Promise.resolve(routeContext.params);
+      const slug = resolvedParams?.slug;
       const { searchParams } = new URL(request.url);
       const requestedUserId = searchParams.get("userId");
       const role = (context.user?.role || "").toUpperCase();
 
-      if (requestedUserId && requestedUserId !== context.user!.id && !["SUPER_ADMIN", "ADMIN", "STAFF"].includes(role)) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      const company = slug
+        ? await prisma.company.findUnique({
+            where: { slug },
+            select: { id: true, slug: true },
+          })
+        : null;
+
+      if (!company) {
+        return formatResponse(false, null, "Store not found", 404);
+      }
+
+      if (requestedUserId && requestedUserId !== context.user!.id) {
+        if (!["SUPER_ADMIN", "ADMIN", "STAFF"].includes(role)) {
+          return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
+        if (role !== "SUPER_ADMIN") {
+          const scope = await resolveAuthorizedCompany(context.user as any, company.id);
+          if (!scope.authorized) {
+            return NextResponse.json({ error: "Forbidden: Store access denied" }, { status: 403 });
+          }
+        }
       }
 
       const userId = requestedUserId || context.user!.id;
@@ -20,7 +46,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
       try {
         // 1. Fetch the Educator AND their associated companyId
 
-        const cacheKey = buildTenantCacheKey(userId, "educator", {});
+        const cacheKey = buildTenantCacheKey(`${company.id}:${userId}`, "educator", {});
 
         try {
           const cached = await cacheGet(cacheKey);
@@ -49,6 +75,10 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
         const effectiveCompanyId = educator.Company?.id;
 
         if (!effectiveCompanyId) return formatResponse(false, null, "Company ID is required", 400);
+
+        if (effectiveCompanyId !== company.id && role !== "SUPER_ADMIN") {
+          return formatResponse(false, null, "Forbidden: Educator does not belong to this store", 403);
+        }
 
         // 2. Fetch Classes/Timetable using the discovered companyId
         const classesScheduled = await prisma.classSchedule.findMany({

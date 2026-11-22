@@ -66,7 +66,7 @@ export const GET = withApiHandler(
       return NextResponse.json({ error: "Failed to load packages" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN"] }
 );
 
 export const POST = withApiHandler(
@@ -74,8 +74,8 @@ export const POST = withApiHandler(
     try {
       const parsed = await parseJsonBody(req, createCapacityPackageSchema);
       if (!parsed.success) {
-      return parsed.response;
-    }
+        return parsed.response;
+      }
 
       const {
         name,
@@ -119,7 +119,7 @@ export const POST = withApiHandler(
       return NextResponse.json({ error: "Failed to create package" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN"] }
 );
 
 export const PATCH = withApiHandler(
@@ -127,8 +127,8 @@ export const PATCH = withApiHandler(
     try {
       const parsed = await parseJsonBody(req, patchCapacityPackageSchema);
       if (!parsed.success) {
-      return parsed.response;
-    }
+        return parsed.response;
+      }
 
       const {
         id,
@@ -168,5 +168,5 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ error: "Failed to update package" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN"] }
 );

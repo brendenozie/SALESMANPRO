@@ -7,11 +7,49 @@ import prisma from "@/server/db/prismadb";
 import { redisConnection } from "@/lib/redis";
 import { getWhatsAppWorkerHealth } from "@/lib/whatsapp/workerHealth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { getAuthSession } from "@/lib/auth";
+import { enforceApiRouteAccess } from "@/lib/route-access/enforcement";
 
 export async function GET(req: Request) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
   if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
     return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
+  }
+
+  const secret = process.env.HEALTH_CHECK_SECRET || process.env.CRON_SECRET;
+  const suppliedSecret =
+    req.headers.get("x-health-secret") ||
+    req.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ||
+    "";
+  const hasValidSecret = Boolean(secret && suppliedSecret && suppliedSecret === secret);
+
+  let authUser: any = null;
+  if (!hasValidSecret) {
+    const auth = await verifyAuth(req);
+    if (auth.success && auth.user) {
+      authUser = auth.user;
+    } else {
+      const session = await getAuthSession();
+      authUser = session?.user || null;
+    }
+
+    const role = (authUser?.role || "").toUpperCase();
+    if (!authUser?.id || !["SUPER_ADMIN", "ADMIN", "GHUBA_ADMIN"].includes(role)) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    }
+  }
+
+  const accessDenial = await enforceApiRouteAccess(req, {
+    pathname: "/api/whatsapp/health",
+    method: "GET",
+    user: hasValidSecret
+      ? { id: "system-health-probe", role: "SUPER_ADMIN", isActive: true, emailVerified: true }
+      : authUser,
+    authoritativeCompanyId: authUser?.companyId || null,
+  });
+  if (accessDenial) {
+    return accessDenial;
   }
 
   const startTime = Date.now();

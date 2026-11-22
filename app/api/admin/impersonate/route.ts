@@ -19,11 +19,11 @@ export const POST = withApiHandler(
     try {
       const parsed = await parseJsonBody(req, impersonateSchema);
       if (!parsed.success) {
-      return parsed.response;
-    }
+        return parsed.response;
+      }
 
       const { slug } = parsed.data;
-      const companyId = context.companyId || parsed.data.companyId;
+      const companyId = parsed.data.companyId;
 
       const company = await prisma.company.findFirst({
         where: companyId ? { id: companyId } : { slug },
@@ -57,6 +57,7 @@ export const POST = withApiHandler(
         maxAge: 3600, // 1 hour
         httpOnly: false, // Accessible to client banner component
         sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
       });
 
       return NextResponse.json({
@@ -77,7 +78,7 @@ export const POST = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
 );
 
 export const GET = withApiHandler(
@@ -96,5 +97,5 @@ export const GET = withApiHandler(
       return NextResponse.json({ isImpersonating: false });
     }
   },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
 );

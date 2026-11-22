@@ -363,12 +363,14 @@ function extractAuthSignals(sourceText: string, method: string, pattern: string)
   if (/\bgetPDFSessionIdentity\b/.test(sourceText)) authMechanisms.push("getPDFSessionIdentity");
   if (/\bresolveSchoolActorContext\b/.test(sourceText)) authMechanisms.push("resolveSchoolActorContext");
   if (/\brequireCloudStorageAdmin\b/.test(sourceText)) authMechanisms.push("requireCloudStorageAdmin");
+  if (/\bMascotContextResolver\b/.test(sourceText)) authMechanisms.push("MascotContextResolver");
+  if (/\bverifyOAuthState\b/.test(sourceText)) authMechanisms.push("oauthStateHmac");
   if (/\bresolveAgentContext\b|\bassertAgentRouteAccess\b|\bassertAgentApiAccess\b/.test(sourceText)) {
     authMechanisms.push("agentGuard");
   }
   if (/\bverifyBackupSecret\b/.test(sourceText)) authMechanisms.push("verifyBackupSecret");
-  if (/CRON_SECRET|x-cron-secret/i.test(sourceText)) authMechanisms.push("cronSecret");
-  if (/x-device-key|verifyRegisteredDeviceAccess/i.test(sourceText)) authMechanisms.push("deviceAuth");
+  if (/CRON_SECRET|x-cron-secret|HEALTH_CHECK_SECRET/i.test(sourceText)) authMechanisms.push("cronSecret");
+  if (/x-device-key|verifyRegisteredDeviceAccess|accessDevice\.findUnique/i.test(sourceText)) authMechanisms.push("deviceAuth");
   if (/createHmac|constructEvent|x-paystack-signature|stripe-signature|x-hub-signature/i.test(sourceText)) {
     authMechanisms.push("webhookSignature");
   }
@@ -391,7 +393,7 @@ function extractAuthSignals(sourceText: string, method: string, pattern: string)
 
   const tenantProtected =
     (usesWah && !wahDisablesTenant && (pattern.startsWith("/api/admin") || /requireTenant\s*:\s*true/.test(sourceText))) ||
-    /resolveAuthorizedCompany|canAccessCompanyAdmin|resolveAIAuth|resolveSchoolActorContext|resolveAgentContext|assertAgentApiAccess/.test(
+    /resolveAuthorizedCompany|canAccessCompanyAdmin|resolveAIAuth|resolveSchoolActorContext|resolveAgentContext|assertAgentApiAccess|MascotContextResolver/.test(
       sourceText
     );
 
@@ -446,7 +448,12 @@ function extractAuthSignals(sourceText: string, method: string, pattern: string)
     pattern.startsWith("/admin/") ||
     pattern.startsWith("/agents/") ||
     pattern.startsWith("/dashboards") ||
-    pattern.startsWith("/stores");
+    pattern.startsWith("/stores") ||
+    pattern.startsWith("/doctor") ||
+    pattern.startsWith("/patient") ||
+    pattern.startsWith("/clients") ||
+    pattern.startsWith("/pos") ||
+    pattern.startsWith("/school");
 
   const authSigRaw = JSON.stringify({
     authMechanisms: authMechanisms.sort(),
@@ -577,6 +584,8 @@ function determineRiskAndPolicy(params: {
   middlewareProtected: boolean;
   tenantProtected: boolean;
   isCritical: boolean;
+  requiredRoles?: string[];
+  authMechanisms?: string[];
 }): {
   riskLevel: RouteRiskLevel;
   accessScope: RouteAccessScope;
@@ -592,6 +601,8 @@ function determineRiskAndPolicy(params: {
     middlewareProtected,
     tenantProtected,
     isCritical,
+    requiredRoles = [],
+    authMechanisms = [],
   } = params;
 
   const isMutating = ["POST", "PUT", "PATCH", "DELETE", "ACTION"].includes(method);
@@ -638,12 +649,25 @@ function determineRiskAndPolicy(params: {
   }
 
   if (routeClass === "ADMIN") {
+    const isPlatformAdminOnly =
+      requiredRoles.length > 0 &&
+      requiredRoles.every((r) => r === "SUPER_ADMIN" || r === "GHUBA_ADMIN");
+    const isDeviceScoped =
+      authMechanisms.includes("deviceAuth") && authMechanisms.includes("routeAccessGuard");
+
     return {
       riskLevel: isMutating ? "HIGH" : "MEDIUM",
-      accessScope: "ADMIN_ONLY",
-      recommendedPolicy: "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      accessScope: isPlatformAdminOnly ? "SUPER_ADMIN_ONLY" : "ADMIN_ONLY",
+      recommendedPolicy: isPlatformAdminOnly
+        ? "Require platform SUPER_ADMIN / GHUBA_ADMIN role + audit logging."
+        : "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
       insufficiencyReason:
-        !serverProtected || (routeType === "API" && !tenantProtected && !pattern.startsWith("/api/admin/setup"))
+        !serverProtected ||
+          (routeType === "API" &&
+            !tenantProtected &&
+            !isPlatformAdminOnly &&
+            !isDeviceScoped &&
+            !pattern.startsWith("/api/admin/setup"))
           ? "Admin route lacks complete server-side auth or tenant isolation enforcement."
           : null,
     };
@@ -917,6 +941,8 @@ export function discoverApplicationRoutes(rootDir: string = process.cwd()): Disc
         middlewareProtected: auth.middlewareProtected,
         tenantProtected: auth.tenantProtected,
         isCritical,
+        requiredRoles: auth.requiredRoles,
+        authMechanisms: auth.authMechanisms,
       });
 
       const routeId = `api:${method}:${pattern}`;

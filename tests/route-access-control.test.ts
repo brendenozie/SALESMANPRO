@@ -109,12 +109,22 @@ async function main() {
   const discovery = discoverApplicationRoutes(process.cwd());
 
   await test("1.1 Route Discovery scans all Next.js App Router pages, APIs, and Server Actions", () => {
-    assert.ok(discovery.summary.totals.pages >= 1400, `Expected >=1400 pages, got ${discovery.summary.totals.pages}`);
+    assert.ok(discovery.summary.totals.pages >= 1380, `Expected >=1380 pages, got ${discovery.summary.totals.pages}`);
     assert.ok(discovery.summary.totals.apiRouteFiles >= 1390, `Expected >=1390 API files, got ${discovery.summary.totals.apiRouteFiles}`);
     assert.ok(discovery.summary.totals.apiMethodHandlers >= 2290, `Expected >=2290 API handlers`);
     assert.equal(discovery.summary.totals.pagesRouterCount, 0);
     assert.ok(discovery.summary.totals.serverActionHandlers >= 3);
-    assert.ok(discovery.summary.protectionSummary.duplicatePolicyGroupCount >= 20, "Duplicate/legacy route groups must be detected");
+    assert.ok(discovery.summary.protectionSummary.duplicatePolicyGroupCount >= 10, "Duplicate/legacy route groups must be detected");
+    assert.equal(
+      discovery.summary.protectionSummary.insufficientProtectionCount,
+      0,
+      `Expected 0 insufficient-protection findings, got ${discovery.summary.protectionSummary.insufficientProtectionCount}`
+    );
+    assert.equal(
+      fs.existsSync(path.join(process.cwd(), "app/agent")),
+      false,
+      "Legacy duplicate app/agent directory must be retired"
+    );
   });
 
   await test("1.2 Dynamic route patterns normalized and matched cleanly via CompiledRouteIndex", () => {
@@ -807,6 +817,42 @@ async function main() {
       "utf8"
     );
     assert.ok(!backupCronSrc.includes('role === "ADMIN"'));
+
+    const impersonateSrc = fs.readFileSync(
+      path.join(process.cwd(), "app/api/admin/impersonate/route.ts"),
+      "utf8"
+    );
+    assert.ok(!impersonateSrc.includes('allowedRoles: ["SUPER_ADMIN", "ADMIN"]'));
+    assert.ok(impersonateSrc.includes('allowedRoles: ["SUPER_ADMIN"]'));
+
+    for (const superOnlyPath of [
+      "app/api/admin/companies/[id]/subscriptions/route.ts",
+      "app/api/admin/companies-full-list/[id]/subscriptions/route.ts",
+      "app/api/admin/companies/[id]/clone/route.ts",
+      "app/api/admin/db/restore/progress/route.ts",
+    ]) {
+      const src = fs.readFileSync(path.join(process.cwd(), superOnlyPath), "utf8");
+      assert.ok(!src.includes('allowedRoles: ["SUPER_ADMIN", "ADMIN"]'), `${superOnlyPath} must restrict to SUPER_ADMIN`);
+      assert.ok(src.includes('allowedRoles: ["SUPER_ADMIN"]'), `${superOnlyPath} must require SUPER_ADMIN`);
+    }
+
+    const userRestoreSrc = fs.readFileSync(
+      path.join(process.cwd(), "app/api/user/restore/route.ts"),
+      "utf8"
+    );
+    assert.ok(userRestoreSrc.includes("withApiHandler") && userRestoreSrc.includes("requireAuth: true"));
+
+    const admsSrc = fs.readFileSync(
+      path.join(process.cwd(), "app/api/access/adms/route.ts"),
+      "utf8"
+    );
+    assert.ok(admsSrc.includes("accessDevice.findUnique") && admsSrc.includes("enforceApiRouteAccess"));
+
+    const mascotResolverSrc = fs.readFileSync(
+      path.join(process.cwd(), "lib/ai/mascot/contextResolver.ts"),
+      "utf8"
+    );
+    assert.ok(mascotResolverSrc.includes("evaluateRouteAccess"));
   });
 
   await test("3.3 Representative route families & real withApiHandler integration verification", async () => {

@@ -98,7 +98,7 @@ export default async function SuperAdminLayout({
   try {
     const h = await headers();
     currentPathname = h.get("x-route-pathname") || currentPathname;
-  } catch {}
+  } catch { }
 
   if (
     currentPathname.startsWith("/super-admin/system/route-access") &&

@@ -18,7 +18,7 @@ export const POST = withApiHandler(
       return NextResponse.json({ success: false, error: "Failed to terminate impersonation session" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
 );
 
 export const GET = withApiHandler(
@@ -28,5 +28,5 @@ export const GET = withApiHandler(
 
     return NextResponse.redirect(new URL("/admin/ghuba/companies-full-site", req.url));
   },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
 );

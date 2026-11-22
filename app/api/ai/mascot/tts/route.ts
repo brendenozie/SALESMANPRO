@@ -19,6 +19,7 @@ import { authOptions } from "@/lib/auth";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { superAdminAIService } from "@/lib/ai/superAdminService";
 import { MascotVoiceEngine } from "@/lib/ai/mascot/voiceService";
+import { enforceApiRouteAccess } from "@/lib/route-access/enforcement";
 
 export const dynamic = "force-dynamic";
 
@@ -120,9 +121,20 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const session = (await getServerSession(authOptions as any)) as { user?: { id?: string } } | null;
+    const session = (await getServerSession(authOptions as any)) as { user?: { id?: string; email?: string; role?: string; companyId?: string; isActive?: boolean; emailVerified?: boolean } } | null;
     if (!session?.user?.id) {
       return NextResponse.json({ success: false, error: "Authentication required." }, { status: 401 });
+    }
+
+    const accessDenial = await enforceApiRouteAccess(req, {
+      pathname: "/api/ai/mascot/tts",
+      method: "POST",
+      requiredFeatureFlag: "ai.mascot",
+      user: session.user as any,
+      authoritativeCompanyId: session.user.companyId || null,
+    });
+    if (accessDenial) {
+      return accessDenial;
     }
 
     const body = await req.json().catch(() => ({}));

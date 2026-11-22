@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { canAccessCompanyAdmin } from "@/lib/auth/authorization";
+import { enforceApiRouteAccess } from "@/lib/route-access/enforcement";
 
 export async function GET(req: NextRequest) {
   const _clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
@@ -20,7 +21,8 @@ export async function GET(req: NextRequest) {
 
   try {
     const session = await getAuthSession();
-    if (!session?.user?.id) {
+    const sessionUserId = (session?.user as any)?.id as string | undefined;
+    if (!session || !sessionUserId) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
@@ -45,7 +47,7 @@ export async function GET(req: NextRequest) {
 
     const hasAccess = canAccessCompanyAdmin({
       user: {
-        id: session.user.id,
+        id: sessionUserId,
         role: (session.user as any).role,
         companyId: (session.user as any).companyId,
         emailVerified: (session.user as any).emailVerified,
@@ -56,6 +58,21 @@ export async function GET(req: NextRequest) {
 
     if (!hasAccess) {
       return NextResponse.json({ success: false, error: "Access denied" }, { status: 403 });
+    }
+
+    const accessDenial = await enforceApiRouteAccess(req, {
+      pathname: "/api/ai/mascot/approvals",
+      method: "GET",
+      requiredFeatureFlag: "ai.mascot",
+      user: {
+        ...(session.user as any),
+        id: sessionUserId,
+      },
+      authoritativeCompanyId: company.id,
+      unverifiedCompanyId: searchParams.get("companyId"),
+    });
+    if (accessDenial) {
+      return accessDenial;
     }
 
     const whereClause: any = { companyId: company.id };

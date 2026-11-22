@@ -13,6 +13,7 @@ import { socialService } from "@/lib/social/socialService";
 import prisma from "@/server/db/prismadb";
 import { socialCrypto } from "@/lib/social/socialCrypto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { enforceApiRouteAccess } from "@/lib/route-access/enforcement";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,15 @@ export async function GET(req: Request, { params }: RouteParams) {
     }
 
     const companyId = stateData.companyId;
+
+    const accessDenial = await enforceApiRouteAccess(req, {
+      pathname: `/api/social/callback/${rawPlatform.toLowerCase()}`,
+      method: "GET",
+      authoritativeCompanyId: companyId,
+    });
+    if (accessDenial) {
+      return accessDenial;
+    }
 
     // 2. Fetch Super Admin platform config if customized
     const platformConfig = await prisma.platformSocialAppConfig.findUnique({

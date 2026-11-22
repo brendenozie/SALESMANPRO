@@ -19,11 +19,11 @@ export const POST = withApiHandler(
     try {
       const parsed = await parseJsonBody(req, adjustSchema);
       if (!parsed.success) {
-      return parsed.response;
-    }
+        return parsed.response;
+      }
 
       const { slotsDelta, reason, notes } = parsed.data;
-      const companyId = context.companyId || context.user?.companyId || parsed.data.companyId;
+      const companyId = parsed.data.companyId;
 
       const targetCompany = await prisma.company.findUnique({
         where: { id: companyId },
@@ -44,9 +44,8 @@ export const POST = withApiHandler(
 
       return NextResponse.json({
         success: true,
-        message: `Successfully adjusted capacity by ${
-          slotsDelta > 0 ? `+${slotsDelta}` : slotsDelta
-        } slots for ${targetCompany.name}.`,
+        message: `Successfully adjusted capacity by ${slotsDelta > 0 ? `+${slotsDelta}` : slotsDelta
+          } slots for ${targetCompany.name}.`,
         result,
       });
     } catch (error) {
@@ -54,5 +53,5 @@ export const POST = withApiHandler(
       return NextResponse.json({ error: "Failed to adjust capacity" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN"] }
 );

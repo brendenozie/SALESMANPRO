@@ -16,6 +16,17 @@ import { creditLedger } from "@/lib/ai/creditLedger";
 import { canAccessCompanyAdmin, isConsumerOnlyAccount, normalizeRole } from "@/lib/auth/authorization";
 import { getCategoryMenus } from "@/constant/CATEGORY_MENUS";
 
+export class MascotAccessDeniedError extends Error {
+  constructor(
+    public code: string,
+    message: string,
+    public statusCode: number = 403
+  ) {
+    super(message);
+    this.name = "MascotAccessDeniedError";
+  }
+}
+
 export class MascotContextResolver {
   /**
    * Authoritatively resolves the full MascotContext for an active session.
@@ -116,6 +127,29 @@ export class MascotContextResolver {
     }
 
     const isOnboardingScope = !targetCompanyId && !isSuperAdmin;
+
+    if (params.req) {
+      const { evaluateRouteAccess } = await import("@/lib/route-access/evaluator");
+      const reqUrl = new URL(params.req.url);
+      const decision = await evaluateRouteAccess({
+        pathname: reqUrl.pathname,
+        httpMethod: params.req.method || "POST",
+        requiredFeatureFlag: "ai.mascot",
+        user: {
+          id: user.id,
+          email: user.email,
+          role: user.role || "USER",
+          companyId: user.companyId,
+          isActive: user.isActive,
+          emailVerified: user.emailVerified,
+        },
+        authoritativeCompanyId: targetCompanyId || null,
+        unverifiedCompanyId: params.companyId || null,
+      });
+      if (!decision.allowed) {
+        throw new MascotAccessDeniedError(decision.code, decision.publicMessage, decision.httpStatus);
+      }
+    }
 
     // 4. Load Company Details, Category & Active Subscription Plan
     let company: {

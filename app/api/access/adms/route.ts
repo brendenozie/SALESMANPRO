@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { ZKTecoAdmsAdapter } from "@/lib/access/adapters/zktecoAdmsAdapter";
 import { processAccessEvents } from "@/lib/access/accessEventService";
+import { enforceApiRouteAccess } from "@/lib/route-access/enforcement";
 
 const zktecoAdapter = new ZKTecoAdmsAdapter();
 
@@ -13,19 +14,47 @@ export async function GET(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const sn = searchParams.get("SN") || searchParams.get("sn") || "UNKNOWN";
+  const sn = (searchParams.get("SN") || searchParams.get("sn") || "").trim();
 
-  // Check if device exists or register it
+  if (!sn) {
+    return new NextResponse("MISSING_DEVICE_SN\n", {
+      status: 400,
+      headers: { "Content-Type": "text/plain" },
+    });
+  }
+
+  // Verify registered biometric access device by serialNumber
   const device = await prisma.accessDevice.findUnique({
     where: { serialNumber: sn },
   });
 
-  if (device) {
-    await prisma.accessDevice.update({
-      where: { id: device.id },
-      data: { lastHeartbeatAt: new Date(), isOnline: true },
-    }).catch(() => null);
+  if (!device) {
+    return new NextResponse("UNAUTHORIZED_DEVICE\n", {
+      status: 401,
+      headers: { "Content-Type": "text/plain" },
+    });
   }
+
+  const accessDenial = await enforceApiRouteAccess(req, {
+    pathname: "/api/access/adms",
+    method: "GET",
+    user: {
+      id: `device:${device.id}`,
+      role: "STAFF",
+      companyId: device.companyId,
+      isActive: true,
+      emailVerified: true,
+    },
+    authoritativeCompanyId: device.companyId,
+  });
+  if (accessDenial) {
+    return accessDenial;
+  }
+
+  await prisma.accessDevice.update({
+    where: { id: device.id },
+    data: { lastHeartbeatAt: new Date(), isOnline: true },
+  }).catch(() => null);
 
   // ZKTeco ADMS standard options response (East Africa Time: TimeZone=3)
   const responseText = [
@@ -56,10 +85,45 @@ export async function POST(req: NextRequest) {
   }
 
   const { searchParams } = new URL(req.url);
-  const sn = searchParams.get("SN") || searchParams.get("sn") || "";
+  const sn = (searchParams.get("SN") || searchParams.get("sn") || "").trim();
   const table = searchParams.get("table") || "ATTLOG";
 
+  if (!sn) {
+    return new NextResponse("MISSING_DEVICE_SN\n", {
+      status: 400,
+      headers: { "Content-Type": "text/plain" },
+    });
+  }
+
   try {
+    const device = await prisma.accessDevice.findUnique({
+      where: { serialNumber: sn },
+      select: { id: true, companyId: true },
+    });
+
+    if (!device) {
+      return new NextResponse("UNAUTHORIZED_DEVICE\n", {
+        status: 401,
+        headers: { "Content-Type": "text/plain" },
+      });
+    }
+
+    const accessDenial = await enforceApiRouteAccess(req, {
+      pathname: "/api/access/adms",
+      method: "POST",
+      user: {
+        id: `device:${device.id}`,
+        role: "STAFF",
+        companyId: device.companyId,
+        isActive: true,
+        emailVerified: true,
+      },
+      authoritativeCompanyId: device.companyId,
+    });
+    if (accessDenial) {
+      return accessDenial;
+    }
+
     const rawBody = await req.text();
 
     if (table.toUpperCase() === "ATTLOG" && rawBody.trim()) {

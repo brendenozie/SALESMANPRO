@@ -62,5 +62,5 @@ export const GET = withApiHandler(
       return NextResponse.json({ error: "Failed to load transactions" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN"] }
 );

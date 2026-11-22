@@ -35,7 +35,7 @@ export default async function DashboardsLayout({
   try {
     const h = await headers();
     currentPathname = h.get("x-route-pathname") || currentPathname;
-  } catch {}
+  } catch { }
 
   await enforcePageRouteAccess({
     pathname: currentPathname,

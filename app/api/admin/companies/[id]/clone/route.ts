@@ -184,48 +184,48 @@ async function cloneCompanyTx({
   });
 }
 
-    const cloneCompanySchema = z.object({
-      newName: z.string().trim().min(1, "newName is required"),
-      newSlug: z.string().trim().min(1, "newSlug is required"),
-      assignUserId: objectIdSchema.optional().nullable(),
-    });
+const cloneCompanySchema = z.object({
+  newName: z.string().trim().min(1, "newName is required"),
+  newSlug: z.string().trim().min(1, "newSlug is required"),
+  assignUserId: objectIdSchema.optional().nullable(),
+});
 
-    export const POST = withApiHandler(
-      async (
-        req: NextRequest,
-        _context,
-        routeContext: { params: Promise<{ id: string }> }
-      ) => {
-        try {
-          const resolvedParams = await routeContext.params;
-          if (!isValidObjectId(resolvedParams.id)) {
-            return NextResponse.json({ success: false, error: "Invalid company ID" }, { status: 400 });
-          }
+export const POST = withApiHandler(
+  async (
+    req: NextRequest,
+    _context,
+    routeContext: { params: Promise<{ id: string }> }
+  ) => {
+    try {
+      const resolvedParams = await routeContext.params;
+      if (!isValidObjectId(resolvedParams.id)) {
+        return NextResponse.json({ success: false, error: "Invalid company ID" }, { status: 400 });
+      }
 
-          const parsed = await parseJsonBody(req, cloneCompanySchema);
-          if (!parsed.success) {
-      return parsed.response;
-    }
+      const parsed = await parseJsonBody(req, cloneCompanySchema);
+      if (!parsed.success) {
+        return parsed.response;
+      }
 
-          const company = await cloneCompanyTx({
-            sourceCompanyId: resolvedParams.id,
-            newName: parsed.data.newName,
-            newSlug: parsed.data.newSlug,
-            assignUserId: parsed.data.assignUserId ?? null,
-          });
+      const company = await cloneCompanyTx({
+        sourceCompanyId: resolvedParams.id,
+        newName: parsed.data.newName,
+        newSlug: parsed.data.newSlug,
+        assignUserId: parsed.data.assignUserId ?? null,
+      });
 
       return NextResponse.json({ success: true, data: company });
-  } catch (error: any) {
-    const message =
-      error.message === "SLUG_ALREADY_EXISTS"
-        ? "Slug already exists"
-        : "Failed to clone company";
+    } catch (error: any) {
+      const message =
+        error.message === "SLUG_ALREADY_EXISTS"
+          ? "Slug already exists"
+          : "Failed to clone company";
 
-    return NextResponse.json(
-      { success: false, error: message },
-      { status: 400 }
-    );
-  }
-},
-{ requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+      return NextResponse.json(
+        { success: false, error: message },
+        { status: 400 }
+      );
+    }
+  },
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
 );

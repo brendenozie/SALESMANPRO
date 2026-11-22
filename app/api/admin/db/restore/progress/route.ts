@@ -64,5 +64,5 @@ export const GET = withApiHandler(
       { status: 404 }
     );
   },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN", "ADMIN"] }
+  { requireAuth: true, requireTenant: false, requireRateLimit: true, allowedRoles: ["SUPER_ADMIN"] }
 );
