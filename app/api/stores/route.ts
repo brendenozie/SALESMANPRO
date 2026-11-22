@@ -11,7 +11,7 @@ import { creditLedger } from "@/lib/ai/creditLedger";
 import { AUTHORITATIVE_PLANS } from "@/lib/subscriptions/subscription-plans";
 import { compileWebsiteFromCompany } from "@/lib/website-builder/template-compiler";
 import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registry";
-import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-sync";
+import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-cache";
 
 export const dynamic = "force-dynamic";
 

@@ -11,9 +11,9 @@ import { resolveCanonicalTemplate } from "@/lib/website-builder/template-registr
 import {
   syncCompanyToWebsiteConfig,
   migrateWebsiteConfigToTemplate,
-  invalidateAllStoreAndWebsiteCaches,
   hasUnpublishedDraftChanges,
 } from "@/lib/website-builder/store-website-sync";
+import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-cache";
 
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";

@@ -6,7 +6,7 @@ import {
   getMaxOverrideSlideIndex,
   isGenericPlaceholderHeadline,
   isGenericPlaceholderSubline,
-} from './store-website-sync';
+} from './override-resolvers';
 
 /**
  * Bridges website builder configuration and section edits into StoreForm.

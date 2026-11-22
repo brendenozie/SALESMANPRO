@@ -15,8 +15,8 @@ import { resolveCanonicalTemplate } from "./template-registry";
 import {
   syncWebsiteConfigToCompany,
   hasUnpublishedDraftChanges,
-  invalidateAllStoreAndWebsiteCaches,
 } from "./store-website-sync";
+import { invalidateAllStoreAndWebsiteCaches } from "./store-website-cache";
 
 /**
  * Get or automatically synthesize a tenant's editable Website configuration.

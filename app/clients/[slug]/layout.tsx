@@ -13,7 +13,7 @@ export default async function StoreLayout({
   params,
   children,
 }: {
-  params:Promise<{ slug: string }>
+  params: Promise<{ slug: string }>
   children: ReactNode;
 }) {
 
@@ -87,7 +87,7 @@ export default async function StoreLayout({
   try {
     const h = await headers();
     currentPathname = h.get("x-route-pathname") || currentPathname;
-  } catch {}
+  } catch { }
 
   await enforcePageRouteAccess({
     pathname: currentPathname,
@@ -119,34 +119,36 @@ export default async function StoreLayout({
     themeSettings: (typeof raw.themeSettings === 'object' && raw.themeSettings !== null && !Array.isArray(raw.themeSettings))
       ? (raw.themeSettings as Record<string, any>)
       : null,
-        StoreCategory: raw.StoreCategory
-          ?.filter((sc) => sc.category !== null)
-          .map((sc) => {
-            const cat = sc.category!;
-            return {
-              id: cat.id,
-              categoryId: sc.categoryId ?? cat.id,
-              name: sc.displayName || cat.name,
-              imageUrl: cat.image ?? '/placeholder.png',
-              slug: cat.slug,
-              icon: sc.icon ?? cat.icon ?? undefined,
-              sortOrder: sc.sortOrder ?? 0,
-              visible: typeof sc.visible === 'boolean' ? sc.visible : true,
-              subcategories: Array.isArray(sc.subcategories) ? (sc.subcategories as any[]) : [],
-              allBrands: Array.isArray(sc.allBrands) ? (sc.allBrands as any[]) : [],
-            };
-          }),
-    
-        socialLinks: raw.socialLinks.map(s => ({ channel: (s.channel as unknown) as SocialChannel, url: s.url })),
-        policies: raw.policies.map(p => ({ type: (p.type as unknown) as PolicyType,
-                                            title: p.title ?? undefined,
-                                            content: p.content })),
+    StoreCategory: raw.StoreCategory
+      ?.filter((sc) => sc.category !== null)
+      .map((sc) => {
+        const cat = sc.category!;
+        return {
+          id: cat.id,
+          categoryId: sc.categoryId ?? cat.id,
+          name: sc.displayName || cat.name,
+          imageUrl: cat.image ?? '/placeholder.png',
+          slug: cat.slug,
+          icon: sc.icon ?? cat.icon ?? undefined,
+          sortOrder: sc.sortOrder ?? 0,
+          visible: typeof sc.visible === 'boolean' ? sc.visible : true,
+          subcategories: Array.isArray(sc.subcategories) ? (sc.subcategories as any[]) : [],
+          allBrands: Array.isArray(sc.allBrands) ? (sc.allBrands as any[]) : [],
+        };
+      }),
+
+    socialLinks: raw.socialLinks.map(s => ({ channel: (s.channel as unknown) as SocialChannel, url: s.url })),
+    policies: raw.policies.map(p => ({
+      type: (p.type as unknown) as PolicyType,
+      title: p.title ?? undefined,
+      content: p.content
+    })),
     // socialLinks: raw.socialLinks,
-  //   // policies: raw.policies,
-  //   // shippingZones: raw.shippingZones,
-  //   // domain: raw.domain,
-  //   // currency: raw.currency,
-  //   // locale: raw.locale,
+    //   // policies: raw.policies,
+    //   // shippingZones: raw.shippingZones,
+    //   // domain: raw.domain,
+    //   // currency: raw.currency,
+    //   // locale: raw.locale,
     faqs: raw.faqs.map(f => ({ question: f.question, answer: f.answer })),
     testimonials: raw.testimonials.map(t => ({
       author: null,
@@ -199,7 +201,7 @@ export default async function StoreLayout({
   return (
     <StoreContextProvider initialStore={store as unknown as StoreForm} userRole={''} userId={''}>
       <div className="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200">
-      {/* <Header store={store} /> */}
+        {/* <Header store={store} /> */}
         {children}
         {/* <Footer store={store}/> */}
       </div>
