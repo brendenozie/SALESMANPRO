@@ -30,7 +30,8 @@ export async function GET(req: Request) {
         id: true,
         name: true,
         description: true,
-        price: true,
+        sellingPrice: true,
+        finalPrice: true,
         quantity: true,
         category: true,
         images: true,
@@ -39,7 +40,12 @@ export async function GET(req: Request) {
       take: 100,
     });
 
-    return NextResponse.json({ success: true, products });
+    const formattedProducts = products.map((p) => ({
+      ...p,
+      price: p.finalPrice && p.finalPrice > 0 ? p.finalPrice : p.sellingPrice,
+    }));
+
+    return NextResponse.json({ success: true, products: formattedProducts });
   } catch (error: any) {
     console.error("[GET /api/social/products] Error:", error);
     return NextResponse.json(

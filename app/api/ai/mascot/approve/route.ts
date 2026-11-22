@@ -155,7 +155,8 @@ export async function POST(req: NextRequest) {
     await prisma.aIAgentApproval.update({
       where: { id: approvalId },
       data: {
-        status: execution.success ? "APPROVED" : "FAILED",
+        status: execution.success ? "APPROVED" : "REJECTED",
+        rejectionReason: execution.success ? undefined : (execution.summary || "Action execution failed"),
         reviewedBy: context.userId,
         reviewedAt: new Date(),
       },

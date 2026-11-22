@@ -17,7 +17,7 @@ export const POST = withApiHandler(
   async (request: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
     try {
       const companyId = (await routeContext.params)?.id || context.companyId;
-      if (!isValidObjectId(companyId)) {
+      if (!companyId || !isValidObjectId(companyId)) {
         return NextResponse.json({ success: false, error: "Invalid company ID" }, { status: 400 });
       }
 
@@ -39,25 +39,31 @@ export const POST = withApiHandler(
       }
 
       const months = Number(durationMonths || 1);
-      const subscription = await prisma.subscriptionCompany.upsert({
-        where: {
-          companyId_status: { companyId, status: "ACTIVE" },
-        },
-        update: {
-          planId,
-          renewalDate,
-          updatedAt: new Date(),
-        },
-        create: {
-          companyId,
-          userId: adminUserId || context.user!.id,
-          planId,
-          status: "ACTIVE",
-          renewalDate,
-          startedAt: new Date(),
-          billingCycle: customRenewalDate ? "CUSTOM" : months >= 12 ? "ANNUALLY" : "MONTHLY",
-        },
+      const existingActive = await prisma.subscriptionCompany.findFirst({
+        where: { companyId, status: "ACTIVE" },
+        orderBy: { createdAt: "desc" },
       });
+
+      const subscription = existingActive
+        ? await prisma.subscriptionCompany.update({
+            where: { id: existingActive.id },
+            data: {
+              planId,
+              renewalDate,
+              updatedAt: new Date(),
+            },
+          })
+        : await prisma.subscriptionCompany.create({
+            data: {
+              companyId,
+              userId: adminUserId || context.user!.id,
+              planId,
+              status: "ACTIVE",
+              renewalDate,
+              startedAt: new Date(),
+              billingCycle: customRenewalDate ? "CUSTOM" : months >= 12 ? "ANNUALLY" : "MONTHLY",
+            },
+          });
 
       return NextResponse.json({ success: true, data: subscription });
     } catch (error: any) {

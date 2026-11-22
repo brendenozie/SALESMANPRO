@@ -67,7 +67,7 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
           select: { id: true, name: true },
         }),
         prisma.staffProfile.findFirst({
-          where: { userId: user.id, companyId: requestedCompanyId, status: "ACTIVE" },
+          where: { userId: user.id, companyId: requestedCompanyId, employmentStatus: "ACTIVE" },
           select: { companyId: true },
         }).catch(() => null),
         prisma.salesAgent.findFirst({
@@ -98,7 +98,7 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
         select: { id: true, name: true },
       }),
       prisma.staffProfile.findFirst({
-        where: { userId: user.id, status: "ACTIVE" },
+        where: { userId: user.id, employmentStatus: "ACTIVE" },
         select: { companyId: true },
       }).catch(() => null),
       prisma.salesAgent.findFirst({

@@ -120,7 +120,7 @@ export const GET = withApiHandler(
           return total;
         }, 0) +
         completedSbWeek.reduce(
-          (total, sb) => total + (sb.durationMinutes || 30) / 60,
+          (total: number, sb: any) => total + (sb.durationMinutes || 30) / 60,
           0,
         );
 
@@ -196,8 +196,8 @@ export const GET = withApiHandler(
       ]);
 
       const countStatus = (status: string) =>
-        (conversionRateData.find((d) => d.status === status)?._count.id || 0) +
-        (sbConversionData.find((d) => d.status === status)?._count.id || 0);
+        (conversionRateData.find((d: any) => d.status === status)?._count.id || 0) +
+        (sbConversionData.find((d: any) => d.status === status)?._count.id || 0);
 
       const monthlyConversion = {
         PENDING: countStatus('PENDING'),
@@ -215,7 +215,7 @@ export const GET = withApiHandler(
           hoursThisWeek: Math.round(hoursWorkedWeek),
         },
         appointments: [
-          ...upcomingSbAppointments.map((sb) => ({
+          ...upcomingSbAppointments.map((sb: any) => ({
             id: sb.id,
             name: sb.customerName || 'Unknown Client',
             type: sb.status === 'PENDING' ? 'New Appointment' : 'Service Booking',

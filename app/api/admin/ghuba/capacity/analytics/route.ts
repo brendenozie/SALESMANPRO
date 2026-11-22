@@ -17,7 +17,10 @@ export const GET = withApiHandler(
           name: true,
           slug: true,
           createdAt: true,
-          subscriptions: {
+          subscriptionCompanies: {
+            select: { id: true, status: true, plan: { select: { name: true } } },
+          },
+          Subscription: {
             select: { id: true, status: true, plan: { select: { name: true } } },
           },
         },
@@ -100,9 +103,10 @@ export const GET = withApiHandler(
       for (const c of ghubaCompanies) {
         const activeCount = activeListingsMap.get(c.id) || 0;
         const purchased = purchasedCapacityByCompany.get(c.id) || 0;
-        const hasActiveSub = c.subscriptions.some(
-          (s) => s.status === "ACTIVE" || s.status === "TRIALING"
-        );
+        const hasActiveSub =
+          c.subscriptionCompanies.some(
+            (s) => s.status === "ACTIVE" || s.status === "TRIALING"
+          ) || c.Subscription.some((s) => s.status === "ACTIVE");
         if (hasActiveSub) subscribedToSalesmanPro++;
 
         const baseSlots = 10;

@@ -18,7 +18,7 @@ export const POST = withApiHandler(
   async (request: NextRequest, context, routeContext: { params: Promise<{ id: string }> }) => {
     try {
       const companyId = (await routeContext.params)?.id || context.companyId;
-      if (!isValidObjectId(companyId)) {
+      if (!companyId || !isValidObjectId(companyId)) {
         return NextResponse.json({ success: false, error: "Invalid company ID" }, { status: 400 });
       }
 

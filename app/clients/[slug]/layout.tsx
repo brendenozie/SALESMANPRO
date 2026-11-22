@@ -119,18 +119,23 @@ export default async function StoreLayout({
     themeSettings: (typeof raw.themeSettings === 'object' && raw.themeSettings !== null && !Array.isArray(raw.themeSettings))
       ? (raw.themeSettings as Record<string, any>)
       : null,
-        StoreCategory: raw.StoreCategory?.map(sc => ({
-          id: sc.category.id,
-          categoryId: sc.categoryId ?? sc.category.id,
-          name: sc.displayName || sc.category.name,
-          imageUrl: sc.category.image ?? '/placeholder.png',
-          slug: sc.category.slug,
-          icon: sc.icon ?? sc.category.icon ?? undefined,
-          sortOrder: sc.sortOrder ?? 0,
-          visible: typeof sc.visible === 'boolean' ? sc.visible : true,
-          subcategories: Array.isArray(sc.subcategories) ? (sc.subcategories as any[]) : [],
-          allBrands: Array.isArray(sc.allBrands) ? (sc.allBrands as any[]) : []
-        })),
+        StoreCategory: raw.StoreCategory
+          ?.filter((sc) => sc.category !== null)
+          .map((sc) => {
+            const cat = sc.category!;
+            return {
+              id: cat.id,
+              categoryId: sc.categoryId ?? cat.id,
+              name: sc.displayName || cat.name,
+              imageUrl: cat.image ?? '/placeholder.png',
+              slug: cat.slug,
+              icon: sc.icon ?? cat.icon ?? undefined,
+              sortOrder: sc.sortOrder ?? 0,
+              visible: typeof sc.visible === 'boolean' ? sc.visible : true,
+              subcategories: Array.isArray(sc.subcategories) ? (sc.subcategories as any[]) : [],
+              allBrands: Array.isArray(sc.allBrands) ? (sc.allBrands as any[]) : [],
+            };
+          }),
     
         socialLinks: raw.socialLinks.map(s => ({ channel: (s.channel as unknown) as SocialChannel, url: s.url })),
         policies: raw.policies.map(p => ({ type: (p.type as unknown) as PolicyType,

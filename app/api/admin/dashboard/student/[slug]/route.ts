@@ -229,7 +229,7 @@ export const GET = withApiHandler(
                 { audience: "STUDENT" },
                 { audience: "STUDENT", targetStudentIds: { has: student.id } },
                 ...(academicLevelId
-                  ? [{ audience: "ACADEMIC_LEVEL", targetAcademicLevelIds: { has: academicLevelId } }]
+                  ? [{ audience: "ACADEMIC_LEVEL" as const, targetAcademicLevelIds: { has: academicLevelId } }]
                   : []),
               ],
             },

@@ -174,7 +174,7 @@ export async function checkoutAndEnrollStudent({
             {
               productId: course.id,
               quantity: 1,
-              price: course.price,
+              price: course.price ?? 0,
             },
           ],
         },

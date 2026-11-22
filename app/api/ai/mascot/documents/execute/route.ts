@@ -48,8 +48,8 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({
-      success: true,
       ...result,
+      success: result.success ?? true,
     });
   } catch (error: any) {
     console.error("[MASCOT_DOCUMENT_EXECUTE_ERROR]", error);

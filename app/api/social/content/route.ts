@@ -113,8 +113,8 @@ export async function POST(req: Request) {
       take: 50,
     });
 
-    const publicationRows = targetPlatforms
-      .map((platform) => {
+    const publicationRows = (targetPlatforms as any[])
+      .map((platform: any) => {
         const account = connectedAccounts.find((a) => a.platform === platform);
         if (!account) return null;
         return {
@@ -126,7 +126,7 @@ export async function POST(req: Request) {
           scheduledAt: scheduledAt ? new Date(scheduledAt) : new Date(),
         };
       })
-      .filter((row): row is NonNullable<typeof row> => row !== null);
+      .filter((row: any): row is NonNullable<typeof row> => row !== null);
 
     if (publicationRows.length > 0) {
       await prisma.socialPublication.createMany({ data: publicationRows });

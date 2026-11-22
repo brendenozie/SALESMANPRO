@@ -355,7 +355,7 @@ export async function resolveSchoolActorContext(
       role: "TEACHER",
       safetyProfile: "SCHOOL_TEACHER",
       educatorId: educator.id,
-      userId: educator.userId,
+      userId: educator.userId ?? undefined,
       assignedCourseIds: courseIds,
       assignedAcademicLevelIds: levelIds,
       assignedClassroomIds: classroomIds,
