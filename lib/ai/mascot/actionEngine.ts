@@ -1616,7 +1616,7 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     matchingProducts?: Array<{ name: string; sellingPrice: number | null; quantity: number | null }>,
   ): Promise<MascotExecutionResult> {
     const rawPrompt = String(entities.query || entities.originalPrompt || "").trim();
-    const { sanitized: userPrompt } = PromptGuard.sanitizeInput(rawPrompt);
+    const { sanitized: userPrompt } = PromptGuard.sanitizePlainText(rawPrompt);
     const promptLower = userPrompt.toLowerCase();
     const userId = context?.userId || "anon";
 

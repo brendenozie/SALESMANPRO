@@ -21,9 +21,10 @@ const PROVIDER_TIMEOUT_MS = 45_000;
 
 export class CentralOpenAIProvider implements IAIProvider {
   public name = "OPENAI" as const;
+  private static cooldownUntil = 0;
 
   private async getClient(): Promise<OpenAI> {
-    const dbKey = await superAdminAIService.getDecryptedApiKey("OPENAI");
+    const dbKey = await superAdminAIService.getDecryptedApiKey("OPENAI").catch(() => null);
     const apiKey = dbKey || process.env.OPENAI_API_KEY;
     if (!apiKey) {
       throw new AIPlatformError(
@@ -36,10 +37,12 @@ export class CentralOpenAIProvider implements IAIProvider {
   }
 
   public isConfigured(): boolean {
+    if (Date.now() < CentralOpenAIProvider.cooldownUntil) return false;
     return Boolean(process.env.OPENAI_API_KEY);
   }
 
   public async isReady(): Promise<boolean> {
+    if (Date.now() < CentralOpenAIProvider.cooldownUntil) return false;
     if (this.isConfigured()) return true;
     const dbKey = await superAdminAIService.getDecryptedApiKey("OPENAI").catch(() => null);
     return Boolean(dbKey);
@@ -189,7 +192,19 @@ export class CentralOpenAIProvider implements IAIProvider {
         executionTimeMs: Date.now() - startTime,
       };
     } catch (error: any) {
-      console.error("[OPENAI_PROVIDER_ERROR]", error);
+      const errMsg = String(error?.message || "");
+      const status = error?.status || error?.statusCode;
+      if (
+        status === 429 ||
+        errMsg.includes("429") ||
+        errMsg.toLowerCase().includes("no credits remaining") ||
+        errMsg.toLowerCase().includes("quota")
+      ) {
+        CentralOpenAIProvider.cooldownUntil = Date.now() + 5 * 60_000;
+      } else if (status === 401 || errMsg.includes("401") || errMsg.toLowerCase().includes("invalid api key")) {
+        CentralOpenAIProvider.cooldownUntil = Date.now() + 10 * 60_000;
+      }
+      console.error("[OPENAI_PROVIDER_ERROR]", errMsg || error);
       throw new AIPlatformError(
         "GENERATION_FAILED",
         error.message || "OpenAI generation failed",

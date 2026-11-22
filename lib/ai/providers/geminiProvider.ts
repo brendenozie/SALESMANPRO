@@ -116,10 +116,11 @@ export class CentralGeminiProvider implements IAIProvider {
     if (
       targetModel === "gemini-2.0-flash" ||
       targetModel === "gemini-2.5-flash" ||
-      targetModel === "gemini-1.5-flash" ||
       targetModel === "gemini-1.5-pro"
     ) {
       targetModel = "gemini-3.8-flash";
+    } else if (targetModel === "gemini-1.5-flash") {
+      targetModel = "gemini-3.5-flash-lite";
     }
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`;
 
@@ -190,21 +191,37 @@ export class CentralGeminiProvider implements IAIProvider {
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
         const errMsg = errorData.error?.message || "";
-        if (errMsg.includes("high demand") && targetModel !== "gemini-flash-latest") {
-          console.warn(`[GEMINI] ${targetModel} experiencing high demand, falling back to gemini-flash-latest...`);
-          const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent`;
-          const fallbackRes = await fetch(fallbackEndpoint, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-goog-api-key": apiKey,
-            },
-            signal: controller.signal,
-            body: JSON.stringify(requestBody),
-          });
-          if (fallbackRes.ok) {
-            response = fallbackRes;
-          } else {
+        const isTransientOverload =
+          response.status === 503 ||
+          errMsg.includes("high demand") ||
+          errMsg.includes("overloaded") ||
+          errMsg.includes("UNAVAILABLE");
+
+        if (isTransientOverload) {
+          const fallbackModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest"].filter(
+            (m) => m !== targetModel,
+          );
+          let recovered = false;
+          for (const fbModel of fallbackModels) {
+            console.warn(`[GEMINI] ${targetModel} experiencing high demand, falling back to ${fbModel}...`);
+            const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${fbModel}:generateContent`;
+            const fallbackRes = await fetch(fallbackEndpoint, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-goog-api-key": apiKey,
+              },
+              signal: controller.signal,
+              body: JSON.stringify(requestBody),
+            }).catch(() => null);
+            if (fallbackRes && fallbackRes.ok) {
+              response = fallbackRes;
+              targetModel = fbModel;
+              recovered = true;
+              break;
+            }
+          }
+          if (!recovered) {
             throw new Error(errMsg || `Gemini API error status: ${response.status}`);
           }
         } else {

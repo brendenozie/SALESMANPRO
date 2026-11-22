@@ -1396,6 +1396,11 @@ export class MascotTaskPlanner {
         promptLower.includes("browse catalog") ||
         promptLower.includes("what product") ||
         promptLower.includes("what products") ||
+        promptLower.includes("what are we selling") ||
+        promptLower.includes("what do we sell") ||
+        promptLower.includes("what am i selling") ||
+        promptLower.includes("what do i sell") ||
+        promptLower.includes("what items do we") ||
         promptLower.includes("my products") ||
         promptLower.includes("our products") ||
         promptLower.includes("show my product") ||
@@ -1412,6 +1417,11 @@ export class MascotTaskPlanner {
           promptLower.includes("what products do i have") ||
           promptLower.includes("what products do we have") ||
           promptLower.includes("what products do we sell") ||
+          promptLower.includes("what are we selling") ||
+          promptLower.includes("what do we sell") ||
+          promptLower.includes("what am i selling") ||
+          promptLower.includes("what do i sell") ||
+          promptLower.includes("what items do we") ||
           promptLower.includes("show my products") ||
           promptLower.includes("list all products") ||
           promptLower.includes("show all products") ||

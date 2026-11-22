@@ -30,6 +30,14 @@ export const MODEL_PRICING_TABLE: Record<string, ModelPricing> = {
     inputPer1MUsd: 0.10,
     outputPer1MUsd: 0.40,
   },
+  "gemini-3.5-flash-lite": {
+    inputPer1MUsd: 0.075,
+    outputPer1MUsd: 0.30,
+  },
+  "gemini-3.1-flash-lite": {
+    inputPer1MUsd: 0.05,
+    outputPer1MUsd: 0.20,
+  },
   "gemini-2.5-flash": {
     inputPer1MUsd: 0.10,
     outputPer1MUsd: 0.40,
