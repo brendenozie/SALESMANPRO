@@ -39,13 +39,15 @@ export async function GET(req: NextRequest) {
           user: {
             select: { id: true, email: true, role: true },
           },
-          subscription: {
+          Subscription: {
+            take: 1,
+            orderBy: { createdAt: "desc" },
             select: {
               status: true,
               plan: { select: { name: true } },
             },
           },
-          staffProfiles: {
+          staffMembers: {
             take: 30,
             select: {
               userId: true,
@@ -69,6 +71,7 @@ export async function GET(req: NextRequest) {
     let items = companies.map((c) => {
       const isSuperAdminOwned =
         c.user?.role === "SUPER_ADMIN" || bundle.config.superAdminStoreIds.includes(c.id);
+      const latestSub = c.Subscription?.[0];
       return {
         id: c.id,
         name: c.name,
@@ -80,12 +83,12 @@ export async function GET(req: NextRequest) {
         ownerRole: c.user?.role || "USER",
         ownerEmail: c.user?.email || null,
         isSuperAdminOwned,
-        planName: c.subscription?.plan?.name || "Basic",
-        subscriptionStatus: c.subscription?.status || "NONE",
+        planName: latestSub?.plan?.name || "Basic",
+        subscriptionStatus: latestSub?.status || "NONE",
         activeWhitelistsCount: whitelistByCompany.get(c.id) || 0,
-        staffUsers: (c.staffProfiles || [])
-          .filter((sp) => sp.user)
-          .map((sp) => ({
+        staffUsers: (c.staffMembers || [])
+          .filter((sp: any) => Boolean(sp.user))
+          .map((sp: any) => ({
             userId: sp.userId,
             name: sp.user!.name || sp.user!.email,
             email: sp.user!.email,

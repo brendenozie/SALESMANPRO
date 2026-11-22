@@ -110,15 +110,15 @@ export async function POST(req: NextRequest) {
       const isSuperAdminOwned = company.user?.role === "SUPER_ADMIN";
 
       const record: TenantWhitelistRecord = {
-        targetType: body.targetType,
+        targetType: body.targetType ?? "ROUTE",
         targetKey: body.targetKey,
         companyId: company.id,
         companySlug: company.slug,
         companyName: company.name,
         isSuperAdminOwnedStore: isSuperAdminOwned,
-        allowedUserIds: body.allowedUserIds,
-        allowedRoles: body.allowedRoles.map((r) => r.toUpperCase()),
-        allowedEnvironments: body.allowedEnvironments,
+        allowedUserIds: body.allowedUserIds ?? [],
+        allowedRoles: (body.allowedRoles ?? []).map((r) => r.toUpperCase()),
+        allowedEnvironments: body.allowedEnvironments ?? ["development", "staging", "production"],
         isActive: true,
         startsAt: body.startsAt || new Date().toISOString(),
         expiresAt: body.expiresAt ?? null,

@@ -51,14 +51,14 @@ export async function POST(req: NextRequest) {
             : b.planName.toLowerCase().includes("business") || b.planName.toLowerCase().includes("starter")
             ? 2
             : 1,
-          isActive: b.subscriptionActive,
+          isActive: b.subscriptionActive ?? true,
         }
       : undefined;
 
     const decision =
       b.targetType === "FEATURE_FLAG" && b.flagKey
         ? await evaluateFeatureFlag(b.flagKey, {
-            pathname: b.pathname,
+            pathname: b.pathname ?? "/",
             environment: b.environment,
             user,
             authoritativeCompanyId: b.companyId || null,
@@ -67,8 +67,8 @@ export async function POST(req: NextRequest) {
             skipCache: true,
           })
         : await evaluateRouteAccess({
-            pathname: b.pathname,
-            httpMethod: b.httpMethod,
+            pathname: b.pathname ?? "/",
+            httpMethod: b.httpMethod ?? "GET",
             routeId: b.routeId,
             environment: b.environment,
             user,

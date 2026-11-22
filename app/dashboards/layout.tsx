@@ -10,7 +10,7 @@ export default async function DashboardsLayout({
   children: React.ReactNode;
 }) {
   const session = await getAuthSession();
-  if (!session?.user?.id) {
+  if (!session || !(session.user as any)?.id) {
     redirect("https://auth.salesmanpro.store/signin?callbackUrl=" + encodeURIComponent("https://salesmanpro.store/dashboards"));
   }
 

@@ -43,7 +43,7 @@ async function handleCron(req: NextRequest) {
   if (!hasValidSecret) {
     const session = await getAuthSession();
     const role = ((session?.user as any)?.role || "").toUpperCase();
-    isSuperAdminSession = Boolean(session?.user?.id && role === "SUPER_ADMIN");
+    isSuperAdminSession = Boolean((session?.user as any)?.id && role === "SUPER_ADMIN");
   }
 
   if (!hasValidSecret && !isSuperAdminSession) {

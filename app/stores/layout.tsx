@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 
 export default async function StoresLayout({ children }: { children: React.ReactNode }) {
   const session = await getAuthSession();
-  if (!session?.user?.id) {
+  if (!session || !(session.user as any)?.id) {
     redirect(
       "https://auth.salesmanpro.store/signin?callbackUrl=" +
       encodeURIComponent("https://salesmanpro.store/stores"),

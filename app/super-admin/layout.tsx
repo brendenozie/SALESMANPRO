@@ -69,7 +69,7 @@ export default async function SuperAdminLayout({
 }) {
   const session = await getAuthSession();
 
-  if (!session?.user?.id) {
+  if (!session || !(session.user as any)?.id) {
     redirect("/signin?callbackUrl=/super-admin");
   }
 

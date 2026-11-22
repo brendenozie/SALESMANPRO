@@ -162,7 +162,17 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
         unverifiedCompanyId: requestedCompanyId,
       });
       if (!decision.allowed) {
-        throw new AIPlatformError(decision.code, decision.publicMessage, decision.httpStatus);
+        const aiCode =
+          decision.code === "UNAUTHORIZED"
+            ? "UNAUTHORIZED"
+            : decision.code === "POLICY_UNAVAILABLE"
+              ? "AI_TEMPORARILY_UNAVAILABLE"
+              : decision.code === "TENANT_SPOOFING_DETECTED"
+                ? "CROSS_TENANT_FORBIDDEN"
+                : "AI_KILLED";
+        throw new AIPlatformError(aiCode, decision.publicMessage, decision.httpStatus, {
+          routeAccessCode: decision.code,
+        });
       }
     } catch (err) {
       if (err instanceof AIPlatformError) throw err;

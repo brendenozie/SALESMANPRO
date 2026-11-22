@@ -9,7 +9,7 @@ import { enforceServerActionAccess } from "@/lib/route-access/enforcement";
 export async function addStaffMember(formData: any, companyId: string) {
   try {
     const session = await getAuthSession();
-    if (!session?.user?.id) {
+    if (!session || !(session.user as any)?.id) {
       return { success: false, error: "Unauthorized" };
     }
 

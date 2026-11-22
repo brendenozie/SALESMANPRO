@@ -12,7 +12,7 @@ export async function saveKraConfiguration(
   formData: FormData,
 ) {
   const session = await getAuthSession();
-  if (!session?.user?.id) {
+  if (!session || !(session.user as any)?.id) {
     return { success: false, message: "Unauthorized: Valid session required" };
   }
 

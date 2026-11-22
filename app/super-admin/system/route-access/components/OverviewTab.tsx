@@ -40,16 +40,21 @@ export default function OverviewTab({
 
   const { summary, securityWarnings = [], recentChanges = [], snapshots = [], config, cacheStats } = overview;
 
-  const kpis = [
-    { label: "Total Registered Routes", value: summary.totalRoutes, tone: "text-slate-900 dark:text-white", filter: {} },
-    { label: "Active Routes", value: summary.activeRoutes, tone: "text-emerald-600 dark:text-emerald-400", filter: { status: "ACTIVE" } },
-    { label: "Development Routes", value: summary.developmentRoutes, tone: "text-amber-600 dark:text-amber-400", filter: { status: "DEVELOPMENT" } },
-    { label: "Testing Routes", value: summary.testingRoutes, tone: "text-sky-600 dark:text-sky-400", filter: { status: "TESTING" } },
-    { label: "Restricted Routes", value: summary.restrictedRoutes, tone: "text-purple-600 dark:text-purple-400", filter: { status: "RESTRICTED" } },
-    { label: "Disabled Routes", value: summary.disabledRoutes, tone: "text-rose-600 dark:text-rose-400", filter: { status: "DISABLED" } },
-    { label: "Unmanaged / Pending", value: summary.unmanagedRoutes, tone: "text-orange-600 dark:text-orange-400", filter: { managed: "unmanaged" } },
-    { label: "Expired Access", value: summary.expiredAccessRoutes + summary.expiredWhitelists, tone: "text-rose-600 dark:text-rose-400", filter: { expired: "true" } },
-  ];
+  const kpis: Array<{
+    label: string;
+    value: number;
+    tone: string;
+    filter: Record<string, string>;
+  }> = [
+      { label: "Total Registered Routes", value: summary.totalRoutes, tone: "text-slate-900 dark:text-white", filter: {} },
+      { label: "Active Routes", value: summary.activeRoutes, tone: "text-emerald-600 dark:text-emerald-400", filter: { status: "ACTIVE" } },
+      { label: "Development Routes", value: summary.developmentRoutes, tone: "text-amber-600 dark:text-amber-400", filter: { status: "DEVELOPMENT" } },
+      { label: "Testing Routes", value: summary.testingRoutes, tone: "text-sky-600 dark:text-sky-400", filter: { status: "TESTING" } },
+      { label: "Restricted Routes", value: summary.restrictedRoutes, tone: "text-purple-600 dark:text-purple-400", filter: { status: "RESTRICTED" } },
+      { label: "Disabled Routes", value: summary.disabledRoutes, tone: "text-rose-600 dark:text-rose-400", filter: { status: "DISABLED" } },
+      { label: "Unmanaged / Pending", value: summary.unmanagedRoutes, tone: "text-orange-600 dark:text-orange-400", filter: { managed: "unmanaged" } },
+      { label: "Expired Access", value: summary.expiredAccessRoutes + summary.expiredWhitelists, tone: "text-rose-600 dark:text-rose-400", filter: { expired: "true" } },
+    ];
 
   const handleConfigPatch = async (patch: Record<string, any>) => {
     setSavingConfig(true);
@@ -204,11 +209,10 @@ export default function OverviewTab({
               {securityWarnings.map((w: any) => (
                 <div
                   key={w.code}
-                  className={`p-3.5 rounded-2xl border text-xs ${
-                    w.severity === "HIGH"
+                  className={`p-3.5 rounded-2xl border text-xs ${w.severity === "HIGH"
                       ? "bg-rose-50 dark:bg-rose-500/10 border-rose-200 dark:border-rose-500/20 text-rose-800 dark:text-rose-300"
                       : "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 text-amber-800 dark:text-amber-300"
-                  }`}
+                    }`}
                 >
                   <div className="flex items-center justify-between font-black text-[11px] uppercase tracking-wider mb-1">
                     <span>{w.code}</span>

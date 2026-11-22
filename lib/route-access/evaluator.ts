@@ -436,14 +436,14 @@ function evaluateDependencyAvailability(params: {
         const isSuperAdmin = userRole === "SUPER_ADMIN";
         const wlCheck = companyId
           ? findMatchingWhitelists({
-              whitelists: bundle.whitelists,
-              companyId,
-              flag,
-              environment,
-              userId,
-              userRole,
-              now,
-            })
+            whitelists: bundle.whitelists,
+            companyId,
+            flag,
+            environment,
+            userId,
+            userRole,
+            now,
+          })
           : { activeMatch: null, expiredMatch: null, userOrRoleMismatch: false };
 
         const superStoreAllowed =
@@ -452,8 +452,7 @@ function evaluateDependencyAvailability(params: {
             (bundle.config.superAdminOwnedStoresPolicy === "ALLOW_IN_NON_PROD" &&
               environment !== "production"));
 
-        const scopeAllowsPlatformSuperAdmin =
-          !companyId && isSuperAdmin && flag.status !== "DISABLED";
+        const scopeAllowsPlatformSuperAdmin = !companyId && isSuperAdmin;
 
         if (!wlCheck.activeMatch && !superStoreAllowed && !scopeAllowsPlatformSuperAdmin) {
           return {
@@ -480,14 +479,14 @@ function evaluateDependencyAvailability(params: {
       if (route.status === "DEVELOPMENT" || route.status === "TESTING" || route.status === "RESTRICTED") {
         const wlCheck = companyId
           ? findMatchingWhitelists({
-              whitelists: bundle.whitelists,
-              companyId,
-              route,
-              environment,
-              userId,
-              userRole,
-              now,
-            })
+            whitelists: bundle.whitelists,
+            companyId,
+            route,
+            environment,
+            userId,
+            userRole,
+            now,
+          })
           : { activeMatch: null, expiredMatch: null, userOrRoleMismatch: false };
 
         const superStoreAllowed =
@@ -634,7 +633,7 @@ export async function evaluateRouteAccess(
         { matchedPattern: normPath, isCriticalProtected: true }
       );
     }
-    if (!isAccountActive(context.user) || !isEmailVerifiedForAccess(context.user)) {
+    if (!isAccountActive(context.user.isActive) || !isEmailVerifiedForAccess(context.user.emailVerified)) {
       trace.push({
         step: 1,
         name: "Critical Admin Safeguard",
@@ -1151,23 +1150,23 @@ export async function evaluateRouteAccess(
   // Step 7 & Step 8: Store Eligibility, Super Admin Store Policy, Whitelists & Rollout
   const isSuperAdminOwnedStore = Boolean(
     authoritativeCompanyId &&
-      (bundle.config.superAdminStoreIds.includes(authoritativeCompanyId) ||
-        bundle.whitelists.some(
-          (w) => w.companyId === authoritativeCompanyId && w.isSuperAdminOwnedStore
-        ) ||
-        (isSuperAdmin && context.companyOwnerId && context.companyOwnerId === context.user?.id))
+    (bundle.config.superAdminStoreIds.includes(authoritativeCompanyId) ||
+      bundle.whitelists.some(
+        (w) => w.companyId === authoritativeCompanyId && w.isSuperAdminOwnedStore
+      ) ||
+      (isSuperAdmin && context.companyOwnerId && context.companyOwnerId === context.user?.id))
   );
 
   const wlResult = authoritativeCompanyId
     ? findMatchingWhitelists({
-        whitelists: bundle.whitelists,
-        companyId: authoritativeCompanyId,
-        route,
-        environment: env,
-        userId: context.user?.id,
-        userRole,
-        now,
-      })
+      whitelists: bundle.whitelists,
+      companyId: authoritativeCompanyId,
+      route,
+      environment: env,
+      userId: context.user?.id,
+      userRole,
+      now,
+    })
     : { activeMatch: null, expiredMatch: null, userOrRoleMismatch: false };
 
   let step7Detail = isSuperAdminOwnedStore ? "Super Admin-owned store" : "Standard tenant store";
@@ -1597,9 +1596,9 @@ export async function evaluateFeatureFlag(
 
   const isSuperAdminOwnedStore = Boolean(
     companyId &&
-      (bundle.config.superAdminStoreIds.includes(companyId) ||
-        bundle.whitelists.some((w) => w.companyId === companyId && w.isSuperAdminOwnedStore) ||
-        (isSuperAdmin && context.companyOwnerId && context.companyOwnerId === context.user?.id))
+    (bundle.config.superAdminStoreIds.includes(companyId) ||
+      bundle.whitelists.some((w) => w.companyId === companyId && w.isSuperAdminOwnedStore) ||
+      (isSuperAdmin && context.companyOwnerId && context.companyOwnerId === context.user?.id))
   );
   trace.push({ step: 7, name: "Store Eligibility", outcome: "PASS", detail: isSuperAdminOwnedStore ? "Super Admin-owned store" : "Standard store" });
 
@@ -1616,14 +1615,14 @@ export async function evaluateFeatureFlag(
   if (needsWhitelist) {
     const wl = companyId
       ? findMatchingWhitelists({
-          whitelists: bundle.whitelists,
-          companyId,
-          flag,
-          environment: env,
-          userId: context.user?.id,
-          userRole,
-          now,
-        })
+        whitelists: bundle.whitelists,
+        companyId,
+        flag,
+        environment: env,
+        userId: context.user?.id,
+        userRole,
+        now,
+      })
       : { activeMatch: null, expiredMatch: null, userOrRoleMismatch: false };
 
     const saPolicy = bundle.config.superAdminOwnedStoresPolicy;
