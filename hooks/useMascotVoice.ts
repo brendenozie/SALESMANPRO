@@ -131,6 +131,24 @@ export function useMascotVoice({
     wakeWordOptInRef.current = wakeWordOptIn;
   }, [wakeWordOptIn]);
 
+  // Keep latest callbacks, settings, conversationId, and permission status in refs so
+  // lifecycle effects NEVER tear down active microphone hardware on parent re-renders.
+  const settingsRef = useRef<MascotSettings>(settings);
+  settingsRef.current = settings;
+  const conversationIdRef = useRef<string | null>(conversationId);
+  conversationIdRef.current = conversationId;
+  const onWakeWordDetectedRef = useRef(onWakeWordDetected);
+  onWakeWordDetectedRef.current = onWakeWordDetected;
+  const onTranscriptReadyRef = useRef(onTranscriptReady);
+  onTranscriptReadyRef.current = onTranscriptReady;
+  const onStateChangeRef = useRef(onStateChange);
+  onStateChangeRef.current = onStateChange;
+  const onLifecycleStateChangeRef = useRef(onLifecycleStateChange);
+  onLifecycleStateChangeRef.current = onLifecycleStateChange;
+  const permissionStatusLabelRef = useRef(permissionStatusLabel);
+  permissionStatusLabelRef.current = permissionStatusLabel;
+  const gestureRetryPendingRef = useRef(false);
+
   const machineRef = useRef<VoiceLifecycleMachine>(
     new VoiceLifecycleMachine({
       voiceMode,
@@ -269,10 +287,10 @@ export function useMascotVoice({
       setVoiceState(legacy);
       notifyNativeShellState(nextLifecycle);
       setDiagnosticTick((t) => t + 1);
-      if (onLifecycleStateChange) onLifecycleStateChange(nextLifecycle);
-      if (onStateChange) onStateChange(legacy);
+      if (onLifecycleStateChangeRef.current) onLifecycleStateChangeRef.current(nextLifecycle);
+      if (onStateChangeRef.current) onStateChangeRef.current(legacy);
     },
-    [notifyNativeShellState, onLifecycleStateChange, onStateChange],
+    [notifyNativeShellState],
   );
 
   const clearAllTimers = useCallback(() => {
@@ -451,7 +469,7 @@ export function useMascotVoice({
         nextState: res.nextState,
         event,
         activationReason: res.reason,
-        conversationId,
+        conversationId: conversationIdRef.current,
         error: meta?.errorReason || null,
       });
 
@@ -515,7 +533,6 @@ export function useMascotVoice({
     },
     [
       platformCapabilities.runtime,
-      conversationId,
       haltAudioOutput,
       releaseMicrophoneHardware,
       syncStateFromMachine,
@@ -719,7 +736,7 @@ export function useMascotVoice({
           voiceDiagnostics.startNewActivation("wake_word_hey_selly", confidence);
           setLastVoiceError(null);
           MascotVoiceEngine.playWakeChime();
-          if (onWakeWordDetected) onWakeWordDetected();
+          if (onWakeWordDetectedRef.current) onWakeWordDetectedRef.current();
           dispatchEvent("WAKE_WORD_DETECTED");
 
           const cleanedCmd = (commandSnippet || "").trim();
@@ -737,10 +754,10 @@ export function useMascotVoice({
             lastDispatchedRef.current = { text: normalized, at: ts };
             dispatchEvent("TRANSCRIBING_STARTED");
             dispatchEvent("TRANSCRIPT_FINALIZED", { isVoiceTurn: true });
-            if (onTranscriptReady) onTranscriptReady(cleanedCmd, true);
+            if (onTranscriptReadyRef.current) onTranscriptReadyRef.current(cleanedCmd, true);
           } else {
             setLiveTranscript("");
-            toast.success(`Listening — go ahead and ask ${settings.name || "Selly"}!`, {
+            toast.success(`Listening — go ahead and ask ${settingsRef.current.name || "Selly"}!`, {
               id: "selly-wake-toast",
               duration: 3000,
               icon: "🎙️",
@@ -756,6 +773,7 @@ export function useMascotVoice({
         recognition.onstart = () => {
           recognitionActiveRef.current = true;
           consecutiveStandbyErrorsRef.current = 0;
+          gestureRetryPendingRef.current = false;
           permissionRef.current = true;
           setPermissionGranted(true);
           setPermissionStatusLabel("granted");
@@ -780,11 +798,12 @@ export function useMascotVoice({
           if (!combinedTranscript) return;
           setLiveTranscript(combinedTranscript);
 
+          const curSettings = settingsRef.current;
           const match = MascotVoiceEngine.evaluateWakeWord(combinedTranscript, {
-            name: settings.name,
-            wakePhrases: settings.wakePhrases,
-            language: settings.language,
-            wakeWordSensitivity: settings.wakeWordSensitivity ?? 0.6,
+            name: curSettings.name,
+            wakePhrases: curSettings.wakePhrases,
+            language: curSettings.language,
+            wakeWordSensitivity: curSettings.wakeWordSensitivity ?? 0.6,
           });
 
           if (!match.matched) return;
@@ -807,17 +826,27 @@ export function useMascotVoice({
             hadFatalStandbyError = true;
             consecutiveStandbyErrorsRef.current += 1;
             localStandbyRef.current?.stop();
-            if (permissionRef.current !== false && permissionStatusLabel !== "denied") {
-              const retryOnGesture = () => {
-                window.removeEventListener("pointerdown", retryOnGesture);
-                window.removeEventListener("keydown", retryOnGesture);
-                if (wakeWordOptInRef.current && !isMutedRef.current) {
-                  machineRef.current.updateConfig({ permissionGranted: true });
-                  dispatchEvent("USER_ENABLE_WAKE_WORD");
-                }
-              };
-              window.addEventListener("pointerdown", retryOnGesture, { once: true });
-              window.addEventListener("keydown", retryOnGesture, { once: true });
+            if (permissionRef.current !== false && permissionStatusLabelRef.current !== "denied") {
+              if (!gestureRetryPendingRef.current) {
+                gestureRetryPendingRef.current = true;
+                const retryOnGesture = () => {
+                  gestureRetryPendingRef.current = false;
+                  window.removeEventListener("pointerdown", retryOnGesture);
+                  window.removeEventListener("keydown", retryOnGesture);
+                  if (wakeWordOptInRef.current && !isMutedRef.current) {
+                    consecutiveStandbyErrorsRef.current = 0;
+                    lastStandbyAttemptAtRef.current = 0;
+                    machineRef.current.updateConfig({ permissionGranted: true });
+                    if (machineRef.current.getState() === "WAKE_WORD_STANDBY") {
+                      startLocalWakeWordStandbyRef.current();
+                    } else {
+                      dispatchEvent("USER_ENABLE_WAKE_WORD");
+                    }
+                  }
+                };
+                window.addEventListener("pointerdown", retryOnGesture, { once: true });
+                window.addEventListener("keydown", retryOnGesture, { once: true });
+              }
               return;
             }
             permissionRef.current = false;
@@ -826,9 +855,20 @@ export function useMascotVoice({
             dispatchEvent("PERMISSION_DENIED", { errorReason: "Microphone permission denied" });
             return;
           }
-          if (code === "audio-capture" || code === "network") {
+          if (code === "audio-capture") {
             hadFatalStandbyError = true;
             consecutiveStandbyErrorsRef.current += 1;
+            setLastVoiceError("No microphone hardware detected for Hey Selly standby.");
+            dispatchEvent("DEVICE_UNAVAILABLE", { errorReason: "No microphone hardware detected" });
+            return;
+          }
+          if (code === "network") {
+            consecutiveStandbyErrorsRef.current += 1;
+            if (consecutiveStandbyErrorsRef.current >= 3) {
+              hadFatalStandbyError = true;
+              setLastVoiceError("Browser speech service is unreachable. Tap Retry Voice or use text input.");
+              dispatchEvent("USER_STOP");
+            }
           }
         };
 
@@ -844,6 +884,10 @@ export function useMascotVoice({
               permissionRef.current !== false &&
               (typeof document === "undefined" || !document.hidden)
             ) {
+              const restartDelayMs =
+                consecutiveStandbyErrorsRef.current > 0
+                  ? Math.min(6000, consecutiveStandbyErrorsRef.current * 2000)
+                  : 600;
               setTimeout(() => {
                 if (
                   machineRef.current.getState() === "WAKE_WORD_STANDBY" &&
@@ -854,7 +898,7 @@ export function useMascotVoice({
                 ) {
                   startWakePhraseStandbySession();
                 }
-              }, 600);
+              }, restartDelayMs);
             }
           }
         };
@@ -870,15 +914,11 @@ export function useMascotVoice({
     settings.voiceEnabled,
     settings.language,
     settings.name,
-    settings.wakePhrases,
     settings.wakeWordSensitivity,
     platformCapabilities.supportsBackgroundWakeWord,
-    permissionStatusLabel,
     hasAndroidNativeVoice,
     stopSpeechRecognitionOnly,
     dispatchEvent,
-    onWakeWordDetected,
-    onTranscriptReady,
   ]);
 
   startLocalWakeWordStandbyRef.current = startLocalWakeWordStandby;
@@ -1032,7 +1072,7 @@ export function useMascotVoice({
         setLiveTranscript("");
         dispatchEvent("TRANSCRIBING_STARTED");
         dispatchEvent("TRANSCRIPT_FINALIZED", { isVoiceTurn: true });
-        if (onTranscriptReady) onTranscriptReady(finalCommand, true);
+        if (onTranscriptReadyRef.current) onTranscriptReadyRef.current(finalCommand, true);
       };
 
       recognition.onerror = (err: any) => {
@@ -1113,7 +1153,6 @@ export function useMascotVoice({
     stopSpeechRecognitionOnly,
     dispatchEvent,
     scheduleInactivityTimeout,
-    onTranscriptReady,
   ]);
 
   startActiveSpeechCaptureRef.current = startActiveSpeechCapture;
@@ -1217,17 +1256,17 @@ export function useMascotVoice({
           const snippet = String(detail.commandSnippet || "").trim();
           voiceDiagnostics.startNewActivation("android_native_wake_word", confidence);
           setLastVoiceError(null);
-          if (onWakeWordDetected) onWakeWordDetected();
+          if (onWakeWordDetectedRef.current) onWakeWordDetectedRef.current();
           dispatchEvent("WAKE_WORD_DETECTED");
 
           if (snippet.length > 2) {
             setLiveTranscript(snippet);
             dispatchEvent("TRANSCRIBING_STARTED");
             dispatchEvent("TRANSCRIPT_FINALIZED", { isVoiceTurn: true });
-            if (onTranscriptReady) onTranscriptReady(snippet, true);
+            if (onTranscriptReadyRef.current) onTranscriptReadyRef.current(snippet, true);
           } else {
             setLiveTranscript("");
-            toast.success(`Listening — go ahead and ask ${settings.name || "Selly"}!`, {
+            toast.success(`Listening — go ahead and ask ${settingsRef.current.name || "Selly"}!`, {
               id: "selly-wake-toast",
               duration: 3000,
               icon: "🎙️",
@@ -1279,11 +1318,12 @@ export function useMascotVoice({
           const rawTranscript = String(detail.transcript || "").trim();
           if (!rawTranscript) return;
 
+          const curSettings = settingsRef.current;
           const wakeCheck = MascotVoiceEngine.evaluateWakeWord(rawTranscript, {
-            name: settings.name,
-            wakePhrases: settings.wakePhrases,
-            language: settings.language,
-            wakeWordSensitivity: settings.wakeWordSensitivity ?? 0.6,
+            name: curSettings.name,
+            wakePhrases: curSettings.wakePhrases,
+            language: curSettings.language,
+            wakeWordSensitivity: curSettings.wakeWordSensitivity ?? 0.6,
           });
           const finalCommand =
             wakeCheck.matched && wakeCheck.commandSnippet && wakeCheck.commandSnippet.length > 1
@@ -1302,7 +1342,7 @@ export function useMascotVoice({
           setLiveTranscript("");
           setLastVoiceError(null);
           dispatchEvent("TRANSCRIPT_FINALIZED", { isVoiceTurn: true });
-          if (onTranscriptReady) onTranscriptReady(finalCommand, true);
+          if (onTranscriptReadyRef.current) onTranscriptReadyRef.current(finalCommand, true);
           break;
         }
         case "RECOGNITION_ERROR": {
@@ -1410,17 +1450,11 @@ export function useMascotVoice({
       releaseMicrophoneHardware();
     };
   }, [
-    settings.name,
-    settings.language,
-    settings.wakePhrases,
-    settings.wakeWordSensitivity,
     dispatchEvent,
     haltAudioOutput,
     releaseMicrophoneHardware,
     notifyNativeShellState,
     scheduleInactivityTimeout,
-    onWakeWordDetected,
-    onTranscriptReady,
   ]);
 
   // Stop Speaking (Barge-In or Manual)

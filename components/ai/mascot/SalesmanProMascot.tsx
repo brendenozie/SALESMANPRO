@@ -85,26 +85,33 @@ const SalesmanProMascotInner: React.FC = () => {
 
   const voiceRef = useRef<any>(null);
 
-  // Initialize Single Authoritative Voice Controller
-  const voice = useMascotVoice({
-    settings,
-    conversationId,
-    onWakeWordDetected: () => {
-      setIsOpen(true);
-      setIsMinimized(false);
-      setMascotState("wake_word_detected");
-    },
-    onTranscriptReady: (transcript, isVoice) => {
+  const handleWakeWordDetected = useCallback(() => {
+    setIsOpen(true);
+    setIsMinimized(false);
+    setMascotState("wake_word_detected");
+  }, [setIsOpen, setIsMinimized, setMascotState]);
+
+  const handleTranscriptReady = useCallback(
+    (transcript: string, isVoice: boolean) => {
       voiceRef.current?.notifyProcessingStart?.(isVoice);
       sendMessage(transcript, isVoice, (reply) => {
-        if (voiceRef.current && !voiceRef.current.isMuted && voiceRef.current.speak && settings.autoSpeak !== false) {
+        if (
+          voiceRef.current &&
+          !voiceRef.current.isMuted &&
+          voiceRef.current.speak &&
+          settings.autoSpeak !== false
+        ) {
           voiceRef.current.speak(reply);
         } else {
           voiceRef.current?.notifyProcessingEnd?.();
         }
       });
     },
-    onStateChange: (vs) => {
+    [sendMessage, settings.autoSpeak],
+  );
+
+  const handleVoiceStateChange = useCallback(
+    (vs: string) => {
       if (vs === "speaking") setMascotState("speaking");
       else if (vs === "capturing_speech") setMascotState("capturing_speech");
       else if (vs === "listening_wake_word") setMascotState("listening_wake_word");
@@ -113,6 +120,16 @@ const SalesmanProMascotInner: React.FC = () => {
       else if (vs === "waiting_approval") setMascotState("needs_approval");
       else if (vs === "idle") setMascotState("idle");
     },
+    [setMascotState],
+  );
+
+  // Initialize Single Authoritative Voice Controller
+  const voice = useMascotVoice({
+    settings,
+    conversationId,
+    onWakeWordDetected: handleWakeWordDetected,
+    onTranscriptReady: handleTranscriptReady,
+    onStateChange: handleVoiceStateChange,
   });
   voiceRef.current = voice;
 
