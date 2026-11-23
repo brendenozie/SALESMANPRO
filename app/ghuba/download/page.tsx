@@ -8,12 +8,12 @@ export const metadata: Metadata = {
 };
 
 export default function GhubaDownloadPage() {
-  const version = process.env.GHUBA_APP_VERSION || "2.0.0";
+  const version = process.env.GHUBA_APP_VERSION || "2.0.1";
   const releaseDate = process.env.GHUBA_APP_RELEASE_DATE || "2026-11-23";
-  const arm64Size = process.env.GHUBA_APK_ARM64_SIZE || "82.5 MB";
+  const arm64Size = process.env.GHUBA_APK_ARM64_SIZE || "72.0 MB";
   const sha256 =
     process.env.GHUBA_APK_ARM64_SHA256 ||
-    "54f1a5f43bfdb0eb4d96f17f60de9f7c5222789e8b00abcbb4995caffd3feebb";
+    "b25ed7a7523dad943e565b6b2c7313e0d2a2b2ab36d397d8a7bb8d64001e7f2b";
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
