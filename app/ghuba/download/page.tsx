@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 export default function GhubaDownloadPage() {
-  const version = process.env.GHUBA_APP_VERSION || "2.0.1";
+  const version = process.env.GHUBA_APP_VERSION || "2.0.2";
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">
