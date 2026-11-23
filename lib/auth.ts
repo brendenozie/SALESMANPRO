@@ -3,7 +3,6 @@ import { NextAuthOptions } from "next-auth";
 import { getServerSession } from "next-auth/next";
 import { decode } from "next-auth/jwt";
 import { headers } from "next/headers";
-import { getAuthSecret } from "@/lib/auth/secret";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import prisma from "@/server/db/prismadb";
