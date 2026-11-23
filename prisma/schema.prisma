@@ -549,6 +549,11 @@ model Company {
   emailSignatures     EmailSignature[]
   emailSuppressions   EmailSuppression[]
   emailTenantQuota    EmailTenantQuota?
+  emailAccounts       EmailAccount[]
+  emailThreads        EmailThread[]
+  emailMessages       EmailMessage[]
+  emailAttachments    EmailAttachment[]
+  emailThreadNotes    EmailThreadNote[]
 
   Subscription          Subscription[]
   CoreValues            CoreValues[]
@@ -2344,6 +2349,175 @@ model EmailTenantQuota {
   complaintRateThreshold Float     @default(0.001) // 0.1% complaint circuit breaker
   createdAt              DateTime  @default(now())
   updatedAt              DateTime  @updatedAt
+}
+
+model EmailAccount {
+  id                    String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId             String    @db.ObjectId
+  company               Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  provider              String    // "GMAIL_OAUTH" | "MS365_OAUTH" | "IMAP_SMTP" | "INBOUND_WEBHOOK"
+  email                 String
+  displayName           String
+  isDefault             Boolean   @default(false)
+  enabled               Boolean   @default(true)
+
+  // IMAP / SMTP settings (when provider === "IMAP_SMTP")
+  imapHost              String?
+  imapPort              Int?      @default(993)
+  imapSecure            Boolean?  @default(true)
+  smtpHost              String?
+  smtpPort              Int?      @default(587)
+  smtpSecure            Boolean?  @default(false)
+
+  // Encrypted Credentials (AES-256-GCM)
+  usernameEncrypted     String?
+  usernameIv            String?
+  usernameTag           String?
+  passwordEncrypted     String?
+  passwordIv            String?
+  passwordTag           String?
+
+  // Encrypted OAuth Tokens (AES-256-GCM)
+  accessTokenEncrypted  String?
+  accessTokenIv         String?
+  accessTokenTag        String?
+  refreshTokenEncrypted String?
+  refreshTokenIv        String?
+  refreshTokenTag       String?
+  tokenExpiresAt        DateTime?
+  oauthScopes           String[]  @default([])
+
+  // Synchronization State
+  syncCursor            String?
+  syncStatus            String    @default("IDLE") // "IDLE" | "SYNCING" | "HEALTHY" | "ERROR" | "DISCONNECTED"
+  lastSyncedAt          DateTime?
+  lastError             String?
+  createdByUserId       String?   @db.ObjectId
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  threads  EmailThread[]
+  messages EmailMessage[]
+
+  @@unique([companyId, email])
+  @@index([companyId, enabled])
+}
+
+model EmailThread {
+  id                String        @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String        @db.ObjectId
+  company           Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  accountId         String?       @db.ObjectId
+  account           EmailAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  identityId        String?       @db.ObjectId
+  subject           String
+  normalizedSubject String
+  snippet           String?
+  participants      String[]      @default([])
+  folder            String        @default("INBOX") // "INBOX" | "SENT" | "DRAFTS" | "ARCHIVE" | "TRASH" | "SPAM"
+  labels            String[]      @default([])
+  isStarred         Boolean       @default(false)
+  isUnread          Boolean       @default(true)
+  unreadCount       Int           @default(1)
+  messageCount      Int           @default(0)
+  hasAttachments    Boolean       @default(false)
+  priority          String        @default("NORMAL") // "LOW" | "NORMAL" | "HIGH" | "URGENT"
+  status            String        @default("OPEN") // "OPEN" | "PENDING" | "RESOLVED" | "CLOSED"
+  assignedToUserId  String?       @db.ObjectId
+  assignedAt        DateTime?
+  firstResponseAt   DateTime?
+  linkedContactId   String?
+  linkedContactName String?
+  linkedLeadId      String?       @db.ObjectId
+  linkedOrderId     String?       @db.ObjectId
+  linkedInvoiceId   String?       @db.ObjectId
+  lastMessageAt     DateTime      @default(now())
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  messages EmailMessage[]
+  notes    EmailThreadNote[]
+
+  @@index([companyId, folder, lastMessageAt])
+  @@index([companyId, isUnread, lastMessageAt])
+  @@index([companyId, assignedToUserId, status])
+  @@index([companyId, normalizedSubject])
+}
+
+model EmailMessage {
+  id                String            @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String            @db.ObjectId
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  threadId          String            @db.ObjectId
+  thread            EmailThread       @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  accountId         String?           @db.ObjectId
+  account           EmailAccount?     @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  direction         String            @default("INBOUND") // "INBOUND" | "OUTBOUND"
+  rfcMessageId      String?
+  inReplyTo         String?
+  references        String[]          @default([])
+  providerMessageId String?
+  fromEmail         String
+  fromName          String?
+  to                String[]          @default([])
+  cc                String[]          @default([])
+  bcc               String[]          @default([])
+  replyTo           String?
+  subject           String
+  htmlBody          String?
+  textBody          String?
+  snippet           String?
+  isRead            Boolean           @default(false)
+  isDraft           Boolean           @default(false)
+  isScheduled       Boolean           @default(false)
+  scheduledFor      DateTime?
+  sentAt            DateTime?
+  receivedAt        DateTime?
+  deliveryStatus    String            @default("RECEIVED") // "DRAFT" | "SCHEDULED" | "QUEUED" | "SENT" | "DELIVERED" | "FAILED" | "RECEIVED"
+  createdByUserId   String?           @db.ObjectId
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  attachments EmailAttachment[]
+
+  @@index([threadId, createdAt])
+  @@index([companyId, rfcMessageId])
+  @@index([companyId, providerMessageId])
+  @@index([companyId, isDraft, isScheduled, scheduledFor])
+}
+
+model EmailAttachment {
+  id          String       @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String       @db.ObjectId
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  messageId   String       @db.ObjectId
+  message     EmailMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  filename    String
+  mimeType    String
+  sizeBytes   Int
+  storageKey  String
+  storageUrl  String?
+  inlineCid   String?
+  scanStatus  String       @default("CLEAN") // "PENDING" | "CLEAN" | "BLOCKED"
+  createdAt   DateTime     @default(now())
+
+  @@index([messageId])
+  @@index([companyId])
+}
+
+model EmailThreadNote {
+  id           String      @id @default(auto()) @map("_id") @db.ObjectId
+  companyId    String      @db.ObjectId
+  company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  threadId     String      @db.ObjectId
+  thread       EmailThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  authorId     String      @db.ObjectId
+  authorName   String
+  body         String
+  activityType String      @default("NOTE") // "NOTE" | "ASSIGNMENT" | "STATUS_CHANGE"
+  createdAt    DateTime    @default(now())
+
+  @@index([threadId, createdAt])
 }
 
 model PageSection {

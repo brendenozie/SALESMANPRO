@@ -15,6 +15,7 @@ import toast, { Toaster } from "react-hot-toast";
 import { EmailConfigDTO, EmailDeliveryLogDTO, EmailProviderType } from "@/lib/email/types";
 import BusinessEmailDomainsTab from "@/components/admin/email/BusinessEmailDomainsTab";
 import BusinessEmailIdentitiesTab from "@/components/admin/email/BusinessEmailIdentitiesTab";
+import BusinessEmailAccountsTab from "@/components/admin/email/BusinessEmailAccountsTab";
 
 interface Props {
   slug: string;
@@ -29,7 +30,7 @@ export default function EmailSettingsClient({
   companyName,
   initialSettings,
 }: Props) {
-  const [activeTab, setActiveTab] = useState<"PROVIDER" | "DOMAINS" | "IDENTITIES">("PROVIDER");
+  const [activeTab, setActiveTab] = useState<"PROVIDER" | "ACCOUNTS" | "DOMAINS" | "IDENTITIES">("PROVIDER");
   const [settings, setSettings] = useState<EmailConfigDTO>(initialSettings);
   const [provider, setProvider] = useState<EmailProviderType>(initialSettings.provider || "SMTP");
   const [passwordInput, setPasswordInput] = useState("");
@@ -303,6 +304,7 @@ export default function EmailSettingsClient({
           {(
             [
               { id: "PROVIDER", label: "Provider & Gateway" },
+              { id: "ACCOUNTS", label: "Connected Mailboxes" },
               { id: "DOMAINS", label: "Custom Domains & DNS" },
               { id: "IDENTITIES", label: "Identities & Signatures" },
             ] as const
@@ -319,8 +321,20 @@ export default function EmailSettingsClient({
               {tab.label}
             </button>
           ))}
+          <a
+            href={`/admin/${slug}/email`}
+            className="ml-auto px-4 py-2 text-xs font-bold rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:opacity-90"
+          >
+            Open Unified Inbox →
+          </a>
         </div>
       </div>
+
+      {activeTab === "ACCOUNTS" && (
+        <div className="max-w-5xl mx-auto">
+          <BusinessEmailAccountsTab companyId={companyId} slug={slug} />
+        </div>
+      )}
 
       {activeTab === "DOMAINS" && (
         <div className="max-w-5xl mx-auto">
