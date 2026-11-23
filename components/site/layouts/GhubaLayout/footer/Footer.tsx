@@ -102,15 +102,24 @@ const Footer = () => {
                 {description || tagline}
               </p>
               <div className="flex flex-wrap gap-3 pt-2">
+                <Link
+                  href="/ghuba/download"
+                  className="flex items-center gap-2.5 bg-teal-700 hover:bg-teal-800 text-white py-2 px-3.5 rounded-xl shadow-md transition-all transform hover:scale-105 duration-300 border border-teal-600/40"
+                >
+                  <DevicePhoneMobileIcon className="w-5 h-5 text-emerald-300 shrink-0" />
+                  <div className="flex flex-col text-left">
+                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-85 leading-none">Signed APK v2.0</span>
+                    <span className="text-xs font-bold leading-tight">Ghuba Android App</span>
+                  </div>
+                </Link>
                 <a
-                  href="/download-mobile/app-release.apk"
-                  download="SalesmanPro.apk"
+                  href="/api/ghuba/download/latest?redirect=1&arch=arm64"
                   className="flex items-center gap-2.5 bg-gray-200 dark:bg-slate-800 hover:bg-yellow-400 dark:hover:bg-yellow-500 hover:text-black py-2 px-3.5 rounded-xl shadow-md transition-all transform hover:scale-105 duration-300 dark:text-white text-gray-900 border border-black/5 dark:border-white/10"
                 >
                   <DevicePhoneMobileIcon className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <div className="flex flex-col text-left">
-                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-70 leading-none">Download App</span>
-                    <span className="text-xs font-bold leading-tight">Android Phone</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider opacity-70 leading-none">Direct Download</span>
+                    <span className="text-xs font-bold leading-tight">Android APK</span>
                   </div>
                 </a>
                 <a

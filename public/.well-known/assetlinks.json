@@ -8,5 +8,15 @@
                 "57:8E:89:A4:63:3D:BC:E7:1E:6D:A5:D9:8E:50:ED:B0:FC:F6:F4:8F:95:C1:29:F5:EA:81:83:56:81:1D:49:C4"
             ]
         }
+    },
+    {
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": "ke.co.tulivuapps.ghuba",
+            "sha256_cert_fingerprints": [
+                "40:B1:C4:D7:C0:D2:7E:B9:E6:BE:BB:16:B6:FE:91:80:97:26:D6:F8:C7:F3:18:07:13:4B:94:49:CB:61:1E:31"
+            ]
+        }
     }
 ]
