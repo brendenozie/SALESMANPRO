@@ -9,6 +9,8 @@ exports.ProviderFactory = void 0;
 const SmtpProvider_1 = require("./SmtpProvider");
 const ResendProvider_1 = require("./ResendProvider");
 const SendGridProvider_1 = require("./SendGridProvider");
+const AwsSesProvider_1 = require("./AwsSesProvider");
+const PostmarkProvider_1 = require("./PostmarkProvider");
 class ProviderFactory {
     static createProvider(type, credentials) {
         switch (type) {
@@ -35,6 +37,25 @@ class ProviderFactory {
                     throw new Error("SendGrid provider requires an apiKey");
                 }
                 return new SendGridProvider_1.SendGridProvider(credentials.apiKey);
+            }
+            case "AWS_SES": {
+                const accessKeyId = credentials.accessKeyId || credentials.username;
+                const secretAccessKey = credentials.secretAccessKey || credentials.apiKey || credentials.password;
+                if (!accessKeyId || !secretAccessKey) {
+                    throw new Error("AWS SES provider requires accessKeyId and secretAccessKey");
+                }
+                return new AwsSesProvider_1.AwsSesProvider({
+                    region: credentials.region || process.env.AWS_SES_REGION || "us-east-1",
+                    accessKeyId,
+                    secretAccessKey,
+                });
+            }
+            case "POSTMARK": {
+                const serverToken = credentials.serverToken || credentials.apiKey;
+                if (!serverToken) {
+                    throw new Error("Postmark provider requires a serverToken / apiKey");
+                }
+                return new PostmarkProvider_1.PostmarkProvider(serverToken);
             }
             default:
                 throw new Error(`Unsupported email provider type: ${type}`);

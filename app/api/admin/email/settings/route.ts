@@ -8,13 +8,14 @@ import { encryptEmailSecret, validateSmtpHostWithDns } from "@/lib/email/securit
 import { EmailConfigDTO } from "@/lib/email/types";
 
 const emailSettingsSchema = z.object({
-  provider: z.enum(["SMTP", "RESEND", "SENDGRID"]).default("SMTP"),
+  provider: z.enum(["SMTP", "RESEND", "SENDGRID", "AWS_SES", "POSTMARK"]).default("SMTP"),
   fromName: z.string().trim().min(1, "From Name and From Email are required"),
   fromEmail: z.string().trim().email("Valid From Email is required"),
   replyTo: z.string().trim().optional().nullable(),
   host: z.string().trim().optional().nullable(),
   port: z.union([z.number(), z.string()]).optional().nullable(),
   secure: z.boolean().optional(),
+  region: z.string().trim().optional().nullable(),
   username: z.string().optional().nullable(),
   password: z.string().optional().nullable(),
   apiKey: z.string().optional().nullable(),
@@ -68,6 +69,7 @@ export const GET = withApiHandler(
         host: config.host || undefined,
         port: config.port || 587,
         secure: config.secure ?? false,
+        region: config.region || undefined,
         username: config.usernameEncrypted ? "***" : undefined,
         hasPassword: Boolean(config.passwordEncrypted),
         hasApiKey: Boolean(config.apiKeyEncrypted),
@@ -104,6 +106,7 @@ export const POST = withApiHandler(
         host,
         port,
         secure,
+        region,
         username,
         password,
         apiKey,
@@ -121,117 +124,123 @@ export const POST = withApiHandler(
         }
       }
 
-      if ((provider === "RESEND" || provider === "SENDGRID") && !apiKey && !hasApiKey) {
-        return formatResponse(false, null, `API Key is required for ${provider}`, 400);
+        if ((provider === "RESEND" || provider === "SENDGRID" || provider === "POSTMARK") && !apiKey && !hasApiKey) {
+          return formatResponse(false, null, `API Key / Server Token is required for ${provider}`, 400);
+        }
+
+        if (provider === "AWS_SES" && !apiKey && !hasApiKey && !password) {
+          return formatResponse(false, null, "AWS SES Secret Access Key is required", 400);
+        }
+
+        // Existing config check to preserve existing credentials if not overwritten
+        const existing = await prisma.emailConfiguration.findFirst({
+          where: { companyId, scope: "STORE" },
+        });
+
+        let usernameEncrypted = existing?.usernameEncrypted || null;
+        let usernameIv = existing?.usernameIv || null;
+        let usernameTag = existing?.usernameTag || null;
+        if (username && username !== "***") {
+          const enc = encryptEmailSecret(username);
+          usernameEncrypted = enc.value;
+          usernameIv = enc.iv;
+          usernameTag = enc.tag;
+        }
+
+        let passwordEncrypted = existing?.passwordEncrypted || null;
+        let passwordIv = existing?.passwordIv || null;
+        let passwordTag = existing?.passwordTag || null;
+        if (password) {
+          const enc = encryptEmailSecret(password);
+          passwordEncrypted = enc.value;
+          passwordIv = enc.iv;
+          passwordTag = enc.tag;
+        }
+
+        let apiKeyEncrypted = existing?.apiKeyEncrypted || null;
+        let apiKeyIv = existing?.apiKeyIv || null;
+        let apiKeyTag = existing?.apiKeyTag || null;
+        if (apiKey) {
+          const enc = encryptEmailSecret(apiKey);
+          apiKeyEncrypted = enc.value;
+          apiKeyIv = enc.iv;
+          apiKeyTag = enc.tag;
+        }
+
+        const parsedPort = port ? parseInt(String(port), 10) : 587;
+        const safePort = Number.isFinite(parsedPort) && parsedPort > 0 && parsedPort <= 65535 ? parsedPort : 587;
+
+        const saved = await prisma.emailConfiguration.upsert({
+          where: { id: existing?.id || "000000000000000000000000" },
+          create: {
+            scope: "STORE",
+            companyId,
+            provider,
+            fromName,
+            fromEmail,
+            replyTo: replyTo || null,
+            host: host || null,
+            port: safePort,
+            secure: Boolean(secure),
+            region: region || null,
+            usernameEncrypted,
+            usernameIv,
+            usernameTag,
+            passwordEncrypted,
+            passwordIv,
+            passwordTag,
+            apiKeyEncrypted,
+            apiKeyIv,
+            apiKeyTag,
+            enabled: Boolean(enabled),
+            verified: false,
+            verificationStatus: "UNVERIFIED",
+          },
+          update: {
+            provider,
+            fromName,
+            fromEmail,
+            replyTo: replyTo || null,
+            host: host || null,
+            port: safePort,
+            secure: Boolean(secure),
+            region: region || null,
+            usernameEncrypted,
+            usernameIv,
+            usernameTag,
+            passwordEncrypted,
+            passwordIv,
+            passwordTag,
+            apiKeyEncrypted,
+            apiKeyIv,
+            apiKeyTag,
+            enabled: Boolean(enabled),
+            verified: false,
+            verificationStatus: "UNVERIFIED",
+            lastError: null,
+          },
+        });
+
+        return formatResponse(
+          true,
+          {
+            id: saved.id,
+            provider: saved.provider,
+            fromName: saved.fromName,
+            fromEmail: saved.fromEmail,
+            enabled: saved.enabled,
+            verified: saved.verified,
+            verificationStatus: saved.verificationStatus,
+          },
+          "Email configuration updated successfully",
+          200
+        );
+      } catch (err: any) {
+        console.error("[EmailSettings API] POST error:", err);
+        return formatResponse(false, null, "Failed to save email settings", err?.statusCode || 500);
       }
-
-      // Existing config check to preserve existing credentials if not overwritten
-      const existing = await prisma.emailConfiguration.findFirst({
-        where: { companyId, scope: "STORE" },
-      });
-
-      let usernameEncrypted = existing?.usernameEncrypted || null;
-      let usernameIv = existing?.usernameIv || null;
-      let usernameTag = existing?.usernameTag || null;
-      if (username && username !== "***") {
-        const enc = encryptEmailSecret(username);
-        usernameEncrypted = enc.value;
-        usernameIv = enc.iv;
-        usernameTag = enc.tag;
-      }
-
-      let passwordEncrypted = existing?.passwordEncrypted || null;
-      let passwordIv = existing?.passwordIv || null;
-      let passwordTag = existing?.passwordTag || null;
-      if (password) {
-        const enc = encryptEmailSecret(password);
-        passwordEncrypted = enc.value;
-        passwordIv = enc.iv;
-        passwordTag = enc.tag;
-      }
-
-      let apiKeyEncrypted = existing?.apiKeyEncrypted || null;
-      let apiKeyIv = existing?.apiKeyIv || null;
-      let apiKeyTag = existing?.apiKeyTag || null;
-      if (apiKey) {
-        const enc = encryptEmailSecret(apiKey);
-        apiKeyEncrypted = enc.value;
-        apiKeyIv = enc.iv;
-        apiKeyTag = enc.tag;
-      }
-
-      const parsedPort = port ? parseInt(String(port), 10) : 587;
-      const safePort = Number.isFinite(parsedPort) && parsedPort > 0 && parsedPort <= 65535 ? parsedPort : 587;
-
-      const saved = await prisma.emailConfiguration.upsert({
-        where: { id: existing?.id || "000000000000000000000000" },
-        create: {
-          scope: "STORE",
-          companyId,
-          provider,
-          fromName,
-          fromEmail,
-          replyTo: replyTo || null,
-          host: host || null,
-          port: safePort,
-          secure: Boolean(secure),
-          usernameEncrypted,
-          usernameIv,
-          usernameTag,
-          passwordEncrypted,
-          passwordIv,
-          passwordTag,
-          apiKeyEncrypted,
-          apiKeyIv,
-          apiKeyTag,
-          enabled: Boolean(enabled),
-          verified: false,
-          verificationStatus: "UNVERIFIED",
-        },
-        update: {
-          provider,
-          fromName,
-          fromEmail,
-          replyTo: replyTo || null,
-          host: host || null,
-          port: safePort,
-          secure: Boolean(secure),
-          usernameEncrypted,
-          usernameIv,
-          usernameTag,
-          passwordEncrypted,
-          passwordIv,
-          passwordTag,
-          apiKeyEncrypted,
-          apiKeyIv,
-          apiKeyTag,
-          enabled: Boolean(enabled),
-          verified: false,
-          verificationStatus: "UNVERIFIED",
-          lastError: null,
-        },
-      });
-
-      return formatResponse(
-        true,
-        {
-          id: saved.id,
-          provider: saved.provider,
-          fromName: saved.fromName,
-          fromEmail: saved.fromEmail,
-          enabled: saved.enabled,
-          verified: saved.verified,
-          verificationStatus: saved.verificationStatus,
-        },
-        "Email configuration updated successfully",
-        200
-      );
-    } catch (err: any) {
-      console.error("[EmailSettings API] POST error:", err);
-      return formatResponse(false, null, "Failed to save email settings", err?.statusCode || 500);
-    }
-  },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+    },
+    { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
 );
 
 export const DELETE = withApiHandler(

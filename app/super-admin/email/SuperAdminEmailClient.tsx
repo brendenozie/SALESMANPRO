@@ -20,6 +20,7 @@ import {
   LinkIcon,
 } from "@heroicons/react/24/outline";
 import toast, { Toaster } from "react-hot-toast";
+import SuperAdminGovernanceTab from "@/components/super-admin/email/SuperAdminGovernanceTab";
 
 interface MetricData {
   totalSent: number;
@@ -46,7 +47,7 @@ interface LogEntry {
   sentAt?: string | null;
 }
 
-type TabType = "BROADCAST" | "INFRASTRUCTURE" | "LOGS";
+type TabType = "BROADCAST" | "INFRASTRUCTURE" | "GOVERNANCE" | "LOGS";
 type CampaignType = "PROMOTIONAL" | "COMMUNICATION";
 type TargetAudience = "ALL" | "STORE_ADMINS" | "ROLE" | "CUSTOM";
 
@@ -418,8 +419,8 @@ export default function SuperAdminEmailClient() {
           <button
             onClick={() => setActiveTab("BROADCAST")}
             className={`flex items-center gap-2 py-3 px-4 text-sm font-bold border-b-2 transition-all ${activeTab === "BROADCAST"
-                ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-t-xl"
-                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+              ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-t-xl"
+              : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
           >
             <MegaphoneIcon className="w-5 h-5" />
@@ -432,8 +433,8 @@ export default function SuperAdminEmailClient() {
           <button
             onClick={() => setActiveTab("INFRASTRUCTURE")}
             className={`flex items-center gap-2 py-3 px-4 text-sm font-bold border-b-2 transition-all ${activeTab === "INFRASTRUCTURE"
-                ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-t-xl"
-                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+              ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-t-xl"
+              : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
           >
             <ChartBarIcon className="w-5 h-5" />
@@ -441,10 +442,21 @@ export default function SuperAdminEmailClient() {
           </button>
 
           <button
+            onClick={() => setActiveTab("GOVERNANCE")}
+            className={`flex items-center gap-2 py-3 px-4 text-sm font-bold border-b-2 transition-all ${activeTab === "GOVERNANCE"
+              ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-t-xl"
+              : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+              }`}
+          >
+            <ShieldCheckIcon className="w-5 h-5" />
+            <span>Governance & Quotas</span>
+          </button>
+
+          <button
             onClick={() => setActiveTab("LOGS")}
             className={`flex items-center gap-2 py-3 px-4 text-sm font-bold border-b-2 transition-all ${activeTab === "LOGS"
-                ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-t-xl"
-                : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
+              ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-t-xl"
+              : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
               }`}
           >
             <ClockIcon className="w-5 h-5" />
@@ -459,6 +471,8 @@ export default function SuperAdminEmailClient() {
       {/* ======================================================== */}
       {/* TAB 1: BROADCAST & MESSAGING CENTER                      */}
       {/* ======================================================== */}
+      {activeTab === "GOVERNANCE" && <SuperAdminGovernanceTab />}
+
       {activeTab === "BROADCAST" && (
         <div className="max-w-7xl mx-auto space-y-8">
           {/* Quick Notice Banner */}
@@ -518,8 +532,8 @@ export default function SuperAdminEmailClient() {
                     type="button"
                     onClick={() => handleCampaignTypeChange("PROMOTIONAL")}
                     className={`p-4 rounded-2xl border text-left transition-all ${campaignType === "PROMOTIONAL"
-                        ? "border-orange-500 bg-orange-50/50 dark:bg-orange-950/20 ring-2 ring-orange-500/20"
-                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                      ? "border-orange-500 bg-orange-50/50 dark:bg-orange-950/20 ring-2 ring-orange-500/20"
+                      : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
                       }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
@@ -537,8 +551,8 @@ export default function SuperAdminEmailClient() {
                     type="button"
                     onClick={() => handleCampaignTypeChange("COMMUNICATION")}
                     className={`p-4 rounded-2xl border text-left transition-all ${campaignType === "COMMUNICATION"
-                        ? "border-sky-500 bg-sky-50/50 dark:bg-sky-950/20 ring-2 ring-sky-500/20"
-                        : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
+                      ? "border-sky-500 bg-sky-50/50 dark:bg-sky-950/20 ring-2 ring-sky-500/20"
+                      : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
                       }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
@@ -857,8 +871,8 @@ export default function SuperAdminEmailClient() {
                     <div className="text-center mb-3">
                       <span
                         className={`inline-block px-3 py-1 text-[11px] font-bold rounded-full uppercase tracking-wider ${campaignType === "PROMOTIONAL"
-                            ? "bg-orange-100 text-orange-700 border border-orange-200"
-                            : "bg-sky-100 text-sky-800 border border-sky-200"
+                          ? "bg-orange-100 text-orange-700 border border-orange-200"
+                          : "bg-sky-100 text-sky-800 border border-sky-200"
                           }`}
                       >
                         {badgeText || (campaignType === "PROMOTIONAL" ? "Special Announcement" : "Official Notice")}
@@ -885,8 +899,8 @@ export default function SuperAdminEmailClient() {
                     {highlightBox && (
                       <div
                         className={`mt-4 p-3 rounded-xl border text-xs font-semibold ${campaignType === "PROMOTIONAL"
-                            ? "bg-orange-50 text-orange-900 border-orange-200"
-                            : "bg-sky-50 text-sky-900 border-sky-200"
+                          ? "bg-orange-50 text-orange-900 border-orange-200"
+                          : "bg-sky-50 text-sky-900 border-sky-200"
                           }`}
                       >
                         {highlightBox}
@@ -1094,10 +1108,10 @@ export default function SuperAdminEmailClient() {
                         <td className="py-3 px-4">
                           <span
                             className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${log.scope === "PLATFORM"
-                                ? "bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300"
-                                : log.scope === "GHUBA"
-                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                  : "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                              ? "bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300"
+                              : log.scope === "GHUBA"
+                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                : "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
                               }`}
                           >
                             {log.scope}
@@ -1113,10 +1127,10 @@ export default function SuperAdminEmailClient() {
                         <td className="py-3 px-4">
                           <span
                             className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${log.status === "SENT"
-                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                                : log.status === "FAILED"
-                                  ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
-                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                              : log.status === "FAILED"
+                                ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                                : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
                               }`}
                           >
                             {log.status}

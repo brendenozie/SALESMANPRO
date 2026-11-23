@@ -544,6 +544,11 @@ model Company {
 
   emailConfigurations EmailConfiguration[]
   emailDeliveryLogs   EmailDeliveryLog[]
+  emailDomains        EmailDomain[]
+  emailIdentities     EmailIdentity[]
+  emailSignatures     EmailSignature[]
+  emailSuppressions   EmailSuppression[]
+  emailTenantQuota    EmailTenantQuota?
 
   Subscription          Subscription[]
   CoreValues            CoreValues[]
@@ -2148,15 +2153,17 @@ model EmailConfiguration {
   companyId String?  @db.ObjectId
   company   Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
-  provider  String   @default("SMTP") // "SMTP" | "RESEND" | "SENDGRID"
+  provider  String   @default("SMTP") // "SMTP" | "RESEND" | "SENDGRID" | "AWS_SES" | "POSTMARK"
   fromName  String
   fromEmail String
   replyTo   String?
 
-  // SMTP Settings
-  host     String?
-  port     Int?     @default(587)
-  secure   Boolean? @default(false)
+  // SMTP & Cloud Provider Settings
+  host        String?
+  port        Int?     @default(587)
+  secure      Boolean? @default(false)
+  region      String?  // e.g. "us-east-1" for AWS SES
+  extraConfig Json?
 
   // Encrypted Credentials (AES-256-GCM)
   usernameEncrypted String?
@@ -2167,7 +2174,7 @@ model EmailConfiguration {
   passwordIv        String?
   passwordTag       String?
 
-  // API Key for providers like Resend, SendGrid (Encrypted AES-256-GCM)
+  // API Key / Secret Key for Resend, SendGrid, Postmark, AWS SES (Encrypted AES-256-GCM)
   apiKeyEncrypted   String?
   apiKeyIv          String?
   apiKeyTag         String?
@@ -2190,22 +2197,153 @@ model EmailDeliveryLog {
   scope             String    @default("STORE") // "PLATFORM" | "GHUBA" | "STORE"
   companyId         String?   @db.ObjectId
   company           Company?  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  identityId        String?   @db.ObjectId
+  domainId          String?   @db.ObjectId
+  category          String    @default("TRANSACTIONAL") // "TRANSACTIONAL" | "MARKETING" | "SYSTEM"
   recipient         String
   template          String
   provider          String
   fromAddress       String
-  status            String    @default("QUEUED") // "QUEUED" | "PROCESSING" | "SENT" | "FAILED"
+  status            String    @default("QUEUED") // "QUEUED" | "PROCESSING" | "SENT" | "DELIVERED" | "DEFERRED" | "BOUNCED" | "COMPLAINED" | "FAILED"
   providerMessageId String?
   error             String?
   attempts          Int       @default(0)
   metadata          Json?
   createdAt         DateTime  @default(now())
   sentAt            DateTime?
+  deliveredAt       DateTime?
+  bouncedAt         DateTime?
+  bounceType        String?   // "HARD" | "SOFT" | "TRANSIENT"
+  complainedAt      DateTime?
+  openedAt          DateTime?
+  clickedAt         DateTime?
 
   @@index([companyId])
+  @@index([companyId, status, createdAt])
   @@index([scope])
   @@index([status])
+  @@index([providerMessageId])
   @@index([createdAt])
+}
+
+model EmailDomain {
+  id                     String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId              String    @db.ObjectId
+  company                Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  domain                 String
+  verificationToken      String
+  status                 String    @default("PENDING") // "PENDING" | "PARTIAL" | "VERIFIED" | "FAILED"
+  ownershipVerified      Boolean   @default(false)
+  spfStatus              String    @default("PENDING") // "PENDING" | "VERIFIED" | "CONFLICT" | "MISSING"
+  dkimStatus             String    @default("PENDING") // "PENDING" | "VERIFIED" | "MISSING"
+  dmarcStatus            String    @default("PENDING") // "PENDING" | "VERIFIED" | "MISSING"
+  mxStatus               String    @default("OPTIONAL") // "OPTIONAL" | "VERIFIED" | "EXISTING_EXTERNAL" | "MISSING"
+  dkimSelector           String    @default("sp1")
+  dkimPublicKey          String?
+  dkimPrivateKeyEncrypted String?
+  dkimPrivateKeyIv       String?
+  dkimPrivateKeyTag      String?
+  providerDomainId       String?
+  sendingEnabled         Boolean   @default(false)
+  receivingEnabled       Boolean   @default(false)
+  dnsReport              Json?
+  lastCheckedAt          DateTime?
+  verifiedAt             DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  identities EmailIdentity[]
+
+  @@unique([companyId, domain])
+  @@index([companyId, status])
+}
+
+model EmailIdentity {
+  id               String       @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String       @db.ObjectId
+  company          Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  domainId         String?      @db.ObjectId
+  domain           EmailDomain? @relation(fields: [domainId], references: [id], onDelete: SetNull)
+  email            String
+  displayName      String
+  kind             String       @default("SENDER_IDENTITY") // "MAILBOX" | "SHARED_INBOX" | "SENDER_IDENTITY" | "ALIAS"
+  replyTo          String?
+  signatureId      String?      @db.ObjectId
+  department       String?      // e.g. "Sales", "Support", "Accounts", "Bookings"
+  isDefault        Boolean      @default(false)
+  isActive         Boolean      @default(true)
+  dailySendLimit   Int          @default(500)
+  allowedRoleNames String[]     @default(["ADMIN"])
+  assignedUserIds  String[]     @default([])
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  @@unique([companyId, email])
+  @@index([companyId, isDefault])
+}
+
+model EmailSignature {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String   @db.ObjectId
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId      String?  @db.ObjectId
+  name        String
+  htmlContent String
+  isDefault   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([companyId, userId])
+}
+
+model EmailSuppression {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String?  @db.ObjectId // null = global platform suppression (hard bounces/complaints)
+  company         Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  email           String
+  reason          String   // "HARD_BOUNCE" | "COMPLAINT" | "UNSUBSCRIBE" | "MANUAL_BLOCK"
+  source          String?  // e.g. "RESEND_WEBHOOK", "SES_WEBHOOK", "SUPER_ADMIN"
+  providerEventId String?
+  notes           String?
+  createdAt       DateTime @default(now())
+
+  @@index([email])
+  @@index([companyId, email])
+}
+
+model EmailWebhookEvent {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  provider          String    // "AWS_SES" | "RESEND" | "SENDGRID" | "POSTMARK"
+  externalEventId   String
+  eventType         String    // "DELIVERED" | "BOUNCED" | "COMPLAINED" | "DEFERRED" | "OPENED" | "CLICKED"
+  recipient         String?
+  providerMessageId String?
+  payload           Json?
+  processedAt       DateTime?
+  error             String?
+  createdAt         DateTime  @default(now())
+
+  @@unique([provider, externalEventId])
+  @@index([providerMessageId])
+}
+
+model EmailTenantQuota {
+  id                     String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId              String    @unique @db.ObjectId
+  company                Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  planTier               String    @default("STANDARD") // "FREE" | "STANDARD" | "GROWTH" | "ENTERPRISE"
+  dailySendLimit         Int       @default(500)
+  monthlySendLimit       Int       @default(10000)
+  maxDomains             Int       @default(3)
+  maxIdentities          Int       @default(10)
+  marketingEnabled       Boolean   @default(true)
+  sendingPaused          Boolean   @default(false)
+  pauseReason            String?
+  pausedAt               DateTime?
+  bounceRateThreshold    Float     @default(0.05)  // 5% hard-bounce circuit breaker
+  complaintRateThreshold Float     @default(0.001) // 0.1% complaint circuit breaker
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
 }
 
 model PageSection {

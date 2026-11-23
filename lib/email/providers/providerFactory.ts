@@ -8,6 +8,8 @@ import { IEmailProvider } from "./IEmailProvider";
 import { SmtpProvider } from "./SmtpProvider";
 import { ResendProvider } from "./ResendProvider";
 import { SendGridProvider } from "./SendGridProvider";
+import { AwsSesProvider } from "./AwsSesProvider";
+import { PostmarkProvider } from "./PostmarkProvider";
 import { DecryptedEmailCredentials, EmailProviderType } from "../types";
 
 export class ProviderFactory {
@@ -41,6 +43,27 @@ export class ProviderFactory {
           throw new Error("SendGrid provider requires an apiKey");
         }
         return new SendGridProvider(credentials.apiKey);
+      }
+
+      case "AWS_SES": {
+        const accessKeyId = credentials.accessKeyId || credentials.username;
+        const secretAccessKey = credentials.secretAccessKey || credentials.apiKey || credentials.password;
+        if (!accessKeyId || !secretAccessKey) {
+          throw new Error("AWS SES provider requires accessKeyId and secretAccessKey");
+        }
+        return new AwsSesProvider({
+          region: credentials.region || process.env.AWS_SES_REGION || "us-east-1",
+          accessKeyId,
+          secretAccessKey,
+        });
+      }
+
+      case "POSTMARK": {
+        const serverToken = credentials.serverToken || credentials.apiKey;
+        if (!serverToken) {
+          throw new Error("Postmark provider requires a serverToken / apiKey");
+        }
+        return new PostmarkProvider(serverToken);
       }
 
       default:

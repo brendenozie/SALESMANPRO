@@ -13,6 +13,8 @@ import {
 } from "@heroicons/react/24/outline";
 import toast, { Toaster } from "react-hot-toast";
 import { EmailConfigDTO, EmailDeliveryLogDTO, EmailProviderType } from "@/lib/email/types";
+import BusinessEmailDomainsTab from "@/components/admin/email/BusinessEmailDomainsTab";
+import BusinessEmailIdentitiesTab from "@/components/admin/email/BusinessEmailIdentitiesTab";
 
 interface Props {
   slug: string;
@@ -27,6 +29,7 @@ export default function EmailSettingsClient({
   companyName,
   initialSettings,
 }: Props) {
+  const [activeTab, setActiveTab] = useState<"PROVIDER" | "DOMAINS" | "IDENTITIES">("PROVIDER");
   const [settings, setSettings] = useState<EmailConfigDTO>(initialSettings);
   const [provider, setProvider] = useState<EmailProviderType>(initialSettings.provider || "SMTP");
   const [passwordInput, setPasswordInput] = useState("");
@@ -83,6 +86,13 @@ export default function EmailSettingsClient({
         if (passwordInput) {
           payload.password = passwordInput;
         }
+      } else if (provider === "AWS_SES") {
+        payload.region = settings.region || "us-east-1";
+        payload.username = settings.username;
+        if (apiKeyInput) {
+          payload.apiKey = apiKeyInput;
+        }
+        payload.hasApiKey = settings.hasApiKey;
       } else {
         if (apiKeyInput) {
           payload.apiKey = apiKeyInput;
@@ -265,13 +275,12 @@ export default function EmailSettingsClient({
                     : "Platform Infrastructure Fallback Active"}
                 </h3>
                 <span
-                  className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
-                    settings.verificationStatus === "VERIFIED"
+                  className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${settings.verificationStatus === "VERIFIED"
                       ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
                       : settings.verificationStatus === "FAILED"
-                      ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
-                      : "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
-                  }`}
+                        ? "bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300"
+                        : "bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                    }`}
                 >
                   {settings.verificationStatus}
                 </span>
@@ -289,38 +298,71 @@ export default function EmailSettingsClient({
             </div>
           </div>
         </div>
+        {/* Workspace Email Navigation Tabs */}
+        <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+          {(
+            [
+              { id: "PROVIDER", label: "Provider & Gateway" },
+              { id: "DOMAINS", label: "Custom Domains & DNS" },
+              { id: "IDENTITIES", label: "Identities & Signatures" },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2 text-xs font-bold rounded-xl transition-all ${activeTab === tab.id
+                  ? "bg-orange-600 text-white shadow-sm"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-orange-500/50"
+                }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Main Settings Form */}
-        <div className="lg:col-span-2">
-          <form
-            onSubmit={handleSave}
-            className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6"
-          >
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <ServerStackIcon className="w-5 h-5 text-orange-500" />
-              Provider Configuration
-            </h2>
+      {activeTab === "DOMAINS" && (
+        <div className="max-w-5xl mx-auto">
+          <BusinessEmailDomainsTab companyId={companyId} />
+        </div>
+      )}
 
-            {/* Provider Tabs */}
-            <div>
-              <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
-                Email Dispatch Gateway
-              </label>
-              <div className="grid grid-cols-3 gap-3">
-                {(["SMTP", "RESEND", "SENDGRID"] as EmailProviderType[]).map((p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setProvider(p)}
-                    className={`py-3 px-4 rounded-xl border text-sm font-semibold transition-all ${
-                      provider === p
-                        ? "border-orange-500 bg-orange-50/50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 shadow-sm"
-                        : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-600 dark:text-slate-400"
-                    }`}
+      {activeTab === "IDENTITIES" && (
+        <div className="max-w-5xl mx-auto">
+          <BusinessEmailIdentitiesTab companyId={companyId} />
+        </div>
+      )}
+
+      {activeTab === "PROVIDER" && (
+        <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Main Settings Form */}
+          <div className="lg:col-span-2">
+            <form
+              onSubmit={handleSave}
+              className="p-6 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6"
+            >
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <ServerStackIcon className="w-5 h-5 text-orange-500" />
+                Provider Configuration
+              </h2>
+
+              {/* Provider Tabs */}
+              <div>
+                <label className="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                  Email Dispatch Gateway
+                </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                      {(["AWS_SES", "RESEND", "POSTMARK", "SENDGRID", "SMTP"] as EmailProviderType[]).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => setProvider(p)}
+                                ? "border-orange-500 bg-orange-50/50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 shadow-sm"
+                                : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-600 dark:text-slate-400"
+                              }`}
                   >
-                    {p}
+                    {p.replace("_", " ")}
                   </button>
                 ))}
               </div>
@@ -532,7 +574,7 @@ export default function EmailSettingsClient({
                 disabled={isLoadingLogs}
                 className="text-xs text-orange-600 hover:text-orange-700 flex items-center gap-1"
               >
-                <ArrowPathIcon className={`w-3.5 h-3.5 ${isLoadingLogs ? "animate-spin" : ""}`} />
+                <ArrowPathIcon className={`w - 3.5 h - 3.5 ${ isLoadingLogs? "animate-spin": "" }`} />
                 Refresh
               </button>
             </div>
@@ -551,13 +593,13 @@ export default function EmailSettingsClient({
                         {log.recipient}
                       </span>
                       <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          log.status === "SENT"
-                            ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                            : log.status === "FAILED"
+                        className={`text - [10px] font - bold px - 2 py - 0.5 rounded - full ${
+                        log.status === "SENT"
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          : log.status === "FAILED"
                             ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
                             : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                        }`}
+                      }`}
                       >
                         {log.status}
                       </span>
@@ -573,6 +615,7 @@ export default function EmailSettingsClient({
           </div>
         </div>
       </div>
+      )}
 
       {/* Test Email Modal */}
       {showTestModal && (

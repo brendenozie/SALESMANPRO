@@ -20,6 +20,10 @@ import { renderEmailTemplate } from "./templates/renderer";
 import { ProviderFactory } from "./providers/providerFactory";
 import { enqueueEmailJob, EmailJobData } from "./queue/emailQueue";
 import { decryptEmailSecret, validateSmtpHostWithDns } from "./security";
+import {
+  isEmailSuppressed,
+  checkTenantSendEligibility,
+} from "./suppressionAndQuota";
 
 const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60; // 24 hours
 const localIdempotencyCache = new Map<string, number>();
@@ -66,6 +70,8 @@ export class EmailService {
     const {
       tenantType,
       companyId,
+      identityId,
+      category = "TRANSACTIONAL",
       template,
       recipient,
       cc,
@@ -81,7 +87,29 @@ export class EmailService {
       throw new Error(`Invalid email recipient: ${recipient}`);
     }
 
-    // 0. Idempotency guard (protects BOTH async and sync/broadcast retry paths)
+    // 0a. Global & Tenant Suppression List Check (Hard Bounces, Complaints, Unsubscribes)
+    const suppression = await isEmailSuppressed(recipient, companyId);
+    if (suppression.suppressed) {
+      return {
+        success: false,
+        provider: "SMTP",
+        error: `Recipient is suppressed (${suppression.reason}). Delivery blocked to protect sender reputation.`,
+      };
+    }
+
+    // 0b. Tenant Quota & Circuit Breaker Check (for STORE traffic)
+    if (tenantType === "STORE" && companyId) {
+      const eligibility = await checkTenantSendEligibility({ companyId, category });
+      if (!eligibility.allowed) {
+        return {
+          success: false,
+          provider: "SMTP",
+          error: eligibility.reason || "Tenant email sending is currently restricted.",
+        };
+      }
+    }
+
+    // 0c. Idempotency guard (protects BOTH async and sync/broadcast retry paths)
     if (idempotencyKey) {
       const claimed = await claimEmailIdempotencyKey(idempotencyKey);
       if (!claimed) {
@@ -95,7 +123,7 @@ export class EmailService {
     }
 
     // 1. Authoritatively resolve email context & credentials
-    const context = await resolveEmailContext(tenantType, companyId);
+    const context = await resolveEmailContext(tenantType, companyId, identityId);
 
     // 2. Render localized, brand-aware HTML and plain text
     const rendered = renderEmailTemplate(template, data, context.branding);
@@ -105,6 +133,8 @@ export class EmailService {
       data: {
         scope: tenantType,
         companyId: companyId || null,
+        identityId: identityId || null,
+        category,
         recipient,
         template,
         provider: context.providerType,

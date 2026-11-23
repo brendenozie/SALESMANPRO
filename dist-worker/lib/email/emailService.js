@@ -51,6 +51,7 @@ const renderer_1 = require("./templates/renderer");
 const providerFactory_1 = require("./providers/providerFactory");
 const emailQueue_1 = require("./queue/emailQueue");
 const security_1 = require("./security");
+const suppressionAndQuota_1 = require("./suppressionAndQuota");
 const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60; // 24 hours
 const localIdempotencyCache = new Map();
 async function claimEmailIdempotencyKey(key) {
@@ -91,11 +92,31 @@ class EmailService {
      * Main entry point for sending emails in SalesmanPro.
      */
     static async sendEmail(options) {
-        const { tenantType, companyId, template, recipient, cc, bcc, data, replyTo, headers, attachments, idempotencyKey, } = options;
+        const { tenantType, companyId, identityId, category = "TRANSACTIONAL", template, recipient, cc, bcc, data, replyTo, headers, attachments, idempotencyKey, } = options;
         if (!recipient || !recipient.includes("@")) {
             throw new Error(`Invalid email recipient: ${recipient}`);
         }
-        // 0. Idempotency guard (protects BOTH async and sync/broadcast retry paths)
+        // 0a. Global & Tenant Suppression List Check (Hard Bounces, Complaints, Unsubscribes)
+        const suppression = await (0, suppressionAndQuota_1.isEmailSuppressed)(recipient, companyId);
+        if (suppression.suppressed) {
+            return {
+                success: false,
+                provider: "SMTP",
+                error: `Recipient is suppressed (${suppression.reason}). Delivery blocked to protect sender reputation.`,
+            };
+        }
+        // 0b. Tenant Quota & Circuit Breaker Check (for STORE traffic)
+        if (tenantType === "STORE" && companyId) {
+            const eligibility = await (0, suppressionAndQuota_1.checkTenantSendEligibility)({ companyId, category });
+            if (!eligibility.allowed) {
+                return {
+                    success: false,
+                    provider: "SMTP",
+                    error: eligibility.reason || "Tenant email sending is currently restricted.",
+                };
+            }
+        }
+        // 0c. Idempotency guard (protects BOTH async and sync/broadcast retry paths)
         if (idempotencyKey) {
             const claimed = await claimEmailIdempotencyKey(idempotencyKey);
             if (!claimed) {
@@ -108,7 +129,7 @@ class EmailService {
             }
         }
         // 1. Authoritatively resolve email context & credentials
-        const context = await (0, contextResolver_1.resolveEmailContext)(tenantType, companyId);
+        const context = await (0, contextResolver_1.resolveEmailContext)(tenantType, companyId, identityId);
         // 2. Render localized, brand-aware HTML and plain text
         const rendered = (0, renderer_1.renderEmailTemplate)(template, data, context.branding);
         // 3. Create durable delivery log entry in database
@@ -116,6 +137,8 @@ class EmailService {
             data: {
                 scope: tenantType,
                 companyId: companyId || null,
+                identityId: identityId || null,
+                category,
                 recipient,
                 template,
                 provider: context.providerType,

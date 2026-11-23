@@ -72,6 +72,25 @@ function getPlatformDefaultCredentials() {
             credentials: { apiKey: process.env.SENDGRID_API_KEY },
         };
     }
+    if (providerType === "AWS_SES") {
+        return {
+            providerType: "AWS_SES",
+            credentials: {
+                region: process.env.AWS_SES_REGION || process.env.AWS_REGION || "us-east-1",
+                accessKeyId: process.env.AWS_SES_ACCESS_KEY_ID || process.env.AWS_ACCESS_KEY_ID,
+                secretAccessKey: process.env.AWS_SES_SECRET_ACCESS_KEY || process.env.AWS_SECRET_ACCESS_KEY,
+            },
+        };
+    }
+    if (providerType === "POSTMARK") {
+        return {
+            providerType: "POSTMARK",
+            credentials: {
+                serverToken: process.env.POSTMARK_SERVER_TOKEN,
+                apiKey: process.env.POSTMARK_SERVER_TOKEN,
+            },
+        };
+    }
     // Default SMTP fallback (supporting legacy SMTP_* and EMAIL_* variables)
     const host = process.env.SMTP_HOST || process.env.EMAIL_HOST || "smtp.hostinger.com";
     const port = parseInt(process.env.SMTP_PORT || process.env.EMAIL_PORT || "587", 10);
@@ -146,7 +165,7 @@ async function resolveBrandingContext(tenantType, companyId) {
  * - Sender From/Reply-To
  * - Provider credentials (custom store provider vs platform fallback)
  */
-async function resolveEmailContext(tenantType, companyId) {
+async function resolveEmailContext(tenantType, companyId, identityId) {
     const branding = await resolveBrandingContext(tenantType, companyId);
     const platformDefaults = getPlatformDefaultCredentials();
     // 1. PLATFORM Context (SalesmanPro)
@@ -183,48 +202,90 @@ async function resolveEmailContext(tenantType, companyId) {
     if (!companyId) {
         throw new Error("companyId is required for STORE email context resolution");
     }
-    // Look for store-specific email configuration in DB
-    const storeConfig = await prismadb_1.default.emailConfiguration.findFirst({
-        where: {
-            companyId,
-            scope: "STORE",
-            enabled: true,
-        },
-    });
+    // Look for store-specific email configuration and optional multi-identity override in DB
+    const [storeConfig, selectedIdentity] = await Promise.all([
+        prismadb_1.default.emailConfiguration.findFirst({
+            where: {
+                companyId,
+                scope: "STORE",
+                enabled: true,
+            },
+        }),
+        identityId
+            ? prismadb_1.default.emailIdentity.findFirst({
+                where: { id: identityId, companyId, isActive: true },
+                include: { domain: true },
+            })
+            : prismadb_1.default.emailIdentity.findFirst({
+                where: { companyId, isDefault: true, isActive: true },
+                include: { domain: true },
+            }),
+    ]);
     if (storeConfig) {
         // Custom store provider is configured
         const providerType = storeConfig.provider;
+        const decryptedUsername = (0, security_1.decryptEmailSecret)({
+            value: storeConfig.usernameEncrypted,
+            iv: storeConfig.usernameIv,
+            tag: storeConfig.usernameTag,
+        }) || undefined;
+        const decryptedPassword = (0, security_1.decryptEmailSecret)({
+            value: storeConfig.passwordEncrypted,
+            iv: storeConfig.passwordIv,
+            tag: storeConfig.passwordTag,
+        }) || undefined;
+        const decryptedApiKey = (0, security_1.decryptEmailSecret)({
+            value: storeConfig.apiKeyEncrypted,
+            iv: storeConfig.apiKeyIv,
+            tag: storeConfig.apiKeyTag,
+        }) || undefined;
         const decryptedCreds = {
             host: storeConfig.host || undefined,
             port: storeConfig.port || undefined,
             secure: storeConfig.secure ?? undefined,
-            username: (0, security_1.decryptEmailSecret)({
-                value: storeConfig.usernameEncrypted,
-                iv: storeConfig.usernameIv,
-                tag: storeConfig.usernameTag,
-            }) || undefined,
-            password: (0, security_1.decryptEmailSecret)({
-                value: storeConfig.passwordEncrypted,
-                iv: storeConfig.passwordIv,
-                tag: storeConfig.passwordTag,
-            }) || undefined,
-            apiKey: (0, security_1.decryptEmailSecret)({
-                value: storeConfig.apiKeyEncrypted,
-                iv: storeConfig.apiKeyIv,
-                tag: storeConfig.apiKeyTag,
-            }) || undefined,
+            region: storeConfig.region || undefined,
+            username: decryptedUsername,
+            password: decryptedPassword,
+            apiKey: decryptedApiKey,
+            accessKeyId: decryptedUsername,
+            secretAccessKey: decryptedApiKey || decryptedPassword,
+            serverToken: decryptedApiKey,
         };
         return {
             tenantType: "STORE",
             companyId,
             branding,
             sender: {
-                fromName: storeConfig.fromName || branding.brandName,
-                fromEmail: storeConfig.fromEmail,
-                replyTo: storeConfig.replyTo || branding.supportEmail || storeConfig.fromEmail,
+                fromName: selectedIdentity?.displayName || storeConfig.fromName || branding.brandName,
+                fromEmail: selectedIdentity?.email || storeConfig.fromEmail,
+                replyTo: selectedIdentity?.replyTo ||
+                    storeConfig.replyTo ||
+                    branding.supportEmail ||
+                    selectedIdentity?.email ||
+                    storeConfig.fromEmail,
             },
             providerType,
             credentials: decryptedCreds,
+            isCustomStoreProvider: true,
+        };
+    }
+    // If store has a verified custom EmailDomain + active EmailIdentity, allow sending via Platform Managed Provider using their official domain!
+    if (selectedIdentity &&
+        selectedIdentity.domain &&
+        selectedIdentity.domain.status === "VERIFIED" &&
+        selectedIdentity.domain.sendingEnabled &&
+        platformDefaults.providerType !== "SMTP") {
+        return {
+            tenantType: "STORE",
+            companyId,
+            branding,
+            sender: {
+                fromName: selectedIdentity.displayName || branding.brandName,
+                fromEmail: selectedIdentity.email,
+                replyTo: selectedIdentity.replyTo || selectedIdentity.email,
+            },
+            providerType: platformDefaults.providerType,
+            credentials: platformDefaults.credentials,
             isCustomStoreProvider: true,
         };
     }

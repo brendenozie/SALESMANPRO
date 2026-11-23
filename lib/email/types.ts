@@ -7,7 +7,9 @@
 
 export type EmailTenantType = "PLATFORM" | "GHUBA" | "STORE";
 
-export type EmailProviderType = "SMTP" | "RESEND" | "SENDGRID";
+export type EmailProviderType = "SMTP" | "RESEND" | "SENDGRID" | "AWS_SES" | "POSTMARK";
+
+export type EmailCategory = "TRANSACTIONAL" | "MARKETING" | "SYSTEM";
 
 export type EmailTemplateId =
   | "ACCOUNT_VERIFICATION"
@@ -34,9 +36,13 @@ export interface DecryptedEmailCredentials {
   host?: string;
   port?: number;
   secure?: boolean;
+  region?: string;
   username?: string;
   password?: string;
   apiKey?: string;
+  accessKeyId?: string;
+  secretAccessKey?: string;
+  serverToken?: string;
 }
 
 export interface EmailBrandingContext {
@@ -84,6 +90,8 @@ export interface EmailSendResult {
 export interface SendEmailOptions {
   tenantType: EmailTenantType;
   companyId?: string; // Authoritative store / company ID if tenantType === "STORE"
+  identityId?: string; // Optional specific EmailIdentity ID for multi-identity sending
+  category?: EmailCategory; // Defaults to TRANSACTIONAL; MARKETING enforces marketingEnabled & suppression
   template: EmailTemplateId;
   recipient: string;
   cc?: string | string[];
@@ -107,6 +115,7 @@ export interface EmailConfigDTO {
   host?: string;
   port?: number;
   secure?: boolean;
+  region?: string;
   username?: string; // Displayed masked or empty
   hasPassword?: boolean;
   hasApiKey?: boolean;
