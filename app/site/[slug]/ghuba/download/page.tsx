@@ -10,8 +10,10 @@ export const metadata: Metadata = {
 export default function GhubaDownloadPage() {
   const version = process.env.GHUBA_APP_VERSION || "2.0.0";
   const releaseDate = process.env.GHUBA_APP_RELEASE_DATE || "2026-11-23";
-  const arm64Size = process.env.GHUBA_APK_ARM64_SIZE || "~22 MB";
-  const sha256 = process.env.GHUBA_APK_ARM64_SHA256 || "Published upon release signing";
+  const arm64Size = process.env.GHUBA_APK_ARM64_SIZE || "82.5 MB";
+  const sha256 =
+    process.env.GHUBA_APK_ARM64_SHA256 ||
+    "54f1a5f43bfdb0eb4d96f17f60de9f7c5222789e8b00abcbb4995caffd3feebb";
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">

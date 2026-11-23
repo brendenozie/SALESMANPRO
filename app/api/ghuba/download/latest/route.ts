@@ -20,13 +20,15 @@ const DEFAULT_MANIFEST = {
   minAndroidVersion: "Android 7.0+ (API 24)",
   arm64Url:
     process.env.GHUBA_APK_ARM64_URL ||
-    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/ghuba-latest-arm64.apk",
+    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.0.0/ghuba-v2.0.0-arm64.apk",
   universalUrl:
     process.env.GHUBA_APK_UNIVERSAL_URL ||
-    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/ghuba-latest-universal.apk",
-  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "~22 MB",
-  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "~34 MB",
-  arm64Sha256: process.env.GHUBA_APK_ARM64_SHA256 || "Pending release signing",
+    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/v2.0.0/ghuba-v2.0.0-universal.apk",
+  arm64SizeLabel: process.env.GHUBA_APK_ARM64_SIZE || "82.5 MB",
+  universalSizeLabel: process.env.GHUBA_APK_UNIVERSAL_SIZE || "82.5 MB",
+  arm64Sha256:
+    process.env.GHUBA_APK_ARM64_SHA256 ||
+    "54f1a5f43bfdb0eb4d96f17f60de9f7c5222789e8b00abcbb4995caffd3feebb",
   releaseNotes: [
     "Full Ghuba Kenya marketplace: Electronics, Fashion, Vehicles, Property & Services",
     "Resource-efficient Vertical Commerce Reels with automatic 480p Data Saver",
