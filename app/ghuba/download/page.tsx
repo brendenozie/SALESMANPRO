@@ -7,8 +7,20 @@ export const metadata: Metadata = {
     "Download the official Ghuba Android app. Shop verified Kenyan stores with M-Pesa Escrow, watch commerce Reels, sell with 10 free slots, or deliver as a rider.",
 };
 
-export default function GhubaDownloadPage() {
-  const version = process.env.GHUBA_APP_VERSION || "2.0.2";
+export default async function GhubaDownloadPage() {
+  let version = process.env.GHUBA_APP_VERSION || "2.0.2";
+  try {
+    const manifestUrl =
+      process.env.GHUBA_APK_MANIFEST_URL ||
+      "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/latest.json";
+    const res = await fetch(manifestUrl, { next: { revalidate: 300 } });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.version) version = String(data.version);
+    }
+  } catch {
+    // Use fallback version cleanly
+  }
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900">

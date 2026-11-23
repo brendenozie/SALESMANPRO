@@ -54,7 +54,9 @@ export async function GET(req: NextRequest) {
   }
 
   let manifest = DEFAULT_MANIFEST;
-  const remoteManifestUrl = process.env.GHUBA_APK_MANIFEST_URL;
+  const remoteManifestUrl =
+    process.env.GHUBA_APK_MANIFEST_URL ||
+    "https://dozi4r4ug9739.cloudfront.net/releases/ghuba/latest.json";
   if (remoteManifestUrl) {
     try {
       const res = await fetch(remoteManifestUrl, { next: { revalidate: 300 } });
