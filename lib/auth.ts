@@ -1,6 +1,9 @@
 import { PrismaAdapter } from "@next-auth/prisma-adapter";
 import { NextAuthOptions } from "next-auth";
 import { getServerSession } from "next-auth/next";
+import { decode } from "next-auth/jwt";
+import { headers } from "next/headers";
+import { getAuthSecret } from "@/lib/auth/secret";
 import GoogleProvider from "next-auth/providers/google";
 import CredentialsProvider from "next-auth/providers/credentials";
 import prisma from "@/server/db/prismadb";
@@ -945,4 +948,40 @@ export const authOptions: AuthOptionsFunction = Object.assign(
   defaultAuthOptions
 );
 
-export const getAuthSession = () => getServerSession(authOptions);
+export const getAuthSession = async () => {
+  // Support Authorization: Bearer <NextAuth JWE> for mobile/desktop clients
+  try {
+    const hdrs = await headers();
+    const authHeader = hdrs.get("authorization");
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      const rawToken = authHeader.substring(7).trim();
+      if (rawToken) {
+        const decoded = await decode({
+          token: rawToken,
+          secret: getAuthSecret(),
+        });
+        if (decoded && ((decoded as any).id || decoded.sub)) {
+          const userId = String((decoded as any).id || decoded.sub);
+          return {
+            user: {
+              ...decoded,
+              id: userId,
+              name: (decoded as any).name ?? null,
+              email: (decoded as any).email ?? null,
+              image: (decoded as any).image ?? (decoded as any).picture ?? null,
+              role: (decoded as any).role ?? "USER",
+              companyId: (decoded as any).companyId ?? null,
+            },
+            expires: decoded.exp
+              ? new Date(Number(decoded.exp) * 1000).toISOString()
+              : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          } as any;
+        }
+      }
+    }
+  } catch {
+    // headers() unavailable outside request context or invalid Bearer token — fall back to cookie session
+  }
+
+  return getServerSession(authOptions);
+};

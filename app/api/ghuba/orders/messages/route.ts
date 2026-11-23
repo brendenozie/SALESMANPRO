@@ -27,15 +27,27 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     }
 
+    const user = session.user as any;
+    const userRole = String(user?.role || "").toUpperCase();
+    const isPlatformAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN" || userRole === "GHUBA_ADMIN";
+
     const { searchParams } = new URL(req.url);
     const orderId = searchParams.get("orderId");
-    const companyId = searchParams.get("companyId") || undefined;
+    const requestedCompanyId = searchParams.get("companyId") || undefined;
 
     if (!orderId) {
       return NextResponse.json({ success: false, error: "orderId is required" }, { status: 400 });
     }
 
-    const messages = await getGhubaOrderMessages(orderId, companyId);
+    // Enforce tenant isolation: non-platform admins can only view messages for their own company
+    if (!isPlatformAdmin) {
+      if (!user.companyId || (requestedCompanyId && requestedCompanyId !== user.companyId)) {
+        return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+      }
+    }
+
+    const effectiveCompanyId = isPlatformAdmin ? requestedCompanyId : user.companyId;
+    const messages = await getGhubaOrderMessages(orderId, effectiveCompanyId);
 
     return NextResponse.json({ success: true, data: messages });
   } catch (error: any) {

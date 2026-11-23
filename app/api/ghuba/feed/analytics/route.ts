@@ -9,8 +9,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { getAuthSession } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { resolveKenyaTelco } from "@/lib/analytics/kenya-telco";
 import { getRedisClient, isRedisAvailable } from "@/lib/redis";
@@ -21,25 +20,25 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 const storefrontPayloadSchema = z.object({}).passthrough();
 interface FeedEvent {
   type:
-    | "FEED_IMPRESSION"
-    | "QOE_TELEMETRY"
-    | "MEDIA_PLAY"
-    | "MEDIA_25"
-    | "MEDIA_50"
-    | "MEDIA_75"
-    | "MEDIA_COMPLETE"
-    | "MEDIA_ERROR"
-    | "MEDIA_STARTUP_LATENCY"
-    | "IMAGE_LOAD_LATENCY"
-    | "LISTING_OPEN"
-    | "LIKE"
-    | "COMMENT"
-    | "SHARE"
-    | "SAVE"
-    | "ADD_TO_CART"
-    | "BUY_NOW"
-    | "BOOK"
-    | "CONTACT";
+  | "FEED_IMPRESSION"
+  | "QOE_TELEMETRY"
+  | "MEDIA_PLAY"
+  | "MEDIA_25"
+  | "MEDIA_50"
+  | "MEDIA_75"
+  | "MEDIA_COMPLETE"
+  | "MEDIA_ERROR"
+  | "MEDIA_STARTUP_LATENCY"
+  | "IMAGE_LOAD_LATENCY"
+  | "LISTING_OPEN"
+  | "LIKE"
+  | "COMMENT"
+  | "SHARE"
+  | "SAVE"
+  | "ADD_TO_CART"
+  | "BUY_NOW"
+  | "BOOK"
+  | "CONTACT";
   listingId: string;
   durationMs?: number;
   timestamp?: number;
@@ -53,7 +52,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const session = await getServerSession(authOptions).catch(() => null);
+    const session = await getAuthSession().catch(() => null);
     const userId = (session?.user as any)?.id || null;
 
     // Resolve client IP for carrier analysis in Kenya
@@ -67,8 +66,8 @@ export async function POST(request: NextRequest) {
     const rawEvents: FeedEvent[] = Array.isArray(body?.events)
       ? body.events
       : body?.type && body?.listingId
-      ? [body]
-      : [];
+        ? [body]
+        : [];
 
     if (rawEvents.length === 0) {
       return NextResponse.json({ success: true, processed: 0 });
@@ -108,7 +107,7 @@ export async function POST(request: NextRequest) {
           pipeline.hincrby(redisKey, "total_sessions", 1);
           pipeline.expire(redisKey, 86400 * 14); // 14-day retention
 
-          pipeline.exec().catch(() => {});
+          pipeline.exec().catch(() => { });
         }
       } catch (redisErr) {
         // Telemetry must never crash the request

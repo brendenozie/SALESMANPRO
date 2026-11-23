@@ -7,7 +7,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { getAuthSession } from "@/lib/auth";
 import { RecommendationService } from "@/lib/recommendations/recommendationService";
 
 import { clampLimit } from "@/lib/api/pagination";
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getAuthSession();
     const userId = (session?.user as any)?.id;
 
     const { searchParams } = new URL(request.url);

@@ -6,8 +6,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
+import { getAuthSession } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 
 import { z } from "zod";
@@ -24,7 +23,7 @@ export async function POST(
   }
 
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getAuthSession();
     const userId = (session?.user as any)?.id;
 
     const { id } = await params;

@@ -111,17 +111,23 @@ export async function POST(req: NextRequest) {
     const body = parsedBody.data as any;
     const requestedCompanyId = body.companyId;
 
-    // Resolve seller's company (via userId, session companyId, or authorized explicit companyId)
-    let company = await prisma.company.findFirst({
-      where: {
-        OR: [
-          { userId },
-          ...(auth.user.companyId ? [{ id: auth.user.companyId }] : []),
-          ...(requestedCompanyId && /^[0-9a-fA-F]{24}$/.test(requestedCompanyId) ? [{ id: requestedCompanyId }] : []),
-        ],
-      },
-      select: { id: true, slug: true, name: true, storeOrigin: true, showOnGhuba: true },
-    });
+    const isSuperAdmin = String(auth.user.role || "").toUpperCase() === "SUPER_ADMIN";
+
+    // Resolve seller's company strictly scoped to authenticated owner (or SUPER_ADMIN explicit companyId)
+    const company = isSuperAdmin && requestedCompanyId && /^[0-9a-fA-F]{24}$/.test(requestedCompanyId)
+      ? await prisma.company.findUnique({
+        where: { id: requestedCompanyId },
+        select: { id: true, slug: true, name: true, storeOrigin: true, showOnGhuba: true },
+      })
+      : await prisma.company.findFirst({
+        where: {
+          OR: [
+            { userId },
+            ...(auth.user.companyId ? [{ id: auth.user.companyId }] : []),
+          ],
+        },
+        select: { id: true, slug: true, name: true, storeOrigin: true, showOnGhuba: true },
+      });
 
     if (!company) {
       return NextResponse.json({ error: "No store found. Please create a store first." }, { status: 404 });
@@ -180,7 +186,7 @@ export async function POST(req: NextRequest) {
         if (catExists) {
           verifiedProductCategoryId = catExists.id;
         }
-      } catch {}
+      } catch { }
     }
 
     // Validate and normalize subcategory

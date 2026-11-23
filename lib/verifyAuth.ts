@@ -1,4 +1,4 @@
-import { getToken } from "next-auth/jwt";
+import { decode, getToken } from "next-auth/jwt";
 import { NextRequest } from "next/server";
 import { getAuthSecret } from "@/lib/auth/secret";
 
@@ -34,8 +34,28 @@ export async function verifyAuth(request: Request | NextRequest): Promise<AuthRe
   try {
     const secret = getAuthSecret();
 
+    // 0. Check Authorization: Bearer <NextAuth JWE> header (Mobile & Desktop clients)
+    const authHeader = request.headers.get("authorization");
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      const rawToken = authHeader.substring(7).trim();
+      if (rawToken) {
+        try {
+          const decoded = await decode({ token: rawToken, secret });
+          if (decoded && ((decoded as any).id || decoded.sub)) {
+            const bearerUser = decoded as VerifiedUser;
+            if (!bearerUser.id && decoded.sub) {
+              bearerUser.id = decoded.sub;
+            }
+            return { success: true, authorized: true, user: bearerUser };
+          }
+        } catch {
+          // Invalid Bearer token — fall through to cookie verification
+        }
+      }
+    }
+
     // Primary attempt: try with standard environment-based cookie name
-    let token = await getToken({ 
+    let token = await getToken({
       req: request as any,
       secret,
       cookieName:
