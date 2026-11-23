@@ -398,15 +398,17 @@ export default function EmailSettingsClient({
                       key={p}
                       type="button"
                       onClick={() => setProvider(p)}
-                                ? "border-orange-500 bg-orange-50/50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 shadow-sm"
-                      : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-600 dark:text-slate-400"
-                              }`}
-                  >
-                  {p.replace("_", " ")}
-                </button>
-                ))}
+                      className={`py-2.5 px-3 rounded-xl border text-xs font-semibold transition-all ${
+                        provider === p
+                          ? "border-orange-500 bg-orange-50/50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 shadow-sm"
+                          : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-600 dark:text-slate-400"
+                      }`}
+                    >
+                      {p.replace("_", " ")}
+                    </button>
+                  ))}
+                </div>
               </div>
-          </div>
 
           {/* Sender Identity Section */}
           <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-4">
@@ -614,7 +616,7 @@ export default function EmailSettingsClient({
           disabled={isLoadingLogs}
           className="text-xs text-orange-600 hover:text-orange-700 flex items-center gap-1"
         >
-          <ArrowPathIcon className={`w - 3.5 h - 3.5 ${isLoadingLogs ? "animate-spin" : ""}`} />
+          <ArrowPathIcon className={`w-3.5 h-3.5 ${isLoadingLogs ? "animate-spin" : ""}`} />
           Refresh
         </button>
       </div>
@@ -633,12 +635,13 @@ export default function EmailSettingsClient({
                   {log.recipient}
                 </span>
                 <span
-                  className={`text - [10px] font - bold px - 2 py - 0.5 rounded - full ${log.status === "SENT"
+                  className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                    log.status === "SENT"
                       ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                       : log.status === "FAILED"
                         ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
                         : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                    }`}
+                  }`}
                 >
                   {log.status}
                 </span>
@@ -653,13 +656,11 @@ export default function EmailSettingsClient({
       )}
     </div>
   </div>
-      </div >
-      )
-}
+</div>
+      )}
 
-{/* Test Email Modal */ }
-{
-  showTestModal && (
+      {/* Test Email Modal */}
+      {showTestModal && (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 max-w-md w-full shadow-2xl">
         <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">Send Test Email</h3>
@@ -699,8 +700,7 @@ export default function EmailSettingsClient({
         </div>
       </div>
     </div>
-  )
-}
-    </div >
+      )}
+    </div>
   );
 }
