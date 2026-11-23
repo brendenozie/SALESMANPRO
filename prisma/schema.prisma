@@ -554,6 +554,9 @@ model Company {
   emailMessages       EmailMessage[]
   emailAttachments    EmailAttachment[]
   emailThreadNotes    EmailThreadNote[]
+  emailTemplates      EmailTemplate[]
+  emailAutomationRules EmailAutomationRule[]
+  emailAutomationRuns EmailAutomationRun[]
 
   Subscription          Subscription[]
   CoreValues            CoreValues[]
@@ -2518,6 +2521,72 @@ model EmailThreadNote {
   createdAt    DateTime    @default(now())
 
   @@index([threadId, createdAt])
+}
+
+model EmailTemplate {
+  id              String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String   @db.ObjectId
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  slug            String
+  name            String
+  category        String   @default("TRANSACTIONAL") // "TRANSACTIONAL" | "CRM" | "SUPPORT" | "SALES" | "BOOKING" | "INVOICE" | "MARKETING"
+  subjectTemplate String
+  htmlTemplate    String
+  textTemplate    String?
+  variables       String[] @default([])
+  isActive        Boolean  @default(true)
+  isSystem        Boolean  @default(false)
+  version         Int      @default(1)
+  createdByUserId String?  @db.ObjectId
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  automationRules EmailAutomationRule[]
+
+  @@unique([companyId, slug])
+  @@index([companyId, category])
+}
+
+model EmailAutomationRule {
+  id              String         @id @default(auto()) @map("_id") @db.ObjectId
+  companyId       String         @db.ObjectId
+  company         Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name            String
+  triggerEvent    String         // One of 13 canonical business triggers
+  templateId      String?        @db.ObjectId
+  template        EmailTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  identityId      String?        @db.ObjectId
+  recipientRule   String         @default("CUSTOMER") // "CUSTOMER" | "LEAD" | "ASSIGNED_STAFF" | "STORE_ADMIN" | "CUSTOM"
+  customRecipient String?
+  conditionsJson  Json?
+  delayMinutes    Int            @default(0)
+  isActive        Boolean        @default(true)
+  runCount        Int            @default(0)
+  lastTriggeredAt DateTime?
+  lastError       String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  runs EmailAutomationRun[]
+
+  @@index([companyId, triggerEvent, isActive])
+}
+
+model EmailAutomationRun {
+  id           String              @id @default(auto()) @map("_id") @db.ObjectId
+  companyId    String              @db.ObjectId
+  company      Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  ruleId       String              @db.ObjectId
+  rule         EmailAutomationRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+  triggerEvent String
+  recipient    String
+  status       String              @default("QUEUED") // "QUEUED" | "SENT" | "SKIPPED" | "FAILED"
+  error        String?
+  metadata     Json?
+  createdAt    DateTime            @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([ruleId, createdAt])
 }
 
 model PageSection {
