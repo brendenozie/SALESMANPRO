@@ -16530,3 +16530,108 @@ model RoutePolicySnapshot {
   @@index([createdAt])
 }
 
+// ==========================================
+// STORE QUALITY & OPERATIONS AUDIT SYSTEM
+// ==========================================
+
+enum StoreQualityIssueSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum StoreQualityIssueStatus {
+  OPEN
+  INVESTIGATING
+  PLANNED
+  IN_PROGRESS
+  FIXED
+  VERIFIED
+  DEFERRED
+  WONT_FIX
+}
+
+model StoreQualityAudit {
+  id                    String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId             String   @db.ObjectId
+  auditedByUserId       String?  @db.ObjectId
+  auditedByName         String?
+  auditScope            String   @default("FULL")
+  verticalKey           String
+  overallScore          Float
+  scoreBand             String
+  functionalCompletion  Float
+  verificationCoverage  Float
+  operationalReadiness  Float
+  uxScore               Float
+  securityScore         Float
+  performanceScore      Float
+  dataIntegrityScore    Float
+  businessVerticalScore Float
+  criticalCount         Int      @default(0)
+  highCount             Int      @default(0)
+  mediumCount           Int      @default(0)
+  lowCount              Int      @default(0)
+  categoryScores        Json
+  featureResults        Json
+  recommendations       Json
+  summary               String?
+  durationMs            Int      @default(0)
+  previousAuditId       String?  @db.ObjectId
+  scoreDelta            Float?
+  createdAt             DateTime @default(now())
+
+  @@index([companyId, createdAt])
+  @@index([overallScore])
+}
+
+model StoreQualityIssue {
+  id                 String                    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId          String                    @db.ObjectId
+  auditId            String?                   @db.ObjectId
+  title              String
+  description        String
+  severity           StoreQualityIssueSeverity @default(MEDIUM)
+  category           String
+  featureName        String
+  route              String?
+  apiEndpoint        String?
+  dbModel            String?
+  status             StoreQualityIssueStatus   @default(OPEN)
+  assignedTo         String?
+  remediationNotes   String?
+  verificationStatus String                    @default("UNVERIFIED")
+  reproducibility    String?
+  createdAt          DateTime                  @default(now())
+  updatedAt          DateTime                  @updatedAt
+  resolvedAt         DateTime?
+
+  @@index([companyId, status])
+  @@index([severity, status])
+  @@index([auditId])
+}
+
+model StoreQualityTestRun {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId         String    @db.ObjectId
+  auditId           String?   @db.ObjectId
+  scope             String    @default("FULL")
+  targetCategory    String?
+  targetFeature     String?
+  status            String    @default("RUNNING")
+  totalTests        Int       @default(0)
+  passedTests       Int       @default(0)
+  failedTests       Int       @default(0)
+  results           Json
+  errorMessage      String?
+  durationMs        Int       @default(0)
+  triggeredByUserId String?   @db.ObjectId
+  createdAt         DateTime  @default(now())
+  completedAt       DateTime?
+
+  @@index([companyId, createdAt])
+  @@index([status])
+}
+
+

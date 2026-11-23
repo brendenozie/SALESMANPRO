@@ -316,7 +316,7 @@ export async function getBarbershopDashboardData(companyId: string) {
     }).catch(() => 0),
     prisma.staffProfile.count({
       where: { companyId, employmentStatus: "ACTIVE" },
-    }).catch(() => 4),
+    }).catch(() => 0),
     prisma.marketplaceListings.count({
       where: { companyId, status: "ACTIVE" },
     }).catch(() => 0),

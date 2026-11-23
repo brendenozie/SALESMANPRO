@@ -32,7 +32,7 @@ export const GET = withApiHandler(
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-    } catch (e) {}
+    } catch (e) { }
 
     const company = await prisma.company.findFirst({
       where: { OR: [{ id: companyId }, { slug: companyId }] },
@@ -95,16 +95,13 @@ export const GET = withApiHandler(
 
     const responseData = {
       metrics: {
-        activeClients: activeClientsCount || 1,
-        sessionsThisWeek: sessionsWeek || 0,
+        activeClients: activeClientsCount,
+        sessionsThisWeek: sessionsWeek,
         programSalesYTD: programSales,
         billedRevenueYTD: Math.round(billedRevenue),
         openLeads: Math.max(0, activeClientsCount - programSales),
       },
-      tasks: formattedTasks.length > 0 ? formattedTasks : [
-        { id: "t1", name: "Follow up with client onboarding", dueDate: now.toISOString().split("T")[0], dueTime: "10:00 AM", priority: "High" as const },
-        { id: "t2", name: "Schedule weekly review call", dueDate: now.toISOString().split("T")[0], dueTime: "02:30 PM", priority: "Medium" as const },
-      ],
+      tasks: formattedTasks,
       charts: {
         qrr: null,
         funnel: null,
@@ -113,7 +110,7 @@ export const GET = withApiHandler(
 
     try {
       await cacheSet(cacheKey, responseData, 60);
-    } catch (e) {}
+    } catch (e) { }
 
     return formatResponse(true, responseData, "Coach dashboard data loaded", 200);
   },

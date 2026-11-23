@@ -1,9 +1,9 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
-// Helper: start of a given day
 const getStartOfDay = (date: Date) => {
   const newDate = new Date(date);
   newDate.setHours(0, 0, 0, 0);
@@ -14,27 +14,21 @@ export const GET = withApiHandler(
   async (_request, { params, user }) => {
     const rawCompanyIdentifier = params?.slug as string;
 
-    const isObjectId = /^[0-9a-fA-F]{24}$/.test(rawCompanyIdentifier);
-    const companyRecord = await prisma.company.findFirst({
-      where: {
-        OR: [
-          ...(isObjectId ? [{ id: rawCompanyIdentifier }] : []),
-          { slug: rawCompanyIdentifier },
-        ],
-      },
-      select: { id: true },
-    });
-
-    if (!companyRecord) {
-      return formatResponse(false, { message: "Company not found" }, "Not found", 404);
+    const scope = await resolveAuthorizedCompany(user, rawCompanyIdentifier);
+    if (!scope.authorized || !scope.companyId) {
+      return formatResponse(
+        false,
+        { message: scope.error || "Forbidden" },
+        scope.error || "Forbidden",
+        scope.status || 403
+      );
     }
 
-    const companyId = companyRecord.id;
-    const resolvedCompanyId = companyRecord.id;
+    const companyId = scope.companyId;
     const userId = user?.id;
 
     if (!userId) {
-      return formatResponse(false, { message: "User not authenticated" });
+      return formatResponse(false, { message: "User not authenticated" }, "Unauthorized", 401);
     }
 
     try {
@@ -44,94 +38,49 @@ export const GET = withApiHandler(
       const weekEnd = new Date(todayStart);
       weekEnd.setDate(weekEnd.getDate() + 7);
 
-      // --- METRIC CALCULATIONS ---
+      const cacheKey = buildTenantCacheKey(companyId, "portfolio", {});
+      try {
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+      } catch (e) { }
 
-      // 1. Total Projects: Count projects where the user is a member
-      
-    const cacheKey = buildTenantCacheKey(companyId, "portfolio", {});
+      const [totalProjects, totalSkills, testimonials, inquiriesThisMonth, upcomingMeetings, tasks] =
+        await Promise.all([
+          prisma.project.count({ where: { companyId } }).catch(() => 0),
+          prisma.marketplaceListings.count({ where: { companyId, status: "ACTIVE" } }).catch(() => 0),
+          prisma.testimonial.count({ where: { companyId, status: "APPROVED" } }).catch(() => 0),
+          prisma.inquiry
+            .count({
+              where: { companyId, receivedAt: { gte: monthStart } },
+            })
+            .catch(() => 0),
+          prisma.appointment
+            .count({
+              where: {
+                companyId,
+                status: "SCHEDULED",
+                date: { gte: todayStart, lte: weekEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.task
+            .findMany({
+              where: {
+                companyId,
+                status: { in: ["PENDING", "IN_PROGRESS"] },
+                dueDate: { gte: todayStart, lte: weekEnd },
+              },
+              take: 3,
+              orderBy: { dueDate: "asc" },
+              select: { id: true, taskName: true, dueDate: true, dueTime: true },
+            })
+            .catch(() => []),
+        ]);
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
+      const monthLabel = now.toLocaleDateString("en-US", { month: "short" });
+      const monthlyProjectViews = [{ month: monthLabel, views: totalProjects }];
+      const inquiriesTrend = [{ month: monthLabel, count: inquiriesThisMonth }];
 
-  const totalProjects = await prisma.project.count({
-        where: {
-          members: {
-            some: {
-              userId: userId,
-            },
-          },
-        },
-      });
-
-      // 2. Core Skills: Count expertise fields from the Expert profile
-      const expertProfile = await prisma.expert.findUnique({
-        where: { userId },
-        select: { expertise: true },
-      });
-      const totalSkills = expertProfile?.expertise?.length || 0;
-
-      // 3. Client Testimonials: Count approved testimonials linked to the user
-      const testimonials = await prisma.testimonial.count({
-        where: {
-          authorId: userId,
-          status: 'APPROVED',
-        },
-      });
-
-      // 4. Inquiries this Month: Count new inquiries in the current month
-      // This assumes inquiries are assigned to the user via the Expert profile
-      const inquiriesThisMonth = await prisma.inquiry.count({
-        where: {
-          receivedAt: { gte: monthStart },
-          // Assuming inquiries are assigned to the user as an expert
-          assignedToAgentId: userId
-        },
-      });
-
-      // 5. Upcoming Meetings: Count appointments scheduled for the next 7 days
-      const upcomingMeetings = await prisma.appointment.count({
-        where: {
-          userId: userId,
-          status: 'SCHEDULED',
-          date: {
-            gte: todayStart,
-            lte: weekEnd,
-          },
-        },
-      });
-
-      // --- URGENT TASKS ---
-      const tasks = await prisma.task.findMany({
-        where: {
-          assignedToId: userId,
-          status: { in: ['PENDING', 'IN_PROGRESS'] },
-          dueDate: {
-            gte: todayStart,
-            lte: weekEnd, // Tasks due in the next 7 days
-          },
-        },
-        take: 3,
-        orderBy: {
-          dueDate: 'asc',
-        },
-        select: {
-          id: true,
-          taskName: true,
-          dueDate: true,
-          dueTime: true,
-        },
-      });
-
-      // --- CHART DATA (PLACEHOLDERS) ---
-      // In a real implementation, you would run queries similar to the metrics queries
-      // but grouped by day or month.
-      const monthlyProjectViews = [ { month: 'Jan', views: 120 }, { month: 'Feb', views: 200 } ];
-      const inquiriesTrend = [ { month: 'Jan', count: 25 }, { month: 'Feb', count: 42 } ];
-
-
-      // --- FINAL RESPONSE ---
       const responseData = {
         metrics: {
           totalProjects,
@@ -140,20 +89,20 @@ export const GET = withApiHandler(
           inquiriesThisMonth,
           upcomingMeetings,
         },
-        tasks: tasks.map(task => ({
+        tasks: tasks.map((task) => ({
           id: task.id,
           name: task.taskName,
-          dueDate: task.dueDate?.toISOString().split('T')[0] || '',
-          dueTime: task.dueTime || 'Any time',
+          dueDate: task.dueDate?.toISOString().split("T")[0] || "",
+          dueTime: task.dueTime || "Any time",
         })),
         charts: {
-            monthlyProjectViews,
-            inquiriesTrend
-        }
+          monthlyProjectViews,
+          inquiriesTrend,
+        },
       };
 
       try {
-        await cacheSet(cacheKey, responseData, 60); // Cache for 60 seconds
+        await cacheSet(cacheKey, responseData, 60);
       } catch (e) {
         console.error("Failed to cache portfolio dashboard data:", e);
       }
@@ -165,5 +114,5 @@ export const GET = withApiHandler(
       return formatResponse(false, { message: "Failed to fetch dashboard data", error: errorMessage });
     }
   },
-  { requireAuth: true } // This middleware ensures the session exists
+  { requireAuth: true }
 );

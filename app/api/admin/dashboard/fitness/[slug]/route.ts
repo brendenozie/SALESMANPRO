@@ -2,20 +2,29 @@ import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { CheckInStatus, EducatorStatus, FitnessMembershipStatus } from "@prisma/client";
 
 export const GET = withApiHandler(
-    async (_request, { companyId }) => {
-      if (!companyId) {
-        return formatResponse(false, { message: "Authorized tenant companyId is required" }, "Forbidden", 403);
-      }
+  async (_request, { params, user, companyId: contextCompanyId }) => {
+    const rawCompanyIdentifier = (params?.slug as string) || contextCompanyId || "";
+    const scope = await resolveAuthorizedCompany(user, rawCompanyIdentifier);
+    if (!scope.authorized || !scope.companyId) {
+      return formatResponse(
+        false,
+        { message: scope.error || "Authorized tenant companyId is required" },
+        scope.error || "Forbidden",
+        scope.status || 403
+      );
+    }
+    const companyId = scope.companyId;
+
+    try {
+      const cacheKey = buildTenantCacheKey(companyId, "fitness-dashboard-v2", {});
 
       try {
-        const cacheKey = buildTenantCacheKey(companyId, "fitness-dashboard-v2", {});
-
-        try {
-          const cached = await cacheGet(cacheKey);
-          if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+        const cached = await cacheGet(cacheKey);
+        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
       } catch { }
 
       const now = new Date();
@@ -84,14 +93,14 @@ export const GET = withApiHandler(
 
       const responseData = {
         stats: { totalMembers, totalTrainers, monthlyCheckins, classesThisWeek, sessionsToday },
-          membershipGoal: { target: 50, achieved: newMembersThisMonth },
-          sessions: sessions.map((s) => ({
-            id: s.id,
-            title: s.title || "Personal Training",
-            time: s.startTime?.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) || "N/A",
-            instructor: s.educator?.user?.name || "Unassigned",
-          })),
-          charts: {
+        membershipGoal: { target: 50, achieved: newMembersThisMonth },
+        sessions: sessions.map((s) => ({
+          id: s.id,
+          title: s.title || "Personal Training",
+          time: s.startTime?.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }) || "N/A",
+          instructor: s.educator?.user?.name || "Unassigned",
+        })),
+        charts: {
           checkInTrends,
           classAttendance,
         },
@@ -99,13 +108,13 @@ export const GET = withApiHandler(
 
       try {
         await cacheSet(cacheKey, responseData, 60);
-    } catch { }
+      } catch { }
 
-    return formatResponse(true, responseData, "Fitness dashboard metrics retrieved", 200);
-  } catch (error) {
-    console.error("[FITNESS_DASHBOARD_FETCH_ERROR]", error);
-    return formatResponse(false, { message: "Internal server error" }, "Error fetching fitness dashboard", 500);
-  }
+      return formatResponse(true, responseData, "Fitness dashboard metrics retrieved", 200);
+    } catch (error) {
+      console.error("[FITNESS_DASHBOARD_FETCH_ERROR]", error);
+      return formatResponse(false, { message: "Internal server error" }, "Error fetching fitness dashboard", 500);
+    }
   },
-{ requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true }
 );

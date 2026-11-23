@@ -19,7 +19,6 @@ export const GET = withApiHandler(
     }
 
     const companyId = tenantScope.companyId;
-    const resolvedCompanyId = companyRecord.id;
     const userId = user?.id;
 
     if (!userId || !companyId) {
@@ -132,7 +131,7 @@ export const GET = withApiHandler(
               : (typeof item._count === 'number' ? item._count : 0);
             return { type: item.type ?? 'Other', count };
           }),
-            salesTrend: [0, 0, 0, 0, vehiclesSold]
+          salesTrend: [0, 0, 0, 0, vehiclesSold]
         }
       };
 

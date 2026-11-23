@@ -40,6 +40,7 @@ export const metadata = {
 
 const navigation = [
   { name: "Overview", href: "/super-admin", icon: ChartBarIcon },
+  { name: "Store Quality & QA", href: "/super-admin/store-quality", icon: ShieldCheckIcon },
   { name: "SaaS Support & Desk", href: "/super-admin/support", icon: ChatBubbleLeftRightIcon },
   { name: "Cloud Asset Manager (S3)", href: "/super-admin/cloud-storage", icon: CloudIcon },
   { name: "Store Showcase Approvals", href: "/super-admin/stores", icon: BuildingStorefrontIcon },
