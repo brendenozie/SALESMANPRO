@@ -62,6 +62,8 @@ const nextConfig = {
   ],
 
   experimental: {
+    // Disable eager preloading of all ~2,800 App Router routes on worker boot to prevent OOM/CPU death spirals
+    preloadEntriesOnStart: false,
     // Preserve client-side router cache for 5 minutes on dynamic routes
     // Prevents Next.js from discarding pages and flashing loading skeletons on back navigation
     staleTimes: {
