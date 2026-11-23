@@ -1,77 +1,38 @@
-import LeadsClient from "./LeadsClient";
-import { cookies } from "next/headers";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import React from "react";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import CrmWorkspace from "@/components/crm/CrmWorkspace";
+import { GHUBA_PLATFORM_COMPANY_ID, isSuperAdminRole } from "@/lib/crm/constants";
 
 interface LeadsPageProps {
   params: Promise<{ slug: string }>;
 }
 
-export default async function LeadsPage({ params }: LeadsPageProps) {
-
-  const cookieStore = (await cookies()).toString();
-  
+export default async function SalesLeadsPage({ params }: LeadsPageProps) {
   const { slug } = await params;
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
+  const session = await getAuthSession();
+  const identifier = slug || session?.user?.id || "";
+  const company = await findCompanyCached(identifier, "page");
 
-  const baseUrl =
-    process.env.NEXT_PUBLIC_API_URL ||
-    (process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}/api`
-      : "/api");
-
-  let initialLeads = [];
-  let initialPagination = {
-    total: 0,
-    page: 1,
-    limit: 10,
-    totalPages: 1,
-  };
-
-  try {
-    const res = await fetch(
-      `${baseUrl}/admin/leads?companyId=${companyId}&stage=cold&page=1&limit=10`,
-      {
-        cache: "no-store",
-        headers: {
-          Cookie: cookieStore,
-        },
-      }
+  if (!company) {
+    return (
+      <div className="p-8 text-center text-sm text-slate-500">
+        Company workspace not found.
+      </div>
     );
-
-    if (res.ok) {
-      const json = await res.json();
-      initialLeads = json.data?.leads || [];
-      if (json.data?.pagination) {
-        initialPagination = json.data.pagination;
-      }
-    } else {
-      console.error("Failed to fetch leads:", res.status, res.statusText);
-    }
-  } catch (error) {
-    console.error("Error fetching leads on server:", error);
   }
 
+  const isSuperAdmin = isSuperAdminRole((session?.user as any)?.role);
+  const defaultScope =
+    isSuperAdmin && company.id === GHUBA_PLATFORM_COMPANY_ID ? "PLATFORM" : "STORE";
+
   return (
-    <LeadsClient
-      initialLeads={Array.isArray(initialLeads) ? initialLeads : []}
-      initialPagination={initialPagination}
-      companyId={companyId || ""}
+    <CrmWorkspace
+      companyId={company.id}
+      companyName={company.name || slug}
       slug={company.slug || slug}
+      isSuperAdmin={isSuperAdmin}
+      defaultScope={defaultScope}
     />
   );
 }

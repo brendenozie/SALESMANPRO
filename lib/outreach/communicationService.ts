@@ -26,14 +26,21 @@ export class CommunicationService {
   ): Promise<SendDirectMessageResult> {
     const {
       companyId,
+      crmScope = "STORE",
       leadId,
       recipient,
       recipientName,
       channel,
       contentSubject,
       contentBody,
+      headline,
+      ctaLabel,
+      ctaUrl,
       campaignId,
+      stepId,
       metadata,
+      userId,
+      category = "MARKETING",
     } = options;
 
     if (!recipient || !recipient.trim()) {
@@ -44,15 +51,15 @@ export class CommunicationService {
       throw new Error("Message body is required");
     }
 
-    // 1. Consent and Opt-out Verification
+    // 1. Consent, Do Not Contact, and Opt-out Verification
     if (leadId) {
-      const targetLead = (await prisma.lead.findUnique({
+      const targetLead = await prisma.lead.findUnique({
         where: { id: leadId },
-      })) as any;
+      });
 
-      if (targetLead?.consentStatus === "UNSUBSCRIBED") {
+      if (targetLead?.consentStatus === "UNSUBSCRIBED" || targetLead?.doNotContact || targetLead?.stage === "do_not_contact") {
         throw new Error(
-          "Recipient has explicitly unsubscribed from communications. Delivery blocked by compliance policy."
+          "Recipient is unsubscribed or marked Do Not Contact. Delivery blocked by compliance policy."
         );
       }
     }
@@ -94,17 +101,48 @@ export class CommunicationService {
             throw new Error(`Invalid email address format: ${recipient}`);
           }
 
-          const emailResult = await EmailService.sendEmail({
-            tenantType: "STORE",
+          const appBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || "https://salesmanpro.store").replace(/\/$/, "");
+          const unsubParams = new URLSearchParams({
+            email: emailRecipient,
             companyId,
+            ...(leadId ? { leadId } : {}),
+          });
+          const unsubscribeUrl = `${appBaseUrl}/api/public/crm/unsubscribe?${unsubParams.toString()}`;
+
+          let trackedCtaUrl = ctaUrl;
+          if (ctaUrl && (campaignId || leadId)) {
+            const trackParams = new URLSearchParams({
+              url: ctaUrl,
+              ...(leadId ? { leadId } : {}),
+              ...(campaignId ? { campaignId } : {}),
+              ...(stepId ? { stepId } : {}),
+            });
+            trackedCtaUrl = `${appBaseUrl}/api/public/crm/track/click?${trackParams.toString()}`;
+          }
+
+          const bodyWithUnsub = contentBody.includes("/api/public/crm/unsubscribe")
+            ? contentBody
+            : `${contentBody}\n\n---\nUnsubscribe from future outreach: ${unsubscribeUrl}`;
+
+          const emailResult = await EmailService.sendEmail({
+            tenantType: crmScope === "PLATFORM" ? "PLATFORM" : "STORE",
+            companyId: crmScope === "PLATFORM" ? undefined : companyId,
+            category,
             template: "DIRECT_MESSAGE",
             recipient: emailRecipient,
             data: {
-              subject: contentSubject || "Message from your store",
-              headline: contentSubject || "Important Message",
-              bodyText: contentBody,
+              subject: contentSubject || (crmScope === "PLATFORM" ? "Message from SalesmanPro" : "Message from your store"),
+              headline: headline || contentSubject || "Important Message",
+              bodyText: bodyWithUnsub,
               recipientName: recipientName || "Valued Customer",
+              ...(ctaLabel ? { ctaLabel } : {}),
+              ...(trackedCtaUrl ? { ctaUrl: trackedCtaUrl } : {}),
             },
+            headers: {
+              "List-Unsubscribe": `<${unsubscribeUrl}>`,
+              "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+            },
+            idempotencyKey: campaignId && leadId ? `crm_${campaignId}_${stepId || "0"}_${leadId}` : undefined,
             async: true,
           });
 
@@ -208,6 +246,21 @@ export class CommunicationService {
           direction: "out",
         },
       }).catch((e) => console.warn("[CommunicationService] Failed to log conversation:", e));
+
+      // Log structured LeadActivity for timeline
+      await prisma.leadActivity.create({
+        data: {
+          companyId,
+          leadId,
+          crmScope,
+          type: channel === "EMAIL" ? "EMAIL_SENT" : channel === "WHATSAPP" ? "WHATSAPP_SENT" : "SMS_SENT",
+          title: `${channel} ${resultStatus === "FAILED" ? "Failed" : "Sent"}${contentSubject ? `: ${contentSubject}` : ""}`,
+          description: resultStatus === "FAILED" ? errorMessage || "Delivery failed" : contentBody.slice(0, 240),
+          channel,
+          actorUserId: userId || null,
+          metadata: { campaignId, stepId, provider: providerName, status: resultStatus, logId: updatedLog.id },
+        },
+      }).catch(() => { });
     }
 
     return {

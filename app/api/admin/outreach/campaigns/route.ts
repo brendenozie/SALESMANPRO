@@ -12,19 +12,31 @@ import { CampaignService } from "@/lib/outreach/campaignService";
 import { OutreachChannel } from "@/lib/outreach/types";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { resolveAuthorizedCrmScope } from "@/lib/crm/constants";
 
 const createCampaignSchema = z.object({
+  scope: z.enum(["PLATFORM", "STORE"]).optional(),
+  campaignType: z.enum(["BROADCAST", "SEQUENCE"]).optional(),
   name: z.string().trim().min(1, "Campaign name is required"),
   objective: z.string().optional(),
   channel: z.string().trim().optional(),
   contentSubject: z.string().optional(),
+  previewText: z.string().optional(),
   contentBody: z.string().trim().min(1, "Campaign message content is required"),
   headline: z.string().optional(),
   badgeText: z.string().optional(),
   ctaLabel: z.string().optional(),
   ctaUrl: z.string().optional(),
+  landingPageUrl: z.string().optional(),
+  utmCampaign: z.string().optional(),
   audienceFilter: z.any().optional(),
   scheduledAt: z.string().optional().nullable(),
+  dailySendLimit: z.number().int().min(1).max(1000).optional(),
+  batchSize: z.number().int().min(1).max(200).optional(),
+  sendingWindowStart: z.number().int().min(0).max(23).optional(),
+  sendingWindowEnd: z.number().int().min(0).max(23).optional(),
+  timezone: z.string().optional(),
+  sequenceSteps: z.array(z.any()).optional(),
   autoApprove: z.boolean().optional(),
 });
 
@@ -37,11 +49,23 @@ export const GET = withApiHandler(
       }
 
       const { searchParams } = new URL(req.url);
+      const scopeRes = resolveAuthorizedCrmScope({
+        requestedScope: searchParams.get("scope"),
+        userRole: context.user?.role,
+        companyId,
+      });
+      if (scopeRes.forbidden) {
+        return formatResponse(false, null, "Forbidden", 403);
+      }
+
       const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
       const limit = Math.min(200, Math.max(1, parseInt(searchParams.get("limit") || "10", 10) || 10));
       const status = searchParams.get("status");
 
-      const where: any = { companyId };
+      const where: any =
+        scopeRes.scope === "PLATFORM"
+          ? { companyId: scopeRes.effectiveCompanyId, crmScope: "PLATFORM" }
+          : { companyId: scopeRes.effectiveCompanyId, crmScope: { not: "PLATFORM" } };
       if (status && status !== "ALL") {
         where.status = status;
       }
@@ -54,6 +78,9 @@ export const GET = withApiHandler(
           orderBy: { createdAt: "desc" },
           skip,
           take: limit,
+          include: {
+            sequenceSteps: { orderBy: { stepOrder: "asc" } },
+          },
         }),
         prisma.outreachCampaign.count({ where }),
       ]);
@@ -91,37 +118,69 @@ export const POST = withApiHandler(
 
       const parsed = await parseJsonBody(req, createCampaignSchema);
       if (!parsed.success) {
-      return parsed.response;
-    }
+        return parsed.response;
+      }
 
       const {
+        scope,
+        campaignType,
         name,
         objective,
         channel,
         contentSubject,
+        previewText,
         contentBody,
         headline,
         badgeText,
         ctaLabel,
         ctaUrl,
+        landingPageUrl,
+        utmCampaign,
         audienceFilter,
         scheduledAt,
+        dailySendLimit,
+        batchSize,
+        sendingWindowStart,
+        sendingWindowEnd,
+        timezone,
+        sequenceSteps,
         autoApprove = false,
       } = parsed.data;
 
-      const campaign = await CampaignService.createCampaign({
+      const scopeRes = resolveAuthorizedCrmScope({
+        requestedScope: scope,
+        userRole: context.user?.role,
         companyId,
+      });
+      if (scopeRes.forbidden) {
+        return formatResponse(false, null, "Forbidden", 403);
+      }
+
+      const campaign = await CampaignService.createCampaign({
+        companyId: scopeRes.effectiveCompanyId,
+        crmScope: scopeRes.scope,
+        campaignType,
         name,
         objective,
-        channel: (channel as OutreachChannel) || "WHATSAPP",
+        channel: (channel as OutreachChannel) || (scopeRes.scope === "PLATFORM" ? "EMAIL" : "WHATSAPP"),
         contentSubject,
+        previewText,
         contentBody,
         headline,
         badgeText,
         ctaLabel,
         ctaUrl,
+        landingPageUrl,
+        utmCampaign,
         audienceFilter,
         scheduledAt: scheduledAt ? new Date(scheduledAt) : null,
+        dailySendLimit,
+        batchSize,
+        sendingWindowStart,
+        sendingWindowEnd,
+        timezone,
+        sequenceSteps,
+        ownerUserId: userId,
         approvedBy: autoApprove ? userId : undefined,
       });
 

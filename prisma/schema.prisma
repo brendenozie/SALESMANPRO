@@ -606,6 +606,8 @@ model Company {
   hostelStaffs              HostelStaff[]
   roles                     Role[]
   leads                     Lead[]
+  leadActivities            LeadActivity[]
+  leadTasks                 LeadTask[]
   outreachCampaigns         OutreachCampaign[]
   outreachMessageLogs       OutreachMessageLog[]
   smsConfigurations         SmsConfiguration[]
@@ -11958,69 +11960,238 @@ model InventoryAudit {
 // sales engine
 
 model Lead {
-  id               String               @id @default(auto()) @map("_id") @db.ObjectId
-  phone            String               @unique
-  name             String?
-  email            String?
-  city             String?
-  businessType     String?
-  hasWebsite       Boolean?
-  stage            String               @default("cold")
-  tag              String?
-  preferredChannel String               @default("WHATSAPP") // WHATSAPP, EMAIL, SMS
-  consentStatus    String               @default("OPTED_IN") // OPTED_IN, UNSUBSCRIBED, PENDING
-  consentSource    String?              // WEBSITE_FORM, MANUAL_IMPORT, DIRECT_INQUIRY
-  consentUpdatedAt DateTime?
-  notes            String?
-  lastMessageAt    DateTime?
-  createdAt        DateTime             @default(now())
-  companyId        String               @db.ObjectId
-  company          Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  conversations    LeadConversation[]
-  deals            Deal[]
-  outreachLogs     OutreachMessageLog[]
-  automationStatus String               @default("idle") // idle, queued, sent, failed
-  lastPingAt       DateTime?
-  scriptVersion    String?              // A, B, or C
+  id                    String               @id @default(auto()) @map("_id") @db.ObjectId
+  crmScope              String               @default("STORE") // PLATFORM (SuperAdmin SalesmanPro Acquisition) | STORE (Store CRM)
+  phone                 String?
+  name                  String?
+  businessName          String?
+  contactName           String?
+  email                 String?
+  city                  String?
+  location              String?
+  country               String?              @default("KE")
+  businessType          String?
+  website               String?
+  socialProfiles        Json?
+  hasWebsite            Boolean?
+  stage                 String               @default("new") // new, data_verified, ready_for_outreach, contacted, engaged, qualified, interested, demo_requested, trial_registration, onboarding, converted, active_customer, nurture, lost, do_not_contact (legacy: cold, warm, hot, paid)
+  source                String?              @default("MANUAL") // MANUAL, CSV_IMPORT, WEBSITE_FORM, LANDING_PAGE, WHATSAPP, REFERRAL, DISCOVERY
+  sourceDetail          String?
+  campaignTag           String?
+  tag                   String?
+  tags                  String[]             @default([])
+  preferredChannel      String               @default("EMAIL") // EMAIL, WHATSAPP, SMS, OMNICHANNEL
+  consentStatus         String               @default("OPTED_IN") // OPTED_IN, UNSUBSCRIBED, PENDING, BOUNCED
+  consentSource         String?              // WEBSITE_FORM, MANUAL_IMPORT, DIRECT_INQUIRY, BULK_IMPORT
+  consentUpdatedAt      DateTime?
+  doNotContact          Boolean              @default(false)
+  emailValid            Boolean?
+  emailValidationNote   String?
+  archivedAt            DateTime?
 
+  // Assignment & Follow-up
+  assignedToUserId      String?              @db.ObjectId
+  nextFollowUpAt        DateTime?
+  lastActivityAt        DateTime?
+  notes                 String?
+  lastMessageAt         DateTime?
+
+  // Explainable Lead Scoring (0-100)
+  leadScore             Int                  @default(0)
+  scoreTier             String               @default("LOW") // LOW (0-19), DEVELOPING (20-39), ENGAGED (40-59), QUALIFIED (60-79), HIGH_INTENT (80-100)
+  scoreBreakdown        Json?
+
+  // AI Intelligence
+  aiSummary             String?
+  aiRecommendedFeatures String[]             @default([])
+  aiNextAction          String?
+  aiLastAnalyzedAt      DateTime?
+
+  // Transactional Conversion & Account Linking
+  convertedAt           DateTime?
+  convertedByUserId     String?              @db.ObjectId
+  conversionDestination String?              // PLATFORM_USER, PLATFORM_COMPANY, PLATFORM_STORE, STORE_CUSTOMER, STORE_BOOKING_CLIENT, STORE_STUDENT_APPLICANT, STORE_PATIENT_INQUIRY, STORE_PROPERTY_INQUIRY, etc.
+  convertedUserId       String?              @db.ObjectId
+  convertedCompanyId    String?              @db.ObjectId
+  convertedStoreSlug    String?
+  convertedConsumerId   String?              @db.ObjectId
+  convertedEntityType   String?
+  convertedEntityId     String?
+  onboardingStatus      String?              // NOT_STARTED, IN_PROGRESS, COMPLETED
+  customFields          Json?
+
+  // Ownership & Relations
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime?            @updatedAt
+  companyId             String               @db.ObjectId
+  company               Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  conversations         LeadConversation[]
+  deals                 Deal[]
+  outreachLogs          OutreachMessageLog[]
+  activities            LeadActivity[]
+  tasks                 LeadTask[]
+  enrollments           CampaignEnrollment[]
+  automationStatus      String               @default("idle") // idle, queued, sent, failed
+  lastPingAt            DateTime?
+  scriptVersion         String?              // A, B, or C
+
+  @@index([companyId, crmScope, stage])
+  @@index([companyId, crmScope, leadScore])
+  @@index([companyId, phone])
+  @@index([companyId, email])
   @@index([companyId, stage])
   @@index([companyId, automationStatus])
+  @@index([companyId, assignedToUserId])
+  @@index([companyId, nextFollowUpAt])
+  @@index([convertedUserId])
+  @@index([convertedCompanyId])
+}
+
+model LeadActivity {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId   String   @db.ObjectId
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  leadId      String   @db.ObjectId
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  crmScope    String   @default("STORE")
+  type        String   // EMAIL_SENT, EMAIL_DELIVERED, EMAIL_OPENED, EMAIL_CLICKED, EMAIL_REPLIED, EMAIL_BOUNCED, WHATSAPP_SENT, SMS_SENT, CALL_LOGGED, NOTE_ADDED, TASK_CREATED, TASK_COMPLETED, STAGE_CHANGED, ASSIGNED, CAMPAIGN_ENROLLED, CAMPAIGN_EXITED, DEMO_REQUESTED, ACCOUNT_LINKED, CONVERTED, UNSUBSCRIBED, AI_ANALYZED
+  title       String
+  description String?
+  channel     String?  // EMAIL, WHATSAPP, SMS, PHONE, INTERNAL, SYSTEM
+  actorUserId String?  @db.ObjectId
+  actorName   String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([leadId, createdAt])
+  @@index([companyId, crmScope, createdAt])
+  @@index([companyId, type])
+}
+
+model LeadTask {
+  id               String    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String    @db.ObjectId
+  company          Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  leadId           String    @db.ObjectId
+  lead             Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  crmScope         String    @default("STORE")
+  title            String
+  description      String?
+  type             String    @default("FOLLOW_UP") // FOLLOW_UP, CALL, MEETING, DEMO, EMAIL_FOLLOW_UP, ONBOARDING
+  status           String    @default("OPEN") // OPEN, IN_PROGRESS, COMPLETED, CANCELLED
+  priority         String    @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+  dueAt            DateTime?
+  reminderAt       DateTime?
+  completedAt      DateTime?
+  assignedToUserId String?   @db.ObjectId
+  createdByUserId  String?   @db.ObjectId
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([leadId, status])
+  @@index([companyId, crmScope, status, dueAt])
+  @@index([assignedToUserId, status])
 }
 
 model OutreachCampaign {
-  id                String               @id @default(auto()) @map("_id") @db.ObjectId
-  companyId         String               @db.ObjectId
-  company           Company              @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  name              String
-  objective         String               @default("LEAD_OUTREACH") // LEAD_OUTREACH, PROMOTION, REENGAGEMENT, ANNOUNCEMENT
-  channel           String               @default("WHATSAPP") // WHATSAPP, EMAIL, SMS, OMNICHANNEL
-  status            String               @default("DRAFT") // DRAFT, REVIEW, APPROVED, SCHEDULED, QUEUED, PROCESSING, COMPLETED, PAUSED, CANCELLED, FAILED
-  contentSubject    String?
-  contentBody       String
-  headline          String?
-  badgeText         String?
-  ctaLabel          String?
-  ctaUrl            String?
-  audienceFilter    Json?                // Filter criteria
-  scheduledAt       DateTime?
-  startedAt         DateTime?
-  completedAt       DateTime?
-  totalRecipients   Int                  @default(0)
-  sentCount         Int                  @default(0)
-  deliveredCount    Int                  @default(0)
-  failedCount       Int                  @default(0)
-  repliedCount      Int                  @default(0)
-  aiCreditsUsed     Float                @default(0)
-  estimatedCommCost Float                @default(0)
-  approvedBy        String?
-  approvedAt        DateTime?
-  messages          OutreachMessageLog[]
-  createdAt         DateTime             @default(now())
-  updatedAt         DateTime             @updatedAt
+  id                 String                 @id @default(auto()) @map("_id") @db.ObjectId
+  companyId          String                 @db.ObjectId
+  company            Company                @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  crmScope           String                 @default("STORE") // PLATFORM | STORE
+  campaignType       String                 @default("BROADCAST") // BROADCAST | SEQUENCE
+  name               String
+  objective          String                 @default("LEAD_OUTREACH") // LEAD_OUTREACH, PROMOTION, REENGAGEMENT, ANNOUNCEMENT, ACQUISITION_SEQUENCE
+  channel            String                 @default("EMAIL") // EMAIL, WHATSAPP, SMS, OMNICHANNEL
+  status             String                 @default("DRAFT") // DRAFT, REVIEW, APPROVED, SCHEDULED, QUEUED, PROCESSING, COMPLETED, PAUSED, CANCELLED, FAILED, ARCHIVED
+  contentSubject     String?
+  previewText        String?
+  contentBody        String
+  headline           String?
+  badgeText          String?
+  ctaLabel           String?
+  ctaUrl             String?
+  landingPageUrl     String?
+  utmCampaign        String?
+  audienceFilter     Json?                  // Filter criteria (segments, categories, stages, cities, etc.)
+  scheduledAt        DateTime?
+  endsAt             DateTime?
+  sendingWindowStart Int?                   @default(8)  // Hour 0-23
+  sendingWindowEnd   Int?                   @default(18) // Hour 0-23
+  timezone           String                 @default("Africa/Nairobi")
+  dailySendLimit     Int                    @default(50) // Safe controlled rollout default
+  batchSize          Int                    @default(25)
+  ownerUserId        String?                @db.ObjectId
+  startedAt          DateTime?
+  completedAt        DateTime?
+  totalRecipients    Int                    @default(0)
+  sentCount          Int                    @default(0)
+  deliveredCount     Int                    @default(0)
+  openCount          Int                    @default(0)
+  clickCount         Int                    @default(0)
+  bounceCount        Int                    @default(0)
+  unsubscribeCount   Int                    @default(0)
+  convertedCount     Int                    @default(0)
+  failedCount        Int                    @default(0)
+  repliedCount       Int                    @default(0)
+  aiCreditsUsed      Float                  @default(0)
+  estimatedCommCost  Float                  @default(0)
+  approvedBy         String?
+  approvedAt         DateTime?
+  messages           OutreachMessageLog[]
+  sequenceSteps      CampaignSequenceStep[]
+  enrollments        CampaignEnrollment[]
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
 
   @@index([companyId])
+  @@index([companyId, crmScope, status])
   @@index([companyId, status])
   @@index([scheduledAt])
+}
+
+model CampaignSequenceStep {
+  id            String           @id @default(auto()) @map("_id") @db.ObjectId
+  campaignId    String           @db.ObjectId
+  campaign      OutreachCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  stepOrder     Int              // 1, 2, 3, 4, 5, 6
+  name          String
+  delayDays     Int              @default(0) // Days after enrollment or previous step
+  subject       String
+  subjectAlt    String[]         @default([])
+  previewText   String?
+  headline      String?
+  body          String
+  ctaLabel      String?
+  ctaUrl        String?
+  segmentFilter String?          // Optional business segment override
+  isActive      Boolean          @default(true)
+  sentCount     Int              @default(0)
+  clickCount    Int              @default(0)
+  replyCount    Int              @default(0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@index([campaignId, stepOrder])
+}
+
+model CampaignEnrollment {
+  id               String           @id @default(auto()) @map("_id") @db.ObjectId
+  campaignId       String           @db.ObjectId
+  campaign         OutreachCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  leadId           String           @db.ObjectId
+  lead             Lead             @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  companyId        String           @db.ObjectId
+  status           String           @default("ACTIVE") // ACTIVE, PAUSED, COMPLETED, REPLIED, CONVERTED, UNSUBSCRIBED, BOUNCED, CANCELLED
+  currentStepOrder Int              @default(0)
+  nextSendAt       DateTime?
+  lastSentAt       DateTime?
+  exitedReason     String?
+  enrolledAt       DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([campaignId, leadId])
+  @@index([campaignId, status, nextSendAt])
+  @@index([leadId, status])
 }
 
 model OutreachMessageLog {

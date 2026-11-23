@@ -204,6 +204,102 @@ export class MascotActionEngine {
           result = await this.handlePrepareOutreachCampaign(companyId, storeSlug, entities);
           break;
 
+        case "crm:pipeline_summary":
+        case "crm:search_leads":
+        case "crm:draft_lead_outreach": {
+          const { LeadService } = await import("@/lib/crm/leadService");
+          const { LeadAiService } = await import("@/lib/crm/leadAiService");
+          const { resolveAuthorizedCrmScope } = await import("@/lib/crm/constants");
+          const scopeRes = resolveAuthorizedCrmScope({
+            requestedScope: entities.scope,
+            userRole: context.userRole,
+            companyId,
+          });
+
+          if (capability.id === "crm:pipeline_summary") {
+            const analytics = await LeadService.getDashboardAnalytics(
+              scopeRes.effectiveCompanyId,
+              scopeRes.scope
+            );
+            result = {
+              success: true,
+              summary: `**${scopeRes.scope === "PLATFORM" ? "SalesmanPro Acquisition CRM" : "Store CRM"} Pipeline Summary**\n- **Total Leads:** ${analytics.overview.totalLeads.toLocaleString()} (${analytics.overview.eligibleForEmail.toLocaleString()} email-eligible)\n- **Converted:** ${analytics.overview.convertedLeads} (${analytics.overview.conversionRate ?? 0}%)\n- **Follow-Ups Due:** ${analytics.overview.followUpDue} | **Open Tasks:** ${analytics.overview.openTasks}\n- **Data Quality Score:** ${analytics.dataQuality.score}/100`,
+              data: analytics.overview,
+              navigationLink: `/admin/${storeSlug}/salesleads`,
+            };
+          } else if (capability.id === "crm:search_leads") {
+            const list = await LeadService.listLeads({
+              companyId: scopeRes.effectiveCompanyId,
+              crmScope: scopeRes.scope,
+              search: entities.query || entities.search,
+              stage: entities.stage,
+              view: entities.view || "all",
+              sortBy: "leadScore",
+              sortOrder: "desc",
+              limit: 8,
+            });
+            const lines = list.leads.map(
+              (l) => `- **${l.businessName || l.name || l.email || l.phone}** (${l.stage}, score ${l.leadScore}/100)`
+            );
+            result = {
+              success: true,
+              summary:
+                list.leads.length > 0
+                  ? `Found **${list.pagination.total}** leads in ${scopeRes.scope} CRM. Top matches:\n${lines.join("\n")}`
+                  : `No matching leads found in your ${scopeRes.scope} CRM.`,
+              data: { total: list.pagination.total, leads: list.leads },
+              navigationLink: `/admin/${storeSlug}/salesleads`,
+            };
+          } else {
+            const targetLeadId = entities.leadId;
+            if (!targetLeadId) {
+              const top = await LeadService.listLeads({
+                companyId: scopeRes.effectiveCompanyId,
+                crmScope: scopeRes.scope,
+                view: "uncontacted",
+                limit: 1,
+              });
+              const candidate = top.leads[0];
+              if (!candidate) {
+                result = {
+                  success: true,
+                  summary: "No uncontacted leads found to draft outreach for.",
+                  navigationLink: `/admin/${storeSlug}/salesleads`,
+                };
+              } else {
+                const draft = await LeadAiService.draftLeadEmail({
+                  leadId: candidate.id,
+                  companyId: scopeRes.effectiveCompanyId,
+                  crmScope: scopeRes.scope,
+                  userId,
+                  purpose: entities.purpose || "Introduction & value proposition",
+                });
+                result = {
+                  success: true,
+                  summary: `Drafted email for **${candidate.businessName || candidate.name || candidate.email}**:\n\n**Subject:** ${draft.subject}\n\n${draft.body}\n\n*Review and send from the Lead Profile in CRM.*`,
+                  data: { leadId: candidate.id, draft },
+                  navigationLink: `/admin/${storeSlug}/salesleads`,
+                };
+              }
+            } else {
+              const draft = await LeadAiService.draftLeadEmail({
+                leadId: targetLeadId,
+                companyId: scopeRes.effectiveCompanyId,
+                crmScope: scopeRes.scope,
+                userId,
+                purpose: entities.purpose,
+              });
+              result = {
+                success: true,
+                summary: `**Subject:** ${draft.subject}\n\n${draft.body}`,
+                data: { leadId: targetLeadId, draft },
+                navigationLink: `/admin/${storeSlug}/salesleads`,
+              };
+            }
+          }
+          break;
+        }
+
         case "marketing:create_social_post":
           result = await this.handleSocialPost(companyId, storeSlug, entities);
           break;

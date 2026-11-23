@@ -1,176 +1,254 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+/**
+ * app/api/admin/leads/route.ts
+ *
+ * Strictly tenant-isolated, scope-aware CRM Leads API.
+ * - PLATFORM scope: Super Admin only (SalesmanPro Acquisition CRM on Ghuba Company ID).
+ * - STORE scope: Isolated per-store CRM (including Ghuba store leads vs other stores).
+ */
+
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-
 import { clampLimit } from "@/lib/api/pagination";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import {
+  normalizeLeadStage,
+  resolveAuthorizedCrmScope,
+} from "@/lib/crm/constants";
+import { LeadService } from "@/lib/crm/leadService";
+import { calculateExplainableLeadScore } from "@/lib/crm/leadScoring";
 
-const portalPayloadSchema = z.object({}).passthrough();
-/**
- * GET: Fetch leads with optional filtering, search, and pagination
- */
-async function getLeads(req: Request) {
+const createLeadSchema = z.object({
+  scope: z.enum(["PLATFORM", "STORE"]).optional(),
+  phone: z.string().trim().optional().nullable(),
+  email: z.string().trim().optional().nullable(),
+  name: z.string().trim().optional().nullable(),
+  firstName: z.string().trim().optional().nullable(),
+  lastName: z.string().trim().optional().nullable(),
+  businessName: z.string().trim().optional().nullable(),
+  contactName: z.string().trim().optional().nullable(),
+  businessType: z.string().trim().optional().nullable(),
+  city: z.string().trim().optional().nullable(),
+  location: z.string().trim().optional().nullable(),
+  website: z.string().trim().optional().nullable(),
+  source: z.string().trim().optional().nullable(),
+  stage: z.string().trim().optional().nullable(),
+  preferredChannel: z.enum(["EMAIL", "WHATSAPP", "SMS", "OMNICHANNEL"]).optional(),
+  tags: z.array(z.string()).optional(),
+  tag: z.string().trim().optional().nullable(),
+  notes: z.string().trim().optional().nullable(),
+  assignedToUserId: z.string().trim().optional().nullable(),
+  nextFollowUpAt: z.string().optional().nullable(),
+});
+
+async function getLeads(req: Request, context: any) {
   const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
-  const stage = searchParams.get("stage");
-  const search = searchParams.get("search")?.trim();
-  const page = parseInt(searchParams.get("page") || "1", 10);
-  const limit = clampLimit(searchParams.get("limit"), 100, 200);
-
-  if (!companyId) {
-    return formatResponse(false, null, "Company ID is required", 400);
+  const role = context.user?.role;
+  const authCompanyId = context.companyId;
+  if (!authCompanyId) {
+    return formatResponse(false, null, "Authorized company context is required", 400);
   }
 
-  // Construct a deterministic cache key based on query parameters
-  const cacheKey = `admin:leads:${companyId}:${stage || "all"}:${search || "none"}:p${page}:l${limit}`;
+  const scopeRes = resolveAuthorizedCrmScope({
+    requestedScope: searchParams.get("scope"),
+    userRole: role,
+    companyId: authCompanyId,
+  });
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) {
-      return formatResponse(true, cached, "Fetched from cache", 200);
-    }
-  } catch (e) {
-    // Cache failures shouldn't block database fallback
-  }
-
-  // Build dynamic Prisma query filter
-  const whereClause: any = { companyId };
-
-  if (stage && stage !== "all") {
-    whereClause.stage = stage;
-  }
-
-  if (search) {
-    whereClause.OR = [
-      { name: { contains: search, mode: "insensitive" } },
-      { phone: { contains: search } },
-      { email: { contains: search, mode: "insensitive" } },
-    ];
-  }
-
-  const skip = (page - 1) * limit;
-
-  const [leads, totalCount] = await Promise.all([
-    prisma.lead.findMany({
-      where: whereClause,
-      orderBy: { createdAt: "desc" },
-      skip,
-      take: limit,
-    }),
-    prisma.lead.count({ where: whereClause }),
-  ]);
-
-  const payload = {
-    leads,
-    pagination: {
-      total: totalCount,
-      page,
-      limit,
-      totalPages: Math.ceil(totalCount / limit),
-    },
-  };
-
-  try {
-    await cacheSet(cacheKey, payload, 60); // Cache for 60 seconds
-  } catch (e) {}
-
-  return formatResponse(true, payload, "Leads fetched successfully", 200);
-}
-
-/**
- * POST: Create or update lead details dynamically
- */
-async function createLead(req: Request, context: any) {
-  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-  if (!parsed_body.success) return parsed_body.response;
-  const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-  const {
-    phone,
-    name,
-    email,
-    businessType,
-    stage,
-    preferredChannel,
-    createdAt,
-    firstName,
-    lastName,
-  } = body;
-
-  // 1. Strict Validation
-  if (!phone || !companyId) {
+  if (scopeRes.forbidden) {
     return formatResponse(
       false,
       null,
-      "Phone number and Company ID are required",
-      400,
+      "Forbidden: Only Super Admin can access Platform Acquisition CRM.",
+      403
     );
   }
 
-  // 2. Sanitize Phone Number
-  const sanitizedPhone = phone.trim().replace(/[^\d+]/g, "");
+  const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10) || 1);
+  const limit = clampLimit(searchParams.get("limit"), 25, 200);
+  const sortBy = (searchParams.get("sortBy") || "createdAt") as any;
+  const sortOrder = searchParams.get("sortOrder") === "asc" ? "asc" : "desc";
 
-  // 3. Resolve Name formatting
-  const resolvedName = (name || `${firstName || ""} ${lastName || ""}`).trim();
+  const result = await LeadService.listLeads({
+    companyId: scopeRes.effectiveCompanyId,
+    crmScope: scopeRes.scope,
+    view: searchParams.get("view") || "all",
+    stage: searchParams.get("stage") || undefined,
+    search: searchParams.get("search") || undefined,
+    businessType: searchParams.get("businessType") || undefined,
+    source: searchParams.get("source") || undefined,
+    city: searchParams.get("city") || undefined,
+    scoreTier: searchParams.get("scoreTier") || undefined,
+    assignedToUserId: searchParams.get("assignedToUserId") || undefined,
+    tag: searchParams.get("tag") || undefined,
+    sortBy,
+    sortOrder,
+    page,
+    limit,
+  });
 
-  // 4. Parse creation date gracefully
-  let leadDate = new Date();
-  if (createdAt) {
-    const parsedDate = createdAt?.$date ? createdAt.$date : createdAt;
-    const dateObj = new Date(parsedDate);
-    if (!isNaN(dateObj.getTime())) {
-      leadDate = dateObj;
-    }
+  return formatResponse(
+    true,
+    {
+      ...result,
+      crmScope: scopeRes.scope,
+      companyId: scopeRes.effectiveCompanyId,
+    },
+    "Leads fetched successfully",
+    200
+  );
+}
+
+async function createLead(req: Request, context: any) {
+  const authCompanyId = context.companyId;
+  const userId = context.user?.id;
+  if (!authCompanyId) {
+    return formatResponse(false, null, "Authorized company context is required", 400);
   }
 
-  // 5. Construct fields for dynamic update on existing leads
-  const updateData: Record<string, any> = {};
-  if (resolvedName) updateData.name = resolvedName;
-  if (email) updateData.email = email.toLowerCase().trim();
-  if (businessType) updateData.businessType = businessType;
-  if (stage) updateData.stage = stage;
-  if (preferredChannel) (updateData as any).preferredChannel = preferredChannel;
+  const parsed = await parseJsonBody(req, createLeadSchema);
+  if (!parsed.success) return parsed.response;
+  const body = parsed.data;
 
-  // 6. Tenant-safe Find & Update or Create
-  const existingLead = await prisma.lead.findUnique({
-    where: { phone: sanitizedPhone },
+  const scopeRes = resolveAuthorizedCrmScope({
+    requestedScope: body.scope,
+    userRole: context.user?.role,
+    companyId: authCompanyId,
+  });
+  if (scopeRes.forbidden) {
+    return formatResponse(
+      false,
+      null,
+      "Forbidden: Only Super Admin can create Platform Acquisition leads.",
+      403
+    );
+  }
+
+  const sanitizedPhone = body.phone ? body.phone.replace(/[^\d+]/g, "") : null;
+  const normalizedEmail = body.email ? body.email.toLowerCase().trim() : null;
+
+  if (!sanitizedPhone && !normalizedEmail) {
+    return formatResponse(
+      false,
+      null,
+      "At least an email address or phone number is required",
+      400
+    );
+  }
+
+  const resolvedName = (
+    body.name ||
+    body.contactName ||
+    `${body.firstName || ""} ${body.lastName || ""}`
+  ).trim() || null;
+
+  const normalizedStage = normalizeLeadStage(body.stage || "new");
+
+  // Safe duplicate check within the SAME (companyId, crmScope)
+  const scopeWhere = LeadService.buildScopeWhere(scopeRes.effectiveCompanyId, scopeRes.scope);
+  const orConditions: any[] = [];
+  if (normalizedEmail) orConditions.push({ email: normalizedEmail });
+  if (sanitizedPhone) orConditions.push({ phone: sanitizedPhone });
+
+  const existingLead =
+    orConditions.length > 0
+      ? await prisma.lead.findFirst({ where: { ...scopeWhere, OR: orConditions } })
+      : null;
+
+  const scored = calculateExplainableLeadScore({
+    name: resolvedName,
+    businessName: body.businessName,
+    email: normalizedEmail,
+    phone: sanitizedPhone,
+    businessType: body.businessType,
+    city: body.city,
+    location: body.location,
+    website: body.website,
+    source: body.source || "MANUAL",
+    stage: normalizedStage,
   });
 
   let lead;
   if (existingLead) {
-    if (existingLead.companyId === companyId) {
-      lead = await prisma.lead.update({
-        where: { id: existingLead.id },
-        data: updateData as any,
-      });
-    } else {
-      lead = existingLead;
-    }
+    lead = await prisma.lead.update({
+      where: { id: existingLead.id },
+      data: {
+        name: resolvedName || existingLead.name,
+        businessName: body.businessName || existingLead.businessName,
+        contactName: body.contactName || existingLead.contactName,
+        email: normalizedEmail || existingLead.email,
+        phone: sanitizedPhone || existingLead.phone,
+        businessType: body.businessType || existingLead.businessType,
+        city: body.city || existingLead.city,
+        location: body.location || existingLead.location,
+        website: body.website || existingLead.website,
+        notes: body.notes ?? existingLead.notes,
+        preferredChannel: body.preferredChannel || existingLead.preferredChannel,
+        leadScore: scored.score,
+        scoreTier: scored.tier,
+        scoreBreakdown: scored.factors as any,
+        emailValid: scored.emailValid,
+        emailValidationNote: scored.emailValidationNote || null,
+        lastActivityAt: new Date(),
+      },
+    });
   } else {
     lead = await prisma.lead.create({
       data: {
+        companyId: scopeRes.effectiveCompanyId,
+        crmScope: scopeRes.scope,
         phone: sanitizedPhone,
-        name: resolvedName || null,
-        email: email ? email.toLowerCase().trim() : null,
-        businessType: businessType || null,
-        stage: stage || "cold",
-        preferredChannel: preferredChannel || "WHATSAPP",
-        companyId,
-        createdAt: leadDate,
-      } as any,
+        email: normalizedEmail,
+        name: resolvedName,
+        businessName: body.businessName || null,
+        contactName: body.contactName || resolvedName,
+        businessType: body.businessType || null,
+        city: body.city || null,
+        location: body.location || body.city || null,
+        website: body.website || null,
+        source: body.source || "MANUAL",
+        stage: normalizedStage,
+        preferredChannel:
+          body.preferredChannel || (scopeRes.scope === "PLATFORM" ? "EMAIL" : "WHATSAPP"),
+        tags: body.tags || (body.tag ? [body.tag] : []),
+        tag: body.tag || null,
+        notes: body.notes || null,
+        assignedToUserId: body.assignedToUserId || null,
+        nextFollowUpAt: body.nextFollowUpAt ? new Date(body.nextFollowUpAt) : null,
+        leadScore: scored.score,
+        scoreTier: scored.tier,
+        scoreBreakdown: scored.factors as any,
+        emailValid: scored.emailValid,
+        emailValidationNote: scored.emailValidationNote || null,
+        lastActivityAt: new Date(),
+      },
+    });
+
+    await LeadService.logActivity({
+      companyId: scopeRes.effectiveCompanyId,
+      leadId: lead.id,
+      crmScope: scopeRes.scope,
+      type: "STAGE_CHANGED",
+      title: "Lead Created",
+      description: `Added to ${scopeRes.scope} CRM (${normalizedStage}).`,
+      channel: "INTERNAL",
+      actorUserId: userId,
     });
   }
 
-  // 7. Clear all lead cache keys for this company
-  try {
-    await cacheDel(`tenant:${companyId}:leads:*`);
-    await cacheDel(`admin:leads:*`);
-  } catch (e) {}
-
-  return formatResponse(true, lead, "Lead saved successfully", 201);
+  await LeadService.invalidateCache(scopeRes.effectiveCompanyId);
+  return formatResponse(true, lead, existingLead ? "Existing lead updated" : "Lead created successfully", 201);
 }
 
-export const GET = withApiHandler(getLeads);
-export const POST = withApiHandler(createLead);
+export const GET = withApiHandler(getLeads, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});
+
+export const POST = withApiHandler(createLead, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});

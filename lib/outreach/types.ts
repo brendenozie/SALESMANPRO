@@ -33,15 +33,21 @@ export type OutreachCampaignStatus =
 
 export interface SendDirectMessageOptions {
   companyId: string;
+  crmScope?: "PLATFORM" | "STORE";
   leadId?: string;
   recipient: string; // Phone number or email
   recipientName?: string;
   channel: OutreachChannel;
   contentSubject?: string;
   contentBody: string;
+  headline?: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
   campaignId?: string;
+  stepId?: string;
   metadata?: Record<string, any>;
   userId?: string;
+  category?: "TRANSACTIONAL" | "MARKETING" | "SYSTEM";
 }
 
 export interface SendDirectMessageResult {

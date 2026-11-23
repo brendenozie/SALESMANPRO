@@ -1,153 +1,168 @@
+/**
+ * app/api/admin/leads/convert/route.ts
+ *
+ * Destination-Aware, Transactional Lead Conversion API.
+ * - GET: Returns valid conversion destinations for the current CRM scope / store vertical.
+ * - POST: Executes safe transactional conversion for PLATFORM or STORE scope.
+ */
+
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { buildTenantCacheKey, cacheDel } from "@/lib/cache";
-import bcrypt from "bcryptjs";
-
 import { z } from "zod";
-import { parseJsonBody } from "@/lib/api/parseBody";
+import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import {
+  getStoreConversionDestinations,
+  PLATFORM_CONVERSION_DESTINATIONS,
+  resolveAuthorizedCrmScope,
+} from "@/lib/crm/constants";
+import { LeadConversionService } from "@/lib/crm/leadConversionService";
 
-const portalPayloadSchema = z.object({}).passthrough();
-async function convertLeadToConsumer(req: Request, context: any) {
-  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-  if (!parsed_body.success) return parsed_body.response;
-  const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-  const { leadId, email, name, phone, password, notes, bio } = body;
+const convertLeadSchema = z.object({
+  leadId: objectIdSchema,
+  scope: z.enum(["PLATFORM", "STORE"]).optional(),
+  destination: z.string().trim().min(1).optional(),
+  email: z.string().trim().optional(),
+  name: z.string().trim().optional(),
+  phone: z.string().trim().optional(),
+  businessName: z.string().trim().optional(),
+  businessVertical: z.string().trim().optional(),
+  storeSlug: z.string().trim().optional(),
+  associateExistingUserId: objectIdSchema.optional(),
+  notes: z.string().trim().optional(),
+  bio: z.string().trim().optional(),
+});
 
-  if (!leadId || !companyId) {
-    return formatResponse(
-      false,
-      null,
-      "Lead ID and Company ID are required",
-      400,
-    );
-  }
-
-  // 1. Fetch target Lead
-  const lead = await prisma.lead.findUnique({
-    where: { id: leadId },
+async function getConversionOptions(req: Request, context: any) {
+  const { searchParams } = new URL(req.url);
+  const scopeRes = resolveAuthorizedCrmScope({
+    requestedScope: searchParams.get("scope"),
+    userRole: context.user?.role,
+    companyId: context.companyId!,
   });
 
-  if (!lead) {
-    return formatResponse(false, null, "Lead not found", 404);
+  if (scopeRes.forbidden) {
+    return formatResponse(false, null, "Forbidden", 403);
   }
 
-  const targetEmail = (email || lead.email)?.toLowerCase().trim();
-  const targetName = name || lead.name || "Consumer";
-  const targetPhone = phone || lead.phone;
-
-  if (!targetEmail) {
+  if (scopeRes.scope === "PLATFORM") {
     return formatResponse(
-      false,
-      null,
-      "A valid email address is required to create a consumer user profile",
-      400,
-    );
-  }
-
-  // 2. Check if User account already exists
-  const existingUser = await prisma.user.findUnique({
-    where: { email: targetEmail },
-    include: {
-      consumerProfile: {
-        where: { companyId },
+      true,
+      {
+        scope: "PLATFORM",
+        destinations: PLATFORM_CONVERSION_DESTINATIONS,
       },
-    },
-  });
-
-  // If user exists AND already has a Consumer profile for THIS company
-  if (existingUser && existingUser.consumerProfile.length > 0) {
-    return formatResponse(
-      false,
-      null,
-      "A consumer profile already exists for this user in this company",
-      409,
+      "Platform conversion destinations loaded",
+      200
     );
   }
 
-  const hashedPassword = await bcrypt.hash(password || "consumer123", 10);
-  const loginCode = Math.floor(100000 + Math.random() * 900000).toString();
-
-  // 3. Execute atomic transaction
-  const result = await prisma.$transaction(async (tx) => {
-    let consumerProfile;
-
-    if (!existingUser) {
-      // Create new User and link new Consumer profile
-      const newUser = await tx.user.create({
-        data: {
-          name: targetName,
-          email: targetEmail,
-          phone: targetPhone,
-          password: hashedPassword,
-          role: "USER",
-          companyId,
-          consumerProfile: {
-            create: {
-              companyId,
-              loginCode,
-              bio: bio || null,
-              notes: notes || `Converted from Lead ID: ${leadId}`,
-              membershipStatus: "ACTIVE",
-            },
-          },
-        },
-        include: {
-          consumerProfile: {
-            include: { user: true },
-          },
-        },
-      });
-
-      // Unwrap single consumer profile from the returned array
-      consumerProfile = newUser.consumerProfile[0];
-    } else {
-      // Link new Consumer profile to existing User account
-      consumerProfile = await tx.consumer.create({
-        data: {
-          userId: existingUser.id,
-          companyId,
-          loginCode,
-          bio: bio || null,
-          notes: notes || `Converted from Lead ID: ${leadId}`,
-          membershipStatus: "ACTIVE",
-        },
-        include: {
-          user: true,
-        },
-      });
-    }
-
-    // Promote Lead stage to 'paid' (Converted)
-    const updatedLead = await tx.lead.update({
-      where: { id: leadId },
-      data: {
-        stage: "paid",
-        email: targetEmail,
-        name: targetName,
-      },
-    });
-
-    return { consumer: consumerProfile, lead: updatedLead };
+  const company = await prisma.company.findUnique({
+    where: { id: scopeRes.effectiveCompanyId },
+    select: { id: true, name: true, category: true, site: true },
   });
-
-  // 4. Invalidate cache
-  try {
-    await cacheDel(`tenant:${companyId}:leads:*`);
-    await cacheDel(`admin:leads:*`);
-    await cacheDel(`tenant:${companyId}:consumers:*`);
-    await cacheDel(`admin:consumers:*`);
-  } catch (e) {
-    // Silently ignore cache deletion failures
-  }
 
   return formatResponse(
     true,
-    result,
-    "Lead converted into Consumer Profile successfully",
-    200,
+    {
+      scope: "STORE",
+      storeCategory: company?.category || company?.site || "E-commerce",
+      destinations: getStoreConversionDestinations(company?.category, company?.site),
+    },
+    "Store conversion destinations loaded",
+    200
   );
 }
 
-export const POST = withApiHandler(convertLeadToConsumer);
+async function convertLead(req: Request, context: any) {
+  const userId = context.user?.id;
+  const companyId = context.companyId;
+  if (!userId || !companyId) {
+    return formatResponse(false, null, "Unauthorized", 401);
+  }
+
+  const parsed = await parseJsonBody(req, convertLeadSchema);
+  if (!parsed.success) return parsed.response;
+  const body = parsed.data;
+
+  const scopeRes = resolveAuthorizedCrmScope({
+    requestedScope: body.scope,
+    userRole: context.user?.role,
+    companyId,
+  });
+
+  if (scopeRes.forbidden) {
+    return formatResponse(
+      false,
+      null,
+      "Forbidden: Only Super Admin can execute Platform Lead Conversions.",
+      403
+    );
+  }
+
+  try {
+    if (scopeRes.scope === "PLATFORM") {
+      const result = await LeadConversionService.convertPlatformLead({
+        leadId: body.leadId,
+        companyId: scopeRes.effectiveCompanyId,
+        actorUserId: userId,
+        actorName: context.user?.name || "Super Admin",
+        destination: (body.destination as any) || "PLATFORM_STORE_OWNER",
+        email: body.email,
+        name: body.name,
+        phone: body.phone,
+        businessName: body.businessName,
+        businessVertical: body.businessVertical,
+        storeSlug: body.storeSlug,
+        associateExistingUserId: body.associateExistingUserId,
+        notes: body.notes,
+      });
+
+      return formatResponse(
+        true,
+        result,
+        "Platform lead converted and linked successfully",
+        200
+      );
+    }
+
+    const result = await LeadConversionService.convertStoreLead({
+      leadId: body.leadId,
+      companyId: scopeRes.effectiveCompanyId,
+      actorUserId: userId,
+      actorName: context.user?.name || "Store Admin",
+      destination: body.destination || "STORE_CUSTOMER",
+      email: body.email,
+      name: body.name,
+      phone: body.phone,
+      notes: body.notes,
+      bio: body.bio,
+    });
+
+    return formatResponse(
+      true,
+      result,
+      "Store lead converted successfully",
+      200
+    );
+  } catch (err: any) {
+    const status = err.message?.includes("not found")
+      ? 404
+      : err.message?.includes("already been converted")
+        ? 409
+        : 400;
+    return formatResponse(false, null, err.message || "Lead conversion failed", status);
+  }
+}
+
+export const GET = withApiHandler(getConversionOptions, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});
+
+export const POST = withApiHandler(convertLead, {
+  requireAuth: true,
+  requireTenant: true,
+  requireRateLimit: true,
+});

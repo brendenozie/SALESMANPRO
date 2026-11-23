@@ -11,14 +11,19 @@ import { CommunicationService } from "@/lib/outreach/communicationService";
 import { OutreachChannel } from "@/lib/outreach/types";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { resolveAuthorizedCrmScope } from "@/lib/crm/constants";
 
 const sendDirectSchema = z.object({
+  scope: z.enum(["PLATFORM", "STORE"]).optional(),
   leadId: objectIdSchema.optional().nullable(),
   recipient: z.string().trim().min(1, "Recipient is required"),
   recipientName: z.string().trim().optional(),
   channel: z.enum(["EMAIL", "WHATSAPP", "SMS"]),
   contentSubject: z.string().optional(),
   contentBody: z.string().trim().min(1, "Message content is required"),
+  headline: z.string().optional(),
+  ctaLabel: z.string().optional(),
+  ctaUrl: z.string().optional(),
   campaignId: objectIdSchema.optional().nullable(),
   metadata: z.record(z.string(), z.any()).optional(),
 });
@@ -34,28 +39,45 @@ export const POST = withApiHandler(
 
       const parsed = await parseJsonBody(req, sendDirectSchema);
       if (!parsed.success) {
-      return parsed.response;
-    }
+        return parsed.response;
+      }
 
       const {
+        scope,
         leadId,
         recipient,
         recipientName,
         channel,
         contentSubject,
         contentBody,
+        headline,
+        ctaLabel,
+        ctaUrl,
         campaignId,
         metadata,
       } = parsed.data;
 
-      const result = await CommunicationService.sendDirectMessage({
+      const scopeRes = resolveAuthorizedCrmScope({
+        requestedScope: scope,
+        userRole: context.user?.role,
         companyId,
+      });
+      if (scopeRes.forbidden) {
+        return formatResponse(false, null, "Forbidden", 403);
+      }
+
+      const result = await CommunicationService.sendDirectMessage({
+        companyId: scopeRes.effectiveCompanyId,
+        crmScope: scopeRes.scope,
         leadId: leadId || undefined,
         recipient,
         recipientName,
         channel: channel as OutreachChannel,
         contentSubject,
         contentBody,
+        headline,
+        ctaLabel,
+        ctaUrl,
         campaignId: campaignId || undefined,
         metadata,
         userId,
