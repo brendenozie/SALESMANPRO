@@ -52,11 +52,74 @@ const listingWhere = {
 
 async function getHandler() {
   try {
-    const cacheKey = "shop:homepage:v3";
+    const cacheKey = "shop:homepage:v4";
 
     const response = await fetchWithCache(
       cacheKey,
       async () => {
+        // 0. Ghuba Hero Carousel Slides from DB (exact same source as Ghuba Web BannerSlider)
+        const ghubaCompany = await prisma.company.findFirst({
+          where: {
+            OR: [
+              { slug: "ghuba" },
+              { domain: "ghuba.shop" },
+              { domain: "www.ghuba.shop" },
+            ],
+          },
+          select: { id: true },
+        });
+
+        let heroSlides: any[] = [];
+        if (ghubaCompany) {
+          heroSlides = await prisma.banner.findMany({
+            where: { companyId: ghubaCompany.id },
+            orderBy: { order: "asc" },
+            take: 10,
+            select: {
+              id: true,
+              type: true,
+              headline: true,
+              subline: true,
+              badgeText: true,
+              ctaText: true,
+              ctaLink: true,
+              imageUrl: true,
+              productImageUrl: true,
+              price: true,
+              backgroundColor: true,
+              textColor: true,
+              order: true,
+            },
+          });
+        }
+
+        if (heroSlides.length === 0) {
+          const fallbackBanners = await prisma.banners.findMany({
+            where: { status: "active" },
+            orderBy: { createdAt: "desc" },
+            take: 8,
+            select: {
+              id: true,
+              title: true,
+              description: true,
+              imageUrl: true,
+              productImage: true,
+              link: true,
+              bannerType: true,
+            },
+          });
+          heroSlides = fallbackBanners.map((b) => ({
+            id: b.id,
+            headline: b.title,
+            subline: b.description,
+            imageUrl: b.imageUrl,
+            productImageUrl: b.productImage,
+            ctaLink: b.link,
+            ctaText: "Shop Now",
+            type: b.bannerType,
+          }));
+        }
+
         // 1. Categories
         const categories = await prisma.productCategory.findMany({
           where: {
@@ -139,6 +202,7 @@ async function getHandler() {
         ]);
 
         return {
+          heroSlides,
           categories,
           flashDeals,
           newArrivals,
@@ -147,7 +211,7 @@ async function getHandler() {
           featuredCategoryProducts,
         };
       },
-      { ttlSeconds: 180, swrSeconds: 300 }, // 3 min TTL, 5 min SWR
+      { ttlSeconds: 180, swrSeconds: 300 },
     );
 
     return NextResponse.json(response, {
