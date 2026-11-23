@@ -9,8 +9,65 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.centralGeminiProvider = exports.CentralGeminiProvider = void 0;
 const superAdminService_1 = require("../superAdminService");
 const types_1 = require("../types");
+function normalizeGeminiToolParameters(rawParams) {
+    if (!rawParams || typeof rawParams !== "object" || Object.keys(rawParams).length === 0) {
+        return { type: "OBJECT", properties: {} };
+    }
+    // If already a JSON Schema with type: "object" / "OBJECT" and properties
+    if ((rawParams.type === "object" || rawParams.type === "OBJECT") &&
+        rawParams.properties &&
+        typeof rawParams.properties === "object") {
+        const cleanProps = {};
+        const reqList = Array.isArray(rawParams.required) ? [...rawParams.required] : [];
+        for (const [k, v] of Object.entries(rawParams.properties)) {
+            if (!v || typeof v !== "object")
+                continue;
+            if (v.required === true && !reqList.includes(k))
+                reqList.push(k);
+            const rawType = String(v.type || "STRING").toUpperCase();
+            cleanProps[k] = {
+                type: ["STRING", "NUMBER", "INTEGER", "BOOLEAN", "ARRAY", "OBJECT"].includes(rawType)
+                    ? rawType
+                    : "STRING",
+                description: v.description || k,
+                ...(Array.isArray(v.enum) ? { enum: v.enum } : {}),
+            };
+        }
+        return {
+            type: "OBJECT",
+            properties: cleanProps,
+            ...(reqList.length > 0 ? { required: reqList } : {}),
+        };
+    }
+    // Flat map of { paramName: { type: "string", description: "...", required?: boolean } }
+    const properties = {};
+    const required = [];
+    for (const [key, def] of Object.entries(rawParams)) {
+        if (!def || typeof def !== "object")
+            continue;
+        const rawType = String(def.type || "STRING").toUpperCase();
+        const mappedType = ["STRING", "NUMBER", "INTEGER", "BOOLEAN", "ARRAY", "OBJECT"].includes(rawType)
+            ? rawType
+            : "STRING";
+        properties[key] = {
+            type: mappedType,
+            description: def.description || key,
+            ...(Array.isArray(def.enum) ? { enum: def.enum } : {}),
+            ...(mappedType === "ARRAY" ? { items: { type: "STRING" } } : {}),
+        };
+        if (def.required === true) {
+            required.push(key);
+        }
+    }
+    return {
+        type: "OBJECT",
+        properties,
+        ...(required.length > 0 ? { required } : {}),
+    };
+}
 class CentralGeminiProvider {
     name = "GEMINI";
+    static cooldownUntil = 0;
     async getApiKey() {
         const envKey = process.env.GOOGLE_GENAI_API_KEY || process.env.GEMINI_API_KEY;
         if (envKey)
@@ -23,9 +80,13 @@ class CentralGeminiProvider {
         return key;
     }
     isConfigured() {
+        if (Date.now() < CentralGeminiProvider.cooldownUntil)
+            return false;
         return Boolean(process.env.GOOGLE_GENAI_API_KEY || process.env.GEMINI_API_KEY);
     }
     async isReady() {
+        if (Date.now() < CentralGeminiProvider.cooldownUntil)
+            return false;
         if (this.isConfigured())
             return true;
         const dbKey = await superAdminService_1.superAdminAIService.getDecryptedApiKey("GEMINI").catch(() => null);
@@ -34,9 +95,14 @@ class CentralGeminiProvider {
     async generateText(model, input) {
         const startTime = Date.now();
         const apiKey = await this.getApiKey();
-        let targetModel = model.id || "gemini-2.0-flash";
-        if (targetModel === "gemini-3.8-flash") {
-            targetModel = "gemini-2.0-flash";
+        let targetModel = model.id || "gemini-3.8-flash";
+        if (targetModel === "gemini-2.0-flash" ||
+            targetModel === "gemini-2.5-flash" ||
+            targetModel === "gemini-1.5-pro") {
+            targetModel = "gemini-3.8-flash";
+        }
+        else if (targetModel === "gemini-1.5-flash") {
+            targetModel = "gemini-3.5-flash-lite";
         }
         const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${targetModel}:generateContent`;
         const contents = [];
@@ -66,15 +132,13 @@ class CentralGeminiProvider {
                     functionDeclarations: input.tools.map((t) => ({
                         name: t.name,
                         description: t.description,
-                        parameters: t.parameters,
+                        parameters: normalizeGeminiToolParameters(t.parameters),
                     })),
                 }]
             : undefined;
         if (input.jsonSchema && !geminiTools) {
             generationConfig.responseMimeType = "application/json";
         }
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 45_000);
         const requestBody = {
             contents,
             systemInstruction,
@@ -83,36 +147,59 @@ class CentralGeminiProvider {
         if (geminiTools) {
             requestBody.tools = geminiTools;
         }
+        const fetchWithTimeout = async (url, timeoutMs) => {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+            try {
+                return await fetch(url, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": apiKey,
+                    },
+                    signal: ctrl.signal,
+                    body: JSON.stringify(requestBody),
+                });
+            }
+            finally {
+                clearTimeout(timer);
+            }
+        };
         try {
-            let response = await fetch(endpoint, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": apiKey,
-                },
-                signal: controller.signal,
-                body: JSON.stringify(requestBody),
-            });
-            if (!response.ok) {
-                const errorData = await response.json().catch(() => ({}));
-                const errMsg = errorData.error?.message || "";
-                if (errMsg.includes("high demand") && targetModel !== "gemini-flash-latest") {
-                    console.warn(`[GEMINI] ${targetModel} experiencing high demand, falling back to gemini-flash-latest...`);
-                    const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent`;
-                    const fallbackRes = await fetch(fallbackEndpoint, {
-                        method: "POST",
-                        headers: {
-                            "Content-Type": "application/json",
-                            "x-goog-api-key": apiKey,
-                        },
-                        signal: controller.signal,
-                        body: JSON.stringify(requestBody),
-                    });
-                    if (fallbackRes.ok) {
-                        response = fallbackRes;
+            let response = null;
+            let initErrMsg = "";
+            try {
+                response = await fetchWithTimeout(endpoint, 10_000);
+            }
+            catch (err) {
+                initErrMsg = String(err?.message || "timeout");
+            }
+            if (!response || !response.ok) {
+                const errorData = response ? await response.json().catch(() => ({})) : {};
+                const errMsg = errorData.error?.message || initErrMsg || "";
+                const isTransientOverload = !response ||
+                    response.status === 503 ||
+                    errMsg.includes("high demand") ||
+                    errMsg.includes("overloaded") ||
+                    errMsg.includes("UNAVAILABLE") ||
+                    errMsg.includes("aborted") ||
+                    errMsg.includes("timeout");
+                if (isTransientOverload) {
+                    const fallbackModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-flash-latest"].filter((m) => m !== targetModel);
+                    let recovered = false;
+                    for (const fbModel of fallbackModels) {
+                        console.warn(`[GEMINI] ${targetModel} experiencing high demand/timeout, falling back to ${fbModel}...`);
+                        const fallbackEndpoint = `https://generativelanguage.googleapis.com/v1beta/models/${fbModel}:generateContent`;
+                        const fallbackRes = await fetchWithTimeout(fallbackEndpoint, 12_000).catch(() => null);
+                        if (fallbackRes && fallbackRes.ok) {
+                            response = fallbackRes;
+                            targetModel = fbModel;
+                            recovered = true;
+                            break;
+                        }
                     }
-                    else {
-                        throw new Error(errMsg || `Gemini API error status: ${response.status}`);
+                    if (!recovered || !response) {
+                        throw new Error(errMsg || `Gemini API error status: ${response?.status || 503}`);
                     }
                 }
                 else {
@@ -170,11 +257,18 @@ class CentralGeminiProvider {
             };
         }
         catch (error) {
-            console.error("[GEMINI_PROVIDER_ERROR]", error);
+            const errMsg = String(error?.message || "");
+            if (errMsg.includes("exceeded your current quota") ||
+                errMsg.includes("Quota exceeded") ||
+                errMsg.includes("status: 429")) {
+                // Cooldown quota-exhausted provider for 3 minutes so chat turns don't wait on failing HTTP calls
+                CentralGeminiProvider.cooldownUntil = Date.now() + 3 * 60_000;
+            }
+            else if (errMsg.includes("API key not valid") || errMsg.includes("status: 401") || errMsg.includes("status: 403")) {
+                CentralGeminiProvider.cooldownUntil = Date.now() + 10 * 60_000;
+            }
+            console.error("[GEMINI_PROVIDER_ERROR]", errMsg || error);
             throw new types_1.AIPlatformError("GENERATION_FAILED", error.message || "Gemini generation failed", 502, error);
-        }
-        finally {
-            clearTimeout(timeoutId);
         }
     }
 }

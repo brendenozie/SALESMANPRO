@@ -10,7 +10,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getDatabaseHealth = void 0;
+exports.getDatabaseHealth = getDatabaseHealth;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 /**
  * Checks MongoDB database connectivity and measures query latency
@@ -104,4 +104,3 @@ async function getDatabaseHealth() {
         slowQueriesCount,
     };
 }
-exports.getDatabaseHealth = getDatabaseHealth;

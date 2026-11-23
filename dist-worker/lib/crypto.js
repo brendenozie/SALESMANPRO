@@ -3,7 +3,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.decryptV3 = exports.decrypt = exports.encrypt = void 0;
+exports.encrypt = encrypt;
+exports.decrypt = decrypt;
+exports.decryptV3 = decryptV3;
 // // lib/crypto.ts
 // lib/crypto.ts
 const crypto_1 = __importDefault(require("crypto"));
@@ -36,7 +38,6 @@ function encrypt(plainText) {
         tag: tag.toString("hex"),
     };
 }
-exports.encrypt = encrypt;
 /**
  * Decrypts secrets from DB storage.
  */
@@ -61,7 +62,6 @@ function decrypt({ value, iv, tag, }) {
         throw err;
     }
 }
-exports.decrypt = decrypt;
 function decryptV3({ value, iv, tag, }) {
     // 3. Call getEncryptionKey() here too
     const decipher = crypto_1.default.createDecipheriv(algorithm, getEncryptionKey(), Buffer.from(iv, "hex"));
@@ -72,7 +72,6 @@ function decryptV3({ value, iv, tag, }) {
     ]);
     return decrypted.toString("utf8");
 }
-exports.decryptV3 = decryptV3;
 // import crypto from "crypto";
 // const algorithm = "aes-256-gcm";
 // const key = crypto

@@ -132,15 +132,21 @@ class CentralAIService {
             return null;
         };
         try {
+            const triedProviders = new Set();
             // Step A: Attempt winning model resolved by router
+            triedProviders.add(model.provider);
             output = await tryExecute(model);
-            // Step B: Iterate through ordered real-LLM fallback chain (Gemini -> Groq -> OpenAI) if primary fails
+            // Step B: Iterate through ordered real-LLM fallback chain (skipping providers that already failed in this request)
             if (!output && routingDecision.fallbackChain.length > 0) {
                 fallbackOccurred = true;
                 for (const fallbackModelId of routingDecision.fallbackChain) {
                     if (fallbackModelId === model.id || fallbackModelId === "salesmanpro-deterministic-v1")
                         continue;
                     const fallbackModel = await modelRegistry_1.modelRegistry.resolveModel(fallbackModelId);
+                    // Do not call the exact same provider 4 times in a row when it just failed (e.g. Gemini 429 quota or Groq 401)
+                    if (triedProviders.has(fallbackModel.provider))
+                        continue;
+                    triedProviders.add(fallbackModel.provider);
                     output = await tryExecute(fallbackModel);
                     if (output)
                         break;
@@ -196,7 +202,7 @@ class CentralAIService {
                         source: context.source ?? "WEB",
                         feature: context.feature ?? context.actionId ?? "general_text",
                         executionTimeMs: output.executionTimeMs,
-                        estimatedCost: providerCostUsd,
+                        estimatedCost: providerCostUsd, // Fiat provider cost in USD
                         metadata: usageMetadata,
                     },
                 });

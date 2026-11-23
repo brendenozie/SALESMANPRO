@@ -27,18 +27,34 @@ var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (
 }) : function(o, v) {
     o["default"] = v;
 });
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.withIdempotency = exports.withDistributedLock = exports.releaseDistributedLock = exports.acquireDistributedLock = exports.releaseIdempotencyLock = exports.saveIdempotencyResponse = exports.acquireIdempotencyLock = void 0;
+exports.acquireIdempotencyLock = acquireIdempotencyLock;
+exports.saveIdempotencyResponse = saveIdempotencyResponse;
+exports.releaseIdempotencyLock = releaseIdempotencyLock;
+exports.acquireDistributedLock = acquireDistributedLock;
+exports.releaseDistributedLock = releaseDistributedLock;
+exports.withDistributedLock = withDistributedLock;
+exports.withIdempotency = withIdempotency;
 const crypto_1 = __importDefault(require("crypto"));
 const redis_1 = __importStar(require("./redis"));
 const MAX_IN_MEMORY_KEYS = 5000;
@@ -116,7 +132,6 @@ async function acquireIdempotencyLock(key, tenantId, inFlightTtlSeconds = 120) {
     });
     return { state: "ACQUIRED" };
 }
-exports.acquireIdempotencyLock = acquireIdempotencyLock;
 /**
  * Persists the successful HTTP response associated with an idempotency key.
  */
@@ -146,7 +161,6 @@ async function saveIdempotencyResponse(key, tenantId, status, body, retentionTtl
         expiresAt: Date.now() + retentionTtlSeconds * 1000,
     });
 }
-exports.saveIdempotencyResponse = saveIdempotencyResponse;
 /**
  * Releases an in-flight lock if a request fails with an unrecoverable exception,
  * allowing the client to safely retry.
@@ -161,7 +175,6 @@ async function releaseIdempotencyLock(key, tenantId) {
     }
     memoryStore.delete(redisKey);
 }
-exports.releaseIdempotencyLock = releaseIdempotencyLock;
 /**
  * Acquires a distributed concurrency lock for a shared resource (e.g. inventory item, ticket pool, checkout).
  * Returns a unique token string if acquired, or null if lock could not be acquired within maxWaitMs.
@@ -171,18 +184,20 @@ async function acquireDistributedLock(resourceKey, ttlSeconds = 10, maxWaitMs = 
     const token = crypto_1.default.randomUUID();
     const startTime = Date.now();
     while (Date.now() - startTime <= maxWaitMs) {
+        let redisSuccess = false;
         if ((0, redis_1.isRedisAvailable)()) {
             try {
                 const res = await redis_1.default.set(lockKey, token, "EX", ttlSeconds, "NX");
                 if (res === "OK") {
                     return token;
                 }
+                redisSuccess = true;
             }
             catch (err) {
                 console.warn(`[DISTRIBUTED_LOCK_REDIS_ERROR] ${err.message}`);
             }
         }
-        else {
+        if (!redisSuccess && !(0, redis_1.isRedisAvailable)()) {
             const now = Date.now();
             const existing = memoryStore.get(lockKey);
             if (!existing || now >= existing.expiresAt) {
@@ -200,7 +215,6 @@ async function acquireDistributedLock(resourceKey, ttlSeconds = 10, maxWaitMs = 
     }
     return null;
 }
-exports.acquireDistributedLock = acquireDistributedLock;
 /**
  * Releases a distributed concurrency lock if the token matches.
  */
@@ -233,7 +247,6 @@ async function releaseDistributedLock(resourceKey, token) {
         memoryStore.delete(lockKey);
     }
 }
-exports.releaseDistributedLock = releaseDistributedLock;
 /**
  * Wraps a critical section in a distributed lock, ensuring automatic release on completion or error.
  */
@@ -249,7 +262,6 @@ async function withDistributedLock(resourceKey, fn, ttlSeconds = 10, maxWaitMs =
         await releaseDistributedLock(resourceKey, token);
     }
 }
-exports.withDistributedLock = withDistributedLock;
 /**
  * Wraps a mutation function with distributed idempotency protection.
  * If the operation was previously completed, returns the cached result.
@@ -285,4 +297,3 @@ async function withIdempotency(key, fn, tenantId = "global", retentionTtlSeconds
         throw error;
     }
 }
-exports.withIdempotency = withIdempotency;

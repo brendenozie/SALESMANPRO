@@ -8,7 +8,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.checkPaymentStatus = exports.getPaymentMethods = exports.initiateMpesa = void 0;
+exports.initiateMpesa = initiateMpesa;
+exports.getPaymentMethods = getPaymentMethods;
+exports.checkPaymentStatus = checkPaymentStatus;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const index_1 = require("@/lib/paymentsv2/index");
 const mpesa_1 = require("@/lib/paymentsv2/mpesa");
@@ -89,7 +91,6 @@ Please enter your M-Pesa PIN on your phone to complete the payment. I will autom
         };
     }
 }
-exports.initiateMpesa = initiateMpesa;
 async function getPaymentMethods(_args, context) {
     const settings = await prismadb_1.default.paymentSettings.findFirst({
         where: { company: { id: context.companyId } },
@@ -111,7 +112,6 @@ async function getPaymentMethods(_args, context) {
         data: { methods },
     };
 }
-exports.getPaymentMethods = getPaymentMethods;
 async function checkPaymentStatus(args, context) {
     const order = await prismadb_1.default.customerOrder.findFirst({
         where: {
@@ -143,4 +143,3 @@ async function checkPaymentStatus(args, context) {
         },
     };
 }
-exports.checkPaymentStatus = checkPaymentStatus;

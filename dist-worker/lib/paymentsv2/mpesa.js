@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.initiateMpesaPayment = void 0;
+exports.initiateMpesaPayment = initiateMpesaPayment;
 // lib/payments/mpesa.ts
 const utils_1 = require("./utils");
 async function getAccessToken(consumerKey, consumerSecret, baseUrl) {
@@ -60,7 +60,6 @@ async function initiateMpesaPayment(order, phoneNumber, credentials) {
     }
     return json;
 }
-exports.initiateMpesaPayment = initiateMpesaPayment;
 const normalizePhone_1 = require("@/lib/whatsapp/normalizePhone");
 function formatPhone(phone) {
     const normalized = (0, normalizePhone_1.normalizePhoneNumber)(phone);

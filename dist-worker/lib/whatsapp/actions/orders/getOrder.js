@@ -6,7 +6,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.requestOrderChange = exports.cancelOrder = exports.trackOrder = exports.getOrder = void 0;
+exports.getOrder = getOrder;
+exports.trackOrder = trackOrder;
+exports.cancelOrder = cancelOrder;
+exports.requestOrderChange = requestOrderChange;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 async function getOrder(args, context) {
     const order = await prismadb_1.default.customerOrder.findFirst({
@@ -57,11 +60,9 @@ async function getOrder(args, context) {
         data: { order },
     };
 }
-exports.getOrder = getOrder;
 async function trackOrder(args, context) {
     return getOrder(args, context);
 }
-exports.trackOrder = trackOrder;
 async function cancelOrder(args, context) {
     const order = await prismadb_1.default.customerOrder.findFirst({
         where: {
@@ -98,7 +99,6 @@ async function cancelOrder(args, context) {
         data: { orderId: order.id, cancelled: true },
     };
 }
-exports.cancelOrder = cancelOrder;
 async function requestOrderChange(args, context) {
     const order = await prismadb_1.default.customerOrder.findFirst({
         where: {
@@ -129,4 +129,3 @@ async function requestOrderChange(args, context) {
         data: { requested: true },
     };
 }
-exports.requestOrderChange = requestOrderChange;

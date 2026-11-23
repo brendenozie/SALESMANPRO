@@ -9,7 +9,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.runRetentionCleanup = void 0;
+exports.runRetentionCleanup = runRetentionCleanup;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const RAW_REQUEST_RETENTION_DAYS = 7;
 const AGGREGATE_RETENTION_DAYS = 90;
@@ -97,4 +97,3 @@ async function runRetentionCleanup() {
     }
     return { purgedRequestsCount, rolledUpAggregates };
 }
-exports.runRetentionCleanup = runRetentionCleanup;

@@ -5,7 +5,7 @@
  * Invokes the canonical server-side pricing engine for authoritative price calculation.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.calculatePrice = void 0;
+exports.calculatePrice = calculatePrice;
 const pricing_1 = require("@/lib/pricing");
 async function calculatePrice(args, context) {
     try {
@@ -41,4 +41,3 @@ async function calculatePrice(args, context) {
         };
     }
 }
-exports.calculatePrice = calculatePrice;

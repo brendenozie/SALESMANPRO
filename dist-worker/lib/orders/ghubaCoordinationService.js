@@ -13,7 +13,22 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getGhubaOrderMessages = exports.sendGhubaOrderMessage = exports.approveAndSettleOrder = exports.requestOrderSettlement = exports.confirmOrderDelivery = exports.dispatchStoreManagedDelivery = exports.recordHandoverToGhubaRider = exports.markReadyForCollection = exports.setFulfillmentResponsibility = exports.declineStoreOrder = exports.acceptStoreOrder = exports.confirmProductAvailability = exports.recomputeParentOrderState = exports.getGhubaOrderPackages = exports.deriveFulfillmentStage = exports.appendOrderAudit = void 0;
+exports.appendOrderAudit = appendOrderAudit;
+exports.deriveFulfillmentStage = deriveFulfillmentStage;
+exports.getGhubaOrderPackages = getGhubaOrderPackages;
+exports.recomputeParentOrderState = recomputeParentOrderState;
+exports.confirmProductAvailability = confirmProductAvailability;
+exports.acceptStoreOrder = acceptStoreOrder;
+exports.declineStoreOrder = declineStoreOrder;
+exports.setFulfillmentResponsibility = setFulfillmentResponsibility;
+exports.markReadyForCollection = markReadyForCollection;
+exports.recordHandoverToGhubaRider = recordHandoverToGhubaRider;
+exports.dispatchStoreManagedDelivery = dispatchStoreManagedDelivery;
+exports.confirmOrderDelivery = confirmOrderDelivery;
+exports.requestOrderSettlement = requestOrderSettlement;
+exports.approveAndSettleOrder = approveAndSettleOrder;
+exports.sendGhubaOrderMessage = sendGhubaOrderMessage;
+exports.getGhubaOrderMessages = getGhubaOrderMessages;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const client_1 = require("@prisma/client");
 const attribution_1 = require("@/lib/payments/attribution");
@@ -47,7 +62,6 @@ async function appendOrderAudit(orderId, entry) {
     });
     return auditRecord;
 }
-exports.appendOrderAudit = appendOrderAudit;
 /* -------------------------------------------------------------------------- */
 /* ORDER DATA RESOLUTION & TENANT FILTERING                                   */
 /* -------------------------------------------------------------------------- */
@@ -98,14 +112,13 @@ function deriveFulfillmentStage(order, itemSummary) {
     }
     return "NEW_ORDER";
 }
-exports.deriveFulfillmentStage = deriveFulfillmentStage;
 async function getGhubaOrderPackages(options) {
     const { companyId, stage, orderId, search, limit = 50, skip = 0 } = options;
     const isValidObjectId = (id) => /^[0-9a-fA-F]{24}$/.test(id);
-    let whereClause = {};
+    const andConditions = [];
     if (orderId) {
         const isOid = isValidObjectId(orderId);
-        whereClause = {
+        andConditions.push({
             OR: [
                 isOid ? { id: orderId } : undefined,
                 { trackingNumber: { equals: orderId, mode: "insensitive" } },
@@ -113,41 +126,46 @@ async function getGhubaOrderPackages(options) {
                 { transactionId: { equals: orderId, mode: "insensitive" } },
                 { externalReference: { equals: orderId, mode: "insensitive" } },
             ].filter(Boolean),
-        };
+        });
     }
-    else {
-        whereClause = {
+    else if (!companyId) {
+        andConditions.push({
             OR: [
                 { items: { some: { marketplaceListingId: { not: null } } } },
-                { items: { some: { marketplaceListing: { isNot: null } } } },
                 { companyId: { not: null } },
             ],
-        };
+        });
     }
     if (companyId) {
-        whereClause.AND = [
-            {
-                OR: [
-                    { companyId },
-                    { items: { some: { marketplaceListing: { companyId } } } },
-                    { items: { some: { product: { companyId } } } },
-                ],
-            },
-        ];
+        // Keep a single `items.some` filter so Prisma's MongoDB aggregation pipeline
+        // does not hit Error 17124 ("The argument to $size must be an array, but was of type: missing/null").
+        andConditions.push({
+            OR: [
+                { companyId },
+                {
+                    items: {
+                        some: {
+                            OR: [
+                                { marketplaceListing: { companyId } },
+                                { product: { companyId } },
+                            ],
+                        },
+                    },
+                },
+            ],
+        });
     }
     if (search) {
-        whereClause.AND = [
-            ...(whereClause.AND || []),
-            {
-                OR: [
-                    { trackingNumber: { contains: search, mode: "insensitive" } },
-                    { name: { contains: search, mode: "insensitive" } },
-                    { email: { contains: search, mode: "insensitive" } },
-                    { phone: { contains: search, mode: "insensitive" } },
-                ],
-            },
-        ];
+        andConditions.push({
+            OR: [
+                { trackingNumber: { contains: search, mode: "insensitive" } },
+                { name: { contains: search, mode: "insensitive" } },
+                { email: { contains: search, mode: "insensitive" } },
+                { phone: { contains: search, mode: "insensitive" } },
+            ],
+        });
     }
+    const whereClause = andConditions.length > 0 ? { AND: andConditions } : {};
     const [rawOrders, total] = await Promise.all([
         prismadb_1.default.customerOrder.findMany({
             where: whereClause,
@@ -266,7 +284,6 @@ async function getGhubaOrderPackages(options) {
     }
     return { packages, total };
 }
-exports.getGhubaOrderPackages = getGhubaOrderPackages;
 /* -------------------------------------------------------------------------- */
 /* PARENT ORDER AGGREGATE HARMONIZATION (MULTI-VENDOR ISOLATION)              */
 /* -------------------------------------------------------------------------- */
@@ -356,7 +373,6 @@ async function recomputeParentOrderState(tx, orderId) {
         },
     });
 }
-exports.recomputeParentOrderState = recomputeParentOrderState;
 /* -------------------------------------------------------------------------- */
 /* STORE CONFIRMATION & ORDER ACCEPTANCE ACTIONS                              */
 /* -------------------------------------------------------------------------- */
@@ -417,7 +433,6 @@ async function confirmProductAvailability(params) {
     }).catch(() => null);
     return { success: true, status: newStatus };
 }
-exports.confirmProductAvailability = confirmProductAvailability;
 async function acceptStoreOrder(params) {
     const { orderId, companyId, estimatedPrepTime, actor } = params;
     await prismadb_1.default.$transaction(async (tx) => {
@@ -452,7 +467,6 @@ async function acceptStoreOrder(params) {
     });
     return { success: true, status: "ACCEPTED" };
 }
-exports.acceptStoreOrder = acceptStoreOrder;
 async function declineStoreOrder(params) {
     const { orderId, companyId, reason, actor } = params;
     if (!reason || !reason.trim()) {
@@ -497,7 +511,6 @@ async function declineStoreOrder(params) {
     }).catch(() => null);
     return { success: true, status: "DECLINED", reason };
 }
-exports.declineStoreOrder = declineStoreOrder;
 /* -------------------------------------------------------------------------- */
 /* DUAL FULFILMENT & RESPONSIBILITY TOGGLE                                     */
 /* -------------------------------------------------------------------------- */
@@ -518,7 +531,6 @@ async function setFulfillmentResponsibility(params) {
     });
     return { success: true, responsibility };
 }
-exports.setFulfillmentResponsibility = setFulfillmentResponsibility;
 async function markReadyForCollection(params) {
     const { orderId, companyId, notes, actor } = params;
     const now = new Date();
@@ -551,7 +563,6 @@ async function markReadyForCollection(params) {
     });
     return { success: true, status: "READY_FOR_DISPATCH" };
 }
-exports.markReadyForCollection = markReadyForCollection;
 async function recordHandoverToGhubaRider(params) {
     const { orderId, companyId, riderName, riderPhone, actor } = params;
     const now = new Date();
@@ -589,7 +600,6 @@ async function recordHandoverToGhubaRider(params) {
     });
     return { success: true, status: "DISPATCHED" };
 }
-exports.recordHandoverToGhubaRider = recordHandoverToGhubaRider;
 async function dispatchStoreManagedDelivery(params) {
     const { orderId, companyId, carrierName, trackingRef, actor } = params;
     await prismadb_1.default.$transaction(async (tx) => {
@@ -624,7 +634,6 @@ async function dispatchStoreManagedDelivery(params) {
     });
     return { success: true, status: "DISPATCHED" };
 }
-exports.dispatchStoreManagedDelivery = dispatchStoreManagedDelivery;
 async function confirmOrderDelivery(params) {
     const { orderId, companyId, proofDetails, actor } = params;
     await prismadb_1.default.$transaction(async (tx) => {
@@ -655,7 +664,6 @@ async function confirmOrderDelivery(params) {
     });
     return { success: true, status: "COMPLETED", settlementEligibility: "ELIGIBLE" };
 }
-exports.confirmOrderDelivery = confirmOrderDelivery;
 /* -------------------------------------------------------------------------- */
 /* SETTLEMENT REQUEST & PAYOUT WORKFLOW                                       */
 /* -------------------------------------------------------------------------- */
@@ -746,7 +754,6 @@ async function requestOrderSettlement(params) {
     }).catch(() => null);
     return { success: true, netPayable, status: "REQUESTED" };
 }
-exports.requestOrderSettlement = requestOrderSettlement;
 async function approveAndSettleOrder(params) {
     const { orderId, companyId, adminId, paymentReference, payoutMethod = "MPESA_B2C", notes, actor } = params;
     if (!paymentReference || !paymentReference.trim()) {
@@ -848,7 +855,6 @@ async function approveAndSettleOrder(params) {
     }).catch(() => null);
     return { success: true, netSettlement, paymentReference: paymentReference.trim(), status: "SETTLED" };
 }
-exports.approveAndSettleOrder = approveAndSettleOrder;
 /* -------------------------------------------------------------------------- */
 /* ORDER-SPECIFIC ADMIN <-> STORE COMMUNICATION                                */
 /* -------------------------------------------------------------------------- */
@@ -917,7 +923,6 @@ async function sendGhubaOrderMessage(params) {
     }
     return msgRecord;
 }
-exports.sendGhubaOrderMessage = sendGhubaOrderMessage;
 async function getGhubaOrderMessages(orderId, companyId) {
     const where = { orderId };
     if (companyId) {
@@ -928,4 +933,3 @@ async function getGhubaOrderMessages(orderId, companyId) {
         orderBy: { createdAt: "asc" },
     });
 }
-exports.getGhubaOrderMessages = getGhubaOrderMessages;

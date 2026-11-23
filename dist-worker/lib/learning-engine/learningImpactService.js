@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.generateWeeklyLearningImpactReport = void 0;
+exports.generateWeeklyLearningImpactReport = generateWeeklyLearningImpactReport;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 /**
  * Generates a weekly learning-impact report for school principals, teachers, and course instructors,
@@ -108,4 +108,3 @@ async function generateWeeklyLearningImpactReport(companyId, contextType) {
         topMasteredTopics,
     };
 }
-exports.generateWeeklyLearningImpactReport = generateWeeklyLearningImpactReport;

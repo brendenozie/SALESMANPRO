@@ -5,7 +5,7 @@
  * BullMQ Worker for processing batched telemetry events from the analytics queue.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createAnalyticsWorker = void 0;
+exports.createAnalyticsWorker = createAnalyticsWorker;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 const analyticsQueue_1 = require("./analyticsQueue");
@@ -38,4 +38,3 @@ function createAnalyticsWorker() {
     });
     return worker;
 }
-exports.createAnalyticsWorker = createAnalyticsWorker;

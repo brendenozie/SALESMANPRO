@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getCompanyPaymentConfig = void 0;
+exports.getCompanyPaymentConfig = getCompanyPaymentConfig;
 // lib/paymentsv2/index.ts
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const decrypt_1 = require("../payments/decrypt");
@@ -117,4 +117,3 @@ async function getCompanyPaymentConfig(companyId) {
         rawSettings: s,
     };
 }
-exports.getCompanyPaymentConfig = getCompanyPaymentConfig;

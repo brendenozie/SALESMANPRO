@@ -171,7 +171,7 @@ You MUST respond strictly in valid JSON format with this exact schema:
                 companyId: companyId || null,
                 advertiserType: listingId ? types_2.AdvertiserType.GHUBA_ADVERTISER : types_2.AdvertiserType.STORE_ADVERTISER,
                 name: generatedStrategy.campaignName || `${targetItemName} Boost`,
-                status: types_2.AdCampaignStatus.DRAFT,
+                status: types_2.AdCampaignStatus.DRAFT, // Always drafts for human review
                 objective: types_2.AdObjective.PRODUCT_SALES,
                 currency: "KES",
                 totalBudgetKES,
@@ -180,7 +180,7 @@ You MUST respond strictly in valid JSON format with this exact schema:
                 startDate,
                 endDate,
                 biddingStrategy: types_2.AdBiddingStrategy.CPM,
-                bidAmountKES: 50.0,
+                bidAmountKES: 50.0, // Default 50 KES CPM
                 targetAudience: generatedStrategy.targetAudienceSummary,
                 targetingRules: {
                     categories: [targetCategory],

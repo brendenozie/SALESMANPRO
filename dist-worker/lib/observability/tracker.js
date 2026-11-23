@@ -9,7 +9,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getLiveTrafficSummary = exports.flushPendingWrites = exports.trackRequest = void 0;
+exports.trackRequest = trackRequest;
+exports.flushPendingWrites = flushPendingWrites;
+exports.getLiveTrafficSummary = getLiveTrafficSummary;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const errorFingerprint_1 = require("./errorFingerprint");
 const MAX_IN_MEMORY_STREAM = 150;
@@ -184,7 +186,6 @@ function trackRequest(input) {
         }
     }
 }
-exports.trackRequest = trackRequest;
 function scheduleFlush() {
     if (!flushTimer) {
         flushTimer = setTimeout(() => {
@@ -212,7 +213,6 @@ async function flushPendingWrites() {
         }
     }
 }
-exports.flushPendingWrites = flushPendingWrites;
 /**
  * Calculates a percentile from an array of numbers
  */
@@ -272,4 +272,3 @@ function getLiveTrafficSummary() {
         recentRequests: [...liveRequestBuffer],
     };
 }
-exports.getLiveTrafficSummary = getLiveTrafficSummary;

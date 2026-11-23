@@ -12,7 +12,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.transitionServiceBookingStatus = exports.createAuthoritativeServiceBooking = exports.ALLOWED_BOOKING_TRANSITIONS = exports.StateTransitionError = exports.SlotConflictError = void 0;
+exports.ALLOWED_BOOKING_TRANSITIONS = exports.StateTransitionError = exports.SlotConflictError = void 0;
+exports.createAuthoritativeServiceBooking = createAuthoritativeServiceBooking;
+exports.transitionServiceBookingStatus = transitionServiceBookingStatus;
 const prismadb_1 = __importDefault(require("../../server/db/prismadb"));
 const availabilityEngine_1 = require("./availabilityEngine");
 const idempotency_1 = require("../idempotency");
@@ -322,7 +324,6 @@ async function createAuthoritativeServiceBooking(input) {
     }).catch(() => { });
     return { booking: createdBooking, alreadyExists: false };
 }
-exports.createAuthoritativeServiceBooking = createAuthoritativeServiceBooking;
 async function transitionServiceBookingStatus(params) {
     const { bookingId, companyId, toStatus, actorId, actorRole, reason, assignedStaffId, newDate, newStartTime, } = params;
     const existing = await prismadb_1.default.serviceBooking.findFirst({
@@ -393,4 +394,3 @@ async function transitionServiceBookingStatus(params) {
     }).catch(() => { });
     return updated;
 }
-exports.transitionServiceBookingStatus = transitionServiceBookingStatus;

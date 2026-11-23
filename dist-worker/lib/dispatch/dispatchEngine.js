@@ -95,7 +95,7 @@ class DispatchEngine {
                 dispatchRadiusKm: input.dispatchRadiusKm ?? (storeConfig?.maxDeliveryRadiusKm ? Math.min(5.0, storeConfig.maxDeliveryRadiusKm) : 5.0),
                 maxDispatchRadiusKm: input.maxDispatchRadiusKm ?? (storeConfig?.maxDeliveryRadiusKm ?? 25.0),
                 status: client_1.DeliveryRequestStatus.SEARCHING_FOR_RIDER,
-                expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+                expiresAt: new Date(Date.now() + 60 * 60 * 1000), // 1 hour default expiry
                 pickupDeadline: input.pickupDeadline || null,
                 idempotencyKey: input.idempotencyKey || null,
             },

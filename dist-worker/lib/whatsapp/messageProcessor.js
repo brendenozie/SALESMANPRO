@@ -6,7 +6,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.processWhatsAppMessage = exports.processWhatsAppMessageJob = void 0;
+exports.processWhatsAppMessage = void 0;
+exports.processWhatsAppMessageJob = processWhatsAppMessageJob;
 const whatsappAI_1 = require("@/lib/whatsapp/ai/whatsappAI");
 const actionRouter_1 = require("@/lib/whatsapp/actionRouter");
 const metaClient_1 = require("@/lib/whatsapp/metaClient");
@@ -138,6 +139,5 @@ async function processWhatsAppMessageJob(params) {
         throw error;
     }
 }
-exports.processWhatsAppMessageJob = processWhatsAppMessageJob;
 /** @deprecated Use processWhatsAppMessageJob */
 exports.processWhatsAppMessage = processWhatsAppMessageJob;

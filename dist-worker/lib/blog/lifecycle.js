@@ -15,7 +15,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.executeScheduledPublications = exports.transitionBlogStatus = exports.VALID_TRANSITIONS = void 0;
+exports.VALID_TRANSITIONS = void 0;
+exports.transitionBlogStatus = transitionBlogStatus;
+exports.executeScheduledPublications = executeScheduledPublications;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const notificationService_1 = require("@/lib/notifications/notificationService");
 const permissions_1 = require("./permissions");
@@ -188,7 +190,6 @@ async function transitionBlogStatus(params) {
     })();
     return { blog: updated, transitioned: true, idempotent: false };
 }
-exports.transitionBlogStatus = transitionBlogStatus;
 /**
  * Idempotent scheduled publication & expiration runner.
  * Safe to invoke from cron/worker or on-demand API without creating duplicates.
@@ -269,4 +270,3 @@ async function executeScheduledPublications(companyId) {
         errors,
     };
 }
-exports.executeScheduledPublications = executeScheduledPublications;

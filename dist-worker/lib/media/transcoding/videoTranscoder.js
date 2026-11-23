@@ -13,7 +13,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.transcodeVideoToHLS = exports.getFfmpegBinary = void 0;
+exports.getFfmpegBinary = getFfmpegBinary;
+exports.transcodeVideoToHLS = transcodeVideoToHLS;
 const fs_1 = __importDefault(require("fs"));
 const path_1 = __importDefault(require("path"));
 const os_1 = __importDefault(require("os"));
@@ -37,7 +38,8 @@ function getFfmpegBinary() {
         return process.env.FFMPEG_PATH;
     }
     try {
-        const ffmpegStatic = require("ffmpeg-static");
+        const dynamicRequire = typeof __non_webpack_require__ !== "undefined" ? __non_webpack_require__ : eval("require");
+        const ffmpegStatic = dynamicRequire("ffmpeg-static");
         if (ffmpegStatic && fs_1.default.existsSync(ffmpegStatic)) {
             return ffmpegStatic;
         }
@@ -45,7 +47,6 @@ function getFfmpegBinary() {
     catch { }
     return "ffmpeg";
 }
-exports.getFfmpegBinary = getFfmpegBinary;
 /**
  * Downloads remote video to a local scratch file safely.
  */
@@ -284,4 +285,3 @@ async function transcodeVideoToHLS(input) {
         }
     }
 }
-exports.transcodeVideoToHLS = transcodeVideoToHLS;

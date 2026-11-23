@@ -7,7 +7,7 @@
  * and Ghuba marketplace intelligence processing.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createWorkforceWorker = void 0;
+exports.createWorkforceWorker = createWorkforceWorker;
 require("./resolve-alias");
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
@@ -15,10 +15,17 @@ const queue_1 = require("@/lib/ai/workforce/queue");
 const orchestrator_1 = require("@/lib/ai/workforce/orchestrator");
 const scheduler_1 = require("@/lib/ai/workforce/scheduler");
 const taskWatchdog_1 = require("@/lib/ai/lifecycle/taskWatchdog");
+const superAdminService_1 = require("@/lib/ai/superAdminService");
 console.log("🚀 Starting SalesmanPro AI Workforce Background Worker...");
 const orchestrator = new orchestrator_1.WorkforceOrchestrator();
 function createWorkforceWorker() {
     const worker = new bullmq_1.Worker(queue_1.WORKFORCE_QUEUE_NAME, async (job) => {
+        // 0. Global Kill Switch Enforcement (Phase 14 Emergency Governance)
+        const isGlobalKilled = await superAdminService_1.superAdminAIService.getGlobalKillSwitch().catch(() => false);
+        if (isGlobalKilled) {
+            console.warn(`[WORKFORCE_WORKER] Global AI Kill Switch is ACTIVE. Skipping job ${job.id} (${job.name}).`);
+            return { aborted: true, reason: "AI_KILLED" };
+        }
         // 1. Handle Scheduled Daily Store Briefing (07:00 EAT)
         if (job.name === "daily-store-briefing-cron") {
             console.log(`[WORKFORCE_CRON_JOB] Executing 07:00 EAT Daily Store Briefings...`);
@@ -63,7 +70,6 @@ function createWorkforceWorker() {
     });
     return worker;
 }
-exports.createWorkforceWorker = createWorkforceWorker;
 const worker = createWorkforceWorker();
 // Register scheduled cron triggers (e.g., 07:00 EAT Daily Store Briefings)
 (0, scheduler_1.registerWorkforceSchedulers)().catch((err) => {

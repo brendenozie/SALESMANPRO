@@ -15,7 +15,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.processCompanySSL = void 0;
+exports.processCompanySSL = processCompanySSL;
 require("./resolve-alias");
 const prismadb_1 = __importDefault(require("../server/db/prismadb"));
 const child_process_1 = require("child_process");
@@ -182,7 +182,6 @@ server {
         await (0, distributed_lock_1.releaseLock)(lock);
     }
 }
-exports.processCompanySSL = processCompanySSL;
 /**
  * Checks for certificate renewals for active domains.
  * Let's Encrypt certificates are valid for 90 days; renew when within 30 days.

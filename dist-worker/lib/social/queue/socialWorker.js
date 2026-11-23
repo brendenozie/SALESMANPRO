@@ -5,7 +5,7 @@
  * BullMQ Worker for processing scheduled social media posts and retries.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createSocialJobWorker = void 0;
+exports.createSocialJobWorker = createSocialJobWorker;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 const socialQueue_1 = require("./socialQueue");
@@ -38,4 +38,3 @@ function createSocialJobWorker() {
     });
     return worker;
 }
-exports.createSocialJobWorker = createSocialJobWorker;

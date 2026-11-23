@@ -8,7 +8,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.recordObservabilityError = exports.generateErrorFingerprint = exports.normalizeErrorMessage = void 0;
+exports.normalizeErrorMessage = normalizeErrorMessage;
+exports.generateErrorFingerprint = generateErrorFingerprint;
+exports.recordObservabilityError = recordObservabilityError;
 const crypto_1 = __importDefault(require("crypto"));
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 /**
@@ -26,7 +28,6 @@ function normalizeErrorMessage(msg) {
         .replace(/(Bearer|key|secret|token|password)=["']?[^"'\s]+["']?/gi, "$1=[REDACTED]")
         .trim();
 }
-exports.normalizeErrorMessage = normalizeErrorMessage;
 /**
  * Generates a stable 16-character SHA-256 fingerprint for an error.
  */
@@ -59,7 +60,6 @@ function generateErrorFingerprint(error) {
         stack: error?.stack ? String(error.stack).slice(0, 4000) : undefined,
     };
 }
-exports.generateErrorFingerprint = generateErrorFingerprint;
 /**
  * Records an error in the MonitoringError collection asynchronously.
  * Never throws or interrupts caller execution.
@@ -124,4 +124,3 @@ async function recordObservabilityError(opts) {
         }
     }
 }
-exports.recordObservabilityError = recordObservabilityError;

@@ -16,8 +16,9 @@ const types_1 = require("../types");
 const PROVIDER_TIMEOUT_MS = 45_000;
 class CentralOpenAIProvider {
     name = "OPENAI";
+    static cooldownUntil = 0;
     async getClient() {
-        const dbKey = await superAdminService_1.superAdminAIService.getDecryptedApiKey("OPENAI");
+        const dbKey = await superAdminService_1.superAdminAIService.getDecryptedApiKey("OPENAI").catch(() => null);
         const apiKey = dbKey || process.env.OPENAI_API_KEY;
         if (!apiKey) {
             throw new types_1.AIPlatformError("PROVIDER_ERROR", "OpenAI API key is not configured in Super Admin or server environment", 500);
@@ -25,9 +26,13 @@ class CentralOpenAIProvider {
         return new openai_1.default({ apiKey, timeout: PROVIDER_TIMEOUT_MS });
     }
     isConfigured() {
+        if (Date.now() < CentralOpenAIProvider.cooldownUntil)
+            return false;
         return Boolean(process.env.OPENAI_API_KEY);
     }
     async isReady() {
+        if (Date.now() < CentralOpenAIProvider.cooldownUntil)
+            return false;
         if (this.isConfigured())
             return true;
         const dbKey = await superAdminService_1.superAdminAIService.getDecryptedApiKey("OPENAI").catch(() => null);
@@ -58,13 +63,40 @@ class CentralOpenAIProvider {
         const targetModel = model.id || process.env.OPENAI_MODEL || "gpt-4o-mini";
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+        const normalizeOpenAiParams = (raw) => {
+            if (!raw || typeof raw !== "object" || Object.keys(raw).length === 0) {
+                return { type: "object", properties: {} };
+            }
+            if ((raw.type === "object" || raw.type === "OBJECT") && raw.properties) {
+                return raw;
+            }
+            const properties = {};
+            const required = [];
+            for (const [k, def] of Object.entries(raw)) {
+                if (!def || typeof def !== "object")
+                    continue;
+                const t = String(def.type || "string").toLowerCase();
+                properties[k] = {
+                    type: ["string", "number", "integer", "boolean", "array", "object"].includes(t) ? t : "string",
+                    description: def.description || k,
+                    ...(Array.isArray(def.enum) ? { enum: def.enum } : {}),
+                };
+                if (def.required === true)
+                    required.push(k);
+            }
+            return {
+                type: "object",
+                properties,
+                ...(required.length > 0 ? { required } : {}),
+            };
+        };
         const openAiTools = input.tools && input.tools.length > 0
             ? input.tools.map((t) => ({
                 type: "function",
                 function: {
                     name: t.name,
                     description: t.description,
-                    parameters: t.parameters,
+                    parameters: normalizeOpenAiParams(t.parameters),
                 },
             }))
             : undefined;
@@ -135,7 +167,18 @@ class CentralOpenAIProvider {
             };
         }
         catch (error) {
-            console.error("[OPENAI_PROVIDER_ERROR]", error);
+            const errMsg = String(error?.message || "");
+            const status = error?.status || error?.statusCode;
+            if (status === 429 ||
+                errMsg.includes("429") ||
+                errMsg.toLowerCase().includes("no credits remaining") ||
+                errMsg.toLowerCase().includes("quota")) {
+                CentralOpenAIProvider.cooldownUntil = Date.now() + 5 * 60_000;
+            }
+            else if (status === 401 || errMsg.includes("401") || errMsg.toLowerCase().includes("invalid api key")) {
+                CentralOpenAIProvider.cooldownUntil = Date.now() + 10 * 60_000;
+            }
+            console.error("[OPENAI_PROVIDER_ERROR]", errMsg || error);
             throw new types_1.AIPlatformError("GENERATION_FAILED", error.message || "OpenAI generation failed", 502, error);
         }
         finally {

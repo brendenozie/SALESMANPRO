@@ -340,6 +340,13 @@ class MascotTaskService {
                 return null;
             }
         }
+        return this.mapRecordToMascotTask(task, companyId);
+    }
+    /**
+     * Maps a raw Prisma AIAgentTask row (with latest approval included) into MascotTaskRecord
+     * without issuing additional database queries.
+     */
+    static mapRecordToMascotTask(task, companyId) {
         const inputData = task.input || {};
         const outputData = task.output || {};
         const mascotState = this.mapPrismaToMascotState(task.status, inputData.mascotState);
@@ -365,7 +372,6 @@ class MascotTaskService {
         const checkpoints = inputData.checkpoints || [];
         const subtasks = inputData.subtasks || [];
         const auditTrail = inputData.auditTrail || [];
-        // Calculate progress
         const completedSubtasks = subtasks.filter((s) => s.status === "COMPLETED").length;
         const progressPercent = subtasks.length > 0 ? Math.round((completedSubtasks / subtasks.length) * 100) : mascotState === "COMPLETED" ? 100 : 0;
         return {
@@ -410,13 +416,15 @@ class MascotTaskService {
     }
     /**
      * Retrieves tasks for a store with filtering, pagination, and strict tenant boundaries.
+     * Uses a single batched query (eliminates N+1 per-task findUnique calls).
      */
     static async getTasksForTenant(companyId, filter = {}, isSuperAdmin = false) {
         const where = {};
         if (!isSuperAdmin) {
-            if (isValidObjectId(companyId)) {
-                where.companyId = companyId;
+            if (!isValidObjectId(companyId)) {
+                return { tasks: [], total: 0 };
             }
+            where.companyId = companyId;
         }
         if (filter.status) {
             const statuses = Array.isArray(filter.status) ? filter.status : [filter.status];
@@ -429,25 +437,22 @@ class MascotTaskService {
         if (filter.search) {
             where.title = { contains: filter.search, mode: "insensitive" };
         }
-        const total = await prismadb_1.default.aIAgentTask.count({ where });
-        const records = await prismadb_1.default.aIAgentTask.findMany({
-            where,
-            orderBy: { createdAt: "desc" },
-            take: filter.limit || 20,
-            skip: filter.offset || 0,
-            include: {
-                approvals: {
-                    orderBy: { createdAt: "desc" },
-                    take: 1,
+        const [total, records] = await Promise.all([
+            prismadb_1.default.aIAgentTask.count({ where }),
+            prismadb_1.default.aIAgentTask.findMany({
+                where,
+                orderBy: { createdAt: "desc" },
+                take: filter.limit || 20,
+                skip: filter.offset || 0,
+                include: {
+                    approvals: {
+                        orderBy: { createdAt: "desc" },
+                        take: 1,
+                    },
                 },
-            },
-        });
-        const tasks = [];
-        for (const r of records) {
-            const task = await this.getTaskById(r.id, companyId, isSuperAdmin);
-            if (task)
-                tasks.push(task);
-        }
+            }),
+        ]);
+        const tasks = records.map((r) => this.mapRecordToMascotTask(r, companyId));
         return { tasks, total };
     }
     /**

@@ -100,9 +100,9 @@ class TaskRepository {
         }
         if (!record)
             return null;
-        // 4. Strict multi-tenant isolation check
+        // 4. Strict multi-tenant isolation check (fail closed when companyId is missing)
         if (!options?.isSuperAdmin) {
-            if (options?.companyId && record.companyId && record.companyId !== options.companyId) {
+            if (!options?.companyId || !record.companyId || record.companyId !== options.companyId) {
                 return null; // Tenant boundary violation
             }
         }
@@ -223,7 +223,13 @@ class TaskRepository {
     static async queryTasks(params) {
         const { companyId, isSuperAdmin, status, agentId, taskType, search, limit = 25, offset = 0 } = params;
         const where = {};
-        if (!isSuperAdmin && companyId) {
+        if (!isSuperAdmin) {
+            if (!companyId) {
+                return { tasks: [], total: 0 };
+            }
+            where.companyId = companyId;
+        }
+        else if (companyId) {
             where.companyId = companyId;
         }
         if (status) {

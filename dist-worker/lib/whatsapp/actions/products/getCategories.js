@@ -6,7 +6,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getCategories = void 0;
+exports.getCategories = getCategories;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 async function getCategories(args, context) {
     const categories = await prismadb_1.default.productCategory.findMany({
@@ -42,4 +42,3 @@ async function getCategories(args, context) {
         data: { categories },
     };
 }
-exports.getCategories = getCategories;

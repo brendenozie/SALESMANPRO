@@ -3,7 +3,11 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.revalidateStore = exports.revalidateCompanyCache = exports.pageDataInclude = exports.leanShellInclude = exports.findCompanyCached = void 0;
+exports.findCompanyCached = void 0;
+exports.leanShellInclude = leanShellInclude;
+exports.pageDataInclude = pageDataInclude;
+exports.revalidateCompanyCache = revalidateCompanyCache;
+exports.revalidateStore = revalidateStore;
 require("server-only");
 const react_1 = __importDefault(require("react"));
 const cache_1 = require("next/cache");
@@ -78,7 +82,10 @@ async function findCompanyFn(cleanIdentifier, strategy) {
     const withWww = `www.${strippedWww}`;
     const normalizedIdentifier = cleanIdentifier.trim().toLowerCase().replace(/\s+/g, "-");
     const isAutoStoreIntent = normalizedIdentifier === "automotive-store" || cleanIdentifier.startsWith("automotive-store.");
-    const isAurumIntent = normalizedIdentifier === "aurum-precious-metals-limitedl" || normalizedIdentifier === "aurum-precious-metals-limited";
+    const isAurumIntent = normalizedIdentifier === "aurum-precious-metals-limitedl" ||
+        normalizedIdentifier === "aurum-precious-metals-limited" ||
+        normalizedIdentifier.includes("aurumpreciousmetals") ||
+        normalizedIdentifier.includes("aurum-precious-metals");
     // Single unified database query instead of sequential roundtrips
     const company = await prismadb_1.default.company.findFirst({
         where: {
@@ -210,12 +217,11 @@ function leanShellInclude() {
         },
         ...latestSubscriptionInclude,
         heroSlides: { orderBy: { order: "asc" }, take: 10 },
-        addresses: true,
+        addresses: true, // Include the new addresses array for multi-location support
         ShippingSettings: true,
         website: true,
     };
 }
-exports.leanShellInclude = leanShellInclude;
 // Data needed for the main content of the page (complete superset of lean shell)
 function pageDataInclude() {
     const userSelect = {
@@ -309,11 +315,10 @@ function pageDataInclude() {
         TourPackage: true,
         PaymentSettings: true,
         ShippingSettings: true,
-        addresses: true,
+        addresses: true, // Include the new addresses array for multi-location support
         website: true,
     };
 }
-exports.pageDataInclude = pageDataInclude;
 /**
  * -----------------------------------------------------
  * ♻️ Revalidation helpers (for admin API use)
@@ -359,7 +364,6 @@ async function revalidateCompanyCache(identifier) {
     }
     catch (e) { }
 }
-exports.revalidateCompanyCache = revalidateCompanyCache;
 // Invalidate specific storefront catalog subsets for a tenant
 async function revalidateStore(companyId) {
     if (!companyId)
@@ -382,4 +386,3 @@ async function revalidateStore(companyId) {
     }
     catch (e) { }
 }
-exports.revalidateStore = revalidateStore;

@@ -13,11 +13,13 @@ exports.centralGroqProvider = exports.CentralGroqProvider = void 0;
 const groq_sdk_1 = __importDefault(require("groq-sdk"));
 const superAdminService_1 = require("../superAdminService");
 const types_1 = require("../types");
-const PROVIDER_TIMEOUT_MS = 45_000;
+const PROVIDER_TIMEOUT_MS = 12_000;
 class CentralGroqProvider {
     name = "GROQ";
-    async getClient() {
-        const dbKey = await superAdminService_1.superAdminAIService.getDecryptedApiKey("GROQ");
+    static cooldownUntil = 0;
+    static preferEnvKey = false;
+    async getClient(preferEnv = CentralGroqProvider.preferEnvKey) {
+        const dbKey = preferEnv ? null : await superAdminService_1.superAdminAIService.getDecryptedApiKey("GROQ").catch(() => null);
         const apiKey = dbKey || process.env.GROQ_API_KEY;
         if (!apiKey) {
             throw new types_1.AIPlatformError("PROVIDER_ERROR", "Groq API key is not configured in Super Admin or server environment", 500);
@@ -25,9 +27,13 @@ class CentralGroqProvider {
         return new groq_sdk_1.default({ apiKey, timeout: PROVIDER_TIMEOUT_MS });
     }
     isConfigured() {
+        if (Date.now() < CentralGroqProvider.cooldownUntil)
+            return false;
         return Boolean(process.env.GROQ_API_KEY);
     }
     async isReady() {
+        if (Date.now() < CentralGroqProvider.cooldownUntil)
+            return false;
         if (this.isConfigured())
             return true;
         const dbKey = await superAdminService_1.superAdminAIService.getDecryptedApiKey("GROQ").catch(() => null);
@@ -99,7 +105,20 @@ class CentralGroqProvider {
             };
         }
         catch (error) {
-            console.error("[GROQ_PROVIDER_ERROR]", error);
+            const errMsg = String(error?.message || "");
+            const status = error?.status || error?.statusCode;
+            if (status === 401 || errMsg.includes("401") || errMsg.toLowerCase().includes("invalid api key")) {
+                // If DB key failed and env key exists and hasn't been tried yet, switch to env key
+                if (!CentralGroqProvider.preferEnvKey && process.env.GROQ_API_KEY) {
+                    CentralGroqProvider.preferEnvKey = true;
+                }
+                // Cooldown dead key for 10 minutes so chat requests don't stall on every message
+                CentralGroqProvider.cooldownUntil = Date.now() + 10 * 60_000;
+            }
+            else if (status === 429 || errMsg.includes("429") || errMsg.toLowerCase().includes("rate limit")) {
+                CentralGroqProvider.cooldownUntil = Date.now() + 2 * 60_000;
+            }
+            console.error("[GROQ_PROVIDER_ERROR]", errMsg || error);
             throw new types_1.AIPlatformError("GENERATION_FAILED", error.message || "Groq generation failed", 502, error);
         }
         finally {

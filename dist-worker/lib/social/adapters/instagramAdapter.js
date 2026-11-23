@@ -76,7 +76,7 @@ class InstagramPlatformAdapter extends baseAdapter_1.BaseSocialPlatformAdapter {
             if (page.instagram_business_account?.id) {
                 const ig = page.instagram_business_account;
                 results.push({
-                    accessToken: page.access_token,
+                    accessToken: page.access_token, // Page token has authority to publish to linked IG account
                     platformAccountId: ig.id,
                     accountName: ig.name || ig.username || page.name,
                     username: ig.username,

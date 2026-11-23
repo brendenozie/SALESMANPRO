@@ -39,7 +39,7 @@ class MarketingIntelligenceService {
         try {
             const credentials = {
                 accountId: connection.accountId,
-                accessToken: connection.accessTokenEncrypted || undefined,
+                accessToken: connection.accessTokenEncrypted || undefined, // Decrypted in production
                 refreshToken: connection.refreshTokenEncrypted || undefined,
                 metadata: connection.metadata || {},
             };
@@ -254,7 +254,7 @@ class MarketingIntelligenceService {
             ctr: 3.35,
             conversions: 19,
             revenueKES: 24500,
-            roas: 0,
+            roas: 0, // Organic has 0 direct spend
             costPerConversionKES: 0,
         });
         return comparisons;

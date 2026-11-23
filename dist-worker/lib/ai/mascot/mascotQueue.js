@@ -16,7 +16,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.enqueueMascotJob = exports.getMascotQueueHealth = exports.getMascotQueue = exports.MASCOT_TASK_QUEUE_NAME = void 0;
+exports.MASCOT_TASK_QUEUE_NAME = void 0;
+exports.getMascotQueue = getMascotQueue;
+exports.getMascotQueueHealth = getMascotQueueHealth;
+exports.enqueueMascotJob = enqueueMascotJob;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
@@ -86,7 +89,6 @@ function getMascotQueue() {
     }
     return _mascotQueue;
 }
-exports.getMascotQueue = getMascotQueue;
 /**
  * Returns diagnostic telemetry on queue connection mode and load.
  */
@@ -100,27 +102,32 @@ function getMascotQueueHealth() {
         activeWorkers: activeMemoryTasks,
     };
 }
-exports.getMascotQueueHealth = getMascotQueueHealth;
 /**
  * Enqueues a validated Mascot task into BullMQ or in-memory fallback queue.
  */
 async function enqueueMascotJob(task) {
     const jobId = `mascot_${task.id}`;
-    // Persist queue identity and timestamps to MongoDB task record
-    prismadb_1.default.aIAgentTask.update({
-        where: { id: task.id },
-        data: {
-            input: {
-                ...task.input,
-                queueJobId: jobId,
-                queueName: exports.MASCOT_TASK_QUEUE_NAME,
-                timestamps: {
-                    ...(task.input?.timestamps || {}),
-                    queuedAt: new Date().toISOString(),
+    // Persist queue identity and timestamps to MongoDB task record without wiping input envelope
+    prismadb_1.default.aIAgentTask
+        .findUnique({ where: { id: task.id }, select: { input: true } })
+        .then((existingRow) => {
+        const existingRawInput = existingRow?.input || {};
+        return prismadb_1.default.aIAgentTask.update({
+            where: { id: task.id },
+            data: {
+                input: {
+                    ...existingRawInput,
+                    queueJobId: jobId,
+                    queueName: exports.MASCOT_TASK_QUEUE_NAME,
+                    timestamps: {
+                        ...(existingRawInput.timestamps || {}),
+                        queuedAt: new Date().toISOString(),
+                    },
                 },
             },
-        },
-    }).catch(() => { });
+        });
+    })
+        .catch(() => { });
     // If Redis is marked quota exceeded or unavailable, immediately route to in-memory queue
     if (!(0, redis_1.isRedisAvailable)()) {
         memoryQueue.push({
@@ -174,4 +181,3 @@ async function enqueueMascotJob(task) {
         return { queued: true, jobId, mode: "IN_MEMORY" };
     }
 }
-exports.enqueueMascotJob = enqueueMascotJob;

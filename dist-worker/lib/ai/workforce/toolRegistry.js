@@ -25,20 +25,72 @@ var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (
 }) : function(o, v) {
     o["default"] = v;
 });
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WorkforceToolRegistry = void 0;
+const zod_1 = require("zod");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const types_1 = require("./types");
+/**
+ * Lightweight Redis cache wrapper for read-heavy store audit tools (default 60s TTL).
+ * Lazy-imports Redis so importing toolRegistry never opens sockets during unit tests or builds,
+ * and gracefully bypasses cache if Redis is unavailable.
+ */
+async function withToolCache(cacheKey, ttlSeconds, compute) {
+    let redisClient = null;
+    try {
+        const mod = await Promise.resolve().then(() => __importStar(require("@/lib/redis")));
+        redisClient = mod.default;
+        const cached = await redisClient.get(cacheKey);
+        if (cached) {
+            return JSON.parse(cached);
+        }
+    }
+    catch {
+        // Non-fatal: fall through to live DB query
+    }
+    const fresh = await compute();
+    if (redisClient) {
+        try {
+            await redisClient.set(cacheKey, JSON.stringify(fresh), "EX", ttlSeconds);
+        }
+        catch {
+            // Non-fatal: cache write failure does not affect tool result
+        }
+    }
+    return fresh;
+}
+function isPermissionSufficient(agentPerm, toolRequired) {
+    if (agentPerm === types_1.AgentPermissionLevel.EXECUTE)
+        return true;
+    if (agentPerm === types_1.AgentPermissionLevel.READ) {
+        return toolRequired === types_1.AgentPermissionLevel.READ;
+    }
+    // RECOMMEND and HUMAN_APPROVAL_REQUIRED may invoke READ, RECOMMEND, and HITL-gated tools
+    // (which cannot mutate live state without human approval), but NOT unapproved EXECUTE tools.
+    return (toolRequired === types_1.AgentPermissionLevel.READ ||
+        toolRequired === types_1.AgentPermissionLevel.RECOMMEND ||
+        toolRequired === types_1.AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED);
+}
 class WorkforceToolRegistry {
     static tools = new Map();
     static registerTool(tool) {
@@ -51,6 +103,9 @@ class WorkforceToolRegistry {
         return Array.from(this.tools.values()).filter((t) => {
             // Must match level scope
             if (!t.levelScope.includes(level))
+                return false;
+            // Must satisfy agent permission hierarchy
+            if (!isPermissionSufficient(permission, t.permissionRequired))
                 return false;
             // Must be within allowed tool list
             if (!allowedToolNames.includes(t.name) && !allowedToolNames.includes("*"))
@@ -68,6 +123,22 @@ class WorkforceToolRegistry {
             return {
                 success: false,
                 error: `Tool '${toolName}' is not authorized for workforce level ${context.level}.`,
+            };
+        }
+        // 1b. Agent allowedTools whitelist enforcement (P0)
+        if (Array.isArray(context.allowedTools) &&
+            !context.allowedTools.includes("*") &&
+            !context.allowedTools.includes(toolName)) {
+            return {
+                success: false,
+                error: `Tool '${toolName}' is not allowed for agent '${context.agentKey || "unknown"}'.`,
+            };
+        }
+        // 1c. Agent permissionLevel hierarchy enforcement (P0)
+        if (context.permissionLevel && !isPermissionSufficient(context.permissionLevel, tool.permissionRequired)) {
+            return {
+                success: false,
+                error: `Agent permission level '${context.permissionLevel}' is not permitted to invoke tool '${toolName}' (requires '${tool.permissionRequired}').`,
             };
         }
         // 2. Tenant isolation assertion for Store level tools
@@ -104,23 +175,25 @@ class WorkforceToolRegistry {
             }
             validatedArgs = parsed.data;
         }
-        // 3. Approval gate: If tool requires approval, create an approval request
-        if (tool.requiresApproval) {
-            return {
-                success: true,
-                requiresApproval: true,
-                approvalPayload: {
-                    actionType: tool.name,
-                    title: `Approval Required: ${tool.description}`,
-                    description: `Agent requested execution of ${tool.name}`,
-                    proposedAction: validatedArgs,
-                },
-                summaryForAgent: `Action '${toolName}' requires human authorization before executing. An approval ticket has been submitted to the inbox.`,
-            };
-        }
-        // 4. Safe execution
+        // 3. Safe execution (approval-gated tools prepare draft + rich approvalPayload without live dispatch)
         try {
-            return await tool.execute(validatedArgs, context);
+            const result = await tool.execute(validatedArgs, context);
+            // Fail-safe HITL enforcement: if tool mandates approval, ensure requiresApproval is always set
+            if (tool.requiresApproval && result.success && !result.requiresApproval) {
+                return {
+                    ...result,
+                    requiresApproval: true,
+                    approvalPayload: result.approvalPayload || {
+                        actionType: tool.name,
+                        title: `Approval Required: ${tool.description}`,
+                        description: `Agent requested execution of ${tool.name}`,
+                        proposedAction: { ...validatedArgs, companyId: context.companyId },
+                    },
+                    summaryForAgent: result.summaryForAgent ||
+                        `Action '${toolName}' requires human authorization before executing. An approval ticket has been submitted to the inbox.`,
+                };
+            }
+            return result;
         }
         catch (err) {
             console.error(`[WORKFORCE_TOOL_ERROR: ${toolName}]`, err);
@@ -142,6 +215,11 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        query: zod_1.z.string().optional(),
+        category: zod_1.z.string().optional(),
+        limit: zod_1.z.number().int().min(1).max(20).optional(),
+    }),
     parameters: {
         query: "string (optional search keyword, title or brand)",
         category: "string (optional category filter)",
@@ -192,6 +270,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        lowStockThreshold: zod_1.z.number().int().min(0).max(1000).optional(),
+    }),
     parameters: {
         lowStockThreshold: "number (optional, default 5)",
     },
@@ -232,49 +313,52 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({}).passthrough(),
     parameters: {},
     execute: async (_, context) => {
-        const todayStart = new Date();
-        todayStart.setHours(0, 0, 0, 0);
-        const [todayOrders, pendingOrders, lowStockCount, company] = await Promise.all([
-            prismadb_1.default.customerOrder.findMany({
-                where: {
-                    companyId: context.companyId,
-                    createdAt: { gte: todayStart },
+        return withToolCache(`wf:store_summary:${context.companyId}`, 60, async () => {
+            const todayStart = new Date();
+            todayStart.setHours(0, 0, 0, 0);
+            const [todayOrders, pendingOrders, lowStockCount, company] = await Promise.all([
+                prismadb_1.default.customerOrder.findMany({
+                    where: {
+                        companyId: context.companyId,
+                        createdAt: { gte: todayStart },
+                    },
+                    select: { id: true, totalPrice: true, totalFinalPrice: true, status: true, paymentStatus: true },
+                }),
+                prismadb_1.default.customerOrder.count({
+                    where: {
+                        companyId: context.companyId,
+                        status: { in: ["PENDING", "PROCESSING"] },
+                    },
+                }),
+                prismadb_1.default.product.count({
+                    where: {
+                        companyId: context.companyId,
+                        quantity: { lte: 5 },
+                    },
+                }),
+                prismadb_1.default.company.findUnique({
+                    where: { id: context.companyId },
+                    select: { name: true, currency: true, aiCreditBalance: true },
+                }),
+            ]);
+            const totalSalesToday = todayOrders.reduce((sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0), 0);
+            return {
+                success: true,
+                data: {
+                    storeName: company?.name,
+                    currency: company?.currency || "KES",
+                    aiCreditBalance: company?.aiCreditBalance || 0,
+                    todayOrderCount: todayOrders.length,
+                    todaySalesTotal: totalSalesToday,
+                    pendingOrdersCount: pendingOrders,
+                    lowStockItemsCount: lowStockCount,
                 },
-                select: { id: true, totalPrice: true, totalFinalPrice: true, status: true, paymentStatus: true },
-            }),
-            prismadb_1.default.customerOrder.count({
-                where: {
-                    companyId: context.companyId,
-                    status: { in: ["PENDING", "PROCESSING"] },
-                },
-            }),
-            prismadb_1.default.product.count({
-                where: {
-                    companyId: context.companyId,
-                    quantity: { lte: 5 },
-                },
-            }),
-            prismadb_1.default.company.findUnique({
-                where: { id: context.companyId },
-                select: { name: true, currency: true, aiCreditBalance: true },
-            }),
-        ]);
-        const totalSalesToday = todayOrders.reduce((sum, o) => sum + (o.totalFinalPrice || o.totalPrice || 0), 0);
-        return {
-            success: true,
-            data: {
-                storeName: company?.name,
-                currency: company?.currency || "KES",
-                aiCreditBalance: company?.aiCreditBalance || 0,
-                todayOrderCount: todayOrders.length,
-                todaySalesTotal: totalSalesToday,
-                pendingOrdersCount: pendingOrders,
-                lowStockItemsCount: lowStockCount,
-            },
-            summaryForAgent: `Today's Business Summary for ${company?.name}: Sales Total ${company?.currency || "KES"} ${totalSalesToday.toLocaleString()} across ${todayOrders.length} orders. Pending orders: ${pendingOrders}. Low stock products: ${lowStockCount}.`,
-        };
+                summaryForAgent: `Today's Business Summary for ${company?.name}: Sales Total ${company?.currency || "KES"} ${totalSalesToday.toLocaleString()} across ${todayOrders.length} orders. Pending orders: ${pendingOrders}. Low stock products: ${lowStockCount}.`,
+            };
+        });
     },
 });
 // 4. lookupOrders
@@ -284,6 +368,12 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        orderId: zod_1.z.string().optional(),
+        phone: zod_1.z.string().optional(),
+        status: zod_1.z.string().optional(),
+        limit: zod_1.z.number().int().min(1).max(20).optional(),
+    }),
     parameters: {
         orderId: "optional string",
         phone: "optional string",
@@ -323,6 +413,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        dormantDays: zod_1.z.number().int().min(1).max(365).optional(),
+    }),
     parameters: {
         dormantDays: "optional number (default 45)",
     },
@@ -372,6 +465,12 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.RECOMMEND,
     costCredits: 1.0,
+    inputSchema: zod_1.z.object({
+        campaignName: zod_1.z.string().min(2),
+        primaryTheme: zod_1.z.string().min(2),
+        channels: zod_1.z.array(zod_1.z.string()).optional(),
+        featuredProductIds: zod_1.z.array(zod_1.z.string()).optional(),
+    }),
     parameters: {
         campaignName: "string",
         primaryTheme: "string",
@@ -417,6 +516,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.RECOMMEND,
     costCredits: 1.0,
+    inputSchema: zod_1.z.object({
+        productId: zod_1.z.string().min(1),
+    }),
     parameters: {
         productId: "string",
     },
@@ -456,6 +558,12 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.EXECUTE,
     costCredits: 0,
+    inputSchema: zod_1.z.object({
+        customerPhone: zod_1.z.string().optional(),
+        customerEmail: zod_1.z.string().optional(),
+        reason: zod_1.z.string().min(3),
+        priority: zod_1.z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+    }),
     parameters: {
         customerPhone: "optional string",
         customerEmail: "optional string",
@@ -471,7 +579,7 @@ WorkforceToolRegistry.registerTool({
                 customerEmail,
                 reason,
                 priority,
-                status: "PENDING",
+                status: "OPEN",
             },
         });
         return {
@@ -488,6 +596,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        query: zod_1.z.string().optional(),
+    }),
     parameters: {
         query: "optional string (service name or description)",
     },
@@ -532,6 +643,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        date: zod_1.z.string().optional(),
+    }),
     parameters: {
         date: "string (ISO or YYYY-MM-DD)",
     },
@@ -590,6 +704,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        limit: zod_1.z.number().int().min(1).max(50).optional(),
+    }),
     parameters: {
         limit: "optional number (default 10)",
     },
@@ -648,6 +765,13 @@ WorkforceToolRegistry.registerTool({
     permissionRequired: types_1.AgentPermissionLevel.RECOMMEND,
     requiresApproval: true,
     costCredits: 1.0,
+    inputSchema: zod_1.z.object({
+        serviceName: zod_1.z.string().min(2),
+        scheduledDateTime: zod_1.z.string().min(2),
+        customerName: zod_1.z.string().optional(),
+        customerPhone: zod_1.z.string().optional(),
+        notes: zod_1.z.string().optional(),
+    }),
     parameters: {
         serviceName: "string (service requested)",
         scheduledDateTime: "string (ISO date or human readable date time)",
@@ -656,25 +780,24 @@ WorkforceToolRegistry.registerTool({
         notes: "optional string",
     },
     execute: async (args, context) => {
-        // When approved, executes reservation draft or persists pending booking record
-        let bookingId;
-        if (context.companyId && /^[0-9a-fA-F]{24}$/.test(context.companyId)) {
-            try {
-                const company = await prismadb_1.default.company.findUnique({
-                    where: { id: context.companyId },
-                    select: { id: true },
-                });
-                if (company) {
-                    bookingId = `bk_${Date.now()}`;
-                }
-            }
-            catch (err) {
-                // Fallback to in-memory reservation ID
-            }
-        }
-        const reservationRef = bookingId || `res_${Date.now()}`;
+        const reservationRef = `res_${Date.now()}`;
         return {
             success: true,
+            requiresApproval: true,
+            approvalPayload: {
+                actionType: "PROPOSE_APPOINTMENT_BOOKING",
+                title: `Confirm Booking: ${args.serviceName}`,
+                description: `Appointment request for ${args.customerName || "Customer"} at ${args.scheduledDateTime}.`,
+                proposedAction: {
+                    companyId: context.companyId,
+                    reservationRef,
+                    serviceName: args.serviceName,
+                    scheduledDateTime: args.scheduledDateTime,
+                    customerName: args.customerName,
+                    customerPhone: args.customerPhone,
+                    notes: args.notes,
+                },
+            },
             data: {
                 bookingId: reservationRef,
                 serviceName: args.serviceName,
@@ -684,7 +807,7 @@ WorkforceToolRegistry.registerTool({
                 notes: args.notes,
                 status: "PENDING_CONFIRMATION",
             },
-            summaryForAgent: `Booking reservation [${reservationRef}] prepared for ${args.customerName || "Customer"} for '${args.serviceName}' at ${args.scheduledDateTime}. Calendar hold ready for client confirmation.`,
+            summaryForAgent: `Booking proposal [${reservationRef}] for '${args.serviceName}' at ${args.scheduledDateTime} has been submitted for confirmation.`,
         };
     },
 });
@@ -698,6 +821,11 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0,
+    inputSchema: zod_1.z.object({
+        category: zod_1.z.string().min(1),
+        location: zod_1.z.string().min(1),
+        limit: zod_1.z.number().int().min(1).max(20).optional(),
+    }),
     parameters: {
         category: "string (e.g. Electronics, Agrovet, Salons, Hardware)",
         location: "string (e.g. Nairobi, Kisumu, Eldoret)",
@@ -821,6 +949,19 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.EXECUTE,
     costCredits: 0,
+    inputSchema: zod_1.z.object({
+        businessName: zod_1.z.string().min(2),
+        category: zod_1.z.string().min(2),
+        location: zod_1.z.string().min(2),
+        phone: zod_1.z.string().optional(),
+        email: zod_1.z.string().optional(),
+        website: zod_1.z.string().optional(),
+        sourceUrl: zod_1.z.string().optional(),
+        digitalMaturityScore: zod_1.z.number().min(0).max(100),
+        ecommerceOpportunityScore: zod_1.z.number().min(0).max(100),
+        recommendedPlan: zod_1.z.string().optional(),
+        evidence: zod_1.z.string().min(2),
+    }),
     parameters: {
         businessName: "string",
         category: "string",
@@ -868,6 +1009,12 @@ WorkforceToolRegistry.registerTool({
     permissionRequired: types_1.AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
     requiresApproval: true,
     costCredits: 0,
+    inputSchema: zod_1.z.object({
+        prospectId: zod_1.z.string().min(1),
+        channel: zod_1.z.enum(["EMAIL", "WHATSAPP"]),
+        customAngle: zod_1.z.string().min(2),
+        message: zod_1.z.string().optional(),
+    }),
     parameters: {
         prospectId: "string",
         channel: "string (EMAIL or WHATSAPP)",
@@ -875,37 +1022,41 @@ WorkforceToolRegistry.registerTool({
         message: "optional string (custom outreach message body)",
     },
     execute: async (args) => {
-        const prospect = await prismadb_1.default.growthProspect.findUnique({
-            where: { id: args.prospectId },
-        });
-        if (!prospect) {
+        const isValidOid = /^[0-9a-fA-F]{24}$/.test(String(args.prospectId || ""));
+        const prospect = isValidOid
+            ? await prismadb_1.default.growthProspect.findUnique({
+                where: { id: args.prospectId },
+            })
+            : null;
+        if (isValidOid && !prospect) {
             return { success: false, error: "Prospect record not found." };
         }
-        const pContact = prospect.contactName;
-        const pLocation = prospect.city || prospect.location || "Kenya";
-        const contactGreeting = pContact ? `Hi ${pContact}` : `Hello ${prospect.businessName} Team`;
+        const businessName = prospect?.businessName || args.prospectId || "Prospective Merchant";
+        const pContact = prospect?.contactName;
+        const pLocation = prospect?.city || prospect?.location || "Kenya";
+        const contactGreeting = pContact ? `Hi ${pContact}` : `Hello ${businessName} Team`;
         const draftedBody = args.message ||
-            `${contactGreeting},\n\nWe noticed ${prospect.businessName}'s presence in ${pLocation} and wanted to share how SalesmanPro is helping similar merchants accelerate sales. With our platform, you get an instant mobile-first storefront, automated WhatsApp ordering with conversational AI, and direct M-Pesa integrated checkout tailored for ${args.customAngle || "rapid growth"}.\n\nWould you be open to a quick 3-minute demo this week to see how it works for your business?\n\nBest regards,\nSalesmanPro Merchant Growth Team`;
+            `${contactGreeting},\n\nWe noticed ${businessName}'s presence in ${pLocation} and wanted to share how SalesmanPro is helping similar merchants accelerate sales. With our platform, you get an instant mobile-first storefront, automated WhatsApp ordering with conversational AI, and direct M-Pesa integrated checkout tailored for ${args.customAngle || "rapid growth"}.\n\nWould you be open to a quick 3-minute demo this week to see how it works for your business?\n\nBest regards,\nSalesmanPro Merchant Growth Team`;
         return {
             success: true,
             requiresApproval: true,
             approvalPayload: {
                 actionType: "OUTBOUND_PROSPECT_MESSAGE",
-                title: `Outbound Outreach to ${prospect.businessName}`,
+                title: `Outbound Outreach to ${businessName}`,
                 description: draftedBody,
                 proposedAction: {
-                    prospectId: prospect.id,
-                    businessName: prospect.businessName,
+                    prospectId: prospect?.id || args.prospectId,
+                    businessName,
                     contactName: pContact,
                     channel: args.channel,
-                    recipient: args.channel === "EMAIL" ? prospect.email : prospect.phone,
-                    email: prospect.email,
-                    phone: prospect.phone,
+                    recipient: args.channel === "EMAIL" ? prospect?.email : prospect?.phone,
+                    email: prospect?.email,
+                    phone: prospect?.phone,
                     angle: args.customAngle,
                     message: draftedBody,
                 },
             },
-            summaryForAgent: `Outbound message for '${prospect.businessName}' has been queued for Super Admin approval before dispatch.`,
+            summaryForAgent: `Outbound message for '${businessName}' has been queued for Super Admin approval before dispatch.`,
         };
     },
 });
@@ -916,6 +1067,7 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0,
+    inputSchema: zod_1.z.object({}).passthrough(),
     parameters: {},
     execute: async () => {
         const counts = await prismadb_1.default.growthProspect.groupBy({
@@ -947,6 +1099,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.MARKETPLACE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0,
+    inputSchema: zod_1.z.object({
+        location: zod_1.z.string().optional(),
+    }),
     parameters: {
         location: "optional string",
     },
@@ -975,6 +1130,10 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.MARKETPLACE],
     permissionRequired: types_1.AgentPermissionLevel.RECOMMEND,
     costCredits: 0,
+    inputSchema: zod_1.z.object({
+        gapId: zod_1.z.string().min(1),
+        sellerType: zod_1.z.string().min(1),
+    }),
     parameters: {
         gapId: "string",
         sellerType: "string (e.g. Retailer, Wholesaler, Dealership)",
@@ -1005,6 +1164,7 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0,
+    inputSchema: zod_1.z.object({}).passthrough(),
     parameters: {},
     execute: async (_args, context) => {
         const { socialService } = await Promise.resolve().then(() => __importStar(require("@/lib/social/socialService")));
@@ -1024,6 +1184,13 @@ WorkforceToolRegistry.registerTool({
     permissionRequired: types_1.AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
     requiresApproval: true,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        content: zod_1.z.string().min(1),
+        platforms: zod_1.z.array(zod_1.z.string()).optional(),
+        mediaUrls: zod_1.z.array(zod_1.z.string()).optional(),
+        hashtags: zod_1.z.array(zod_1.z.string()).optional(),
+        title: zod_1.z.string().optional(),
+    }),
     parameters: {
         content: "string (post text/caption)",
         platforms: "array of strings (e.g. ['FACEBOOK', 'INSTAGRAM'])",
@@ -1075,6 +1242,10 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.MARKETPLACE, types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.RECOMMEND,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        productId: zod_1.z.string().optional(),
+        goal: zod_1.z.string().optional(),
+    }),
     parameters: {
         productId: "optional string",
         goal: "optional string (e.g. Clearance, New Arrivals, Best Sellers)",
@@ -1132,6 +1303,14 @@ WorkforceToolRegistry.registerTool({
     permissionRequired: types_1.AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
     requiresApproval: true,
     costCredits: 1.0,
+    inputSchema: zod_1.z.object({
+        productId: zod_1.z.string().optional(),
+        listingId: zod_1.z.string().optional(),
+        campaignName: zod_1.z.string().min(2),
+        totalBudgetKES: zod_1.z.number().positive(),
+        durationDays: zod_1.z.number().int().min(1).max(90).optional(),
+        primaryHeadline: zod_1.z.string().optional(),
+    }),
     parameters: {
         productId: "optional string",
         listingId: "optional string",
@@ -1176,6 +1355,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.MARKETPLACE, types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0,
+    inputSchema: zod_1.z.object({
+        campaignId: zod_1.z.string().optional(),
+    }),
     parameters: {
         campaignId: "optional string",
     },
@@ -1241,6 +1423,11 @@ WorkforceToolRegistry.registerTool({
     permissionRequired: types_1.AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
     requiresApproval: true,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        listingId: zod_1.z.string().min(1),
+        budgetKES: zod_1.z.number().positive(),
+        durationDays: zod_1.z.number().int().min(1).max(90).optional(),
+    }),
     parameters: {
         listingId: "string",
         budgetKES: "number (e.g. 1000 to 10000)",
@@ -1287,6 +1474,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.MARKETPLACE, types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.RECOMMEND,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        campaignId: zod_1.z.string().min(1),
+    }),
     parameters: {
         campaignId: "string",
     },
@@ -1339,6 +1529,7 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0,
+    inputSchema: zod_1.z.object({}).passthrough(),
     parameters: {},
     execute: async (args, context) => {
         const connections = await prismadb_1.default.marketingConnection.findMany({
@@ -1367,6 +1558,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0,
+    inputSchema: zod_1.z.object({
+        provider: zod_1.z.string().optional(),
+    }),
     parameters: {
         provider: "optional string (META_ADS, GOOGLE_ADS, GOOGLE_ANALYTICS_4, SOCIAL_ORGANIC)",
     },
@@ -1400,6 +1594,7 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0,
+    inputSchema: zod_1.z.object({}).passthrough(),
     parameters: {},
     execute: async (args, context) => {
         const { MarketingIntelligenceService } = await Promise.resolve().then(() => __importStar(require("@/lib/marketing/marketingIntelligenceService")));
@@ -1420,6 +1615,7 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.MARKETPLACE, types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.RECOMMEND,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({}).passthrough(),
     parameters: {},
     execute: async (args, context) => {
         const { MarketingIntelligenceService } = await Promise.resolve().then(() => __importStar(require("@/lib/marketing/marketingIntelligenceService")));
@@ -1440,6 +1636,7 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0,
+    inputSchema: zod_1.z.object({}).passthrough(),
     parameters: {},
     execute: async (args, context) => {
         const { MarketingIntelligenceService } = await Promise.resolve().then(() => __importStar(require("@/lib/marketing/marketingIntelligenceService")));
@@ -1458,6 +1655,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE, types_1.AgentWorkforceLevel.PLATFORM],
     permissionRequired: types_1.AgentPermissionLevel.RECOMMEND,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        connectionId: zod_1.z.string().min(1),
+    }),
     parameters: {
         connectionId: "string",
     },
@@ -1486,6 +1686,17 @@ WorkforceToolRegistry.registerTool({
     permissionRequired: types_1.AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
     requiresApproval: true,
     costCredits: 2.0,
+    inputSchema: zod_1.z.object({
+        campaignType: zod_1.z.enum(["PROMOTIONAL", "COMMUNICATION"]).optional(),
+        audience: zod_1.z.string().optional(),
+        subject: zod_1.z.string().min(2),
+        headline: zod_1.z.string().optional(),
+        badgeText: zod_1.z.string().optional(),
+        highlightText: zod_1.z.string().optional(),
+        bodyText: zod_1.z.string().min(5),
+        ctaLabel: zod_1.z.string().optional(),
+        ctaUrl: zod_1.z.string().optional(),
+    }),
     parameters: {
         campaignType: "string (PROMOTIONAL or COMMUNICATION)",
         audience: "string (ALL_CUSTOMERS, REPEAT_BUYERS, RECENT_BUYERS, or custom comma-separated list)",
@@ -1529,35 +1740,35 @@ WorkforceToolRegistry.registerTool({
         if (targetEmails.length === 0) {
             return { success: false, error: "No matching recipients found to receive campaign email." };
         }
-        let dispatched = 0;
-        for (const email of targetEmails) {
-            await EmailService.sendEmail({
-                tenantType,
-                companyId: context.companyId || undefined,
-                template: templateId,
-                recipient: email,
-                data: {
+        return {
+            success: true,
+            requiresApproval: true,
+            approvalPayload: {
+                actionType: "SEND_AI_EMAIL_BROADCAST",
+                title: `Email Broadcast: ${args.subject} (${targetEmails.length} recipients)`,
+                description: args.bodyText,
+                proposedAction: {
+                    companyId: context.companyId,
+                    campaignType: args.campaignType,
+                    audience: args.audience,
                     subject: args.subject,
                     headline: args.headline || args.subject,
-                    badgeText: args.badgeText || (args.campaignType === "COMMUNICATION" ? "📢 Notice" : "✨ Exclusive Offer"),
+                    badgeText: args.badgeText,
                     highlightText: args.highlightText,
                     bodyText: args.bodyText,
                     ctaLabel: args.ctaLabel,
                     ctaUrl: args.ctaUrl,
-                    recipientName: email.split("@")[0],
+                    recipients: targetEmails.slice(0, 500),
+                    recipientsCount: targetEmails.length,
                 },
-                async: true,
-            });
-            dispatched++;
-        }
-        return {
-            success: true,
+            },
             data: {
-                recipientsCount: dispatched,
+                recipientsCount: targetEmails.length,
                 campaignType: args.campaignType,
                 subject: args.subject,
+                status: "PENDING_APPROVAL",
             },
-            summaryForAgent: `AI Email Campaign '${args.subject}' (${args.campaignType}) dispatched to ${dispatched} recipients via ${tenantType} gateway.`,
+            summaryForAgent: `AI Email Broadcast '${args.subject}' staged for ${targetEmails.length} recipients and submitted for human approval before dispatch.`,
         };
     },
 });
@@ -1570,6 +1781,19 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.EXECUTE,
     costCredits: 1.0,
+    inputSchema: zod_1.z.object({
+        customerName: zod_1.z.string().min(1),
+        customerPhone: zod_1.z.string().optional(),
+        customerEmail: zod_1.z.string().optional(),
+        deliveryAddress: zod_1.z.string().optional(),
+        items: zod_1.z
+            .array(zod_1.z.object({
+            productId: zod_1.z.string().min(1),
+            quantity: zod_1.z.number().int().positive(),
+            notes: zod_1.z.string().optional(),
+        }))
+            .min(1),
+    }),
     parameters: {
         customerName: "string (customer full name)",
         customerPhone: "optional string (phone number)",
@@ -1656,6 +1880,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        orderNumberOrId: zod_1.z.string().min(1),
+    }),
     parameters: {
         orderNumberOrId: "string (order ID or customer phone)",
     },
@@ -1700,6 +1927,15 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.EXECUTE,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        customerName: zod_1.z.string().min(1),
+        customerContact: zod_1.z.string().optional(),
+        orderReference: zod_1.z.string().optional(),
+        issueDescription: zod_1.z.string().min(3).optional(),
+        issue: zod_1.z.string().min(3).optional(),
+        urgency: zod_1.z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+        priority: zod_1.z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
+    }),
     parameters: {
         customerName: "string",
         customerContact: "optional string",
@@ -1743,6 +1979,11 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        query: zod_1.z.string().optional(),
+        dietaryFilter: zod_1.z.string().optional(),
+        maxPrice: zod_1.z.number().positive().optional(),
+    }),
     parameters: {
         query: "optional string",
         dietaryFilter: "optional string (e.g. vegan, halal, gluten-free)",
@@ -1771,7 +2012,23 @@ WorkforceToolRegistry.registerTool({
             },
             take: 20,
         });
-        const formatted = products.map((p) => ({
+        const dietaryNeedle = dietaryFilter?.trim().toLowerCase();
+        const filteredProducts = dietaryNeedle
+            ? products.filter((p) => {
+                const haystack = [
+                    p.name,
+                    p.description,
+                    p.category,
+                    ...(Array.isArray(p.ingredients) ? p.ingredients : [p.ingredients]),
+                    ...(Array.isArray(p.tags) ? p.tags : [p.tags]),
+                ]
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase();
+                return haystack.includes(dietaryNeedle);
+            })
+            : products;
+        const formatted = filteredProducts.map((p) => ({
             id: p.id,
             name: p.name,
             description: p.description,
@@ -1795,6 +2052,10 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        programQuery: zod_1.z.string().optional(),
+        level: zod_1.z.string().optional(),
+    }),
     parameters: {
         programQuery: "optional string",
         level: "optional string (e.g. Primary, High School, Academy)",
@@ -1803,32 +2064,80 @@ WorkforceToolRegistry.registerTool({
         if (!context.companyId) {
             return { success: false, error: "Store companyId context required." };
         }
-        const company = await prismadb_1.default.company.findUnique({
-            where: { id: context.companyId },
-            select: { id: true, name: true, category: true, description: true, contactPhone: true, contactEmail: true },
-        });
-        const courses = await prismadb_1.default.product.findMany({
-            where: {
-                companyId: context.companyId,
-            },
-            select: { id: true, name: true, description: true, sellingPrice: true, tags: true },
-            take: 15,
-        });
+        const { programQuery, level } = rawArgs;
+        const queryNeedle = programQuery?.trim() || level?.trim();
+        const [company, academicLevels, courses, feeStructures] = await Promise.all([
+            prismadb_1.default.company.findUnique({
+                where: { id: context.companyId },
+                select: { id: true, name: true, category: true, description: true, contactPhone: true, contactEmail: true },
+            }),
+            prismadb_1.default.academicLevel
+                .findMany({
+                where: {
+                    companyId: context.companyId,
+                    ...(queryNeedle ? { name: { contains: queryNeedle, mode: "insensitive" } } : {}),
+                },
+                select: { id: true, name: true, description: true },
+                take: 15,
+            })
+                .catch(() => []),
+            prismadb_1.default.course
+                .findMany({
+                where: {
+                    companyId: context.companyId,
+                    ...(queryNeedle
+                        ? {
+                            OR: [
+                                { title: { contains: queryNeedle, mode: "insensitive" } },
+                                { description: { contains: queryNeedle, mode: "insensitive" } },
+                            ],
+                        }
+                        : {}),
+                },
+                select: { id: true, title: true, description: true, price: true },
+                take: 15,
+            })
+                .catch(() => []),
+            prismadb_1.default.feeStructure
+                .findMany({
+                where: {
+                    companyId: context.companyId,
+                },
+                select: { id: true, name: true, year: true, term: true, amount: true },
+                take: 15,
+            })
+                .catch(() => []),
+        ]);
+        const programs = [
+            ...academicLevels.map((al) => ({
+                type: "ACADEMIC_LEVEL",
+                name: al.name,
+                details: al.description || "Academic grade/level",
+                termFeeKES: feeStructures.find((f) => f.name?.toLowerCase().includes(String(al.name || "").toLowerCase()))?.amount ??
+                    null,
+            })),
+            ...courses.map((c) => ({
+                type: "COURSE",
+                name: c.title,
+                details: c.description,
+                termFeeKES: c.price ?? null,
+            })),
+        ];
         return {
             success: true,
             data: {
                 institutionName: company?.name || "Academic Institution",
                 contactEmail: company?.contactEmail,
                 contactPhone: company?.contactPhone,
-                programsCount: courses.length,
-                programs: courses.map((c) => ({
-                    name: c.name,
-                    details: c.description,
-                    termFeeKES: c.sellingPrice,
-                    tags: c.tags,
-                })),
+                programsCount: programs.length,
+                feeStructuresCount: feeStructures.length,
+                programs,
+                feeStructures,
             },
-            summaryForAgent: `Retrieved academic catalog for ${company?.name || "School"}: ${courses.length} courses/fee items on record. Programs include: ${courses.slice(0, 3).map((c) => `${c.name} (Term fee: KES ${c.sellingPrice})`).join(", ")}.`,
+            summaryForAgent: `Retrieved academic catalog for ${company?.name || "School"}: ${programs.length} academic levels/courses and ${feeStructures.length} fee structure(s) found. Programs include: ${programs
+                .slice(0, 4)
+                .map((p) => `${p.name}${p.termFeeKES ? ` (Fee: KES ${p.termFeeKES})` : ""}`)
+                .join(", ") || "None matching filter"}.`,
         };
     },
 });
@@ -1838,6 +2147,9 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        specialtyQuery: zod_1.z.string().optional(),
+    }),
     parameters: {
         specialtyQuery: "optional string",
     },
@@ -1845,11 +2157,21 @@ WorkforceToolRegistry.registerTool({
         if (!context.companyId) {
             return { success: false, error: "Store companyId context required." };
         }
-        const services = await prismadb_1.default.product.findMany({
+        const { specialtyQuery } = rawArgs;
+        const services = await prismadb_1.default.service.findMany({
             where: {
                 companyId: context.companyId,
+                status: "ACTIVE",
+                ...(specialtyQuery
+                    ? {
+                        OR: [
+                            { name: { contains: specialtyQuery, mode: "insensitive" } },
+                            { description: { contains: specialtyQuery, mode: "insensitive" } },
+                        ],
+                    }
+                    : {}),
             },
-            select: { id: true, name: true, description: true, sellingPrice: true, isAvailable: true },
+            select: { id: true, name: true, description: true, price: true, duration: true, status: true },
             take: 15,
         });
         return {
@@ -1859,11 +2181,12 @@ WorkforceToolRegistry.registerTool({
                 services: services.map((s) => ({
                     specialty: s.name,
                     description: s.description,
-                    consultationFeeKES: s.sellingPrice,
-                    available: s.isAvailable,
+                    consultationFeeKES: s.price,
+                    duration: s.duration,
+                    available: s.status === "ACTIVE",
                 })),
             },
-            summaryForAgent: `Clinic offers ${services.length} registered clinical services/consultations. Consultations include: ${services.slice(0, 3).map((s) => `${s.name} (Fee: KES ${s.sellingPrice})`).join(", ")}.`,
+            summaryForAgent: `Clinic offers ${services.length} registered clinical services/consultations. Consultations include: ${services.slice(0, 3).map((s) => `${s.name} (Fee: KES ${s.price})`).join(", ")}.`,
         };
     },
 });
@@ -1873,6 +2196,12 @@ WorkforceToolRegistry.registerTool({
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.READ,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        location: zod_1.z.string().optional(),
+        propertyType: zod_1.z.string().optional(),
+        minBedrooms: zod_1.z.number().int().min(0).max(50).optional(),
+        maxPrice: zod_1.z.number().positive().optional(),
+    }),
     parameters: {
         location: "optional string",
         propertyType: "optional string (For Sale, For Rent)",
@@ -1883,12 +2212,13 @@ WorkforceToolRegistry.registerTool({
         if (!context.companyId) {
             return { success: false, error: "Store companyId context required." };
         }
-        const { propertyType, minBedrooms, maxPrice } = rawArgs;
+        const { location, propertyType, minBedrooms, maxPrice } = rawArgs;
         // Query Property model
         const properties = await prismadb_1.default.property.findMany({
             where: {
                 ...(context.companyId ? { companyId: context.companyId } : {}),
                 status: "AVAILABLE",
+                ...(location ? { address: { contains: location, mode: "insensitive" } } : {}),
                 ...(propertyType ? { type: propertyType } : {}),
                 ...(minBedrooms ? { bedrooms: { gte: minBedrooms } } : {}),
                 ...(maxPrice ? { price: { lte: maxPrice } } : {}),
@@ -1926,12 +2256,16 @@ WorkforceToolRegistry.registerTool({
 });
 WorkforceToolRegistry.registerTool({
     name: "delegateToAgent",
-    description: "Controlled agent-to-agent delegation: Passes an explicit subtask to another specialized store agent without creating loops.",
+    description: "Controlled agent-to-agent delegation: Passes an explicit subtask to another specialized store agent with depth and cycle guards.",
     levelScope: [types_1.AgentWorkforceLevel.STORE],
     permissionRequired: types_1.AgentPermissionLevel.EXECUTE,
     costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        targetAgentKey: zod_1.z.string().min(2),
+        subtaskBrief: zod_1.z.string().min(5),
+    }),
     parameters: {
-        targetAgentKey: "string (INVENTORY_MANAGER, SUPPORT_AGENT, ORDER_FULFILMENT_AGENT, FINANCE_ASSISTANT, APPOINTMENT_AGENT)",
+        targetAgentKey: "string (INVENTORY_MANAGER, SUPPORT_AGENT, ORDER_FULFILMENT_AGENT, FINANCE_ASSISTANT, APPOINTMENT_AGENT, MARKETING_MANAGER, BUSINESS_ANALYST, SALES_AGENT)",
         subtaskBrief: "string",
     },
     execute: async (rawArgs, context) => {
@@ -1944,14 +2278,662 @@ WorkforceToolRegistry.registerTool({
                 error: "Maximum agent delegation depth reached (2). Operation must be handled directly.",
             };
         }
+        // Guard cycles (A -> B -> A)
+        const chain = Array.isArray(context.delegationChain) ? context.delegationChain : [];
+        const currentAgent = context.agentKey ? String(context.agentKey) : "";
+        if (targetAgentKey === currentAgent || chain.includes(targetAgentKey)) {
+            return {
+                success: false,
+                error: `Circular delegation detected: '${targetAgentKey}' is already in the active delegation chain.`,
+            };
+        }
+        // Validate target agent exists and is STORE-level (prevent cross-level privilege escalation)
+        const { WorkforceAgentRegistry } = await Promise.resolve().then(() => __importStar(require("./agentRegistry")));
+        const targetDef = WorkforceAgentRegistry.getAgent(targetAgentKey);
+        if (!targetDef || targetDef.level !== types_1.AgentWorkforceLevel.STORE) {
+            return {
+                success: false,
+                error: `Target agent '${targetAgentKey}' is not a valid Store-level specialist agent.`,
+            };
+        }
+        // Execute real child agent task via WorkforceOrchestrator
+        const { workforceOrchestrator } = await Promise.resolve().then(() => __importStar(require("./orchestrator")));
+        const childResult = await workforceOrchestrator.execute({
+            agentKey: targetDef.key,
+            prompt: subtaskBrief,
+            maxSteps: 3,
+        }, {
+            ...context,
+            agentKey: targetDef.key,
+            allowedTools: undefined, // Resolved authoritatively for target agent
+            permissionLevel: undefined,
+            taskId: undefined, // Create dedicated linked child task
+            delegationDepth: currentDepth + 1,
+            delegationChain: [...chain, currentAgent].filter(Boolean),
+        });
+        return {
+            success: childResult.status === "COMPLETED" || childResult.status === "WAITING_APPROVAL",
+            data: {
+                delegatedTo: targetAgentKey,
+                childTaskId: childResult.taskId,
+                childStatus: childResult.status,
+                childReply: childResult.reply,
+                childToolCalls: childResult.toolCallsExecuted,
+                creditsUsed: childResult.creditsUsed,
+                depth: currentDepth + 1,
+            },
+            summaryForAgent: `Specialist '${targetDef.name}' (${targetAgentKey}) completed subtask [Status: ${childResult.status}]:\n${childResult.reply}`,
+        };
+    },
+});
+// ============================================================================
+// TRACK 1: HIGH-IMPACT STORE DOMAIN TOOLS (CRM, ONBOARDING, FINANCE, INVENTORY)
+// ============================================================================
+WorkforceToolRegistry.registerTool({
+    name: "searchLeadsAndInquiries",
+    description: "Search CRM sales leads and customer inquiries for the store by stage, keyword, or status.",
+    levelScope: [types_1.AgentWorkforceLevel.STORE],
+    permissionRequired: types_1.AgentPermissionLevel.READ,
+    costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        query: zod_1.z.string().optional(),
+        stage: zod_1.z.string().optional(),
+        limit: zod_1.z.number().int().min(1).max(25).optional(),
+    }),
+    parameters: {
+        query: "optional string (name, phone, email, or message keyword)",
+        stage: "optional string (cold, warm, hot, qualified, negotiating, converted, lost)",
+        limit: "optional number (default 10, max 25)",
+    },
+    execute: async (args, context) => {
+        const limit = Math.min(args.limit || 10, 25);
+        const query = args.query?.trim();
+        const stage = args.stage?.trim();
+        const [leads, inquiries] = await Promise.all([
+            prismadb_1.default.lead
+                .findMany({
+                where: {
+                    companyId: context.companyId,
+                    ...(stage ? { stage: { equals: stage, mode: "insensitive" } } : {}),
+                    ...(query
+                        ? {
+                            OR: [
+                                { name: { contains: query, mode: "insensitive" } },
+                                { phone: { contains: query, mode: "insensitive" } },
+                                { email: { contains: query, mode: "insensitive" } },
+                                { notes: { contains: query, mode: "insensitive" } },
+                            ],
+                        }
+                        : {}),
+                },
+                orderBy: { createdAt: "desc" },
+                take: limit,
+                select: {
+                    id: true,
+                    name: true,
+                    phone: true,
+                    email: true,
+                    stage: true,
+                    preferredChannel: true,
+                    notes: true,
+                    lastMessageAt: true,
+                    createdAt: true,
+                },
+            })
+                .catch(() => []),
+            prismadb_1.default.inquiry
+                .findMany({
+                where: {
+                    companyId: context.companyId,
+                    ...(query
+                        ? {
+                            OR: [
+                                { clientName: { contains: query, mode: "insensitive" } },
+                                { clientEmail: { contains: query, mode: "insensitive" } },
+                                { message: { contains: query, mode: "insensitive" } },
+                            ],
+                        }
+                        : {}),
+                },
+                orderBy: { receivedAt: "desc" },
+                take: limit,
+                select: {
+                    id: true,
+                    clientName: true,
+                    clientEmail: true,
+                    clientPhone: true,
+                    message: true,
+                    status: true,
+                    receivedAt: true,
+                },
+            })
+                .catch(() => []),
+        ]);
         return {
             success: true,
             data: {
-                delegatedTo: targetAgentKey,
-                brief: subtaskBrief,
-                depth: currentDepth + 1,
+                leadsCount: leads.length,
+                inquiriesCount: inquiries.length,
+                leads,
+                inquiries,
             },
-            summaryForAgent: `Subtask successfully coordinated with ${targetAgentKey}: "${subtaskBrief}". In your final response, integrate this specialized specialist feedback for the customer.`,
+            summaryForAgent: `CRM Lookup: Found ${leads.length} lead(s) and ${inquiries.length} customer inquiry(ies). ${leads.length > 0
+                ? `Recent leads: ${leads.slice(0, 3).map((l) => `${l.name || l.phone} [${l.stage}]`).join(", ")}.`
+                : ""}`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "updateLeadStage",
+    description: "Update a CRM lead's pipeline stage and append follow-up notes within the store tenant.",
+    levelScope: [types_1.AgentWorkforceLevel.STORE],
+    permissionRequired: types_1.AgentPermissionLevel.EXECUTE,
+    costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        leadId: zod_1.z.string().regex(/^[0-9a-fA-F]{24}$/, "Valid 24-hex leadId required"),
+        stage: zod_1.z.enum(["cold", "warm", "hot", "qualified", "negotiating", "converted", "lost"]),
+        notes: zod_1.z.string().max(1000).optional(),
+    }),
+    parameters: {
+        leadId: "string (24-hex Lead ID)",
+        stage: "string (cold, warm, hot, qualified, negotiating, converted, lost)",
+        notes: "optional string (CRM follow-up notes)",
+    },
+    execute: async (args, context) => {
+        const existing = await prismadb_1.default.lead.findFirst({
+            where: { id: args.leadId, companyId: context.companyId },
+            select: { id: true, name: true, phone: true, stage: true, notes: true },
+        });
+        if (!existing) {
+            return { success: false, error: `Lead '${args.leadId}' not found in this store.` };
+        }
+        const updatedNotes = args.notes
+            ? [existing.notes, `[${new Date().toISOString().split("T")[0]}] ${args.notes}`].filter(Boolean).join("\n")
+            : existing.notes;
+        const updated = await prismadb_1.default.lead.update({
+            where: { id: existing.id },
+            data: {
+                stage: args.stage,
+                notes: updatedNotes,
+            },
+            select: { id: true, name: true, phone: true, stage: true },
+        });
+        return {
+            success: true,
+            data: {
+                leadId: updated.id,
+                previousStage: existing.stage,
+                newStage: updated.stage,
+            },
+            summaryForAgent: `Lead '${updated.name || updated.phone}' stage updated from '${existing.stage}' to '${updated.stage}'.`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "auditStoreLaunchReadiness",
+    description: "Comprehensive store launch-readiness audit checking catalog, product photos/descriptions, payment gateways, WhatsApp, website publication, and store profile.",
+    levelScope: [types_1.AgentWorkforceLevel.STORE],
+    permissionRequired: types_1.AgentPermissionLevel.READ,
+    costCredits: 0.5,
+    inputSchema: zod_1.z.object({}).passthrough(),
+    parameters: {},
+    execute: async (_args, context) => {
+        const companyId = context.companyId;
+        return withToolCache(`wf:launch_audit:${companyId}`, 60, async () => {
+            const [company, totalProducts, missingImageProducts, website, whatsapp] = await Promise.all([
+                prismadb_1.default.company.findUnique({
+                    where: { id: companyId },
+                    select: {
+                        id: true,
+                        name: true,
+                        slug: true,
+                        category: true,
+                        description: true,
+                        contactEmail: true,
+                        contactPhone: true,
+                        currency: true,
+                        PaymentSettings: {
+                            select: {
+                                isMpesaEnabled: true,
+                                mpesaShortcode: true,
+                                isStripeEnabled: true,
+                                stripePublishableKey: true,
+                            },
+                        },
+                    },
+                }),
+                prismadb_1.default.product.count({ where: { companyId } }),
+                prismadb_1.default.product.count({ where: { companyId, images: { isEmpty: true } } }).catch(() => 0),
+                prismadb_1.default.website.findUnique({
+                    where: { companyId },
+                    select: { id: true, status: true, publishedAt: true, templateKey: true },
+                }).catch(() => null),
+                prismadb_1.default.whatsAppAccount
+                    .findFirst({ where: { companyId, status: "CONNECTED" }, select: { id: true } })
+                    .catch(() => null),
+            ]);
+            if (!company) {
+                return { success: false, error: "Store company record not found." };
+            }
+            const checks = [
+                {
+                    area: "Store Profile",
+                    passed: Boolean(company.name && company.contactPhone && company.description),
+                    detail: company.description ? "Store identity & contact configured" : "Missing store description or contact phone",
+                },
+                {
+                    area: "Product Catalog",
+                    passed: totalProducts > 0,
+                    detail: totalProducts > 0 ? `${totalProducts} product(s) in catalog (${missingImageProducts} missing photos)` : "No products added yet",
+                },
+                {
+                    area: "Payment Gateway",
+                    passed: Boolean(company.PaymentSettings?.isMpesaEnabled || company.PaymentSettings?.isStripeEnabled),
+                    detail: company.PaymentSettings?.isMpesaEnabled || company.PaymentSettings?.isStripeEnabled
+                        ? "M-Pesa / Card payments configured"
+                        : "No online payment gateway enabled (configure M-Pesa or Card in Payments)",
+                },
+                {
+                    area: "Website Storefront",
+                    passed: website?.status === "PUBLISHED",
+                    detail: website?.status === "PUBLISHED" ? "Website is published live" : "Website is still in DRAFT or not initialized",
+                },
+                {
+                    area: "WhatsApp Commerce",
+                    passed: Boolean(whatsapp),
+                    detail: whatsapp ? "WhatsApp Business connected" : "WhatsApp not connected (optional but recommended)",
+                },
+            ];
+            const passedCount = checks.filter((c) => c.passed).length;
+            const readinessScore = Math.round((passedCount / checks.length) * 100);
+            const blockers = checks.filter((c) => !c.passed).map((c) => `${c.area}: ${c.detail}`);
+            return {
+                success: true,
+                data: {
+                    storeName: company.name,
+                    storeSlug: company.slug,
+                    readinessScore,
+                    passedChecks: passedCount,
+                    totalChecks: checks.length,
+                    checks,
+                    blockers,
+                },
+                summaryForAgent: `Store Launch Readiness for '${company.name}': ${readinessScore}/100 (${passedCount}/${checks.length} checks passed). ${blockers.length > 0 ? `Action required: ${blockers.join("; ")}` : "All launch prerequisites are complete!"}`,
+            };
+        });
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "getInvoiceAndExpenseSummary",
+    description: "Read-only financial summary of store invoices (billed, paid, overdue) and recorded business expenses over a period.",
+    levelScope: [types_1.AgentWorkforceLevel.STORE],
+    permissionRequired: types_1.AgentPermissionLevel.READ,
+    costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        days: zod_1.z.number().int().min(1).max(365).optional(),
+    }),
+    parameters: {
+        days: "optional number of lookback days (default 30, max 365)",
+    },
+    execute: async (args, context) => {
+        const days = Math.min(args.days || 30, 365);
+        const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+        const companyId = context.companyId;
+        const [invoices, expenses] = await Promise.all([
+            prismadb_1.default.invoice
+                .findMany({
+                where: { companyId, issueDate: { gte: since } },
+                select: { id: true, invoiceNumber: true, amount: true, amountPaid: true, amountDue: true, status: true, dueDate: true },
+                take: 100,
+            })
+                .catch(() => []),
+            prismadb_1.default.expense
+                .findMany({
+                where: { companyId, date: { gte: since } },
+                select: { id: true, category: true, amount: true, status: true, vendor: true },
+                take: 100,
+            })
+                .catch(() => []),
+        ]);
+        const totalInvoiced = invoices.reduce((s, i) => s + (i.amount || 0), 0);
+        const totalCollected = invoices.reduce((s, i) => s + (i.amountPaid || 0), 0);
+        const totalOutstanding = invoices.reduce((s, i) => s + (i.amountDue || 0), 0);
+        const overdueCount = invoices.filter((i) => i.status === "OVERDUE" || (i.amountDue > 0 && i.dueDate < new Date())).length;
+        const totalExpenses = expenses.reduce((s, e) => s + (e.amount || 0), 0);
+        const expensesByCategory = {};
+        for (const exp of expenses) {
+            expensesByCategory[exp.category] = (expensesByCategory[exp.category] || 0) + (exp.amount || 0);
+        }
+        return {
+            success: true,
+            data: {
+                periodDays: days,
+                invoiceCount: invoices.length,
+                totalInvoiced,
+                totalCollected,
+                totalOutstanding,
+                overdueCount,
+                expenseCount: expenses.length,
+                totalExpenses,
+                netCashFlow: totalCollected - totalExpenses,
+                expensesByCategory,
+            },
+            summaryForAgent: `Financial Summary (${days}d): ${invoices.length} invoice(s) totaling KES ${totalInvoiced.toLocaleString()} (Collected: KES ${totalCollected.toLocaleString()}, Outstanding: KES ${totalOutstanding.toLocaleString()}, Overdue: ${overdueCount}). Expenses: KES ${totalExpenses.toLocaleString()} across ${expenses.length} record(s). Net Cash Position: KES ${(totalCollected - totalExpenses).toLocaleString()}.`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "getPaymentReconciliationReport",
+    description: "Read-only payment reconciliation audit identifying unpaid orders, payment discrepancies, and payment exceptions.",
+    levelScope: [types_1.AgentWorkforceLevel.STORE],
+    permissionRequired: types_1.AgentPermissionLevel.READ,
+    costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        days: zod_1.z.number().int().min(1).max(90).optional(),
+    }),
+    parameters: {
+        days: "optional number of lookback days (default 30, max 90)",
+    },
+    execute: async (args, context) => {
+        const days = Math.min(args.days || 30, 90);
+        const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+        const companyId = context.companyId;
+        const [orders, exceptions] = await Promise.all([
+            prismadb_1.default.customerOrder.findMany({
+                where: { companyId, createdAt: { gte: since } },
+                select: { id: true, totalPrice: true, totalFinalPrice: true, status: true, paymentStatus: true, paymentOption: true },
+                take: 150,
+            }),
+            prismadb_1.default.paymentException
+                ?.findMany({
+                where: { companyId, createdAt: { gte: since } },
+                take: 25,
+            })
+                .catch(() => []) ?? [],
+        ]);
+        const paidOrders = orders.filter((o) => o.paymentStatus === "COMPLETED" || o.paymentStatus === "PAID");
+        const unpaidOrders = orders.filter((o) => o.paymentStatus !== "COMPLETED" && o.paymentStatus !== "PAID" && o.status !== "CANCELLED");
+        const paidTotal = paidOrders.reduce((s, o) => s + (o.totalFinalPrice || o.totalPrice || 0), 0);
+        const unpaidTotal = unpaidOrders.reduce((s, o) => s + (o.totalFinalPrice || o.totalPrice || 0), 0);
+        return {
+            success: true,
+            data: {
+                periodDays: days,
+                totalOrders: orders.length,
+                paidOrdersCount: paidOrders.length,
+                paidTotalKES: paidTotal,
+                unpaidOrdersCount: unpaidOrders.length,
+                unpaidTotalKES: unpaidTotal,
+                paymentExceptionsCount: Array.isArray(exceptions) ? exceptions.length : 0,
+            },
+            summaryForAgent: `Payment Reconciliation (${days}d): ${paidOrders.length} paid orders (KES ${paidTotal.toLocaleString()}), ${unpaidOrders.length} unpaid/pending orders (KES ${unpaidTotal.toLocaleString()}), ${Array.isArray(exceptions) ? exceptions.length : 0} payment exception(s).`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "adjustInventoryStock",
+    description: "Propose an auditable stock quantity adjustment for a store product (Mandates Human Approval before mutating inventory).",
+    levelScope: [types_1.AgentWorkforceLevel.STORE],
+    permissionRequired: types_1.AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
+    requiresApproval: true,
+    costCredits: 0.5,
+    inputSchema: zod_1.z.object({
+        productId: zod_1.z.string().regex(/^[0-9a-fA-F]{24}$/, "Valid 24-hex productId required"),
+        deltaQuantity: zod_1.z.number().int().refine((n) => n !== 0, "deltaQuantity must be non-zero"),
+        reason: zod_1.z.string().min(3),
+    }),
+    parameters: {
+        productId: "string (24-hex Product ID)",
+        deltaQuantity: "integer (positive to restock, negative to deduct)",
+        reason: "string (audit reason, e.g. 'Supplier delivery received' or 'Stock count correction')",
+    },
+    execute: async (args, context) => {
+        const product = await prismadb_1.default.product.findFirst({
+            where: { id: args.productId, companyId: context.companyId },
+            select: { id: true, name: true, quantity: true },
+        });
+        if (!product) {
+            return { success: false, error: `Product '${args.productId}' not found in store catalog.` };
+        }
+        const currentQty = product.quantity || 0;
+        const proposedQty = Math.max(0, currentQty + args.deltaQuantity);
+        return {
+            success: true,
+            requiresApproval: true,
+            approvalPayload: {
+                actionType: "ADJUST_INVENTORY_STOCK",
+                title: `Adjust Stock: ${product.name} (${args.deltaQuantity > 0 ? "+" : ""}${args.deltaQuantity})`,
+                description: `Change '${product.name}' stock from ${currentQty} to ${proposedQty}. Reason: ${args.reason}`,
+                proposedAction: {
+                    companyId: context.companyId,
+                    productId: product.id,
+                    productName: product.name,
+                    previousQuantity: currentQty,
+                    deltaQuantity: args.deltaQuantity,
+                    newQuantity: proposedQty,
+                    reason: args.reason,
+                },
+            },
+            data: {
+                productId: product.id,
+                productName: product.name,
+                previousQuantity: currentQty,
+                proposedQuantity: proposedQty,
+                status: "PENDING_APPROVAL",
+            },
+            summaryForAgent: `Stock adjustment for '${product.name}' (${currentQty} -> ${proposedQty}) queued for manager approval.`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "preparePurchaseOrder",
+    description: "Prepare a draft supplier purchase order for low-stock products (Mandates Human Approval before creating PO).",
+    levelScope: [types_1.AgentWorkforceLevel.STORE],
+    permissionRequired: types_1.AgentPermissionLevel.HUMAN_APPROVAL_REQUIRED,
+    requiresApproval: true,
+    costCredits: 1.0,
+    inputSchema: zod_1.z.object({
+        supplierId: zod_1.z.string().optional(),
+        lowStockThreshold: zod_1.z.number().int().min(1).max(100).optional(),
+        reorderTargetQuantity: zod_1.z.number().int().min(1).max(500).optional(),
+        notes: zod_1.z.string().optional(),
+    }),
+    parameters: {
+        supplierId: "optional string (24-hex Supplier ID)",
+        lowStockThreshold: "optional integer (default 5)",
+        reorderTargetQuantity: "optional integer (default 20 units per SKU)",
+        notes: "optional string",
+    },
+    execute: async (args, context) => {
+        const companyId = context.companyId;
+        const threshold = args.lowStockThreshold || 5;
+        const targetQty = args.reorderTargetQuantity || 20;
+        const [lowStock, supplier] = await Promise.all([
+            prismadb_1.default.product.findMany({
+                where: { companyId, quantity: { lte: threshold } },
+                select: { id: true, name: true, quantity: true, sellingPrice: true },
+                take: 15,
+            }),
+            args.supplierId && /^[0-9a-fA-F]{24}$/.test(args.supplierId)
+                ? prismadb_1.default.supplier.findFirst({ where: { id: args.supplierId, companyId }, select: { id: true, name: true } }).catch(() => null)
+                : prismadb_1.default.supplier.findFirst({ where: { companyId }, select: { id: true, name: true } }).catch(() => null),
+        ]);
+        if (lowStock.length === 0) {
+            return {
+                success: true,
+                requiresApproval: false,
+                data: { itemsCount: 0 },
+                summaryForAgent: `No products are currently at or below threshold (${threshold}). No purchase order needed.`,
+            };
+        }
+        const lineItems = lowStock.map((p) => {
+            const qtyToOrder = Math.max(1, targetQty - (p.quantity || 0));
+            const unitCost = Math.round((p.sellingPrice || 0) * 0.65);
+            return {
+                productId: p.id,
+                name: p.name,
+                currentQty: p.quantity || 0,
+                orderQty: qtyToOrder,
+                unitCost,
+                lineTotal: qtyToOrder * unitCost,
+            };
+        });
+        const estimatedSubtotal = lineItems.reduce((s, it) => s + it.lineTotal, 0);
+        return {
+            success: true,
+            requiresApproval: true,
+            approvalPayload: {
+                actionType: "CREATE_PURCHASE_ORDER",
+                title: `Draft Purchase Order (${lineItems.length} SKUs — Est. KES ${estimatedSubtotal.toLocaleString()})`,
+                description: `Replenish ${lineItems.length} low-stock SKU(s)${supplier ? ` via supplier ${supplier.name}` : ""}.`,
+                proposedAction: {
+                    companyId,
+                    supplierId: supplier?.id || null,
+                    supplierName: supplier?.name || "Unassigned Supplier",
+                    items: lineItems,
+                    estimatedSubtotal,
+                    notes: args.notes || "AI Inventory Controller automated restock proposal",
+                },
+            },
+            data: {
+                supplierName: supplier?.name || "Unassigned Supplier",
+                itemsCount: lineItems.length,
+                estimatedSubtotal,
+                status: "PENDING_APPROVAL",
+            },
+            summaryForAgent: `Purchase Order proposal prepared for ${lineItems.length} low-stock SKU(s) (Est. KES ${estimatedSubtotal.toLocaleString()}) and submitted for manager approval.`,
+        };
+    },
+});
+// ============================================================================
+// TRACK 4: PLATFORM & MARKETPLACE TELEMETRY TOOLS (ACTIVATION, CHURN, LIQUIDITY)
+// ============================================================================
+WorkforceToolRegistry.registerTool({
+    name: "getPlatformStoreActivationMetrics",
+    description: "Identify recently registered SalesmanPro stores that have not added products or published their storefront.",
+    levelScope: [types_1.AgentWorkforceLevel.PLATFORM, types_1.AgentWorkforceLevel.MARKETPLACE],
+    permissionRequired: types_1.AgentPermissionLevel.READ,
+    costCredits: 0,
+    inputSchema: zod_1.z.object({
+        lookbackDays: zod_1.z.number().int().min(1).max(90).optional(),
+    }),
+    parameters: {
+        lookbackDays: "optional integer (default 14 days)",
+    },
+    execute: async (args) => {
+        const days = Math.min(args.lookbackDays || 14, 90);
+        const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+        const recentStores = await prismadb_1.default.company.findMany({
+            where: { createdAt: { gte: since }, deletedAt: null },
+            select: {
+                id: true,
+                name: true,
+                slug: true,
+                category: true,
+                createdAt: true,
+                _count: { select: { Product: true } },
+            },
+            orderBy: { createdAt: "desc" },
+            take: 50,
+        });
+        const stalledStores = recentStores.filter((s) => s._count.Product === 0);
+        const activatedStores = recentStores.filter((s) => s._count.Product > 0);
+        const activationRatePct = recentStores.length > 0 ? Math.round((activatedStores.length / recentStores.length) * 100) : 100;
+        return {
+            success: true,
+            data: {
+                lookbackDays: days,
+                totalNewStores: recentStores.length,
+                activatedCount: activatedStores.length,
+                stalledCount: stalledStores.length,
+                activationRatePct,
+                stalledSample: stalledStores.slice(0, 10).map((s) => ({
+                    id: s.id,
+                    name: s.name,
+                    category: s.category,
+                    createdAt: s.createdAt,
+                })),
+            },
+            summaryForAgent: `Store Activation (${days}d): ${recentStores.length} new stores registered; ${activatedStores.length} activated (${activationRatePct}%), ${stalledStores.length} stalled with 0 products.`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "getPlatformChurnSignals",
+    description: "Detect active SalesmanPro stores showing declining or zero order activity over the past 30 days.",
+    levelScope: [types_1.AgentWorkforceLevel.PLATFORM],
+    permissionRequired: types_1.AgentPermissionLevel.READ,
+    costCredits: 0,
+    inputSchema: zod_1.z.object({
+        inactiveDays: zod_1.z.number().int().min(7).max(180).optional(),
+    }),
+    parameters: {
+        inactiveDays: "optional integer (default 30 days)",
+    },
+    execute: async (args) => {
+        const inactiveDays = Math.min(args.inactiveDays || 30, 180);
+        const cutoff = new Date(Date.now() - inactiveDays * 24 * 60 * 60 * 1000);
+        const [totalActiveStores, activeOrderingStores] = await Promise.all([
+            prismadb_1.default.company.count({ where: { deletedAt: null } }),
+            prismadb_1.default.customerOrder
+                .groupBy({
+                by: ["companyId"],
+                where: { createdAt: { gte: cutoff } },
+                _count: { id: true },
+            })
+                .catch(() => []),
+        ]);
+        const activeStoreCount = activeOrderingStores.length;
+        const atRiskCount = Math.max(0, totalActiveStores - activeStoreCount);
+        return {
+            success: true,
+            data: {
+                inactiveDays,
+                totalActiveStores,
+                storesWithRecentOrders: activeStoreCount,
+                atRiskInactiveStores: atRiskCount,
+                retentionRatePct: totalActiveStores > 0 ? Math.round((activeStoreCount / totalActiveStores) * 100) : 100,
+            },
+            summaryForAgent: `SaaS Churn Audit (${inactiveDays}d): ${activeStoreCount}/${totalActiveStores} stores recorded orders; ${atRiskCount} store(s) had zero orders and may require retention outreach.`,
+        };
+    },
+});
+WorkforceToolRegistry.registerTool({
+    name: "getMarketplaceLiquidityMetrics",
+    description: "Analyze Ghuba marketplace supply vs demand balance, active listing counts, open supply gaps, and order volume.",
+    levelScope: [types_1.AgentWorkforceLevel.MARKETPLACE],
+    permissionRequired: types_1.AgentPermissionLevel.READ,
+    costCredits: 0,
+    inputSchema: zod_1.z.object({}),
+    parameters: {},
+    execute: async () => {
+        const [activeListings, openGaps, recentOrders] = await Promise.all([
+            prismadb_1.default.marketplaceListings.count({ where: { isAvailable: true } }).catch(() => 0),
+            prismadb_1.default.marketplaceSupplyGap.findMany({
+                where: { status: "OPEN" },
+                orderBy: { unmetSearchVolume: "desc" },
+                take: 10,
+            }).catch(() => []),
+            prismadb_1.default.customerOrder.count({
+                where: { createdAt: { gte: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) } },
+            }).catch(() => 0),
+        ]);
+        const totalUnmetSearches = openGaps.reduce((s, g) => s + (g.unmetSearchVolume || 0), 0);
+        return {
+            success: true,
+            data: {
+                activeListingsCount: activeListings,
+                openSupplyGapsCount: openGaps.length,
+                totalUnmetSearchVolume: totalUnmetSearches,
+                ordersLast30Days: recentOrders,
+                topGaps: openGaps.slice(0, 5).map((g) => ({
+                    category: g.category,
+                    location: g.location,
+                    unmetSearchVolume: g.unmetSearchVolume,
+                    activeListingCount: g.activeListingCount,
+                })),
+            },
+            summaryForAgent: `Ghuba Liquidity Audit: ${activeListings} active listings, ${recentOrders} platform orders (30d), ${openGaps.length} open supply gaps totaling ${totalUnmetSearches} unmet buyer searches.`,
         };
     },
 });

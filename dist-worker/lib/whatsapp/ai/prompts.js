@@ -6,7 +6,7 @@
  * and structured action extraction specifications.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.buildSystemPrompt = void 0;
+exports.buildSystemPrompt = buildSystemPrompt;
 function buildSystemPrompt(params) {
     const { store, customer, catalogPreview = [] } = params;
     const currency = store.currency ?? "KES";
@@ -129,4 +129,3 @@ You MUST ALWAYS respond with a VALID JSON OBJECT in this exact format:
 }
 `;
 }
-exports.buildSystemPrompt = buildSystemPrompt;

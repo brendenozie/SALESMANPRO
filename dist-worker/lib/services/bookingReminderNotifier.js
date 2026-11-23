@@ -11,7 +11,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.scanAndSendUpcomingBookingReminders = void 0;
+exports.scanAndSendUpcomingBookingReminders = scanAndSendUpcomingBookingReminders;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const normalizePhone_1 = require("@/lib/whatsapp/normalizePhone");
 const metaClient_1 = require("@/lib/whatsapp/metaClient");
@@ -127,4 +127,3 @@ async function scanAndSendUpcomingBookingReminders(hoursAhead = 24) {
     }
     return report;
 }
-exports.scanAndSendUpcomingBookingReminders = scanAndSendUpcomingBookingReminders;

@@ -9,7 +9,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.decryptAndDecompressBackup = exports.encryptAndCompressBackup = exports.calculateChecksum = exports.getBackupKey = void 0;
+exports.getBackupKey = getBackupKey;
+exports.calculateChecksum = calculateChecksum;
+exports.encryptAndCompressBackup = encryptAndCompressBackup;
+exports.decryptAndDecompressBackup = decryptAndDecompressBackup;
 const crypto_1 = __importDefault(require("crypto"));
 const zlib_1 = __importDefault(require("zlib"));
 const util_1 = require("util");
@@ -33,14 +36,12 @@ function getBackupKey(keyVersion) {
     }
     return crypto_1.default.createHash("sha256").update(secret).digest();
 }
-exports.getBackupKey = getBackupKey;
 /**
  * Calculates a SHA-256 hash string for a buffer or stream.
  */
 function calculateChecksum(buffer) {
     return crypto_1.default.createHash("sha256").update(buffer).digest("hex");
 }
-exports.calculateChecksum = calculateChecksum;
 /**
  * Compresses data with Gzip, encrypts it with AES-256-GCM, and envelopes it
  * with a binary-prefixed header containing the IV, Auth Tag, and checksum.
@@ -82,7 +83,6 @@ async function encryptAndCompressBackup(plainBuffer, keyVersion = CURRENT_ENCRYP
         sizeBytes: artifactBuffer.length,
     };
 }
-exports.encryptAndCompressBackup = encryptAndCompressBackup;
 /**
  * Decrypts and decompresses a packaged backup artifact buffer.
  */
@@ -136,4 +136,3 @@ async function decryptAndDecompressBackup(artifactBuffer, expectedArtifactChecks
     }
     return { plainBuffer, header };
 }
-exports.decryptAndDecompressBackup = decryptAndDecompressBackup;

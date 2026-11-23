@@ -3,7 +3,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateLearnerWeeklyGoal = exports.getAdaptiveRecommendations = exports.recordActivityOutcome = exports.getLearnerEngagementState = void 0;
+exports.getLearnerEngagementState = getLearnerEngagementState;
+exports.recordActivityOutcome = recordActivityOutcome;
+exports.getAdaptiveRecommendations = getAdaptiveRecommendations;
+exports.updateLearnerWeeklyGoal = updateLearnerWeeklyGoal;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const activityEngine_1 = require("./activityEngine");
 const DEFAULT_MISSIONS = [
@@ -48,7 +51,6 @@ async function getLearnerEngagementState(companyId, userId, contextType) {
         completedActivityIds: Array.isArray(raw.completedActivityIds) ? raw.completedActivityIds : [],
     };
 }
-exports.getLearnerEngagementState = getLearnerEngagementState;
 async function recordActivityOutcome(params) {
     const { companyId, userId, contextType, activity, response } = params;
     const evaluation = (0, activityEngine_1.evaluateLearningActivity)(activity, response);
@@ -151,7 +153,6 @@ async function recordActivityOutcome(params) {
     }
     return { evaluation, state, newlyEarnedBadges };
 }
-exports.recordActivityOutcome = recordActivityOutcome;
 async function getAdaptiveRecommendations(companyId, userId, contextType) {
     const state = await getLearnerEngagementState(companyId, userId, contextType);
     const entries = Object.values(state.topicMastery);
@@ -173,7 +174,6 @@ async function getAdaptiveRecommendations(companyId, userId, contextType) {
         readyForChallenge,
     };
 }
-exports.getAdaptiveRecommendations = getAdaptiveRecommendations;
 async function updateLearnerWeeklyGoal(companyId, userId, contextType, weeklyGoalLessons) {
     const clamped = Math.min(50, Math.max(1, Math.round(Number(weeklyGoalLessons) || 5)));
     const state = await getLearnerEngagementState(companyId, userId, contextType);
@@ -202,4 +202,3 @@ async function updateLearnerWeeklyGoal(companyId, userId, contextType, weeklyGoa
     }
     return state;
 }
-exports.updateLearnerWeeklyGoal = updateLearnerWeeklyGoal;

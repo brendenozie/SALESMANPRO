@@ -51,18 +51,24 @@ export interface EmailBrandingContext {
   socialLinks?: Record<string, string>;
 }
 
+export interface EmailAttachmentInput {
+  filename: string;
+  content: string | Buffer;
+  contentType?: string;
+  cid?: string;
+}
+
 export interface EmailPayload {
   to: string | string[];
+  cc?: string | string[];
+  bcc?: string | string[];
   subject: string;
   html: string;
   text?: string;
   sender: EmailSenderIdentity;
   replyTo?: string;
-  attachments?: Array<{
-    filename: string;
-    content: string | Buffer;
-    contentType?: string;
-  }>;
+  headers?: Record<string, string>;
+  attachments?: EmailAttachmentInput[];
 }
 
 export interface EmailSendResult {
@@ -72,6 +78,7 @@ export interface EmailSendResult {
   error?: string;
   accepted?: string[];
   rejected?: string[];
+  deduplicated?: boolean;
 }
 
 export interface SendEmailOptions {
@@ -79,8 +86,12 @@ export interface SendEmailOptions {
   companyId?: string; // Authoritative store / company ID if tenantType === "STORE"
   template: EmailTemplateId;
   recipient: string;
+  cc?: string | string[];
+  bcc?: string | string[];
   data: Record<string, any>;
   replyTo?: string;
+  headers?: Record<string, string>;
+  attachments?: EmailAttachmentInput[];
   async?: boolean; // Default true: uses BullMQ queue. Set false for direct sync sending (e.g. test email)
   idempotencyKey?: string;
 }

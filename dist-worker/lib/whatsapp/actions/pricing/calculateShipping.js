@@ -6,7 +6,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.validateDiscount = exports.calculateShipping = void 0;
+exports.calculateShipping = calculateShipping;
+exports.validateDiscount = validateDiscount;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 async function calculateShipping(args, context) {
     const shippingSettings = await prismadb_1.default.shippingSettings.findFirst({
@@ -27,7 +28,6 @@ async function calculateShipping(args, context) {
         },
     };
 }
-exports.calculateShipping = calculateShipping;
 async function validateDiscount(args, context) {
     const promotion = await prismadb_1.default.promotionDiscount.findFirst({
         where: {
@@ -58,4 +58,3 @@ async function validateDiscount(args, context) {
         },
     };
 }
-exports.validateDiscount = validateDiscount;

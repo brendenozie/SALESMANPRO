@@ -5,7 +5,11 @@
  * BullMQ Queues and Schedulers for Database Backups, Restores, and Maintenance.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.setupBackupSchedules = exports.enqueueMaintenanceJob = exports.enqueueRestoreJob = exports.enqueueBackupJob = exports.maintenanceQueue = exports.restoreQueue = exports.backupQueue = exports.MAINTENANCE_QUEUE_NAME = exports.RESTORE_QUEUE_NAME = exports.BACKUP_QUEUE_NAME = void 0;
+exports.maintenanceQueue = exports.restoreQueue = exports.backupQueue = exports.MAINTENANCE_QUEUE_NAME = exports.RESTORE_QUEUE_NAME = exports.BACKUP_QUEUE_NAME = void 0;
+exports.enqueueBackupJob = enqueueBackupJob;
+exports.enqueueRestoreJob = enqueueRestoreJob;
+exports.enqueueMaintenanceJob = enqueueMaintenanceJob;
+exports.setupBackupSchedules = setupBackupSchedules;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("../../redis");
 exports.BACKUP_QUEUE_NAME = "salesmanpro-database-backups";
@@ -26,7 +30,7 @@ exports.backupQueue = new bullmq_1.Queue(exports.BACKUP_QUEUE_NAME, {
 exports.restoreQueue = new bullmq_1.Queue(exports.RESTORE_QUEUE_NAME, {
     connection: redis_1.redisConnection,
     defaultJobOptions: {
-        attempts: 1,
+        attempts: 1, // Restore operations should not auto-retry blindly to prevent looping
         removeOnComplete: 100,
         removeOnFail: 500,
     },
@@ -53,7 +57,6 @@ async function enqueueBackupJob(data, customJobId) {
         priority: data.backupType === "PRE_RESTORE" ? 1 : 5,
     });
 }
-exports.enqueueBackupJob = enqueueBackupJob;
 /**
  * Enqueues a durable restore job.
  */
@@ -63,7 +66,6 @@ async function enqueueRestoreJob(data) {
         priority: 1, // Highest priority
     });
 }
-exports.enqueueRestoreJob = enqueueRestoreJob;
 /**
  * Enqueues maintenance operations (retention pruning, reconciliation).
  */
@@ -72,7 +74,6 @@ async function enqueueMaintenanceJob(data) {
         jobId: `maintenance:${data.action.toLowerCase()}:${Date.now()}`,
     });
 }
-exports.enqueueMaintenanceJob = enqueueMaintenanceJob;
 /**
  * Registers BullMQ repeatable cron schedules for automated backups.
  * Idempotent across multiple servers; Redis will deduplicate schedules.
@@ -152,4 +153,3 @@ async function setupBackupSchedules(config) {
         console.warn("[BackupQueue] Could not configure schedules (Redis may be offline):", schedErr.message);
     }
 }
-exports.setupBackupSchedules = setupBackupSchedules;

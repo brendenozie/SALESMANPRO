@@ -104,8 +104,8 @@ class GoogleAnalyticsProvider {
                             objective: channel,
                             currency: "KES",
                             metrics: {
-                                spendKES: 0,
-                                impressions: sessions * 3,
+                                spendKES: 0, // GA4 measures onsite traffic rather than direct ad spend
+                                impressions: sessions * 3, // Estimated pageviews
                                 clicks: sessions,
                                 ctr: 33.3,
                                 cpcKES: 0,

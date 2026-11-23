@@ -8,7 +8,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createSupportRequest = exports.escalateToHuman = void 0;
+exports.escalateToHuman = escalateToHuman;
+exports.createSupportRequest = createSupportRequest;
 const repository_1 = require("../../repository");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const supportService_1 = require("@/lib/support/supportService");
@@ -48,7 +49,6 @@ async function escalateToHuman(args, context) {
         },
     };
 }
-exports.escalateToHuman = escalateToHuman;
 async function createSupportRequest(args, context) {
     const ticket = await (0, supportService_1.createTicket)({
         subject: args.subject,
@@ -71,4 +71,3 @@ async function createSupportRequest(args, context) {
         data: { created: true, ticketId: ticket?.id, ticketNumber: ticket?.ticketNumber },
     };
 }
-exports.createSupportRequest = createSupportRequest;

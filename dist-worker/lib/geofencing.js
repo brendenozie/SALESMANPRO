@@ -1,7 +1,8 @@
 "use strict";
 // lib/geofencing.ts
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.HUB_COORDS = exports.calculateDistance = void 0;
+exports.HUB_COORDS = void 0;
+exports.calculateDistance = calculateDistance;
 /**
  * Calculates the distance between two coordinates in meters
  */
@@ -17,7 +18,6 @@ function calculateDistance(lat1, lon1, lat2, lon2) {
     const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     return R * c; // Distance in meters
 }
-exports.calculateDistance = calculateDistance;
 // Demo Hub Coordinates (Nairobi Tech Hub)
 exports.HUB_COORDS = {
     lat: -1.286389,

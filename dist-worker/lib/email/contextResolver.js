@@ -9,9 +9,52 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.resolveEmailContext = exports.resolveBrandingContext = void 0;
+exports.sanitizeEnvEmail = sanitizeEnvEmail;
+exports.getActivePlatformGatewaySummary = getActivePlatformGatewaySummary;
+exports.resolveBrandingContext = resolveBrandingContext;
+exports.resolveEmailContext = resolveEmailContext;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const security_1 = require("./security");
+/**
+ * Defensively sanitizes an email address loaded from environment variables.
+ * Strips accidental inline comments (e.g. "user@domain.com#comment") and quotes.
+ */
+function sanitizeEnvEmail(raw, fallback) {
+    if (!raw || typeof raw !== "string")
+        return fallback;
+    const cleaned = raw
+        .split("#")[0]
+        .trim()
+        .replace(/^["']|["']$/g, "")
+        .trim();
+    if (!cleaned || !cleaned.includes("@") || /\s/.test(cleaned)) {
+        return fallback;
+    }
+    return cleaned;
+}
+/**
+ * Returns safe, non-secret metadata about the active platform email gateway
+ * for Super Admin dashboards (never exposes passwords or API keys).
+ */
+function getActivePlatformGatewaySummary() {
+    const defaults = getPlatformDefaultCredentials();
+    const fromEmail = sanitizeEnvEmail(process.env.DEFAULT_FROM_EMAIL || process.env.EMAIL_FROM, "no-reply@salesmanpro.store");
+    const replyTo = sanitizeEnvEmail(process.env.DEFAULT_REPLY_TO, "support@salesmanpro.store");
+    const ghubaFromEmail = sanitizeEnvEmail(process.env.GHUBA_FROM_EMAIL, "no-reply@ghuba.shop");
+    const ghubaReplyTo = sanitizeEnvEmail(process.env.GHUBA_REPLY_TO, "support@ghuba.shop");
+    const isFallbackSharedGmail = defaults.providerType === "SMTP" &&
+        (defaults.credentials.host?.toLowerCase().includes("gmail.com") ||
+            fromEmail.toLowerCase().endsWith("@gmail.com"));
+    return {
+        provider: defaults.providerType,
+        fromName: (process.env.DEFAULT_FROM_NAME || "SalesmanPro").replace(/^["']|["']$/g, ""),
+        fromEmail,
+        replyTo,
+        ghubaFromEmail,
+        ghubaReplyTo,
+        isFallbackSharedGmail,
+    };
+}
 /**
  * Resolves the platform default SMTP/provider credentials from environment variables.
  */
@@ -50,7 +93,7 @@ async function resolveBrandingContext(tenantType, companyId) {
             logoUrl: "https://salesmanpro.store/logo.png",
             primaryColor: "#ea580c",
             websiteUrl: process.env.NEXTAUTH_URL || "https://salesmanpro.store",
-            supportEmail: process.env.DEFAULT_REPLY_TO || "support@salesmanpro.store",
+            supportEmail: sanitizeEnvEmail(process.env.DEFAULT_REPLY_TO, "support@salesmanpro.store"),
             supportPhone: "+254 732 771 353",
         };
     }
@@ -60,7 +103,7 @@ async function resolveBrandingContext(tenantType, companyId) {
             logoUrl: "https://salesmanpro.store/ghuba-logo.png",
             primaryColor: "#10b981",
             websiteUrl: "https://ghuba.shop",
-            supportEmail: process.env.GHUBA_REPLY_TO || "support@ghuba.shop",
+            supportEmail: sanitizeEnvEmail(process.env.GHUBA_REPLY_TO, "support@ghuba.shop"),
         };
     }
     // STORE Branding: Load authoritative company data from DB
@@ -89,7 +132,7 @@ async function resolveBrandingContext(tenantType, companyId) {
     return {
         brandName: company.name,
         logoUrl: company.logoUrl,
-        primaryColor: "#4f46e5",
+        primaryColor: "#4f46e5", // Indigo accent for stores
         websiteUrl,
         supportEmail: company.contactEmail,
         supportPhone: company.contactPhone,
@@ -97,7 +140,6 @@ async function resolveBrandingContext(tenantType, companyId) {
         currency: company.currency || "KES",
     };
 }
-exports.resolveBrandingContext = resolveBrandingContext;
 /**
  * Authoritatively resolves the full email context:
  * - Brand identity
@@ -113,9 +155,9 @@ async function resolveEmailContext(tenantType, companyId) {
             tenantType: "PLATFORM",
             branding,
             sender: {
-                fromName: process.env.DEFAULT_FROM_NAME || "SalesmanPro",
-                fromEmail: process.env.DEFAULT_FROM_EMAIL || process.env.EMAIL_FROM || "no-reply@salesmanpro.store",
-                replyTo: process.env.DEFAULT_REPLY_TO || "support@salesmanpro.store",
+                fromName: (process.env.DEFAULT_FROM_NAME || "SalesmanPro").replace(/^["']|["']$/g, ""),
+                fromEmail: sanitizeEnvEmail(process.env.DEFAULT_FROM_EMAIL || process.env.EMAIL_FROM, "no-reply@salesmanpro.store"),
+                replyTo: sanitizeEnvEmail(process.env.DEFAULT_REPLY_TO, "support@salesmanpro.store"),
             },
             providerType: platformDefaults.providerType,
             credentials: platformDefaults.credentials,
@@ -128,9 +170,9 @@ async function resolveEmailContext(tenantType, companyId) {
             tenantType: "GHUBA",
             branding,
             sender: {
-                fromName: process.env.GHUBA_FROM_NAME || "Ghuba",
-                fromEmail: process.env.GHUBA_FROM_EMAIL || "no-reply@ghuba.shop",
-                replyTo: process.env.GHUBA_REPLY_TO || "support@ghuba.shop",
+                fromName: (process.env.GHUBA_FROM_NAME || "Ghuba").replace(/^["']|["']$/g, ""),
+                fromEmail: sanitizeEnvEmail(process.env.GHUBA_FROM_EMAIL, "no-reply@ghuba.shop"),
+                replyTo: sanitizeEnvEmail(process.env.GHUBA_REPLY_TO, "support@ghuba.shop"),
             },
             providerType: platformDefaults.providerType,
             credentials: platformDefaults.credentials,
@@ -187,14 +229,14 @@ async function resolveEmailContext(tenantType, companyId) {
         };
     }
     // Fallback to Platform Provider Infrastructure while preserving Store Branding & Reply-To!
-    const platformFromEmail = process.env.DEFAULT_FROM_EMAIL || process.env.EMAIL_FROM || "no-reply@salesmanpro.store";
+    const platformFromEmail = sanitizeEnvEmail(process.env.DEFAULT_FROM_EMAIL || process.env.EMAIL_FROM, "no-reply@salesmanpro.store");
     return {
         tenantType: "STORE",
         companyId,
         branding,
         sender: {
             fromName: branding.brandName,
-            fromEmail: platformFromEmail,
+            fromEmail: platformFromEmail, // Uses platform domain to avoid SPF/DKIM rejections
             replyTo: branding.supportEmail || platformFromEmail, // Directs replies to store
         },
         providerType: platformDefaults.providerType,
@@ -202,4 +244,3 @@ async function resolveEmailContext(tenantType, companyId) {
         isCustomStoreProvider: false,
     };
 }
-exports.resolveEmailContext = resolveEmailContext;

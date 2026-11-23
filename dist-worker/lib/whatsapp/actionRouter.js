@@ -10,7 +10,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.actionRouter = void 0;
+exports.actionRouter = actionRouter;
 const node_crypto_1 = __importDefault(require("node:crypto"));
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const types_1 = require("./types");
@@ -301,7 +301,6 @@ async function actionRouter(params) {
         };
     }
 }
-exports.actionRouter = actionRouter;
 /**
  * Sanitizes and redacts sensitive PII, phone numbers, and payment details.
  */

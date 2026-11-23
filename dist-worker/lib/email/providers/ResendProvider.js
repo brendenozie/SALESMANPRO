@@ -27,10 +27,28 @@ class ResendProvider {
                 subject: payload.subject,
                 html: payload.html,
             };
+            if (payload.cc) {
+                body.cc = Array.isArray(payload.cc) ? payload.cc : [payload.cc];
+            }
+            if (payload.bcc) {
+                body.bcc = Array.isArray(payload.bcc) ? payload.bcc : [payload.bcc];
+            }
             if (payload.text)
                 body.text = payload.text;
             if (replyTo)
                 body.reply_to = replyTo;
+            if (payload.headers && Object.keys(payload.headers).length > 0) {
+                body.headers = payload.headers;
+            }
+            if (payload.attachments && payload.attachments.length > 0) {
+                body.attachments = payload.attachments.map((att) => ({
+                    filename: att.filename,
+                    content: Buffer.isBuffer(att.content)
+                        ? att.content.toString("base64")
+                        : Buffer.from(att.content, "utf8").toString("base64"),
+                    ...(att.contentType ? { content_type: att.contentType } : {}),
+                }));
+            }
             const res = await fetch("https://api.resend.com/emails", {
                 method: "POST",
                 headers: {

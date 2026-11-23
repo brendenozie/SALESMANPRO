@@ -104,7 +104,7 @@ class TikTokPlatformAdapter extends baseAdapter_1.BaseSocialPlatformAdapter {
                 },
                 body: JSON.stringify({
                     post_info: {
-                        title: input.content.substring(0, 2200),
+                        title: input.content.substring(0, 2200), // Max TikTok caption length
                         privacy_level: input.platformSpecificOptions?.privacyLevel || "PUBLIC_TO_EVERYONE",
                         disable_duet: false,
                         disable_comment: false,

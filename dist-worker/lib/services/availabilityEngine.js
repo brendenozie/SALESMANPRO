@@ -17,7 +17,11 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.calculateServiceAvailability = exports.parseDateBoundsUTC = exports.parseDurationStringToMinutes = exports.minutesToTimeString = exports.timeStringToMinutes = void 0;
+exports.timeStringToMinutes = timeStringToMinutes;
+exports.minutesToTimeString = minutesToTimeString;
+exports.parseDurationStringToMinutes = parseDurationStringToMinutes;
+exports.parseDateBoundsUTC = parseDateBoundsUTC;
+exports.calculateServiceAvailability = calculateServiceAvailability;
 const prismadb_1 = __importDefault(require("../../server/db/prismadb"));
 function timeStringToMinutes(timeStr) {
     const parts = String(timeStr || "00:00").split(":");
@@ -25,14 +29,12 @@ function timeStringToMinutes(timeStr) {
     const minutes = Number(parts[1]) || 0;
     return hours * 60 + minutes;
 }
-exports.timeStringToMinutes = timeStringToMinutes;
 function minutesToTimeString(minutes) {
     const clamped = Math.max(0, Math.min(23 * 60 + 59, minutes));
     const h = Math.floor(clamped / 60);
     const m = clamped % 60;
     return `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
 }
-exports.minutesToTimeString = minutesToTimeString;
 function parseDurationStringToMinutes(duration) {
     if (!duration)
         return null;
@@ -49,7 +51,6 @@ function parseDurationStringToMinutes(duration) {
     const rawNum = parseInt(lower, 10);
     return !isNaN(rawNum) && rawNum > 0 ? rawNum : null;
 }
-exports.parseDurationStringToMinutes = parseDurationStringToMinutes;
 /**
  * Parses YYYY-MM-DD deterministically in UTC so server local timezone never shifts the day.
  */
@@ -87,7 +88,6 @@ function parseDateBoundsUTC(dateStr) {
         normalizedDate: `${y}-${m}-${d}`,
     };
 }
-exports.parseDateBoundsUTC = parseDateBoundsUTC;
 async function calculateServiceAvailability({ companyId, serviceId, staffId, resourceId, date, durationMinutes = 30, bufferTimeMinutes = 0, }) {
     const { valid, dayStart, dayEnd, dayOfWeek, normalizedDate } = parseDateBoundsUTC(date);
     if (!valid) {
@@ -358,4 +358,3 @@ async function calculateServiceAvailability({ companyId, serviceId, staffId, res
         },
     };
 }
-exports.calculateServiceAvailability = calculateServiceAvailability;

@@ -53,7 +53,7 @@ class WorkforceMemoryManager {
                 where: { id: existing.id },
                 data: {
                     content,
-                    metadata: { ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole } || undefined,
+                    metadata: { ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole },
                     expiresAt,
                     updatedAt: new Date(),
                 },
@@ -65,7 +65,7 @@ class WorkforceMemoryManager {
                 scope,
                 key: effectiveKey,
                 content,
-                metadata: { ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole } || undefined,
+                metadata: { ...(metadata || {}), userId: context.userId, schoolRole: context.metadata?.schoolRole },
                 expiresAt,
             },
         });

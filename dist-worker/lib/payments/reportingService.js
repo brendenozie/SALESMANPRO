@@ -12,7 +12,12 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getPaymentDetails = exports.getPlatformPaymentMetrics = exports.getGhubaAdminMetrics = exports.getStorePaymentTransactions = exports.getStorePaymentMetrics = exports.resolveDateRange = void 0;
+exports.resolveDateRange = resolveDateRange;
+exports.getStorePaymentMetrics = getStorePaymentMetrics;
+exports.getStorePaymentTransactions = getStorePaymentTransactions;
+exports.getGhubaAdminMetrics = getGhubaAdminMetrics;
+exports.getPlatformPaymentMetrics = getPlatformPaymentMetrics;
+exports.getPaymentDetails = getPaymentDetails;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const attribution_1 = require("./attribution");
 /**
@@ -111,7 +116,6 @@ function resolveDateRange(filter) {
             return {};
     }
 }
-exports.resolveDateRange = resolveDateRange;
 async function getStorePaymentMetrics(companyId, filter = {}) {
     const dateRange = resolveDateRange(filter);
     const dateWhere = {};
@@ -304,7 +308,6 @@ async function getStorePaymentMetrics(companyId, filter = {}) {
         ghuba: ghubaSummary,
     };
 }
-exports.getStorePaymentMetrics = getStorePaymentMetrics;
 async function getStorePaymentTransactions(opts) {
     const { companyId, search, status, channel, provider, page = 1, pageSize = 25, } = opts;
     const dateRange = resolveDateRange(opts);
@@ -412,7 +415,6 @@ async function getStorePaymentTransactions(opts) {
         },
     };
 }
-exports.getStorePaymentTransactions = getStorePaymentTransactions;
 async function getGhubaAdminMetrics(filter = {}) {
     const dateRange = resolveDateRange(filter);
     const dateWhere = {};
@@ -502,13 +504,12 @@ async function getGhubaAdminMetrics(filter = {}) {
         grossStoreSales,
         ghubaFeesEarned: ghubaFees,
         netPayableToStores,
-        pendingSettlement: netPayableToStores,
+        pendingSettlement: netPayableToStores, // until paid out via settlement API
         settledAmount,
         averageOrderValue,
         topStores,
     };
 }
-exports.getGhubaAdminMetrics = getGhubaAdminMetrics;
 async function getPlatformPaymentMetrics(filter = {}) {
     const dateRange = resolveDateRange(filter);
     const dateWhere = {};
@@ -639,7 +640,6 @@ async function getPlatformPaymentMetrics(filter = {}) {
         channelBreakdown,
     };
 }
-exports.getPlatformPaymentMetrics = getPlatformPaymentMetrics;
 /* -------------------------------------------------------------------------- */
 /* 5. INDIVIDUAL PAYMENT TRANSACTION DETAILS                                  */
 /* -------------------------------------------------------------------------- */
@@ -749,4 +749,3 @@ async function getPaymentDetails(paymentId, userCompanyId, isPlatformAdmin = fal
             : null,
     };
 }
-exports.getPaymentDetails = getPaymentDetails;

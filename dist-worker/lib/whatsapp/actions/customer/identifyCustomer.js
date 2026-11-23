@@ -6,7 +6,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.identifyCustomer = void 0;
+exports.identifyCustomer = identifyCustomer;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const normalizePhone_1 = require("../../normalizePhone");
 async function identifyCustomer(args, context) {
@@ -48,4 +48,3 @@ async function identifyCustomer(args, context) {
         },
     };
 }
-exports.identifyCustomer = identifyCustomer;

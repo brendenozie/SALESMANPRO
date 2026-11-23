@@ -8,7 +8,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.evaluateAlertRules = exports.ensureDefaultAlertRules = void 0;
+exports.ensureDefaultAlertRules = ensureDefaultAlertRules;
+exports.evaluateAlertRules = evaluateAlertRules;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const notificationService_1 = require("@/lib/notifications/notificationService");
 const DEFAULT_ALERT_RULES = [
@@ -114,7 +115,6 @@ async function ensureDefaultAlertRules() {
         }
     }
 }
-exports.ensureDefaultAlertRules = ensureDefaultAlertRules;
 /**
  * Evaluates all active alerts against the current snapshot
  */
@@ -203,7 +203,6 @@ async function evaluateAlertRules(snapshot) {
     }
     return updatedSummaries;
 }
-exports.evaluateAlertRules = evaluateAlertRules;
 function formatAlertSummary(rule) {
     return {
         id: rule.id,

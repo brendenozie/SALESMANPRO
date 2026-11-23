@@ -9,7 +9,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.processTelemetryBatch = void 0;
+exports.processTelemetryBatch = processTelemetryBatch;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 function getISODate(date = new Date()) {
     return date.toISOString().split("T")[0]; // YYYY-MM-DD
@@ -403,7 +403,6 @@ async function processTelemetryBatch(events) {
         aggregated: listingIncrements.size + storeIncrements.size + ghubaIncrements.size + blogIncrements.size + podcastIncrements.size,
     };
 }
-exports.processTelemetryBatch = processTelemetryBatch;
 function mapBlogEventType(eventType) {
     switch (eventType) {
         case "BLOG_IMPRESSION":

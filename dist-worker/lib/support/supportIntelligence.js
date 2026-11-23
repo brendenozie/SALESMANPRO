@@ -11,7 +11,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.summarizeAndDraftReply = exports.detectDuplicateOrSpike = exports.triageTicketInput = void 0;
+exports.triageTicketInput = triageTicketInput;
+exports.detectDuplicateOrSpike = detectDuplicateOrSpike;
+exports.summarizeAndDraftReply = summarizeAndDraftReply;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const aiService_1 = require("@/lib/ai/aiService");
 const superAdminService_1 = require("@/lib/ai/superAdminService");
@@ -112,7 +114,6 @@ function triageTicketInput(input) {
         reasons,
     };
 }
-exports.triageTicketInput = triageTicketInput;
 async function detectDuplicateOrSpike(params) {
     const since24h = new Date(Date.now() - 24 * 3600_000);
     const since2h = new Date(Date.now() - 2 * 3600_000);
@@ -154,7 +155,6 @@ async function detectDuplicateOrSpike(params) {
         isIncidentSpike: recentModuleCount >= 3,
     };
 }
-exports.detectDuplicateOrSpike = detectDuplicateOrSpike;
 async function summarizeAndDraftReply(ticketId) {
     const ticket = await prismadb_1.default.supportTicket.findUnique({
         where: { id: ticketId },
@@ -239,4 +239,3 @@ KB Context:\n${kbContext || "None"}`,
         })),
     };
 }
-exports.summarizeAndDraftReply = summarizeAndDraftReply;

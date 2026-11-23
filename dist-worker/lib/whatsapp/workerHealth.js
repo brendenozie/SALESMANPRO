@@ -1,13 +1,14 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getWhatsAppWorkerHealth = exports.touchWhatsAppWorkerHeartbeat = exports.WHATSAPP_WORKER_HEARTBEAT_KEY = void 0;
+exports.WHATSAPP_WORKER_HEARTBEAT_KEY = void 0;
+exports.touchWhatsAppWorkerHeartbeat = touchWhatsAppWorkerHeartbeat;
+exports.getWhatsAppWorkerHealth = getWhatsAppWorkerHealth;
 const redis_1 = require("@/lib/redis");
 exports.WHATSAPP_WORKER_HEARTBEAT_KEY = "salesmanpro:whatsapp:worker:heartbeat";
 const HEARTBEAT_TTL_SECONDS = 90;
 async function touchWhatsAppWorkerHeartbeat() {
     await redis_1.redisConnection.set(exports.WHATSAPP_WORKER_HEARTBEAT_KEY, String(Date.now()), "EX", HEARTBEAT_TTL_SECONDS);
 }
-exports.touchWhatsAppWorkerHeartbeat = touchWhatsAppWorkerHeartbeat;
 async function getWhatsAppWorkerHealth() {
     try {
         const raw = await redis_1.redisConnection.get(exports.WHATSAPP_WORKER_HEARTBEAT_KEY);
@@ -34,4 +35,3 @@ async function getWhatsAppWorkerHealth() {
         };
     }
 }
-exports.getWhatsAppWorkerHealth = getWhatsAppWorkerHealth;

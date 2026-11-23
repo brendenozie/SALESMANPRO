@@ -5,7 +5,8 @@
  * BullMQ Worker processing asynchronous email delivery jobs.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createEmailBroadcastWorker = exports.createEmailWorker = void 0;
+exports.createEmailWorker = createEmailWorker;
+exports.createEmailBroadcastWorker = createEmailBroadcastWorker;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 const emailQueue_1 = require("./emailQueue");
@@ -30,7 +31,6 @@ function createEmailWorker() {
     });
     return worker;
 }
-exports.createEmailWorker = createEmailWorker;
 function createEmailBroadcastWorker() {
     const worker = new bullmq_1.Worker(emailQueue_1.EMAIL_BROADCAST_QUEUE_NAME, async (job) => {
         const { broadcastId, tenantType, companyId, template, recipients, commonData, replyTo, } = job.data;
@@ -81,4 +81,3 @@ function createEmailBroadcastWorker() {
     });
     return worker;
 }
-exports.createEmailBroadcastWorker = createEmailBroadcastWorker;

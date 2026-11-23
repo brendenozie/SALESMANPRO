@@ -15,18 +15,41 @@ var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (
 }) : function(o, v) {
     o["default"] = v;
 });
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.dispatchExpiringMembershipReminders = exports.getFitnessDashboardMetrics = exports.getFitnessReportData = exports.verifyEntitlement = exports.performGymCheckIn = exports.updateMembershipStatus = exports.createConsumerMembership = exports.createMembershipPlan = exports.listMembershipPlans = exports.recordMaintenance = exports.updateEquipment = exports.createEquipment = exports.listEquipment = exports.resolveCompany = void 0;
+exports.resolveCompany = resolveCompany;
+exports.listEquipment = listEquipment;
+exports.createEquipment = createEquipment;
+exports.updateEquipment = updateEquipment;
+exports.recordMaintenance = recordMaintenance;
+exports.listMembershipPlans = listMembershipPlans;
+exports.createMembershipPlan = createMembershipPlan;
+exports.createConsumerMembership = createConsumerMembership;
+exports.updateMembershipStatus = updateMembershipStatus;
+exports.performGymCheckIn = performGymCheckIn;
+exports.verifyEntitlement = verifyEntitlement;
+exports.getFitnessReportData = getFitnessReportData;
+exports.getFitnessDashboardMetrics = getFitnessDashboardMetrics;
+exports.dispatchExpiringMembershipReminders = dispatchExpiringMembershipReminders;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const client_1 = require("@prisma/client");
 /**
@@ -50,7 +73,6 @@ async function resolveCompany(identifier) {
         select: { id: true, name: true, slug: true },
     });
 }
-exports.resolveCompany = resolveCompany;
 // ==========================================
 // 1. EQUIPMENT & MAINTENANCE MANAGEMENT
 // ==========================================
@@ -74,7 +96,6 @@ async function listEquipment(companyId, filter) {
         orderBy: { createdAt: "desc" },
     });
 }
-exports.listEquipment = listEquipment;
 async function createEquipment(companyId, data) {
     return await prismadb_1.default.equipment.create({
         data: {
@@ -96,7 +117,6 @@ async function createEquipment(companyId, data) {
         },
     });
 }
-exports.createEquipment = createEquipment;
 async function updateEquipment(id, companyId, data) {
     const existing = await prismadb_1.default.equipment.findFirst({
         where: { id, companyId },
@@ -117,7 +137,6 @@ async function updateEquipment(id, companyId, data) {
         data: updateData,
     });
 }
-exports.updateEquipment = updateEquipment;
 async function recordMaintenance(companyId, data) {
     const maintDate = data.maintenanceDate ? new Date(data.maintenanceDate) : new Date();
     const nextDate = data.nextScheduledDate ? new Date(data.nextScheduledDate) : null;
@@ -147,7 +166,6 @@ async function recordMaintenance(companyId, data) {
     });
     return log;
 }
-exports.recordMaintenance = recordMaintenance;
 // ==========================================
 // 2. MEMBERSHIP PLANS & CONSUMER MEMBERSHIPS
 // ==========================================
@@ -160,7 +178,6 @@ async function listMembershipPlans(companyId, onlyActive = true) {
         orderBy: { price: "asc" },
     });
 }
-exports.listMembershipPlans = listMembershipPlans;
 async function createMembershipPlan(companyId, data) {
     return await prismadb_1.default.membershipPlan.create({
         data: {
@@ -178,7 +195,6 @@ async function createMembershipPlan(companyId, data) {
         },
     });
 }
-exports.createMembershipPlan = createMembershipPlan;
 async function createConsumerMembership(companyId, data) {
     const plan = await prismadb_1.default.membershipPlan.findFirst({
         where: { id: data.planId, companyId },
@@ -249,7 +265,6 @@ async function createConsumerMembership(companyId, data) {
     });
     return membership;
 }
-exports.createConsumerMembership = createConsumerMembership;
 async function updateMembershipStatus(companyId, membershipId, data) {
     const existing = await prismadb_1.default.fitnessMembership.findFirst({
         where: { id: membershipId, companyId },
@@ -331,7 +346,6 @@ async function updateMembershipStatus(companyId, membershipId, data) {
     });
     return updated;
 }
-exports.updateMembershipStatus = updateMembershipStatus;
 // ==========================================
 // 3. AUTHORITATIVE GYM CHECK-IN & ATTENDANCE
 // ==========================================
@@ -398,7 +412,6 @@ async function performGymCheckIn(companyId, data) {
         message: status === client_1.CheckInStatus.SUCCESS ? "Check-in successful" : `Check-in denied: ${status}`,
     };
 }
-exports.performGymCheckIn = performGymCheckIn;
 // ==========================================
 // 4. SERVER-SIDE ACCESS ENTITLEMENTS VERIFICATION
 // ==========================================
@@ -453,7 +466,6 @@ async function verifyEntitlement(companyId, consumerId, target) {
     }
     return { hasAccess: false, reason: "NO_ACTIVE_ENTITLEMENT" };
 }
-exports.verifyEntitlement = verifyEntitlement;
 // ==========================================
 // 5. FITNESS METRICS & AGGREGATE REPORTS
 // ==========================================
@@ -553,7 +565,6 @@ async function getFitnessReportData(companyId, period = "last30days") {
         equipmentRequiringMaint,
     };
 }
-exports.getFitnessReportData = getFitnessReportData;
 async function getFitnessDashboardMetrics(companyId) {
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
@@ -612,7 +623,6 @@ async function getFitnessDashboardMetrics(companyId) {
         recentActivities,
     };
 }
-exports.getFitnessDashboardMetrics = getFitnessDashboardMetrics;
 async function dispatchExpiringMembershipReminders(companyId, daysAhead = 7) {
     const now = new Date();
     const windowEnd = new Date(now);
@@ -710,4 +720,3 @@ async function dispatchExpiringMembershipReminders(companyId, daysAhead = 7) {
     }
     return { checked: expiring.length, sentCount };
 }
-exports.dispatchExpiringMembershipReminders = dispatchExpiringMembershipReminders;

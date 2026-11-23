@@ -38,7 +38,7 @@ class YouTubePlatformAdapter extends baseAdapter_1.BaseSocialPlatformAdapter {
             response_type: "code",
             scope: scopes.join(" "),
             access_type: "offline",
-            prompt: "consent",
+            prompt: "consent", // Ensures refresh_token is returned
             state: params.state,
         });
         return `${GOOGLE_OAUTH_BASE}?${query.toString()}`;

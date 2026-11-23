@@ -7,7 +7,10 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import redis, { isRedisAvailable } from "@/lib/redis";
 import {
+  DecryptedEmailCredentials,
+  EmailProviderType,
   EmailSendResult,
   SendEmailOptions,
   EmailTenantType,
@@ -16,16 +19,79 @@ import { resolveEmailContext } from "./contextResolver";
 import { renderEmailTemplate } from "./templates/renderer";
 import { ProviderFactory } from "./providers/providerFactory";
 import { enqueueEmailJob, EmailJobData } from "./queue/emailQueue";
+import { decryptEmailSecret, validateSmtpHostWithDns } from "./security";
+
+const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60; // 24 hours
+const localIdempotencyCache = new Map<string, number>();
+
+async function claimEmailIdempotencyKey(key: string): Promise<boolean> {
+  const redisKey = `email:idemp:${key}`;
+
+  if (isRedisAvailable()) {
+    try {
+      const res = await redis.set(redisKey, "1", "EX", IDEMPOTENCY_TTL_SECONDS, "NX");
+      return res === "OK";
+    } catch {
+      // Fall through to local in-process cache if Redis command fails
+    }
+  }
+
+  const now = Date.now();
+  for (const [k, exp] of localIdempotencyCache.entries()) {
+    if (exp <= now) localIdempotencyCache.delete(k);
+  }
+  if (localIdempotencyCache.has(key)) {
+    return false;
+  }
+  localIdempotencyCache.set(key, now + IDEMPOTENCY_TTL_SECONDS * 1000);
+  return true;
+}
+
+async function releaseEmailIdempotencyKey(key: string): Promise<void> {
+  localIdempotencyCache.delete(key);
+  if (isRedisAvailable()) {
+    try {
+      await redis.del(`email:idemp:${key}`);
+    } catch {
+      // ignore
+    }
+  }
+}
 
 export class EmailService {
   /**
    * Main entry point for sending emails in SalesmanPro.
    */
   static async sendEmail(options: SendEmailOptions): Promise<EmailSendResult> {
-    const { tenantType, companyId, template, recipient, data, replyTo, idempotencyKey } = options;
+    const {
+      tenantType,
+      companyId,
+      template,
+      recipient,
+      cc,
+      bcc,
+      data,
+      replyTo,
+      headers,
+      attachments,
+      idempotencyKey,
+    } = options;
 
     if (!recipient || !recipient.includes("@")) {
       throw new Error(`Invalid email recipient: ${recipient}`);
+    }
+
+    // 0. Idempotency guard (protects BOTH async and sync/broadcast retry paths)
+    if (idempotencyKey) {
+      const claimed = await claimEmailIdempotencyKey(idempotencyKey);
+      if (!claimed) {
+        return {
+          success: true,
+          provider: "SMTP",
+          messageId: `dedup_${idempotencyKey}`,
+          deduplicated: true,
+        };
+      }
     }
 
     // 1. Authoritatively resolve email context & credentials
@@ -49,6 +115,7 @@ export class EmailService {
           brandName: context.branding.brandName,
           isCustomStoreProvider: context.isCustomStoreProvider,
           subject: rendered.subject,
+          ...(idempotencyKey ? { idempotencyKey } : {}),
         },
       },
     });
@@ -59,8 +126,13 @@ export class EmailService {
       companyId,
       template,
       recipient,
+      cc,
+      bcc,
       data,
       replyTo,
+      headers,
+      attachments,
+      idempotencyKey,
     };
 
     // 4. If asynchronous (default), attempt to enqueue via BullMQ
@@ -78,7 +150,12 @@ export class EmailService {
     }
 
     // 5. Synchronous / Immediate execution path
-    return this.executeSend(jobData, deliveryLog.id);
+    const result = await this.executeSend(jobData, deliveryLog.id);
+    if (!result.success && idempotencyKey) {
+      // Release lock on hard failure so explicit retries can succeed
+      await releaseEmailIdempotencyKey(idempotencyKey);
+    }
+    return result;
   }
 
   /**
@@ -88,7 +165,19 @@ export class EmailService {
     jobData: EmailJobData,
     existingLogId?: string
   ): Promise<EmailSendResult> {
-    const { tenantType, companyId, template, recipient, data, replyTo, logId } = jobData;
+    const {
+      tenantType,
+      companyId,
+      template,
+      recipient,
+      cc,
+      bcc,
+      data,
+      replyTo,
+      headers,
+      attachments,
+      logId,
+    } = jobData;
     const targetLogId = existingLogId || logId;
 
     try {
@@ -103,11 +192,15 @@ export class EmailService {
       // Execute provider dispatch
       const result = await provider.send({
         to: recipient,
+        cc,
+        bcc,
         subject: rendered.subject,
         html: rendered.html,
         text: rendered.text,
         sender: context.sender,
         replyTo: replyTo || context.sender.replyTo,
+        headers,
+        attachments,
       });
 
       // Update delivery log
@@ -138,7 +231,7 @@ export class EmailService {
             error: err.message || "Unknown error during email dispatch",
             attempts: { increment: 1 },
           },
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       return {
@@ -146,6 +239,89 @@ export class EmailService {
         provider: "SMTP",
         error: err.message,
       };
+    }
+  }
+
+  /**
+   * Verifies a stored EmailConfiguration's provider connectivity/credentials
+   * and persists its verification status in MongoDB.
+   */
+  static async verifyConfiguration(
+    configId: string
+  ): Promise<{ success: boolean; error?: string }> {
+    const config = await prisma.emailConfiguration.findUnique({
+      where: { id: configId },
+    });
+
+    if (!config) {
+      return { success: false, error: "Email configuration not found" };
+    }
+
+    try {
+      const providerType = config.provider as EmailProviderType;
+
+      if (providerType === "SMTP") {
+        if (!config.host) {
+          throw new Error("SMTP host is missing");
+        }
+        const dnsCheck = await validateSmtpHostWithDns(config.host);
+        if (!dnsCheck.valid) {
+          throw new Error(dnsCheck.reason || "SMTP host failed security validation");
+        }
+      }
+
+      const credentials: DecryptedEmailCredentials = {
+        host: config.host || undefined,
+        port: config.port || undefined,
+        secure: config.secure ?? undefined,
+        username:
+          decryptEmailSecret({
+            value: config.usernameEncrypted,
+            iv: config.usernameIv,
+            tag: config.usernameTag,
+          }) || undefined,
+        password:
+          decryptEmailSecret({
+            value: config.passwordEncrypted,
+            iv: config.passwordIv,
+            tag: config.passwordTag,
+          }) || undefined,
+        apiKey:
+          decryptEmailSecret({
+            value: config.apiKeyEncrypted,
+            iv: config.apiKeyIv,
+            tag: config.apiKeyTag,
+          }) || undefined,
+      };
+
+      const provider = ProviderFactory.createProvider(providerType, credentials);
+      const verification = await provider.verifyConnection();
+
+      await prisma.emailConfiguration.update({
+        where: { id: config.id },
+        data: {
+          verified: verification.success,
+          verificationStatus: verification.success ? "VERIFIED" : "FAILED",
+          lastVerifiedAt: verification.success ? new Date() : config.lastVerifiedAt,
+          lastError: verification.success ? null : verification.error || "Verification failed",
+        },
+      });
+
+      return verification;
+    } catch (err: any) {
+      const errorMsg = err?.message || "Failed to verify email configuration";
+      await prisma.emailConfiguration
+        .update({
+          where: { id: config.id },
+          data: {
+            verified: false,
+            verificationStatus: "FAILED",
+            lastError: errorMsg,
+          },
+        })
+        .catch(() => { });
+
+      return { success: false, error: errorMsg };
     }
   }
 

@@ -21,8 +21,8 @@ exports.MODEL_CATALOG = [
         description: "Fast, intelligent, and cost-effective text generation for product copy, SEO, and marketing.",
         enabled: true,
         isDefault: true,
-        inputCreditCost: 1,
-        outputCreditCost: 2,
+        inputCreditCost: 1, // 1 credit per 1,000 input tokens
+        outputCreditCost: 2, // 2 credits per 1,000 output tokens
         minimumCredits: 2,
         maxTokens: 4096,
         contextWindow: 128000,
@@ -61,23 +61,6 @@ exports.MODEL_CATALOG = [
         maxTokens: 4096,
         contextWindow: 128000,
         supportsVision: false,
-        supportsStreaming: true,
-        supportsJsonSchema: true,
-    },
-    {
-        id: "gemini-3.8-flash",
-        provider: "GEMINI",
-        capability: "TEXT",
-        displayName: "Gemini 3.8 Flash (High Speed)",
-        description: "Google's ultra-fast flagship multimodal model for visual analysis, speed, and real-time generation.",
-        enabled: true,
-        isDefault: false,
-        inputCreditCost: 1,
-        outputCreditCost: 2,
-        minimumCredits: 2,
-        maxTokens: 8192,
-        contextWindow: 1000000,
-        supportsVision: true,
         supportsStreaming: true,
         supportsJsonSchema: true,
     },
@@ -143,7 +126,7 @@ exports.MODEL_CATALOG = [
         isDefault: true,
         inputCreditCost: 0,
         outputCreditCost: 0,
-        imageCreditCost: 20,
+        imageCreditCost: 20, // 20 credits per standard 1024x1024 image
         minimumCredits: 20,
         supportsVision: false,
     },
@@ -157,7 +140,7 @@ exports.MODEL_CATALOG = [
         isDefault: false,
         inputCreditCost: 0,
         outputCreditCost: 0,
-        imageCreditCost: 10,
+        imageCreditCost: 10, // 10 credits per image
         minimumCredits: 10,
     },
     {
@@ -184,7 +167,7 @@ exports.MODEL_CATALOG = [
         isDefault: true,
         inputCreditCost: 0,
         outputCreditCost: 0,
-        videoCreditCost: 50,
+        videoCreditCost: 50, // 50 credits per 5-second video asset
         minimumCredits: 50,
     },
     {

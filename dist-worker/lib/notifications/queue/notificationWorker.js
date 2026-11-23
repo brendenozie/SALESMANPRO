@@ -8,7 +8,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createNotificationWorker = void 0;
+exports.createNotificationWorker = createNotificationWorker;
 const bullmq_1 = require("bullmq");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const redis_1 = require("@/lib/redis");
@@ -78,4 +78,3 @@ function createNotificationWorker() {
     });
     return worker;
 }
-exports.createNotificationWorker = createNotificationWorker;

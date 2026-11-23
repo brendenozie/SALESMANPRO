@@ -10,7 +10,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createOutreachWorker = exports.enqueueDirectMessageJob = exports.enqueueCampaignJob = exports.directMessageQueue = exports.campaignQueue = exports.OUTREACH_MESSAGE_QUEUE = exports.OUTREACH_CAMPAIGN_QUEUE = void 0;
+exports.directMessageQueue = exports.campaignQueue = exports.OUTREACH_MESSAGE_QUEUE = exports.OUTREACH_CAMPAIGN_QUEUE = void 0;
+exports.enqueueCampaignJob = enqueueCampaignJob;
+exports.enqueueDirectMessageJob = enqueueDirectMessageJob;
+exports.createOutreachWorker = createOutreachWorker;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
@@ -61,7 +64,6 @@ async function enqueueCampaignJob(data) {
         return false;
     }
 }
-exports.enqueueCampaignJob = enqueueCampaignJob;
 /**
  * Safely enqueues an individual direct message.
  */
@@ -80,7 +82,6 @@ async function enqueueDirectMessageJob(data) {
         return false;
     }
 }
-exports.enqueueDirectMessageJob = enqueueDirectMessageJob;
 /**
  * Creates and starts the BullMQ worker for outreach background jobs.
  */
@@ -196,4 +197,3 @@ function createOutreachWorker() {
     });
     return worker;
 }
-exports.createOutreachWorker = createOutreachWorker;

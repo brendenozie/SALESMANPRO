@@ -15,18 +15,43 @@ var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (
 }) : function(o, v) {
     o["default"] = v;
 });
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.generateAiSupportResponse = exports.submitTicketCsat = exports.updateTicketStatus = exports.updateTicket = exports.addTicketMessage = exports.getTicketById = exports.getTickets = exports.createTicket = exports.computeDefaultSlaDeadlines = exports.sanitizeTicketAttachments = exports.voteArticle = exports.getArticleBySlug = exports.searchArticles = exports.getCategoriesWithCounts = exports.ensureDefaultCategoriesAndArticles = exports.VALID_TICKET_CHANNELS = exports.VALID_TICKET_ENVIRONMENTS = exports.VALID_TICKET_SEVERITIES = exports.VALID_TICKET_PRIORITIES = exports.VALID_TICKET_STATUSES = void 0;
+exports.VALID_TICKET_CHANNELS = exports.VALID_TICKET_ENVIRONMENTS = exports.VALID_TICKET_SEVERITIES = exports.VALID_TICKET_PRIORITIES = exports.VALID_TICKET_STATUSES = void 0;
+exports.ensureDefaultCategoriesAndArticles = ensureDefaultCategoriesAndArticles;
+exports.getCategoriesWithCounts = getCategoriesWithCounts;
+exports.searchArticles = searchArticles;
+exports.getArticleBySlug = getArticleBySlug;
+exports.voteArticle = voteArticle;
+exports.sanitizeTicketAttachments = sanitizeTicketAttachments;
+exports.computeDefaultSlaDeadlines = computeDefaultSlaDeadlines;
+exports.createTicket = createTicket;
+exports.getTickets = getTickets;
+exports.getTicketById = getTicketById;
+exports.addTicketMessage = addTicketMessage;
+exports.updateTicket = updateTicket;
+exports.updateTicketStatus = updateTicketStatus;
+exports.submitTicketCsat = submitTicketCsat;
+exports.generateAiSupportResponse = generateAiSupportResponse;
 const crypto = __importStar(require("node:crypto"));
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const superAdminService_1 = require("@/lib/ai/superAdminService");
@@ -223,7 +248,6 @@ async function ensureDefaultCategoriesAndArticles() {
         console.warn("Could not seed default categories (db might be initializing):", err);
     }
 }
-exports.ensureDefaultCategoriesAndArticles = ensureDefaultCategoriesAndArticles;
 async function getCategoriesWithCounts(storeId) {
     await ensureDefaultCategoriesAndArticles();
     const whereClause = storeId ? { storeId } : { storeId: null };
@@ -251,7 +275,6 @@ async function getCategoriesWithCounts(storeId) {
         articleCount: c._count.articles,
     }));
 }
-exports.getCategoriesWithCounts = getCategoriesWithCounts;
 async function searchArticles(query, categorySlug, limit = 20) {
     await ensureDefaultCategoriesAndArticles();
     const where = { isPublished: true };
@@ -284,7 +307,6 @@ async function searchArticles(query, categorySlug, limit = 20) {
     });
     return articles;
 }
-exports.searchArticles = searchArticles;
 async function getArticleBySlug(slug) {
     await ensureDefaultCategoriesAndArticles();
     const article = await prismadb_1.default.helpArticle.findUnique({
@@ -304,7 +326,6 @@ async function getArticleBySlug(slug) {
     }
     return article;
 }
-exports.getArticleBySlug = getArticleBySlug;
 async function voteArticle(slug, helpful) {
     return await prismadb_1.default.helpArticle.update({
         where: { slug },
@@ -313,7 +334,6 @@ async function voteArticle(slug, helpful) {
             : { unhelpfulVotes: { increment: 1 } },
     });
 }
-exports.voteArticle = voteArticle;
 function sanitizeTicketAttachments(raw) {
     if (!Array.isArray(raw))
         return [];
@@ -330,7 +350,6 @@ function sanitizeTicketAttachments(raw) {
     }
     return clean;
 }
-exports.sanitizeTicketAttachments = sanitizeTicketAttachments;
 function computeDefaultSlaDeadlines(priority, from = new Date()) {
     const hoursByPriority = {
         URGENT: { firstResponse: 1, resolution: 4 },
@@ -344,7 +363,6 @@ function computeDefaultSlaDeadlines(priority, from = new Date()) {
         resolutionDueAt: new Date(from.getTime() + cfg.resolution * 3600_000),
     };
 }
-exports.computeDefaultSlaDeadlines = computeDefaultSlaDeadlines;
 function generateTicketNumber() {
     const year = new Date().getFullYear();
     const token = crypto.randomBytes(3).toString("hex").toUpperCase();
@@ -471,7 +489,6 @@ async function createTicket(input) {
     }
     throw lastError;
 }
-exports.createTicket = createTicket;
 async function getTickets(params) {
     const page = Math.max(1, params.page || 1);
     const limit = Math.min(100, Math.max(1, params.limit || 25));
@@ -586,7 +603,6 @@ async function getTickets(params) {
         tickets,
     };
 }
-exports.getTickets = getTickets;
 async function getTicketById(ticketIdOrNumber, options) {
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(ticketIdOrNumber);
     const includeInternal = Boolean(options?.includeInternal);
@@ -612,7 +628,6 @@ async function getTicketById(ticketIdOrNumber, options) {
         },
     });
 }
-exports.getTicketById = getTicketById;
 async function addTicketMessage(ticketId, input) {
     const ticket = await prismadb_1.default.supportTicket.findUnique({
         where: { id: ticketId },
@@ -703,7 +718,6 @@ async function addTicketMessage(ticketId, input) {
     }
     return message;
 }
-exports.addTicketMessage = addTicketMessage;
 async function updateTicket(ticketId, updates) {
     if (updates.status !== undefined && !exports.VALID_TICKET_STATUSES.includes(updates.status)) {
         throw new Error(`Invalid ticket status: ${updates.status}`);
@@ -859,11 +873,9 @@ async function updateTicket(ticketId, updates) {
     }
     return updated;
 }
-exports.updateTicket = updateTicket;
 async function updateTicketStatus(ticketId, status, assignedToId, assignedToName) {
     return updateTicket(ticketId, { status, assignedToId, assignedToName });
 }
-exports.updateTicketStatus = updateTicketStatus;
 async function submitTicketCsat(ticketId, rating, feedback) {
     return await prismadb_1.default.supportTicket.update({
         where: { id: ticketId },
@@ -873,7 +885,6 @@ async function submitTicketCsat(ticketId, rating, feedback) {
         },
     });
 }
-exports.submitTicketCsat = submitTicketCsat;
 async function generateAiSupportResponse(userQuery, history) {
     // First, find the most relevant articles in the knowledge base
     const matchingArticles = await searchArticles(userQuery, undefined, 3);
@@ -952,4 +963,3 @@ GUIDELINES:
         })),
     };
 }
-exports.generateAiSupportResponse = generateAiSupportResponse;

@@ -6,7 +6,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.updateCustomer = exports.getCustomerProfile = void 0;
+exports.getCustomerProfile = getCustomerProfile;
+exports.updateCustomer = updateCustomer;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 async function getCustomerProfile(_args, context) {
     const contact = await prismadb_1.default.whatsAppContact.findFirst({
@@ -36,7 +37,6 @@ async function getCustomerProfile(_args, context) {
         },
     };
 }
-exports.getCustomerProfile = getCustomerProfile;
 async function updateCustomer(args, context) {
     await prismadb_1.default.whatsAppContact.updateMany({
         where: {
@@ -55,4 +55,3 @@ async function updateCustomer(args, context) {
         data: { updated: true },
     };
 }
-exports.updateCustomer = updateCustomer;

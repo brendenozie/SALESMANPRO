@@ -28,6 +28,31 @@ class PromptGuard {
         { pattern: /(?:\$where|db\.\w+\.find|UNION\s+SELECT|DROP\s+TABLE)/gi, description: "Direct query injection attempt" },
     ];
     /**
+     * Sanitizes user input against prompt-injection and XSS patterns WITHOUT adding
+     * XML isolation tags. Use for intent planners, regex routing, and DB search queries;
+     * use `sanitizeInput` when passing untrusted text to an LLM prompt.
+     */
+    static sanitizePlainText(input) {
+        if (!input) {
+            return { sanitized: "", hasBlockedPattern: false, blockedPatterns: [] };
+        }
+        let sanitized = String(input);
+        const blockedPatterns = [];
+        for (const item of this.INJECTION_PATTERNS) {
+            item.pattern.lastIndex = 0;
+            if (item.pattern.test(sanitized)) {
+                blockedPatterns.push(item.description);
+                item.pattern.lastIndex = 0;
+                sanitized = sanitized.replace(item.pattern, "[SECURITY_BLOCKED_INPUT]");
+            }
+        }
+        return {
+            sanitized: sanitized.trim(),
+            hasBlockedPattern: blockedPatterns.length > 0,
+            blockedPatterns,
+        };
+    }
+    /**
      * Sanitizes user input and quarantines untrusted text inside standard XML isolation tags.
      */
     static sanitizeInput(input, boundaryLabel = "untrusted_user_input") {

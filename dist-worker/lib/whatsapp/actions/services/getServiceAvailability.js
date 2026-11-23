@@ -6,7 +6,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.cancelServiceBooking = exports.confirmServiceBooking = exports.bookService = exports.getServiceAvailability = void 0;
+exports.getServiceAvailability = getServiceAvailability;
+exports.bookService = bookService;
+exports.confirmServiceBooking = confirmServiceBooking;
+exports.cancelServiceBooking = cancelServiceBooking;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const availabilityEngine_1 = require("@/lib/services/availabilityEngine");
 const serviceLifecycle_1 = require("@/lib/services/serviceLifecycle");
@@ -42,7 +45,6 @@ async function getServiceAvailability(args, context) {
         },
     };
 }
-exports.getServiceAvailability = getServiceAvailability;
 async function bookService(args, context) {
     const [hour, minute] = args.timeSlot.split(":").map(Number);
     const appointmentDate = new Date(args.date);
@@ -88,7 +90,6 @@ async function bookService(args, context) {
         throw err;
     }
 }
-exports.bookService = bookService;
 async function confirmServiceBooking(args, context) {
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(args.appointmentId);
     const booking = await prismadb_1.default.serviceBooking.findFirst({
@@ -140,7 +141,6 @@ async function confirmServiceBooking(args, context) {
         data: { confirmed: true, appointmentId: appointment.id },
     };
 }
-exports.confirmServiceBooking = confirmServiceBooking;
 async function cancelServiceBooking(args, context) {
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(args.appointmentId);
     const booking = await prismadb_1.default.serviceBooking.findFirst({
@@ -191,4 +191,3 @@ async function cancelServiceBooking(args, context) {
         data: { cancelled: true },
     };
 }
-exports.cancelServiceBooking = cancelServiceBooking;

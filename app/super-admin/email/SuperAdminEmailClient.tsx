@@ -62,6 +62,13 @@ export default function SuperAdminEmailClient() {
     successRate: 100,
   });
   const [scopeBreakdown, setScopeBreakdown] = useState<Record<string, number>>({});
+  const [activeGateway, setActiveGateway] = useState<{
+    provider: string;
+    fromName: string;
+    fromEmail: string;
+    replyTo: string;
+    isFallbackSharedGmail: boolean;
+  } | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [isLoadingOverview, setIsLoadingOverview] = useState(true);
 
@@ -160,6 +167,9 @@ export default function SuperAdminEmailClient() {
       if (json.success && json.data) {
         setMetrics(json.data.metrics);
         setScopeBreakdown(json.data.scopeBreakdown || {});
+        if (json.data.activeGateway) {
+          setActiveGateway(json.data.activeGateway);
+        }
         setLogs(json.data.recentLogs || []);
       }
     } catch {
@@ -407,11 +417,10 @@ export default function SuperAdminEmailClient() {
         <nav className="flex space-x-2 sm:space-x-4">
           <button
             onClick={() => setActiveTab("BROADCAST")}
-            className={`flex items-center gap-2 py-3 px-4 text-sm font-bold border-b-2 transition-all ${
-              activeTab === "BROADCAST"
+            className={`flex items-center gap-2 py-3 px-4 text-sm font-bold border-b-2 transition-all ${activeTab === "BROADCAST"
                 ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-t-xl"
                 : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
-            }`}
+              }`}
           >
             <MegaphoneIcon className="w-5 h-5" />
             <span>Broadcast & Messaging</span>
@@ -422,11 +431,10 @@ export default function SuperAdminEmailClient() {
 
           <button
             onClick={() => setActiveTab("INFRASTRUCTURE")}
-            className={`flex items-center gap-2 py-3 px-4 text-sm font-bold border-b-2 transition-all ${
-              activeTab === "INFRASTRUCTURE"
+            className={`flex items-center gap-2 py-3 px-4 text-sm font-bold border-b-2 transition-all ${activeTab === "INFRASTRUCTURE"
                 ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-t-xl"
                 : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
-            }`}
+              }`}
           >
             <ChartBarIcon className="w-5 h-5" />
             <span>Infrastructure & Diagnostics</span>
@@ -434,11 +442,10 @@ export default function SuperAdminEmailClient() {
 
           <button
             onClick={() => setActiveTab("LOGS")}
-            className={`flex items-center gap-2 py-3 px-4 text-sm font-bold border-b-2 transition-all ${
-              activeTab === "LOGS"
+            className={`flex items-center gap-2 py-3 px-4 text-sm font-bold border-b-2 transition-all ${activeTab === "LOGS"
                 ? "border-orange-500 text-orange-600 dark:text-orange-400 bg-orange-50/50 dark:bg-orange-950/20 rounded-t-xl"
                 : "border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-slate-200"
-            }`}
+              }`}
           >
             <ClockIcon className="w-5 h-5" />
             <span>Delivery Logs</span>
@@ -461,11 +468,17 @@ export default function SuperAdminEmailClient() {
               <div className="text-xs sm:text-sm">
                 <span className="font-bold text-slate-900 dark:text-white">Authoritative Dispatch: </span>
                 <span className="text-slate-600 dark:text-slate-300">
-                  Messages are delivered directly through your verified platform Gmail SMTP gateway (
+                  Messages are delivered through the active platform{" "}
+                  <strong>{activeGateway?.provider || "SMTP"}</strong> gateway (
                   <code className="text-xs font-mono font-bold text-orange-600 dark:text-orange-400">
-                    tulivuapps@gmail.com
+                    {activeGateway?.fromEmail || "no-reply@salesmanpro.store"}
                   </code>
                   ) with full brand layout and responsive mobile rendering.
+                  {activeGateway?.isFallbackSharedGmail && (
+                    <span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                      Fallback Gmail Active — Migrate to Custom Domain
+                    </span>
+                  )}
                 </span>
               </div>
             </div>
@@ -504,11 +517,10 @@ export default function SuperAdminEmailClient() {
                   <button
                     type="button"
                     onClick={() => handleCampaignTypeChange("PROMOTIONAL")}
-                    className={`p-4 rounded-2xl border text-left transition-all ${
-                      campaignType === "PROMOTIONAL"
+                    className={`p-4 rounded-2xl border text-left transition-all ${campaignType === "PROMOTIONAL"
                         ? "border-orange-500 bg-orange-50/50 dark:bg-orange-950/20 ring-2 ring-orange-500/20"
                         : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
                       <SparklesIcon className="w-5 h-5 text-orange-500" />
@@ -524,11 +536,10 @@ export default function SuperAdminEmailClient() {
                   <button
                     type="button"
                     onClick={() => handleCampaignTypeChange("COMMUNICATION")}
-                    className={`p-4 rounded-2xl border text-left transition-all ${
-                      campaignType === "COMMUNICATION"
+                    className={`p-4 rounded-2xl border text-left transition-all ${campaignType === "COMMUNICATION"
                         ? "border-sky-500 bg-sky-50/50 dark:bg-sky-950/20 ring-2 ring-sky-500/20"
                         : "border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700"
-                    }`}
+                      }`}
                   >
                     <div className="flex items-center gap-2 mb-1">
                       <MegaphoneIcon className="w-5 h-5 text-sky-500" />
@@ -816,8 +827,12 @@ export default function SuperAdminEmailClient() {
                 <div className="space-y-1 mb-4 text-xs font-mono bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
                   <p className="truncate">
                     <span className="text-slate-500">From:</span>{" "}
-                    <span className="text-orange-400 font-bold">&quot;SalesmanPro&quot;</span>{" "}
-                    <span className="text-slate-400">&lt;tulivuapps@gmail.com&gt;</span>
+                    <span className="text-orange-400 font-bold">
+                      &quot;{activeGateway?.fromName || "SalesmanPro"}&quot;
+                    </span>{" "}
+                    <span className="text-slate-400">
+                      &lt;{activeGateway?.fromEmail || "no-reply@salesmanpro.store"}&gt;
+                    </span>
                   </p>
                   <p className="truncate">
                     <span className="text-slate-500">To:</span>{" "}
@@ -841,11 +856,10 @@ export default function SuperAdminEmailClient() {
                     {/* Badge */}
                     <div className="text-center mb-3">
                       <span
-                        className={`inline-block px-3 py-1 text-[11px] font-bold rounded-full uppercase tracking-wider ${
-                          campaignType === "PROMOTIONAL"
+                        className={`inline-block px-3 py-1 text-[11px] font-bold rounded-full uppercase tracking-wider ${campaignType === "PROMOTIONAL"
                             ? "bg-orange-100 text-orange-700 border border-orange-200"
                             : "bg-sky-100 text-sky-800 border border-sky-200"
-                        }`}
+                          }`}
                       >
                         {badgeText || (campaignType === "PROMOTIONAL" ? "Special Announcement" : "Official Notice")}
                       </span>
@@ -870,11 +884,10 @@ export default function SuperAdminEmailClient() {
                     {/* Highlight Box */}
                     {highlightBox && (
                       <div
-                        className={`mt-4 p-3 rounded-xl border text-xs font-semibold ${
-                          campaignType === "PROMOTIONAL"
+                        className={`mt-4 p-3 rounded-xl border text-xs font-semibold ${campaignType === "PROMOTIONAL"
                             ? "bg-orange-50 text-orange-900 border-orange-200"
                             : "bg-sky-50 text-sky-900 border-sky-200"
-                        }`}
+                          }`}
                       >
                         {highlightBox}
                       </div>
@@ -884,9 +897,8 @@ export default function SuperAdminEmailClient() {
                     {ctaLabel && (
                       <div className="text-center my-6">
                         <span
-                          className={`inline-block px-5 py-2.5 text-xs font-bold text-white rounded-xl shadow-md cursor-pointer ${
-                            campaignType === "PROMOTIONAL" ? "bg-orange-600" : "bg-slate-900"
-                          }`}
+                          className={`inline-block px-5 py-2.5 text-xs font-bold text-white rounded-xl shadow-md cursor-pointer ${campaignType === "PROMOTIONAL" ? "bg-orange-600" : "bg-slate-900"
+                            }`}
                         >
                           {ctaLabel} &rarr;
                         </span>
@@ -1081,13 +1093,12 @@ export default function SuperAdminEmailClient() {
                         <td className="py-3 px-4 font-medium text-slate-900 dark:text-white">{log.recipient}</td>
                         <td className="py-3 px-4">
                           <span
-                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                              log.scope === "PLATFORM"
+                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${log.scope === "PLATFORM"
                                 ? "bg-orange-50 text-orange-700 dark:bg-orange-950/50 dark:text-orange-300"
                                 : log.scope === "GHUBA"
-                                ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                : "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
-                            }`}
+                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                  : "bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                              }`}
                           >
                             {log.scope}
                           </span>
@@ -1101,13 +1112,12 @@ export default function SuperAdminEmailClient() {
                         <td className="py-3 px-4 text-slate-500 font-mono text-[11px]">{log.provider}</td>
                         <td className="py-3 px-4">
                           <span
-                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
-                              log.status === "SENT"
+                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${log.status === "SENT"
                                 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
                                 : log.status === "FAILED"
-                                ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
-                                : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                            }`}
+                                  ? "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
+                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                              }`}
                           >
                             {log.status}
                           </span>
@@ -1154,10 +1164,10 @@ export default function SuperAdminEmailClient() {
                   {targetAudience === "ALL"
                     ? "All Active Users"
                     : targetAudience === "STORE_ADMINS"
-                    ? "Store Admins & Owners"
-                    : targetAudience === "ROLE"
-                    ? `Role: ${targetRole}`
-                    : "Custom Email List"}
+                      ? "Store Admins & Owners"
+                      : targetAudience === "ROLE"
+                        ? `Role: ${targetRole}`
+                        : "Custom Email List"}
                 </span>
               </div>
               <div className="flex justify-between">

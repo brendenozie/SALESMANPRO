@@ -38,7 +38,7 @@ exports.PLATFORM_AGENTS = {
         primaryCapability: "SOCIAL_MARKETING",
         supportedStages: ["INTENT_CLASSIFICATION", "CONTENT_GENERATION", "VALIDATION_FORMAT"],
         deterministicSuitable: false,
-        consequentialAction: true,
+        consequentialAction: true, // Consequential when publishing to live social feeds
         defaultMode: "QUALITY_FIRST",
         defaultPrimaryModel: "gemini-2.0-flash",
         defaultFallbackModel: "llama-3.3-70b-versatile",
@@ -154,7 +154,7 @@ exports.PLATFORM_AGENTS = {
         primaryCapability: "ANALYSIS",
         supportedStages: ["DATA_SYNTHESIS", "VALIDATION_FORMAT"],
         deterministicSuitable: false,
-        consequentialAction: true,
+        consequentialAction: true, // Generating financial invoices is consequential
         defaultMode: "BALANCED",
         defaultPrimaryModel: "gemini-2.0-flash",
         defaultFallbackModel: "llama-3.3-70b-versatile",

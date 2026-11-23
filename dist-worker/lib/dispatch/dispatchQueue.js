@@ -9,7 +9,11 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createDispatchWorker = exports.processDispatchJob = exports.enqueueDispatchJob = exports.getDispatchQueue = exports.DISPATCH_QUEUE_NAME = void 0;
+exports.DISPATCH_QUEUE_NAME = void 0;
+exports.getDispatchQueue = getDispatchQueue;
+exports.enqueueDispatchJob = enqueueDispatchJob;
+exports.processDispatchJob = processDispatchJob;
+exports.createDispatchWorker = createDispatchWorker;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
@@ -40,7 +44,6 @@ function getDispatchQueue() {
         return null;
     }
 }
-exports.getDispatchQueue = getDispatchQueue;
 async function enqueueDispatchJob(deliveryRequestId, delayMs = 0) {
     const q = getDispatchQueue();
     if (q) {
@@ -62,7 +65,6 @@ async function enqueueDispatchJob(deliveryRequestId, delayMs = 0) {
         }
     }, Math.max(delayMs, 10));
 }
-exports.enqueueDispatchJob = enqueueDispatchJob;
 /**
  * Worker processor function for dispatch jobs
  */
@@ -103,7 +105,6 @@ async function processDispatchJob(job) {
     }
     return { success: true, pendingOffers: stillPendingOffers };
 }
-exports.processDispatchJob = processDispatchJob;
 function createDispatchWorker() {
     return new bullmq_1.Worker(exports.DISPATCH_QUEUE_NAME, async (job) => {
         return await processDispatchJob(job);
@@ -112,4 +113,3 @@ function createDispatchWorker() {
         concurrency: 5,
     });
 }
-exports.createDispatchWorker = createDispatchWorker;

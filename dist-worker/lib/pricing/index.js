@@ -18,7 +18,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.calculateOrderPricing = void 0;
+exports.calculateOrderPricing = calculateOrderPricing;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const errors_1 = require("./errors");
 __exportStar(require("./types"), exports);
@@ -470,4 +470,3 @@ async function calculateOrderPricing(request) {
         calculatedAt: new Date().toISOString(),
     };
 }
-exports.calculateOrderPricing = calculateOrderPricing;

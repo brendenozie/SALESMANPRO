@@ -7,7 +7,9 @@
  * fee/commission calculation, and financial balance integrity.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.attributeOrderFinancials = exports.DEFAULT_GHUBA_COMMISSION_RATE = exports.roundCurrency = void 0;
+exports.DEFAULT_GHUBA_COMMISSION_RATE = void 0;
+exports.roundCurrency = roundCurrency;
+exports.attributeOrderFinancials = attributeOrderFinancials;
 /**
  * Standard rounding to 2 decimal places to avoid IEEE-754 floating point imprecision.
  */
@@ -17,7 +19,6 @@ function roundCurrency(amount) {
     const res = Math.round((amount + Number.EPSILON) * 100) / 100;
     return res === 0 ? 0 : res;
 }
-exports.roundCurrency = roundCurrency;
 /**
  * Default Ghuba commission rate (5%) if not specifically overridden on listing or company.
  */
@@ -170,4 +171,3 @@ function attributeOrderFinancials(order) {
         attributions,
     };
 }
-exports.attributeOrderFinancials = attributeOrderFinancials;

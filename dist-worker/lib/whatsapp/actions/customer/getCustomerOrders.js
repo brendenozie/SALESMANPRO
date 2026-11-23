@@ -6,7 +6,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getCustomerOrders = void 0;
+exports.getCustomerOrders = getCustomerOrders;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 async function getCustomerOrders(args, context) {
     const orders = await prismadb_1.default.customerOrder.findMany({
@@ -55,4 +55,3 @@ async function getCustomerOrders(args, context) {
         data: { orders },
     };
 }
-exports.getCustomerOrders = getCustomerOrders;

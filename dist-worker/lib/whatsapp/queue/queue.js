@@ -5,7 +5,8 @@
  * BullMQ asynchronous queue for WhatsApp inbound webhook processing.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.enqueueWhatsAppEvent = exports.whatsappQueue = exports.WHATSAPP_QUEUE_NAME = void 0;
+exports.whatsappQueue = exports.WHATSAPP_QUEUE_NAME = void 0;
+exports.enqueueWhatsAppEvent = enqueueWhatsAppEvent;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 exports.WHATSAPP_QUEUE_NAME = "whatsapp-inbound";
@@ -26,4 +27,3 @@ async function enqueueWhatsAppEvent(data) {
         jobId: `msg_${data.messageId}`,
     });
 }
-exports.enqueueWhatsAppEvent = enqueueWhatsAppEvent;

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.deliverWeeklyLearningImpactDigests = void 0;
+exports.deliverWeeklyLearningImpactDigests = deliverWeeklyLearningImpactDigests;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const learningImpactService_1 = require("./learningImpactService");
 function getIsoWeekKey(date = new Date()) {
@@ -107,4 +107,3 @@ async function deliverWeeklyLearningImpactDigests(options) {
         skippedDuplicates,
     };
 }
-exports.deliverWeeklyLearningImpactDigests = deliverWeeklyLearningImpactDigests;

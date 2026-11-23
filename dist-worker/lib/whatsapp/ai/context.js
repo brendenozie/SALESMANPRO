@@ -9,7 +9,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.assembleAIContext = void 0;
+exports.assembleAIContext = assembleAIContext;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const repository_1 = require("../repository");
 async function assembleAIContext(params) {
@@ -126,4 +126,3 @@ async function assembleAIContext(params) {
         })),
     };
 }
-exports.assembleAIContext = assembleAIContext;

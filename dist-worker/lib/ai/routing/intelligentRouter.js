@@ -23,13 +23,13 @@ class IntelligentRouter {
         routingMode: "BALANCED",
         globalKillSwitch: false,
         deterministicAllowedGlobally: false,
-        maxProviderCostPerCallUsd: 0.10,
+        maxProviderCostPerCallUsd: 0.10, // $0.10 max per single execution
         monthlySpendLimitUsd: 500.0,
         dailySpendLimitUsd: 25.0,
         providerSpendingCaps: {},
         defaultFallbackModelId: "llama-3.3-70b-versatile",
         circuitBreakerErrorRateThreshold: 0.3,
-        circuitBreakerCooldownMs: 60_000,
+        circuitBreakerCooldownMs: 60_000, // 60s
         updatedAt: new Date().toISOString(),
     };
     /**
@@ -331,10 +331,10 @@ class IntelligentRouter {
         // If all candidates were excluded by circuit breaker or missing keys, select the default real LLM
         // so CentralAIService can attempt execution across the real LLM fallback chain and fail cleanly if none respond.
         if (!winner) {
-            const defaultPrimaryId = agentDef?.defaultPrimaryModel || "gemini-2.0-flash";
+            const defaultPrimaryId = agentDef?.defaultPrimaryModel || "gemini-2.5-flash";
             const fallbackCandidate = candidates.find((c) => c.modelId === defaultPrimaryId) || candidates[0];
             winner = {
-                modelId: fallbackCandidate?.modelId || "gemini-2.0-flash",
+                modelId: fallbackCandidate?.modelId || "gemini-2.5-flash",
                 provider: fallbackCandidate?.provider || "GEMINI",
                 eligible: false,
                 exclusionReason: "No healthy configured LLM providers passed pre-flight checks",
@@ -365,7 +365,7 @@ class IntelligentRouter {
             }
         }
         // Ensure cross-provider diversity (Gemini, Groq, OpenAI) in the fallback chain
-        for (const crossProviderModel of ["gemini-2.0-flash", "llama-3.3-70b-versatile", "gpt-4o-mini"]) {
+        for (const crossProviderModel of ["gemini-2.5-flash", "llama-3.3-70b-versatile", "gpt-4o-mini"]) {
             if (crossProviderModel !== winner.modelId && !externalFallbacks.includes(crossProviderModel)) {
                 externalFallbacks.push(crossProviderModel);
             }
@@ -397,7 +397,7 @@ class IntelligentRouter {
     static async buildCandidatePool(capability) {
         const list = [];
         for (const m of modelRegistry_1.MODEL_CATALOG) {
-            if (m.capability !== capability && capability !== "TEXT")
+            if (m.capability !== capability)
                 continue;
             const pricing = providerPricing_1.MODEL_PRICING_TABLE[m.id] || { inputPer1MUsd: 1.0, outputPer1MUsd: 2.0 };
             const isDet = m.id === "salesmanpro-deterministic-v1";

@@ -7,7 +7,10 @@
  * Editorial Managers, Social Managers, Moderators, Analysts, and Admins.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.canDeleteArticle = exports.canMutateArticle = exports.hasEditorialPermission = exports.normalizeEditorialRole = void 0;
+exports.normalizeEditorialRole = normalizeEditorialRole;
+exports.hasEditorialPermission = hasEditorialPermission;
+exports.canMutateArticle = canMutateArticle;
+exports.canDeleteArticle = canDeleteArticle;
 const ROLE_PERMISSIONS = {
     SUPER_ADMIN: new Set([
         "CREATE_CONTENT", "EDIT_OWN", "EDIT_ASSIGNED", "EDIT_ANY",
@@ -62,7 +65,6 @@ const ROLE_PERMISSIONS = {
 function normalizeEditorialRole(role) {
     return (role || "USER").trim().toUpperCase();
 }
-exports.normalizeEditorialRole = normalizeEditorialRole;
 function hasEditorialPermission(role, action) {
     const normalized = normalizeEditorialRole(role);
     const perms = ROLE_PERMISSIONS[normalized];
@@ -70,7 +72,6 @@ function hasEditorialPermission(role, action) {
         return false;
     return perms.has(action);
 }
-exports.hasEditorialPermission = hasEditorialPermission;
 function canMutateArticle(params) {
     const { role, userId, articleAuthorId, articleAssignedToId } = params;
     if (hasEditorialPermission(role, "EDIT_ANY"))
@@ -83,7 +84,6 @@ function canMutateArticle(params) {
         return true;
     return false;
 }
-exports.canMutateArticle = canMutateArticle;
 function canDeleteArticle(params) {
     const { role, userId, articleAuthorId } = params;
     if (hasEditorialPermission(role, "DELETE_ANY"))
@@ -92,4 +92,3 @@ function canDeleteArticle(params) {
         return false;
     return hasEditorialPermission(role, "DELETE_OWN") && articleAuthorId === userId;
 }
-exports.canDeleteArticle = canDeleteArticle;

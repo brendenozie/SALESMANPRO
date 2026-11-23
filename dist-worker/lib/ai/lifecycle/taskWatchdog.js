@@ -71,7 +71,7 @@ class AgentTaskWatchdog {
                         take: 1,
                     },
                 },
-                take: 200,
+                take: 200, // Process in bounded batches
                 orderBy: { updatedAt: "asc" },
             });
             scannedCount = rawTasks.length;
@@ -159,26 +159,16 @@ class AgentTaskWatchdog {
                         if (!job) {
                             // BullMQ job no longer exists, but DB is still QUEUED
                             const queueWaitMinutes = (Date.now() - new Date(canonical.timestamps.createdAt).getTime()) / (60 * 1000);
-                            // If it's been queued > 15 minutes and job is gone from Redis, reconcile it
+                            // If it's been queued > 15 minutes and job is gone from Redis, reconcile it cleanly
                             if (queueWaitMinutes > 15) {
-                                console.warn(`🔄 [AgentTaskWatchdog] Orphaned DB task #${canonical.id}: Queue job ${jobId} not in Redis. Re-enqueuing or failing.`);
-                                // If within retry limit, re-enqueue
-                                if ((canonical.error?.retryCount || 0) < canonical.policy.maxRetries) {
-                                    await taskControlService_1.TaskControlService.retryTask({
-                                        taskId: canonical.id,
-                                        actorType: "SCHEDULER",
-                                        isSuperAdmin: true,
-                                    });
-                                    orphanedJobsResolved++;
-                                }
-                                else {
-                                    await taskControlService_1.TaskControlService.expireTask({
-                                        taskId: canonical.id,
-                                        reason: "Queue job disappeared and retry limit exhausted.",
-                                        actorType: "SCHEDULER",
-                                    });
-                                    expiredCount++;
-                                }
+                                console.warn(`🔄 [AgentTaskWatchdog] Orphaned DB task #${canonical.id}: Queue job ${jobId} not in Redis. Expiring stale queue entry.`);
+                                await taskControlService_1.TaskControlService.expireTask({
+                                    taskId: canonical.id,
+                                    reason: "Queue job disappeared from Redis while task remained queued > 15m.",
+                                    actorType: "SCHEDULER",
+                                });
+                                orphanedJobsResolved++;
+                                expiredCount++;
                                 reconciledCount++;
                             }
                         }

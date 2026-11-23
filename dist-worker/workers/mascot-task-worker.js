@@ -7,7 +7,7 @@
  * catalog bulk updates, marketplace synchronizations, and store data audits.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createMascotTaskWorker = void 0;
+exports.createMascotTaskWorker = createMascotTaskWorker;
 require("./resolve-alias");
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
@@ -15,11 +15,18 @@ const mascotQueue_1 = require("@/lib/ai/mascot/mascotQueue");
 const taskService_1 = require("@/lib/ai/mascot/taskService");
 const taskOrchestrator_1 = require("@/lib/ai/mascot/taskOrchestrator");
 const notificationService_1 = require("@/lib/notifications/notificationService");
+const superAdminService_1 = require("@/lib/ai/superAdminService");
 console.log("🚀 Starting SalesmanPro AI Mascot Background Task Worker...");
 function createMascotTaskWorker() {
     const worker = new bullmq_1.Worker(mascotQueue_1.MASCOT_TASK_QUEUE_NAME, async (job) => {
         const { taskId, companyId } = job.data;
         console.log(`[MASCOT_WORKER_JOB_START] Job ${job.id} - Processing Task #${taskId}`);
+        // Global Kill Switch Enforcement (Phase 14 Emergency Governance)
+        const isGlobalKilled = await superAdminService_1.superAdminAIService.getGlobalKillSwitch().catch(() => false);
+        if (isGlobalKilled) {
+            console.warn(`[MASCOT_WORKER] Global AI Kill Switch is ACTIVE. Deferring Task #${taskId}.`);
+            return { aborted: true, reason: "AI_KILLED" };
+        }
         const task = await taskService_1.MascotTaskService.getTaskById(taskId, companyId, true);
         if (!task) {
             console.warn(`[MASCOT_WORKER] Task #${taskId} not found or deleted. Skipping.`);
@@ -97,7 +104,6 @@ function createMascotTaskWorker() {
     });
     return worker;
 }
-exports.createMascotTaskWorker = createMascotTaskWorker;
 const worker = createMascotTaskWorker();
 console.log("✅ SalesmanPro AI Mascot Background Task Worker running and listening for jobs.");
 // Top-level unhandled exception / rejection guard

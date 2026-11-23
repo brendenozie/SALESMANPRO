@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sendSms = exports.formatKenyanPhone = void 0;
+exports.formatKenyanPhone = formatKenyanPhone;
+exports.sendSms = sendSms;
 function formatKenyanPhone(phone) {
     let value = phone.trim().replace(/\s+/g, "");
     if (value.startsWith("+"))
@@ -12,7 +13,6 @@ function formatKenyanPhone(phone) {
     }
     return value;
 }
-exports.formatKenyanPhone = formatKenyanPhone;
 async function sendSms({ mobile, message, }) {
     const apikey = process.env.SMS_API_KEY;
     const partnerID = process.env.SMS_PARTNER_ID;
@@ -42,4 +42,3 @@ async function sendSms({ mobile, message, }) {
         data,
     };
 }
-exports.sendSms = sendSms;

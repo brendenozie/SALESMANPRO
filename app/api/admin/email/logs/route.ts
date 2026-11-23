@@ -18,28 +18,51 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
             where.status = status;
           }
 
-          const logs = await prisma.emailDispatchLog.findMany({
-            where,
-            orderBy: { createdAt: "desc" },
-            take: limit,
-            select: {
-              id: true,
-              recipientEmail: true,
-              subject: true,
-              provider: true,
-              status: true,
-              errorMessage: true,
-              attempts: true,
-              createdAt: true,
-              sentAt: true,
-            },
-          });
+          const [logs, total] = await Promise.all([
+            prisma.emailDeliveryLog.findMany({
+              where,
+              orderBy: { createdAt: "desc" },
+              take: limit,
+              select: {
+                id: true,
+                scope: true,
+                companyId: true,
+                recipient: true,
+                template: true,
+                provider: true,
+                fromAddress: true,
+                status: true,
+                providerMessageId: true,
+                error: true,
+                attempts: true,
+                createdAt: true,
+                sentAt: true,
+              },
+            }),
+            prisma.emailDeliveryLog.count({ where }),
+          ]);
 
-      return formatResponse(true, logs, "Email logs fetched successfully", 200);
+          const formattedLogs = logs.map((log) => ({
+            id: log.id,
+            scope: log.scope,
+            companyId: log.companyId,
+            recipient: log.recipient,
+            template: log.template,
+            provider: log.provider,
+            fromAddress: log.fromAddress,
+            status: log.status,
+            providerMessageId: log.providerMessageId,
+            error: log.error,
+            attempts: log.attempts,
+            createdAt: log.createdAt.toISOString(),
+            sentAt: log.sentAt?.toISOString() || null,
+          }));
+
+          return formatResponse(true, { logs: formattedLogs, total }, "Email logs fetched successfully", 200);
   } catch (err: any) {
     console.error("[EmailLogs API] GET error:", err);
     return formatResponse(false, null, "Failed to fetch email logs", err?.statusCode || 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
 );

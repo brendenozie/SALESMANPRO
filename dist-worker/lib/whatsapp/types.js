@@ -261,8 +261,8 @@ exports.createServiceBookingActionSchema = zod_1.z.object({
     arguments: zod_1.z.object({
         serviceId: zod_1.z.string().optional(),
         listingId: zod_1.z.string().optional(),
-        date: zod_1.z.string(),
-        timeSlot: zod_1.z.string(),
+        date: zod_1.z.string(), // YYYY-MM-DD
+        timeSlot: zod_1.z.string(), // HH:MM
         notes: zod_1.z.string().optional(),
     }),
 });

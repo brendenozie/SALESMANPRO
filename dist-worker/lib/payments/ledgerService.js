@@ -13,7 +13,15 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.recordPaymentException = exports.failWithdrawalPayout = exports.executeWithdrawalPayout = exports.rejectWithdrawalRequest = exports.approveWithdrawalRequest = exports.requestStoreWithdrawal = exports.recordLedgerEntry = exports.getOrCreateStoreSettlementBalance = exports.generateWithdrawalReference = void 0;
+exports.generateWithdrawalReference = generateWithdrawalReference;
+exports.getOrCreateStoreSettlementBalance = getOrCreateStoreSettlementBalance;
+exports.recordLedgerEntry = recordLedgerEntry;
+exports.requestStoreWithdrawal = requestStoreWithdrawal;
+exports.approveWithdrawalRequest = approveWithdrawalRequest;
+exports.rejectWithdrawalRequest = rejectWithdrawalRequest;
+exports.executeWithdrawalPayout = executeWithdrawalPayout;
+exports.failWithdrawalPayout = failWithdrawalPayout;
+exports.recordPaymentException = recordPaymentException;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const client_1 = require("@prisma/client");
 const attribution_1 = require("./attribution");
@@ -27,7 +35,6 @@ function generateWithdrawalReference() {
     const randomChars = Math.random().toString(36).substring(2, 8).toUpperCase();
     return `WTH-${dateStr}-${randomChars}`;
 }
-exports.generateWithdrawalReference = generateWithdrawalReference;
 /**
  * Get or initialize the store's canonical settlement balance record.
  * If creating fresh, bootstraps lifetime earnings from historical completed Ghuba payments.
@@ -71,7 +78,6 @@ async function getOrCreateStoreSettlementBalance(companyId) {
         pendingSettlement: (0, attribution_1.roundCurrency)(record.availableBalance + record.reservedBalance),
     };
 }
-exports.getOrCreateStoreSettlementBalance = getOrCreateStoreSettlementBalance;
 /**
  * Append an immutable entry to the Transaction Ledger.
  */
@@ -92,7 +98,6 @@ async function recordLedgerEntry(entry) {
         },
     });
 }
-exports.recordLedgerEntry = recordLedgerEntry;
 /**
  * Submit a store withdrawal request with atomic balance reservation.
  * Guarantees that available funds cannot be double-withdrawn.
@@ -171,7 +176,6 @@ async function requestStoreWithdrawal(input) {
         },
     };
 }
-exports.requestStoreWithdrawal = requestStoreWithdrawal;
 /**
  * Super Admin review & approval of a withdrawal request.
  */
@@ -201,7 +205,6 @@ async function approveWithdrawalRequest(withdrawalId, reviewerId, notes) {
     });
     return updated;
 }
-exports.approveWithdrawalRequest = approveWithdrawalRequest;
 /**
  * Super Admin rejection of a withdrawal request.
  * Automatically releases reserved funds back to the store's available balance.
@@ -267,7 +270,6 @@ async function rejectWithdrawalRequest(withdrawalId, reviewerId, reason) {
         updatedBalance,
     };
 }
-exports.rejectWithdrawalRequest = rejectWithdrawalRequest;
 /**
  * Super Admin payout execution & settlement confirmation.
  * Marks the withdrawal as PAID, records external reference proof, and clears reserved liability.
@@ -322,7 +324,7 @@ async function executeWithdrawalPayout(withdrawalId, operatorId, execution) {
         companyId: withdrawal.companyId,
         entryType: client_1.LedgerEntryType.WITHDRAWAL_RELEASE,
         amount: -amountSettled,
-        balanceAfter: balance.availableBalance,
+        balanceAfter: balance.availableBalance, // Available balance was already decremented at reserve time
         currency: withdrawal.currency,
         reference: execution.providerReference.trim(),
         withdrawalRequestId: withdrawal.id,
@@ -340,7 +342,6 @@ async function executeWithdrawalPayout(withdrawalId, operatorId, execution) {
         updatedBalance,
     };
 }
-exports.executeWithdrawalPayout = executeWithdrawalPayout;
 /**
  * Handle a failed payout attempt.
  */
@@ -372,7 +373,6 @@ async function failWithdrawalPayout(withdrawalId, failureReason, providerRespons
     });
     return updated;
 }
-exports.failWithdrawalPayout = failWithdrawalPayout;
 /**
  * Log an operational discrepancy/exception for Super Admin reconciliation.
  */
@@ -390,4 +390,3 @@ async function recordPaymentException(data) {
         },
     });
 }
-exports.recordPaymentException = recordPaymentException;

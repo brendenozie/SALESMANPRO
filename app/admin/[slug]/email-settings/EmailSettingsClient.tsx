@@ -33,6 +33,7 @@ export default function EmailSettingsClient({
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [isTesting, setIsTesting] = useState(false);
+  const [isDisconnecting, setIsDisconnecting] = useState(false);
   const [testRecipient, setTestRecipient] = useState("");
   const [showTestModal, setShowTestModal] = useState(false);
 
@@ -163,6 +164,41 @@ export default function EmailSettingsClient({
     }
   };
 
+  const handleDisconnect = async () => {
+    if (!window.confirm("Disconnect your custom email provider and revert to SalesmanPro platform fallback?")) {
+      return;
+    }
+    setIsDisconnecting(true);
+    const toastId = toast.loading("Disconnecting custom email configuration...");
+    try {
+      const res = await fetch("/api/admin/email/settings", {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || "Failed to disconnect configuration");
+      }
+      toast.success("Custom email provider disconnected. Platform fallback active.", { id: toastId });
+      setSettings((prev) => ({
+        ...prev,
+        id: undefined,
+        host: "",
+        username: "",
+        hasPassword: false,
+        hasApiKey: false,
+        verified: false,
+        verificationStatus: "UNVERIFIED",
+        lastError: null,
+      }));
+      setPasswordInput("");
+      setApiKeyInput("");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to disconnect", { id: toastId });
+    } finally {
+      setIsDisconnecting(false);
+    }
+  };
+
   const isCustomConfigured = Boolean(settings.id);
 
   return (
@@ -189,6 +225,16 @@ export default function EmailSettingsClient({
           </div>
 
           <div className="flex items-center gap-3">
+            {isCustomConfigured && (
+              <button
+                type="button"
+                onClick={handleDisconnect}
+                disabled={isDisconnecting}
+                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-all disabled:opacity-50"
+              >
+                {isDisconnecting ? "Disconnecting..." : "Disconnect"}
+              </button>
+            )}
             <button
               onClick={() => setShowTestModal(true)}
               className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl bg-orange-600 hover:bg-orange-700 text-white shadow-sm transition-all"

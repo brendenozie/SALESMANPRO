@@ -14,12 +14,18 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.registerWorkforceSchedulers = exports.reconcilePendingPayments = exports.monitorLowStockAndCatalogueHealth = exports.checkOverdueOrdersAndFulfillmentExceptions = exports.triggerDailyStoreBriefings = exports.PAYMENT_RECONCILIATION_INTERVAL_MS = exports.LOW_STOCK_INTERVAL_MS = exports.OVERDUE_ORDERS_INTERVAL_MS = exports.DAILY_BRIEFING_CRON_PATTERN = void 0;
+exports.PAYMENT_RECONCILIATION_INTERVAL_MS = exports.LOW_STOCK_INTERVAL_MS = exports.OVERDUE_ORDERS_INTERVAL_MS = exports.DAILY_BRIEFING_CRON_PATTERN = void 0;
+exports.triggerDailyStoreBriefings = triggerDailyStoreBriefings;
+exports.checkOverdueOrdersAndFulfillmentExceptions = checkOverdueOrdersAndFulfillmentExceptions;
+exports.monitorLowStockAndCatalogueHealth = monitorLowStockAndCatalogueHealth;
+exports.reconcilePendingPayments = reconcilePendingPayments;
+exports.registerWorkforceSchedulers = registerWorkforceSchedulers;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const queue_1 = require("./queue");
 const orchestrator_1 = require("./orchestrator");
 const memoryManager_1 = require("./memoryManager");
 const types_1 = require("./types");
+const superAdminService_1 = require("@/lib/ai/superAdminService");
 const orchestrator = new orchestrator_1.WorkforceOrchestrator();
 exports.DAILY_BRIEFING_CRON_PATTERN = "0 4 * * *"; // 04:00 UTC = 07:00 EAT (UTC+3)
 exports.OVERDUE_ORDERS_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
@@ -30,6 +36,10 @@ const STORE_BATCH_SIZE = 10;
  * 1. Executes Store Manager Daily Briefings with batching and credit checks.
  */
 async function triggerDailyStoreBriefings() {
+    if (await superAdminService_1.superAdminAIService.getGlobalKillSwitch().catch(() => false)) {
+        console.warn("[WORKFORCE_CRON] Global AI Kill Switch is ACTIVE. Skipping Daily Store Briefings.");
+        return { totalStores: 0, briefingsGenerated: 0, skipped: 0, errors: [] };
+    }
     const todayStr = new Date().toISOString().split("T")[0];
     console.log(`[WORKFORCE_CRON] Starting Daily Store Briefings for date: ${todayStr} (07:00 EAT)`);
     let cursor = undefined;
@@ -140,12 +150,14 @@ async function triggerDailyStoreBriefings() {
         errors,
     };
 }
-exports.triggerDailyStoreBriefings = triggerDailyStoreBriefings;
 /**
  * 2. Monitors Overdue Orders & Delayed Fulfillment (~5 minutes).
  * Detects pending or processing orders exceeding normal fulfillment windows.
  */
 async function checkOverdueOrdersAndFulfillmentExceptions() {
+    if (await superAdminService_1.superAdminAIService.getGlobalKillSwitch().catch(() => false)) {
+        return { overdueCount: 0, storesAlerted: 0 };
+    }
     const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
     const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
     // Find unfulfilled customer orders older than 30 minutes
@@ -208,12 +220,14 @@ async function checkOverdueOrdersAndFulfillmentExceptions() {
     }
     return { overdueCount: overdueOrders.length, storesAlerted };
 }
-exports.checkOverdueOrdersAndFulfillmentExceptions = checkOverdueOrdersAndFulfillmentExceptions;
 /**
  * 3. Monitors Low Stock & Catalog Consistency (~15 minutes).
  * Alerts store owners when high-velocity items reach critical inventory thresholds.
  */
 async function monitorLowStockAndCatalogueHealth() {
+    if (await superAdminService_1.superAdminAIService.getGlobalKillSwitch().catch(() => false)) {
+        return { lowStockItemsCount: 0, storesNotified: 0 };
+    }
     const lowStockProducts = await prismadb_1.default.product.findMany({
         where: {
             isAvailable: true,
@@ -270,11 +284,13 @@ async function monitorLowStockAndCatalogueHealth() {
     }
     return { lowStockItemsCount: lowStockProducts.length, storesNotified };
 }
-exports.monitorLowStockAndCatalogueHealth = monitorLowStockAndCatalogueHealth;
 /**
  * 4. Reconciles Pending Payments & Stalled Transactions (~10 minutes).
  */
 async function reconcilePendingPayments() {
+    if (await superAdminService_1.superAdminAIService.getGlobalKillSwitch().catch(() => false)) {
+        return { reconciledCount: 0 };
+    }
     const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
     const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     // Query orders marked PENDING with an attached transaction reference older than 15 min
@@ -296,7 +312,6 @@ async function reconcilePendingPayments() {
     });
     return { reconciledCount: pendingOrders.length };
 }
-exports.reconcilePendingPayments = reconcilePendingPayments;
 /**
  * Registers all repeatable cron jobs in BullMQ.
  */
@@ -390,4 +405,3 @@ async function registerWorkforceSchedulers() {
         console.warn("[WORKFORCE_SCHEDULER_WARNING] Could not register BullMQ repeatable cron:", err?.message || err);
     }
 }
-exports.registerWorkforceSchedulers = registerWorkforceSchedulers;

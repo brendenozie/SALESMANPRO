@@ -9,7 +9,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.reconcileStorageAndRegistry = exports.pruneExpiredBackups = exports.createBackupWorker = void 0;
+exports.createBackupWorker = createBackupWorker;
+exports.pruneExpiredBackups = pruneExpiredBackups;
+exports.reconcileStorageAndRegistry = reconcileStorageAndRegistry;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("../../redis");
 const prismadb_1 = __importDefault(require("../../../server/db/prismadb"));
@@ -160,7 +162,6 @@ function createBackupWorker() {
         },
     };
 }
-exports.createBackupWorker = createBackupWorker;
 /**
  * Enforces Retention Policy:
  * Keeps last 48 Hourly, 30 Daily, 12 Weekly, 12 Monthly backups.
@@ -207,7 +208,6 @@ async function pruneExpiredBackups() {
         }
     }
 }
-exports.pruneExpiredBackups = pruneExpiredBackups;
 /**
  * Reconciles Cloud Storage artifacts with the database registry.
  * Detects orphaned cloud objects or missing database artifacts.
@@ -253,4 +253,3 @@ async function reconcileStorageAndRegistry() {
         console.error("[Reconciliation] Failed to reconcile storage:", err.message);
     }
 }
-exports.reconcileStorageAndRegistry = reconcileStorageAndRegistry;

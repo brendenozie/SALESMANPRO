@@ -14,7 +14,7 @@ var MarketingProviderType;
     MarketingProviderType["GOOGLE_ANALYTICS_4"] = "GOOGLE_ANALYTICS_4";
     MarketingProviderType["TIKTOK_ADS"] = "TIKTOK_ADS";
     MarketingProviderType["SOCIAL_ORGANIC"] = "SOCIAL_ORGANIC";
-})(MarketingProviderType = exports.MarketingProviderType || (exports.MarketingProviderType = {}));
+})(MarketingProviderType || (exports.MarketingProviderType = MarketingProviderType = {}));
 var MarketingConnectionStatus;
 (function (MarketingConnectionStatus) {
     MarketingConnectionStatus["CONNECTED"] = "CONNECTED";
@@ -22,11 +22,11 @@ var MarketingConnectionStatus;
     MarketingConnectionStatus["REVOKED"] = "REVOKED";
     MarketingConnectionStatus["ERROR"] = "ERROR";
     MarketingConnectionStatus["DISCONNECTED"] = "DISCONNECTED";
-})(MarketingConnectionStatus = exports.MarketingConnectionStatus || (exports.MarketingConnectionStatus = {}));
+})(MarketingConnectionStatus || (exports.MarketingConnectionStatus = MarketingConnectionStatus = {}));
 var AttributionModel;
 (function (AttributionModel) {
     AttributionModel["LAST_TOUCH"] = "LAST_TOUCH";
     AttributionModel["FIRST_TOUCH"] = "FIRST_TOUCH";
     AttributionModel["LINEAR"] = "LINEAR";
     AttributionModel["PLATFORM_REPORTED"] = "PLATFORM_REPORTED";
-})(AttributionModel = exports.AttributionModel || (exports.AttributionModel = {}));
+})(AttributionModel || (exports.AttributionModel = AttributionModel = {}));

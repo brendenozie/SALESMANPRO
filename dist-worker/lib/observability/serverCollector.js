@@ -10,7 +10,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.syncServerHeartbeat = exports.collectServerMetrics = void 0;
+exports.collectServerMetrics = collectServerMetrics;
+exports.syncServerHeartbeat = syncServerHeartbeat;
 const os_1 = __importDefault(require("os"));
 const fs_1 = __importDefault(require("fs"));
 const child_process_1 = require("child_process");
@@ -192,7 +193,6 @@ async function collectServerMetrics() {
     };
     return metrics;
 }
-exports.collectServerMetrics = collectServerMetrics;
 /**
  * Collects server metrics and records heartbeat into the MonitoringServer table
  */
@@ -252,4 +252,3 @@ async function syncServerHeartbeat() {
     }
     return metrics;
 }
-exports.syncServerHeartbeat = syncServerHeartbeat;

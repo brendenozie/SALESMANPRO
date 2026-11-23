@@ -9,7 +9,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.buildBackupStorageKey = exports.getBackupStorageProvider = exports.LocalBackupStorageProvider = exports.S3BackupStorageProvider = void 0;
+exports.LocalBackupStorageProvider = exports.S3BackupStorageProvider = void 0;
+exports.getBackupStorageProvider = getBackupStorageProvider;
+exports.buildBackupStorageKey = buildBackupStorageKey;
 const client_s3_1 = require("@aws-sdk/client-s3");
 const s3_request_presigner_1 = require("@aws-sdk/s3-request-presigner");
 const fs_1 = __importDefault(require("fs"));
@@ -306,7 +308,6 @@ function getBackupStorageProvider() {
     }
     return cachedStorageProvider;
 }
-exports.getBackupStorageProvider = getBackupStorageProvider;
 /**
  * Builds standard immutable S3 storage key based on backup type and date
  */
@@ -318,4 +319,3 @@ function buildBackupStorageKey(backupId, backupType, date = new Date()) {
     const typeLower = backupType.toLowerCase();
     return `${prefix}/${typeLower}/${year}/${month}/${day}/backup-${backupId}.dump.gz.enc`;
 }
-exports.buildBackupStorageKey = buildBackupStorageKey;

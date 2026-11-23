@@ -21,7 +21,14 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getAvailableStorePaymentMethods = exports.resolvePaymentConfiguration = exports.getPlatformTillCredentials = exports.getAuthoritativePaystackPublicKey = exports.getAuthoritativePaystackSecret = exports.getPlatformPaystackCredentials = exports.getPlatformMpesaCredentials = void 0;
+exports.resolvePaymentCredentials = void 0;
+exports.getPlatformMpesaCredentials = getPlatformMpesaCredentials;
+exports.getPlatformPaystackCredentials = getPlatformPaystackCredentials;
+exports.getAuthoritativePaystackSecret = getAuthoritativePaystackSecret;
+exports.getAuthoritativePaystackPublicKey = getAuthoritativePaystackPublicKey;
+exports.getPlatformTillCredentials = getPlatformTillCredentials;
+exports.resolvePaymentConfiguration = resolvePaymentConfiguration;
+exports.getAvailableStorePaymentMethods = getAvailableStorePaymentMethods;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const decrypt_1 = require("./decrypt");
 /**
@@ -61,7 +68,6 @@ function getPlatformMpesaCredentials() {
         partyB,
     };
 }
-exports.getPlatformMpesaCredentials = getPlatformMpesaCredentials;
 /**
  * Returns platform default Paystack configuration from environment variables.
  * Automatically resolves verified Live credentials when available.
@@ -93,15 +99,12 @@ function getPlatformPaystackCredentials() {
         callbackUrl,
     };
 }
-exports.getPlatformPaystackCredentials = getPlatformPaystackCredentials;
 function getAuthoritativePaystackSecret() {
     return getPlatformPaystackCredentials().secretKey;
 }
-exports.getAuthoritativePaystackSecret = getAuthoritativePaystackSecret;
 function getAuthoritativePaystackPublicKey() {
     return getPlatformPaystackCredentials().publicKey;
 }
-exports.getAuthoritativePaystackPublicKey = getAuthoritativePaystackPublicKey;
 /**
  * Returns platform default Till Number configuration.
  */
@@ -112,7 +115,6 @@ function getPlatformTillCredentials() {
         instructions: "Go to M-Pesa > Lipa na M-Pesa > Buy Goods and Services > Enter Till Number 537214",
     };
 }
-exports.getPlatformTillCredentials = getPlatformTillCredentials;
 /**
  * Authoritative Centralized Payment Configuration Resolver.
  */
@@ -485,7 +487,6 @@ async function resolvePaymentConfiguration(options) {
     }
     throw new Error(`Unable to determine payment ownership for provider ${provider} and purpose ${purpose}`);
 }
-exports.resolvePaymentConfiguration = resolvePaymentConfiguration;
 /**
  * Universal Store & Marketplace Payment Method Resolver.
  * Computes which payment methods are enabled, verified, and usable
@@ -689,4 +690,7 @@ async function getAvailableStorePaymentMethods(options) {
         currency,
     };
 }
-exports.getAvailableStorePaymentMethods = getAvailableStorePaymentMethods;
+/**
+ * Backward compatibility alias for resolvePaymentConfiguration.
+ */
+exports.resolvePaymentCredentials = resolvePaymentConfiguration;

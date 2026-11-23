@@ -16,7 +16,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.invalidateTenantDomainCache = exports.resolveTenantByDomain = exports.buildDomainCacheKey = exports.normalizeHostname = void 0;
+exports.normalizeHostname = normalizeHostname;
+exports.buildDomainCacheKey = buildDomainCacheKey;
+exports.resolveTenantByDomain = resolveTenantByDomain;
+exports.invalidateTenantDomainCache = invalidateTenantDomainCache;
 const prismadb_1 = __importDefault(require("../../server/db/prismadb"));
 const cache_1 = require("../cache");
 const DOMAIN_CACHE_TTL_SECONDS = 600; // 10 minutes
@@ -35,14 +38,12 @@ function normalizeHostname(rawHost) {
         .toLowerCase()
         .replace(/^www\./, "");
 }
-exports.normalizeHostname = normalizeHostname;
 /**
  * Builds a deterministic Redis key for domain-to-tenant mapping.
  */
 function buildDomainCacheKey(normalizedHost) {
     return `tenant:domain:${normalizedHost}`;
 }
-exports.buildDomainCacheKey = buildDomainCacheKey;
 /**
  * Resolves a tenant by hostname or store slug.
  *
@@ -115,7 +116,6 @@ async function resolveTenantByDomain(rawHost) {
         swrSeconds: 60,
     });
 }
-exports.resolveTenantByDomain = resolveTenantByDomain;
 /**
  * Invalidates domain cache cluster-wide across all application servers.
  * Call this whenever a company's domain, slug, or SSL status changes.
@@ -143,4 +143,3 @@ async function invalidateTenantDomainCache(options) {
         await (0, cache_1.cacheDel)(`tenant:${options.companyId}:company_details:*`).catch(() => { });
     }
 }
-exports.invalidateTenantDomainCache = invalidateTenantDomainCache;

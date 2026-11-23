@@ -6,7 +6,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.calculateCheckoutTotal = void 0;
+exports.calculateCheckoutTotal = calculateCheckoutTotal;
 const pricing_1 = require("@/lib/pricing");
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const repository_1 = require("../../repository");
@@ -62,4 +62,3 @@ async function calculateCheckoutTotal(args, context) {
         data: { pricing },
     };
 }
-exports.calculateCheckoutTotal = calculateCheckoutTotal;

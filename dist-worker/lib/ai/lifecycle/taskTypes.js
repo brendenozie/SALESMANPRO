@@ -21,12 +21,12 @@ exports.TASK_PRIORITY_FROM_WEIGHT = {
     1: "LOW",
 };
 exports.DEFAULT_SHELF_LIFE_POLICY = {
-    pendingMaxMinutes: 24 * 60,
-    queuedMaxMinutes: 12 * 60,
-    assignedHeartbeatMinutes: 30,
-    runningTimeoutMinutes: 15,
-    waitingApprovalMaxMinutes: 72 * 60,
-    waitingDependencyMaxMinutes: 72 * 60,
-    pausedMaxDays: 7,
+    pendingMaxMinutes: 24 * 60, // 24 hours
+    queuedMaxMinutes: 12 * 60, // 12 hours
+    assignedHeartbeatMinutes: 30, // 30 minutes
+    runningTimeoutMinutes: 15, // 15 minutes execution budget
+    waitingApprovalMaxMinutes: 72 * 60, // 72 hours
+    waitingDependencyMaxMinutes: 72 * 60, // 72 hours
+    pausedMaxDays: 7, // 7 days
     maxRetries: 3,
 };

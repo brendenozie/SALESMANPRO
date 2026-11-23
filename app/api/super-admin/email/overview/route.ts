@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { getActivePlatformGatewaySummary } from "@/lib/email/contextResolver";
 
             export const GET = withApiHandler(
               async () => {
@@ -58,6 +59,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
               acc[curr.scope] = curr._count.id;
               return acc;
             }, {} as Record<string, number>),
+            activeGateway: getActivePlatformGatewaySummary(),
             recentLogs: formattedLogs,
           },
 "Super admin email metrics fetched successfully",

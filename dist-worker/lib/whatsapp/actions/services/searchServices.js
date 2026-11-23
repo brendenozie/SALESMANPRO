@@ -6,7 +6,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.searchServices = void 0;
+exports.searchServices = searchServices;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 async function searchServices(args, context) {
     const listings = await prismadb_1.default.marketplaceListings.findMany({
@@ -86,4 +86,3 @@ async function searchServices(args, context) {
         data: { services: listings },
     };
 }
-exports.searchServices = searchServices;

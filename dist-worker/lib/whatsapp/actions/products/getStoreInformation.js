@@ -6,7 +6,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getStoreInformation = void 0;
+exports.getStoreInformation = getStoreInformation;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 async function getStoreInformation(args, context) {
     const company = await prismadb_1.default.company.findUnique({
@@ -54,4 +54,3 @@ async function getStoreInformation(args, context) {
         data: { company },
     };
 }
-exports.getStoreInformation = getStoreInformation;

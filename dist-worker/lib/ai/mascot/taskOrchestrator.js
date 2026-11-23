@@ -294,10 +294,13 @@ class MascotTaskOrchestrator {
             subtaskId: "step_prepare",
             subtaskStatus: "RUNNING",
         });
-        const products = await prismadb_1.default.product.findMany({
-            where: { companyId, isAvailable: true },
-            take: 100,
-        });
+        const [products, existingListingsCount] = await Promise.all([
+            prismadb_1.default.product.findMany({
+                where: { companyId, isAvailable: true },
+                take: 100,
+            }),
+            prismadb_1.default.marketplaceListings.count({ where: { companyId, isAvailable: true } }).catch(() => 0),
+        ]);
         const readyProducts = [];
         const missingInfoProducts = [];
         products.forEach((p) => {
@@ -310,31 +313,33 @@ class MascotTaskOrchestrator {
         });
         await taskService_1.MascotTaskService.updateProgress(taskId, companyId, {
             percent: 70,
-            currentStep: "Synchronizing Marketplace Catalog",
-            checkpointMessage: `${readyProducts.length} items compliant for Ghuba sync. ${missingInfoProducts.length} require additional details.`,
+            currentStep: "Auditing Live Ghuba Marketplace Listings",
+            checkpointMessage: `${readyProducts.length} catalog items compliant; ${existingListingsCount} currently live on Ghuba.`,
             processedCount: readyProducts.length,
             totalCount: products.length,
             subtaskId: "step_execute",
             subtaskStatus: "RUNNING",
         });
-        const summary = `### 🌐 Marketplace Sync Completed\n\n` +
-            `* **Compliant Listings Ready:** ${readyProducts.length}\n` +
-            `* **Items Requiring Info (Price/Stock):** ${missingInfoProducts.length}\n\n` +
-            `Your eligible catalog is synced and ready for Ghuba multi-store buyers.`;
+        const summary = `### 🌐 Ghuba Marketplace Readiness Audit Completed\n\n` +
+            `* **Currently Live on Ghuba:** ${existingListingsCount}\n` +
+            `* **Catalog Items Ready to Publish:** ${readyProducts.length}\n` +
+            `* **Items Missing Price/Stock Info:** ${missingInfoProducts.length}\n\n` +
+            `Review eligible items in your Marketplace dashboard to publish new listings.`;
         await taskService_1.MascotTaskService.finalizeTask(taskId, companyId, {
             summary,
             data: {
-                syncedCount: readyProducts.length,
+                mode: "READINESS_AUDIT_ONLY",
+                liveListingsCount: existingListingsCount,
+                readyCount: readyProducts.length,
                 missingCount: missingInfoProducts.length,
             },
             deepLinks: storeSlug
-                ? [{ label: "View Products", href: `/admin/${storeSlug}/products` }]
+                ? [{ label: "View Marketplace", href: `/admin/${storeSlug}/mymarketplace` }]
                 : [],
         });
     }
     /**
-     * 4. MARKETING_CAMPAIGN: Prepares audience segmentation, draft copy,
-     * and dispatches notifications for human review before sending broadcasts.
+     * 4. MARKETING_CAMPAIGN: Segments past buyers and persists a real DRAFT AIAgentCampaign record.
      */
     static async executeMarketingCampaign(task) {
         const { id: taskId, companyId, storeSlug, input } = task;
@@ -351,56 +356,88 @@ class MascotTaskOrchestrator {
         });
         await taskService_1.MascotTaskService.updateProgress(taskId, companyId, {
             percent: 65,
-            currentStep: "Drafting Personalized WhatsApp & Email Templates",
-            checkpointMessage: `Segment identified with ~${customerCount} past buyers. Generating campaign copy.`,
+            currentStep: "Persisting Marketing Campaign Draft",
+            checkpointMessage: `Segment identified with ${customerCount} order records. Saving campaign draft.`,
             subtaskId: "step_execute",
             subtaskStatus: "RUNNING",
         });
-        const summary = `### 📢 Marketing Campaign Draft Ready: ${campaignName}\n\n` +
-            `* **Target Audience:** ${customerCount} past buyers\n` +
+        const createdCampaign = await prismadb_1.default.aIAgentCampaign.create({
+            data: {
+                companyId,
+                level: "STORE",
+                name: campaignName,
+                targetAudience: `${customerCount} historical store buyers`,
+                goalDescription: input.goal || `Automated marketing campaign: ${campaignName}`,
+                channel: "WHATSAPP,EMAIL",
+                automationMode: "ASSISTED",
+                status: "DRAFT",
+                metrics: { estimatedAudience: customerCount, createdByTaskId: taskId },
+            },
+        });
+        const summary = `### 📢 Marketing Campaign Draft Saved: ${createdCampaign.name}\n\n` +
+            `* **Campaign ID:** \`${createdCampaign.id}\`\n` +
+            `* **Target Audience:** ${customerCount} past buyer records\n` +
             `* **Channels Prepared:** WhatsApp & Email\n` +
-            `* **Status:** Draft saved for final broadcast approval.\n\n` +
-            `Review copy and dispatch from the Marketing & WhatsApp broadcasting suite.`;
+            `* **Status:** \`DRAFT\` (persisted for merchant approval before broadcast).`;
         await taskService_1.MascotTaskService.finalizeTask(taskId, companyId, {
             summary,
             data: {
-                campaignName,
+                campaignId: createdCampaign.id,
+                campaignName: createdCampaign.name,
                 targetCount: customerCount,
             },
             deepLinks: storeSlug
-                ? [{ label: "Review Marketing Broadcasts", href: `/admin/${storeSlug}/marketing` }]
+                ? [{ label: "Review Marketing Campaigns", href: `/admin/${storeSlug}/marketing` }]
                 : [],
         });
     }
     /**
-     * 5. DEAD_STOCK_AUDIT: Scans inventory without orders over 30/60 days.
+     * 5. DEAD_STOCK_AUDIT: Scans active inventory against real 30-day order items to find zero-velocity SKUs.
      */
     static async executeDeadStockAudit(task) {
         const { id: taskId, companyId, storeSlug } = task;
         await taskService_1.MascotTaskService.updateProgress(taskId, companyId, {
             percent: 30,
-            currentStep: "Scanning Catalog Inventory",
-            checkpointMessage: "Matching product inventory against recent order history",
+            currentStep: "Scanning Catalog Inventory & 30-Day Order Velocity",
+            checkpointMessage: "Matching active product inventory against recent 30-day order history",
             subtaskId: "step_prepare",
             subtaskStatus: "RUNNING",
         });
-        const products = await prismadb_1.default.product.findMany({
-            where: { companyId, isAvailable: true, quantity: { gt: 0 } },
-            select: { id: true, name: true, quantity: true, sellingPrice: true },
-            take: 100,
-        });
-        const deadStock = products.filter((p) => p.quantity > 20);
-        const summary = `### 📦 Dead Stock & Slow Inventory Audit\n\n` +
-            `* **Total Active Products Audited:** ${products.length}\n` +
-            `* **High Stock / Slow Moving Items:** ${deadStock.length}\n\n` +
+        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+        const [products, recentOrders] = await Promise.all([
+            prismadb_1.default.product.findMany({
+                where: { companyId, isAvailable: true, quantity: { gt: 0 } },
+                select: { id: true, name: true, quantity: true, sellingPrice: true },
+                take: 100,
+            }),
+            prismadb_1.default.customerOrder.findMany({
+                where: { companyId, createdAt: { gte: thirtyDaysAgo } },
+                select: { items: { select: { productId: true } } },
+                take: 250,
+            }),
+        ]);
+        const soldProductIds = new Set();
+        for (const order of recentOrders) {
+            for (const item of order.items || []) {
+                if (item.productId)
+                    soldProductIds.add(item.productId);
+            }
+        }
+        const deadStock = products.filter((p) => !soldProductIds.has(p.id));
+        const tiedUpCapital = deadStock.reduce((sum, p) => sum + (p.quantity || 0) * (p.sellingPrice || 0), 0);
+        const summary = `### 📦 Dead Stock & Slow Inventory Audit (30-Day Velocity)\n\n` +
+            `* **Active SKUs Audited:** ${products.length}\n` +
+            `* **Zero-Sale SKUs (Last 30 Days):** ${deadStock.length}\n` +
+            `* **Estimated Retail Value at Risk:** KES ${tiedUpCapital.toLocaleString()}\n\n` +
             (deadStock.length > 0
-                ? `Consider running a bundle or markdown promotion on: ${deadStock.slice(0, 3).map((p) => p.name).join(", ")}.`
-                : `Your catalog inventory turnover is healthy!`);
+                ? `Consider running a bundle or clearance promotion on: ${deadStock.slice(0, 5).map((p) => `${p.name} (${p.quantity} units)`).join(", ")}.`
+                : `All active stocked items recorded sales in the last 30 days!`);
         await taskService_1.MascotTaskService.finalizeTask(taskId, companyId, {
             summary,
             data: {
                 auditedCount: products.length,
                 slowMovingCount: deadStock.length,
+                tiedUpCapitalKES: tiedUpCapital,
             },
             deepLinks: storeSlug
                 ? [{ label: "Manage Inventory", href: `/admin/${storeSlug}/inventory` }]
@@ -408,38 +445,52 @@ class MascotTaskOrchestrator {
         });
     }
     /**
-     * 6. STUDENT_ASSESSMENT: Computes grades and reports for School category stores.
+     * 6. STUDENT_ASSESSMENT: Computes real enrollment & grade statistics for School category stores.
      */
     static async executeStudentAssessment(task) {
         const { id: taskId, companyId, storeSlug } = task;
         await taskService_1.MascotTaskService.updateProgress(taskId, companyId, {
             percent: 30,
-            currentStep: "Auditing Student Enrollment & Subject Records",
-            checkpointMessage: "Loading active academic roster",
+            currentStep: "Auditing Student Enrollment & Grade Records",
+            checkpointMessage: "Loading active academic roster and recorded term scores",
             subtaskId: "step_prepare",
             subtaskStatus: "RUNNING",
         });
-        const studentCount = await prismadb_1.default.student.count({
-            where: { companyId },
-        });
+        const [studentCount, grades] = await Promise.all([
+            prismadb_1.default.student.count({ where: { companyId } }).catch(() => 0),
+            prismadb_1.default.grade
+                .findMany({
+                where: { companyId },
+                select: { score: true },
+                take: 500,
+            })
+                .catch(() => []),
+        ]);
+        const numericScores = grades
+            .map((g) => Number(g.score))
+            .filter((n) => !isNaN(n));
+        const avgScore = numericScores.length > 0
+            ? Number((numericScores.reduce((a, b) => a + b, 0) / numericScores.length).toFixed(1))
+            : null;
         await taskService_1.MascotTaskService.updateProgress(taskId, companyId, {
             percent: 75,
             currentStep: "Compiling Term Performance Summaries",
-            checkpointMessage: `Processed ${studentCount} student records. Drafting academic assessments.`,
+            checkpointMessage: `Evaluated ${studentCount} student(s) and ${numericScores.length} grade record(s).`,
             processedCount: studentCount,
             totalCount: studentCount,
             subtaskId: "step_execute",
             subtaskStatus: "RUNNING",
         });
-        const summary = `### 🎓 Academic Assessment & Student Report Card Batch\n\n` +
-            `* **Active Students Evaluated:** ${studentCount}\n` +
-            `* **Status:** Term assessment sheets compiled.\n\n` +
-            `Ready for teacher review and authorized parent distribution.`;
+        const summary = `### 🎓 Academic Assessment Summary\n\n` +
+            `* **Active Students:** ${studentCount}\n` +
+            `* **Recorded Grade Entries Analyzed:** ${numericScores.length}\n` +
+            `* **Average Recorded Score:** ${avgScore !== null ? `${avgScore}%` : "No graded entries yet"}\n\n` +
+            `Open the Grading & Report Cards workspace to finalize and distribute reports.`;
         await taskService_1.MascotTaskService.finalizeTask(taskId, companyId, {
             summary,
-            data: { studentCount },
+            data: { studentCount, gradesAnalyzed: numericScores.length, averageScore: avgScore },
             deepLinks: storeSlug
-                ? [{ label: "View School Roster", href: `/admin/${storeSlug}/school` }]
+                ? [{ label: "View Report Cards", href: `/admin/${storeSlug}/grading-report-card` }]
                 : [],
         });
     }

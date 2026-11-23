@@ -14,7 +14,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.sendCustomerDispatchNotification = void 0;
+exports.sendCustomerDispatchNotification = sendCustomerDispatchNotification;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const sms_1 = require("@/lib/sms");
 const metaClient_1 = require("@/lib/whatsapp/metaClient");
@@ -180,4 +180,3 @@ async function sendCustomerDispatchNotification(payload) {
         return { success: false, error: error.message };
     }
 }
-exports.sendCustomerDispatchNotification = sendCustomerDispatchNotification;

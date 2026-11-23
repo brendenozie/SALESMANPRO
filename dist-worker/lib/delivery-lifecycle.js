@@ -3,7 +3,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.transitionDeliveryStatus = exports.isValidDeliveryTransition = exports.isValidTransition = exports.VALID_DELIVERY_TRANSITIONS = void 0;
+exports.isValidDeliveryTransition = exports.VALID_DELIVERY_TRANSITIONS = void 0;
+exports.isValidTransition = isValidTransition;
+exports.transitionDeliveryStatus = transitionDeliveryStatus;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 exports.VALID_DELIVERY_TRANSITIONS = {
     DRAFT: ['REQUESTED', 'QUOTED', 'PENDING_PAYMENT', 'CANCELLED'],
@@ -47,7 +49,6 @@ function isValidTransition(currentStatus, nextStatus) {
     const allowed = exports.VALID_DELIVERY_TRANSITIONS[currentStatus] || [];
     return allowed.includes(nextStatus);
 }
-exports.isValidTransition = isValidTransition;
 exports.isValidDeliveryTransition = isValidTransition;
 /**
  * Executes an atomic status transition on a delivery record:
@@ -207,4 +208,3 @@ async function transitionDeliveryStatus(payload) {
         return updatedDelivery;
     });
 }
-exports.transitionDeliveryStatus = transitionDeliveryStatus;

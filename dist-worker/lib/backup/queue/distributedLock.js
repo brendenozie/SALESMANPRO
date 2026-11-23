@@ -9,7 +9,9 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.renewDistributedLock = exports.releaseDistributedLock = exports.acquireDistributedLock = void 0;
+exports.acquireDistributedLock = acquireDistributedLock;
+exports.releaseDistributedLock = releaseDistributedLock;
+exports.renewDistributedLock = renewDistributedLock;
 const crypto_1 = __importDefault(require("crypto"));
 const redis_1 = require("../../redis");
 const RELEASE_LOCK_LUA = `
@@ -55,7 +57,6 @@ async function acquireDistributedLock(lockKey, ttlSeconds = 600) {
         return { key: fullKey, token, acquired: true, ttlSeconds };
     }
 }
-exports.acquireDistributedLock = acquireDistributedLock;
 /**
  * Releases a distributed lock safely only if the token matches.
  */
@@ -72,7 +73,6 @@ async function releaseDistributedLock(lock) {
         return false;
     }
 }
-exports.releaseDistributedLock = releaseDistributedLock;
 /**
  * Renews / heartbeats a long-running distributed lock.
  */
@@ -89,4 +89,3 @@ async function renewDistributedLock(lock, additionalTtlSeconds = 300) {
         return false;
     }
 }
-exports.renewDistributedLock = renewDistributedLock;

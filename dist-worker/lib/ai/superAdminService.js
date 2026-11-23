@@ -39,7 +39,8 @@ class SuperAdminAIService {
      * Get a decrypted API key for a provider (internal server-side execution only).
      */
     async getDecryptedApiKey(providerKey) {
-        const record = await prismadb_1.default.platformAIProvider.findUnique({
+        const record = await prismadb_1.default.platformAIProvider
+            .findUnique({
             where: { provider: providerKey.toUpperCase() },
             select: {
                 apiKeyEncrypted: true,
@@ -47,7 +48,8 @@ class SuperAdminAIService {
                 apiKeyTag: true,
                 enabled: true,
             },
-        });
+        })
+            .catch(() => null);
         if (record?.apiKeyEncrypted && record.apiKeyIv && record.apiKeyTag) {
             try {
                 return (0, crypto_1.decrypt)({
@@ -66,7 +68,7 @@ class SuperAdminAIService {
                 return process.env.OPENAI_API_KEY || null;
             case "GEMINI":
             case "GOOGLE":
-                return process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || null;
+                return process.env.GOOGLE_GENAI_API_KEY || process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || null;
             case "GROQ":
                 return process.env.GROQ_API_KEY || null;
             case "ANTHROPIC":

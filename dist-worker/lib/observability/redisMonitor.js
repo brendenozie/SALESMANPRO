@@ -6,7 +6,7 @@
  * Extracts operational statistics (memory, clients, latency, keyspace) safely.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.getRedisHealth = void 0;
+exports.getRedisHealth = getRedisHealth;
 const redis_1 = require("@/lib/redis");
 async function getRedisHealth() {
     const client = (0, redis_1.getRedisClient)();
@@ -65,4 +65,3 @@ async function getRedisHealth() {
         };
     }
 }
-exports.getRedisHealth = getRedisHealth;

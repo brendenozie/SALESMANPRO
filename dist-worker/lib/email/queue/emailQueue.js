@@ -6,7 +6,9 @@
  * Uses shared Redis connection from lib/redis with automatic retries and exponential backoff.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.enqueueEmailBroadcastJob = exports.emailBroadcastQueue = exports.EMAIL_BROADCAST_QUEUE_NAME = exports.enqueueEmailJob = exports.emailQueue = exports.EMAIL_QUEUE_NAME = void 0;
+exports.emailBroadcastQueue = exports.EMAIL_BROADCAST_QUEUE_NAME = exports.emailQueue = exports.EMAIL_QUEUE_NAME = void 0;
+exports.enqueueEmailJob = enqueueEmailJob;
+exports.enqueueEmailBroadcastJob = enqueueEmailBroadcastJob;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 exports.EMAIL_QUEUE_NAME = "email-delivery";
@@ -40,7 +42,6 @@ async function enqueueEmailJob(jobData, jobId) {
         return false;
     }
 }
-exports.enqueueEmailJob = enqueueEmailJob;
 exports.EMAIL_BROADCAST_QUEUE_NAME = "email-broadcast";
 exports.emailBroadcastQueue = new bullmq_1.Queue(exports.EMAIL_BROADCAST_QUEUE_NAME, {
     connection: redis_1.redisConnection,
@@ -69,4 +70,3 @@ async function enqueueEmailBroadcastJob(broadcastData) {
         return false;
     }
 }
-exports.enqueueEmailBroadcastJob = enqueueEmailBroadcastJob;

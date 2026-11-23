@@ -34,18 +34,37 @@ var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (
 }) : function(o, v) {
     o["default"] = v;
 });
-var __importStar = (this && this.__importStar) || function (mod) {
-    if (mod && mod.__esModule) return mod;
-    var result = {};
-    if (mod != null) for (var k in mod) if (k !== "default" && Object.prototype.hasOwnProperty.call(mod, k)) __createBinding(result, mod, k);
-    __setModuleDefault(result, mod);
-    return result;
-};
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.restoreOrderInventoryOnCancellation = exports.executeStockMutation = exports.fetchCompanyInventoryProducts = exports.normalizeInventoryProductRecord = exports.invalidateInventoryCaches = exports.syncMarketplaceListingsTx = exports.ensureInventoryItemTx = exports.parseLedgerDetails = exports.formatLedgerDetails = exports.generateMovementRef = void 0;
+exports.generateMovementRef = generateMovementRef;
+exports.formatLedgerDetails = formatLedgerDetails;
+exports.parseLedgerDetails = parseLedgerDetails;
+exports.ensureInventoryItemTx = ensureInventoryItemTx;
+exports.syncMarketplaceListingsTx = syncMarketplaceListingsTx;
+exports.invalidateInventoryCaches = invalidateInventoryCaches;
+exports.normalizeInventoryProductRecord = normalizeInventoryProductRecord;
+exports.fetchCompanyInventoryProducts = fetchCompanyInventoryProducts;
+exports.executeStockMutation = executeStockMutation;
+exports.restoreOrderInventoryOnCancellation = restoreOrderInventoryOnCancellation;
 const crypto_1 = __importDefault(require("crypto"));
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 const cache_1 = require("@/lib/cache");
@@ -55,7 +74,6 @@ function generateMovementRef(prefix = "MOV") {
     const rand = crypto_1.default.randomBytes(3).toString("hex").toUpperCase();
     return `${prefix}-${datePart}-${rand}`;
 }
-exports.generateMovementRef = generateMovementRef;
 function formatLedgerDetails(humanSummary, meta = {}) {
     const enriched = {
         referenceId: meta.referenceId || generateMovementRef("MOV"),
@@ -66,7 +84,6 @@ function formatLedgerDetails(humanSummary, meta = {}) {
     };
     return `${humanSummary}${META_SEPARATOR}${JSON.stringify(enriched)}`;
 }
-exports.formatLedgerDetails = formatLedgerDetails;
 function parseLedgerDetails(rawDetails) {
     if (!rawDetails)
         return { summary: "", meta: null };
@@ -83,7 +100,6 @@ function parseLedgerDetails(rawDetails) {
         return { summary: rawDetails, meta: null };
     }
 }
-exports.parseLedgerDetails = parseLedgerDetails;
 /**
  * Ensures an authoritative InventoryItem exists for a Product + Company,
  * reconciling initial quantity if missing.
@@ -114,7 +130,6 @@ async function ensureInventoryItemTx(tx, productId, companyId, fallbackQty, reor
     }
     return invItem;
 }
-exports.ensureInventoryItemTx = ensureInventoryItemTx;
 /**
  * Synchronizes all attached Ghuba / storefront marketplaceListings for a Product
  * inside or outside a transaction.
@@ -158,7 +173,6 @@ async function syncMarketplaceListingsTx(tx, productId, companyIdOrOnHandQty, on
     }
     return { syncedCount, availableQty };
 }
-exports.syncMarketplaceListingsTx = syncMarketplaceListingsTx;
 /**
  * Purges all tenant & admin inventory and marketplace caches so UI updates immediately.
  */
@@ -192,7 +206,6 @@ async function invalidateInventoryCaches(companyId, slug) {
         catch { }
     }
 }
-exports.invalidateInventoryCaches = invalidateInventoryCaches;
 /**
  * Normalizes a raw Prisma Product (with `inventoryItems`, `AgentInventory`, `productCategory`, `marketplaceListings`)
  * into the exact shape expected by AdminInventoryClient, Modals, StockAuditClient, StockTransferClient, and APIs.
@@ -362,7 +375,6 @@ function normalizeInventoryProductRecord(p) {
             : p.updatedAt || new Date().toISOString(),
     };
 }
-exports.normalizeInventoryProductRecord = normalizeInventoryProductRecord;
 /**
  * Authoritative query for all inventory products of a company.
  * Used by both `/admin/[slug]/inventory/page.tsx` and `GET /api/admin/get-all-inventory`.
@@ -511,7 +523,6 @@ async function fetchCompanyInventoryProducts(companyId, options = {}) {
         },
     };
 }
-exports.fetchCompanyInventoryProducts = fetchCompanyInventoryProducts;
 /**
  * Executes an atomic, auditable stock adjustment across:
  * 1. `InventoryItem.quantity` (and `reorderThreshold` if provided)
@@ -638,7 +649,6 @@ async function executeStockMutation(input) {
     await invalidateInventoryCaches(companyId);
     return result;
 }
-exports.executeStockMutation = executeStockMutation;
 /**
  * Restores deducted inventory when a CustomerOrder transitions from a non-cancelled state to CANCELLED.
  * Idempotent: checks InventoryLog so an order's stock is never restored twice.
@@ -758,4 +768,3 @@ async function restoreOrderInventoryOnCancellation(orderId, companyId, actorId) 
     }
     return { restoredItems };
 }
-exports.restoreOrderInventoryOnCancellation = restoreOrderInventoryOnCancellation;

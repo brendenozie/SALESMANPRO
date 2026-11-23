@@ -8,7 +8,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.searchProducts = void 0;
+exports.searchProducts = searchProducts;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 async function searchProducts(args, context) {
     const where = {
@@ -94,4 +94,3 @@ async function searchProducts(args, context) {
         },
     };
 }
-exports.searchProducts = searchProducts;

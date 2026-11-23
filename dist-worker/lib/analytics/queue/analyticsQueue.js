@@ -6,7 +6,8 @@
  * Provides resilient, non-blocking ingestion.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.enqueueTelemetryBatch = exports.analyticsQueue = exports.ANALYTICS_QUEUE_NAME = void 0;
+exports.analyticsQueue = exports.ANALYTICS_QUEUE_NAME = void 0;
+exports.enqueueTelemetryBatch = enqueueTelemetryBatch;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 const aggregationService_1 = require("../aggregationService");
@@ -57,4 +58,3 @@ async function enqueueTelemetryBatch(events) {
     });
     return true;
 }
-exports.enqueueTelemetryBatch = enqueueTelemetryBatch;

@@ -7,7 +7,8 @@
  * dead-letter tracking, and graceful inline fallback if Redis is unavailable.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.enqueueNotificationJob = exports.notificationQueue = exports.NOTIFICATION_QUEUE_NAME = void 0;
+exports.notificationQueue = exports.NOTIFICATION_QUEUE_NAME = void 0;
+exports.enqueueNotificationJob = enqueueNotificationJob;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 exports.NOTIFICATION_QUEUE_NAME = "notification-dispatch";
@@ -42,4 +43,3 @@ async function enqueueNotificationJob(jobData, jobId) {
         return false;
     }
 }
-exports.enqueueNotificationJob = enqueueNotificationJob;

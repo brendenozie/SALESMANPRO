@@ -5,7 +5,7 @@
  * Centralized email rendering engine with modern responsive layouts and dynamic branding.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.renderEmailTemplate = void 0;
+exports.renderEmailTemplate = renderEmailTemplate;
 /**
  * Escapes HTML entities to prevent HTML injection in emails.
  */
@@ -589,4 +589,3 @@ function renderEmailTemplate(templateId, data, branding) {
         }
     }
 }
-exports.renderEmailTemplate = renderEmailTemplate;

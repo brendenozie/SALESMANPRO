@@ -6,7 +6,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.checkInventory = void 0;
+exports.checkInventory = checkInventory;
 const prismadb_1 = __importDefault(require("@/server/db/prismadb"));
 async function checkInventory(args, context) {
     const listing = await prismadb_1.default.marketplaceListings.findFirst({
@@ -45,4 +45,3 @@ async function checkInventory(args, context) {
         },
     };
 }
-exports.checkInventory = checkInventory;

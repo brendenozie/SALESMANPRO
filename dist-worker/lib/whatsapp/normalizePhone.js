@@ -6,7 +6,9 @@
  * and international E.164 formats (standardized without leading '+' for WhatsApp wa_id).
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.formatPhoneForDisplay = exports.isValidPhoneNumber = exports.normalizePhoneNumber = void 0;
+exports.normalizePhoneNumber = normalizePhoneNumber;
+exports.isValidPhoneNumber = isValidPhoneNumber;
+exports.formatPhoneForDisplay = formatPhoneForDisplay;
 function normalizePhoneNumber(rawPhone) {
     if (!rawPhone || typeof rawPhone !== "string") {
         return "";
@@ -31,7 +33,6 @@ function normalizePhoneNumber(rawPhone) {
     }
     return cleaned;
 }
-exports.normalizePhoneNumber = normalizePhoneNumber;
 /**
  * Validates whether a normalized phone number is valid for WhatsApp / M-Pesa.
  */
@@ -42,7 +43,6 @@ function isValidPhoneNumber(phone) {
     // Must be between 10 and 15 digits (E.164 specification)
     return /^\d{10,15}$/.test(normalized);
 }
-exports.isValidPhoneNumber = isValidPhoneNumber;
 /**
  * Formats a normalized phone number for display (e.g., 254712345678 -> +254 712 345 678).
  */
@@ -53,4 +53,3 @@ function formatPhoneForDisplay(phone) {
     }
     return `+${normalized}`;
 }
-exports.formatPhoneForDisplay = formatPhoneForDisplay;

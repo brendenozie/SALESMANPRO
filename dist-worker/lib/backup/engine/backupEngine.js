@@ -119,7 +119,7 @@ class BackupEngine {
             compression: "gzip",
             encryption: "aes-256-gcm",
             encryptionVersion: "v1",
-            checksum: "",
+            checksum: "", // Will be populated with final artifact checksum
             collections: collectionManifests,
             totalRecords,
             environment: process.env.NODE_ENV || "production",

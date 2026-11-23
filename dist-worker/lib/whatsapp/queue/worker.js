@@ -5,7 +5,7 @@
  * BullMQ Worker processing inbound WhatsApp events asynchronously.
  */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.createWhatsAppWorker = void 0;
+exports.createWhatsAppWorker = createWhatsAppWorker;
 const bullmq_1 = require("bullmq");
 const redis_1 = require("@/lib/redis");
 const queue_1 = require("./queue");
@@ -60,4 +60,3 @@ function createWhatsAppWorker() {
     });
     return worker;
 }
-exports.createWhatsAppWorker = createWhatsAppWorker;

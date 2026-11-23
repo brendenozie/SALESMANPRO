@@ -1,6 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.buildDefaultLessonActivities = exports.evaluateLearningActivity = void 0;
+exports.evaluateLearningActivity = evaluateLearningActivity;
+exports.buildDefaultLessonActivities = buildDefaultLessonActivities;
 /**
  * Deterministic server/client-safe evaluator for all structured learning activity types.
  */
@@ -163,7 +164,6 @@ function evaluateLearningActivity(activity, response) {
             };
     }
 }
-exports.evaluateLearningActivity = evaluateLearningActivity;
 /**
  * Derives interactive practice activities from a lesson's objectives/title when explicit activities aren't authored yet.
  */
@@ -205,4 +205,3 @@ function buildDefaultLessonActivities(lesson) {
         },
     ];
 }
-exports.buildDefaultLessonActivities = buildDefaultLessonActivities;
