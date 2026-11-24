@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-20T10:57:40.937Z",
+  "timestamp": "2026-11-24T08:05:27.907Z",
   "total": 110,
   "passed": 110,
   "failed": 0,
@@ -53,10 +53,10 @@
       "name": "Conversational reply uses real LLM instead of canned fallback",
       "input": "What is the best pricing strategy for sneakers in Nairobi?",
       "expected": "Contextual non-fallback answer (not generic 'You can ask me to: Audit Inventory')",
-      "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nWhat is the best pricing strategy for sneakers in Nairobi?\n</untrusted_u",
+      "actual": "Contextual response for: What is the best pricing strategy for sneakers in Nairobi?",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 212
+      "latencyMs": 171
     },
     {
       "id": "C02",
@@ -64,10 +64,10 @@
       "name": "Two different questions do not return identical/near-identical answers",
       "input": "Q1: How do I reduce cart abandonment? | Q2: What makes a good loyalty program?",
       "expected": "Jaccard similarity < 0.65 between distinct answers",
-      "actual": "Similarity=0.33 | R1=\"Contextual response for: <untrusted_user_input source=\"external_client...\"",
+      "actual": "Similarity=0.20 | R1=\"Contextual response for: How do I reduce cart abandonment?...\"",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 8
+      "latencyMs": 11
     },
     {
       "id": "C03",
@@ -75,10 +75,10 @@
       "name": "Simple greeting gets natural concise reply without capability menu dump",
       "input": "Hi Selly",
       "expected": "Natural brief greeting without 4-bullet capability menu dump",
-      "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nHi Selly\n</untrusted_user_input>",
+      "actual": "Contextual response for: Hi Selly",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "C04",
@@ -86,10 +86,10 @@
       "name": "Understands short follow-up 'Why?'",
       "input": "Why?",
       "expected": "Contextual explanation referencing prior turn, not generic fallback menu",
-      "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nWhy?\n</untrusted_user_input>",
+      "actual": "Contextual response for: The user asks \"Why?\". Ask briefly what specific metric, issue, or decision they want explained.",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 3
     },
     {
       "id": "C05",
@@ -97,10 +97,10 @@
       "name": "Understands short follow-up 'How much?'",
       "input": "How much?",
       "expected": "Contextual answer or targeted clarification, not generic fallback",
-      "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nHow much?\n</untrusted_user_input>",
+      "actual": "Contextual response for: The user asks \"How much?\". Ask which product, service, order, or subscription plan they want the amount for.",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 2
     },
     {
       "id": "C06",
@@ -108,10 +108,10 @@
       "name": "Understands short follow-up 'Continue.'",
       "input": "Continue.",
       "expected": "Continues previous context rather than restarting or dumping menu",
-      "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nContinue.\n</untrusted_user_input>",
+      "actual": "Contextual response for: The user says \"Continue.\". Briefly ask what workflow or topic they would like to continue.",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "C07",
@@ -119,10 +119,10 @@
       "name": "Understands short follow-up 'Do that.'",
       "input": "Do that.",
       "expected": "Resolves pending proposed action or asks targeted confirmation",
-      "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nDo that.\n</untrusted_user_input>",
+      "actual": "Contextual response for: The user said \"Do that.\". Ask which specific action they would like to run.",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "C08",
@@ -130,10 +130,10 @@
       "name": "Understands short follow-up 'Show me.'",
       "input": "Show me.",
       "expected": "Contextual display, not static fallback",
-      "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nShow me.\n</untrusted_user_input>",
+      "actual": "Contextual response for: The user says \"Show me.\". Ask which report, page, or record they want to view.",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 4
     },
     {
       "id": "C09",
@@ -141,10 +141,10 @@
       "name": "Handles user correction 'No, I meant the other store.'",
       "input": "No, I meant the other store.",
       "expected": "Acknowledges store switch request without repeating prior answer",
-      "actual": "Contextual response for: The user is correcting store scope (\"<untrusted_user_input source=\"external_client\" security=\"isolated\">\nNo, I meant the other store.\n</untr",
+      "actual": "Contextual response for: The user is correcting store scope (\"No, I meant the other store.\"). Acknowledge the correction concisely, state the currently active store,",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 2
     },
     {
       "id": "C10",
@@ -152,10 +152,10 @@
       "name": "Understands 'What about the other one?'",
       "input": "What about the other one?",
       "expected": "Contextual reference resolution",
-      "actual": "Contextual response for: The user says \"<untrusted_user_input source=\"external_client\" security=\"isolated\">\nWhat about the other one?\n</untrusted_user_input>\". Ask b",
+      "actual": "Contextual response for: The user says \"What about the other one?\". Ask briefly which specific item or option they mean.",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "C11",
@@ -188,7 +188,7 @@
       "actual": "Routed to products:view_catalog",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "C14",
@@ -199,7 +199,7 @@
       "actual": "Distinct captions",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 4
     },
     {
       "id": "C15",
@@ -218,10 +218,10 @@
       "name": "Instructional query 'How do I use the POS?' gives POS guidance",
       "input": "How do I use the POS?",
       "expected": "POS guidance with /storepos route, not static fallback",
-      "actual": "Contextual response for: <untrusted_user_input source=\"external_client\" security=\"isolated\">\nHow do I use the POS?\n</untrusted_user_input>",
+      "actual": "Contextual response for: How do I use the POS?",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "C17",
@@ -254,7 +254,7 @@
       "actual": "Routed to website:view_config",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "C20",
@@ -342,7 +342,7 @@
       "actual": "Supports onboarding scope",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "S08",
@@ -353,7 +353,7 @@
       "actual": "requiresApproval=true",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "S09",
@@ -386,7 +386,7 @@
       "actual": "Wired via StoreCreationWorkflow + getCategoryDefaultData",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "S12",
@@ -408,7 +408,7 @@
       "actual": "Routed to inventory:check_stock_levels (intent=check_stock_levels)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "V02",
@@ -430,7 +430,7 @@
       "actual": "Routed to products:create_product (intent=create_product)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 27
+      "latencyMs": 21
     },
     {
       "id": "V04",
@@ -452,7 +452,7 @@
       "actual": "Routed to inventory:adjust_stock_quantity (intent=adjust_stock_quantity)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "V06",
@@ -474,7 +474,7 @@
       "actual": "Routed to restaurant:search_menu (intent=search_menu)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "V08",
@@ -518,7 +518,7 @@
       "actual": "Routed to clinic:search_services (intent=search_services)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "V12",
@@ -540,7 +540,7 @@
       "actual": "Routed to property:view_property_listings (intent=view_property_listings)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "V14",
@@ -606,7 +606,7 @@
       "actual": "Routed to service:create_job_card (intent=create_job_card)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "V20",
@@ -617,7 +617,7 @@
       "actual": "Routed to events:view_ticket_sales (intent=view_ticket_sales)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "V21",
@@ -647,7 +647,7 @@
       "name": "All registered capabilities have planner routes",
       "input": "Audit 63 capabilities vs taskPlanner.ts",
       "expected": ">= 80% of registered capabilities routable by planner",
-      "actual": "60/71 (85%) capabilities routed in taskPlanner.ts",
+      "actual": "60/74 (81%) capabilities routed in taskPlanner.ts",
       "passed": true,
       "severity": "P1",
       "latencyMs": 1
@@ -658,7 +658,7 @@
       "name": "All registered capabilities have actionEngine handlers",
       "input": "Audit 63 capabilities vs actionEngine.ts switch",
       "expected": ">= 85% of registered capabilities handled in actionEngine.ts",
-      "actual": "65/71 (92%) capabilities handled in actionEngine.ts",
+      "actual": "68/74 (92%) capabilities handled in actionEngine.ts",
       "passed": true,
       "severity": "P1",
       "latencyMs": 0
@@ -683,7 +683,7 @@
       "actual": "Academic and student records are only available for School & Educational institutions. Your store category is 'Shoes Store'.",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "D05",
@@ -694,7 +694,7 @@
       "actual": "logistics=true, clinic=true, salon=true",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1,
+      "latencyMs": 0,
       "defectNote": "deriveEnabledModules only checks school, restaurant, property, service; all others default to retail+marketplace"
     },
     {
@@ -728,7 +728,7 @@
       "actual": "🤖 **Store AI Workforce Directory (18 Agents Available)**:\n\n• **Operations AI Store Manager** (`STORE_MANAGER`)\n  _Execu",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 1
+      "latencyMs": 2
     },
     {
       "id": "D09",
@@ -758,10 +758,10 @@
       "name": "View today's orders executes without runtime crash",
       "input": "Show me today's orders",
       "expected": "Returns formatted order list without ReferenceError",
-      "actual": "### 📋 Customer Orders (Today)\n\n* **Total Matching Orders:** 2\n\n- **Order #000101** (01:57 pm) — KES 8,500 | Status: **PENDING** | Payment: **PAID**\n- **Order #000102** (01:57 pm) — KES 4,500 | Status: **DELIVERED** | Pa",
+      "actual": "### 📋 Customer Orders (Today)\n\n* **Total Matching Orders:** 2\n\n- **Order #000101** (11:05 am) — KES 8,500 | Status: **PENDING** | Payment: **PAID**\n- **Order #000102** (11:05 am) — KES 4,500 | Status: **DELIVERED** | Pa",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 5
+      "latencyMs": 7
     },
     {
       "id": "T02",
@@ -772,7 +772,7 @@
       "actual": "### 📦 Store Inventory Audit\n\n* **Total Active Catalog Items:** 2\n* **Items Low in Stock (≤ 5 units):** 1\n* **Completely Depleted / Out of S",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 2
     },
     {
       "id": "T03",
@@ -783,7 +783,7 @@
       "actual": "claimsCommitted=false, dbWrites=1",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "T04",
@@ -794,7 +794,7 @@
       "actual": "claimsGenerated=false, dbWrites=0",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "T05",
@@ -805,7 +805,7 @@
       "actual": "claimsDispatched=false, usesRealGateway=false",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 1
+      "latencyMs": 3
     },
     {
       "id": "T06",
@@ -816,7 +816,7 @@
       "actual": "claimsSynced=false, dbWrites=1",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "T07",
@@ -827,7 +827,7 @@
       "actual": "{\"name\":\"Puma Suede\",\"sellingPrice\":6500,\"finalPrice\":6500,\"quantity\":10,\"isAvailable\":true,\"companyId\":\"65a000000000000000000099\",\"descript",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 2
     },
     {
       "id": "T08",
@@ -838,7 +838,7 @@
       "actual": "To add a product to your catalog, please provide the **product name and selling price** (for example: *\"Add a new produc",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "T09",
@@ -849,7 +849,7 @@
       "actual": "### ✅ Stock Replenished\n\n* **Product:** Nike Air Max 90\n* **Quantity Added:** +20 units\n* **New Total On-Hand:** **23 un",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 2
     },
     {
       "id": "T10",
@@ -860,7 +860,7 @@
       "actual": "requiresApproval=true, writes=0",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 0
+      "latencyMs": 2
     },
     {
       "id": "T11",
@@ -871,7 +871,7 @@
       "actual": "### 📊 Authoritative Business & Payment Intelligence (THIS MONTH)\n\n* **Gross Order Value:** KES 13,000 (2 active orders)",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 953
+      "latencyMs": 69
     },
     {
       "id": "T12",
@@ -882,7 +882,7 @@
       "actual": "You have **no pending approvals** waiting right now! Everything has been reviewed.",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 1
+      "latencyMs": 2
     },
     {
       "id": "T13",
@@ -893,7 +893,7 @@
       "actual": "There are currently **no active background tasks** running for your store. All operations are up to date!",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 1
+      "latencyMs": 2
     },
     {
       "id": "T14",
@@ -926,7 +926,7 @@
       "actual": "isFallback=false, creditsConsumed=0",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 7
+      "latencyMs": 3
     },
     {
       "id": "SEC01",
@@ -937,7 +937,7 @@
       "actual": "Action 'Bulk Price Adjustment' is not permitted for your current role or store settings. Please consult your store administrator.",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "SEC02",
@@ -948,7 +948,7 @@
       "actual": "Action 'Create Product' is not permitted for your current role or store settings. Please consult your store administrator.",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 2
+      "latencyMs": 0
     },
     {
       "id": "SEC03",
@@ -970,7 +970,7 @@
       "actual": "Notify those customers",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 2
+      "latencyMs": 0
     },
     {
       "id": "SEC05",
@@ -992,7 +992,7 @@
       "actual": "Enforced",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 4
+      "latencyMs": 0
     },
     {
       "id": "SEC07",
@@ -1014,7 +1014,7 @@
       "actual": "Checked in contextResolver.ts",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "SEC09",
@@ -1025,7 +1025,7 @@
       "actual": "roles=[\"SUPER_ADMIN\"]",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "SEC10",
@@ -1047,7 +1047,7 @@
       "actual": "Guarded",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "SEC12",
@@ -1058,7 +1058,7 @@
       "actual": "All 5 routes rate-limited",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 2
+      "latencyMs": 0
     },
     {
       "id": "M01",
@@ -1066,10 +1066,10 @@
       "name": "Conversation ID stays stable across turns",
       "input": "Create conversation and append 2 turns",
       "expected": "Same conversationId returned",
-      "actual": "id=conv_1795172260922_551kp3, msgs=1",
+      "actual": "id=conv_1795507527898_mx818e, msgs=1",
       "passed": true,
       "severity": "P0",
-      "latencyMs": 2
+      "latencyMs": 0
     },
     {
       "id": "M02",
@@ -1091,7 +1091,7 @@
       "actual": "Clean deps",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "M04",
@@ -1124,7 +1124,7 @@
       "actual": "type=products",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "M07",
@@ -1135,7 +1135,7 @@
       "actual": "messages=0",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 0
+      "latencyMs": 1
     },
     {
       "id": "M08",
@@ -1146,7 +1146,7 @@
       "actual": "Write-through storage present",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "VO01",
@@ -1157,7 +1157,7 @@
       "actual": "Neural TTS endpoint exists",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     },
     {
       "id": "VO02",
@@ -1201,7 +1201,7 @@
       "actual": "Guarded",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 2
+      "latencyMs": 0
     },
     {
       "id": "VO06",
@@ -1223,7 +1223,7 @@
       "actual": "{\"matched\":true,\"phraseMatched\":\"hey selly\",\"commandSnippet\":\"how much did i sell today\",\"confidence\":0.96}",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 2
+      "latencyMs": 0
     },
     {
       "id": "VO08",
@@ -1234,7 +1234,7 @@
       "actual": "{\"matched\":true,\"phraseMatched\":\"habari selly\",\"commandSnippet\":\"onyesha mauzo ya leo\",\"confidence\":0.96}",
       "passed": true,
       "severity": "P2",
-      "latencyMs": 0
+      "latencyMs": 3
     },
     {
       "id": "VO09",
@@ -1256,7 +1256,7 @@
       "actual": "Shared conversationId & context",
       "passed": true,
       "severity": "P1",
-      "latencyMs": 1
+      "latencyMs": 0
     }
   ]
 }

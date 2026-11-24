@@ -218,6 +218,8 @@ export class MascotVoiceEngine {
     if (!text) return "";
     return text
       .replace(/```[\s\S]*?```/g, "") // remove fenced code blocks / JSON
+      .replace(/^\|?[\s:-]+\|[\s|:-]*$/gm, "") // strip markdown table divider rows
+      .replace(/\|/g, ", ") // replace table pipes with natural pause
       .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/g, "$1") // [label](url) -> label
       .replace(/https?:\/\/\S+/g, "") // strip bare URLs cleanly
       .replace(/#?[0-9a-f]{24}\b/gi, "") // strip raw 24-char MongoDB ObjectIDs
@@ -227,16 +229,67 @@ export class MascotVoiceEngine {
       .replace(/[*_#`~>\[\]]/g, "") // strip markdown formatting
       .replace(/[()]/g, " ")
       .replace(/\bKES\.?\s*([\d,]+(?:\.\d+)?)/gi, "$1 shillings")
-      .replace(/\bKsh\.?\s*([\d,]+(?:\.\d+)?)/gi, "$1 shillings")
+      .replace(/\bKshs?\.?\s*([\d,]+(?:\.\d+)?)/gi, "$1 shillings")
       .replace(/\bUSD\.?\s*([\d,]+(?:\.\d+)?)/gi, "$1 dollars")
       .replace(/\bPOS\b/g, "point of sale")
       .replace(/\bAOV\b/g, "average order value")
-      .replace(/\bM-Pesa\b/gi, "M-Pesa")
+      .replace(/\bROI\b/g, "return on investment")
+      .replace(/\bYoY\b/g, "year over year")
+      .replace(/\bMoM\b/g, "month over month")
+      .replace(/\beTIMS\b/gi, "e-Tims")
+      .replace(/\bKRA\b/g, "K R A")
+      .replace(/\bVAT\b/g, "V A T")
+      .replace(/\bM-?Pesa\b/gi, "M-Pesa")
       .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "") // strip emojis so TTS never reads emoji names
       .replace(/\n+/g, ". ")
+      .replace(/,\s*,+/g, ", ")
       .replace(/\.\s*\./g, ".")
       .replace(/\s{2,}/g, " ")
       .trim();
+  }
+
+  /**
+   * Incrementally extracts completed sentence/phrase segments from a streaming
+   * text buffer without breaking numbers (e.g. 42,500.00) or abbreviations (Mr., Dr., KES.).
+   * Used by the streaming TTS pipeline so audio starts on the first completed sentence.
+   */
+  public static extractSpeakableSegments(
+    buffer: string,
+    minChars = 24,
+  ): { ready: string[]; remainder: string } {
+    if (!buffer || buffer.length < minChars) {
+      return { ready: [], remainder: buffer || "" };
+    }
+
+    const ready: string[] = [];
+    let working = buffer;
+    // Match sentence endings followed by whitespace or newline, avoiding decimal numbers & short abbreviations
+    const boundaryRegex = /([.!?])(?:\s+|\n+)/g;
+
+    let lastCut = 0;
+    let match: RegExpExecArray | null;
+    while ((match = boundaryRegex.exec(working)) !== null) {
+      const endIdx = match.index + 1;
+      const candidate = working.slice(lastCut, endIdx).trim();
+      const prevToken = candidate.split(/\s+/).pop() || "";
+
+      // Do not split after common abbreviations or single-letter initials
+      const isAbbrev = /^(mr|mrs|ms|dr|prof|st|vs|etc|e\.g|i\.e|kes|ksh|no|fig)\.$/i.test(prevToken);
+      const isDecimal = /\d\.$/.test(prevToken) && /^\d/.test(working.slice(endIdx).trim());
+
+      if (!isAbbrev && !isDecimal && candidate.length >= minChars) {
+        const cleaned = this.cleanTextForSpeech(candidate);
+        if (cleaned.length >= 6) {
+          ready.push(cleaned);
+        }
+        lastCut = match.index + match[0].length;
+      }
+    }
+
+    return {
+      ready,
+      remainder: working.slice(lastCut),
+    };
   }
 
   /**

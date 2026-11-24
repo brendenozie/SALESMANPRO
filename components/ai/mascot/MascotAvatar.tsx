@@ -9,7 +9,7 @@
  */
 
 import React from "react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { MascotState } from "@/lib/ai/mascot/types";
 
 interface MascotAvatarProps {
@@ -27,6 +27,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
   className = "",
   onClick,
 }) => {
+  const prefersReducedMotion = useReducedMotion();
   const pixelSize = size === "sm" ? 44 : size === "lg" ? 80 : 58;
 
   // Color schemes based on character or state
@@ -50,24 +51,24 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
   const visorColor = isError
     ? "#EF4444" // Red
     : isEscalation
-    ? "#F97316" // Orange
-    : isApproval
-    ? "#F59E0B" // Amber
-    : isWakeWordDetected || isSuccess
-    ? "#10B981" // Emerald
-    : isCapturingSpeech
-    ? "#EC4899" // Pink
-    : isListeningWakeWord
-    ? "#8B5CF6" // Violet
-    : isDelegating || isListening
-    ? "#8B5CF6" // Violet
-    : isThinking || isProcessing || isPlanning
-    ? "#06B6D4" // Cyan
-    : isGreeting
-    ? "#34D399" // Mint Green
-    : isPaused
-    ? "#6B7280" // Gray
-    : "#3B82F6"; // Electric Blue
+      ? "#F97316" // Orange
+      : isApproval
+        ? "#F59E0B" // Amber
+        : isWakeWordDetected || isSuccess
+          ? "#10B981" // Emerald
+          : isCapturingSpeech
+            ? "#EC4899" // Pink
+            : isListeningWakeWord
+              ? "#8B5CF6" // Violet
+              : isDelegating || isListening
+                ? "#8B5CF6" // Violet
+                : isThinking || isProcessing || isPlanning
+                  ? "#06B6D4" // Cyan
+                  : isGreeting
+                    ? "#34D399" // Mint Green
+                    : isPaused
+                      ? "#6B7280" // Gray
+                      : "#3B82F6"; // Electric Blue
 
   return (
     <div
@@ -76,7 +77,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
       style={{ width: pixelSize, height: pixelSize }}
     >
       {/* Listening Pulse Rings */}
-      {isListening && (
+      {isListening && !prefersReducedMotion && (
         <motion.div
           animate={{ scale: [1, 1.4, 1], opacity: [0.7, 0, 0.7] }}
           transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
@@ -85,7 +86,7 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
       )}
 
       {/* Thinking / Planning / Delegating Orbiting Particle */}
-      {(isThinking || isProcessing || isPlanning || isDelegating) && (
+      {(isThinking || isProcessing || isPlanning || isDelegating) && !prefersReducedMotion && (
         <motion.div
           animate={{ rotate: 360 }}
           transition={{ duration: isPlanning ? 1.5 : isDelegating ? 1.2 : 2.2, repeat: Infinity, ease: "linear" }}
@@ -98,13 +99,15 @@ export const MascotAvatar: React.FC<MascotAvatarProps> = ({
       {/* Floating Bobbing Motion */}
       <motion.div
         animate={
-          isGreeting
-            ? { y: [0, -8, 0], scale: [1, 1.08, 1] }
-            : state === "idle" || isSpeaking
-            ? { y: [0, -4, 0] }
-            : isProcessing || isPlanning
-            ? { y: [0, -2, 0], scale: [1, 1.03, 1] }
-            : {}
+          prefersReducedMotion
+            ? {}
+            : isGreeting
+              ? { y: [0, -8, 0], scale: [1, 1.08, 1] }
+              : state === "idle" || isSpeaking
+                ? { y: [0, -4, 0] }
+                : isProcessing || isPlanning
+                  ? { y: [0, -2, 0], scale: [1, 1.03, 1] }
+                  : {}
         }
         transition={{
           duration: isSpeaking ? 0.6 : 3,

@@ -38,7 +38,15 @@ export class MascotTaskPlanner {
       userPrompt: userPrompt || "",
     });
 
-    const activePrompt = resolvedPrompt || userPrompt || "";
+    const rawActivePrompt = resolvedPrompt || userPrompt || "";
+    // Handle natural topic pivots ("Actually, leave that. Let's check my customers instead.")
+    const pivotMatch = rawActivePrompt.match(
+      /^(?:actually|wait|never\s*mind|leave\s+that|forget\s+that|scratch\s+that)[,.\s]+(?:leave\s+that[,.\s]+|forget\s+that[,.\s]+)?(.+)$/i,
+    );
+    const activePrompt =
+      pivotMatch && pivotMatch[1] && pivotMatch[1].trim().length >= 4
+        ? pivotMatch[1].replace(/\s+instead[.!?]*$/i, "").trim()
+        : rawActivePrompt;
     const promptLower = activePrompt.trim().toLowerCase();
 
     // 1. Module Availability Guard:
@@ -284,6 +292,10 @@ export class MascotTaskPlanner {
       promptLower.includes("total sales") ||
       promptLower.includes("how much did we sell") ||
       promptLower.includes("how much did i sell") ||
+      promptLower.includes("how are my sales") ||
+      promptLower.includes("how is my business doing") ||
+      promptLower.includes("how's my business doing") ||
+      promptLower.includes("sales report context") ||
       /\bsales\s+(today|this week|this month|yesterday)\b/i.test(promptLower) ||
       /\b(today'?s|this week'?s|this month'?s|yesterday'?s)\s+sales\b/i.test(promptLower) ||
       /\b(summary of (?:my|our) store|store summary|business summary)\b/i.test(promptLower) ||
@@ -295,20 +307,29 @@ export class MascotTaskPlanner {
       (promptLower.includes("refund") && (promptLower.includes("total") || promptLower.includes("deductions") || promptLower.includes("month")))
     ) {
       const cap = this.findAuthorizedCap(authorizedCaps, "finance:view_business_report");
+      const isYesterday = promptLower.includes("yesterday");
       const isMonth = promptLower.includes("month");
       const isWeek = promptLower.includes("week");
       const isToday = promptLower.includes("today");
-      const period = isMonth ? "month" : isWeek ? "week" : isToday ? "today" : "month";
+      const period = isYesterday
+        ? "yesterday"
+        : isMonth
+          ? "month"
+          : isWeek
+            ? "week"
+            : isToday
+              ? "today"
+              : "month";
 
       return {
         intent: "view_business_report",
         capabilityId: cap.id,
         capability: cap,
-        entities: { period },
+        entities: { period, isComparison: promptLower.includes("compare") },
         actionType: "READ",
         requiresApproval: false,
         creditCost: cap.creditCost,
-        explanation: `Analyze authoritative sales revenue, gross margin, and volume trends for this ${period}.`,
+        explanation: `Analyze authoritative sales revenue, gross margin, and volume trends for ${period}.`,
       };
     }
 
@@ -1100,404 +1121,404 @@ export class MascotTaskPlanner {
       };
     }
 
-      if (
-        promptLower.includes("campaign") &&
-        (promptLower.includes("create") ||
-          promptLower.includes("prepare") ||
-          promptLower.includes("marketing") ||
-          promptLower.includes("plan"))
-      ) {
-        const cap =
-          authorizedCaps.find((c) => c.id === "creative:create_marketing_campaign") ||
-          authorizedCaps.find((c) => c.id === "marketing:create_social_post") ||
-          this.findAuthorizedCap(authorizedCaps, "creative:create_marketing_campaign");
+    if (
+      promptLower.includes("campaign") &&
+      (promptLower.includes("create") ||
+        promptLower.includes("prepare") ||
+        promptLower.includes("marketing") ||
+        promptLower.includes("plan"))
+    ) {
+      const cap =
+        authorizedCaps.find((c) => c.id === "creative:create_marketing_campaign") ||
+        authorizedCaps.find((c) => c.id === "marketing:create_social_post") ||
+        this.findAuthorizedCap(authorizedCaps, "creative:create_marketing_campaign");
+      return {
+        intent: "create_marketing_campaign",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: userPrompt },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Develop end-to-end promotional marketing campaign.",
+      };
+    }
+
+    // --- INTENT T: Vertical Industry Specifics ---
+    // Services & Job Cards
+    if (/\b(create|add)\s+(?:a\s+)?(?:new\s+)?service\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "service:create_service");
+      const nameMatch = userPrompt.match(/(?:called|named|service)\s+([A-Za-z0-9\s\-]+?)(?:\s+for|\s+at|$)/i);
+      const priceMatch = userPrompt.match(/(?:for|at|kes|ksh|\$)\s*([\d,]+(?:\.\d+)?)/i);
+      return {
+        intent: "create_service",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: {
+          serviceName: nameMatch?.[1]?.trim() || "",
+          price: priceMatch ? parseFloat(priceMatch[1].replace(/,/g, "")) : 0,
+          prompt: activePrompt,
+        },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Create a new service offering in the store's service catalog.",
+      };
+    }
+
+    if (/\b(job card|repair order|workshop card)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "service:create_job_card");
+      return {
+        intent: "create_job_card",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { prompt: activePrompt },
+        actionType: "PREPARE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Prepare a service workshop job card.",
+      };
+    }
+
+    // Logistics & Transport
+    if (/\b(shipments?|driver routes?|fleet|active deliveries|dispatch routes?)\b/i.test(promptLower)) {
+      const logCap = authorizedCaps.find((c) => c.id === "logistics:view_shipments");
+      if (logCap) {
         return {
-          intent: "create_marketing_campaign",
-          capabilityId: cap.id,
-          capability: cap,
-          entities: { prompt: userPrompt },
-          actionType: "EXECUTE",
+          intent: "view_shipments",
+          capabilityId: logCap.id,
+          capability: logCap,
+          entities: { query: activePrompt },
+          actionType: "READ",
           requiresApproval: false,
-          creditCost: cap.creditCost,
-          explanation: "Develop end-to-end promotional marketing campaign.",
+          creditCost: logCap.creditCost,
+          explanation: "Inspect active logistics shipments, vehicles, and driver routes.",
         };
       }
+    }
 
-      // --- INTENT T: Vertical Industry Specifics ---
-      // Services & Job Cards
-      if (/\b(create|add)\s+(?:a\s+)?(?:new\s+)?service\b/i.test(promptLower)) {
-        const cap = this.findAuthorizedCap(authorizedCaps, "service:create_service");
-        const nameMatch = userPrompt.match(/(?:called|named|service)\s+([A-Za-z0-9\s\-]+?)(?:\s+for|\s+at|$)/i);
-        const priceMatch = userPrompt.match(/(?:for|at|kes|ksh|\$)\s*([\d,]+(?:\.\d+)?)/i);
+    // Online Courses (LMS)
+    if (/\b(online courses?|learner progress|course enrolments?|issued certificates?|lms)\b/i.test(promptLower)) {
+      const lmsCap = authorizedCaps.find((c) => c.id === "lms:manage_courses");
+      if (lmsCap) {
         return {
-          intent: "create_service",
-          capabilityId: cap.id,
-          capability: cap,
-          entities: {
-            serviceName: nameMatch?.[1]?.trim() || "",
-            price: priceMatch ? parseFloat(priceMatch[1].replace(/,/g, "")) : 0,
-            prompt: activePrompt,
-          },
-          actionType: "EXECUTE",
+          intent: "manage_courses",
+          capabilityId: lmsCap.id,
+          capability: lmsCap,
+          entities: { query: activePrompt },
+          actionType: "READ",
           requiresApproval: false,
-          creditCost: cap.creditCost,
-          explanation: "Create a new service offering in the store's service catalog.",
+          creditCost: lmsCap.creditCost,
+          explanation: "Inspect online courses, learner progress, and enrolments.",
         };
       }
+    }
 
-      if (/\b(job card|repair order|workshop card)\b/i.test(promptLower)) {
-        const cap = this.findAuthorizedCap(authorizedCaps, "service:create_job_card");
+    // Events & Ticketing
+    if (/\b(ticket sales|upcoming event|event tickets|attendees|check-in)\b/i.test(promptLower)) {
+      const evtCap = authorizedCaps.find((c) => c.id === "events:view_ticket_sales");
+      if (evtCap) {
         return {
-          intent: "create_job_card",
-          capabilityId: cap.id,
-          capability: cap,
-          entities: { prompt: activePrompt },
-          actionType: "PREPARE",
+          intent: "view_ticket_sales",
+          capabilityId: evtCap.id,
+          capability: evtCap,
+          entities: { query: activePrompt },
+          actionType: "READ",
           requiresApproval: false,
-          creditCost: cap.creditCost,
-          explanation: "Prepare a service workshop job card.",
+          creditCost: evtCap.creditCost,
+          explanation: "Inspect event ticket sales and attendee check-ins.",
         };
       }
+    }
 
-      // Logistics & Transport
-      if (/\b(shipments?|driver routes?|fleet|active deliveries|dispatch routes?)\b/i.test(promptLower)) {
-        const logCap = authorizedCaps.find((c) => c.id === "logistics:view_shipments");
-        if (logCap) {
-          return {
-            intent: "view_shipments",
-            capabilityId: logCap.id,
-            capability: logCap,
-            entities: { query: activePrompt },
-            actionType: "READ",
-            requiresApproval: false,
-            creditCost: logCap.creditCost,
-            explanation: "Inspect active logistics shipments, vehicles, and driver routes.",
-          };
-        }
-      }
-
-      // Online Courses (LMS)
-      if (/\b(online courses?|learner progress|course enrolments?|issued certificates?|lms)\b/i.test(promptLower)) {
-        const lmsCap = authorizedCaps.find((c) => c.id === "lms:manage_courses");
-        if (lmsCap) {
-          return {
-            intent: "manage_courses",
-            capabilityId: lmsCap.id,
-            capability: lmsCap,
-            entities: { query: activePrompt },
-            actionType: "READ",
-            requiresApproval: false,
-            creditCost: lmsCap.creditCost,
-            explanation: "Inspect online courses, learner progress, and enrolments.",
-          };
-        }
-      }
-
-      // Events & Ticketing
-      if (/\b(ticket sales|upcoming event|event tickets|attendees|check-in)\b/i.test(promptLower)) {
-        const evtCap = authorizedCaps.find((c) => c.id === "events:view_ticket_sales");
-        if (evtCap) {
-          return {
-            intent: "view_ticket_sales",
-            capabilityId: evtCap.id,
-            capability: evtCap,
-            entities: { query: activePrompt },
-            actionType: "READ",
-            requiresApproval: false,
-            creditCost: evtCap.creditCost,
-            explanation: "Inspect event ticket sales and attendee check-ins.",
-          };
-        }
-      }
-
-      // Nonprofit & Community
-      if (/\b(donations?|donors?|fundraising|nonprofit campaigns?)\b/i.test(promptLower)) {
-        const npCap = authorizedCaps.find((c) => c.id === "nonprofit:view_campaigns");
-        if (npCap) {
-          return {
-            intent: "view_campaigns",
-            capabilityId: npCap.id,
-            capability: npCap,
-            entities: { query: activePrompt },
-            actionType: "READ",
-            requiresApproval: false,
-            creditCost: npCap.creditCost,
-            explanation: "Inspect nonprofit fundraising campaigns and recent donations.",
-          };
-        }
-      }
-
-      // Staff Roster
-      if (/\b(on duty|staff attendance|staff roster|working today)\b/i.test(promptLower)) {
-        const staffCap = authorizedCaps.find((c) => c.id === "staff:view_staff_roster");
-        if (staffCap) {
-          return {
-            intent: "view_staff_roster",
-            capabilityId: staffCap.id,
-            capability: staffCap,
-            entities: {},
-            actionType: "READ",
-            requiresApproval: false,
-            creditCost: staffCap.creditCost,
-            explanation: "Inspect staff roster and attendance records.",
-          };
-        }
-      }
-
-      // Super Admin Platform Health
-      if (/\b(platform health|platform-wide ai|worker queue status)\b/i.test(promptLower)) {
-        const platCap = authorizedCaps.find((c) => c.id === "system:view_platform_health");
-        if (platCap) {
-          return {
-            intent: "view_platform_health",
-            capabilityId: platCap.id,
-            capability: platCap,
-            entities: {},
-            actionType: "READ",
-            requiresApproval: false,
-            creditCost: 0,
-            explanation: "Inspect platform-wide health and AI metrics.",
-          };
-        }
-      }
-
-      // Restaurant Menu & Kitchen
-      if (/\b(kitchen tickets?|table orders?|86'?d|out of ingredients)\b/i.test(promptLower)) {
-        const restCap = authorizedCaps.find((c) => c.id === "restaurant:view_menu_and_kitchen");
-        if (restCap) {
-          return {
-            intent: "view_menu_and_kitchen",
-            capabilityId: restCap.id,
-            capability: restCap,
-            entities: { query: userPrompt },
-            actionType: "READ",
-            requiresApproval: false,
-            creditCost: restCap.creditCost,
-            explanation: "Inspect restaurant menu availability and active kitchen orders.",
-          };
-        }
-      }
-
-      if (promptLower.includes("menu") || promptLower.includes("dish") || promptLower.includes("vegetarian")) {
-        const cap = this.findAuthorizedCap(authorizedCaps, "restaurant:search_menu");
+    // Nonprofit & Community
+    if (/\b(donations?|donors?|fundraising|nonprofit campaigns?)\b/i.test(promptLower)) {
+      const npCap = authorizedCaps.find((c) => c.id === "nonprofit:view_campaigns");
+      if (npCap) {
         return {
-          intent: "search_menu",
-          capabilityId: cap.id,
-          capability: cap,
+          intent: "view_campaigns",
+          capabilityId: npCap.id,
+          capability: npCap,
+          entities: { query: activePrompt },
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: npCap.creditCost,
+          explanation: "Inspect nonprofit fundraising campaigns and recent donations.",
+        };
+      }
+    }
+
+    // Staff Roster
+    if (/\b(on duty|staff attendance|staff roster|working today)\b/i.test(promptLower)) {
+      const staffCap = authorizedCaps.find((c) => c.id === "staff:view_staff_roster");
+      if (staffCap) {
+        return {
+          intent: "view_staff_roster",
+          capabilityId: staffCap.id,
+          capability: staffCap,
+          entities: {},
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: staffCap.creditCost,
+          explanation: "Inspect staff roster and attendance records.",
+        };
+      }
+    }
+
+    // Super Admin Platform Health
+    if (/\b(platform health|platform-wide ai|worker queue status)\b/i.test(promptLower)) {
+      const platCap = authorizedCaps.find((c) => c.id === "system:view_platform_health");
+      if (platCap) {
+        return {
+          intent: "view_platform_health",
+          capabilityId: platCap.id,
+          capability: platCap,
+          entities: {},
+          actionType: "READ",
+          requiresApproval: false,
+          creditCost: 0,
+          explanation: "Inspect platform-wide health and AI metrics.",
+        };
+      }
+    }
+
+    // Restaurant Menu & Kitchen
+    if (/\b(kitchen tickets?|table orders?|86'?d|out of ingredients)\b/i.test(promptLower)) {
+      const restCap = authorizedCaps.find((c) => c.id === "restaurant:view_menu_and_kitchen");
+      if (restCap) {
+        return {
+          intent: "view_menu_and_kitchen",
+          capabilityId: restCap.id,
+          capability: restCap,
           entities: { query: userPrompt },
           actionType: "READ",
           requiresApproval: false,
-          creditCost: cap.creditCost,
-          explanation: "Search restaurant menu items and dietary pricing.",
+          creditCost: restCap.creditCost,
+          explanation: "Inspect restaurant menu availability and active kitchen orders.",
         };
       }
+    }
 
-      if (promptLower.includes("curriculum") || promptLower.includes("term date") || promptLower.includes("tuition")) {
-        const cap = this.findAuthorizedCap(authorizedCaps, "education:search_programs");
+    if (promptLower.includes("menu") || promptLower.includes("dish") || promptLower.includes("vegetarian")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "restaurant:search_menu");
+      return {
+        intent: "search_menu",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { query: userPrompt },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Search restaurant menu items and dietary pricing.",
+      };
+    }
+
+    if (promptLower.includes("curriculum") || promptLower.includes("term date") || promptLower.includes("tuition")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "education:search_programs");
+      return {
+        intent: "search_programs",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { query: userPrompt },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Query academic programs, curricula, and fee schedules.",
+      };
+    }
+
+    if (promptLower.includes("clinic") || promptLower.includes("doctor") || promptLower.includes("consultation")) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "clinic:search_services");
+      return {
+        intent: "search_services",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { query: userPrompt },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Search clinic services with medical safety fence.",
+      };
+    }
+
+    if (/\b(vacant|rental units?|tenant rent|arrears|leases?)\b/i.test(promptLower)) {
+      const propCap = authorizedCaps.find((c) => c.id === "property:view_property_listings");
+      if (propCap) {
         return {
-          intent: "search_programs",
-          capabilityId: cap.id,
-          capability: cap,
+          intent: "view_property_listings",
+          capabilityId: propCap.id,
+          capability: propCap,
           entities: { query: userPrompt },
           actionType: "READ",
           requiresApproval: false,
-          creditCost: cap.creditCost,
-          explanation: "Query academic programs, curricula, and fee schedules.",
+          creditCost: propCap.creditCost,
+          explanation: "Inspect properties, vacancies, and tenant leases.",
         };
       }
+    }
 
-      if (promptLower.includes("clinic") || promptLower.includes("doctor") || promptLower.includes("consultation")) {
-        const cap = this.findAuthorizedCap(authorizedCaps, "clinic:search_services");
-        return {
-          intent: "search_services",
-          capabilityId: cap.id,
-          capability: cap,
-          entities: { query: userPrompt },
-          actionType: "READ",
-          requiresApproval: false,
-          creditCost: cap.creditCost,
-          explanation: "Search clinic services with medical safety fence.",
-        };
-      }
+    if (
+      !promptLower.includes("warehouse") &&
+      (promptLower.includes("property") ||
+        /\bhouses?\b/i.test(promptLower) ||
+        promptLower.includes("apartment") ||
+        promptLower.includes("realty"))
+    ) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "property:search_properties");
+      return {
+        intent: "search_properties",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { query: userPrompt },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Search real estate verified properties and MLS coordinates.",
+      };
+    }
 
-      if (/\b(vacant|rental units?|tenant rent|arrears|leases?)\b/i.test(promptLower)) {
-        const propCap = authorizedCaps.find((c) => c.id === "property:view_property_listings");
-        if (propCap) {
-          return {
-            intent: "view_property_listings",
-            capabilityId: propCap.id,
-            capability: propCap,
-            entities: { query: userPrompt },
-            actionType: "READ",
-            requiresApproval: false,
-            creditCost: propCap.creditCost,
-            explanation: "Inspect properties, vacancies, and tenant leases.",
-          };
-        }
-      }
+    // --- INTENT U: Bookings & Appointments ---
+    if (/\b(availability|available\s+(?:appointment\s+|pickup\s+|booking\s+)?slots?|pickup\s+slots?|appointment\s+slots?|open\s+slots?|viewing\s+time)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "bookings:check_availability");
+      return {
+        intent: "check_availability",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { date: new Date().toISOString().split("T")[0] },
+        actionType: "READ",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Check appointment calendar availability.",
+      };
+    }
 
-      if (
-        !promptLower.includes("warehouse") &&
-        (promptLower.includes("property") ||
-          /\bhouses?\b/i.test(promptLower) ||
-          promptLower.includes("apartment") ||
-          promptLower.includes("realty"))
-      ) {
-        const cap = this.findAuthorizedCap(authorizedCaps, "property:search_properties");
-        return {
-          intent: "search_properties",
-          capabilityId: cap.id,
-          capability: cap,
-          entities: { query: userPrompt },
-          actionType: "READ",
-          requiresApproval: false,
-          creditCost: cap.creditCost,
-          explanation: "Search real estate verified properties and MLS coordinates.",
-        };
-      }
+    if (/\b(book an?|book appointment|schedule an? appointment|book a slot|book a viewing|book a consultation|reserve a)\b/i.test(promptLower)) {
+      const cap = this.findAuthorizedCap(authorizedCaps, "bookings:create_booking");
+      return {
+        intent: "create_booking",
+        capabilityId: cap.id,
+        capability: cap,
+        entities: { serviceName: "Consultation", customerName: "Customer" },
+        actionType: "EXECUTE",
+        requiresApproval: false,
+        creditCost: cap.creditCost,
+        explanation: "Propose customer appointment booking.",
+      };
+    }
 
-      // --- INTENT U: Bookings & Appointments ---
-      if (/\b(availability|available\s+(?:appointment\s+|pickup\s+|booking\s+)?slots?|pickup\s+slots?|appointment\s+slots?|open\s+slots?|viewing\s+time)\b/i.test(promptLower)) {
-        const cap = this.findAuthorizedCap(authorizedCaps, "bookings:check_availability");
-        return {
-          intent: "check_availability",
-          capabilityId: cap.id,
-          capability: cap,
-          entities: { date: new Date().toISOString().split("T")[0] },
-          actionType: "READ",
-          requiresApproval: false,
-          creditCost: cap.creditCost,
-          explanation: "Check appointment calendar availability.",
-        };
-      }
+    // --- DEFAULT FALLBACK: Conversational AI vs Explicit Catalog Search ---
+    const isExplicitCatalogSearch =
+      promptLower.includes("find product") ||
+      promptLower.includes("search catalog") ||
+      promptLower.includes("do we have") ||
+      promptLower.includes("search product") ||
+      promptLower.includes("show product") ||
+      promptLower.includes("look up product") ||
+      promptLower.includes("browse catalog") ||
+      promptLower.includes("what product") ||
+      promptLower.includes("what products") ||
+      promptLower.includes("what are we selling") ||
+      promptLower.includes("what do we sell") ||
+      promptLower.includes("what am i selling") ||
+      promptLower.includes("what do i sell") ||
+      promptLower.includes("what items do we") ||
+      promptLower.includes("my products") ||
+      promptLower.includes("our products") ||
+      promptLower.includes("show my product") ||
+      promptLower.includes("list product") ||
+      promptLower.includes("all products") ||
+      promptLower.includes("view catalog") ||
+      promptLower.includes("show catalog") ||
+      promptLower.includes("browse product");
 
-      if (/\b(book an?|book appointment|schedule an? appointment|book a slot|book a viewing|book a consultation|reserve a)\b/i.test(promptLower)) {
-        const cap = this.findAuthorizedCap(authorizedCaps, "bookings:create_booking");
-        return {
-          intent: "create_booking",
-          capabilityId: cap.id,
-          capability: cap,
-          entities: { serviceName: "Consultation", customerName: "Customer" },
-          actionType: "EXECUTE",
-          requiresApproval: false,
-          creditCost: cap.creditCost,
-          explanation: "Propose customer appointment booking.",
-        };
-      }
-
-      // --- DEFAULT FALLBACK: Conversational AI vs Explicit Catalog Search ---
-      const isExplicitCatalogSearch =
-        promptLower.includes("find product") ||
-        promptLower.includes("search catalog") ||
-        promptLower.includes("do we have") ||
-        promptLower.includes("search product") ||
-        promptLower.includes("show product") ||
-        promptLower.includes("look up product") ||
-        promptLower.includes("browse catalog") ||
-        promptLower.includes("what product") ||
-        promptLower.includes("what products") ||
+    const catalogCap = authorizedCaps.find((c) => c.id === "products:view_catalog");
+    if (isExplicitCatalogSearch && catalogCap) {
+      // Clean query: If user asked a generic inquiry ("what products do I have"), use empty string for full catalog list
+      const isGenericCatalogListing =
+        promptLower.includes("what products do i have") ||
+        promptLower.includes("what products do we have") ||
+        promptLower.includes("what products do we sell") ||
         promptLower.includes("what are we selling") ||
         promptLower.includes("what do we sell") ||
         promptLower.includes("what am i selling") ||
         promptLower.includes("what do i sell") ||
         promptLower.includes("what items do we") ||
-        promptLower.includes("my products") ||
-        promptLower.includes("our products") ||
-        promptLower.includes("show my product") ||
-        promptLower.includes("list product") ||
-        promptLower.includes("all products") ||
-        promptLower.includes("view catalog") ||
+        promptLower.includes("show my products") ||
+        promptLower.includes("list all products") ||
+        promptLower.includes("show all products") ||
         promptLower.includes("show catalog") ||
-        promptLower.includes("browse product");
+        promptLower.includes("browse catalog") ||
+        promptLower === "products" ||
+        promptLower === "my products";
 
-      const catalogCap = authorizedCaps.find((c) => c.id === "products:view_catalog");
-      if (isExplicitCatalogSearch && catalogCap) {
-        // Clean query: If user asked a generic inquiry ("what products do I have"), use empty string for full catalog list
-        const isGenericCatalogListing =
-          promptLower.includes("what products do i have") ||
-          promptLower.includes("what products do we have") ||
-          promptLower.includes("what products do we sell") ||
-          promptLower.includes("what are we selling") ||
-          promptLower.includes("what do we sell") ||
-          promptLower.includes("what am i selling") ||
-          promptLower.includes("what do i sell") ||
-          promptLower.includes("what items do we") ||
-          promptLower.includes("show my products") ||
-          promptLower.includes("list all products") ||
-          promptLower.includes("show all products") ||
-          promptLower.includes("show catalog") ||
-          promptLower.includes("browse catalog") ||
-          promptLower === "products" ||
-          promptLower === "my products";
-
-        let cleanSearchQuery = "";
-        if (!isGenericCatalogListing) {
-          // Strip common question boilerplate to leave the core product noun
-          cleanSearchQuery = activePrompt
-            .replace(/^(do we have|can you find|search for|look up|show me|find|search|is there any|do you have)\s+/i, "")
-            .replace(/\s+(in stock|available|in the store|in our catalog)\??$/i, "")
-            .replace(/[?!.]+$/, "")
-            .trim();
-        }
-
-        return {
-          intent: "general_inquiry",
-          capabilityId: catalogCap.id,
-          capability: catalogCap,
-          entities: {
-            query: cleanSearchQuery,
-            originalPrompt: userPrompt,
-            isConversational: false,
-            isFullCatalogList: isGenericCatalogListing,
-            referencedEntity,
-          },
-          actionType: "READ",
-          requiresApproval: false,
-          creditCost: catalogCap.creditCost || 0.5,
-          explanation: isGenericCatalogListing
-            ? "Browse store catalog and display active products."
-            : `Search store catalog for '${cleanSearchQuery}'.`,
-        };
+      let cleanSearchQuery = "";
+      if (!isGenericCatalogListing) {
+        // Strip common question boilerplate to leave the core product noun
+        cleanSearchQuery = activePrompt
+          .replace(/^(do we have|can you find|search for|look up|show me|find|search|is there any|do you have)\s+/i, "")
+          .replace(/\s+(in stock|available|in the store|in our catalog)\??$/i, "")
+          .replace(/[?!.]+$/, "")
+          .trim();
       }
 
-      const conversationalCap: MascotCapability = catalogCap || {
-        id: "assistant:conversational_reply",
-        module: "system",
-        capability: "conversational_reply",
-        name: "AI Conversational Assistant",
-        description: "Contextual multi-turn AI business assistant response",
-        actionType: "READ",
-        riskLevel: "SAFE_READ",
-        roles: ["*"],
-        storeCategories: ["*"],
-        requiredPermissions: [],
-        requiresApproval: false,
-        creditCost: 0.5,
-        sensitive: false,
-        suggestedPrompts: [],
-      };
-
       return {
-        intent: "conversational_ai",
-        capabilityId: conversationalCap.id,
-        capability: conversationalCap,
+        intent: "general_inquiry",
+        capabilityId: catalogCap.id,
+        capability: catalogCap,
         entities: {
-          query: activePrompt,
+          query: cleanSearchQuery,
           originalPrompt: userPrompt,
-          isConversational: true,
+          isConversational: false,
+          isFullCatalogList: isGenericCatalogListing,
           referencedEntity,
         },
         actionType: "READ",
         requiresApproval: false,
-        creditCost: 0.5,
-        explanation: "Generate context-aware conversational AI response using store state and conversation memory.",
+        creditCost: catalogCap.creditCost || 0.5,
+        explanation: isGenericCatalogListing
+          ? "Browse store catalog and display active products."
+          : `Search store catalog for '${cleanSearchQuery}'.`,
       };
     }
 
+    const conversationalCap: MascotCapability = catalogCap || {
+      id: "assistant:conversational_reply",
+      module: "system",
+      capability: "conversational_reply",
+      name: "AI Conversational Assistant",
+      description: "Contextual multi-turn AI business assistant response",
+      actionType: "READ",
+      riskLevel: "SAFE_READ",
+      roles: ["*"],
+      storeCategories: ["*"],
+      requiredPermissions: [],
+      requiresApproval: false,
+      creditCost: 0.5,
+      sensitive: false,
+      suggestedPrompts: [],
+    };
+
+    return {
+      intent: "conversational_ai",
+      capabilityId: conversationalCap.id,
+      capability: conversationalCap,
+      entities: {
+        query: activePrompt,
+        originalPrompt: userPrompt,
+        isConversational: true,
+        referencedEntity,
+      },
+      actionType: "READ",
+      requiresApproval: false,
+      creditCost: 0.5,
+      explanation: "Generate context-aware conversational AI response using store state and conversation memory.",
+    };
+  }
+
   private static findAuthorizedCap(
-      authorizedCaps: MascotCapability[],
-      capabilityId: string,
-    ): MascotCapability {
+    authorizedCaps: MascotCapability[],
+    capabilityId: string,
+  ): MascotCapability {
     const found = authorizedCaps.find((c) => c.id === capabilityId);
     if (!found) {
       const capDef = MascotCapabilityRegistry.getCapability(capabilityId);

@@ -11,6 +11,7 @@
 
 import { MascotCapability, MascotContext } from "./types";
 import { BusinessContextMemory } from "./conversationMemory";
+import { MascotVoiceEngine } from "./voiceService";
 
 export interface RepetitionCheckResult {
   isRepetitive: boolean;
@@ -29,10 +30,16 @@ export interface FollowUpResolution {
     | "SHOW_DATA"
     | "SWITCH_TARGET"
     | "CORRECTION"
-    | "GREETING";
+    | "GREETING"
+    | "COMPARE_PERIOD"
+    | "CANCEL_ACTION"
+    | "TOPIC_PIVOT"
+    | "REPEAT_PREVIOUS_ACTION"
+    | "SHOW_MORE";
   enrichedPrompt: string;
   lastAssistantMessage?: string;
   lastUserMessage?: string;
+  pivotedClause?: string;
 }
 
 const ROBOTIC_OPENERS: RegExp[] = [
@@ -152,7 +159,11 @@ export class MascotConversationIntelligence {
       .reverse()
       .find((t) => t.role === "user")?.content;
 
-    if (/^(hi|hello|hey|habari|mambo|sasa|good morning|good afternoon|good evening)(\s+selly|\s+mascot)?$/i.test(lower)) {
+    if (
+      /^(?:(?:hey|hi|hello|okay|ok)\s+(?:selly|mascot)[,!\s]+)?(hi|hello|hey|habari|mambo|sasa|good morning|good afternoon|good evening)(\s+selly|\s+mascot)?$/i.test(
+        lower,
+      )
+    ) {
       return {
         isShortFollowUp: true,
         followUpType: "GREETING",
@@ -244,6 +255,78 @@ export class MascotConversationIntelligence {
       };
     }
 
+    // Topic pivot: "Actually, leave that. Let's check my customers instead."
+    const pivotMatch = raw.match(
+      /^(?:actually|wait|never\s*mind|leave\s+that|forget\s+that|scratch\s+that|hold\s+on)[,.\s]+(?:leave\s+that[,.\s]+|forget\s+that[,.\s]+)?(.+)$/i,
+    );
+    if (pivotMatch && pivotMatch[1] && pivotMatch[1].trim().length >= 4) {
+      const pivotedClause = pivotMatch[1].replace(/\s+instead[.!?]*$/i, "").trim();
+      return {
+        isShortFollowUp: true,
+        followUpType: "TOPIC_PIVOT",
+        pivotedClause,
+        enrichedPrompt: pivotedClause,
+        lastAssistantMessage: lastAssistant,
+        lastUserMessage: lastUser,
+      };
+    }
+
+    // Period comparison follow-up: "How does that compare with yesterday?", "What about yesterday?", "Compare with last week"
+    if (
+      /\b(compare\s+(?:that\s+)?with|how\s+does\s+(?:that|it|this)\s+compare|what\s+about\s+(?:yesterday|today|last\s+week|this\s+week|last\s+month|this\s+month)|vs\s+yesterday|versus\s+yesterday)\b/i.test(
+        lower,
+      )
+    ) {
+      return {
+        isShortFollowUp: true,
+        followUpType: "COMPARE_PERIOD",
+        enrichedPrompt: lastAssistant
+          ? `The user asks "${raw}" in follow-up to your previous reply: "${lastAssistant.slice(0, 300)}". Compare directly against the requested period without asking them to repeat what metric they meant.`
+          : raw,
+        lastAssistantMessage: lastAssistant,
+        lastUserMessage: lastUser,
+      };
+    }
+
+    // Cancel / abort active item: "Cancel it", "Stop it", "Leave that", "Never mind"
+    if (/^(cancel it|stop it|abort it|leave that|never\s*mind|cancel that|forget it)$/i.test(lower)) {
+      return {
+        isShortFollowUp: true,
+        followUpType: "CANCEL_ACTION",
+        enrichedPrompt: lastAssistant
+          ? `The user says "${raw}" referring to the previous item/action: "${lastAssistant.slice(0, 260)}". Acknowledge the cancellation cleanly and confirm nothing further will be executed unless they ask.`
+          : `The user says "${raw}". Acknowledge politely and let them know you're ready whenever they need something else.`,
+        lastAssistantMessage: lastAssistant,
+        lastUserMessage: lastUser,
+      };
+    }
+
+    // Repeat previous action: "Do the same", "Same thing", "Do that again"
+    if (/^(do the same|same thing|same for|do that again|repeat that action)/i.test(lower)) {
+      return {
+        isShortFollowUp: true,
+        followUpType: "REPEAT_PREVIOUS_ACTION",
+        enrichedPrompt: lastUser
+          ? `The user says "${raw}", referring to their previous request ("${lastUser.slice(0, 220)}"). Apply the same workflow cleanly.`
+          : raw,
+        lastAssistantMessage: lastAssistant,
+        lastUserMessage: lastUser,
+      };
+    }
+
+    // Show me more / open that / expand
+    if (/^(show me more|open that|tell me more about that|expand on that|more details?)$/i.test(lower)) {
+      return {
+        isShortFollowUp: true,
+        followUpType: "SHOW_MORE",
+        enrichedPrompt: lastAssistant
+          ? `The user says "${raw}" referring to: "${lastAssistant.slice(0, 300)}". Provide the next level of useful detail or direct link without repeating the opening summary.`
+          : raw,
+        lastAssistantMessage: lastAssistant,
+        lastUserMessage: lastUser,
+      };
+    }
+
     return {
       isShortFollowUp: false,
       enrichedPrompt: raw,
@@ -263,6 +346,8 @@ export class MascotConversationIntelligence {
     memorySummary?: string;
     storeSlug: string;
     avoidPreviousReply?: string;
+    isVoice?: boolean;
+    isReturningUser?: boolean;
   }): string {
     const {
       context,
@@ -271,6 +356,8 @@ export class MascotConversationIntelligence {
       memorySummary,
       storeSlug,
       avoidPreviousReply,
+      isVoice = false,
+      isReturningUser = false,
     } = params;
 
     const storeName = context?.companyName || businessSnapshot.storeName || "Your Store";
@@ -289,24 +376,75 @@ export class MascotConversationIntelligence {
         : "- Inventory, Orders, Finance Reports, Store Creation, Website Builder, Marketing, Bookings, Integrations";
 
     return [
-      `You are Selly, the intelligent business operations assistant for "${storeName}" on SalesmanPro.`,
-      `Context: Store="${storeName}" | Vertical="${category}" | Role="${role}" | Plan="${planTier}" | Currency="${currency}" | Page="${currentPath}".`,
+      `You are Selly, the welcoming, intelligent, approachable business operations assistant for "${storeName}" on SalesmanPro.`,
+      `Context: Store="${storeName}" | Vertical="${category}" | Role="${role}" | Plan="${planTier}" | Currency="${currency}" | Page="${currentPath}" | Channel="${isVoice ? "VOICE" : "TEXT"}".`,
       `Live Metrics: Pending Orders=${businessSnapshot.pendingOrdersCount ?? 0}, Active Background Tasks=${businessSnapshot.runningTasksCount ?? 0}.`,
       memorySummary ? `Session Memory: ${memorySummary}` : "",
       `Authorized Capabilities for this user:\n${capList}`,
-      `Conversational Rules:`,
-      `1. Answer the user's latest message directly, concisely, and accurately using their store's vertical terminology.`,
-      `2. NEVER repeat your previous answer or dump a generic list of capabilities unless the user asks what you can do.`,
-      `3. NEVER start with robotic filler ("Certainly!", "Absolutely!", "Great question!", "As an AI assistant...").`,
-      `4. NEVER claim a database write, payment, message send, or publish succeeded unless a real tool returned verified confirmation.`,
-      `5. If a feature is unavailable, requires a higher plan, or needs an external integration, state that clearly.`,
-      `6. For short follow-ups ("Why?", "How much?", "Continue", "Do that"), use the conversation history and respond directly.`,
+      `Conversational Personality & Rules:`,
+      `1. Sound warm, natural, clear, confident, and helpful—like a capable colleague, never like a rigid call centre.`,
+      `2. Answer the user's latest message directly and accurately using their store's vertical terminology.`,
+      `3. ${isReturningUser ? "Do NOT repeat greetings or re-introduce yourself; continue the active conversation seamlessly." : "If greeted, respond warmly and briefly in one natural sentence."}`,
+      `4. NEVER repeat your previous answer or dump a generic list of capabilities unless asked.`,
+      `5. NEVER start with robotic filler ("Certainly!", "Absolutely!", "Great question!", "As an AI assistant...").`,
+      `6. NEVER claim a database write, payment, message send, or publish succeeded unless a real tool returned verified confirmation. Clearly communicate uncertainty instead of inventing facts.`,
+      `7. For short follow-ups ("Why?", "How much?", "Compare with yesterday", "Continue", "Show me more", "Cancel it"), resolve against conversation history without asking the user to repeat themselves.`,
+      isVoice
+        ? `8. VOICE MODE: Keep spoken answers concise and natural (10–25 words for simple questions, 25–60 words for normal explanations). Give the key summary first; avoid reading raw tables, URLs, or long bullet lists aloud.`
+        : `8. For complex questions, lead with a crisp summary first, then expand with structured details.`,
       avoidPreviousReply
-        ? `7. IMPORTANT: Your previous reply was "${avoidPreviousReply.slice(0, 180)}". Do NOT repeat it; provide new, specific information addressing the latest message.`
+        ? `9. IMPORTANT: Your previous reply was "${avoidPreviousReply.slice(0, 180)}". Do NOT repeat it; provide new, specific information addressing the latest message.`
         : "",
     ]
       .filter(Boolean)
       .join("\n");
+  }
+
+  /**
+   * Produces a natural, adaptive spoken summary consistent with the displayed text.
+   * - Simple replies (<= 55 words): preserved cleanly verbatim so speech matches screen 1:1.
+   * - Structured reports / long replies (> 60 words or markdown tables/headings):
+   *   extracts the concise headline summary (target 25–60 words) so Hey Selly never
+   *   reads an entire dashboard or table aloud, while keeping full details visible on screen.
+   */
+  public static buildSpokenSummary(
+    fullText: string,
+    options: { isVoice?: boolean; maxWords?: number; intent?: string } = {},
+  ): string {
+    const cleaned = MascotVoiceEngine.cleanTextForSpeech(fullText || "");
+    if (!cleaned) return "";
+
+    const words = cleaned.split(/\s+/).filter(Boolean);
+    const maxWords = options.maxWords ?? (options.isVoice ? 55 : 65);
+    if (words.length <= maxWords) {
+      return cleaned;
+    }
+
+    // Split into clean sentences and pack up to maxWords cleanly at a sentence boundary
+    const sentences = cleaned.match(/[^.!?]+[.!?]*/g) || [cleaned];
+    const selected: string[] = [];
+    let wordCount = 0;
+
+    for (const rawSentence of sentences) {
+      const s = rawSentence.trim();
+      if (!s) continue;
+      // Skip boilerplate markdown headings that became standalone labels like "Store Inventory Audit."
+      if (selected.length === 0 && s.split(/\s+/).length <= 5 && !/\d/.test(s)) {
+        continue;
+      }
+      const sWords = s.split(/\s+/).length;
+      if (selected.length === 0 || wordCount + sWords <= maxWords) {
+        selected.push(s);
+        wordCount += sWords;
+      } else {
+        break;
+      }
+      if (wordCount >= Math.floor(maxWords * 0.72)) break;
+    }
+
+    const summary = (selected.length > 0 ? selected.join(" ") : words.slice(0, maxWords).join(" ")).trim();
+    const withPunct = /[.!?]$/.test(summary) ? summary : `${summary}.`;
+    return `${withPunct} The full details are on your screen.`;
   }
 
   /**

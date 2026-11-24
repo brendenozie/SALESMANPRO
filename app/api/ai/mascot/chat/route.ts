@@ -12,6 +12,8 @@ import { MascotContextResolver } from "@/lib/ai/mascot/contextResolver";
 import { MascotTaskPlanner } from "@/lib/ai/mascot/taskPlanner";
 import { MascotActionEngine } from "@/lib/ai/mascot/actionEngine";
 import { MascotConversationMemory } from "@/lib/ai/mascot/conversationMemory";
+import { MascotConversationIntelligence } from "@/lib/ai/mascot/conversationIntelligence";
+import { MascotVoiceEngine } from "@/lib/ai/mascot/voiceService";
 import { creditLedger } from "@/lib/ai/creditLedger";
 import { MascotMessage } from "@/lib/ai/mascot/types";
 import { PromptGuard } from "@/lib/ai/promptGuard";
@@ -31,15 +33,21 @@ export async function POST(req: NextRequest) {
     const parsedBody = await parseJsonBody(req, payloadSchema);
     if (!parsedBody.success) return parsedBody.response;
     const body = parsedBody.data as any;
+    const reqStartedAt = Date.now();
     const {
       message,
       companyId,
       currentPath,
       isVoice,
       conversationId: requestedConversationId,
+      correlationId: requestedCorrelationId,
       agentKey = "SALESMANPRO_MASCOT",
       stream: wantStream = false,
     } = body;
+    const correlationId =
+      typeof requestedCorrelationId === "string" && requestedCorrelationId.trim()
+        ? requestedCorrelationId.trim()
+        : `mchat_${reqStartedAt}_${crypto.randomBytes(3).toString("hex")}`;
 
     if (!message || typeof message !== "string") {
       return NextResponse.json(
@@ -49,12 +57,14 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Resolve authentic context and authorized capabilities
+    const ctxStartAt = Date.now();
     const { context, authorizedCapabilities, suggestedActions } =
       await MascotContextResolver.resolveContext({
         req,
         companyId,
         currentPath,
       });
+    const contextResolveMs = Date.now() - ctxStartAt;
 
     // 2. Verify Mascot is enabled for this store
     if (!context.mascotEnabled) {
@@ -163,32 +173,146 @@ export async function POST(req: NextRequest) {
         .digest("hex")
         .slice(0, 20)}`;
 
-    // 4. Plan task & parse intent within tenant permissions
-    const planned = await MascotTaskPlanner.planTask(
-      cleanMessage,
-      context,
-      authorizedCapabilities,
-    );
+    const executeTurnPipeline = async (
+      emit?: (event: Record<string, any>) => void,
+    ): Promise<Record<string, any>> => {
+      // Immediate processing acknowledgement (<50ms after context resolution)
+      emit?.({
+        type: "ack",
+        correlationId,
+        conversationId: activeConv.conversationId,
+        status: "processing",
+        serverTimeMs: Date.now() - reqStartedAt,
+      });
 
-    planned.entities = {
-      ...(planned.entities || {}),
-      conversationId: activeConv.conversationId,
-      agentKey,
-      authorizedCapabilities,
-    };
+      const planStartAt = Date.now();
+      const planned = await MascotTaskPlanner.planTask(
+        cleanMessage,
+        context,
+        authorizedCapabilities,
+      );
+      const planMs = Date.now() - planStartAt;
 
-    // 5. If action requires approval (either from planner or capability registry), enforce HITL gate
-    if (planned.requiresApproval || planned.capability.requiresApproval) {
+      planned.entities = {
+        ...(planned.entities || {}),
+        conversationId: activeConv.conversationId,
+        agentKey,
+        authorizedCapabilities,
+        isVoice: Boolean(isVoice),
+        correlationId,
+      };
+
+      // 5. If action requires approval (either from planner or capability registry), enforce HITL gate
+      if (planned.requiresApproval || planned.capability.requiresApproval) {
+        const execStartAt = Date.now();
+        const result = await MascotActionEngine.executeAction({
+          capability: planned.capability,
+          entities: planned.entities,
+          context,
+          approved: false,
+          idempotencyKey,
+        });
+        const executeMs = Date.now() - execStartAt;
+
+        const resolvedCard = result.actionCard || planned.actionCard;
+        const spokenReply = MascotConversationIntelligence.buildSpokenSummary(result.summary, {
+          isVoice: Boolean(isVoice),
+          intent: planned.intent,
+        });
+        const approvalMascotMsg: MascotMessage = {
+          id: `msg_${Date.now()}_m`,
+          conversationId: activeConv.conversationId,
+          sender: "mascot",
+          role: "mascot",
+          text: result.summary,
+          timestamp: new Date().toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          }),
+          createdAt: new Date().toISOString(),
+          intent: planned.intent,
+          entities: planned.entities,
+          actionCard: resolvedCard,
+          state: "needs_approval",
+          creditCost: planned.creditCost,
+          creditsConsumed: 0,
+        };
+
+        const persistStartAt = Date.now();
+        const updatedConv = await MascotConversationMemory.appendTurnAndPersist({
+          conversationId: activeConv.conversationId,
+          companyId: context.companyId,
+          userId: context.userId,
+          storeSlug: context.storeSlug,
+          agentKey,
+          messageItem: approvalMascotMsg,
+        });
+        const persistMs = Date.now() - persistStartAt;
+
+        const authoritativeBalance =
+          context.companyId && context.companyId !== "platform"
+            ? await creditLedger
+              .getBalance(context.companyId)
+              .catch(() => context.aiCreditBalance)
+            : context.aiCreditBalance;
+
+        return {
+          success: true,
+          correlationId,
+          conversationId: activeConv.conversationId,
+          reply: result.summary,
+          spokenReply,
+          state: "needs_approval",
+          actionCard: resolvedCard,
+          suggestedActions,
+          creditCost: planned.creditCost,
+          creditsConsumed: 0,
+          creditBalance: authoritativeBalance,
+          userMessage: userMessageItem,
+          mascotMessage: approvalMascotMsg,
+          messages: updatedConv.messages,
+          timings: {
+            contextResolveMs,
+            planMs,
+            executeMs,
+            persistMs,
+            totalMs: Date.now() - reqStartedAt,
+          },
+        };
+      }
+
+      // 6. Execute safe action or prepare preview
+      const execStartAt = Date.now();
       const result = await MascotActionEngine.executeAction({
         capability: planned.capability,
         entities: planned.entities,
         context,
-        approved: false,
+        approved: true,
         idempotencyKey,
       });
+      const executeMs = Date.now() - execStartAt;
 
-      const resolvedCard = result.actionCard || planned.actionCard;
-      const approvalMascotMsg: MascotMessage = {
+      const responseState = result.requiresApproval
+        ? "needs_approval"
+        : result.delegatedAgent
+          ? "delegating"
+          : result.success
+            ? "success"
+            : "error";
+
+      const creditsConsumed =
+        result.creditsConsumed !== undefined
+          ? result.creditsConsumed
+          : result.success
+            ? planned.creditCost
+            : 0;
+
+      const spokenReply = MascotConversationIntelligence.buildSpokenSummary(result.summary, {
+        isVoice: Boolean(isVoice),
+        intent: planned.intent,
+      });
+
+      const mascotMessageItem: MascotMessage = {
         id: `msg_${Date.now()}_m`,
         conversationId: activeConv.conversationId,
         sender: "mascot",
@@ -201,143 +325,119 @@ export async function POST(req: NextRequest) {
         createdAt: new Date().toISOString(),
         intent: planned.intent,
         entities: planned.entities,
-        actionCard: resolvedCard,
-        state: "needs_approval",
-        creditCost: planned.creditCost,
-        creditsConsumed: 0,
+        deepLinks: result.deepLinks,
+        actionCard: result.actionCard || planned.actionCard,
+        data: result.data,
+        state: responseState,
+        creditsConsumed,
       };
 
+      const persistStartAt = Date.now();
       const updatedConv = await MascotConversationMemory.appendTurnAndPersist({
         conversationId: activeConv.conversationId,
         companyId: context.companyId,
         userId: context.userId,
         storeSlug: context.storeSlug,
         agentKey,
-        messageItem: approvalMascotMsg,
+        messageItem: mascotMessageItem,
+        resultData: result.data,
       });
+      const persistMs = Date.now() - persistStartAt;
 
       const authoritativeBalance =
         context.companyId && context.companyId !== "platform"
           ? await creditLedger
             .getBalance(context.companyId)
-            .catch(() => context.aiCreditBalance)
+            .catch(() =>
+              Math.max(0, context.aiCreditBalance - creditsConsumed),
+            )
           : context.aiCreditBalance;
 
-      return NextResponse.json({
+      return {
         success: true,
+        correlationId,
         conversationId: activeConv.conversationId,
         reply: result.summary,
-        state: "needs_approval",
-        actionCard: resolvedCard,
+        spokenReply,
+        state: responseState,
+        data: result.data,
+        deepLinks: result.deepLinks,
+        actionCard: result.actionCard || planned.actionCard,
+        delegatedAgent: result.delegatedAgent,
         suggestedActions,
-        creditCost: planned.creditCost,
-        creditsConsumed: 0,
+        creditsConsumed,
         creditBalance: authoritativeBalance,
         userMessage: userMessageItem,
-        mascotMessage: approvalMascotMsg,
+        mascotMessage: mascotMessageItem,
         messages: updatedConv.messages,
-      });
-    }
-
-    // 6. Execute safe action or prepare preview
-    const result = await MascotActionEngine.executeAction({
-      capability: planned.capability,
-      entities: planned.entities,
-      context,
-      approved: true,
-      idempotencyKey,
-    });
-
-    const responseState = result.requiresApproval
-      ? "needs_approval"
-      : result.delegatedAgent
-        ? "delegating"
-        : result.success
-          ? "success"
-          : "error";
-
-    const creditsConsumed =
-      result.creditsConsumed !== undefined
-        ? result.creditsConsumed
-        : result.success
-          ? planned.creditCost
-          : 0;
-
-    const mascotMessageItem: MascotMessage = {
-      id: `msg_${Date.now()}_m`,
-      conversationId: activeConv.conversationId,
-      sender: "mascot",
-      role: "mascot",
-      text: result.summary,
-      timestamp: new Date().toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-      createdAt: new Date().toISOString(),
-      intent: planned.intent,
-      entities: planned.entities,
-      deepLinks: result.deepLinks,
-      actionCard: result.actionCard || planned.actionCard,
-      data: result.data,
-      state: responseState,
-      creditsConsumed,
+        timings: {
+          contextResolveMs,
+          planMs,
+          executeMs,
+          persistMs,
+          totalMs: Date.now() - reqStartedAt,
+        },
+      };
     };
 
-    // Persist mascot response to both Layer A Memory and Database Conversation Store
-    const updatedConv = await MascotConversationMemory.appendTurnAndPersist({
-      conversationId: activeConv.conversationId,
-      companyId: context.companyId,
-      userId: context.userId,
-      storeSlug: context.storeSlug,
-      agentKey,
-      messageItem: mascotMessageItem,
-      resultData: result.data,
-    });
-
-    // Fetch authoritative post-execution credit balance from ledger
-    const authoritativeBalance =
-      context.companyId && context.companyId !== "platform"
-        ? await creditLedger
-          .getBalance(context.companyId)
-          .catch(() =>
-            Math.max(0, context.aiCreditBalance - creditsConsumed),
-          )
-        : context.aiCreditBalance;
-
-    const responsePayload = {
-      success: true,
-      conversationId: activeConv.conversationId,
-      reply: result.summary,
-      state: responseState,
-      data: result.data,
-      deepLinks: result.deepLinks,
-      actionCard: result.actionCard || planned.actionCard,
-      delegatedAgent: result.delegatedAgent,
-      suggestedActions,
-      creditsConsumed,
-      creditBalance: authoritativeBalance,
-      userMessage: userMessageItem,
-      mascotMessage: mascotMessageItem,
-      messages: updatedConv.messages,
-    };
-
-    // Optional SSE token-by-token streaming for responsive chat UX
+    // Real-time SSE Streaming: opens stream IMMEDIATELY with an <100ms ack frame,
+    // executes the authoritative pipeline, emits sentence-aligned speech segments + text deltas,
+    // and closes cleanly with the verified `done` payload.
     if (wantStream) {
       const encoder = new TextEncoder();
-      const text = result.summary || "";
-      const chunkSize = Math.max(18, Math.ceil(text.length / 18));
       const sseStream = new ReadableStream<Uint8Array>({
-        start(controller) {
-          for (let i = 0; i < text.length; i += chunkSize) {
-            const delta = text.slice(i, i + chunkSize);
-            controller.enqueue(
-              encoder.encode(`data: ${JSON.stringify({ type: "delta", delta })}\n\n`),
-            );
+        async start(controller) {
+          const push = (obj: Record<string, any>) => {
+            try {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify(obj)}\n\n`));
+            } catch {
+              // Client disconnected / aborted stream
+            }
+          };
+
+          try {
+            const responsePayload = await executeTurnPipeline(push);
+            const text = String(responsePayload.reply || "");
+            const spokenText = String(responsePayload.spokenReply || text);
+
+            // Emit sentence-boundary speech segments first for voice turns so TTS begins immediately
+            if (isVoice && spokenText) {
+              const speechChunks = MascotVoiceEngine.splitIntoSpeechChunks(spokenText, 180);
+              for (let idx = 0; idx < speechChunks.length; idx++) {
+                push({
+                  type: "speech_segment",
+                  index: idx,
+                  total: speechChunks.length,
+                  segment: speechChunks[idx],
+                  correlationId,
+                });
+              }
+            }
+
+            // Stream display text progressively in readable chunks
+            const chunkSize = Math.max(24, Math.ceil(text.length / 16));
+            for (let i = 0; i < text.length; i += chunkSize) {
+              push({
+                type: "delta",
+                delta: text.slice(i, i + chunkSize),
+                correlationId,
+              });
+            }
+
+            push({ type: "done", payload: responsePayload });
+          } catch (streamErr: any) {
+            push({
+              type: "error",
+              error: streamErr?.message || "Mascot chat processing failed",
+              correlationId,
+            });
+          } finally {
+            try {
+              controller.close();
+            } catch {
+              // already closed
+            }
           }
-          controller.enqueue(
-            encoder.encode(`data: ${JSON.stringify({ type: "done", payload: responsePayload })}\n\n`),
-          );
-          controller.close();
         },
       });
       return new NextResponse(sseStream, {
@@ -346,11 +446,15 @@ export async function POST(req: NextRequest) {
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
           Connection: "keep-alive",
+          "X-Mascot-Correlation-Id": correlationId,
         },
       });
     }
 
-    return NextResponse.json(responsePayload);
+    const responsePayload = await executeTurnPipeline();
+    return NextResponse.json(responsePayload, {
+      headers: { "X-Mascot-Correlation-Id": correlationId },
+    });
   } catch (error: any) {
     console.error("[MASCOT_CHAT_API_ERROR]", error);
     const status = error?.message?.includes("Authentication") ? 401 : 400;

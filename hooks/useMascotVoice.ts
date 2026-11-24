@@ -52,6 +52,7 @@ export interface UseMascotVoiceOptions {
   conversationId?: string | null;
   onWakeWordDetected?: () => void;
   onTranscriptReady?: (transcript: string, isVoice: boolean) => void;
+  onInterrupt?: () => void;
   onStateChange?: (state: VoiceState) => void;
   onLifecycleStateChange?: (state: VoiceLifecycleState) => void;
 }
@@ -60,12 +61,16 @@ const MUTE_STORAGE_KEY = "salesmanpro_mascot_muted";
 const WAKEWORD_OPTIN_STORAGE_KEY = "salesmanpro_mascot_wakeword_optin_v2";
 const VOICE_MODE_STORAGE_KEY = "salesmanpro_mascot_voice_mode_v2";
 const EXPLICIT_MIC_OFF_STORAGE_KEY = "salesmanpro_mascot_mic_explicit_off_v2";
+const VOLUME_STORAGE_KEY = "salesmanpro_mascot_volume_v1";
+const VOICE_PROFILE_STORAGE_KEY = "salesmanpro_mascot_voice_profile_v1";
+const CHIMES_STORAGE_KEY = "salesmanpro_mascot_chimes_v1";
 
 export function useMascotVoice({
   settings,
   conversationId = null,
   onWakeWordDetected,
   onTranscriptReady,
+  onInterrupt,
   onStateChange,
   onLifecycleStateChange,
 }: UseMascotVoiceOptions) {
@@ -124,6 +129,60 @@ export function useMascotVoice({
     }
     return false;
   });
+
+  const [volume, setVolumeState] = useState<number>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = parseFloat(localStorage.getItem(VOLUME_STORAGE_KEY) || "");
+        if (!Number.isNaN(stored) && stored >= 0.1 && stored <= 1.0) return stored;
+      } catch { }
+    }
+    return 1.0;
+  });
+
+  const [voiceProfile, setVoiceProfileState] = useState<"friendly" | "professional" | "executive">(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem(VOICE_PROFILE_STORAGE_KEY);
+        if (stored === "friendly" || stored === "professional" || stored === "executive") {
+          return stored;
+        }
+      } catch { }
+    }
+    return settings.voiceType || "friendly";
+  });
+
+  const [chimesEnabled, setChimesEnabledState] = useState<boolean>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const stored = localStorage.getItem(CHIMES_STORAGE_KEY);
+        if (stored === "false") return false;
+      } catch { }
+    }
+    return true;
+  });
+
+  const volumeRef = useRef<number>(volume);
+  useEffect(() => {
+    volumeRef.current = volume;
+  }, [volume]);
+
+  const voiceProfileRef = useRef<"friendly" | "professional" | "executive">(voiceProfile);
+  useEffect(() => {
+    voiceProfileRef.current = voiceProfile;
+  }, [voiceProfile]);
+
+  const chimesEnabledRef = useRef<boolean>(chimesEnabled);
+  useEffect(() => {
+    chimesEnabledRef.current = chimesEnabled;
+  }, [chimesEnabled]);
+
+  const speechQueueRef = useRef<string[]>([]);
+  const speechQueuePlayingRef = useRef<boolean>(false);
+  const speechEpochRef = useRef<number>(0);
+  const lastSpokenReplyRef = useRef<string>("");
+  const onInterruptRef = useRef(onInterrupt);
+  onInterruptRef.current = onInterrupt;
 
   const isMutedRef = useRef<boolean>(isMuted);
   useEffect(() => {
@@ -404,8 +463,11 @@ export function useMascotVoice({
     voiceDiagnostics.setActiveAudioSessionCount(0);
   }, [clearAllTimers, stopSpeechRecognitionOnly, hasAndroidNativeVoice]);
 
-  // Immediately halt TTS audio (Native Android TTS + neural + browser)
+  // Immediately halt TTS audio (Native Android TTS + neural + browser) and purge queued speech segments
   const haltAudioOutput = useCallback(() => {
+    speechEpochRef.current += 1;
+    speechQueueRef.current = [];
+    speechQueuePlayingRef.current = false;
     stopBargeInMonitor();
     if (ttsWatchdogTimerRef.current) {
       clearTimeout(ttsWatchdogTimerRef.current);
@@ -436,7 +498,7 @@ export function useMascotVoice({
     }
     isSpeakingRef.current = false;
     lastTtsFinishedAtRef.current = Date.now();
-  }, [hasAndroidNativeVoice]);
+  }, [hasAndroidNativeVoice, stopBargeInMonitor]);
 
   // Forward declarations for mutual callbacks
   const startActiveSpeechCaptureRef = useRef<() => void>(() => { });
@@ -793,7 +855,9 @@ export function useMascotVoice({
 
           voiceDiagnostics.startNewActivation("wake_word_hey_selly", confidence);
           setLastVoiceError(null);
-          MascotVoiceEngine.playWakeChime();
+          if (chimesEnabledRef.current && !isMutedRef.current) {
+            MascotVoiceEngine.playWakeChime();
+          }
           if (onWakeWordDetectedRef.current) onWakeWordDetectedRef.current();
           dispatchEvent("WAKE_WORD_DETECTED");
 
@@ -1165,6 +1229,9 @@ export function useMascotVoice({
         }
 
         if (fullTranscript.length > 0) {
+          if (!latestCapturedTranscript) {
+            voiceDiagnostics.markStage("timeToFirstTranscriptMs");
+          }
           latestCapturedTranscript = fullTranscript;
           setLiveTranscript(fullTranscript);
           const current = machineRef.current.getState();
@@ -1177,6 +1244,7 @@ export function useMascotVoice({
         }
 
         if ((!allFinal && !lastIsFinal) || !fullTranscript) return;
+        voiceDiagnostics.markStage("timeToFinalTranscriptMs");
         dispatchCapturedTranscript(fullTranscript);
       };
 
@@ -1594,7 +1662,10 @@ export function useMascotVoice({
 
   // Stop Speaking (Manual silent stop)
   const stopSpeaking = useCallback(() => {
+    const t0 = Date.now();
     haltAudioOutput();
+    onInterruptRef.current?.();
+    voiceDiagnostics.markStage("interruptionLatencyMs", Math.max(1, Date.now() - t0));
     if (machineRef.current.getState() === "SPEAKING") {
       dispatchEvent("USER_STOP");
     }
@@ -1602,7 +1673,10 @@ export function useMascotVoice({
 
   // Interrupt Speaking & Immediately Listen (Barge-In)
   const interruptAndListen = useCallback(() => {
+    const t0 = Date.now();
     haltAudioOutput();
+    onInterruptRef.current?.();
+    voiceDiagnostics.markStage("interruptionLatencyMs", Math.max(1, Date.now() - t0));
     if (machineRef.current.getState() === "SPEAKING") {
       dispatchEvent("BARGE_IN");
     } else {
@@ -1709,7 +1783,8 @@ export function useMascotVoice({
         const utterance = new SpeechSynthesisUtterance(chunks[idx]);
         if (bestVoice) utterance.voice = bestVoice;
         utterance.rate = settings.voiceSpeed || 1.0;
-        utterance.pitch = settings.voiceType === "friendly" ? 1.02 : 0.98;
+        utterance.pitch = (voiceProfileRef.current || settings.voiceType) === "friendly" ? 1.02 : 0.98;
+        utterance.volume = volumeRef.current;
         utterance.lang = langConfig.code;
 
         utterance.onstart = () => {
@@ -1768,6 +1843,8 @@ export function useMascotVoice({
         if (onEndCallback) onEndCallback();
         return;
       }
+      lastSpokenReplyRef.current = cleanedText;
+      const myEpoch = speechEpochRef.current;
 
       // On Android Native App: use Native Android TextToSpeech directly for instant 0ms local playback & guaranteed AudioFocus!
       if ((window as any).AndroidBridge?.speakNativeTts) {
@@ -1785,18 +1862,19 @@ export function useMascotVoice({
         signal: controller.signal,
         body: JSON.stringify({
           text: cleanedText,
-          voiceType: settings.voiceType || "friendly",
+          voiceType: voiceProfileRef.current || settings.voiceType || "friendly",
           speed: settings.voiceSpeed || 1.0,
           language: settings.language || "en-KE",
         }),
       })
         .then(async (res) => {
-          if (isMutedRef.current || controller.signal.aborted) return;
+          if (isMutedRef.current || controller.signal.aborted || myEpoch !== speechEpochRef.current) return;
           if (!res.ok) throw new Error("Neural TTS unavailable");
           const blob = await res.blob();
-          if (isMutedRef.current || controller.signal.aborted) return;
+          if (isMutedRef.current || controller.signal.aborted || myEpoch !== speechEpochRef.current) return;
           const audioUrl = URL.createObjectURL(blob);
           const audio = new Audio(audioUrl);
+          audio.volume = volumeRef.current;
           activeAudioRef.current = audio;
 
           // Phase 9: Enter SPEAKING only when audio playback genuinely starts
@@ -1809,19 +1887,21 @@ export function useMascotVoice({
           audio.onended = () => {
             URL.revokeObjectURL(audioUrl);
             activeAudioRef.current = null;
-            handleSpeechFinished(onEndCallback);
+            if (myEpoch === speechEpochRef.current) {
+              handleSpeechFinished(onEndCallback);
+            }
           };
           audio.onerror = () => {
             URL.revokeObjectURL(audioUrl);
             activeAudioRef.current = null;
-            if (!isMutedRef.current) {
+            if (!isMutedRef.current && myEpoch === speechEpochRef.current) {
               speakWithBrowserFallback(cleanedText, onEndCallback);
             }
           };
           await audio.play();
         })
         .catch((err) => {
-          if (err?.name === "AbortError" || isMutedRef.current) {
+          if (err?.name === "AbortError" || isMutedRef.current || myEpoch !== speechEpochRef.current) {
             isSpeakingRef.current = false;
             return;
           }
@@ -1836,8 +1916,182 @@ export function useMascotVoice({
       dispatchEvent,
       handleSpeechFinished,
       speakWithBrowserFallback,
+      startWebBargeInMonitor,
     ],
   );
+
+  // Ordered sentence-boundary streaming TTS queue (prevents audio overlap & starts speaking on first sentence)
+  const drainSpeechQueue = useCallback(() => {
+    if (speechQueuePlayingRef.current || isMutedRef.current) return;
+    const nextSegment = speechQueueRef.current.shift();
+    if (!nextSegment) return;
+    speechQueuePlayingRef.current = true;
+    const myEpoch = speechEpochRef.current;
+
+    const onSegmentDone = () => {
+      if (myEpoch !== speechEpochRef.current) {
+        speechQueuePlayingRef.current = false;
+        return;
+      }
+      speechQueuePlayingRef.current = false;
+      if (speechQueueRef.current.length > 0 && !isMutedRef.current) {
+        drainSpeechQueue();
+      } else {
+        handleSpeechFinished();
+      }
+    };
+
+    // Play this single segment cleanly without triggering premature return-to-standby if more segments remain
+    if (typeof window === "undefined") {
+      onSegmentDone();
+      return;
+    }
+
+    releaseMicrophoneHardware();
+    if ((window as any).AndroidBridge?.speakNativeTts) {
+      speakWithBrowserFallback(nextSegment, onSegmentDone);
+      return;
+    }
+
+    const controller = new AbortController();
+    ttsAbortRef.current = controller;
+    voiceDiagnostics.setTtsState("STARTING", "OPENAI_NEURAL");
+    fetch("/api/ai/mascot/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: controller.signal,
+      body: JSON.stringify({
+        text: nextSegment,
+        voiceType: voiceProfileRef.current || settings.voiceType || "friendly",
+        speed: settings.voiceSpeed || 1.0,
+        language: settings.language || "en-KE",
+      }),
+    })
+      .then(async (res) => {
+        if (isMutedRef.current || controller.signal.aborted || myEpoch !== speechEpochRef.current) {
+          speechQueuePlayingRef.current = false;
+          return;
+        }
+        if (!res.ok) throw new Error("Neural TTS unavailable");
+        const blob = await res.blob();
+        if (isMutedRef.current || controller.signal.aborted || myEpoch !== speechEpochRef.current) {
+          speechQueuePlayingRef.current = false;
+          return;
+        }
+        const audioUrl = URL.createObjectURL(blob);
+        const audio = new Audio(audioUrl);
+        audio.volume = volumeRef.current;
+        activeAudioRef.current = audio;
+        audio.onplay = () => {
+          isSpeakingRef.current = true;
+          voiceDiagnostics.setTtsState("SPEAKING", "OPENAI_NEURAL");
+          if (machineRef.current.getState() !== "SPEAKING") {
+            dispatchEvent("SPEAKING_STARTED");
+            startWebBargeInMonitor();
+          }
+        };
+        audio.onended = () => {
+          URL.revokeObjectURL(audioUrl);
+          activeAudioRef.current = null;
+          onSegmentDone();
+        };
+        audio.onerror = () => {
+          URL.revokeObjectURL(audioUrl);
+          activeAudioRef.current = null;
+          if (!isMutedRef.current && myEpoch === speechEpochRef.current) {
+            speakWithBrowserFallback(nextSegment, onSegmentDone);
+          } else {
+            speechQueuePlayingRef.current = false;
+          }
+        };
+        await audio.play();
+      })
+      .catch((err) => {
+        if (err?.name === "AbortError" || isMutedRef.current || myEpoch !== speechEpochRef.current) {
+          speechQueuePlayingRef.current = false;
+          return;
+        }
+        speakWithBrowserFallback(nextSegment, onSegmentDone);
+      });
+  }, [
+    settings.voiceType,
+    settings.voiceSpeed,
+    settings.language,
+    releaseMicrophoneHardware,
+    speakWithBrowserFallback,
+    dispatchEvent,
+    startWebBargeInMonitor,
+    handleSpeechFinished,
+  ]);
+
+  const enqueueSpeechSegment = useCallback(
+    (segment: string) => {
+      if (
+        !settings.voiceEnabled ||
+        settings.autoSpeak === false ||
+        isMutedRef.current ||
+        typeof window === "undefined"
+      ) {
+        return;
+      }
+      const cleaned = MascotVoiceEngine.cleanTextForSpeech(segment);
+      if (!cleaned) return;
+      lastSpokenReplyRef.current = lastSpokenReplyRef.current
+        ? `${lastSpokenReplyRef.current} ${cleaned}`.trim()
+        : cleaned;
+      speechQueueRef.current.push(cleaned);
+      if (!speechQueuePlayingRef.current) {
+        drainSpeechQueue();
+      }
+    },
+    [settings.voiceEnabled, settings.autoSpeak, drainSpeechQueue],
+  );
+
+  // Persisted Speech Controls (Section 5.3)
+  const setVolume = useCallback((nextVolume: number) => {
+    const clamped = Math.min(1.0, Math.max(0.1, Number(nextVolume) || 1.0));
+    setVolumeState(clamped);
+    volumeRef.current = clamped;
+    if (activeAudioRef.current) {
+      activeAudioRef.current.volume = clamped;
+    }
+    try {
+      localStorage.setItem(VOLUME_STORAGE_KEY, String(clamped));
+    } catch { }
+  }, []);
+
+  const setVoiceProfile = useCallback((profile: "friendly" | "professional" | "executive") => {
+    setVoiceProfileState(profile);
+    voiceProfileRef.current = profile;
+    try {
+      localStorage.setItem(VOICE_PROFILE_STORAGE_KEY, profile);
+    } catch { }
+  }, []);
+
+  const toggleChimes = useCallback(() => {
+    setChimesEnabledState((prev) => {
+      const next = !prev;
+      chimesEnabledRef.current = next;
+      try {
+        localStorage.setItem(CHIMES_STORAGE_KEY, String(next));
+      } catch { }
+      return next;
+    });
+  }, []);
+
+  const togglePauseVoice = useCallback(() => {
+    if (machineRef.current.getState() === "PAUSED") {
+      dispatchEvent("RESUME_VOICE");
+    } else {
+      haltAudioOutput();
+      dispatchEvent("PAUSE_VOICE");
+    }
+  }, [dispatchEvent, haltAudioOutput]);
+
+  const replayLastResponse = useCallback(() => {
+    if (!lastSpokenReplyRef.current) return;
+    speak(lastSpokenReplyRef.current);
+  }, [speak]);
 
   // Switch between the 3 operating modes: NORMAL, HEY_SELLY, CONTINUOUS
   const setVoiceMode = useCallback(
@@ -2087,12 +2341,23 @@ export function useMascotVoice({
     permissionGranted,
     permissionStatusLabel,
     isMuted,
+    volume,
+    setVolume,
+    voiceProfile,
+    setVoiceProfile,
+    chimesEnabled,
+    toggleChimes,
+    isVoicePaused: lifecycleState === "PAUSED",
+    togglePauseVoice,
+    replayLastResponse,
+    hasLastSpokenReply: Boolean(lastSpokenReplyRef.current),
     audioLevel,
     isHardwareListening,
     liveTranscript,
     lastVoiceError,
     clearVoiceError: () => setLastVoiceError(null),
     speak,
+    enqueueSpeechSegment,
     stopSpeaking,
     interruptAndListen,
     startListeningForWakeWord,

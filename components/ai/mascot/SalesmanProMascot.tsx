@@ -42,6 +42,7 @@ const SalesmanProMascotInner: React.FC = () => {
     setUnreadCount,
     activeTaskCount,
     sendMessage,
+    cancelActiveRequest,
     executeActionCard,
     approveTicket,
   } = useMascotSession();
@@ -96,19 +97,27 @@ const SalesmanProMascotInner: React.FC = () => {
     (transcript: string, isVoice: boolean) => {
       voiceRef.current?.notifyProcessingStart?.(isVoice);
       let replyDispatched = false;
-      sendMessage(transcript, isVoice, (reply) => {
-        replyDispatched = true;
-        if (
+      const canSpeak = () =>
+        Boolean(
           voiceRef.current &&
           !voiceRef.current.isMuted &&
-          voiceRef.current.speak &&
-          settings.autoSpeak !== false
-        ) {
-          voiceRef.current.speak(reply);
-        } else {
-          voiceRef.current?.notifyProcessingEnd?.();
-        }
-      }).finally(() => {
+          settings.autoSpeak !== false,
+        );
+      sendMessage(transcript, isVoice, (reply) => {
+          replyDispatched = true;
+          if (canSpeak() && voiceRef.current.speak) {
+            voiceRef.current.speak(reply);
+          } else {
+            voiceRef.current?.notifyProcessingEnd?.();
+          }
+        },
+        (segment) => {
+          replyDispatched = true;
+          if (canSpeak() && voiceRef.current.enqueueSpeechSegment) {
+            voiceRef.current.enqueueSpeechSegment(segment);
+          }
+        },
+      ).finally(() => {
         // Guarantee voice state machine never gets stuck in PROCESSING if request errors or returns no reply
         if (!replyDispatched) {
           voiceRef.current?.notifyProcessingEnd?.();
@@ -117,6 +126,10 @@ const SalesmanProMascotInner: React.FC = () => {
     },
     [sendMessage, settings.autoSpeak],
   );
+
+  const handleVoiceInterrupt = useCallback(() => {
+    cancelActiveRequest();
+  }, [cancelActiveRequest]);
 
   const handleVoiceStateChange = useCallback(
     (vs: string) => {
@@ -137,6 +150,7 @@ const SalesmanProMascotInner: React.FC = () => {
     conversationId,
     onWakeWordDetected: handleWakeWordDetected,
     onTranscriptReady: handleTranscriptReady,
+    onInterrupt: handleVoiceInterrupt,
     onStateChange: handleVoiceStateChange,
   });
   voiceRef.current = voice;

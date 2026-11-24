@@ -89,6 +89,7 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
   const [localPanelTab, setLocalPanelTab] = useState<"CHAT" | "TASKS">("CHAT");
   const [showThreadHistory, setShowThreadHistory] = useState(false);
   const [showVoiceDiagnostics, setShowVoiceDiagnostics] = useState(false);
+  const [showVoiceSettings, setShowVoiceSettings] = useState(false);
 
   const inputText = mascotSession ? mascotSession.inputText : localInputText;
   const setInputText = mascotSession ? mascotSession.setInputText : setLocalInputText;
@@ -164,6 +165,26 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
+
+  // Keyboard accessibility: Escape stops active speaking or listening immediately
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (voiceController?.voiceState === "speaking") {
+          voiceController.stopSpeaking?.();
+        } else if (
+          voiceController?.voiceState === "capturing_speech" ||
+          voiceController?.voiceState === "wake_word_detected"
+        ) {
+          voiceController.stopListening?.();
+        } else if (showVoiceSettings) {
+          setShowVoiceSettings(false);
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [voiceController, showVoiceSettings]);
 
   // Auto-scroll to bottom of conversation
   useEffect(() => {
@@ -386,6 +407,23 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
               </button>
             )}
 
+            {/* Voice Controls Popover Trigger (Volume, Voice Profile, Replay, Pause, Chimes) */}
+            {voiceController?.setVolume && (
+              <button
+                type="button"
+                onClick={() => setShowVoiceSettings((prev) => !prev)}
+                title="Voice Settings (Volume, Voice Profile, Replay, Pause)"
+                aria-expanded={showVoiceSettings}
+                aria-label="Voice Settings"
+                className={`px-1.5 py-1 rounded-lg text-[10px] font-semibold border transition-colors cursor-pointer ${showVoiceSettings
+                  ? "bg-indigo-500/30 text-indigo-200 border-indigo-400/50"
+                  : "bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 border-white/10"
+                  }`}
+              >
+                Voice
+              </button>
+            )}
+
             {/* Voice Mute Toggle (single source of truth via voiceController.isMuted) */}
             <button
               type="button"
@@ -430,6 +468,80 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
           </div>
         </div>
       </div>
+
+      {/* 1b. COMPACT VOICE CONTROLS POPOVER (Volume, Voice Profile, Replay, Pause, Chimes) */}
+      {showVoiceSettings && voiceController && (
+        <div className="px-3.5 py-2.5 bg-slate-900 text-slate-100 border-b border-slate-700/80 text-xs space-y-2 shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-bold text-[11px] text-slate-300">Voice Profile</span>
+            <div className="flex items-center gap-1">
+              {(["friendly", "professional", "executive"] as const).map((profile) => (
+                <button
+                  key={profile}
+                  type="button"
+                  onClick={() => voiceController.setVoiceProfile?.(profile)}
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold capitalize transition cursor-pointer ${
+                    (voiceController.voiceProfile || "friendly") === profile
+                      ? "bg-indigo-600 text-white"
+                      : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  }`}
+                >
+                  {profile}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="selly-voice-volume" className="font-semibold text-[11px] text-slate-300 shrink-0">
+              Volume ({Math.round((voiceController.volume ?? 1) * 100)}%)
+            </label>
+            <input
+              id="selly-voice-volume"
+              type="range"
+              min={10}
+              max={100}
+              step={5}
+              value={Math.round((voiceController.volume ?? 1) * 100)}
+              onChange={(e) => voiceController.setVolume?.(Number(e.target.value) / 100)}
+              className="flex-1 accent-indigo-500 h-1.5 cursor-pointer"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-1.5 pt-0.5">
+            <button
+              type="button"
+              onClick={() => voiceController.replayLastResponse?.()}
+              disabled={!voiceController.hasLastSpokenReply}
+              className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-[10px] font-semibold text-sky-300 transition cursor-pointer"
+            >
+              Replay Latest
+            </button>
+            <button
+              type="button"
+              onClick={() => voiceController.togglePauseVoice?.()}
+              className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition cursor-pointer ${
+                voiceController.isVoicePaused
+                  ? "bg-amber-600 text-white"
+                  : "bg-slate-800 hover:bg-slate-700 text-slate-200"
+              }`}
+            >
+              {voiceController.isVoicePaused ? "Resume Voice" : "Pause Voice"}
+            </button>
+            <button
+              type="button"
+              onClick={() => voiceController.toggleChimes?.()}
+              className={`px-2 py-1 rounded-lg text-[10px] font-semibold transition cursor-pointer ${
+                voiceController.chimesEnabled !== false
+                  ? "bg-emerald-600/30 text-emerald-300 border border-emerald-500/40"
+                  : "bg-slate-800 text-slate-400"
+              }`}
+            >
+              Chimes: {voiceController.chimesEnabled !== false ? "On" : "Off"}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* 2. CONTEXT & AI CREDITS PILL BAR */}
       <div className="px-3.5 py-2 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200/70 dark:border-slate-800/80 flex items-center justify-between text-xs shrink-0">
@@ -811,19 +923,29 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
             className="p-3 bg-slate-50 dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-800 shrink-0"
           >
             {/* Single Contextual Voice Strip — at most ONE sleek bar shown, zero clutter when idle */}
+            <div aria-live="polite" aria-atomic="true">
             {isSpeakingNow ? (
               <div className="mb-2 px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/40 rounded-xl border border-indigo-200 dark:border-indigo-800 flex items-center justify-between text-xs text-indigo-700 dark:text-indigo-300">
                 <span className="flex items-center space-x-2">
                   <SpeakerWaveIcon className="w-4 h-4 text-indigo-500 animate-pulse" />
                   <span className="font-semibold">{settings?.name || "Selly"} is speaking...</span>
                 </span>
-                <button
-                  type="button"
-                  onClick={() => (voiceController?.interruptAndListen ? voiceController.interruptAndListen() : voiceController?.stopSpeaking?.())}
-                  className="text-[11px] font-bold bg-indigo-200/70 dark:bg-indigo-900/70 hover:bg-indigo-300 text-indigo-900 dark:text-indigo-100 px-2.5 py-0.5 rounded-lg transition cursor-pointer"
-                >
-                  Interrupt
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => voiceController?.stopSpeaking?.()}
+                    className="text-[11px] font-semibold bg-slate-200/80 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-2 py-0.5 rounded-lg transition cursor-pointer"
+                  >
+                    Stop
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => (voiceController?.interruptAndListen ? voiceController.interruptAndListen() : voiceController?.stopSpeaking?.())}
+                    className="text-[11px] font-bold bg-indigo-200/70 dark:bg-indigo-900/70 hover:bg-indigo-300 text-indigo-900 dark:text-indigo-100 px-2.5 py-0.5 rounded-lg transition cursor-pointer"
+                  >
+                    Interrupt
+                  </button>
+                </div>
               </div>
             ) : isCurrentlyListening ? (
               voiceController && voiceController.isHardwareListening === false ? (
@@ -908,6 +1030,7 @@ export const MascotChatPanel: React.FC<MascotChatPanelProps> = ({
                 </div>
               </div>
             ) : null}
+            </div>
 
             <div className="flex items-center space-x-2">
               {/* File Upload / Camera Trigger */}

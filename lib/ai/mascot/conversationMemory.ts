@@ -52,6 +52,10 @@ export interface UserPreferenceMemory {
   userId: string;
   preferredLanguage?: string;
   voiceSpeed?: number;
+  voiceVolume?: number;
+  voiceType?: "friendly" | "professional" | "executive";
+  chimesEnabled?: boolean;
+  listeningTimeoutSec?: number;
   conciseResponses?: boolean;
   frequentlyUsedCapabilities?: string[];
   updatedAt: number;
@@ -167,6 +171,34 @@ export class MascotConversationMemory {
           details: resultData,
           timestamp: Date.now(),
         };
+      } else if (
+        resultData.grossOrderValue !== undefined ||
+        resultData.netRevenue !== undefined ||
+        resultData.collectedRevenue !== undefined
+      ) {
+        session.lastReferencedEntity = {
+          type: "financial_report",
+          ids: [],
+          count: resultData.orderCount || 0,
+          details: resultData,
+          timestamp: Date.now(),
+        };
+      } else if (Array.isArray(resultData.customers) || resultData.customerCount !== undefined) {
+        const custArr = Array.isArray(resultData.customers) ? resultData.customers : [];
+        session.lastReferencedEntity = {
+          type: "customers",
+          ids: custArr.map((c: any) => c.id || c._id).filter(Boolean),
+          count: custArr.length || resultData.customerCount || 0,
+          details: resultData,
+          timestamp: Date.now(),
+        };
+      } else if (resultData.campaignId || resultData.campaign) {
+        session.lastReferencedEntity = {
+          type: "campaign",
+          ids: [resultData.campaignId || resultData.campaign?.id].filter(Boolean),
+          details: resultData,
+          timestamp: Date.now(),
+        };
       }
     }
   }
@@ -253,7 +285,75 @@ export class MascotConversationMemory {
       };
     }
 
+    // Reference Pattern 4: Sales / financial report follow-ups ("How does that compare with yesterday?", "What about yesterday?", "Show me more")
+    if (
+      lastEntity.type === "financial_report" &&
+      (/\b(compare\s+(?:that\s+)?with|how\s+does\s+(?:that|it|this)\s+compare|what\s+about\s+(?:yesterday|last\s+week|this\s+week|last\s+month)|vs\s+yesterday|show\s+me\s+more|open\s+that)\b/i.test(
+        promptLower,
+      ))
+    ) {
+      const prevSales = lastEntity.details?.grossOrderValue ?? lastEntity.details?.netRevenue ?? 0;
+      const prevOrders = lastEntity.details?.orderCount ?? lastEntity.count ?? 0;
+      return {
+        resolvedPrompt: `${userPrompt} (Sales Report Context: previous period had KES ${Number(prevSales).toLocaleString()} across ${prevOrders} orders)`,
+        referencedEntity: lastEntity,
+        contextNotes: `Resolved follow-up against previous financial report (KES ${Number(prevSales).toLocaleString()}, ${prevOrders} orders).`,
+      };
+    }
+
+    // Reference Pattern 5: Orders period follow-up ("What about yesterday?", "How about this week?")
+    if (
+      lastEntity.type === "orders" &&
+      /\b(what\s+about\s+(?:yesterday|today|this\s+week|last\s+week)|compare\s+with\s+yesterday|show\s+me\s+more|open\s+that)\b/i.test(
+        promptLower,
+      )
+    ) {
+      return {
+        resolvedPrompt: `Check orders: ${userPrompt} (Context: follow-up to previous orders query with ${lastEntity.count || 0} orders)`,
+        referencedEntity: lastEntity,
+        contextNotes: `Resolved follow-up period query against previous orders context.`,
+      };
+    }
+
+    // Reference Pattern 6: Generic "open that" / "show me more" / "cancel it"
+    if (/^(open that|show me more|cancel it|stop it|do the same)$/i.test(promptLower)) {
+      return {
+        resolvedPrompt: `${userPrompt} (Context: referring to recent ${lastEntity.type}${lastEntity.count ? ` — ${lastEntity.count} item(s)` : ""})`,
+        referencedEntity: lastEntity,
+        contextNotes: `Resolved generic reference "${userPrompt}" to ${lastEntity.type}.`,
+      };
+    }
+
     return { resolvedPrompt: userPrompt };
+  }
+
+  /**
+   * Layer B: Updates & caches User Preference Memory (voice speed, volume, voice profile, chimes, language).
+   */
+  public static updateUserPreferences(
+    userId: string,
+    patch: Partial<Omit<UserPreferenceMemory, "userId" | "updatedAt">>,
+  ): UserPreferenceMemory {
+    const key = userId || "anon";
+    const existing = userPreferenceCache.get(key) || {
+      userId: key,
+      preferredLanguage: "en-KE",
+      voiceSpeed: 1.0,
+      voiceVolume: 1.0,
+      voiceType: "friendly" as const,
+      chimesEnabled: true,
+      listeningTimeoutSec: 45,
+      conciseResponses: false,
+      updatedAt: Date.now(),
+    };
+    const updated: UserPreferenceMemory = {
+      ...existing,
+      ...patch,
+      userId: key,
+      updatedAt: Date.now(),
+    };
+    userPreferenceCache.set(key, updated);
+    return updated;
   }
 
   /**

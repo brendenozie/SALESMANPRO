@@ -29,6 +29,7 @@ import {
   MascotSettings,
 } from "@/lib/ai/mascot/types";
 import { DEFAULT_MASCOT_SETTINGS } from "@/lib/ai/mascot/settingsService";
+import { voiceDiagnostics } from "@/lib/ai/mascot/voiceDiagnostics";
 
 export interface MascotConversationSummary {
   conversationId: string;
@@ -75,7 +76,9 @@ export interface MascotSessionContextValue {
     userText: string,
     isVoice?: boolean,
     onSpeakReply?: (reply: string) => void,
+    onSpeakSegment?: (segment: string) => void,
   ) => Promise<void>;
+  cancelActiveRequest: () => void;
   executeActionCard: (card: MascotActionCard) => Promise<void>;
   approveTicket: (approvalId: string, action: "APPROVE" | "REJECT") => Promise<void>;
   startNewConversation: (title?: string) => Promise<void>;
@@ -132,6 +135,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
   const conversationIdRef = useRef<string | null>(conversationId);
   const inFlightRequestsRef = useRef<number>(0);
   const lastSubmittedPromptRef = useRef<{ text: string; at: number }>({ text: "", at: 0 });
+  const activeChatAbortRef = useRef<AbortController | null>(null);
   useEffect(() => {
     conversationIdRef.current = conversationId;
   }, [conversationId]);
@@ -465,12 +469,24 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
     [context?.companyId, resolvedCompanyId, conversationId, selectedAgentKey],
   );
 
+  const cancelActiveRequest = useCallback(() => {
+    if (activeChatAbortRef.current) {
+      try {
+        activeChatAbortRef.current.abort();
+      } catch {
+        // ignore abort error
+      }
+      activeChatAbortRef.current = null;
+    }
+  }, []);
+
   // 5. Send Message Handler
   const sendMessage = useCallback(
     async (
       userText: string,
       isVoice = false,
       onSpeakReply?: (reply: string) => void,
+      onSpeakSegment?: (segment: string) => void,
     ) => {
       const trimmed = userText.trim();
       if (!trimmed) return;
@@ -485,6 +501,14 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
         return;
       }
       lastSubmittedPromptRef.current = { text: trimmed, at: nowMs };
+
+      // Abort any obsolete in-flight stream when a new user turn supersedes it
+      cancelActiveRequest();
+      const abortController = new AbortController();
+      activeChatAbortRef.current = abortController;
+
+      const correlationId = voiceDiagnostics.getActiveCorrelationId();
+      voiceDiagnostics.markStage("timeToAiProcessingMs");
 
       const currentConvId = conversationIdRef.current || conversationId || undefined;
       const optimisticUserMsg: MascotMessage = {
@@ -506,18 +530,21 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
       setMascotState("thinking");
 
       let activeStreamMsgId: string | null = null;
+      let streamedSpeechStarted = false;
 
       try {
         const cid = context?.companyId || resolvedCompanyId || undefined;
         const res = await fetch("/api/ai/mascot/chat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: abortController.signal,
           body: JSON.stringify({
             message: trimmed,
             companyId: cid,
             currentPath: pathname,
             isVoice,
             conversationId: currentConvId,
+            correlationId,
             agentKey: selectedAgentKey,
             stream: true,
           }),
@@ -563,16 +590,35 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
               if (!line.startsWith("data:")) continue;
               try {
                 const parsed = JSON.parse(line.slice(5).trim());
-                if (parsed.type === "delta" && typeof parsed.delta === "string") {
+                if (parsed.type === "ack") {
+                  voiceDiagnostics.markStage("timeToAckMs");
+                } else if (
+                  parsed.type === "speech_segment" &&
+                  typeof parsed.segment === "string" &&
+                  parsed.segment.trim()
+                ) {
+                  if ((isVoice || settings.autoSpeak) && onSpeakSegment) {
+                    streamedSpeechStarted = true;
+                    onSpeakSegment(parsed.segment);
+                  }
+                } else if (parsed.type === "delta" && typeof parsed.delta === "string") {
+                  if (!accumulated) {
+                    voiceDiagnostics.markStage("timeToFirstTextMs");
+                  }
                   accumulated += parsed.delta;
                   setMessages((prev) =>
                     prev.map((m) => (m.id === streamMsgId ? { ...m, text: accumulated } : m)),
                   );
                 } else if (parsed.type === "done" && parsed.payload) {
+                  voiceDiagnostics.markStage("totalGenerationMs");
                   data = parsed.payload;
+                } else if (parsed.type === "error") {
+                  throw new Error(parsed.error || "Failed to reach AI assistant.");
                 }
-              } catch {
-                // Ignore malformed partial frame
+              } catch (parseErr: any) {
+                if (parseErr?.message && parseErr.message !== "Unexpected end of JSON input") {
+                  // Ignore malformed partial frame
+                }
               }
             }
           }
@@ -581,7 +627,11 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
           }
         } else {
           data = await res.json();
+          voiceDiagnostics.markStage("timeToFirstTextMs");
+          voiceDiagnostics.markStage("totalGenerationMs");
         }
+
+        if (abortController.signal.aborted) return;
 
         const resolvedConvId = data.conversationId || currentConvId;
         if (resolvedConvId && resolvedConvId !== conversationIdRef.current) {
@@ -624,13 +674,21 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
           updateCreditBalance(data.creditBalance);
         }
 
-        if ((isVoice || settings.autoSpeak) && data.reply && onSpeakReply) {
-          onSpeakReply(data.reply);
+        const replyToSpeak = data.spokenReply || data.reply;
+        if (!streamedSpeechStarted && (isVoice || settings.autoSpeak) && replyToSpeak && onSpeakReply) {
+          onSpeakReply(replyToSpeak);
         }
 
         // Refresh conversation list metadata ONLY without overwriting the active messages array
         refreshConversations(resolvedConvId, false);
       } catch (err: any) {
+        if (err?.name === "AbortError" || abortController.signal.aborted) {
+          // User interrupted or superseded this turn — remove empty streaming placeholder quietly
+          if (activeStreamMsgId) {
+            setMessages((prev) => prev.filter((m) => m.id !== activeStreamMsgId || m.text.trim().length > 0));
+          }
+          return;
+        }
         setMascotState("error");
         const errorMsg: MascotMessage = {
           id: `msg_${Date.now()}_err`,
@@ -649,6 +707,9 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
             : [...prev, errorMsg],
         );
       } finally {
+        if (activeChatAbortRef.current === abortController) {
+          activeChatAbortRef.current = null;
+        }
         inFlightRequestsRef.current = Math.max(0, inFlightRequestsRef.current - 1);
         if (inFlightRequestsRef.current === 0) {
           setLoading(false);
@@ -665,6 +726,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
       updateCreditBalance,
       refreshConversations,
       sanitizeAndDedupeMessages,
+      cancelActiveRequest,
     ],
   );
 
@@ -863,6 +925,7 @@ export const MascotProvider: React.FC<MascotProviderProps> = ({
         setUnreadCount,
         activeTaskCount,
         sendMessage,
+        cancelActiveRequest,
         executeActionCard,
         approveTicket,
         startNewConversation,

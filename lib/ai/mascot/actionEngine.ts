@@ -1784,6 +1784,8 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
       authorizedCapabilities,
       memorySummary: memoryWindow.summary,
       storeSlug,
+      isVoice: Boolean(entities.isVoice),
+      isReturningUser: memoryWindow.recentHistory.length > 0,
     });
 
     const activeUserMessage = `${followUp.enrichedPrompt}${catalogContext}`.trim();
