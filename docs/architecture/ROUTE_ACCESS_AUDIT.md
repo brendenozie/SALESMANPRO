@@ -1,13 +1,13 @@
 # SalesmanPro — Phase 1 Comprehensive Route & Access Control Audit
 
-Generated at: `2026-11-24T20:39:49.852Z` (scan duration: 4688ms)
+Generated at: `2026-11-24T21:03:35.982Z` (scan duration: 7504ms)
 
 ## 1. Executive Summary & Discovered Inventory Totals
 
 | Metric | Count |
 |---|---|
-| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3835** |
-| App Router Pages (`app/**/page.*`) | **1398** |
+| Total Registered Route Entries (Pages + API Methods + Server Actions) | **3837** |
+| App Router Pages (`app/**/page.*`) | **1400** |
 | API Route Handler Files (`app/**/route.*`) | **1474** |
 | Individual HTTP Method Handlers (GET/POST/PUT/PATCH/DELETE/etc.) | **2434** |
 | Server Action Files (`"use server"`) | **3** |
@@ -18,13 +18,13 @@ Generated at: `2026-11-24T20:39:49.852Z` (scan duration: 4688ms)
 | Routes With Server or Middleware Protection | **2794** |
 | Routes With Insufficient Protection Signals | **6** |
 | Routes With Module Dependencies | **380** |
-| Overlapping / Duplicate Route Policy Groups | **17** |
+| Overlapping / Duplicate Route Policy Groups | **19** |
 
 ## 2. Route Classification Breakdown (10 Required Classes)
 
 | Classification | Count |
 |---|---|
-| `PUBLIC` | 895 |
+| `PUBLIC` | 897 |
 | `AUTHENTICATED_USER` | 7 |
 | `STORE_TENANT` | 158 |
 | `ADMIN` | 1892 |
@@ -39,7 +39,7 @@ Generated at: `2026-11-24T20:39:49.852Z` (scan duration: 4688ms)
 
 | Risk Level | Count |
 |---|---|
-| `LOW` | 1282 |
+| `LOW` | 1284 |
 | `MEDIUM` | 1312 |
 | `HIGH` | 1048 |
 | `CRITICAL` | 193 |
@@ -58,7 +58,7 @@ Generated at: `2026-11-24T20:39:49.852Z` (scan duration: 4688ms)
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
-| `marketplace` | 89 |
+| `marketplace` | 91 |
 | `payments` | 78 |
 | `restaurant` | 34 |
 | `communication` | 32 |
@@ -78,7 +78,7 @@ Generated at: `2026-11-24T20:39:49.852Z` (scan duration: 4688ms)
 | `healthcare` | 126 |
 | `fitness` | 121 |
 | `services` | 117 |
-| `ghuba` | 89 |
+| `ghuba` | 91 |
 | `payments` | 78 |
 | `admin.library` | 53 |
 | `storefront.[slug]` | 45 |
@@ -125,7 +125,7 @@ Total flagged entries: **6** (first 60 shown below; full inventory in `data/rout
 
 ## 7. Overlapping / Duplicate Route Groups
 
-Total overlapping groups detected: **17** (first 30 shown below).
+Total overlapping groups detected: **19** (first 30 shown below).
 
 | Canonical Key | Variants |
 |---|---|
@@ -136,6 +136,8 @@ Total overlapping groups detected: **17** (first 30 shown below).
 | `/ghuba/checkout` | `/ghuba/checkout` (Overlapping normalized path); `/site/[slug]/ghuba/checkout` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
 | `/ghuba/download` | `/ghuba/download` (Overlapping normalized path); `/site/[slug]/ghuba/download` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
 | `/ghuba/feed` | `/ghuba/feed` (Overlapping normalized path); `/site/[slug]/ghuba/feed` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
+| `/ghuba/my-benefits` | `/ghuba/my-benefits` (Overlapping normalized path); `/site/[slug]/ghuba/my-benefits` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
+| `/ghuba/opportunities` | `/ghuba/opportunities` (Overlapping normalized path); `/site/[slug]/ghuba/opportunities` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
 | `/ghuba/ordertracking` | `/ghuba/orderTracking` (Overlapping normalized path); `/site/[slug]/ghuba/orderTracking` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
 | `/ghuba/productlist/[id]` | `/ghuba/productlist/[id]` (Overlapping normalized path); `/site/[slug]/ghuba/productlist/[id]` (Tenant-rewritten Ghuba mirror of /ghuba/*) |
 | `/ghuba/productlist` | `/ghuba/productlist` (Overlapping normalized path); `/site/[slug]/ghuba/productlist` (Tenant-rewritten Ghuba mirror of /ghuba/*) |

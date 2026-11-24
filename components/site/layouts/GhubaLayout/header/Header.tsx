@@ -22,7 +22,9 @@ import {
   Bars3BottomRightIcon,
   ArrowRightIcon,
   FilmIcon,
-  ShieldCheckIcon
+  ShieldCheckIcon,
+  SparklesIcon,
+  GiftIcon
 } from "@heroicons/react/24/outline";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter, usePathname } from "next/navigation";
@@ -277,6 +279,12 @@ const NavIcons = ({ user, cart, isDarkMode, setMode, isCartOpen, setIsCartOpen }
   );
 };
 
+const resolveSiteAwareLink = (path: string, link: string) => {
+  const m = (path || "").match(/^\/site\/([^/]+)/);
+  if (m && link.startsWith("/ghuba/")) return `/site/${m[1]}${link}`;
+  return link;
+};
+
 const DesktopMenu = ({ path }: { path: string }) => {
   const [mounted, setMounted] = useState(false);
   useEffect(() => { setMounted(true); }, []);
@@ -285,7 +293,8 @@ const DesktopMenu = ({ path }: { path: string }) => {
     <div className="hidden md:block w-full border-t border-zinc-100 dark:border-zinc-800/50">
       <ul className="container mx-auto flex items-center justify-center space-x-2 text-sm font-semibold text-zinc-600 dark:text-zinc-400 py-2">
         {menuItems.map(({ name, icon, link, isExternal }) => {
-          const isActive = !isExternal && (path === link || (link !== "/" && path?.startsWith(link)));
+          const resolvedLink = resolveSiteAwareLink(path, link);
+          const isActive = !isExternal && (path === resolvedLink || (resolvedLink !== "/" && path?.startsWith(resolvedLink)));
           const isLocal = mounted && typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.hostname.endsWith(".localhost"));
           const href = isExternal && isLocal ? "/stores" : link;
           return (
@@ -300,7 +309,7 @@ const DesktopMenu = ({ path }: { path: string }) => {
                 </a>
               ) : (
                 <Link
-                  href={link}
+                  href={resolvedLink}
                   prefetch={false}
                   className={`flex items-center px-4 py-2 rounded-full transition-all gap-2 active:scale-95 ${isActive
                       ? "bg-amber-500 text-zinc-950 font-bold shadow-sm"
@@ -687,6 +696,8 @@ const menuItems: MenuItem[] = [
   { name: "Reels Feed", icon: <FilmIcon className="w-5 h-5 text-amber-500" />, link: "/ghuba/feed" },
   { name: "All Products", icon: <DocumentTextIcon className="w-5 h-5" />, link: "/ghuba/productlist" },
   { name: "Categories", icon: <DocumentDuplicateIcon className="w-5 h-5" />, link: "/ghuba/categories" },
+  { name: "Grants & Offers", icon: <SparklesIcon className="w-5 h-5 text-emerald-500" />, link: "/ghuba/opportunities" },
+  { name: "My Benefits", icon: <GiftIcon className="w-5 h-5 text-emerald-500" />, link: "/ghuba/my-benefits" },
   { name: "Start Selling", icon: <BuildingLibraryIcon className="w-5 h-5 text-amber-500" />, link: "/ghuba/seller" },
   { name: "Deliver with Us", icon: <TruckIcon className="w-5 h-5 text-amber-500" />, link: "/ghuba/rider/join" },
   { name: "Track Order", icon: <TruckIcon className="w-5 h-5" />, link: "/ghuba/orderTracking" },

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-24T20:39:49.852Z",
+  "generatedAt": "2026-11-24T21:03:35.982Z",
   "totals": {
-    "totalRoutes": 3835,
-    "pages": 1398,
+    "totalRoutes": 3837,
+    "pages": 1400,
     "apiRouteFiles": 1474,
     "apiMethodHandlers": 2434,
     "serverActionFiles": 3,

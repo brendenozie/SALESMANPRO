@@ -1,9 +1,9 @@
 {
   "version": "1.0.0",
-  "generatedAt": "2026-11-24T20:39:49.852Z",
+  "generatedAt": "2026-11-24T21:03:35.982Z",
   "totals": {
-    "totalRoutes": 3835,
-    "pages": 1398,
+    "totalRoutes": 3837,
+    "pages": 1400,
     "apiRouteFiles": 1474,
     "apiMethodHandlers": 2434,
     "serverActionFiles": 3,
@@ -12,7 +12,7 @@
     "pagesRouterCount": 0
   },
   "byClassification": {
-    "PUBLIC": 895,
+    "PUBLIC": 897,
     "AUTHENTICATED_USER": 7,
     "STORE_TENANT": 158,
     "ADMIN": 1892,
@@ -24,13 +24,13 @@
     "AUTH_INFRASTRUCTURE": 23
   },
   "byType": {
-    "PAGE": 1398,
+    "PAGE": 1400,
     "API": 2424,
     "SERVER_ACTION": 3,
     "INTERNAL": 10
   },
   "byRiskLevel": {
-    "LOW": 1282,
+    "LOW": 1284,
     "MEDIUM": 1312,
     "HIGH": 1048,
     "CRITICAL": 193
@@ -51456,6 +51456,106 @@
       "module": "ghuba",
       "vertical": "marketplace",
       "sourceFile": "app/site/[slug]/ghuba/how-to-buy/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba"
+      ]
+    },
+    {
+      "routeId": "page:/site/[slug]/ghuba/my-benefits",
+      "pathPattern": "/site/[slug]/ghuba/my-benefits",
+      "httpMethod": "GET",
+      "name": "Site [slug] Ghuba My Benefits",
+      "description": "App Router page at /site/[slug]/ghuba/my-benefits",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/site/[slug]/ghuba/my-benefits/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "marketplace",
+        "ghuba"
+      ]
+    },
+    {
+      "routeId": "page:/site/[slug]/ghuba/opportunities",
+      "pathPattern": "/site/[slug]/ghuba/opportunities",
+      "httpMethod": "GET",
+      "name": "Site [slug] Ghuba Opportunities",
+      "description": "App Router page at /site/[slug]/ghuba/opportunities",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "ghuba",
+      "vertical": "marketplace",
+      "sourceFile": "app/site/[slug]/ghuba/opportunities/page.tsx",
       "isDynamic": true,
       "dynamicSegments": [
         "[slug]"

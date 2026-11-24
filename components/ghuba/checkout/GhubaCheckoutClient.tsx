@@ -34,6 +34,7 @@ import {
 } from "@heroicons/react/24/solid";
 import OrderReceiptModal from "@/components/site/OrderReceiptModal";
 import PaymentRecoveryWidget from "@/components/pay/PaymentRecoveryWidget";
+import { CheckoutBenefitsPanel, EvaluatedBreakdown } from "@/components/benefits/CheckoutBenefitsPanel";
 import {
   WhatsAppReceiptInput,
   formatWhatsAppReceiptText,
@@ -70,6 +71,7 @@ export default function GhubaCheckoutClient() {
     cvv: "",
     deliveryFee: "500",
     promoCode: "",
+    awardCode: "",
     paymentMethod: "mpesa",
     shippingMethod: "Shop-Pickup",
     shippingAddress: null as any,
@@ -80,6 +82,7 @@ export default function GhubaCheckoutClient() {
   const [placedOrderSummary, setPlacedOrderSummary] = useState<WhatsAppReceiptInput | null>(null);
   const [error, setError] = useState<Record<string, string>>({});
   const [discount, setDiscount] = useState(0);
+  const [benefitBreakdown, setBenefitBreakdown] = useState<EvaluatedBreakdown | null>(null);
   const [estimatedDelivery, setEstimatedDelivery] = useState("");
   const [trackingNumber, setTrackingNumber] = useState("");
   const [promoMessage, setPromoMessage] = useState("");
@@ -178,28 +181,16 @@ export default function GhubaCheckoutClient() {
     () => (formData.shippingMethod === "Shop-Pickup" ? 0 : formData.shippingMethod === "Standard" ? 500 : 1000),
     [formData.shippingMethod]
   );
-  const total = useMemo(
-    () => (subtotal + shippingCost) * (1 - discount),
-    [subtotal, shippingCost, discount]
+  const totalBenefitDiscount = useMemo(
+    () => (benefitBreakdown ? benefitBreakdown.totalBenefitValue : 0),
+    [benefitBreakdown]
   );
-
-  // Promo code validation
-  useEffect(() => {
-    const id = setTimeout(() => {
-      if (!formData.promoCode) {
-        setDiscount(0);
-        return setPromoMessage("");
-      }
-      if (formData.promoCode.toUpperCase() === "SAVE10") {
-        setDiscount(0.1);
-        setPromoMessage("10% discount applied successfully!");
-      } else {
-        setDiscount(0);
-        setPromoMessage("Invalid promo code");
-      }
-    }, 400);
-    return () => clearTimeout(id);
-  }, [formData.promoCode]);
+  const total = useMemo(() => {
+    if (benefitBreakdown) {
+      return Math.max(0, benefitBreakdown.finalPayableAmount + (benefitBreakdown.isZeroPayment ? 0 : shippingCost));
+    }
+    return Math.max(0, subtotal + shippingCost - discount);
+  }, [subtotal, shippingCost, discount, benefitBreakdown]);
 
   const validateStep = useCallback(() => {
     const errs: Record<string, string> = {};
@@ -265,12 +256,13 @@ export default function GhubaCheckoutClient() {
           },
           shippingMethod: formData.shippingMethod,
           delivery: formData.paymentMethod === "pickupatshop",
-          paymentOption: formData.paymentMethod,
+          paymentOption: benefitBreakdown?.isZeroPayment ? "benefit_grant" : formData.paymentMethod,
           totalPrice: parseFloat(total.toFixed(2)),
           name: formData.name,
           email: formData.email,
           phone: formData.phone,
-          promoCode: formData.promoCode,
+          promoCode: formData.promoCode || undefined,
+          awardCode: formData.awardCode || undefined,
           paymentData: {
             cardNumber: (formData.cardNumber || '').replace(/\s/g, ''),
             cardExpiry: formData.expiry,
@@ -725,25 +717,28 @@ export default function GhubaCheckoutClient() {
                   )}
 
                   <div className="pt-2">
-                    <label htmlFor="promoCode" className="block text-xs font-bold uppercase tracking-wider text-zinc-600 dark:text-zinc-400 mb-1.5">
-                      Have a Promo Code? (Try "SAVE10")
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="promoCode"
-                        name="promoCode"
-                        value={formData.promoCode}
-                        onChange={handleChange}
-                        placeholder="ENTER CODE"
-                        className="w-full p-3.5 uppercase tracking-wider bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700 rounded-2xl focus:outline-none focus:ring-2 focus:ring-amber-500 font-bold text-sm"
-                      />
-                      <TagIcon className="w-5 h-5 text-zinc-400 absolute right-4 top-1/2 -translate-y-1/2" />
-                    </div>
-                    {promoMessage && (
-                      <p className={`text-xs font-bold mt-1.5 ${discount > 0 ? "text-emerald-500" : "text-rose-500"}`}>
-                        {promoMessage}
-                      </p>
-                    )}
+                    <CheckoutBenefitsPanel
+                      companyId={storeFormData?.id || cart?.[0]?.companyId || undefined}
+                      resourceType="MARKETPLACE_LISTING"
+                      resourceId={cart?.length === 1 ? (cart[0]?.marketplaceListingId || cart[0]?.id) : undefined}
+                      originalPrice={subtotal}
+                      currency={currency}
+                      beneficiaryEmail={formData.email || session?.user?.email || undefined}
+                      onBreakdownChange={({ breakdown, couponCode, awardCode }) => {
+                        setBenefitBreakdown(breakdown);
+                        setDiscount(breakdown.totalBenefitValue);
+                        setFormData((fd) => ({
+                          ...fd,
+                          promoCode: couponCode,
+                          awardCode,
+                        }));
+                        setPromoMessage(
+                          breakdown.appliedBenefits.length > 0
+                            ? `${breakdown.appliedBenefits.length} benefit(s) applied`
+                            : ""
+                        );
+                      }}
+                    />
                   </div>
                 </motion.div>
               )}
@@ -840,7 +835,16 @@ export default function GhubaCheckoutClient() {
 
         {/* Desktop Sticky Order Summary Panel */}
         <div className="hidden lg:block lg:col-span-5 xl:col-span-4 sticky top-24">
-          <OrderSummary currency={currency} cart={cart} estimatedDelivery={estimatedDelivery} total={total} subtotal={subtotal} shippingCost={shippingCost} discount={discount} />
+          <OrderSummary
+            currency={currency}
+            cart={cart}
+            estimatedDelivery={estimatedDelivery}
+            total={total}
+            subtotal={subtotal}
+            shippingCost={benefitBreakdown?.isZeroPayment ? 0 : shippingCost}
+            discount={totalBenefitDiscount}
+            benefitBreakdown={benefitBreakdown}
+          />
         </div>
       </div>
     </div>
@@ -857,6 +861,7 @@ const OrderSummary = ({
   subtotal,
   shippingCost,
   discount,
+  benefitBreakdown,
 }: any) => (
   <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-xl">
     <div className="flex items-center gap-2 mb-6 pb-4 border-b border-zinc-200 dark:border-zinc-800">
@@ -912,10 +917,28 @@ const OrderSummary = ({
         <span className="font-bold text-zinc-900 dark:text-zinc-200">{currency} {shippingCost.toLocaleString()}</span>
       </div>
 
-      {discount > 0 && (
+      {benefitBreakdown?.promotionalDiscount > 0 && (
+        <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-bold">
+          <span>Promotional Discount</span>
+          <span>-{currency} {Number(benefitBreakdown.promotionalDiscount).toLocaleString()}</span>
+        </div>
+      )}
+      {benefitBreakdown?.couponDiscount > 0 && (
+        <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-bold">
+          <span>Coupon Discount</span>
+          <span>-{currency} {Number(benefitBreakdown.couponDiscount).toLocaleString()}</span>
+        </div>
+      )}
+      {benefitBreakdown?.grantContribution > 0 && (
+        <div className="flex justify-between text-indigo-600 dark:text-indigo-400 font-bold">
+          <span>Grant / Scholarship Contribution</span>
+          <span>-{currency} {Number(benefitBreakdown.grantContribution).toLocaleString()}</span>
+        </div>
+      )}
+      {!benefitBreakdown && discount > 0 && (
         <div className="flex justify-between text-emerald-500 font-bold">
-          <span>Discount (10%)</span>
-          <span>-{currency} {((subtotal + shippingCost) * discount).toLocaleString()}</span>
+          <span>Discount</span>
+          <span>-{currency} {Number(discount).toLocaleString()}</span>
         </div>
       )}
 

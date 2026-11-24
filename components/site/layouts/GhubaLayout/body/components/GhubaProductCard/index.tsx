@@ -174,10 +174,39 @@ function GhubaProductCardComponent({ product, toggleLike, likedItems, priority =
         </div>
       );
     }
+    const priceVal = Number(product.finalPrice ?? product.sellingPrice ?? 0);
+    if (product.hasGrant || product.grantAvailable) {
+      return (
+        <div className="absolute top-3 left-0 z-20 bg-emerald-600 text-white text-[10px] font-black px-3 py-1 rounded-r-full shadow-md uppercase tracking-wider">
+          Grant Available
+        </div>
+      );
+    }
+    if (product.isSponsored || product.sponsoredAccess) {
+      return (
+        <div className="absolute top-3 left-0 z-20 bg-indigo-600 text-white text-[10px] font-black px-3 py-1 rounded-r-full shadow-md uppercase tracking-wider">
+          Sponsored
+        </div>
+      );
+    }
+    if (priceVal === 0 && product.sellingPrice !== undefined) {
+      return (
+        <div className="absolute top-3 left-0 z-20 bg-teal-600 text-white text-[10px] font-black px-3 py-1 rounded-r-full shadow-md uppercase tracking-wider">
+          Free Offer
+        </div>
+      );
+    }
     if (product.discount > 0) {
       return (
         <div className="absolute top-3 left-0 z-20 bg-[#E63946] text-white text-[10px] font-black px-3 py-1 rounded-r-full shadow-md">
           {product.discount}% OFF
+        </div>
+      );
+    }
+    if (product.isOnOffer || product.isFlashDeal) {
+      return (
+        <div className="absolute top-3 left-0 z-20 bg-amber-500 text-zinc-950 text-[10px] font-black px-3 py-1 rounded-r-full shadow-md uppercase tracking-wider">
+          Limited Offer
         </div>
       );
     }

@@ -17,6 +17,7 @@ import UniversalSearchBar from "@/components/search/UniversalSearchBar";
 import { useInfiniteProducts } from "@/hooks/useInfiniteProducts";
 import { SkeletonGrid } from "@/components/site/layouts/GhubaLayout/body/components/SkeletonGrid/SkeletonGrid";
 import VirtualizedGrid from "./VirtualizedGrid";
+import { BenefitDiscoveryBar, BenefitFilterKey } from "@/components/benefits/BenefitDiscoveryBar";
 
 const POPULAR_CATEGORY_PILLS = [
   { name: "All", label: "All Items", icon: "✨" },
@@ -40,6 +41,9 @@ function ProductListContent() {
     searchParams.get('q') || searchParams.get('search') || ''
   );
   const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
+  const [benefitFilter, setBenefitFilter] = useState<BenefitFilterKey>(
+    ((searchParams.get("benefit") || "ALL").toUpperCase() as BenefitFilterKey) || "ALL"
+  );
 
   const [filters, setFilters] = useState<any>({
     brand: searchParams.getAll('brand'),
@@ -118,9 +122,21 @@ function ProductListContent() {
       const id = String(product.id || product._id || "");
       if (!id || seen.has(id)) return false;
       seen.add(id);
+      if (benefitFilter === "DISCOUNTED") {
+        return Number(product.discount || 0) > 0 || Boolean(product.isDiscounted || product.isOnOffer || product.isFlashDeal);
+      }
+      if (benefitFilter === "FREE_OFFERS") {
+        return Number(product.finalPrice ?? product.sellingPrice ?? 1) <= 0;
+      }
+      if (benefitFilter === "GRANTS") {
+        return Boolean(product.hasGrant || product.grantAvailable || product.isOnOffer);
+      }
+      if (benefitFilter === "SPONSORED") {
+        return Boolean(product.isSponsored || product.sponsoredAccess || product.isFeatured);
+      }
       return true;
     });
-  }, [data]);
+  }, [data, benefitFilter]);
 
   const totalProducts = data?.pages?.[0]?.meta?.total ?? flatProducts.length;
   const suggestions = data?.pages?.[0]?.suggestions;
@@ -179,6 +195,11 @@ function ProductListContent() {
       </div>
 
       <main className="md:col-span-3 min-h-[50vh] flex flex-col gap-4">
+        <BenefitDiscoveryBar
+          activeFilter={benefitFilter}
+          onSelectFilter={(next) => setBenefitFilter(next)}
+        />
+
         {/* Horizontal Category Quick Filter Rail */}
         <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none -mx-1 px-1">
           {POPULAR_CATEGORY_PILLS.map((pill) => {
