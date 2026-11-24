@@ -97,7 +97,12 @@ export async function notifyBenefitEvent(params: {
         actionUrl: "/ghuba/my-benefits",
         resourceId: params.entityId,
         recipientPolicy: { type: "SPECIFIC_USERS", userIds: [params.recipientUserId] },
-        channels: ["IN_APP", "EMAIL"],
+        channels:
+          params.eventType === "APPLICATION_APPROVED" ||
+          params.eventType === "COUPON_ISSUED" ||
+          params.eventType === "ENROLLMENT_ACTIVATED"
+            ? ["IN_APP", "EMAIL", "WHATSAPP"]
+            : ["IN_APP", "EMAIL"],
         idempotencyKey: `benefit:${params.eventType}:${params.entityId}:${params.recipientUserId}`,
         metadata: {
           programmeName: params.programmeName,

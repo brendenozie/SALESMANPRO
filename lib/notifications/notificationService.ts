@@ -17,6 +17,7 @@ import { RecipientResolver } from "./recipientResolver";
 import { enqueueNotificationJob, NotificationJobData } from "./queue/notificationQueue";
 import { EmailChannelAdapter } from "./channels/emailChannel";
 import { PushChannelAdapter } from "./channels/pushChannel";
+import { WhatsAppChannelAdapter } from "./channels/whatsappChannel";
 import { getRedisClient, isRedisAvailable } from "@/lib/redis";
 
 export class NotificationService {
@@ -201,6 +202,19 @@ export class NotificationService {
           resourceId: notification.resourceId,
           metadata: notification.metadata,
           channels,
+          recipientUserIds,
+        });
+      }
+
+      if (channels.includes("WHATSAPP")) {
+        await WhatsAppChannelAdapter.dispatch({
+          notificationId,
+          title: notification.title,
+          message: notification.message,
+          severity: notification.severity,
+          companyId: notification.companyId,
+          actionUrl: notification.actionUrl,
+          metadata: notification.metadata,
           recipientUserIds,
         });
       }

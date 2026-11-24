@@ -94,7 +94,7 @@ export type NotificationEventType =
 
 export type NotificationSeverity = "INFO" | "WARNING" | "CRITICAL";
 
-export type NotificationChannel = "IN_APP" | "EMAIL" | "PUSH" | "PUSH_ANDROID" | "PUSH_DESKTOP" | "SMS";
+export type NotificationChannel = "IN_APP" | "EMAIL" | "PUSH" | "PUSH_ANDROID" | "PUSH_DESKTOP" | "SMS" | "WHATSAPP";
 
 export type RecipientPolicyType =
   | "SPECIFIC_USERS"

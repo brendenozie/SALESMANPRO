@@ -10,6 +10,7 @@ import { getBullMQConnectionOptions } from "@/lib/redis";
 import { NOTIFICATION_QUEUE_NAME, NotificationJobData } from "./notificationQueue";
 import { EmailChannelAdapter } from "../channels/emailChannel";
 import { PushChannelAdapter } from "../channels/pushChannel";
+import { WhatsAppChannelAdapter } from "../channels/whatsappChannel";
 
 export function createNotificationWorker(): Worker<NotificationJobData> {
   const worker = new Worker<NotificationJobData>(
@@ -69,6 +70,20 @@ export function createNotificationWorker(): Worker<NotificationJobData> {
           resourceId: notification.resourceId,
           metadata: notification.metadata as any,
           channels,
+          recipientUserIds,
+        });
+      }
+
+      // 4. WhatsApp Cloud API channel dispatch
+      if (channels.includes("WHATSAPP")) {
+        await WhatsAppChannelAdapter.dispatch({
+          notificationId,
+          title: notification.title,
+          message: notification.message,
+          severity: notification.severity as any,
+          companyId: notification.companyId,
+          actionUrl: notification.actionUrl,
+          metadata: notification.metadata as any,
           recipientUserIds,
         });
       }
