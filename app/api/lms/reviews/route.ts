@@ -9,7 +9,6 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const payloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (request: Request, context: any) => {
-  const auth = { success: Boolean(context?.user?.id), user: context?.user as any, error: "Unauthorized" };
   const { searchParams } = new URL(request.url);
   const companyId = searchParams.get("companyId");
   const courseId = searchParams.get("courseId");
