@@ -6,7 +6,7 @@ import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheckIcon, ArrowRightIcon, StarIcon, TrophyIcon } from '@heroicons/react/24/solid';
 import { Award, Testimonial } from '@/types/typings';
-import { EditableElement } from '@/contexts/EditableContentContext';
+import { EditableElement, useEditableContent } from '@/contexts/EditableContentContext';
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -67,6 +67,7 @@ export default function SecurityHeroSectionLight({
   testimonials, 
   awards 
 }: HeroSectionProps) {
+  const { buildUrl } = useEditableContent();
 
   const primaryColor = themeSettings?.primaryColor || '#00A880';
   const secondaryColor = themeSettings?.secondaryColor || '#3B82F6';
@@ -159,7 +160,7 @@ export default function SecurityHeroSectionLight({
                 defaultValue="Initialize Assessment"
               >
                 <Link
-                  href="#contact"
+                  href={buildUrl('/security2/contact')}
                   className="inline-flex items-center gap-3 text-xs font-mono font-bold uppercase tracking-wider px-8 py-4 border transition-colors text-white justify-center" 
                   style={{ 
                     backgroundColor: primaryColor,
@@ -178,7 +179,7 @@ export default function SecurityHeroSectionLight({
                 defaultValue="View Services Index"
               >
                 <Link
-                  href="#services"
+                  href={buildUrl('/security2/products')}
                   className="inline-flex items-center gap-3 text-xs font-mono font-bold uppercase tracking-wider px-8 py-4 border border-gray-200 text-gray-900 hover:border-gray-900 transition-colors justify-center"
                 >
                   <ArrowRightIcon className="w-4 h-4" />

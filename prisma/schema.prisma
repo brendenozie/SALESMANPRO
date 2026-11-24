@@ -17186,4 +17186,78 @@ model StoreQualityTestRun {
   @@index([status])
 }
 
+// ============================================================
+// PHASE 6: DIGITAL PRODUCTS & DOWNLOAD ENTITLEMENTS
+// ============================================================
+
+enum DigitalAssetType {
+  EBOOK
+  PDF
+  TEMPLATE
+  SOFTWARE
+  AUDIO
+  VIDEO
+  COURSE_MATERIAL
+  ARTWORK
+  OTHER
+}
+
+enum DownloadEntitlementStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+  EXHAUSTED
+}
+
+model DigitalProductAsset {
+  id             String           @id @default(auto()) @map("_id") @db.ObjectId
+  companyId      String           @db.ObjectId
+  listingId      String           @db.ObjectId
+  productId      String?          @db.ObjectId
+  title          String
+  assetType      DigitalAssetType @default(PDF)
+  storageKey     String           // Private S3/R2 object key (never exposed publicly)
+  fileName       String
+  mimeType       String           @default("application/octet-stream")
+  fileSizeBytes  Int              @default(0)
+  version        String           @default("1.0")
+  maxDownloads   Int              @default(5)
+  linkTtlSeconds Int              @default(300)
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  entitlements DownloadEntitlement[]
+
+  @@index([companyId, listingId])
+  @@index([companyId, isActive])
+}
+
+model DownloadEntitlement {
+  id               String                    @id @default(auto()) @map("_id") @db.ObjectId
+  companyId        String                    @db.ObjectId
+  assetId          String                    @db.ObjectId
+  asset            DigitalProductAsset       @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  listingId        String                    @db.ObjectId
+  orderId          String
+  customerEmail    String
+  customerUserId   String?                   @db.ObjectId
+  status           DownloadEntitlementStatus @default(ACTIVE)
+  downloadCount    Int                       @default(0)
+  maxDownloads     Int                       @default(5)
+  expiresAt        DateTime?
+  revokedAt        DateTime?
+  revokedReason    String?
+  lastDownloadedAt DateTime?
+  downloadLogs     Json[]                    @default([])
+  createdAt        DateTime                  @default(now())
+  updatedAt        DateTime                  @updatedAt
+
+  @@unique([orderId, assetId])
+  @@index([companyId, customerEmail])
+  @@index([companyId, customerUserId])
+  @@index([orderId])
+}
+
+
 

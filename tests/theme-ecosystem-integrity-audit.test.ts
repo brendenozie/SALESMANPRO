@@ -17,6 +17,11 @@ import { applyWebsiteConfigToStoreData } from "@/lib/website-builder/applyWebsit
 import { getTenantProductPublicUrl, extractListingId } from "@/lib/ghuba-slug";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import { resolveDestinationFromToken } from "@/lib/auth/destinationResolver";
+import { computeDigitalAwareShipping, isDigitalCartItem } from "@/lib/shop/digital-checkout";
+import {
+  issueDownloadEntitlementsForPaidOrder,
+  authorizeAndGenerateSignedDownloadUrl,
+} from "@/lib/digital-products/entitlement-service";
 
 const ROOT = process.cwd();
 const LAYOUTS_DIR = path.join(ROOT, "components", "site", "layouts");
@@ -24,17 +29,26 @@ const APP_SITE_DIR = path.join(ROOT, "app", "site", "[slug]");
 
 let passed = 0;
 let failed = 0;
+const queue: Array<{ name: string; fn: () => void | Promise<void> }> = [];
 
-function test(name: string, fn: () => void) {
-  try {
-    fn();
-    passed++;
-    console.log(`  PASS  ${name}`);
-  } catch (err: any) {
-    failed++;
-    console.error(`  FAIL  ${name}`);
-    console.error(`        ${err?.message || err}`);
+function test(name: string, fn: () => void | Promise<void>) {
+  queue.push({ name, fn });
+}
+
+async function runAllTests() {
+  for (const t of queue) {
+    try {
+      await t.fn();
+      passed++;
+      console.log(`  PASS  ${t.name}`);
+    } catch (err: any) {
+      failed++;
+      console.error(`  FAIL  ${t.name}`);
+      console.error(`        ${err?.message || err}`);
+    }
   }
+  console.log(`\n=== Results: ${passed} PASSED, ${failed} FAILED ===\n`);
+  if (failed > 0) process.exit(1);
 }
 
 function walkTsx(dir: string, acc: string[] = []): string[] {
@@ -201,5 +215,73 @@ test("D2: Staff & role destination routing isolates roles to their store-specifi
   assert.strictEqual(resolveDestinationFromToken({ role: "STAFF", isActive: false }), "/unauthorized?reason=inactive");
 });
 
-console.log(`\n=== Results: ${passed} PASSED, ${failed} FAILED ===\n`);
-if (failed > 0) process.exit(1);
+test("C5: All 8 non-Duka Hero components wrap CTAs with buildUrl() and valid theme-specific routes", () => {
+  const heroChecks = [
+    { file: "EcommerceBikeLayout/body/components/HeroSlider/index.tsx", required: "/bikeecommerce/products" },
+    { file: "FashionLayout/body/components/HeroSlider/index.tsx", required: "/fashionecommerce/products" },
+    { file: "FurnitureLayout/body/components/HeroSlider/index.tsx", required: "/furnitureecommerce/products" },
+    { file: "HealthcareLayout/body/components/HeroSection/index.tsx", required: "/healthcare/booking" },
+    { file: "MarketplaceLayout/body/components/HeroSection/index.tsx", required: "/marketplace/products" },
+    { file: "NonprofitLayout/body/components/HeroSection/index.tsx", required: "/nonprofit/impact" },
+    { file: "SecurityLayout/body/components/HeroSection/index.tsx", required: "/security/contact" },
+    { file: "Security2Layout/body/components/HeroSection/index.tsx", required: "/security2/contact" },
+  ];
+  for (const chk of heroChecks) {
+    const c = fs.readFileSync(path.join(LAYOUTS_DIR, chk.file), "utf8");
+    assert.ok(c.includes("buildUrl("), `${chk.file} missing buildUrl() call`);
+    assert.ok(c.includes(chk.required), `${chk.file} missing route ${chk.required}`);
+  }
+});
+
+// --- LAYER E: PHASE 6 DIGITAL PRODUCTS & ENTITLEMENT ENGINE ---
+test("E1: Digital-only cart bypasses shipping charges and address requirement", () => {
+  const digitalCart = [
+    { id: "1", name: "Mastering Next.js E-Book", ebooks: [{ url: "private/book.pdf" }] },
+    { id: "2", name: "SaaS Pitch Deck Template", isDigital: true },
+  ];
+  const res = computeDigitalAwareShipping(digitalCart, 500);
+  assert.strictEqual(res.isDigitalOnly, true);
+  assert.strictEqual(res.requiresShipping, false);
+  assert.strictEqual(res.effectiveShippingCost, 0);
+  assert.strictEqual(isDigitalCartItem({ category: "E-books" }), true);
+});
+
+test("E2: Mixed digital + physical cart retains physical shipping requirement", () => {
+  const mixedCart = [
+    { id: "1", name: "PDF Study Guide", productType: "DIGITAL" },
+    { id: "2", name: "Hardcover Textbook", category: "Books" },
+  ];
+  const res = computeDigitalAwareShipping(mixedCart, 350);
+  assert.strictEqual(res.isDigitalOnly, false);
+  assert.strictEqual(res.hasDigitalItems, true);
+  assert.strictEqual(res.requiresShipping, true);
+  assert.strictEqual(res.effectiveShippingCost, 350);
+});
+
+test("E3: Digital entitlement service blocks issuance when paymentVerified=false and blocks unauthenticated downloads", async () => {
+  let threw = false;
+  try {
+    await issueDownloadEntitlementsForPaidOrder({
+      companyId: "507f1f77bcf86cd799439011",
+      orderId: "ord-123",
+      customerEmail: "buyer@example.com",
+      listingIds: ["507f1f77bcf86cd799439012"],
+      paymentVerified: false,
+    });
+  } catch (e: any) {
+    threw = String(e?.message || "").includes("PAYMENT_NOT_VERIFIED");
+  }
+  assert.strictEqual(threw, true, "Must reject entitlement issuance when paymentVerified is false");
+
+  const unauth = await authorizeAndGenerateSignedDownloadUrl({
+    companyId: "507f1f77bcf86cd799439011",
+    entitlementId: "507f1f77bcf86cd799439012",
+  });
+  assert.strictEqual(unauth.ok, false);
+  assert.strictEqual((unauth as any).status, 401);
+});
+
+runAllTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

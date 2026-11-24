@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheckIcon, ArrowRightIcon, LockClosedIcon } from '@heroicons/react/24/solid';
 import { StarIcon, TrophyIcon } from '@heroicons/react/24/solid'; 
 import { Award, Testimonial } from '@/types/typings'; 
-import { EditableElement } from '@/contexts/EditableContentContext'; 
+import { EditableElement, useEditableContent } from '@/contexts/EditableContentContext'; 
 
 // --- ADVANCED MICRO-ANIMATIONS ---
 const containerVariants = {
@@ -52,6 +52,7 @@ interface HeroSectionProps {
 }
 
 export default function PremiumSecurityHero({ name, themeSettings, tagline, heroSlides, testimonials, awards }: HeroSectionProps) {
+  const { buildUrl } = useEditableContent();
   const primaryColor = themeSettings?.primaryColor || '#00A880'; // e.g., Teal / Cyber Green
   const secondaryColor = themeSettings?.secondaryColor || '#3B82F6'; // e.g., Deep Tech Blue
 
@@ -161,7 +162,7 @@ export default function PremiumSecurityHero({ name, themeSettings, tagline, hero
                 type="text"
                 defaultValue="Request Infrastructure Audit"
               >
-                <Link href="#contact" className="group relative w-full sm:w-auto overflow-hidden rounded-xl">
+                <Link href={buildUrl('/security/contact')} className="group relative w-full sm:w-auto overflow-hidden rounded-xl">
                   <motion.div
                     whileHover={{ scale: 1.02 }}
                     whileTap={{ scale: 0.98 }}
@@ -180,7 +181,7 @@ export default function PremiumSecurityHero({ name, themeSettings, tagline, hero
                 type="text"
                 defaultValue="Our Architecture"
               >
-                <Link href="#services" className="group w-full sm:w-auto">
+                <Link href={buildUrl('/security/products')} className="group w-full sm:w-auto">
                   <motion.div
                     whileHover={{ scale: 1.02, backgroundColor: '#f9fafb' }}
                     whileTap={{ scale: 0.98 }}

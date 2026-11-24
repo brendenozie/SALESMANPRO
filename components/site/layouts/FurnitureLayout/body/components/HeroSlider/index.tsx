@@ -23,7 +23,7 @@ const defaultSlides: HeroSlide[] = [
     headline: 'The Art of\nMinimal Living',
     badgeText: 'Curated Textures',
     ctaText: 'Explore Series',
-    ctaLink: '/shop',
+    ctaLink: '/furnitureecommerce/products',
     companyId: '',
     productImageUrl: null,
     price: null,
@@ -42,7 +42,7 @@ const defaultSlides: HeroSlide[] = [
     headline: 'Form Follows\nFeeling',
     badgeText: 'Sustainably Sourced',
     ctaText: 'View Arrivals',
-    ctaLink: '/collection',
+    ctaLink: '/furnitureecommerce/categories',
     companyId: '',
     productImageUrl: null,
     price: null,
@@ -57,7 +57,7 @@ const defaultSlides: HeroSlide[] = [
 ];
 
 export default function HeroSlider({ heroSlides }: HeroSliderProps) {
-  const { isEditorMode } = useEditableContent();
+  const { buildUrl, isEditorMode } = useEditableContent();
   const slides = heroSlides?.length ? heroSlides : defaultSlides;
 
   const [current, setCurrent] = useState(0);
@@ -165,7 +165,7 @@ export default function HeroSlider({ heroSlides }: HeroSliderProps) {
                   defaultValue={slides[current].ctaText}
                 >
                   <Link
-                    href={slides[current].ctaLink || '#'}
+                    href={buildUrl(slides[current].ctaLink || '/furnitureecommerce/products')}
                     className="group relative px-10 py-5 bg-zinc-900 dark:bg-white
                       text-white dark:text-zinc-900 overflow-hidden inline-block"
                   >

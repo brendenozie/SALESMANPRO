@@ -6,10 +6,11 @@ import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { EditableElement } from '@/components/site/EditableElement';
-import { 
-  ArrowRightIcon, 
-  HeartIcon, 
-  ShieldCheckIcon, 
+import { useEditableContent } from '@/contexts/EditableContentContext';
+import {
+  ArrowRightIcon,
+  HeartIcon,
+  ShieldCheckIcon,
   SparklesIcon,
   ChevronLeftIcon,
   ChevronRightIcon
@@ -53,7 +54,7 @@ const DEFAULT_SLIDES: HeroSlide[] = [
     headline: 'Empowering Communities, Transforming Futures Together',
     subline: 'Your support enables us to provide education, healthcare, and sustainable development to those who need it most.',
     ctaText: 'Discover Our Initiatives',
-    ctaLink: '/initiatives',
+    ctaLink: '/nonprofit/impact',
     order: 1,
   },
   {
@@ -62,7 +63,7 @@ const DEFAULT_SLIDES: HeroSlide[] = [
     headline: 'Providing Quality Education To Every Child',
     subline: 'We build classrooms, supply essential learning materials, and train local educators to spark lifelong opportunities.',
     ctaText: 'Explore Educational Programs',
-    ctaLink: '/programs/education',
+    ctaLink: '/nonprofit/volunteer',
     order: 2,
   },
   {
@@ -71,19 +72,20 @@ const DEFAULT_SLIDES: HeroSlide[] = [
     headline: 'Delivering Vital Health Solutions Globally',
     subline: 'Establishing clean water sources, mobile medical clinics, and persistent nutritional support to remote regions.',
     ctaText: 'Support Healthcare Missions',
-    ctaLink: '/programs/health',
+    ctaLink: '/nonprofit/donate',
     order: 3,
   }
 ];
 
-export default function HeroSection({storeFormData}: {storeFormData: StoreForm}) {
+export default function HeroSection({ storeFormData }: { storeFormData: StoreForm }) {
+  const { buildUrl } = useEditableContent();
   let isEditorMode = false;
   let isPreviewMode = false;
   try {
     const ctx = useStoreContext();
     isEditorMode = ctx?.isEditorMode || false;
     isPreviewMode = ctx?.isPreviewMode || false;
-  } catch (e) {}
+  } catch (e) { }
 
   // Color Configurations - Pure colors, no gradients
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#2563EB'; // Professional Royal Blue
@@ -137,7 +139,7 @@ export default function HeroSection({storeFormData}: {storeFormData: StoreForm})
 
   return (
     <section id="home" className="relative min-h-screen lg:h-screen flex items-center justify-center bg-slate-50 text-slate-900 overflow-hidden font-sans pt-24 pb-16 lg:py-0">
-      
+
       {/* Editor Slide Switcher Toolbar */}
       {isEditorMode && !isPreviewMode && slides.length > 1 && (
         <div className="absolute top-24 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 bg-white/95 backdrop-blur-md px-4 py-2 rounded-full shadow-lg border border-slate-200 text-xs font-semibold text-slate-700">
@@ -149,11 +151,10 @@ export default function HeroSection({storeFormData}: {storeFormData: StoreForm})
                 setDirection(idx > currentIdx ? 'forward' : 'backward');
                 setCurrentIdx(idx);
               }}
-              className={`px-2.5 py-1 rounded-full transition-colors ${
-                idx === currentIdx
-                  ? 'bg-slate-900 text-white font-bold'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
+              className={`px-2.5 py-1 rounded-full transition-colors ${idx === currentIdx
+                ? 'bg-slate-900 text-white font-bold'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
             >
               {idx + 1}
             </button>
@@ -165,12 +166,12 @@ export default function HeroSection({storeFormData}: {storeFormData: StoreForm})
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#e2e8f0_1px,transparent_1px),linear-gradient(to_bottom,#e2e8f0_1px,transparent_1px)] bg-[size:40px_40px] opacity-[0.4] pointer-events-none" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
-        
+
         {/* Left Column: Typography Content & Controls */}
         <div className="lg:col-span-7 flex flex-col justify-between h-full space-y-8 lg:space-y-12">
-          
+
           <AnimatePresence mode="wait" custom={direction}>
-            <motion.div 
+            <motion.div
               key={activeSlide.id}
               custom={direction}
               variants={slideVariants}
@@ -196,7 +197,7 @@ export default function HeroSection({storeFormData}: {storeFormData: StoreForm})
                     const highlightWords = ["Empowering", "Transforming", "Together", "Futures", "Communities", "Quality", "Education", "Vital", "Health"];
                     const cleanWord = word.replace(/[.,]/g, "");
                     const isHighlighted = highlightWords.includes(cleanWord);
-                    
+
                     return (
                       <span key={index} className="inline-block mr-2.5">
                         {isHighlighted ? (
@@ -226,7 +227,7 @@ export default function HeroSection({storeFormData}: {storeFormData: StoreForm})
               {/* CTAs */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
                 <Link
-                  href={activeSlide.ctaLink}
+                  href={buildUrl(activeSlide.ctaLink || '/nonprofit/impact')}
                   className="group relative flex items-center justify-center gap-2 px-8 py-4 rounded-xl font-bold text-base transition-all duration-200 shadow-md active:scale-[0.98]"
                   style={{ backgroundColor: primaryColor, color: secondaryColor }}
                 >
@@ -241,7 +242,7 @@ export default function HeroSection({storeFormData}: {storeFormData: StoreForm})
                 </Link>
 
                 <Link
-                  href="/#donate"
+                  href={buildUrl("/nonprofit/donate")}
                   className="group flex items-center justify-center gap-2 border-2 border-slate-300 hover:border-slate-400 bg-white px-8 py-4 rounded-xl font-bold text-base text-slate-800 transition-all duration-200 active:scale-[0.98] shadow-sm"
                 >
                   <HeartIcon className="w-5 h-5 text-rose-500 group-hover:scale-105 transition-transform" />
@@ -253,10 +254,10 @@ export default function HeroSection({storeFormData}: {storeFormData: StoreForm})
 
           {/* Controls & Mini Bar */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 pt-6 border-t border-slate-200 w-full">
-            
+
             {/* Slide Navigation Selectors */}
             <div className="flex items-center gap-4">
-              <button 
+              <button
                 onClick={handlePrev}
                 className="p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-all shadow-sm active:scale-95"
                 aria-label="Previous Slide"
@@ -273,15 +274,14 @@ export default function HeroSection({storeFormData}: {storeFormData: StoreForm})
                       setDirection(idx > currentIdx ? 'forward' : 'backward');
                       setCurrentIdx(idx);
                     }}
-                    className={`h-2.5 rounded-full transition-all duration-300 ${
-                      idx === currentIdx ? 'w-8 bg-slate-900' : 'w-2.5 bg-slate-200 hover:bg-slate-300'
-                    }`}
+                    className={`h-2.5 rounded-full transition-all duration-300 ${idx === currentIdx ? 'w-8 bg-slate-900' : 'w-2.5 bg-slate-200 hover:bg-slate-300'
+                      }`}
                     aria-label={`Go to slide ${idx + 1}`}
                   />
                 ))}
               </div>
 
-              <button 
+              <button
                 onClick={handleNext}
                 className="p-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 transition-all shadow-sm active:scale-95"
                 aria-label="Next Slide"
@@ -301,9 +301,9 @@ export default function HeroSection({storeFormData}: {storeFormData: StoreForm})
 
         {/* Right Column: Visual Image frame with floating non-gradient metric blocks */}
         <div className="lg:col-span-5 relative flex justify-center items-center w-full aspect-square max-w-[500px] lg:max-w-none mx-auto">
-          
+
           <AnimatePresence mode="wait">
-            <motion.div 
+            <motion.div
               key={activeSlide.id}
               initial={{ scale: 0.96, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}

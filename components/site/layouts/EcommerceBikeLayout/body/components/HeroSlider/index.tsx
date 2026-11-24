@@ -50,18 +50,18 @@ const slideVariants = {
 
 const watermarkVariants = {
   enter: { opacity: 0, scale: 0.85, x: '-45%' },
-  center: { 
-    opacity: 0.04, 
-    scale: 1, 
+  center: {
+    opacity: 0.04,
+    scale: 1,
     x: '-50%',
-    transition: { duration: 1.2, ease: [0.16, 1, 0.3, 1] } 
+    transition: { duration: 1.2, ease: [0.16, 1, 0.3, 1] }
   },
   exit: { opacity: 0, scale: 1.05, transition: { duration: 0.4 } }
 };
 
 export default function PerformanceHeroSlider({ heroSlides, themeSettings }: HeroSliderProps) {
   const primaryColor = themeSettings?.primaryColor || '#FF6B00';
-  const { isEditorMode } = useEditableContent();
+  const { buildUrl, isEditorMode } = useEditableContent();
   const [current, setCurrent] = useState(0);
   const [direction, setDirection] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
@@ -126,7 +126,7 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
   const headlineWords = activeSlide?.headline?.split(' ') || [];
 
   return (
-    <section 
+    <section
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       className="relative w-full min-h-[100svh] lg:h-screen flex items-center overflow-hidden bg-[#EFEFEF] select-none font-sans"
@@ -150,12 +150,12 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
 
       {/* BACKGROUND TEXT WATERMARK AND RADIAL AMBIENT GLOW */}
       <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden">
-        <div 
-          className="absolute inset-0 opacity-40 transition-all duration-1000 ease-in-out" 
-          style={{ background: `radial-gradient(circle at 75% 50%, ${primaryColor}20 0%, transparent 60%)` }} 
+        <div
+          className="absolute inset-0 opacity-40 transition-all duration-1000 ease-in-out"
+          style={{ background: `radial-gradient(circle at 75% 50%, ${primaryColor}20 0%, transparent 60%)` }}
         />
         <AnimatePresence initial={false} custom={direction}>
-          <motion.h2 
+          <motion.h2
             key={`watermark-${activeSlide.id}`}
             variants={watermarkVariants}
             initial="enter"
@@ -169,7 +169,7 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
       </div>
 
       <div className="container mx-auto px-6 sm:px-8 md:px-12 lg:px-16 xl:px-20 relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-y-8 lg:gap-12 items-center w-full h-full pt-20 pb-32 lg:py-0">
-        
+
         {/* TEXT CONTENT COLUMN */}
         <div className="lg:col-span-5 order-2 lg:order-1 flex flex-col justify-center text-center lg:text-left z-20">
           <AnimatePresence mode="wait" custom={direction}>
@@ -195,7 +195,7 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
                   </span>
                 </EditableElement>
               </div>
-              
+
               <EditableElement
                 targetId={`home.hero.slides.${current}.headline`}
                 label="Hero Headline"
@@ -204,8 +204,8 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
               >
                 <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-8xl font-black text-stone-900 leading-[0.9] tracking-tighter uppercase italic flex flex-col">
                   {headlineWords.map((word, i) => (
-                    <span 
-                      key={i} 
+                    <span
+                      key={i}
                       className={i === 0 ? "block" : "block text-transparent"}
                       style={i !== 0 ? { WebkitTextStroke: '1.5px #1c1917' } : {}}
                     >
@@ -214,7 +214,7 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
                   ))}
                 </h1>
               </EditableElement>
-              
+
               <EditableElement
                 targetId={`home.hero.slides.${current}.subline`}
                 label="Hero Subline"
@@ -234,17 +234,17 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
                   defaultValue={activeSlide.ctaText}
                 >
                   <Link
-                    href={activeSlide.ctaLink || '/shop'}
+                    href={buildUrl(activeSlide.ctaLink || '/bikeecommerce/products')}
                     className="w-full sm:w-auto group relative overflow-hidden px-10 py-5 bg-stone-900 text-white font-bold text-xs uppercase tracking-widest transition-transform active:scale-[0.98] rounded-none shadow-xl inline-block"
                   >
                     <span className="relative z-10 block transition-transform duration-300 group-hover:translate-x-1">{activeSlide.ctaText}</span>
-                    <div 
-                      className="absolute inset-0 translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0" 
+                    <div
+                      className="absolute inset-0 translate-y-full transition-transform duration-300 ease-out group-hover:translate-y-0"
                       style={{ backgroundColor: primaryColor }}
                     />
                   </Link>
                 </EditableElement>
-                
+
                 {activeSlide.price && (
                   <div className="flex items-center gap-4 shrink-0">
                     <div className="h-10 w-[1px] bg-stone-300 hidden sm:block" />
@@ -279,11 +279,11 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
               className="relative w-full h-full max-w-[320px] sm:max-w-[500px] lg:max-w-none flex items-center justify-center"
             >
               {/* ACCENT AMBIENT CHASSIS CORE LIGHT GLOW */}
-              <div 
+              <div
                 className="absolute inset-0 -z-10 blur-[100px] opacity-25 rounded-full scale-75 transition-all duration-1000 translate-y-4"
-                style={{ backgroundColor: primaryColor }} 
+                style={{ backgroundColor: primaryColor }}
               />
-              
+
               <div className="relative w-full h-full">
                 <EditableElement
                   targetId={`home.hero.slides.${current}.imageUrl`}
@@ -304,9 +304,9 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
               </div>
 
               {/* TELEMETRY PERFORMANCE FLOATING CHIP */}
-              <motion.div 
-                initial={{ scale: 0, opacity: 0 }} 
-                animate={{ scale: 1, opacity: 1 }} 
+              <motion.div
+                initial={{ scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
                 transition={{ delay: 0.45, type: 'spring', stiffness: 90 }}
                 className="absolute top-[12%] right-[2%] md:right-[10%] lg:right-[4%] p-4 bg-white/90 backdrop-blur-xl border border-white border-b-stone-200/80 shadow-xl rounded-2xl hidden sm:flex items-center gap-3.5 text-left"
               >
@@ -320,9 +320,9 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
               </motion.div>
 
               {/* FRAME PROFILE FLOATING CHIP */}
-              <motion.div 
-                initial={{ scale: 0, opacity: 0 }} 
-                animate={{ scale: 1, opacity: 1 }} 
+              <motion.div
+                initial={{ scale: 0, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
                 transition={{ delay: 0.55, type: 'spring', stiffness: 90 }}
                 className="absolute bottom-[8%] left-0 md:left-[8%] lg:left-0 p-4 bg-white/90 backdrop-blur-xl border border-white border-b-stone-200/80 shadow-xl rounded-2xl hidden sm:flex items-center gap-3.5 text-left"
               >
@@ -349,24 +349,24 @@ export default function PerformanceHeroSlider({ heroSlides, themeSettings }: Her
                   key={i}
                   onClick={() => handleGoTo(i)}
                   className="h-1.5 rounded-full transition-all duration-500 focus:outline-none"
-                  style={{ 
-                    width: i === current ? '28px' : '6px', 
-                    backgroundColor: i === current ? '#1c1917' : '#cbd5e1' 
+                  style={{
+                    width: i === current ? '28px' : '6px',
+                    backgroundColor: i === current ? '#1c1917' : '#cbd5e1'
                   }}
                   aria-label={`Jump to presentation deck page index 0${i + 1}`}
                 />
               ))}
             </div>
             <div className="flex gap-0.5">
-              <button 
-                onClick={handlePrev} 
+              <button
+                onClick={handlePrev}
                 className="p-3 bg-stone-900/5 hover:bg-stone-900 hover:text-white rounded-full transition-colors active:scale-95 focus:outline-none"
                 aria-label="Previous slider slide panel view"
               >
                 <ChevronLeftIcon className="w-4 h-4" />
               </button>
-              <button 
-                onClick={handleNext} 
+              <button
+                onClick={handleNext}
                 className="p-3 bg-stone-900/5 hover:bg-stone-900 hover:text-white rounded-full transition-colors active:scale-95 focus:outline-none"
                 aria-label="Next slider slide panel view"
               >

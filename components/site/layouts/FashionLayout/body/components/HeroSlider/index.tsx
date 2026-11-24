@@ -18,7 +18,7 @@ export interface HeroSliderProps {
 }
 
 export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProps) {
-  const { isEditorMode } = useEditableContent();
+  const { buildUrl, isEditorMode } = useEditableContent();
   const primary = themeSettings?.primaryColor || '#18181b';
   
   const [current, setCurrent] = useState(0);
@@ -32,14 +32,14 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
       subline: 'Autumn / Winter 2026',
       headline: 'The Art of\nMinimalist Luxury',
       ctaText: 'Discover Collection',
-      ctaLink: '/shop',
+      ctaLink: '/fashionecommerce/products',
     },
     {
       imageUrl: 'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?q=80&w=2000',
       subline: 'Limited Edition',
       headline: 'Elevated $Basics$ For\nModern Life',
       ctaText: 'Shop the Drop',
-      ctaLink: '/shop',
+      ctaLink: '/fashionecommerce/products',
     }
   ];
 
@@ -152,7 +152,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
           {/* CTA */}
           <div className="flex flex-col sm:flex-row gap-6 justify-center items-center">
             <Link
-              href={data[current].ctaLink || '#'}
+              href={buildUrl(data[current].ctaLink || '/fashionecommerce/products')}
               className="px-10 py-5 bg-white text-zinc-950 text-[10px] font-black uppercase tracking-[0.3em] hover:bg-zinc-200 transition-all duration-300"
             >
               <EditableElement

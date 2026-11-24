@@ -65,7 +65,7 @@ interface HealthcareHeroProps {
 }
 
 export default function HealthcareHero({ heroSlides, slug, themeSettings }: HealthcareHeroProps) {
-  const { isEditorMode, isPreviewMode } = useEditableContent();
+  const { buildUrl, isEditorMode, isPreviewMode } = useEditableContent();
   const [activeSlideIndex, setActiveSlideIndex] = React.useState(0);
 
   const defaultSlide = {
@@ -75,7 +75,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
     imageUrl: "https://images.unsplash.com/photo-1576091160550-fd419dba48e0?q=80&w=2070&auto=format&fit=crop",
     productImageUrl: "https://images.unsplash.com/photo-1576091160550-fd419dba48e0?q=80&w=2070&auto=format&fit=crop",
     ctaText: "Schedule Consultation",
-    ctaLink: `/${slug || 'unbite-healthcare'}/booking`,
+    ctaLink: `/healthcare/booking`,
     badgeText: "✨ Telehealth Appointments Open",
   };
 
@@ -95,8 +95,8 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
               key={idx}
               onClick={() => setActiveSlideIndex(idx)}
               className={`px-2.5 py-1 rounded-full font-bold transition-all ${activeSlideIndex === idx
-                  ? 'bg-teal-600 text-white shadow-sm'
-                  : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
+                ? 'bg-teal-600 text-white shadow-sm'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
                 }`}
             >
               #{idx + 1}
@@ -225,7 +225,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
           <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
             {ctaLink && (
               <Link
-                href={ctaLink}
+                href={buildUrl(ctaLink)}
                 className="group relative flex items-center justify-center px-8 py-4 rounded-2xl text-white font-bold shadow-lg transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 hover:shadow-xl"
                 style={{ backgroundColor: primaryColor }}
               >
@@ -244,7 +244,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
             )}
 
             <Link
-              href={`/${slug}/contact`}
+              href={buildUrl(`/healthcare/contact`)}
               className="group flex items-center justify-center px-8 py-4 rounded-2xl bg-white text-slate-700 font-semibold border border-slate-200 shadow-sm transition-all duration-300 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300"
             >
               <PlayCircleIcon className="w-5 h-5 mr-3 text-slate-400 group-hover:text-teal-600 transition-colors" />

@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { StoreForm } from "@/types/typings";
-import { EditableElement } from "@/contexts/EditableContentContext";
+import { EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 import { useVisualEditor } from "@/hooks/useVisualEditor";
 
 // Loader remains the same
@@ -27,7 +27,7 @@ const defaultSlides = [
     badgeText:
       "Out too the been like hard off. Improve enquire welcome own beloved matters her.",
     ctaText: "Buy Now",
-    ctaLink: "/shop",
+    ctaLink: "/marketplace/products",
   },
   {
     imageUrl:
@@ -36,12 +36,13 @@ const defaultSlides = [
     subline: "Awesome",
     badgeText: "Discover fresh drops and timeless classics. Comfort and style perfectly combined.",
     ctaText: "Shop Now",
-    ctaLink: "/collection",
+    ctaLink: "/marketplace/categories",
   },
 ];
 
 export default function HeroBanner({ storeFormData }: HeroBannerProps) {
   const { isEditorMode } = useVisualEditor();
+  const { buildUrl } = useEditableContent();
   const carouselRef = useRef<HTMLDivElement>(null);
   const [activeSlideIndex, setActiveSlideIndex] = useState(0);
 
@@ -56,14 +57,14 @@ export default function HeroBanner({ storeFormData }: HeroBannerProps) {
   const slides =
     storeFormData?.heroSlides && storeFormData.heroSlides.length > 0
       ? storeFormData.heroSlides.map((s, idx) => ({
-          id: idx.toString(),
-          imageUrl: s.imageUrl || defaultSlides[idx % defaultSlides.length].imageUrl,
-          headline: s.headline || defaultSlides[idx % defaultSlides.length].headline,
-          subline: s.subline || defaultSlides[idx % defaultSlides.length].subline,
-          badgeText: (s as any).badgeText || defaultSlides[idx % defaultSlides.length].badgeText,
-          ctaText: s.ctaText || defaultSlides[idx % defaultSlides.length].ctaText,
-          ctaLink: s.ctaLink || defaultSlides[idx % defaultSlides.length].ctaLink,
-        }))
+        id: idx.toString(),
+        imageUrl: s.imageUrl || defaultSlides[idx % defaultSlides.length].imageUrl,
+        headline: s.headline || defaultSlides[idx % defaultSlides.length].headline,
+        subline: s.subline || defaultSlides[idx % defaultSlides.length].subline,
+        badgeText: (s as any).badgeText || defaultSlides[idx % defaultSlides.length].badgeText,
+        ctaText: s.ctaText || defaultSlides[idx % defaultSlides.length].ctaText,
+        ctaLink: s.ctaLink || defaultSlides[idx % defaultSlides.length].ctaLink,
+      }))
       : defaultSlides.map((s, idx) => ({ ...s, id: idx.toString() }));
 
   const currentSlide = slides[activeSlideIndex] || slides[0];
@@ -82,11 +83,10 @@ export default function HeroBanner({ storeFormData }: HeroBannerProps) {
                 key={idx}
                 type="button"
                 onClick={() => setActiveSlideIndex(idx)}
-                className={`px-3 py-1 rounded-md font-medium transition-colors ${
-                  activeSlideIndex === idx
-                    ? "bg-indigo-600 text-white shadow-sm"
-                    : "bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
+                className={`px-3 py-1 rounded-md font-medium transition-colors ${activeSlideIndex === idx
+                  ? "bg-indigo-600 text-white shadow-sm"
+                  : "bg-slate-800 text-slate-300 hover:bg-slate-700"
+                  }`}
               >
                 Slide #{idx + 1}
               </button>
@@ -170,7 +170,7 @@ export default function HeroBanner({ storeFormData }: HeroBannerProps) {
               defaultValue={currentSlide.ctaText}
             >
               <Link
-                href={currentSlide.ctaLink}
+                href={buildUrl(currentSlide.ctaLink || "/marketplace/products")}
                 className="px-8 py-3 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-full text-lg font-semibold shadow-xl hover:scale-105 transition"
               >
                 {currentSlide.ctaText}
@@ -248,7 +248,7 @@ export default function HeroBanner({ storeFormData }: HeroBannerProps) {
                     defaultValue={s.ctaText}
                   >
                     <Link
-                      href={s.ctaLink}
+                      href={buildUrl(s.ctaLink || "/marketplace/products")}
                       className="px-4 py-2 bg-indigo-600 text-white rounded-full text-sm font-medium hover:bg-indigo-700 transition inline-block"
                     >
                       {s.ctaText}
