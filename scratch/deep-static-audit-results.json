@@ -1,13 +1,13 @@
 {
   "summary": {
     "totalFilesScanned": 1383,
-    "withApiHandlerCount": 1026,
+    "withApiHandlerCount": 1029,
     "withApiHandlerAuthDisabledCount": 16,
-    "withApiHandlerTenantDisabledCount": 87,
+    "withApiHandlerTenantDisabledCount": 88,
     "unauthenticatedAdminOrSuperAdminCount": 0,
     "unauthenticatedFinancialOrOrdersCount": 0,
-    "bodyCompanyIdTrustRiskCount": 0,
-    "errorMessageLeakageCount": 0,
+    "bodyCompanyIdTrustRiskCount": 3,
+    "errorMessageLeakageCount": 1,
     "unboundedFindManyCount": 0,
     "nPlusOneLoopsCount": 0,
     "hardcodedAuthSecretCount": 0,
@@ -18,14 +18,60 @@
     "totalFilesScanned": 1383,
     "unauthenticatedAdminOrSuperAdmin": [],
     "unauthenticatedFinancialOrOrders": [],
-    "bodyCompanyIdTrustRisk": [],
-    "errorMessageLeakage": [],
+    "bodyCompanyIdTrustRisk": [
+      {
+        "routeFile": "app/api/admin/attendance/biometric/route.ts",
+        "endpoint": "/api/admin/attendance/biometric",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
+        "routeFile": "app/api/admin/ghuba/capacity/adjust/route.ts",
+        "endpoint": "/api/admin/ghuba/capacity/adjust",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "line": 26,
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      },
+      {
+        "routeFile": "app/api/admin/impersonate/route.ts",
+        "endpoint": "/api/admin/impersonate",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST",
+          "GET"
+        ],
+        "line": 26,
+        "detail": "Uses withApiHandler mutation without reading context.companyId; potential body.companyId trust"
+      }
+    ],
+    "errorMessageLeakage": [
+      {
+        "routeFile": "app/api/admin/leads/convert/route.ts",
+        "endpoint": "/api/admin/leads/convert",
+        "category": "admin",
+        "priorityTier": "P0",
+        "methods": [
+          "POST"
+        ],
+        "line": 154,
+        "detail": "Returns raw exception .message to client"
+      }
+    ],
     "unboundedFindMany": [],
     "nPlusOneLoops": [],
     "hardcodedAuthSecret": [],
     "wildcardCorsFiles": 0,
     "noRateLimitFiles": 0,
-    "withApiHandlerCount": 1026,
+    "withApiHandlerCount": 1029,
     "withApiHandlerAuthDisabled": [
       {
         "routeFile": "app/api/admin/attendance/biometric/route.ts",
@@ -489,17 +535,6 @@
         "priorityTier": "P0",
         "methods": [
           "GET"
-        ],
-        "detail": "withApiHandler with requireTenant: false"
-      },
-      {
-        "routeFile": "app/api/admin/marketplace/bulk-import/route.ts",
-        "endpoint": "/api/admin/marketplace/bulk-import",
-        "category": "admin",
-        "priorityTier": "P0",
-        "methods": [
-          "GET",
-          "POST"
         ],
         "detail": "withApiHandler with requireTenant: false"
       },
@@ -1105,6 +1140,26 @@
         "methods": [
           "GET",
           "PATCH"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/user/restore/route.ts",
+        "endpoint": "/api/user/restore",
+        "category": "user",
+        "priorityTier": "P1",
+        "methods": [
+          "POST"
+        ],
+        "detail": "withApiHandler with requireTenant: false"
+      },
+      {
+        "routeFile": "app/api/documents/templates/route.ts",
+        "endpoint": "/api/documents/templates",
+        "category": "documents",
+        "priorityTier": "P2",
+        "methods": [
+          "GET"
         ],
         "detail": "withApiHandler with requireTenant: false"
       }

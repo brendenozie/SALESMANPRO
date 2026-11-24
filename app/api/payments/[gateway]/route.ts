@@ -18,6 +18,30 @@ export async function GET(req: Request) {
   }
 
   const session = await getAuthSession().catch(() => null);
+  if (!session?.user) {
+    return NextResponse.json(
+      { success: false, message: "Unauthorized: Authentication required for manual payment verification" },
+      { status: 401 },
+    );
+  }
+
+  const isAuthorizedForOrder = (order: { companyId?: string | null; email?: string | null; phone?: string | null }) => {
+    const user = session.user as any;
+    const role = String(user.role || "").toUpperCase();
+    if (role === "SUPER_ADMIN") return true;
+    if (
+      user.companyId &&
+      order.companyId &&
+      String(user.companyId) === String(order.companyId) &&
+      ["ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"].includes(role)
+    ) {
+      return true;
+    }
+    if (user.email && order.email && String(user.email).trim().toLowerCase() === String(order.email).trim().toLowerCase()) {
+      return true;
+    }
+    return false;
+  };
   try {
     const { searchParams } = new URL(req.url);
     const provider = searchParams.get("provider");
@@ -92,10 +116,13 @@ export async function GET(req: Request) {
           "Order not found for provided Paystack reference"
         );
         return NextResponse.redirect(failureUrl);
-        // return NextResponse.json(
-        //   { success: false, message: "Order not found for provided Paystack reference" },
-        //   { status: 404 }
-        // );
+      }
+
+      if (!isAuthorizedForOrder(order)) {
+        return NextResponse.json(
+          { success: false, message: "Forbidden: Not authorized to verify this order" },
+          { status: 403 },
+        );
       }
 
       // If payment succeeded, update both order and payment records
@@ -158,10 +185,13 @@ export async function GET(req: Request) {
           "Order not found for provided M-Pesa CheckoutRequestID"
         );
         return NextResponse.redirect(failureUrl);
-        // return NextResponse.json(
-        //   { success: false, message: "Order not found for provided CheckoutRequestID" },
-        //   { status: 404 }
-        // );
+      }
+
+      if (!isAuthorizedForOrder(order)) {
+        return NextResponse.json(
+          { success: false, message: "Forbidden: Not authorized to verify this order" },
+          { status: 403 },
+        );
       }
 
       if (order.paymentStatus === "COMPLETED") {
@@ -200,7 +230,7 @@ export async function GET(req: Request) {
   } catch (error: any) {
     console.error("Payment verification error:", error);
     const failureUrl = new URL(`${process.env.NEXT_PUBLIC_BASE_URL}/subscription/failed`);
-    failureUrl.searchParams.set("message", error.message || "Internal server error");
+    failureUrl.searchParams.set("message", "Payment verification failed");
     return NextResponse.redirect(failureUrl);
   }
 }

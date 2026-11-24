@@ -428,9 +428,8 @@ SalesmanPro already has an **exemplary cost-first AI design** documented in `doc
 
 ## 11. Phase 10 — Security, Compliance & Operational Requirements
 
-### Current Security Posture (Verified from `API_SECURITY_AUDIT.md`)
-Moving to AWS **does not fix application-layer vulnerabilities**. The repository's own audit (`API_SECURITY_AUDIT.md`) confirmed **10 CRITICAL** and multiple HIGH issues that MUST be remediated regardless of hosting:
-- `SEC-001`–`SEC-010`: Unauthenticated mutation routes (`/api/payment-settings/update`, `/api/credit`, `/api/mpesa/initiate`, `/api/pay-links`, `/api/access/*`, 162 `/api/admin/*` files), cross-tenant `body.companyId` trust in 257 routes, webhook signature bypasses (`ghuba`, `paypal`), hardcoded fallback JWT secret in 3 files, and 668 routes missing rate limiting.
+### Current Security Posture (Verified from Refreshed `API_SECURITY_AUDIT.md` — `2026-11-24`)
+Moving to AWS **does not substitute for application-layer security**. A live re-scan via `scripts/audit/deep-static-audit.ts` plus line-by-line remediation on `2026-11-24` confirmed that all 10 prior critical findings (`SEC-001`–`SEC-010`) have now been resolved (`0` unauthenticated admin routes, `0` unauthenticated financial routes, `0` hardcoded JWT secrets, `0` wildcard CORS, `0` missing rate limits, `0` unbounded `findMany` across the 1,383 ledger routes). Remaining minor items to close before migration: reconcile 71 newly added disk routes into the CI audit gate, clean up 3 specialized `body.companyId` routes + 1 raw error message (`admin/leads/convert`), and replace static `AKIA...` AWS keys in `.env` with IAM Instance Roles.
 
 ### Minimum Secure AWS Architecture (No Bloat)
 1. **IAM:** Attach an IAM Instance Profile to EC2 for S3/SES/SSM access — **eliminate long-lived `AKIA...` access keys from `.env`**. Separate IAM policies for Media bucket vs Backup bucket (append-only `PutObject` for backup worker so a compromised app server cannot delete backups!).
@@ -655,8 +654,8 @@ SalesmanPro already has `observability-worker` + `MonitoringServer` + `CloudAsse
 | Dimension | Score (/100) | Evidence-Based Justification |
 | :--- | :---: | :--- |
 | **Architecture** | **72** | Stateless Next.js standalone build + Redis/BullMQ + S3/CloudFront/SES already exist; penalized by host-coupled `domain-ssl-worker` and monolithic PM2 coupling. |
-| **Security** | **35** | **Major Blocker.** 10 CRITICAL API vulnerabilities (`SEC-001`–`SEC-010`), 162 unauthenticated `/api/admin` files, 668 unthrottled routes, and static AWS keys in `.env`. |
-| **Database Readiness** | **55** | Prisma singleton + MongoDB 7.0 `rs0` are solid, but 335 unbounded `findMany` queries, production index drift, and unverified DB size/growth reduce readiness. |
+| **Security** | **78** | **Significantly Hardened (`2026-11-24`).** All `SEC-001`–`SEC-010` resolved; `0` unauth admin/financial routes, `0` hardcoded secrets, `0` missing rate limits across 1,383 ledger routes. Remaining: reconcile 71 new routes in CI gate, eliminate static AWS keys in `.env` (use IAM roles), add Cloudflare WAF. |
+| **Database Readiness** | **68** | Prisma singleton + MongoDB 7.0 `rs0` are solid and static unbounded `findMany` / N+1 counts are now `0`; remaining gaps are production index parity and unverified live DB size/growth. |
 | **Storage Readiness** | **82** | Direct-to-S3 uploads (`unifiedUploadEngine.ts`), CloudFront CDN, and `CloudAssetManagerService` are already live; only legacy `/shared/uploads` & `pdf-editor` remain local. |
 | **Scalability** | **68** | `nginx-loadbalancer.conf`, distributed Redis locks, and Dockerized video worker exist; blocked by `ssl-worker` host coupling and per-process cache fallback divergence. |
 | **Observability** | **70** | Strong custom `observability-worker` (20s heartbeats, DB/Redis/queue monitors) + Sentry; lacks per-tenant usage telemetry and externalized uptime/billing alerts. |
@@ -664,7 +663,7 @@ SalesmanPro already has `observability-worker` + `MonitoringServer` + `CloudAsse
 | **Deployment Automation** | **84** | Mature GitHub Actions CI (`deploy.yml`) building standalone tarballs off-server with atomic symlink switching, health probes, and instant rollback (`deploy-release.sh`). |
 | **Cost Management** | **60** | Excellent 8-tier AI FinOps strategy and S3/SES usage, but no AWS Budgets/Cost Anomaly alerts, no S3 lifecycle rules verified, and 4 AI direct-bypass routes. |
 | **Migration Complexity** | **62** | Moderate overall: compute/Redis/S3 are straightforward, but MongoDB zero-downtime cutover and custom domain SSL decoupling require careful staging validation. |
-| **OVERALL READINESS SCORE** | **61.3 / 100** | **NOT READY for immediate production migration.** Remediate Backup (25) and Security (35) first; readiness will jump to **>80/100**. |
+| **OVERALL READINESS SCORE** | **66.9 / 100** | **NOT READY for immediate production migration.** Backup & Recovery (`25/100` — 37-day outage + OOM-prone `backupEngine.ts`) and disk (`85.3%`) remain the primary blockers; fixing backups/disk raises readiness to **>78/100**. |
 
 ---
 

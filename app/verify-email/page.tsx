@@ -94,9 +94,11 @@ function VerifyEmailInner() {
 
     (async () => {
       try {
-        const res = await fetch(
-          `/api/auth/verify-email?email=${encodeURIComponent(initialEmail)}&token=${encodeURIComponent(token)}`
-        );
+        const res = await fetch("/api/auth/verify-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email: initialEmail, token }),
+        });
         const json = await res.json().catch(() => ({}));
         if (cancelled) return;
 

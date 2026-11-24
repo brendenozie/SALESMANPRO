@@ -93,6 +93,39 @@ export async function POST(req: Request) {
       return withCors({ message: "Order not found" }, 404);
     }
 
+    // Enforce caller authorization / order ownership (prevents unauthorized STK push & order tampering)
+    const last9 = (p?: string | null) => {
+      const digits = String(p || "").replace(/\D/g, "");
+      return digits.length >= 9 ? digits.slice(-9) : "";
+    };
+    const reqPhone9 = last9(normalizedPhone);
+    const orderPhones9 = [last9(order.phone), last9(order.mpesaPhone)].filter(Boolean);
+
+    if (session?.user) {
+      const user = session.user as any;
+      const role = String(user.role || "").toUpperCase();
+      const isSuperAdmin = role === "SUPER_ADMIN";
+      const isTenantStaff =
+        Boolean(user.companyId && order.companyId && String(user.companyId) === String(order.companyId)) &&
+        ["ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"].includes(role);
+      const emailMatches = Boolean(
+        user.email && order.email && String(user.email).trim().toLowerCase() === String(order.email).trim().toLowerCase(),
+      );
+      const phoneMatches = Boolean(
+        (last9(user.phone) && orderPhones9.includes(last9(user.phone))) ||
+          (reqPhone9 && orderPhones9.includes(reqPhone9)),
+      );
+
+      if (!isSuperAdmin && !isTenantStaff && !emailMatches && !phoneMatches) {
+        return withCors({ message: "Forbidden: You are not authorized to initiate payment for this order" }, 403);
+      }
+    } else {
+      // Guest checkout: caller's phone must match the phone persisted on the order
+      if (!reqPhone9 || !orderPhones9.includes(reqPhone9)) {
+        return withCors({ message: "Unauthorized: Sign in or use the phone number registered on this order" }, 401);
+      }
+    }
+
     if (order.paymentStatus === "COMPLETED" || order.status === "PAID") {
       return withCors({ message: "Order is already paid" }, 409);
     }

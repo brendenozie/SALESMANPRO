@@ -1,3 +1,4 @@
+import { ShowingStatus } from "@prisma/client";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -37,7 +38,6 @@ async function getShowings(_req: Request, context: HandlerContext) {
     where: { companyId },
     include: {
       agent: true,
-      consumer: true,
     },
     orderBy: { dateTime: "asc" },
     take: 200,
@@ -87,9 +87,38 @@ async function createShowing(req: Request) {
       return formatResponse(false, null, "Invalid dateTime format. Must be a valid date string.", 400);
     }
 
-    const validStatuses = ["Scheduled", "Completed", "Canceled", "Requested", "Confirmed", "Rescheduled", "No_Show"];
-    if (status && !validStatuses.includes(status)) {
+    const userRole = String((session?.user as any)?.role || "").toUpperCase();
+    const isPrivilegedStaff = Boolean(
+      session?.user &&
+      ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"].includes(userRole),
+    );
+
+    const validStatuses: ShowingStatus[] = [
+      ShowingStatus.Scheduled,
+      ShowingStatus.Completed,
+      ShowingStatus.Canceled,
+    ];
+    if (isPrivilegedStaff && status && !validStatuses.includes(status as ShowingStatus)) {
       return formatResponse(false, null, `Invalid status. Must be one of: ${validStatuses.join(", ")}`, 400);
+    }
+
+    const safeStatus: ShowingStatus =
+      isPrivilegedStaff && status ? (status as ShowingStatus) : ShowingStatus.Scheduled;
+
+    let resolvedClientId: string | undefined =
+      (consumerId && isValidObjectId(consumerId) ? consumerId : undefined) ||
+      (clientId && isValidObjectId(clientId) ? clientId : undefined);
+
+    if (!resolvedClientId) {
+      const companyOwner = await prisma.company.findUnique({
+        where: { id: companyId },
+        select: { userId: true },
+      });
+      resolvedClientId = companyOwner?.userId ?? undefined;
+    }
+
+    if (!resolvedClientId) {
+      return formatResponse(false, null, "Could not resolve valid client reference for showing.", 400);
     }
 
     const requestedTime = new Date(dateTime);
@@ -101,7 +130,7 @@ async function createShowing(req: Request) {
         where: {
           companyId,
           agentId,
-          status: { in: ["Scheduled", "Confirmed"] },
+          status: ShowingStatus.Scheduled,
           dateTime: { gte: windowStart, lte: windowEnd },
         },
       });
@@ -117,16 +146,16 @@ async function createShowing(req: Request) {
 
     const newShowing = await prisma.showing.create({
       data: {
-        company: { connect: { id: companyId } },
-        propertyId,
-        propertyName,
-        ...(consumerId || clientId ? { clientId: consumerId || clientId } : {}),
-        clientName,
-        ...(agentId && isValidObjectId(agentId) ? { agentId } : {}),
-        agentName,
-        dateTime: new Date(dateTime),
-        status: status || "Scheduled",
-        notes,
+        companyId,
+        propertyId: String(propertyId),
+        propertyName: String(propertyName),
+        clientId: resolvedClientId,
+        clientName: String(clientName),
+        agentId: agentId && isValidObjectId(agentId) ? String(agentId) : null,
+        agentName: agentName ? String(agentName) : null,
+        dateTime: requestedTime,
+        status: safeStatus,
+        notes: notes ? String(notes) : null,
       },
     });
 

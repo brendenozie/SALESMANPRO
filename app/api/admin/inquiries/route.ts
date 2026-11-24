@@ -78,10 +78,18 @@ async function handlePostInquiry(request: Request) {
     return formatResponse(false, null, "Company not found.", 404);
   }
 
+  const userRole = String((session?.user as any)?.role || "").toUpperCase();
+  const isPrivilegedStaff = Boolean(
+    session?.user &&
+    ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"].includes(userRole),
+  );
+
   const validStatuses: InquiryStatus[] = ["New", "Read", "Responded", "Archived"] as InquiryStatus[];
-  if (status && !validStatuses.includes(status)) {
+  if (isPrivilegedStaff && status && !validStatuses.includes(status)) {
     return formatResponse(false, null, `Invalid status. Must be one of: ${validStatuses.join(", ")}`, 400);
   }
+
+  const safeStatus: InquiryStatus = (isPrivilegedStaff && status ? status : "New") as InquiryStatus;
 
   const newInquiry = await prisma.inquiry.create({
     data: {
@@ -93,9 +101,11 @@ async function handlePostInquiry(request: Request) {
       message,
       ...(propertyId && isValidObjectId(propertyId) ? { propertyId } : {}),
       propertyName,
-      status: status || "New",
-      ...(assignedToAgentId && isValidObjectId(assignedToAgentId) ? { assignedToAgentId } : {}),
-      assignedToAgentName,
+      status: safeStatus,
+      ...(isPrivilegedStaff && assignedToAgentId && isValidObjectId(assignedToAgentId)
+        ? { assignedToAgentId }
+        : {}),
+      ...(isPrivilegedStaff && assignedToAgentName ? { assignedToAgentName } : {}),
     },
   });
 

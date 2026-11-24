@@ -171,8 +171,15 @@ async function handlePostOffer(request: Request) {
     return formatResponse(false, null, "Could not resolve valid client and agent references for offer.", 400);
   }
 
-  const validStatus = status && VALID_STATUSES.includes(status) ? status : "Pending";
-  const finalOfferDate = offerDate ? new Date(offerDate) : new Date();
+  const userRole = String((session?.user as any)?.role || "").toUpperCase();
+  const isPrivilegedStaff = Boolean(
+    session?.user &&
+    ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"].includes(userRole),
+  );
+
+  const validStatus =
+    isPrivilegedStaff && status && VALID_STATUSES.includes(status) ? status : "Pending";
+  const finalOfferDate = isPrivilegedStaff && offerDate ? new Date(offerDate) : new Date();
 
   const newOffer = await prisma.offerContract.create({
     data: {
@@ -186,9 +193,9 @@ async function handlePostOffer(request: Request) {
       offerAmount: parsedAmount,
       status: validStatus,
       offerDate: finalOfferDate,
-      closureDate: closureDate ? new Date(closureDate) : null,
+      closureDate: isPrivilegedStaff && closureDate ? new Date(closureDate) : null,
       notes: notes || null,
-      contractUrl: contractUrl || null,
+      contractUrl: isPrivilegedStaff && contractUrl ? contractUrl : null,
     },
     include: {
       property: { select: { id: true, name: true, images: true } },
