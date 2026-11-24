@@ -56,7 +56,7 @@ const LocationItem = ({ id, name, image, programs, rating, description, index, p
       {/* Smart Light/Dark Dual-Tone Overlay Gradient */}
       <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/40 dark:via-neutral-950/20 to-neutral-900/20 opacity-90 dark:opacity-85 group-hover:opacity-80 transition-opacity duration-500" />
     </div>
-    
+
     {/* Top Header Card Analytics */}
     <div className="absolute top-6 left-6 right-6 sm:top-8 sm:left-8 sm:right-8 z-10 flex justify-between items-start">
       <div className="flex flex-col">
@@ -67,8 +67,8 @@ const LocationItem = ({ id, name, image, programs, rating, description, index, p
           ID: {id.slice(-4)}
         </span>
       </div>
-      
-      <div 
+
+      <div
         className="p-3 bg-white/10 backdrop-blur-md rounded-full border border-white/20 transition-all duration-300"
         style={{ '--hover-bg': primaryColor } as React.CSSProperties}
       >
@@ -96,7 +96,7 @@ const LocationItem = ({ id, name, image, programs, rating, description, index, p
             <span key={i} className="block">{word}</span>
           ))}
         </h3>
-        
+
         <p className="text-neutral-300 text-xs sm:text-sm font-medium line-clamp-2 max-w-[90%] tracking-wide">
           {description}
         </p>
@@ -142,18 +142,18 @@ export default function LocationsSection() {
   const { storeFormData } = useStoreContext();
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f97316";
   const { CompanyLocation = [] } = storeFormData || {};
-  
+
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const normalizedLocations = CompanyLocation?.length > 0
     ? CompanyLocation.map((cl: ICompanyLocation, i: number) => ({
-        id: cl.id,
-        name: cl.displayName || cl.location?.name || "Unnamed Location",
-        image: cl.location?.imageUrl || dummyLocations[i % 3].image,
-        programs: 18 + ((i * 7) % 30),
-        rating: Number((4.6 + ((i * 3) % 4) * 0.1).toFixed(1)),
-        description: cl.addressLine1Override || cl.location?.description || dummyLocations[i % 3].description,
-      }))
+      id: cl.id,
+      name: cl.displayName || cl.location?.name || "Unnamed Location",
+      image: cl.location?.imageUrl || dummyLocations[i % 3].image,
+      programs: 18 + ((i * 7) % 30),
+      rating: Number((4.6 + ((i * 3) % 4) * 0.1).toFixed(1)),
+      description: cl.addressLine1Override || cl.location?.description || dummyLocations[i % 3].description,
+    }))
     : dummyLocations;
 
   const handleScroll = (direction: "left" | "right") => {
@@ -166,10 +166,10 @@ export default function LocationsSection() {
 
   return (
     <section className="py-24 sm:py-32 bg-neutral-50 dark:bg-neutral-950 transition-colors duration-500 overflow-hidden border-t border-neutral-200/60 dark:border-neutral-900 relative">
-      
+
       {/* Decorative Structural Glow Orbs */}
-      <div 
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] opacity-[0.04] dark:opacity-[0.03] blur-[150px] rounded-full pointer-events-none" 
+      <div
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[800px] h-[800px] opacity-[0.04] dark:opacity-[0.03] blur-[150px] rounded-full pointer-events-none"
         style={{ backgroundColor: primaryColor }}
       />
 
@@ -185,7 +185,7 @@ export default function LocationsSection() {
               inline
             >
               {(val) => (
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0, x: -20 }}
                   whileInView={{ opacity: 1, x: 0 }}
                   viewport={{ once: true }}
@@ -205,7 +205,7 @@ export default function LocationsSection() {
               inline
             >
               {(val) => (
-                <motion.h2 
+                <motion.h2
                   initial={{ opacity: 0, y: 30 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
@@ -220,7 +220,7 @@ export default function LocationsSection() {
               )}
             </EditableElement>
           </div>
-          
+
           <div className="hidden md:block h-[1px] flex-1 bg-neutral-200 dark:bg-neutral-800 mx-10 mb-4 transition-colors" />
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-6 md:gap-0">
@@ -233,7 +233,7 @@ export default function LocationsSection() {
               defaultValue="Access our signature facilities across the globe with a single, synchronized membership."
             >
               {(val) => (
-                <motion.p 
+                <motion.p
                   initial={{ opacity: 0 }}
                   whileInView={{ opacity: 1 }}
                   viewport={{ once: true }}
@@ -243,16 +243,16 @@ export default function LocationsSection() {
                 </motion.p>
               )}
             </EditableElement>
-            
+
             {/* Desktop Carousel Navigation Utilities */}
             <div className="flex space-x-2 sm:ml-6 md:ml-8">
-              <button 
+              <button
                 onClick={() => handleScroll("left")}
                 className="p-3 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 shadow-sm transition-all"
               >
                 <ChevronLeftIcon className="w-4 h-4" />
               </button>
-              <button 
+              <button
                 onClick={() => handleScroll("right")}
                 className="p-3 rounded-full border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-neutral-700 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 shadow-sm transition-all"
               >
@@ -273,11 +273,11 @@ export default function LocationsSection() {
         viewport={{ once: true }}
       >
         {normalizedLocations.map((loc, index) => (
-          <LocationItem 
-            key={loc.id} 
-            {...loc} 
-            index={index} 
-            primaryColor={primaryColor} 
+          <LocationItem
+            key={loc.id}
+            {...loc}
+            index={index}
+            primaryColor={primaryColor}
           />
         ))}
         {/* Invisible Carousel Terminal Anchor */}

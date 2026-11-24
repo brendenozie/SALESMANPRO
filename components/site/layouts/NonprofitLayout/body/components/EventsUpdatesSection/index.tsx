@@ -3,10 +3,10 @@
 import React from 'react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { 
-  ArrowRightIcon, 
-  CalendarDaysIcon, 
-  MapPinIcon 
+import {
+  ArrowRightIcon,
+  CalendarDaysIcon,
+  MapPinIcon
 } from '@heroicons/react/24/outline';
 import { EditableElement } from '@/components/site/EditableElement';
 import { useInView } from 'react-intersection-observer';
@@ -91,20 +91,20 @@ const itemVariants = {
   show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: [0.21, 0.47, 0.32, 0.98] } },
 };
 
-export default function EventsSection({storeFormData}: {storeFormData: any}) {
+export default function EventsSection({ storeFormData }: { storeFormData: any }) {
   // const { storeFormData } = useStoreContext();
   const [ref, inView] = useInView({ triggerOnce: true, threshold: 0.15 });
 
   const eventsToRender = storeFormData?.events && Array.isArray(storeFormData?.events) && storeFormData.events.length > 0
     ? storeFormData.events
     : fallbackEvents;
-    
+
   const organizationSlug = storeFormData?.slug || 'non-profit';
 
   return (
     <section id="events" className="py-24 md:py-32 bg-white border-b border-slate-200 overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
+
         {/* Asynchronous Layout Header Block */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-16 items-end mb-16 md:mb-20">
           <div className="lg:col-span-7 max-w-2xl">
@@ -157,7 +157,7 @@ export default function EventsSection({storeFormData}: {storeFormData: any}) {
                 className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:border-slate-300 transition-colors group flex flex-col justify-between"
               >
                 {/* Visual Cover Wrapper */}
-                <div 
+                <div
                   className="relative aspect-[16/10] bg-slate-50 border-b border-slate-100 cursor-pointer overflow-hidden"
                   onClick={() => mockRouterPush(`/${organizationSlug}/events/${evt.id}`)}
                 >
@@ -191,7 +191,7 @@ export default function EventsSection({storeFormData}: {storeFormData: any}) {
                       label={`Event ${idx + 1} Title`}
                       type="text"
                     >
-                      <h3 
+                      <h3
                         className="font-bold text-lg text-slate-900 mb-2 tracking-tight line-clamp-1 cursor-pointer"
                         onClick={() => mockRouterPush(`/${organizationSlug}/events/${evt.id}`)}
                       >
@@ -218,8 +218,8 @@ export default function EventsSection({storeFormData}: {storeFormData: any}) {
                       </div>
                     )}
 
-                    <button 
-                      onClick={() => mockRouterPush(`/${organizationSlug}/events/${evt.id}`)} 
+                    <button
+                      onClick={() => mockRouterPush(`/${organizationSlug}/events/${evt.id}`)}
                       className="inline-flex items-center gap-1.5 text-xs font-black tracking-wider uppercase text-slate-900 group/btn transition-colors hover:text-slate-700 w-fit"
                     >
                       <span>Learn More</span>

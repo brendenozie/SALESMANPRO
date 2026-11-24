@@ -9,17 +9,17 @@ interface RestaurantLayoutProps {
 }
 
 export default function RestaurantHeaderLayout({ params, children }: RestaurantLayoutProps) {
-  
+
 
   return (
     <div className="w-full max-w-full overflow-x-clip">
       <div id="section-header" data-editor-section="header" data-editor-component="Header">
-        <Header/>
+        <Header />
       </div>
       {/* Main Content Area */}
       <section className="w-full max-w-full overflow-x-clip">{children}</section>
       <div id="section-footer" data-editor-section="footer" data-editor-component="Footer">
-        <Footer/>
+        <Footer />
       </div>
     </div>
   );
