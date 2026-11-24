@@ -1,6 +1,6 @@
 # SalesmanPro — Phase 1 Comprehensive Route & Access Control Audit
 
-Generated at: `2026-11-24T00:12:14.672Z` (scan duration: 5237ms)
+Generated at: `2026-11-24T00:14:52.623Z` (scan duration: 4187ms)
 
 ## 1. Executive Summary & Discovered Inventory Totals
 
@@ -16,7 +16,7 @@ Generated at: `2026-11-24T00:12:14.672Z` (scan duration: 5237ms)
 | Legacy Pages Router Files (`pages/`) | **0** |
 | Critical Un-toggleable Infrastructure Routes | **64** |
 | Routes With Server or Middleware Protection | **2758** |
-| Routes With Insufficient Protection Signals | **7** |
+| Routes With Insufficient Protection Signals | **6** |
 | Routes With Module Dependencies | **377** |
 | Overlapping / Duplicate Route Policy Groups | **17** |
 
@@ -112,11 +112,10 @@ Generated at: `2026-11-24T00:12:14.672Z` (scan duration: 5237ms)
 
 ## 6. Automated Static Findings — Insufficient Protection Signals
 
-Total flagged entries: **7** (first 60 shown below; full inventory in `data/route-access/route-inventory.json`).
+Total flagged entries: **6** (first 60 shown below; full inventory in `data/route-access/route-inventory.json`).
 
 | Route ID | Method | Source File | Issue | Severity |
 |---|---|---|---|---|
-| `api:GET:/api/admin/email/oauth/[provider]/callback` | GET | `app/api/admin/email/oauth/[provider]/callback/route.ts` | Admin route lacks complete server-side auth or tenant isolation enforcement. | MEDIUM |
 | `api:GET:/api/super-admin/store-quality/[companyId]/export` | GET | `app/api/super-admin/store-quality/[companyId]/export/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
 | `api:GET:/api/super-admin/store-quality/[companyId]` | GET | `app/api/super-admin/store-quality/[companyId]/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |
 | `api:POST:/api/super-admin/store-quality/[companyId]/test` | POST | `app/api/super-admin/store-quality/[companyId]/test/route.ts` | Super Admin route missing server-side auth guard. | CRITICAL |

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { encryptEmailSecret } from "@/lib/email/security";
 import {
   exchangeOAuthCodeForTokens,
@@ -7,28 +8,39 @@ import {
   verifySignedOAuthState,
 } from "@/lib/email/mailbox/oauthProviders";
 
-export async function GET(
-  req: NextRequest,
-  context: { params: Promise<{ provider: string }> }
-) {
-  const { provider: rawProvider } = await context.params;
-  const provider = (rawProvider || "").toLowerCase() as OAuthMailProvider;
-  const url = new URL(req.url);
-  const code = url.searchParams.get("code");
-  const state = url.searchParams.get("state") || "";
-  const errorParam = url.searchParams.get("error");
-  const origin = (process.env.NEXTAUTH_URL || url.origin).replace(/\/$/, "");
+export const GET = withApiHandler(
+  async (req: NextRequest, context) => {
+    const params = await context.params;
+    const provider = (params?.provider || "").toLowerCase() as OAuthMailProvider;
+    const url = new URL(req.url);
+    const code = url.searchParams.get("code");
+    const state = url.searchParams.get("state") || "";
+    const errorParam = url.searchParams.get("error");
+    const origin = (process.env.NEXTAUTH_URL || url.origin).replace(/\/$/, "");
 
-  const stateCheck = verifySignedOAuthState(state);
-  const fallbackSlug = stateCheck.data?.slug || "";
-  const settingsRedirect = fallbackSlug
-    ? `${origin}/admin/${fallbackSlug}/email-settings`
-    : `${origin}/dashboards`;
+    const stateCheck = verifySignedOAuthState(state);
+    const fallbackSlug = stateCheck.data?.slug || "";
+    const settingsRedirect = fallbackSlug
+      ? `${origin}/admin/${fallbackSlug}/email-settings`
+      : `${origin}/dashboards`;
 
-  if (errorParam || !code || !stateCheck.valid || !stateCheck.data) {
-    const reason = encodeURIComponent(errorParam || stateCheck.error || "OAuth authorization failed");
-    return NextResponse.redirect(`${settingsRedirect}?oauthError=${reason}`);
-  }
+    const sessionUserId = context.user?.id;
+    const authoritativeCompanyId = context.companyId;
+
+    if (
+      errorParam ||
+      !code ||
+      !stateCheck.valid ||
+      !stateCheck.data ||
+      !sessionUserId ||
+      sessionUserId !== stateCheck.data.userId ||
+      (authoritativeCompanyId && authoritativeCompanyId !== stateCheck.data.companyId)
+    ) {
+      const reason = encodeURIComponent(
+        errorParam || stateCheck.error || "Unauthorized or expired OAuth callback session"
+      );
+      return NextResponse.redirect(`${settingsRedirect}?oauthError=${reason}`);
+    }
 
   try {
     const redirectUri = `${origin}/api/admin/email/oauth/${provider}/callback`;
@@ -90,4 +102,6 @@ export async function GET(
       `${settingsRedirect}?oauthError=${encodeURIComponent(err?.message || "Token exchange failed")}`
     );
   }
-}
+  },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+);

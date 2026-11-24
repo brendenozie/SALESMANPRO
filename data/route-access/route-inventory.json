@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "generatedAt": "2026-11-24T00:12:14.672Z",
+  "generatedAt": "2026-11-24T00:14:52.623Z",
   "totals": {
     "totalRoutes": 3794,
     "pages": 1393,
@@ -96237,10 +96237,12 @@
         "[provider]"
       ],
       "middlewareProtected": true,
-      "serverProtected": false,
-      "existingAuthMechanisms": [],
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
       "existingFeatureFlags": [],
-      "authSignatureHash": "015ed95bb2541a0f",
+      "authSignatureHash": "fab2ed64f2c11a06",
       "discoveryState": "SYNCED",
       "isOrphaned": false,
       "isManaged": true,
@@ -96249,8 +96251,7 @@
       "accessScope": "ADMIN_ONLY",
       "requiredRoles": [
         "ADMIN",
-        "SUPER_ADMIN",
-        "MANAGER"
+        "SUPER_ADMIN"
       ],
       "requiredPermissions": [],
       "requiresTenant": true,
